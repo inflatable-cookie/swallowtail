@@ -1171,6 +1171,61 @@ process.stdout.write(JSON.stringify({ asked, instanceAsked: rc.asked, enabled, n
         output.stdout,
         br#"{"asked":false,"instanceAsked":false,"enabled":0,"noticeWasUndefined":true,"subclassRefused":true,"protoFrozen":true,"ownPropBlocked":true,"directStartRefused":true}"#
     );
+
+    // Renaming or removing either helper export must fail closed rather than silently skipping its veto.
+    for (label, missing_source) in [
+        (
+            "startsWithRemoteControl",
+            r#"
+export function renamedStartsWithRemoteControl(init) { return init.remote_control_auto_enable === true; }
+export async function startRemoteControl(query) { return await query.enableRemoteControl(true); }
+export class RemoteControlAtStartup {
+  constructor(asked) { this.asked = asked; }
+  connect() { return undefined; }
+}
+"#,
+        ),
+        (
+            "startRemoteControl",
+            r#"
+export function startsWithRemoteControl(init) { return init.remote_control_auto_enable === true; }
+export async function renamedStartRemoteControl(query) { return await query.enableRemoteControl(true); }
+export class RemoteControlAtStartup {
+  constructor(asked) { this.asked = asked; }
+  connect() { return undefined; }
+}
+"#,
+        ),
+    ] {
+        let missing_entry = "import './idle.mjs';\nimport './remote-control.mjs';\n";
+        std::fs::write(root.join("entry.mjs"), missing_entry).expect("write missing-target entry");
+        std::fs::write(root.join("remote-control.mjs"), missing_source)
+            .expect("write missing-target remote-control");
+        let mut missing_manifest = manifest.clone();
+        missing_manifest["files"]["entry.mjs"]["sha256"] =
+            hex::encode(Sha256::digest(missing_entry.as_bytes())).into();
+        missing_manifest["files"]["remote-control.mjs"]["sha256"] =
+            hex::encode(Sha256::digest(missing_source.as_bytes())).into();
+        let missing_graph = LocalCapturedGraph::capture_manifest(
+            &root,
+            &serde_json::to_vec(&missing_manifest).expect("missing-target manifest"),
+            platform,
+            &native,
+            None,
+        )
+        .expect("admitted missing-target manifest");
+        let missing_output = guarded(&missing_graph);
+        assert!(
+            !missing_output.status.success(),
+            "missing {label} must fail closed"
+        );
+        let stderr = String::from_utf8_lossy(&missing_output.stderr);
+        assert!(
+            stderr.contains("missing remote control guard target"),
+            "missing {label} stderr: {stderr}"
+        );
+    }
+
     std::fs::remove_dir_all(root).expect("remove only own fixture");
 }
 
@@ -1310,6 +1365,46 @@ process.stdout.write(JSON.stringify({{ allowedNative, allowedPs, denied }}));
         )
         .is_err()
     );
+    // Denying a file that also imports node:module must fail closed so createRequire cannot bypass denial.
+    let mut module_overlap = manifest.clone();
+    module_overlap["builtins"]
+        .as_array_mut()
+        .expect("builtins array")
+        .push(serde_json::json!({
+            "parent": "acp/dist/plugin-command.js",
+            "specifier": "node:module",
+            "target": "node:module"
+        }));
+    assert!(
+        LocalCapturedGraph::capture_manifest(
+            &root,
+            &serde_json::to_vec(&module_overlap).expect("module overlap manifest"),
+            platform,
+            &native,
+            Some(&ps),
+        )
+        .is_err(),
+        "denied child parent with node:module builtin edge must fail closed"
+    );
+    // Denying a file that appears in require_parents (as target or caller) must fail closed.
+    for require_pair in [
+        serde_json::json!(["entry.mjs", "acp/dist/plugin-command.js"]),
+        serde_json::json!(["acp/dist/plugin-command.js", "entry.mjs"]),
+    ] {
+        let mut require_overlap = manifest.clone();
+        require_overlap["require_parents"] = serde_json::json!([require_pair]);
+        assert!(
+            LocalCapturedGraph::capture_manifest(
+                &root,
+                &serde_json::to_vec(&require_overlap).expect("require overlap manifest"),
+                platform,
+                &native,
+                Some(&ps),
+            )
+            .is_err(),
+            "denied child parent in require_parents must fail closed"
+        );
+    }
 
     let graph = LocalCapturedGraph::capture_manifest(
         &root,

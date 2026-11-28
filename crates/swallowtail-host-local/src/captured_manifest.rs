@@ -288,6 +288,14 @@ impl LocalCapturedGraph {
                     .platform_programs
                     .iter()
                     .any(|program| &program.parent == parent)
+                || manifest
+                    .builtins
+                    .iter()
+                    .any(|edge| &edge.parent == parent && edge.target == "node:module")
+                || manifest
+                    .require_parents
+                    .iter()
+                    .any(|(caller, target_parent)| caller == parent || target_parent == parent)
                 || !manifest
                     .builtins
                     .iter()

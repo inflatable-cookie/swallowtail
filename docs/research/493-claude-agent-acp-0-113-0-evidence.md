@@ -103,8 +103,10 @@ beyond the three ruled surfaces:
   arguments as `data:text/javascript;base64,` instead of double percent-encoding,
   keeping `--import` argv (~28 KiB) well below Linux `MAX_ARG_STRLEN` (128 KiB).
 - `crates/swallowtail-adapter-claude-agent/sidecar/claude-agent-acp-guard-loader.mjs`
-  (SHA-256 `7259262fafb71b8660ce6d80adb8748feafba459c1a1c425b9538ad34415f3c8`):
-  enforces all three rulings and the bounded SDK `0.3.331` env repair below.
+  (SHA-256 `e23e0aaefbf41b6d050bdf5cfed92cf31361f85977caa9cd01b091f57e0c3b9e`):
+  enforces all three rulings (including fail-closed checks on `RemoteControlAtStartup`,
+  `startsWithRemoteControl`, and `startRemoteControl`) and the bounded SDK `0.3.331`
+  env repair below.
 - Focused non-live proofs in `tests/acp_guard_capture.rs`:
   - `mcp_refusal_fallback_fails_closed_without_retry_or_silent_drop`
   - `remote_control_at_startup_is_vetoed_like_idle_compaction`
@@ -134,37 +136,43 @@ focused unit tests:
    [`46165964675`](https://github.com/inflatable-cookie/swallowtail/actions/runs/46165964675)
    at `d3cf9d8de` passed 22/23 jobs (293/294 behavior cases: 11/11 Linux x64 jobs
    through `0.113.0`, 11/12 Darwin arm64 jobs including `0.112.0` and `0.113.0`).
-   One single case (`macos-15`, `0.111.0/user-deny`, `resume/1`) failed because
-   `SessionTitles` runs background title generation asynchronously and emitted
-   `session_info_update` in the gap between `resume/0` completing and `resume/1`
-   starting. `ClaudeAgentHooks::on_session_update` now accepts `session_info_update`
-   as passive metadata only when `sessionId` matches the bound session and
-   `decode_session_update` validates the payload as `AcpSessionUpdate::SessionInfo`;
-   mismatched sessions, malformed payloads, and all non-metadata idle updates
-   still fail closed (`passive_session_info_update_validates_session_and_payload_without_admitting_other_idle_updates`).
+   One single case (`macos-15`, `0.111.0/user-deny`, `resume/1`,
+   [job `141043428825`](https://github.com/inflatable-cookie/swallowtail/actions/runs/46165964675/job/141043428825))
+   failed because `SessionTitles` runs background title generation asynchronously
+   and emitted `session_info_update` in the gap between `resume/0` completing and
+   `resume/1` starting. `ClaudeAgentHooks::on_session_update` now accepts
+   `session_info_update` as passive metadata only when `sessionId` matches the
+   bound session and `decode_session_update` validates the payload as
+   `AcpSessionUpdate::SessionInfo`, and `AcpConnection::clear_active_turn` clears
+   `hooks.turn` before `inner.clear_active_turn` so no `session_info_update`
+   arriving during turn teardown can race into `update_without_turn`; mismatched
+   sessions, malformed payloads, and all non-metadata idle updates still fail
+   closed (`passive_session_info_update_validates_session_and_payload_without_admitting_other_idle_updates`,
+   `clear_active_turn_clears_hooks_slot_before_inner_sink_for_session_info_update`).
 
-The pre-claim `ADMITTED` override has been removed and the public-claim run on
-this PR's final head verifies all 23 matrix jobs (21 exact guarded hops × 7
-scenarios × 2 platforms = 294 behavior cases) with zero private overrides.
+The pre-claim `ADMITTED` override has been removed and the public-claim run
+[`46170260381`](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381)
+at `d4f3be882` verified all 23 matrix jobs (21 exact guarded hops × 7 scenarios
+× 2 platforms = 294 behavior cases) with zero private overrides.
 
-| Platform | Run `46165964675` jobs (0.107.0–0.113.0) | Result | Job link |
+| Platform | Run `46170260381` jobs (0.107.0–0.113.0) | Result | Job link |
 | --- | --- | --- | --- |
-| Linux x64 | 0.107.0 / 0.107.1 | 14/14 | [job 141043428937](https://github.com/inflatable-cookie/swallowtail/actions/runs/46165964675/job/141043428937) |
-| Linux x64 | 0.107.2 / 0.107.3 | 14/14 | [job 141043428855](https://github.com/inflatable-cookie/swallowtail/actions/runs/46165964675/job/141043428855) |
-| Linux x64 | 0.108.0 / 0.108.1 | 14/14 | [job 141043428849](https://github.com/inflatable-cookie/swallowtail/actions/runs/46165964675/job/141043428849) |
-| Linux x64 | 0.109.0 / 0.109.1 | 14/14 | [job 141043428903](https://github.com/inflatable-cookie/swallowtail/actions/runs/46165964675/job/141043428903) |
-| Linux x64 | 0.110.0 / 0.110.1 | 14/14 | [job 141043428538](https://github.com/inflatable-cookie/swallowtail/actions/runs/46165964675/job/141043428538) |
-| Linux x64 | 0.111.0 / 0.112.0 | 14/14 | [job 141043428839](https://github.com/inflatable-cookie/swallowtail/actions/runs/46165964675/job/141043428839) |
-| Linux x64 | 0.113.0 | 7/7 | [job 141043428889](https://github.com/inflatable-cookie/swallowtail/actions/runs/46165964675/job/141043428889) |
-| Darwin arm64 | 0.107.0 / 0.107.1 | 14/14 | [job 141043428738](https://github.com/inflatable-cookie/swallowtail/actions/runs/46165964675/job/141043428738) |
-| Darwin arm64 | 0.107.2 / 0.107.3 | 14/14 | [job 141043428902](https://github.com/inflatable-cookie/swallowtail/actions/runs/46165964675/job/141043428902) |
-| Darwin arm64 | 0.108.0 / 0.108.1 | 14/14 | [job 141043428821](https://github.com/inflatable-cookie/swallowtail/actions/runs/46165964675/job/141043428821) |
-| Darwin arm64 | 0.109.0 / 0.109.1 | 14/14 | [job 141043428883](https://github.com/inflatable-cookie/swallowtail/actions/runs/46165964675/job/141043428883) |
-| Darwin arm64 | 0.110.0 / 0.110.1 | 14/14 | [job 141043428787](https://github.com/inflatable-cookie/swallowtail/actions/runs/46165964675/job/141043428787) |
-| Darwin arm64 | 0.111.0 / 0.112.0 | 13/14 (exposed `session_info_update` race on `0.111.0/user-deny`) | [job 141043428825](https://github.com/inflatable-cookie/swallowtail/actions/runs/46165964675/job/141043428825) |
-| Darwin arm64 | 0.113.0 | 7/7 | [job 141043428816](https://github.com/inflatable-cookie/swallowtail/actions/runs/46165964675/job/141043428816) |
+| Linux x64 | 0.107.0 / 0.107.1 | 14/14 | [job 141056835406](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835406) |
+| Linux x64 | 0.107.2 / 0.107.3 | 14/14 | [job 141056835381](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835381) |
+| Linux x64 | 0.108.0 / 0.108.1 | 14/14 | [job 141056835366](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835366) |
+| Linux x64 | 0.109.0 / 0.109.1 | 14/14 | [job 141056835328](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835328) |
+| Linux x64 | 0.110.0 / 0.110.1 | 14/14 | [job 141056835273](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835273) |
+| Linux x64 | 0.111.0 / 0.112.0 | 14/14 | [job 141056835422](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835422) |
+| Linux x64 | 0.113.0 | 7/7 | [job 141056835285](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835285) |
+| Darwin arm64 | 0.107.0 / 0.107.1 | 14/14 | [job 141056835307](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835307) |
+| Darwin arm64 | 0.107.2 / 0.107.3 | 14/14 | [job 141056835342](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835342) |
+| Darwin arm64 | 0.108.0 / 0.108.1 | 14/14 | [job 141056835414](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835414) |
+| Darwin arm64 | 0.109.0 / 0.109.1 | 14/14 | [job 141056835365](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835365) |
+| Darwin arm64 | 0.110.0 / 0.110.1 | 14/14 | [job 141056835394](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835394) |
+| Darwin arm64 | 0.111.0 / 0.112.0 | 14/14 | [job 141056835349](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835349) |
+| Darwin arm64 | 0.113.0 | 7/7 | [job 141056835428](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835428) |
 
-Retained `0.101.0`–`0.106.0` jobs on both platforms also passed 100% in run `46165964675`.
+Retained `0.101.0`–`0.106.0` jobs on both platforms also passed 100% in run `46170260381`.
 
 ## Disposition
 

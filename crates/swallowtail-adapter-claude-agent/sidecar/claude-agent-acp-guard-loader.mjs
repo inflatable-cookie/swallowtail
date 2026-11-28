@@ -184,7 +184,7 @@ Object.freeze(startAroundRefusedMcpServers);
 Object.freeze(refusedMcpServers);
 `;
   if (url === remoteControlUrl) source += `
-if (typeof RemoteControlAtStartup !== 'function') throw new Error('missing remote control guard target');
+if (typeof RemoteControlAtStartup !== 'function' || typeof startsWithRemoteControl !== 'function' || typeof startRemoteControl !== 'function') throw new Error('missing remote control guard target');
 Object.defineProperty(RemoteControlAtStartup.prototype, 'connect', { value() {}, writable: false, configurable: false });
 const SwallowtailRemoteControlOriginal = RemoteControlAtStartup;
 let SwallowtailRemoteControlGuard;
@@ -198,14 +198,10 @@ Object.defineProperty(RemoteControlAtStartup.prototype, 'constructor', { value: 
 Object.freeze(RemoteControlAtStartup.prototype);
 RemoteControlAtStartup = SwallowtailRemoteControlGuard;
 Object.freeze(RemoteControlAtStartup);
-if (typeof startsWithRemoteControl === 'function') {
-  startsWithRemoteControl = function startsWithRemoteControl() { return false; };
-  Object.freeze(startsWithRemoteControl);
-}
-if (typeof startRemoteControl === 'function') {
-  startRemoteControl = async function startRemoteControl() { throw new Error('remote control at startup refused'); };
-  Object.freeze(startRemoteControl);
-}
+startsWithRemoteControl = function startsWithRemoteControl() { return false; };
+Object.freeze(startsWithRemoteControl);
+startRemoteControl = async function startRemoteControl() { throw new Error('remote control at startup refused'); };
+Object.freeze(startRemoteControl);
 `;
   return { format: file.format, source, shortCircuit: true };
 }

@@ -147,7 +147,7 @@ fn frozen_acp_dependencies_and_idle_evidence_stay_pinned() {
         hex::encode(Sha256::digest(
             swallowtail_adapter_claude_agent::CLAUDE_AGENT_ACP_GUARD_LOADER_SOURCE.as_bytes()
         )),
-        "7259262fafb71b8660ce6d80adb8748feafba459c1a1c425b9538ad34415f3c8"
+        "e23e0aaefbf41b6d050bdf5cfed92cf31361f85977caa9cd01b091f57e0c3b9e"
     );
 }
 

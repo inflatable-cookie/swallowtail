@@ -726,15 +726,17 @@ impl AcpConnection {
 
     pub(crate) fn clear_active_turn(&self, turn: &Arc<ActiveTurn>) {
         if !turn.retains_terminal_tail() {
+            {
+                let mut slot = self.hooks.turn.lock().expect("ACP active lock poisoned");
+                if slot
+                    .as_ref()
+                    .is_some_and(|current| Arc::ptr_eq(current, turn))
+                {
+                    *slot = None;
+                }
+            }
             let sink: Arc<dyn AcpTurnSink> = Arc::clone(turn) as Arc<dyn AcpTurnSink>;
             self.inner.clear_active_turn(&sink);
-            let mut slot = self.hooks.turn.lock().expect("ACP active lock poisoned");
-            if slot
-                .as_ref()
-                .is_some_and(|current| Arc::ptr_eq(current, turn))
-            {
-                *slot = None;
-            }
         }
     }
 
@@ -1081,6 +1083,126 @@ mod tests {
                 .on_session_update(&non_metadata)
                 .expect("non-metadata routes to active-turn gate"),
             SessionUpdateDisposition::RouteToActiveTurn
+        );
+    }
+
+    #[test]
+    fn clear_active_turn_clears_hooks_slot_before_inner_sink_for_session_info_update() {
+        let host = swallowtail_core::ExecutionHostId::new("claude-agent.turn-end-race-test")
+            .expect("host id is valid");
+        let lease = ResourceLease::consumer_owned(
+            swallowtail_runtime::ScopeId::new("claude-agent.turn-end-race-test")
+                .expect("scope is valid"),
+            swallowtail_runtime::WorkingResourceRef::new("workspace:turn-end-race-test")
+                .expect("resource ref is valid"),
+            swallowtail_core::ResourceAccess::Read,
+            swallowtail_core::ResourceRepresentation::Filesystem,
+        );
+        let connection = AcpConnection::new(
+            Arc::new(RefusingStdinProcess),
+            lease,
+            Arc::new(DummyResourceIo),
+            HostServices::new(host),
+        );
+        connection
+            .set_session_id("session-1".to_owned())
+            .expect("session binds");
+        let (turn, _events, _callbacks, _terminal) = ActiveTurn::new(
+            swallowtail_runtime::RuntimeTurnId::new("turn-1").expect("turn id is valid"),
+            "session-1".to_owned(),
+            None,
+            &swallowtail_core::ProviderRequestPolicy::default(),
+            Arc::downgrade(&connection),
+        )
+        .expect("turn constructs");
+        connection
+            .set_active_turn(Arc::clone(&turn))
+            .expect("turn registers");
+
+        // While hooks.turn is held, clear_active_turn must block on hooks.turn
+        // before touching inner.active_turn so inner never becomes None while
+        // hooks.turn still reports an active turn.
+        let barrier = Arc::new(std::sync::Barrier::new(2));
+        let hooks_guard = connection
+            .hooks
+            .turn
+            .lock()
+            .expect("ACP active lock poisoned");
+        let cleaner = {
+            let connection = Arc::clone(&connection);
+            let turn = Arc::clone(&turn);
+            let barrier = Arc::clone(&barrier);
+            std::thread::spawn(move || {
+                barrier.wait();
+                connection.clear_active_turn(&turn);
+            })
+        };
+        barrier.wait();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        assert!(
+            connection.inner.active_turn().is_some(),
+            "clear_active_turn must clear hooks.turn before clearing inner.active_turn"
+        );
+        drop(hooks_guard);
+        cleaner.join().expect("clear_active_turn thread joins");
+        assert!(connection.inner.active_turn().is_none());
+        assert!(
+            connection
+                .hooks
+                .turn
+                .lock()
+                .expect("ACP active lock poisoned")
+                .is_none()
+        );
+
+        // In the post-fix intermediate window (hooks.turn already None while
+        // inner.active_turn is still Some), a passive session_info_update is
+        // handled immediately while non-metadata updates still route to inner.
+        connection
+            .set_active_turn(Arc::clone(&turn))
+            .expect("turn re-registers");
+        *connection
+            .hooks
+            .turn
+            .lock()
+            .expect("ACP active lock poisoned") = None;
+        assert!(connection.inner.active_turn().is_some());
+        let valid_info = json!({
+            "sessionId": "session-1",
+            "update": {
+                "sessionUpdate": "session_info_update",
+                "title": "Late title"
+            }
+        });
+        assert_eq!(
+            connection
+                .hooks
+                .on_session_update(&valid_info)
+                .expect("session_info_update is handled passively across turn teardown"),
+            SessionUpdateDisposition::Handled
+        );
+        let non_metadata = json!({
+            "sessionId": "session-1",
+            "update": {
+                "sessionUpdate": "agent_message_chunk",
+                "content": { "type": "text", "text": "in-flight" }
+            }
+        });
+        assert_eq!(
+            connection
+                .hooks
+                .on_session_update(&non_metadata)
+                .expect("non-metadata still routes to inner while inner holds turn"),
+            SessionUpdateDisposition::RouteToActiveTurn
+        );
+        connection.clear_active_turn(&turn);
+        assert!(connection.inner.active_turn().is_none());
+        assert_eq!(
+            connection
+                .hooks
+                .on_session_update(&valid_info)
+                .expect("session_info_update stays passive after full teardown"),
+            SessionUpdateDisposition::Handled
         );
     }
 }

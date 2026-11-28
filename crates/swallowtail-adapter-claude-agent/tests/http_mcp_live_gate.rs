@@ -372,7 +372,7 @@ fn manifest_entries(manifest: &[u8], platform: &str) -> io::Result<(Vec<String>,
 
 #[cfg(unix)]
 fn live_guarded_host(node_modules: &Path, node_path: &Path) -> io::Result<LiveGuardedHost> {
-    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 
     let platform = current_guarded_platform().ok_or_else(|| {
         io::Error::new(
@@ -395,8 +395,7 @@ fn live_guarded_host(node_modules: &Path, node_path: &Path) -> io::Result<LiveGu
     let workspace = stage_root.join("workspace");
     let native_dir = stage_root.join("native");
     for directory in [&sources_root, &workspace, &native_dir] {
-        std::fs::create_dir(directory)?;
-        std::fs::set_permissions(directory, std::fs::Permissions::from_mode(0o700))?;
+        std::fs::DirBuilder::new().mode(0o700).create(directory)?;
     }
 
     for relative in &files {
@@ -508,7 +507,7 @@ fn live_guarded_host(_node_modules: &Path, _node_path: &Path) -> io::Result<Live
 
 #[cfg(unix)]
 fn create_stage_root() -> io::Result<PathBuf> {
-    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::fs::DirBuilderExt;
 
     let base = Path::new("/tmp").canonicalize()?;
     let nonce = std::time::SystemTime::now()
@@ -519,14 +518,13 @@ fn create_stage_root() -> io::Result<PathBuf> {
         "swallowtail-claude-acp-http-mcp-{}-{nonce}",
         std::process::id()
     ));
-    std::fs::create_dir(&root)?;
-    std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o700))?;
+    std::fs::DirBuilder::new().mode(0o700).create(&root)?;
     root.canonicalize()
 }
 
 #[cfg(unix)]
 fn create_private_dirs(root: &Path, target: &Path) -> io::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::fs::DirBuilderExt;
 
     let relative = target.strip_prefix(root).map_err(|_| {
         io::Error::new(io::ErrorKind::InvalidInput, "staged directory escapes root")
@@ -535,8 +533,7 @@ fn create_private_dirs(root: &Path, target: &Path) -> io::Result<()> {
     for component in relative.components() {
         current.push(component);
         if !current.exists() {
-            std::fs::create_dir(&current)?;
-            std::fs::set_permissions(&current, std::fs::Permissions::from_mode(0o700))?;
+            std::fs::DirBuilder::new().mode(0o700).create(&current)?;
         }
     }
     Ok(())

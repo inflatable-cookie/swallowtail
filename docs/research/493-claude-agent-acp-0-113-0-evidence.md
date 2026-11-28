@@ -153,26 +153,31 @@ focused unit tests:
 The pre-claim `ADMITTED` override has been removed and the public-claim run
 [`46170260381`](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381)
 at `d4f3be882` verified all 23 matrix jobs (21 exact guarded hops × 7 scenarios
-× 2 platforms = 294 behavior cases) with zero private overrides.
+× 2 platforms = 294 behavior cases) with zero private overrides. After review
+hardening of `clear_active_turn`, `captured_manifest.rs` overlap checks, and
+fail-closed Remote Control guard targets in `claude-agent-acp-guard-loader.mjs`,
+re-running the trusted qualification workflow in run
+[`46187577479`](https://github.com/inflatable-cookie/swallowtail/actions/runs/46187577479)
+at `c529f6f58` again passed all 23 matrix jobs (294/294 behavior cases).
 
-| Platform | Run `46170260381` jobs (0.107.0–0.113.0) | Result | Job link |
-| --- | --- | --- | --- |
-| Linux x64 | 0.107.0 / 0.107.1 | 14/14 | [job 141056835406](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835406) |
-| Linux x64 | 0.107.2 / 0.107.3 | 14/14 | [job 141056835381](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835381) |
-| Linux x64 | 0.108.0 / 0.108.1 | 14/14 | [job 141056835366](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835366) |
-| Linux x64 | 0.109.0 / 0.109.1 | 14/14 | [job 141056835328](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835328) |
-| Linux x64 | 0.110.0 / 0.110.1 | 14/14 | [job 141056835273](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835273) |
-| Linux x64 | 0.111.0 / 0.112.0 | 14/14 | [job 141056835422](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835422) |
-| Linux x64 | 0.113.0 | 7/7 | [job 141056835285](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835285) |
-| Darwin arm64 | 0.107.0 / 0.107.1 | 14/14 | [job 141056835307](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835307) |
-| Darwin arm64 | 0.107.2 / 0.107.3 | 14/14 | [job 141056835342](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835342) |
-| Darwin arm64 | 0.108.0 / 0.108.1 | 14/14 | [job 141056835414](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835414) |
-| Darwin arm64 | 0.109.0 / 0.109.1 | 14/14 | [job 141056835365](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835365) |
-| Darwin arm64 | 0.110.0 / 0.110.1 | 14/14 | [job 141056835394](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835394) |
-| Darwin arm64 | 0.111.0 / 0.112.0 | 14/14 | [job 141056835349](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835349) |
-| Darwin arm64 | 0.113.0 | 7/7 | [job 141056835428](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835428) |
+| Platform | Hops (0.107.0–0.113.0) | Result | Run `46170260381` (`d4f3be882`) | Run `46187577479` (`c529f6f58`) |
+| --- | --- | --- | --- | --- |
+| Linux x64 | 0.107.0 / 0.107.1 | 14/14 | [job 141056835406](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835406) | [job 141110841774](https://github.com/inflatable-cookie/swallowtail/actions/runs/46187577479/job/141110841774) |
+| Linux x64 | 0.107.2 / 0.107.3 | 14/14 | [job 141056835381](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835381) | [job 141110841784](https://github.com/inflatable-cookie/swallowtail/actions/runs/46187577479/job/141110841784) |
+| Linux x64 | 0.108.0 / 0.108.1 | 14/14 | [job 141056835366](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835366) | [job 141110841788](https://github.com/inflatable-cookie/swallowtail/actions/runs/46187577479/job/141110841788) |
+| Linux x64 | 0.109.0 / 0.109.1 | 14/14 | [job 141056835328](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835328) | [job 141110841919](https://github.com/inflatable-cookie/swallowtail/actions/runs/46187577479/job/141110841919) |
+| Linux x64 | 0.110.0 / 0.110.1 | 14/14 | [job 141056835273](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835273) | [job 141110841745](https://github.com/inflatable-cookie/swallowtail/actions/runs/46187577479/job/141110841745) |
+| Linux x64 | 0.111.0 / 0.112.0 | 14/14 | [job 141056835422](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835422) | [job 141110841899](https://github.com/inflatable-cookie/swallowtail/actions/runs/46187577479/job/141110841899) |
+| Linux x64 | 0.113.0 | 7/7 | [job 141056835285](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835285) | [job 141110841823](https://github.com/inflatable-cookie/swallowtail/actions/runs/46187577479/job/141110841823) |
+| Darwin arm64 | 0.107.0 / 0.107.1 | 14/14 | [job 141056835307](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835307) | [job 141110841948](https://github.com/inflatable-cookie/swallowtail/actions/runs/46187577479/job/141110841948) |
+| Darwin arm64 | 0.107.2 / 0.107.3 | 14/14 | [job 141056835342](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835342) | [job 141110841841](https://github.com/inflatable-cookie/swallowtail/actions/runs/46187577479/job/141110841841) |
+| Darwin arm64 | 0.108.0 / 0.108.1 | 14/14 | [job 141056835414](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835414) | [job 141110841762](https://github.com/inflatable-cookie/swallowtail/actions/runs/46187577479/job/141110841762) |
+| Darwin arm64 | 0.109.0 / 0.109.1 | 14/14 | [job 141056835365](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835365) | [job 141110841859](https://github.com/inflatable-cookie/swallowtail/actions/runs/46187577479/job/141110841859) |
+| Darwin arm64 | 0.110.0 / 0.110.1 | 14/14 | [job 141056835394](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835394) | [job 141110841940](https://github.com/inflatable-cookie/swallowtail/actions/runs/46187577479/job/141110841940) |
+| Darwin arm64 | 0.111.0 / 0.112.0 | 14/14 | [job 141056835349](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835349) | [job 141110841835](https://github.com/inflatable-cookie/swallowtail/actions/runs/46187577479/job/141110841835) |
+| Darwin arm64 | 0.113.0 | 7/7 | [job 141056835428](https://github.com/inflatable-cookie/swallowtail/actions/runs/46170260381/job/141056835428) | [job 141110841843](https://github.com/inflatable-cookie/swallowtail/actions/runs/46187577479/job/141110841843) |
 
-Retained `0.101.0`–`0.106.0` jobs on both platforms also passed 100% in run `46170260381`.
+Retained `0.101.0`–`0.106.0` jobs on both platforms also passed 100% in both runs `46170260381` and `46187577479`.
 
 ## Disposition
 

@@ -19,15 +19,15 @@ New here? Two short reads get you from zero to a working run:
 
 ## Release Posture
 
-`0.7.1` is the current source candidate. See the
-[0.7.1 release notes](docs/releases/0.7.1.md). The current source tag is
-`v0.7.0` at `6ef3252faefcd2c9cbfd4debedd28d3dea51c7dc`. Releases are distributed as
+`v0.7.1` is the current source tag, an immutable tag identifying reviewed
+source `28cce84a85c43e759da310096ed5e5e048a26287`. See the
+[0.7.1 release notes](docs/releases/0.7.1.md). Releases are distributed as
 annotated Git tags from the
 [canonical repository](https://github.com/inflatable-cookie/swallowtail).
 There is no crates.io publication, GitHub Release object, binary bundle, or
 installer in this release line.
 
-The 41 candidate packages share version `0.7.1` and require Rust `1.97.1`.
+The 41 packages share version `0.7.1` and require Rust `1.97.1`.
 They provide the same 51 production routes as `v0.7.0`, including
 `pi.sdk-sidecar`, `claude-agent.sdk`, `grok-build.catalogue`, and `opencode.acp`.
 
@@ -50,8 +50,7 @@ management, and other portable features without hiding route differences.
 ## Install From The Source Tag
 
 Use the same Git URL and exact tag for every direct Swallowtail dependency.
-This example shows the candidate's pin for use once `v0.7.1` exists. Until
-then, use `v0.7.0` for tagged installs.
+This example pins every direct dependency to the immutable `v0.7.1` source tag.
 
 <!-- source-install:start -->
 ```toml

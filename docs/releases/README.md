@@ -4,10 +4,11 @@ Release notes describe candidate or tagged source compatibility. They do not
 authorize registry, tag, push, GitHub Release, workflow, consumer, or provider
 mutations.
 
-## Current Release Candidate
+## Current Tagged Release
 
-- [Swallowtail 0.7.1](0.7.1.md) — source-only compatible patch candidate with
-  41 packages, 51 production routes, and unified Rust `1.97.1` floor; 2026-11
+- [Swallowtail 0.7.1](0.7.1.md) — tagged `v0.7.1` at `28cce84a`; tag object
+  `9d5830a1`; tagged 2026-11-29; source-only compatible patch with 41
+  packages, 51 production routes, and unified Rust `1.97.1` floor; 2026-11
   dependency sweep, `claude-agent.acp` qualification through `0.113.0`, and
   repo-local sidecar pin move to `0.113.0`
 

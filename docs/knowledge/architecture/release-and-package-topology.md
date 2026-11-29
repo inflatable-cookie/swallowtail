@@ -134,7 +134,7 @@ tag contents, or evidence.
 
 ## Version And Toolchains
 
-All packages in the current source candidate share coordinated version `0.7.0`.
+All packages in the current source candidate share coordinated version `0.7.1`.
 
 - unified MSRV: Rust `1.97.1` for the source after `v0.6.0` (the next
   pre-1.0 minor, `0.7.0`); `v0.2.0` through `v0.6.0` keep Rust `1.95.0`
@@ -175,7 +175,7 @@ in a Rust source tag.
 
 ## Candidate Shape
 
-The `0.7.0` candidate's package order places
+The `0.7.1` candidate's package order places
 core and protocols first, idioms before runtime, then host support, testkit,
 transport, and adapters. This keeps the
 runtime-to-idioms dependency resolvable from independently packaged source.
@@ -198,7 +198,7 @@ The candidate is one clean canonical commit plus deterministic evidence:
   `v0.3.2`, 28-package `v0.2.0` / `v0.3.1` and 27-package `v0.1.x` evidence
 - frozen 41-package current-source semantic API inventory and 51-route
   inventory, including `opencode.acp`; semantic changes compare against the
-  tagged `v0.6.0` baseline under Contract 036's minor-release rules
+  tagged `v0.7.0` baseline under Contract 036's patch-release rules
 - documented public API
 - dependency and security policy
 - MSRV and current-stable checks

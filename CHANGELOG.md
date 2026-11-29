@@ -5,6 +5,24 @@ annotated Git tags from the canonical repository.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-11-28
+
+See the [0.7.1 release notes](docs/releases/0.7.1.md) for compatibility, upgrade, and rollback.
+
+### Added
+- Qualify `@agentclientprotocol/claude-agent-acp` `0.107.0` through `0.113.0` on the checked guarded Linux x64/Darwin arm64 route (`claude-agent.acp.guarded-permission-inheritance-v8`, Research 493), failing closed on 0.111+ `startAroundRefusedMcpServers`, vetoing 0.113 `RemoteControlAtStartup`, and denying 0.113 `plugin-command.js` `child_process` invocation.
+- Extend `claude-agent.acp` `client_mcp_servers` HTTP MCP live honouring to exact guarded `0.106.0` (Research 492) and exact guarded `0.113.0` (Research 494) alongside `0.79.0` and `0.81.2`.
+
+### Changed
+- Refresh `Cargo.lock` to the latest compatible versions while holding the qualified Bedrock SDK graph (Research 476), the chrono maintenance disposition crates, and `serde_json` `1.0.151` at their recorded pins.
+- Take outstanding private dependency majors: `agent-client-protocol` and `agent-client-protocol-http` `=2.0.0` to `=5.6.1`, `async-tungstenite` `=0.34.1` to `=0.35.0`, `base64` `0.22` to `0.23`, `getrandom` `0.2` to `0.4`, `nix` `0.31` to `0.32`, and `sha2` `0.10` to `0.11` (with `hex` `0.4`). The ACP SDK stays private to `swallowtail-transport-acp-remote`; Contract 035 records its normalization changes. No public API or MSRV change.
+- Move Swallowtail's repo-local `@agentclientprotocol/claude-agent-acp` sidecar pin from `0.81.2` through `0.106.0` to `0.113.0` (`package.json`, `package-lock.json`, and `http_mcp_live_gate`) and rewrite `http_mcp_live_gate` for the checked guarded launch.
+- Record the authorized `v0.7.0` source tag, hosted CI run, and post-tag consumer verification.
+
+### Fixed
+- Fix turn-end `session_info_update` race, manifest overlap checks, remote-control guard, and mode `0o700` live-gate stage directories in `swallowtail-adapter-claude-agent` and `swallowtail-host-local`.
+- Update `cookie` in `Cargo.lock` to clear a security advisory, and clear validation and retained-evidence papercuts.
+
 ## [0.7.0] - 2026-11-23
 
 See the [0.7.0 release notes](docs/releases/0.7.0.md) for compatibility, upgrade, and rollback.

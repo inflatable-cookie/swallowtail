@@ -582,6 +582,23 @@ source identities and receipts are recorded in the [release note](../../releases
 Authority does not cover registry publication, a GitHub Release object,
 consumer repins, new provider claims, or live work.
 
+## Approved v0.7.1 Tag Authority
+
+Tom answered "Accept" on 2026-11-29 to the Contract 036 Tag Request naming
+exact commit `28cce84a85c43e759da310096ed5e5e048a26287`. Authority covers
+local annotated `v0.7.1` tag creation and its push to
+`git@github.com:inflatable-cookie/swallowtail.git` at exactly that commit.
+The tag object is `9d5830a10d80c88932e0cf52d5cb5dd3b396f236`.
+
+The qualifying canonical hosted `main` push CI run was `46216892114`; all 12
+jobs passed at the authorized source commit. Post-tag `git ls-remote --tags`
+verified the tag object and peeled commit, and `effigy
+package:source-consumer` passed against the exact source commit. The immutable
+source identities and receipts are recorded in the [release note](../../releases/0.7.1.md).
+
+Authority does not cover registry publication, a GitHub Release object,
+consumer repins, new provider claims, or live work.
+
 ## Acceptance
 
 - all 40 `v0.3.3` packages are separately consumable from one exact source

@@ -68,18 +68,20 @@ jobs:
         run: |
           set -euo pipefail
           work=$(mktemp -d "$RUNNER_TEMP/acp239.XXXXXXXX")
-          echo "TMPDIR=$work" >> "$GITHUB_ENV"
-          echo "TMP=$work" >> "$GITHUB_ENV"
-          echo "TEMP=$work" >> "$GITHUB_ENV"
-          echo "ACP_TRUSTED_EVIDENCE=$work/evidence" >> "$GITHUB_ENV"
+          {
+            echo "TMPDIR=$work"
+            echo "TMP=$work"
+            echo "TEMP=$work"
+            echo "ACP_TRUSTED_EVIDENCE=$work/evidence"
+          } >> "$GITHUB_ENV"
           export TMPDIR="$work" TMP="$work" TEMP="$work"
           # Build only the exact CLI source, without Cargo's automatic fetch of
           # unrelated private fixture submodules in the upstream repository.
           git init "$work/effigy-source"
           git -C "$work/effigy-source" remote add origin https://github.com/inflatable-cookie/effigy.git
-          git -C "$work/effigy-source" fetch --depth 1 origin ee4ac29b6fff184669d702b22dcd1224aaf99713
+          git -C "$work/effigy-source" fetch --depth 1 origin 651d102a8c4e1fd34cbeca378c36bb42f7a6497a
           git -C "$work/effigy-source" checkout --detach --no-recurse-submodules FETCH_HEAD
-          test "$(git -C "$work/effigy-source" rev-parse HEAD)" = ee4ac29b6fff184669d702b22dcd1224aaf99713
+          test "$(git -C "$work/effigy-source" rev-parse HEAD)" = 651d102a8c4e1fd34cbeca378c36bb42f7a6497a
           # Reuse ordinary rust-cache build outputs for this exact tool source.
           CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target/acp-effigy" cargo install --path "$work/effigy-source" --debug --locked --root "$work/effigy" effigy
           echo "$work/effigy/bin" >> "$GITHUB_PATH"

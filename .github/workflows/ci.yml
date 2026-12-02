@@ -142,12 +142,18 @@ jobs:
         run: |
           set -euo pipefail
           tools=$(mktemp -d "$RUNNER_TEMP/effigy-tools.XXXXXXXX")
-          asset=effigy-x86_64-unknown-linux-gnu
-          digest=18c6e6b1626cdeafa05c97547d9da6c177825592814f837c9119980f9aa1fc34
-          curl --fail --location --max-time 60 --max-filesize 67108864 "https://github.com/inflatable-cookie/effigy/releases/download/v0.14.1/$asset" -o "$tools/effigy"
-          test "$(shasum -a 256 "$tools/effigy" | cut -d' ' -f1)" = "$digest"
-          chmod 700 "$tools/effigy"
-          echo "$tools" >> "$GITHUB_PATH"
+          commit=651d102a8c4e1fd34cbeca378c36bb42f7a6497a
+          archive_digest=4f39192d247adc1837b16af9b8e91c35718c6504a1b3d0ae5b159d4faf4786eb
+          archive="$tools/effigy-$commit.tar.gz"
+          source="$tools/source"
+          install_root="$tools/install"
+          rustup toolchain install 1.100.0 --profile minimal
+          curl --fail --location --max-time 60 --max-filesize 67108864 "https://github.com/inflatable-cookie/effigy/archive/$commit.tar.gz" -o "$archive"
+          test "$(shasum -a 256 "$archive" | cut -d' ' -f1)" = "$archive_digest"
+          mkdir -p "$source"
+          tar -xzf "$archive" --strip-components=1 -C "$source"
+          cargo +1.100.0 install --debug --locked --path "$source" --root "$install_root"
+          echo "$install_root/bin" >> "$GITHUB_PATH"
       - name: Docs links and selector gate tests
         run: |
           python3 scripts/check-docs-links.py

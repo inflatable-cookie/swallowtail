@@ -46,6 +46,12 @@ impl core::error::Error for swallowtail_adapter_pi::sidecar::protocol::PiSdkSide
 impl core::fmt::Display for swallowtail_adapter_pi::sidecar::protocol::PiSdkSidecarProtocolFailure
 pub fn swallowtail_adapter_pi::sidecar::protocol::PiSdkSidecarProtocolFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn swallowtail_adapter_pi::sidecar::protocol::decode_records(&[u8]) -> core::result::Result<alloc::vec::Vec<swallowtail_adapter_pi::sidecar::protocol::PiSdkSidecarRecordKind>, swallowtail_adapter_pi::sidecar::protocol::PiSdkSidecarProtocolFailure>
+pub enum swallowtail_adapter_pi::sidecar::PiSdkSidecarWire
+pub swallowtail_adapter_pi::sidecar::PiSdkSidecarWire::V1
+pub swallowtail_adapter_pi::sidecar::PiSdkSidecarWire::V2
+impl swallowtail_adapter_pi::PiSdkSidecarWire
+pub const fn swallowtail_adapter_pi::PiSdkSidecarWire::source_tag(self) -> &'static str
+pub const fn swallowtail_adapter_pi::PiSdkSidecarWire::version(self) -> &'static str
 pub struct swallowtail_adapter_pi::sidecar::PiSdkSidecarDriver
 impl swallowtail_adapter_pi::PiSdkSidecarDriver
 pub const fn swallowtail_adapter_pi::PiSdkSidecarDriver::new(swallowtail_runtime::host_reference::EnvironmentRef, swallowtail_core::runtime_identity::CredentialRef) -> Self
@@ -72,6 +78,7 @@ impl swallowtail_adapter_pi::PiSdkSidecarSessionPreparation
 pub fn swallowtail_adapter_pi::PiSdkSidecarSessionPreparation::from_admitted(&swallowtail_core::connection_lifecycle::records::AdmittedInstanceRecord, swallowtail_core::runtime_identity::InstanceRevision, swallowtail_core::runtime_identity::ExecutionHostId, swallowtail_core::runtime_identity::AccessProfileId, swallowtail_core::runtime_identity::ModelRouteId, swallowtail_core::runtime_identity::ModelRouteRevision, swallowtail_core::model::ProviderId, swallowtail_core::model::ModelId, swallowtail_runtime::host_reference::WorkingResourceRef, swallowtail_runtime::identity::RequestId) -> core::result::Result<Self, swallowtail_runtime::preparation::PreparationFailure>
 pub const fn swallowtail_adapter_pi::PiSdkSidecarSessionPreparation::new(swallowtail_core::runtime_identity::ConfiguredInstanceId, swallowtail_core::runtime_identity::InstanceRevision, swallowtail_core::runtime_identity::ExecutionHostId, swallowtail_core::runtime_identity::InstanceTargetRef, swallowtail_runtime::host_reference::EnvironmentRef, swallowtail_core::runtime_identity::CredentialRef, swallowtail_core::runtime_identity::AccessProfileId, swallowtail_core::runtime_identity::ModelRouteId, swallowtail_core::runtime_identity::ModelRouteRevision, swallowtail_core::model::ProviderId, swallowtail_core::model::ModelId, swallowtail_runtime::host_reference::WorkingResourceRef, swallowtail_runtime::identity::RequestId) -> Self
 pub const fn swallowtail_adapter_pi::PiSdkSidecarSessionPreparation::with_image_attachments(self) -> Self
+pub const fn swallowtail_adapter_pi::PiSdkSidecarSessionPreparation::with_wire(self, swallowtail_adapter_pi::PiSdkSidecarWire) -> Self
 pub const swallowtail_adapter_pi::sidecar::PI_SDK_SIDECAR_ADDABLE_ROUTE_ID: &str
 pub const swallowtail_adapter_pi::sidecar::PI_SDK_SIDECAR_BEHAVIOR: &str
 pub const swallowtail_adapter_pi::sidecar::PI_SDK_SIDECAR_CREDENTIAL_FIELD_ID: &str
@@ -86,10 +93,16 @@ pub const swallowtail_adapter_pi::sidecar::PI_SDK_SIDECAR_SDK_VERSION: &str
 pub const swallowtail_adapter_pi::sidecar::PI_SDK_SIDECAR_SIDECAR_AXIS: &str
 pub const swallowtail_adapter_pi::sidecar::PI_SDK_SIDECAR_SOURCE: &str
 pub const swallowtail_adapter_pi::sidecar::PI_SDK_SIDECAR_SOURCE_TAG: &str
+pub const swallowtail_adapter_pi::sidecar::PI_SDK_SIDECAR_V2_BEHAVIOR: &str
+pub const swallowtail_adapter_pi::sidecar::PI_SDK_SIDECAR_V2_ENTRY_FILE: &str
+pub const swallowtail_adapter_pi::sidecar::PI_SDK_SIDECAR_V2_SOURCE: &str
+pub const swallowtail_adapter_pi::sidecar::PI_SDK_SIDECAR_V2_SOURCE_TAG: &str
+pub const swallowtail_adapter_pi::sidecar::PI_SDK_SIDECAR_V2_WIRE: &str
 pub const swallowtail_adapter_pi::sidecar::PI_SDK_SIDECAR_WIRE: &str
 pub const swallowtail_adapter_pi::sidecar::PI_SDK_SIDECAR_WIRE_AXIS: &str
 pub fn swallowtail_adapter_pi::sidecar::pi_sdk_sidecar_addable_route_descriptor(&swallowtail_runtime::host_registry::HostServices) -> swallowtail_core::connection_lifecycle::descriptor::AddableRouteDescriptor
 pub fn swallowtail_adapter_pi::sidecar::pi_sdk_sidecar_descriptor() -> swallowtail_core::registration::DriverDescriptor
+pub fn swallowtail_adapter_pi::sidecar::pi_sdk_sidecar_descriptor_for_wire(swallowtail_adapter_pi::PiSdkSidecarWire) -> swallowtail_core::registration::DriverDescriptor
 pub fn swallowtail_adapter_pi::sidecar::pi_sdk_sidecar_node_binding(&str) -> core::option::Option<swallowtail_core::interface_version::InterfaceVersionBinding>
 pub fn swallowtail_adapter_pi::sidecar::pi_sdk_sidecar_node_claim() -> swallowtail_core::interface_version::claim::InterfaceCompatibilityClaim
 pub fn swallowtail_adapter_pi::sidecar::pi_sdk_sidecar_package_binding(&str) -> core::option::Option<swallowtail_core::interface_version::InterfaceVersionBinding>
@@ -99,6 +112,12 @@ pub fn swallowtail_adapter_pi::sidecar::pi_sdk_sidecar_sidecar_claim() -> swallo
 pub fn swallowtail_adapter_pi::sidecar::pi_sdk_sidecar_wire_binding(&str) -> core::option::Option<swallowtail_core::interface_version::InterfaceVersionBinding>
 pub fn swallowtail_adapter_pi::sidecar::pi_sdk_sidecar_wire_claim() -> swallowtail_core::interface_version::claim::InterfaceCompatibilityClaim
 pub fn swallowtail_adapter_pi::sidecar::prepare_pi_sdk_sidecar_session(swallowtail_adapter_pi::PiSdkSidecarSessionPreparation, swallowtail_runtime::session_options::SessionOptions) -> core::result::Result<swallowtail_adapter_pi::PiSdkSidecarPreparedSession, swallowtail_runtime::preparation::PreparationFailure>
+pub enum swallowtail_adapter_pi::PiSdkSidecarWire
+pub swallowtail_adapter_pi::PiSdkSidecarWire::V1
+pub swallowtail_adapter_pi::PiSdkSidecarWire::V2
+impl swallowtail_adapter_pi::PiSdkSidecarWire
+pub const fn swallowtail_adapter_pi::PiSdkSidecarWire::source_tag(self) -> &'static str
+pub const fn swallowtail_adapter_pi::PiSdkSidecarWire::version(self) -> &'static str
 pub struct swallowtail_adapter_pi::PiCatalogueProfileInput
 impl swallowtail_adapter_pi::PiCatalogueProfileInput
 pub const fn swallowtail_adapter_pi::PiCatalogueProfileInput::new(swallowtail_runtime::identity::RequestId) -> Self
@@ -209,6 +228,7 @@ impl swallowtail_adapter_pi::PiSdkSidecarSessionPreparation
 pub fn swallowtail_adapter_pi::PiSdkSidecarSessionPreparation::from_admitted(&swallowtail_core::connection_lifecycle::records::AdmittedInstanceRecord, swallowtail_core::runtime_identity::InstanceRevision, swallowtail_core::runtime_identity::ExecutionHostId, swallowtail_core::runtime_identity::AccessProfileId, swallowtail_core::runtime_identity::ModelRouteId, swallowtail_core::runtime_identity::ModelRouteRevision, swallowtail_core::model::ProviderId, swallowtail_core::model::ModelId, swallowtail_runtime::host_reference::WorkingResourceRef, swallowtail_runtime::identity::RequestId) -> core::result::Result<Self, swallowtail_runtime::preparation::PreparationFailure>
 pub const fn swallowtail_adapter_pi::PiSdkSidecarSessionPreparation::new(swallowtail_core::runtime_identity::ConfiguredInstanceId, swallowtail_core::runtime_identity::InstanceRevision, swallowtail_core::runtime_identity::ExecutionHostId, swallowtail_core::runtime_identity::InstanceTargetRef, swallowtail_runtime::host_reference::EnvironmentRef, swallowtail_core::runtime_identity::CredentialRef, swallowtail_core::runtime_identity::AccessProfileId, swallowtail_core::runtime_identity::ModelRouteId, swallowtail_core::runtime_identity::ModelRouteRevision, swallowtail_core::model::ProviderId, swallowtail_core::model::ModelId, swallowtail_runtime::host_reference::WorkingResourceRef, swallowtail_runtime::identity::RequestId) -> Self
 pub const fn swallowtail_adapter_pi::PiSdkSidecarSessionPreparation::with_image_attachments(self) -> Self
+pub const fn swallowtail_adapter_pi::PiSdkSidecarSessionPreparation::with_wire(self, swallowtail_adapter_pi::PiSdkSidecarWire) -> Self
 pub struct swallowtail_adapter_pi::PiSessionProfileInput
 impl swallowtail_adapter_pi::PiSessionProfileInput
 pub const fn swallowtail_adapter_pi::PiSessionProfileInput::new(swallowtail_runtime::identity::RequestId, swallowtail_adapter_pi::PiModelSelection, swallowtail_runtime::host_reference::WorkingResourceRef, swallowtail_runtime::session_options::SessionOptions) -> Self
@@ -230,6 +250,7 @@ pub fn swallowtail_adapter_pi::pi_rpc_claim() -> swallowtail_core::interface_ver
 pub fn swallowtail_adapter_pi::pi_rpc_descriptor() -> swallowtail_core::registration::DriverDescriptor
 pub fn swallowtail_adapter_pi::pi_sdk_sidecar_addable_route_descriptor(&swallowtail_runtime::host_registry::HostServices) -> swallowtail_core::connection_lifecycle::descriptor::AddableRouteDescriptor
 pub fn swallowtail_adapter_pi::pi_sdk_sidecar_descriptor() -> swallowtail_core::registration::DriverDescriptor
+pub fn swallowtail_adapter_pi::pi_sdk_sidecar_descriptor_for_wire(swallowtail_adapter_pi::PiSdkSidecarWire) -> swallowtail_core::registration::DriverDescriptor
 pub fn swallowtail_adapter_pi::pi_sdk_sidecar_node_binding(&str) -> core::option::Option<swallowtail_core::interface_version::InterfaceVersionBinding>
 pub fn swallowtail_adapter_pi::pi_sdk_sidecar_node_claim() -> swallowtail_core::interface_version::claim::InterfaceCompatibilityClaim
 pub fn swallowtail_adapter_pi::pi_sdk_sidecar_package_binding(&str) -> core::option::Option<swallowtail_core::interface_version::InterfaceVersionBinding>

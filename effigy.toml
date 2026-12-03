@@ -13,11 +13,21 @@ section = "Research Records"
 # Each task has a group and a one-line description. `visibility = "internal"`
 # hides a task from `effigy tasks` but it still runs by name; `visibility = "public"`
 # keeps a selector discoverable where docs, AGENTS.md or CI name it.
-"validate:copilot-acp-private-assessment" = [
+
+[tasks."validate:copilot-acp-private-assessment"]
+run = [
   "bash scripts/oxide-rust.sh nextest run --locked --profile ci --test-threads 1 -p swallowtail-adapter-copilot-cli --lib -E 'test(/assessment_tests::/)'",
   "python3 scripts/copilot-acp-private-assessment.py --self-test",
 ]
-"observe:copilot-acp-private-assessment" = "bash scripts/copilot-acp-original-entry.sh {args}"
+group = "Validate"
+description = "Run the Copilot ACP 1.0.95 private-assessment fake tests and validator self-test."
+visibility = "public"
+
+[tasks."observe:copilot-acp-private-assessment"]
+run = "bash scripts/copilot-acp-original-entry.sh {args}"
+group = "Probe"
+description = "Dispatch the ignored Copilot ACP 1.0.95 original-entry test with a bound payload."
+visibility = "public"
 
 [tasks."qa:docs:links"]
 run = "python3 scripts/check-docs-links.py"

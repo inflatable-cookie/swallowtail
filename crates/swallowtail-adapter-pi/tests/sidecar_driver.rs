@@ -6,6 +6,9 @@ mod catalogue;
 mod failures;
 #[path = "sidecar_driver/lifecycle.rs"]
 mod lifecycle;
+#[cfg(unix)]
+#[path = "sidecar_driver/node_wire.rs"]
+mod node_wire;
 #[path = "sidecar_driver/persistent.rs"]
 mod persistent;
 #[path = "sidecar_driver/persistent_replay.rs"]

@@ -410,6 +410,9 @@ upstream package release.
 The configured instance also binds the exact Node runtime and sidecar wire.
 Changing the runtime requirement, sidecar protocol, SDK lifecycle surface, or
 session attachment behavior requires its own corpus and claim revision.
+Preparation and catalogue preflight select one wire and its matching sidecar
+source before launch. Start-up checks the observed identity against that
+binding. An identity mismatch fails the operation and joins the process.
 
 ## Oh My Pi Mapping
 

@@ -1,3 +1,4 @@
+use super::PiSdkSidecarWire;
 use super::protocol::{
     PiSdkSidecarProtocolFailure, PiSdkSidecarProtocolFailureKind, PiSdkSidecarRecordKind,
 };
@@ -10,7 +11,8 @@ pub(crate) mod replay;
 pub(crate) use decode::decode_usage;
 use replay::PiSdkReplayItem;
 
-const MAXIMUM_RECORD_BYTES: usize = 1024 * 1024;
+const MAXIMUM_OUTPUT_RECORD_BYTES: usize = 1024 * 1024;
+const MAXIMUM_V2_COMMAND_RECORD_BYTES: usize = 2 * 1024 * 1024;
 pub(crate) const MAXIMUM_COMMAND_ID_BYTES: usize = 128;
 const MAXIMUM_FAILURE_CODE_BYTES: usize = 96;
 const MAXIMUM_FAILURE_MESSAGE_BYTES: usize = 512;
@@ -33,7 +35,7 @@ impl PiSdkSidecarDecoder {
         let scanned = swallowtail_runtime::scan_lines(
             &mut buffer,
             bytes,
-            MAXIMUM_RECORD_BYTES,
+            MAXIMUM_OUTPUT_RECORD_BYTES,
             || failure(PiSdkSidecarProtocolFailureKind::RecordTooLarge),
             |line| {
                 records.push(decode_record(swallowtail_runtime::strip_carriage_return(
@@ -191,6 +193,7 @@ impl PiSdkSidecarCommand {
 }
 
 pub(crate) fn encode_command(
+    wire: PiSdkSidecarWire,
     id: &str,
     command: PiSdkSidecarCommand,
     params: Value,
@@ -203,7 +206,11 @@ pub(crate) fn encode_command(
     });
     let mut bytes = serde_json::to_vec(&record)
         .map_err(|_| failure(PiSdkSidecarProtocolFailureKind::MalformedJson))?;
-    if bytes.len() + 1 > MAXIMUM_RECORD_BYTES {
+    let maximum = match wire {
+        PiSdkSidecarWire::V1 => 1024 * 1024,
+        PiSdkSidecarWire::V2 => MAXIMUM_V2_COMMAND_RECORD_BYTES,
+    };
+    if bytes.len() + 1 > maximum {
         return Err(failure(PiSdkSidecarProtocolFailureKind::RecordTooLarge));
     }
     bytes.push(b'\n');

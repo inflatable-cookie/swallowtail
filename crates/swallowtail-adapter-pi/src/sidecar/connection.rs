@@ -1,3 +1,4 @@
+use super::PiSdkSidecarWire;
 use super::failure::{failure, protocol_failure};
 use super::replay::ReplayCollector;
 use super::turn::SidecarActiveTurn;
@@ -33,6 +34,7 @@ pub(crate) struct CommandResult {
 pub(crate) struct SidecarConnection {
     process: Arc<dyn ProcessHandle>,
     services: HostServices,
+    wire: PiSdkSidecarWire,
     pending: Mutex<BTreeMap<String, PendingCommand>>,
     superseded_aborts: Mutex<BTreeSet<String>>,
     abandoned_close: Mutex<Option<String>>,
@@ -50,10 +52,20 @@ pub(crate) struct SidecarConnection {
 }
 
 impl SidecarConnection {
+    #[cfg(test)]
     pub(crate) fn new(process: Arc<dyn ProcessHandle>, services: HostServices) -> Arc<Self> {
+        Self::for_wire(process, services, PiSdkSidecarWire::V1)
+    }
+
+    pub(super) fn for_wire(
+        process: Arc<dyn ProcessHandle>,
+        services: HostServices,
+        wire: PiSdkSidecarWire,
+    ) -> Arc<Self> {
         Arc::new(Self {
             process,
             services,
+            wire,
             pending: Mutex::new(BTreeMap::new()),
             superseded_aborts: Mutex::new(BTreeSet::new()),
             abandoned_close: Mutex::new(None),
@@ -69,6 +81,10 @@ impl SidecarConnection {
             #[cfg(test)]
             send_registration_gate: Mutex::new(None),
         })
+    }
+
+    pub(super) const fn wire(&self) -> PiSdkSidecarWire {
+        self.wire
     }
 
     /// Allocates a unique, bounded, connection-owned wire command ID.
@@ -236,7 +252,8 @@ impl SidecarConnection {
         }
         // Encode before registering the correlation id: a record that cannot be
         // encoded must not consume one of the bounded pending slots forever.
-        let bytes = encode_command(&id, command, params).map_err(|_| protocol_failure())?;
+        let bytes =
+            encode_command(self.wire, &id, command, params).map_err(|_| protocol_failure())?;
         let (sender, response) = response_channel();
         let is_abort = abort_turn.is_some();
         {

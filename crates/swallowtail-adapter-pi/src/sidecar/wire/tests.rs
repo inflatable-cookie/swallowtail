@@ -217,6 +217,7 @@ fn terminal_and_diagnostic_records_are_bounded() {
 #[test]
 fn encoder_produces_qualified_lf_terminated_commands() {
     let bytes = encode_command(
+        super::PiSdkSidecarWire::V1,
         "c-7",
         PiSdkSidecarCommand::Prompt,
         serde_json::json!({"text": "hello"}),
@@ -245,4 +246,27 @@ fn encoder_produces_qualified_lf_terminated_commands() {
         assert!(ids.insert(command.as_str()));
     }
     assert_eq!(ids.len(), 10);
+}
+
+#[test]
+fn encoder_counts_utf8_bytes_and_lf_at_each_wire_bound() {
+    use super::PiSdkSidecarWire;
+    let command = PiSdkSidecarCommand::Prompt;
+    for (wire, limit) in [
+        (PiSdkSidecarWire::V1, 1 << 20),
+        (PiSdkSidecarWire::V2, 2 << 20),
+    ] {
+        let overhead = encode_command(wire, "c", command, serde_json::json!({"text": ""}))
+            .unwrap()
+            .len();
+        let budget = limit - overhead;
+        let text = "é".repeat(budget / 2) + &"x".repeat(budget % 2);
+        let bytes = encode_command(wire, "c", command, serde_json::json!({"text": text})).unwrap();
+        assert_eq!(bytes.len(), limit);
+        let over = encode_command(wire, "c", command, serde_json::json!({"text": text + "x"}));
+        assert_eq!(
+            over.unwrap_err().kind(),
+            PiSdkSidecarProtocolFailureKind::RecordTooLarge
+        );
+    }
 }

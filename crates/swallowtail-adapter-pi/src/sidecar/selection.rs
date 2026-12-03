@@ -7,7 +7,8 @@
 
 use super::{
     PI_SDK_SIDECAR_BEHAVIOR, PI_SDK_SIDECAR_NODE_RUNTIME, PI_SDK_SIDECAR_SOURCE_TAG,
-    PI_SDK_SIDECAR_WIRE,
+    PI_SDK_SIDECAR_V2_BEHAVIOR, PI_SDK_SIDECAR_V2_SDK_VERSION, PI_SDK_SIDECAR_V2_SOURCE_TAG,
+    PI_SDK_SIDECAR_V2_WIRE, PI_SDK_SIDECAR_WIRE,
 };
 use crate::failure::failure;
 use swallowtail_core::{
@@ -31,6 +32,50 @@ const QUALIFIED_SDK_VERSIONS: [&str; 18] = [
     "0.99.0", "0.99.1", "0.99.2", "1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.1.0",
 ];
 
+/// Exact wire selected for a host-approved Pi SDK sidecar asset.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PiSdkSidecarWire {
+    /// The released v1 sidecar and its existing prepared bindings.
+    V1,
+    /// The v2 sidecar with byte-bounded commands and prompt rejection handling.
+    V2,
+}
+
+impl PiSdkSidecarWire {
+    /// Returns the exact opaque wire version used in a preflight binding.
+    #[must_use]
+    pub const fn version(self) -> &'static str {
+        match self {
+            Self::V1 => PI_SDK_SIDECAR_WIRE,
+            Self::V2 => PI_SDK_SIDECAR_V2_WIRE,
+        }
+    }
+
+    /// Returns the matching source identity used in a preflight binding.
+    #[must_use]
+    pub const fn source_tag(self) -> &'static str {
+        match self {
+            Self::V1 => PI_SDK_SIDECAR_SOURCE_TAG,
+            Self::V2 => PI_SDK_SIDECAR_V2_SOURCE_TAG,
+        }
+    }
+
+    pub(super) const fn behavior(self) -> &'static str {
+        match self {
+            Self::V1 => PI_SDK_SIDECAR_BEHAVIOR,
+            Self::V2 => PI_SDK_SIDECAR_V2_BEHAVIOR,
+        }
+    }
+
+    fn from_version(value: &str) -> Option<Self> {
+        match value {
+            PI_SDK_SIDECAR_WIRE => Some(Self::V1),
+            PI_SDK_SIDECAR_V2_WIRE => Some(Self::V2),
+            _ => None,
+        }
+    }
+}
+
 /// Parses one exact sidecar SDK package semantic-version binding.
 #[must_use]
 pub fn pi_sdk_sidecar_package_binding(value: &str) -> Option<InterfaceVersionBinding> {
@@ -53,9 +98,7 @@ pub fn pi_sdk_sidecar_node_binding(value: &str) -> Option<InterfaceVersionBindin
 /// Binds the exact opaque sidecar wire identity.
 #[must_use]
 pub fn pi_sdk_sidecar_wire_binding(value: &str) -> Option<InterfaceVersionBinding> {
-    if value != PI_SDK_SIDECAR_WIRE {
-        return None;
-    }
+    PiSdkSidecarWire::from_version(value)?;
     Some(InterfaceVersionBinding::new(
         InterfaceVersionAxis::new(PI_SDK_SIDECAR_WIRE_AXIS).expect("static sidecar axis is valid"),
         InterfaceVersion::new(value).ok()?,
@@ -65,7 +108,10 @@ pub fn pi_sdk_sidecar_wire_binding(value: &str) -> Option<InterfaceVersionBindin
 /// Binds the exact opaque sidecar source tag.
 #[must_use]
 pub fn pi_sdk_sidecar_sidecar_binding(value: &str) -> Option<InterfaceVersionBinding> {
-    if value != PI_SDK_SIDECAR_SOURCE_TAG {
+    if !matches!(
+        value,
+        PI_SDK_SIDECAR_SOURCE_TAG | PI_SDK_SIDECAR_V2_SOURCE_TAG
+    ) {
         return None;
     }
     Some(InterfaceVersionBinding::new(
@@ -85,8 +131,24 @@ pub fn pi_sdk_sidecar_package_claim() -> InterfaceCompatibilityClaim {
         InterfaceVersionScheme::Semantic,
         QUALIFIED_SDK_VERSIONS
             .into_iter()
-            .map(exact_package_segment),
+            .map(|version| exact_segment(version, PI_SDK_SIDECAR_BEHAVIOR)),
     )
+}
+
+pub(super) fn package_claim(wire: PiSdkSidecarWire) -> InterfaceCompatibilityClaim {
+    match wire {
+        PiSdkSidecarWire::V1 => pi_sdk_sidecar_package_claim(),
+        PiSdkSidecarWire::V2 => claim_with_segments(
+            "pi.sdk-sidecar.package-wire-v2",
+            InterfaceVersionAxis::new(PI_SDK_SIDECAR_PACKAGE_AXIS)
+                .expect("static sidecar axis is valid"),
+            InterfaceVersionScheme::Semantic,
+            [exact_segment(
+                PI_SDK_SIDECAR_V2_SDK_VERSION,
+                wire.behavior(),
+            )],
+        ),
+    }
 }
 
 /// Returns the qualified-only Node runtime claim for the maintained segment.
@@ -114,48 +176,77 @@ pub fn pi_sdk_sidecar_node_claim() -> InterfaceCompatibilityClaim {
 /// Returns the qualified-only one-point sidecar wire claim.
 #[must_use]
 pub fn pi_sdk_sidecar_wire_claim() -> InterfaceCompatibilityClaim {
-    claim(
-        "pi.sdk-sidecar.wire-v1",
+    wire_claim(PiSdkSidecarWire::V1)
+}
+
+pub(super) fn wire_claim(wire: PiSdkSidecarWire) -> InterfaceCompatibilityClaim {
+    opaque_claim(
+        match wire {
+            PiSdkSidecarWire::V1 => "pi.sdk-sidecar.wire-v1",
+            PiSdkSidecarWire::V2 => "pi.sdk-sidecar.wire-v2",
+        },
         InterfaceVersionAxis::new(PI_SDK_SIDECAR_WIRE_AXIS).expect("static sidecar axis is valid"),
-        InterfaceVersionScheme::Opaque,
-        InterfaceVersion::new(PI_SDK_SIDECAR_WIRE).expect("static sidecar version is valid"),
+        wire.version(),
+        wire.behavior(),
     )
 }
 
 /// Returns the qualified-only one-point sidecar source-tag claim.
 #[must_use]
 pub fn pi_sdk_sidecar_sidecar_claim() -> InterfaceCompatibilityClaim {
-    claim(
-        "pi.sdk-sidecar.sidecar-v1",
+    sidecar_claim(PiSdkSidecarWire::V1)
+}
+
+pub(super) fn sidecar_claim(wire: PiSdkSidecarWire) -> InterfaceCompatibilityClaim {
+    opaque_claim(
+        match wire {
+            PiSdkSidecarWire::V1 => "pi.sdk-sidecar.sidecar-v1",
+            PiSdkSidecarWire::V2 => "pi.sdk-sidecar.sidecar-v2",
+        },
         InterfaceVersionAxis::new(PI_SDK_SIDECAR_SIDECAR_AXIS)
             .expect("static sidecar axis is valid"),
-        InterfaceVersionScheme::Opaque,
-        InterfaceVersion::new(PI_SDK_SIDECAR_SOURCE_TAG)
-            .expect("static sidecar source tag is valid"),
+        wire.source_tag(),
+        wire.behavior(),
     )
 }
 
 pub(crate) fn validate_pi_sdk_sidecar_plan_versions(
     plan: &PreflightPlan,
 ) -> Result<(), RuntimeFailure> {
+    let wire = plan_wire(plan)?;
+    if plan.transport_family().as_str() != wire.version() {
+        return Err(version_incompatible());
+    }
     for claim in [
-        pi_sdk_sidecar_package_claim(),
+        package_claim(wire),
         pi_sdk_sidecar_node_claim(),
-        pi_sdk_sidecar_wire_claim(),
-        pi_sdk_sidecar_sidecar_claim(),
+        wire_claim(wire),
+        sidecar_claim(wire),
     ] {
         validate_axis(plan, &claim)?;
     }
     Ok(())
 }
 
-fn validate_axis(
-    plan: &PreflightPlan,
-    claim: &InterfaceCompatibilityClaim,
-) -> Result<(), RuntimeFailure> {
+pub(super) fn plan_wire(plan: &PreflightPlan) -> Result<PiSdkSidecarWire, RuntimeFailure> {
+    let binding = bound_axis(plan, PI_SDK_SIDECAR_WIRE_AXIS)?;
+    PiSdkSidecarWire::from_version(binding.version().as_str()).ok_or_else(version_incompatible)
+}
+
+pub(super) fn bound_version<'a>(plan: &'a PreflightPlan, axis: &str) -> &'a str {
+    bound_axis(plan, axis)
+        .expect("validated sidecar plan binds every axis")
+        .version()
+        .as_str()
+}
+
+fn bound_axis<'a>(
+    plan: &'a PreflightPlan,
+    axis: &str,
+) -> Result<&'a InterfaceVersionBinding, RuntimeFailure> {
     let mut bindings = plan
         .interface_versions()
-        .filter(|binding| binding.axis() == claim.axis());
+        .filter(|binding| binding.axis().as_str() == axis);
     let binding = bindings.next().ok_or_else(|| {
         failure(
             "swallowtail.pi.sdk-sidecar.version_missing",
@@ -168,41 +259,49 @@ fn validate_axis(
             "Pi SDK sidecar plan contains more than one version on one axis",
         ));
     }
+    Ok(binding)
+}
+
+fn validate_axis(
+    plan: &PreflightPlan,
+    claim: &InterfaceCompatibilityClaim,
+) -> Result<(), RuntimeFailure> {
+    let binding = bound_axis(plan, claim.axis().as_str())?;
     let assessment = claim.assess(binding.version());
-    if assessment != plan.assess_interface_version(binding)
-        || !assessment.is_permitted()
-        || assessment
-            .behavior_revision()
-            .is_none_or(|revision| revision.as_str() != PI_SDK_SIDECAR_BEHAVIOR)
-    {
-        return Err(failure(
-            "swallowtail.pi.sdk-sidecar.version_incompatible",
-            "Pi SDK sidecar bound version is incompatible with this driver",
-        ));
+    if !assessment.is_permitted() || assessment != plan.assess_interface_version(binding) {
+        return Err(version_incompatible());
     }
     Ok(())
 }
 
-fn claim(
+fn version_incompatible() -> RuntimeFailure {
+    failure(
+        "swallowtail.pi.sdk-sidecar.version_incompatible",
+        "Pi SDK sidecar bound version is incompatible with this driver",
+    )
+}
+
+fn opaque_claim(
     id: &str,
     axis: InterfaceVersionAxis,
-    scheme: InterfaceVersionScheme,
-    version: InterfaceVersion,
+    version: &str,
+    behavior: &str,
 ) -> InterfaceCompatibilityClaim {
-    claim_with_segments(id, axis, scheme, [exact_segment(version)])
+    claim_with_segments(
+        id,
+        axis,
+        InterfaceVersionScheme::Opaque,
+        [exact_segment(version, behavior)],
+    )
 }
 
-fn exact_package_segment(value: &str) -> swallowtail_core::InterfaceVersionSegment {
-    // Callers are limited to the compile-time qualified package-point list.
-    let version = InterfaceVersion::new(value)
-        .unwrap_or_else(|_| unreachable!("qualified SDK package points are valid versions"));
-    exact_segment(version)
-}
-
-fn exact_segment(version: InterfaceVersion) -> swallowtail_core::InterfaceVersionSegment {
+fn exact_segment(version: &str, behavior: &str) -> swallowtail_core::InterfaceVersionSegment {
+    // Callers pass only the compiled-in qualified points.
+    let version = InterfaceVersion::new(version)
+        .unwrap_or_else(|_| unreachable!("qualified sidecar points are valid versions"));
     swallowtail_core::InterfaceVersionSegment::exact(
         version,
-        InterfaceBehaviorRevision::new(PI_SDK_SIDECAR_BEHAVIOR)
+        InterfaceBehaviorRevision::new(behavior)
             .expect("static sidecar behavior revision is valid"),
         InterfaceSupportStatus::Maintained,
     )
@@ -324,10 +423,10 @@ mod tests {
     }
 
     #[test]
-    fn source_tag_remains_bound_to_the_adapter_release() {
+    fn source_tag_keeps_the_released_v1_identity() {
         assert_eq!(
             PI_SDK_SIDECAR_SOURCE_TAG,
-            format!("swallowtail-pi-sdk-sidecar@{}", env!("CARGO_PKG_VERSION"))
+            "swallowtail-pi-sdk-sidecar@0.7.1"
         );
     }
 

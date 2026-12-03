@@ -1,6 +1,7 @@
 use super::make_host_id;
 use crate::support::{FIXTURE_SESSION_REF, SidecarFixtureHost, SidecarScenario, close_session};
 use futures_executor::block_on;
+use swallowtail_adapter_pi::sidecar::PiSdkSidecarWire;
 use swallowtail_adapter_pi::{PiSdkSidecarSessionPreparation, prepare_pi_sdk_sidecar_session};
 use swallowtail_core::{
     AccessProfileId, ConfiguredInstanceId, ExecutionHostId, InstanceRevision, InstanceTargetRef,
@@ -11,7 +12,10 @@ use swallowtail_runtime::{
     WorkingResourceRef,
 };
 
-fn preparation(host: ExecutionHostId, request_id: &str) -> PiSdkSidecarSessionPreparation {
+pub(super) fn preparation(
+    host: ExecutionHostId,
+    request_id: &str,
+) -> PiSdkSidecarSessionPreparation {
     PiSdkSidecarSessionPreparation::new(
         ConfiguredInstanceId::new("pi.fixture.sdk-sidecar.instance").expect("valid instance"),
         InstanceRevision::new("fixture-revision").expect("valid revision"),
@@ -81,7 +85,7 @@ fn persisted_bindings_round_trip_only_under_exact_dimensions() {
         SessionOptions::default(),
     )
     .expect("sidecar session prepares");
-    let services = fixture.services(host_id);
+    let services = fixture.services(host_id.clone());
     let session = block_on(prepared.open_session(services.clone())).expect("sidecar session opens");
     let binding = session.resume_binding().expect("binding exists").clone();
     let resource = prepared
@@ -106,6 +110,17 @@ fn persisted_bindings_round_trip_only_under_exact_dimensions() {
     )
     .expect("binding restores under exact dimensions");
     assert_eq!(restored, binding);
+
+    let v2 = prepare_pi_sdk_sidecar_session(
+        preparation(host_id, "sidecar-persist").with_wire(PiSdkSidecarWire::V2),
+        SessionOptions::default(),
+    )
+    .expect("explicit v2 sidecar session prepares");
+    assert!(
+        SessionResumeBinding::restore_persisted(&record, v2.plan(), &resource, &ambient_read())
+            .is_err(),
+        "the v1 binding can only restore with the v1 plan",
+    );
 
     // Drifted working resource never reconstructs a binding.
     let drifted = SessionResumeBinding::restore_persisted(

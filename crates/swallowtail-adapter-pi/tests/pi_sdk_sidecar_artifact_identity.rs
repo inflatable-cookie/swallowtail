@@ -2,7 +2,10 @@ use std::collections::BTreeSet;
 
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use swallowtail_adapter_pi::sidecar::PI_SDK_SIDECAR_SOURCE;
+use swallowtail_adapter_pi::sidecar::{
+    PI_SDK_SIDECAR_SOURCE, PI_SDK_SIDECAR_V2_ENTRY_FILE, PI_SDK_SIDECAR_V2_SOURCE,
+    PiSdkSidecarWire, pi_sdk_sidecar_descriptor_for_wire, protocol::decode_records,
+};
 
 const IDENTITY: &str = include_str!("fixtures/pi-sdk-sidecar-1.1.0/identity.json");
 const INVENTORY: &str = include_str!("fixtures/pi-sdk-sidecar-1.1.0/dist-inventory.json");
@@ -255,6 +258,89 @@ const SELECTED_SOURCES: [&str; 29] = [
 
 fn sha256(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
+}
+
+#[test]
+fn v2_asset_corpus_and_claims_have_exact_identities() {
+    use swallowtail_adapter_pi::{
+        PI_SDK_SIDECAR_NODE_AXIS, PI_SDK_SIDECAR_PACKAGE_AXIS, PI_SDK_SIDECAR_SIDECAR_AXIS,
+        PI_SDK_SIDECAR_WIRE_AXIS, pi_sdk_sidecar_descriptor,
+    };
+    use swallowtail_core::{InterfaceVersion, InterfaceVersionAxis};
+
+    let protocol = include_bytes!("fixtures/pi-sdk-sidecar-v2/protocol.json");
+    let results = include_bytes!("fixtures/pi-sdk-sidecar-v2/results.jsonl");
+    for (bytes, expected) in [
+        (
+            protocol.as_slice(),
+            "9da21ffa6b281f23309f1d8ec844bd220fe27c4794a905fdd6994d838a67b625",
+        ),
+        (
+            results.as_slice(),
+            "2e13937ad1c397206f6b4b9b8310758311e3fc8bf736ee3ecbc31f66b548060c",
+        ),
+        (
+            include_bytes!("fixtures/pi-sdk-sidecar-v2/fake-sdk.mjs").as_slice(),
+            "b176e95ea6fd46495b8b0b12cf999bfdac451e110e14e5b5cff4366ee0bf7f2a",
+        ),
+        (
+            include_bytes!("fixtures/pi-sdk-sidecar-v2/wire-proof.mjs").as_slice(),
+            "26f6a4f5c37733061820f5447f6d69f4499ff4b9d14bf88e2967ddf77b8a53a8",
+        ),
+    ] {
+        assert_eq!(sha256(bytes), expected);
+    }
+    assert_eq!(decode_records(results).unwrap().len(), 8);
+    let protocol: Value = serde_json::from_slice(protocol).unwrap();
+    let identity = &protocol["bootstrap_identity"];
+    let wire = PiSdkSidecarWire::V2;
+    assert_eq!(protocol["entry_file"], PI_SDK_SIDECAR_V2_ENTRY_FILE);
+    assert_eq!(identity["wire"], wire.version());
+    assert_eq!(identity["sidecarSource"], wire.source_tag());
+    assert_eq!(
+        identity["sourceSha256"],
+        sha256(PI_SDK_SIDECAR_V2_SOURCE.as_bytes())
+    );
+
+    let descriptor = pi_sdk_sidecar_descriptor_for_wire(wire);
+    let v1 = pi_sdk_sidecar_descriptor();
+    assert_eq!(descriptor.identity(), v1.identity());
+    assert_eq!(descriptor.transport_family().as_str(), wire.version());
+    for (axis, claim_key, version, rejected) in [
+        (
+            PI_SDK_SIDECAR_WIRE_AXIS,
+            "wire_claim",
+            wire.version(),
+            PiSdkSidecarWire::V1.version(),
+        ),
+        (
+            PI_SDK_SIDECAR_SIDECAR_AXIS,
+            "sidecar_claim",
+            wire.source_tag(),
+            PiSdkSidecarWire::V1.source_tag(),
+        ),
+        (
+            PI_SDK_SIDECAR_PACKAGE_AXIS,
+            "package_claim",
+            "1.1.0",
+            "1.0.4",
+        ),
+    ] {
+        let axis = InterfaceVersionAxis::new(axis).unwrap();
+        let claim = descriptor.interface_compatibility(&axis).unwrap();
+        assert_eq!(protocol[claim_key], claim.id().as_str());
+        let bound = claim.assess(&InterfaceVersion::new(version).unwrap());
+        assert_eq!(
+            bound.behavior_revision().unwrap().as_str(),
+            identity["behavior"]
+        );
+        assert!(!claim.permits(&InterfaceVersion::new(rejected).unwrap()));
+    }
+    let node_axis = InterfaceVersionAxis::new(PI_SDK_SIDECAR_NODE_AXIS).unwrap();
+    assert_eq!(
+        descriptor.interface_compatibility(&node_axis),
+        v1.interface_compatibility(&node_axis),
+    );
 }
 
 fn adjacent_hops() -> Vec<String> {

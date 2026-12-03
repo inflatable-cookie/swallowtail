@@ -288,6 +288,7 @@ impl PiSdkSidecarDriver {
         deadline_code: &'static str,
         services: HostServices,
     ) -> Result<PendingSession, RuntimeFailure> {
+        let wire = super::selection::plan_wire(plan)?;
         let scope = ScopeId::new(format!("pi-sdk-sidecar:{kind}:{}", request_id.as_str()))
             .map_err(|_| {
                 failure(
@@ -390,7 +391,7 @@ impl PiSdkSidecarDriver {
                 return Err(error);
             }
         };
-        let connection = SidecarConnection::new(Arc::clone(&process), services.clone());
+        let connection = SidecarConnection::for_wire(Arc::clone(&process), services.clone(), wire);
         let pump = Arc::clone(&connection);
         let pump_task =
             match crate::driver::cleanup::spawn_session_pump(scope, &services, pump.pump()) {
@@ -444,4 +445,4 @@ pub(super) fn session_binding(
     ))
 }
 
-pub use descriptor::pi_sdk_sidecar_descriptor;
+pub use descriptor::{pi_sdk_sidecar_descriptor, pi_sdk_sidecar_descriptor_for_wire};

@@ -181,6 +181,147 @@ pub(super) fn respond(
                     state,
                     json!({"type": "summarization_retry_attempt_start", "source": "compaction", "reason": "threshold"}),
                 ),
+                Scenario::CacheWarmTwoTurns => {
+                    let prompt_count = state
+                        .input
+                        .iter()
+                        .filter(|entry| entry["type"] == "prompt")
+                        .count();
+                    if prompt_count == 1 {
+                        output(
+                            state,
+                            json!({"type": "message_start", "message": {"role": "assistant"}}),
+                        );
+                        output(
+                            state,
+                            json!({"type": "message_update", "message": {}, "assistantMessageEvent": {"type": "text_delta", "contentIndex": 0, "delta": "turn one answer", "partial": {}}}),
+                        );
+                        output(
+                            state,
+                            json!({"type": "message_end", "message": {"role": "assistant", "stopReason": "stop", "usage": {"input": 100, "output": 20, "cacheRead": 10, "cacheWrite": 5}}}),
+                        );
+                        output(
+                            state,
+                            json!({"type": "agent_end", "messages": [], "willRetry": false}),
+                        );
+                        output(state, json!({"type": "agent_settled", "aborted": false}));
+                    } else {
+                        output(
+                            state,
+                            json!({"type": "message_start", "message": {"role": "assistant"}}),
+                        );
+                        output(
+                            state,
+                            json!({
+                                "type": "entry_appended",
+                                "entry": {
+                                    "type": "usage",
+                                    "id": "warm-active-1",
+                                    "parentId": "msg-1",
+                                    "timestamp": "2026-12-03T12:00:05.000Z",
+                                    "kind": "cache_warm",
+                                    "provider": "fixture-provider",
+                                    "model": "fixture-model",
+                                    "usage": {
+                                        "input": 777,
+                                        "output": 1,
+                                        "cacheRead": 6666,
+                                        "cacheWrite": 0,
+                                        "totalTokens": 7444,
+                                        "cost": {
+                                            "input": 0.002331,
+                                            "output": 0.000015,
+                                            "cacheRead": 0.0019998,
+                                            "cacheWrite": 0.0,
+                                            "total": 0.0043458
+                                        }
+                                    }
+                                }
+                            }),
+                        );
+                        output(
+                            state,
+                            json!({"type": "message_update", "message": {}, "assistantMessageEvent": {"type": "text_delta", "contentIndex": 0, "delta": "turn two answer", "partial": {}}}),
+                        );
+                        output(
+                            state,
+                            json!({"type": "message_end", "message": {"role": "assistant", "stopReason": "stop", "usage": {"input": 50, "output": 10, "cacheRead": 40, "cacheWrite": 0}}}),
+                        );
+                        output(
+                            state,
+                            json!({"type": "agent_end", "messages": [], "willRetry": false}),
+                        );
+                        output(state, json!({"type": "agent_settled", "aborted": false}));
+                    }
+                }
+                Scenario::ToolSuccessAndBodyError => {
+                    let prompt_count = state
+                        .input
+                        .iter()
+                        .filter(|entry| entry["type"] == "prompt")
+                        .count();
+                    if prompt_count == 1 {
+                        // Successful tool execution (body entered -> durationMs present, isError false).
+                        output(
+                            state,
+                            json!({"type": "tool_execution_start", "toolCallId": "call_ok", "toolName": "read", "args": {"path": "README.md"}}),
+                        );
+                        output(
+                            state,
+                            json!({"type": "tool_execution_end", "toolCallId": "call_ok", "toolName": "read", "result": {"content": [{"type": "text", "text": "ok"}], "details": {}}, "isError": false, "durationMs": 12}),
+                        );
+                        output(
+                            state,
+                            json!({"type": "message_update", "message": {}, "assistantMessageEvent": {"type": "text_delta", "contentIndex": 0, "delta": "read ok", "partial": {}}}),
+                        );
+                        settled(state, Some(false));
+                    } else {
+                        // Error after body entry (durationMs present, isError true).
+                        output(
+                            state,
+                            json!({"type": "tool_execution_start", "toolCallId": "call_body_err", "toolName": "read", "args": {"path": "missing.txt"}}),
+                        );
+                        output(
+                            state,
+                            json!({"type": "tool_execution_end", "toolCallId": "call_body_err", "toolName": "read", "result": {"content": [{"type": "text", "text": "ENOENT"}], "details": {}}, "isError": true, "durationMs": 7}),
+                        );
+                        output(
+                            state,
+                            json!({"type": "message_update", "message": {}, "assistantMessageEvent": {"type": "text_delta", "contentIndex": 0, "delta": "handled error", "partial": {}}}),
+                        );
+                        settled(state, Some(false));
+                    }
+                }
+                Scenario::ToolPreExecRejectionAndAbortedBatch => {
+                    let prompt_count = state
+                        .input
+                        .iter()
+                        .filter(|entry| entry["type"] == "prompt")
+                        .count();
+                    if prompt_count == 1 {
+                        // Pre-execution rejection (no durationMs, isError true).
+                        output(
+                            state,
+                            json!({"type": "tool_execution_start", "toolCallId": "call_pre_err", "toolName": "unknown_tool", "args": {}}),
+                        );
+                        output(
+                            state,
+                            json!({"type": "tool_execution_end", "toolCallId": "call_pre_err", "toolName": "unknown_tool", "result": {"content": [{"type": "text", "text": "Tool unknown_tool not found"}], "details": {}}, "isError": true}),
+                        );
+                        output(
+                            state,
+                            json!({"type": "message_update", "message": {}, "assistantMessageEvent": {"type": "text_delta", "contentIndex": 0, "delta": "handled rejection", "partial": {}}}),
+                        );
+                        settled(state, Some(false));
+                    } else {
+                        // Interrupted two-tool batch (1.6.0+): emit call_1 start and hold until
+                        // the caller explicitly requests cancellation (abort command).
+                        output(
+                            state,
+                            json!({"type": "tool_execution_start", "toolCallId": "call_1", "toolName": "read", "args": {"path": "a.rs"}}),
+                        );
+                    }
+                }
                 Scenario::Hold
                 | Scenario::AbortRejected
                 | Scenario::ResponseMismatch
@@ -208,7 +349,23 @@ pub(super) fn respond(
                 state,
                 json!({"id": id, "type": "response", "command": "abort", "success": true}),
             );
-            settled(state, Some(false));
+            if matches!(scenario, Scenario::ToolPreExecRejectionAndAbortedBatch) {
+                output(
+                    state,
+                    json!({"type": "tool_execution_end", "toolCallId": "call_1", "toolName": "read", "result": {"content": [{"type": "text", "text": "Operation aborted"}], "details": {}}, "isError": true, "durationMs": 4}),
+                );
+                output(
+                    state,
+                    json!({"type": "tool_execution_start", "toolCallId": "call_2", "toolName": "grep", "args": {"pattern": "foo"}}),
+                );
+                output(
+                    state,
+                    json!({"type": "tool_execution_end", "toolCallId": "call_2", "toolName": "grep", "result": {"content": [{"type": "text", "text": "Operation aborted"}], "details": {}}, "isError": true}),
+                );
+                settled(state, Some(true));
+            } else {
+                settled(state, Some(false));
+            }
         }
         _ => return Err(fixture_failure()),
     }

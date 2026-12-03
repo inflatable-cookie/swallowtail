@@ -4,8 +4,8 @@ use std::fmt;
 mod wire;
 
 pub(crate) use wire::{
-    PiAgentEvent, PiRpcDecoder, PiRpcRecord, PiUiDialog, PiUiDialogMethod, PiUiDisplay,
-    PiUiDisplayKind,
+    PiAgentEvent, PiRpcDecoder, PiRpcRecord, PiSessionNotice, PiUiDialog, PiUiDialogMethod,
+    PiUiDisplay, PiUiDisplayKind,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -202,6 +202,60 @@ mod tests {
             panic!("malformed aborted value fails closed");
         };
         assert_eq!(error.kind(), PiRpcProtocolFailureKind::UnknownRecord);
+    }
+
+    #[test]
+    fn cache_warm_entry_appended_classifies_as_session_notice_and_malformed_fails_closed() {
+        use crate::protocol::wire::PiSessionNotice;
+
+        for bytes in [
+            br#"{"type":"entry_appended","entry":{"type":"usage","id":"u1","parentId":"p1","timestamp":"2026-12-03T12:00:00.000Z","kind":"cache_warm","provider":"fixture-provider","model":"fixture-model","usage":{"input":10,"output":1,"cacheRead":500,"cacheWrite":0,"totalTokens":511,"cost":{"input":0.0001,"output":0.00002,"cacheRead":0.0005,"cacheWrite":0.0,"total":0.00062}}}}"#.as_slice(),
+            br#"{"type":"entry_appended","entry":{"type":"usage","id":"u2","parentId":null,"timestamp":"2026-12-03T12:00:01.000Z","kind":"cache_warm","provider":"fixture-provider","model":"fixture-model","usage":{"input":0,"output":1,"cacheRead":500,"cacheWrite":0,"totalTokens":501,"cost":{"input":0.0,"output":0.00002,"cacheRead":0.0005,"cacheWrite":0.0,"total":0.00052}},"note":"extension override"}}"#.as_slice(),
+        ] {
+            let record = decode_record(bytes).expect("valid cache_warm entry decodes");
+            assert!(matches!(
+                record,
+                PiRpcRecord::SessionNotice(PiSessionNotice::CacheWarm)
+            ));
+            assert_eq!(record.kind(), PiRpcRecordKind::AgentEvent);
+        }
+
+        // Non-cache-warm entry_appended remains a turn-scoped bounded unknown.
+        let other = decode_record(
+            br#"{"type":"entry_appended","entry":{"type":"message","id":"m1","parentId":null,"timestamp":"2026-12-03T12:00:00.000Z"}}"#,
+        )
+        .expect("non-cache-warm entry stays bounded unknown");
+        assert!(matches!(
+            other,
+            PiRpcRecord::AgentEvent(PiAgentEvent::Unknown(ref kind)) if kind == "entry_appended"
+        ));
+
+        // Malformed cache_warm or missing required SessionEntryBase/Usage fields fail closed.
+        for bad in [
+            br#"{"type":"entry_appended"}"#.as_slice(),
+            br#"{"type":"entry_appended","entry":"not-an-object"}"#.as_slice(),
+            // Missing required parentId key.
+            br#"{"type":"entry_appended","entry":{"type":"usage","id":"u1","timestamp":"2026-12-03T12:00:00.000Z","kind":"cache_warm","provider":"fixture-provider","model":"fixture-model","usage":{"input":1,"output":1,"cacheRead":0,"cacheWrite":0,"totalTokens":2,"cost":{"input":0.0,"output":0.0,"cacheRead":0.0,"cacheWrite":0.0,"total":0.0}}}}"#.as_slice(),
+            // Missing required totalTokens.
+            br#"{"type":"entry_appended","entry":{"type":"usage","id":"u1","parentId":"p1","timestamp":"2026-12-03T12:00:00.000Z","kind":"cache_warm","provider":"fixture-provider","model":"fixture-model","usage":{"input":1,"output":1,"cacheRead":0,"cacheWrite":0,"cost":{"input":0.0,"output":0.0,"cacheRead":0.0,"cacheWrite":0.0,"total":0.0}}}}"#.as_slice(),
+            // Missing required cost object.
+            br#"{"type":"entry_appended","entry":{"type":"usage","id":"u1","parentId":"p1","timestamp":"2026-12-03T12:00:00.000Z","kind":"cache_warm","provider":"fixture-provider","model":"fixture-model","usage":{"input":1,"output":1,"cacheRead":0,"cacheWrite":0,"totalTokens":2}}}"#.as_slice(),
+            // Negative cost field.
+            br#"{"type":"entry_appended","entry":{"type":"usage","id":"u1","parentId":"p1","timestamp":"2026-12-03T12:00:00.000Z","kind":"cache_warm","provider":"fixture-provider","model":"fixture-model","usage":{"input":1,"output":1,"cacheRead":0,"cacheWrite":0,"totalTokens":2,"cost":{"input":-0.01,"output":0.0,"cacheRead":0.0,"cacheWrite":0.0,"total":0.0}}}}"#.as_slice(),
+            // Missing cost.total.
+            br#"{"type":"entry_appended","entry":{"type":"usage","id":"u1","parentId":"p1","timestamp":"2026-12-03T12:00:00.000Z","kind":"cache_warm","provider":"fixture-provider","model":"fixture-model","usage":{"input":1,"output":1,"cacheRead":0,"cacheWrite":0,"totalTokens":2,"cost":{"input":0.0,"output":0.0,"cacheRead":0.0,"cacheWrite":0.0}}}}"#.as_slice(),
+            // Non-numeric cost field.
+            br#"{"type":"entry_appended","entry":{"type":"usage","id":"u1","parentId":"p1","timestamp":"2026-12-03T12:00:00.000Z","kind":"cache_warm","provider":"fixture-provider","model":"fixture-model","usage":{"input":1,"output":1,"cacheRead":0,"cacheWrite":0,"totalTokens":2,"cost":{"input":"0","output":0.0,"cacheRead":0.0,"cacheWrite":0.0,"total":0.0}}}}"#.as_slice(),
+            br#"{"type":"entry_appended","entry":{"type":"usage","id":"u1","parentId":"p1","timestamp":"2026-12-03T12:00:00.000Z","kind":"cache_warm","provider":"fixture-provider","model":"fixture-model","usage":{"input":-1,"output":1,"cacheRead":0,"cacheWrite":0,"totalTokens":0,"cost":{"input":0.0,"output":0.0,"cacheRead":0.0,"cacheWrite":0.0,"total":0.0}}}}"#.as_slice(),
+            br#"{"type":"entry_appended","entry":{"type":"usage","id":"","parentId":"p1","timestamp":"2026-12-03T12:00:00.000Z","kind":"cache_warm","provider":"fixture-provider","model":"fixture-model","usage":{"input":1,"output":1,"cacheRead":0,"cacheWrite":0,"totalTokens":2,"cost":{"input":0.0,"output":0.0,"cacheRead":0.0,"cacheWrite":0.0,"total":0.0}}}}"#.as_slice(),
+            br#"{"type":"entry_appended","entry":{"type":"usage","id":"u1","parentId":123,"timestamp":"2026-12-03T12:00:00.000Z","kind":"cache_warm","provider":"fixture-provider","model":"fixture-model","usage":{"input":1,"output":1,"cacheRead":0,"cacheWrite":0,"totalTokens":2,"cost":{"input":0.0,"output":0.0,"cacheRead":0.0,"cacheWrite":0.0,"total":0.0}}}}"#.as_slice(),
+            br#"{"type":"entry_appended","entry":{"type":"usage","id":"u1","parentId":null,"timestamp":"2026-12-03T12:00:00.000Z","kind":"cache_warm","provider":"fixture-provider","model":"fixture-model","usage":{"input":1,"output":1,"cacheRead":0,"cacheWrite":0,"totalTokens":2,"cost":{"input":0.0,"output":0.0,"cacheRead":0.0,"cacheWrite":0.0,"total":0.0}},"note":42}}"#.as_slice(),
+        ] {
+            let Err(err) = decode_record(bad) else {
+                panic!("malformed entry_appended fails closed");
+            };
+            assert_eq!(err.kind(), PiRpcProtocolFailureKind::UnknownRecord);
+        }
     }
 
     #[test]

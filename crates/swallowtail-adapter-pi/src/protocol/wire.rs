@@ -46,15 +46,20 @@ impl PiRpcDecoder {
 pub(crate) enum PiRpcRecord {
     Response(PiRpcResponse),
     AgentEvent(PiAgentEvent),
+    SessionNotice(PiSessionNotice),
     UiDialog(PiUiDialog),
     UiDisplay(PiUiDisplay),
+}
+
+pub(crate) enum PiSessionNotice {
+    CacheWarm,
 }
 
 impl PiRpcRecord {
     pub(crate) const fn kind(&self) -> PiRpcRecordKind {
         match self {
             Self::Response(_) => PiRpcRecordKind::Response,
-            Self::AgentEvent(_) => PiRpcRecordKind::AgentEvent,
+            Self::AgentEvent(_) | Self::SessionNotice(_) => PiRpcRecordKind::AgentEvent,
             Self::UiDialog(_) => PiRpcRecordKind::ExtensionUiDialog,
             Self::UiDisplay(_) => PiRpcRecordKind::ExtensionUiDisplay,
         }
@@ -141,6 +146,7 @@ pub(crate) fn decode_record(bytes: &[u8]) -> Result<PiRpcRecord, PiRpcProtocolFa
     match value.get("type").and_then(Value::as_str) {
         Some("response") => decode_response(&value).map(PiRpcRecord::Response),
         Some("extension_ui_request") => ui::decode_ui(&value),
+        Some("entry_appended") => decode_entry_appended(&value),
         Some(kind) => decode_event(kind, &value).map(PiRpcRecord::AgentEvent),
         None => Err(failure(PiRpcProtocolFailureKind::MissingType)),
     }
@@ -185,6 +191,51 @@ fn decode_event(kind: &str, value: &Value) -> Result<PiAgentEvent, PiRpcProtocol
             .map(PiAgentEvent::Unknown)
             .ok_or_else(|| failure(PiRpcProtocolFailureKind::UnknownRecord)),
     }
+}
+
+fn decode_entry_appended(value: &Value) -> Result<PiRpcRecord, PiRpcProtocolFailure> {
+    let entry = value
+        .get("entry")
+        .filter(|entry| entry.is_object())
+        .ok_or_else(|| failure(PiRpcProtocolFailureKind::UnknownRecord))?;
+    if entry.get("type").and_then(Value::as_str) == Some("usage")
+        && entry.get("kind").and_then(Value::as_str) == Some("cache_warm")
+    {
+        let _ = required_text(entry, "id", PiRpcProtocolFailureKind::UnknownRecord)?;
+        match entry.get("parentId") {
+            Some(Value::Null) => {}
+            Some(Value::String(parent_id)) if !parent_id.is_empty() => {}
+            None | Some(_) => return Err(failure(PiRpcProtocolFailureKind::UnknownRecord)),
+        }
+        let _ = required_text(entry, "timestamp", PiRpcProtocolFailureKind::UnknownRecord)?;
+        let _ = required_text(entry, "provider", PiRpcProtocolFailureKind::UnknownRecord)?;
+        let _ = required_text(entry, "model", PiRpcProtocolFailureKind::UnknownRecord)?;
+        if let Some(note) = entry.get("note")
+            && !note.is_string()
+        {
+            return Err(failure(PiRpcProtocolFailureKind::UnknownRecord));
+        }
+        let usage = entry
+            .get("usage")
+            .filter(|usage| usage.is_object())
+            .ok_or_else(|| failure(PiRpcProtocolFailureKind::UnknownRecord))?;
+        let _ = required_u64(usage, "input")?;
+        let _ = required_u64(usage, "output")?;
+        let _ = required_u64(usage, "cacheRead")?;
+        let _ = required_u64(usage, "cacheWrite")?;
+        let _ = required_u64(usage, "totalTokens")?;
+        let cost = usage
+            .get("cost")
+            .filter(|cost| cost.is_object())
+            .ok_or_else(|| failure(PiRpcProtocolFailureKind::UnknownRecord))?;
+        for field in ["input", "output", "cacheRead", "cacheWrite", "total"] {
+            let _ = required_non_negative_f64(cost, field)?;
+        }
+        return Ok(PiRpcRecord::SessionNotice(PiSessionNotice::CacheWarm));
+    }
+    Ok(PiRpcRecord::AgentEvent(PiAgentEvent::Unknown(
+        "entry_appended".to_owned(),
+    )))
 }
 
 fn decode_settled(value: &Value) -> Result<PiAgentEvent, PiRpcProtocolFailure> {
@@ -301,6 +352,14 @@ fn required_u64(value: &Value, field: &str) -> Result<u64, PiRpcProtocolFailure>
     value
         .get(field)
         .and_then(Value::as_u64)
+        .ok_or_else(|| failure(PiRpcProtocolFailureKind::UnknownRecord))
+}
+
+fn required_non_negative_f64(value: &Value, field: &str) -> Result<f64, PiRpcProtocolFailure> {
+    value
+        .get(field)
+        .and_then(Value::as_f64)
+        .filter(|amount| amount.is_finite() && *amount >= 0.0)
         .ok_or_else(|| failure(PiRpcProtocolFailureKind::UnknownRecord))
 }
 

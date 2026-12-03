@@ -62,28 +62,43 @@ segments are retained as Deprecated: `0.80.10`, `0.81.0`, `0.81.1`,
 `0.82.0..=0.82.1`, `0.83.0`, `0.84.0..=0.84.4`, `0.85.0..=0.85.1`,
 `0.86.0..=0.86.1`, and `0.87.0..=0.87.1`. The command-disposition mapping is
 qualified as Deprecated on `0.99.0..=0.99.2` and `1.0.0..=1.0.4`. The
-`agent_settled.aborted` mapping starts at `1.1.0` and stays on that behavior
-revision through `1.4.0`. Exact `1.1.0`, `1.2.0`, `1.3.0`, and `1.4.0` are
-Maintained throughout that newest revision. Public operations and the lifecycle
-contract are unchanged.
+`agent_settled.aborted` mapping (`pi.rpc.strict-lf-v1.1.0-aborted-settled`) is
+retained as Deprecated on `1.1.0`, `1.2.0`, `1.3.0`, `1.4.0`, and
+`1.5.0..=1.5.2`. From `1.6.0` through `1.8.0`, exact `1.6.0..=1.6.1`, `1.7.0`,
+and `1.8.0` are Maintained on the distinct
+`pi.rpc.strict-lf-v1.6.0-aborted-tool-pairs` behavior revision. Public
+operations and the lifecycle contract are unchanged.
 
 The exact stable hops after `0.86.1` are `0.87.0`, `0.87.1`, `0.99.0`,
 `0.99.1`, `0.99.2`, `1.0.0`, `1.0.1`, `1.0.2`, `1.0.3`, `1.0.4`, `1.1.0`,
-`1.2.0`, `1.3.0`, and `1.4.0`. Unpublished or unqualified holes remain
-incompatible, including `0.83.1`, `0.84.5`, `0.85.2`, `0.86.2`, `0.87.2`
-through `0.98.x`, `0.99.3` and later `0.99.x`, `1.0.5` and later `1.0.x`,
-`1.1.1` and later `1.1.x`, `1.2.1` and later `1.2.x`, and `1.3.1` and later
-`1.3.x`. Stable releases after `1.4.0` remain visible as unverified; older
-points and prereleases do not prepare. Discovery records the exact installed
-version.
+`1.2.0`, `1.3.0`, `1.4.0`, `1.5.0`, `1.5.1`, `1.5.2`, `1.6.0`, `1.6.1`,
+`1.7.0`, and `1.8.0`. Unpublished or unqualified holes remain incompatible,
+including `0.83.1`, `0.84.5`, `0.85.2`, `0.86.2`, `0.87.2` through `0.98.x`,
+`0.99.3` and later `0.99.x`, `1.0.5` and later `1.0.x`, `1.1.1` and later
+`1.1.x`, `1.2.1` and later `1.2.x`, `1.3.1` and later `1.3.x`, `1.4.1` and
+later `1.4.x`, `1.5.3` and later `1.5.x`, `1.6.2` and later `1.6.x`, and
+`1.7.1` and later `1.7.x`. Stable releases after `1.8.0` remain visible as
+unverified; older points and prereleases do not prepare. Discovery records the
+exact installed version.
 
 For `0.99.0` and later qualified points, the adapter checks prompt success
 dispositions (`handled`, `queued`, or `started`) and steering/follow-up
 dispositions (`handled` or `queued`) before awaiting lifecycle events. A
 `handled` prompt starts no run; a `handled` steering or follow-up message is
-consumed without being queued. On `1.1.0` through `1.4.0`, `agent_settled.aborted` is required:
+consumed without being queued. On `1.1.0` through `1.8.0`, `agent_settled.aborted` is required:
 `true` maps to the existing terminal cancellation, while `false` uses existing
 completion and usage checks. Older qualified points retain the optional field.
+
+On `1.6.0` through `1.8.0` (`pi.rpc.strict-lf-v1.6.0-aborted-tool-pairs`), Pi
+emits `tool_execution_start` before tool preparation and emits
+`tool_execution_start` / `tool_execution_end` (`isError: true`) pairs for
+remaining calls in an interrupted batch as well as pre-execution rejections.
+A reported `Started` observation can therefore represent an attempted call
+rather than proven body entry. Swallowtail projects each provider-reported
+pair faithfully (`ProviderOwnedTool` `Started/InProgress` → `Completed/Completed`
+or `Completed/Failed`) without inferring skipped execution from display text or
+missing `durationMs`, and preserves `TerminalStatus::Cancelled` from
+`agent_settled.aborted == true`.
 
 The installed npm form may use an interpreted launcher such as
 `#!/usr/bin/env node`. Prefer `LocalExecutableLaunch::interpreted_script` (exact
@@ -107,9 +122,26 @@ The prepared plan binds:
 - the restrictive prompt, steering, follow-up, configuration, and background
   action bounds from the Pi RPC contract
 
-`ProviderSuppressed` describes Pi configuration flags. It is not a sandbox or
-containment claim. The adapter does not add permission prompts or infer
-filesystem or process isolation.
+`ProviderSuppressed` describes Pi's qualified suppression flags
+(`--no-extensions`, `--no-skills`, `--no-prompt-templates`, `--no-themes`,
+`--no-context-files`, `--no-session`, `--offline`, and `--tools read,grep,find,ls`
+or `--no-tools`). It is not a sandbox or containment claim, and it does not
+relocate Pi's agent directory or suppress ordinary global settings that Pi
+still reads from `<agentDir>/settings.json` (such as `cacheWarming`, which
+defaults to `streaming` in `1.5.0` and `idle` from `1.5.1`). The adapter does
+not add permission prompts or infer filesystem or process isolation.
+
+When Pi performs native prompt-cache warming under inherited settings or the
+`1.5.1+` default, it may emit session-scoped `entry_appended` usage records
+(`kind: "cache_warm"`) between turns, during an active turn, or during close.
+Swallowtail classifies verified `cache_warm` `entry_appended` records as
+session-scoped notices so they neither fail an idle session nor enter any
+turn's usage, activity, callbacks, or terminal handling. Malformed `cache_warm`
+records and genuinely turn-scoped out-of-turn events still fail closed.
+Per-turn `TokenUsage` reports only cumulative assistant `message_end` usage for
+that turn; native cache warming may incur separate session-level provider usage
+outside per-turn reporting, and Swallowtail does not fabricate an aggregate
+bill.
 
 `PiPreparedCatalogue::list_models` starts one ephemeral provider-suppressed
 RPC child, calls `get_available_models`, projects bounded configured

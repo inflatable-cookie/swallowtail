@@ -1,5 +1,7 @@
 use std::num::NonZeroU32;
-use swallowtail_adapter_pi::sidecar::PI_SDK_SIDECAR_SDK_VERSION;
+use swallowtail_adapter_pi::sidecar::{
+    PI_SDK_SIDECAR_SDK_VERSION, PiSdkSidecarWire, pi_sdk_sidecar_descriptor_for_wire,
+};
 use swallowtail_adapter_pi::{
     PI_SDK_SIDECAR_NODE_AXIS, PI_SDK_SIDECAR_PACKAGE_AXIS, PI_SDK_SIDECAR_SIDECAR_AXIS,
     PI_SDK_SIDECAR_WIRE_AXIS, pi_sdk_sidecar_descriptor,
@@ -47,6 +49,7 @@ pub fn sidecar_selection(host: ExecutionHostId) -> SidecarFixtureSelection {
         DriverRole::InteractiveSession,
         sidecar_versions().to_vec(),
         false,
+        PiSdkSidecarWire::V1,
     )
 }
 
@@ -56,6 +59,7 @@ pub fn sidecar_selection_with_attachments(host: ExecutionHostId) -> SidecarFixtu
         DriverRole::InteractiveSession,
         sidecar_versions().to_vec(),
         true,
+        PiSdkSidecarWire::V1,
     )
 }
 
@@ -72,6 +76,7 @@ pub fn sidecar_selection_with_instance_versions(
         DriverRole::InteractiveSession,
         instance_versions,
         false,
+        PiSdkSidecarWire::V1,
     )
 }
 
@@ -81,6 +86,27 @@ pub fn sidecar_catalogue_selection(host: ExecutionHostId) -> SidecarFixtureSelec
         DriverRole::ModelCatalog,
         sidecar_versions().to_vec(),
         false,
+        PiSdkSidecarWire::V1,
+    )
+}
+
+pub fn sidecar_selection_for_wire(
+    host: ExecutionHostId,
+    role: DriverRole,
+    wire: PiSdkSidecarWire,
+    node_version: &str,
+) -> SidecarFixtureSelection {
+    build_selection(
+        host,
+        role,
+        vec![
+            version(PI_SDK_SIDECAR_PACKAGE_AXIS, PI_SDK_SIDECAR_SDK_VERSION),
+            version(PI_SDK_SIDECAR_NODE_AXIS, node_version),
+            version(PI_SDK_SIDECAR_WIRE_AXIS, wire.version()),
+            version(PI_SDK_SIDECAR_SIDECAR_AXIS, wire.source_tag()),
+        ],
+        role == DriverRole::InteractiveSession,
+        wire,
     )
 }
 
@@ -112,8 +138,9 @@ fn build_selection(
     role: DriverRole,
     instance_versions: Vec<InterfaceVersionBinding>,
     image_attachments: bool,
+    wire: PiSdkSidecarWire,
 ) -> SidecarFixtureSelection {
-    let descriptor = pi_sdk_sidecar_descriptor();
+    let descriptor = pi_sdk_sidecar_descriptor_for_wire(wire);
     let requirement_versions: Vec<InterfaceVersionBinding> = instance_versions
         .iter()
         .filter(|binding| descriptor.permits_interface_version(binding))
@@ -136,7 +163,11 @@ fn build_selection(
         InstanceOwnership::HostOwnedEphemeral,
         access_id.clone(),
         SupportAuthority::IntegrationMaintainerSupported,
-        ProtocolFacadeId::new("pi-sdk-sidecar-jsonl-v1").expect("valid facade"),
+        ProtocolFacadeId::new(match wire {
+            PiSdkSidecarWire::V1 => "pi-sdk-sidecar-jsonl-v1",
+            PiSdkSidecarWire::V2 => "pi-sdk-sidecar-jsonl-v2",
+        })
+        .expect("valid facade"),
         InstancePolicyId::new("pi-sdk-sidecar-ambient-read").expect("valid policy"),
         capabilities.clone(),
     )

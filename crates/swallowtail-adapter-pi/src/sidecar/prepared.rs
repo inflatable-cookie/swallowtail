@@ -9,6 +9,7 @@
 
 mod build;
 
+use super::PiSdkSidecarWire;
 use super::driver::PiSdkSidecarDriver;
 use swallowtail_core::{
     AccessProfileId, ConfigFieldId, ConfiguredInstanceId, CredentialFieldId, CredentialRef,
@@ -38,6 +39,7 @@ pub struct PiSdkSidecarSessionPreparation {
     pub(crate) working_resource: WorkingResourceRef,
     pub(crate) request_id: RequestId,
     pub(crate) image_attachments: bool,
+    pub(crate) wire: PiSdkSidecarWire,
 }
 
 impl PiSdkSidecarSessionPreparation {
@@ -75,7 +77,15 @@ impl PiSdkSidecarSessionPreparation {
             working_resource,
             request_id,
             image_attachments: false,
+            wire: PiSdkSidecarWire::V1,
         }
+    }
+
+    /// Selects the exact wire for the approved launch recipe. Defaults to v1.
+    #[must_use]
+    pub const fn with_wire(mut self, wire: PiSdkSidecarWire) -> Self {
+        self.wire = wire;
+        self
     }
 
     /// Enables the route's bounded PNG image-attachment capability.

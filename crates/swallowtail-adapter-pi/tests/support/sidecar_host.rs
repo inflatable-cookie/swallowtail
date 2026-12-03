@@ -339,6 +339,15 @@ impl SidecarFixtureHost {
             .clone()
     }
 
+    pub fn record_real_process_wait(&self, exit: ProcessExit) {
+        self.shared.process.lock().unwrap().observed_exit = Some(exit);
+        self.shared
+            .cleanup
+            .lock()
+            .unwrap()
+            .push(CleanupEvent::ProcessWait);
+    }
+
     pub fn owned_tree_members(&self) -> Vec<&'static str> {
         self.shared
             .process

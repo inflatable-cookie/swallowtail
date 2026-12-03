@@ -1,8 +1,6 @@
 use super::SIDECAR_DRIVER_ID;
-use crate::sidecar::{
-    pi_sdk_sidecar_node_claim, pi_sdk_sidecar_package_claim, pi_sdk_sidecar_sidecar_claim,
-    pi_sdk_sidecar_wire_claim,
-};
+use crate::sidecar::selection::{package_claim, sidecar_claim, wire_claim};
+use crate::sidecar::{PiSdkSidecarWire, pi_sdk_sidecar_node_claim};
 use swallowtail_core::{
     AdapterId, AdapterIdentity, AdapterVersion, DriverDescriptor, DriverRole, ExecutionLayer,
     HostServiceKind, IntegrationFamilyId, OperationShape, TransportFamilyId,
@@ -11,6 +9,12 @@ use swallowtail_core::{
 /// Describes the Pi SDK sidecar catalogue and fresh interactive-session roles.
 #[must_use]
 pub fn pi_sdk_sidecar_descriptor() -> DriverDescriptor {
+    pi_sdk_sidecar_descriptor_for_wire(PiSdkSidecarWire::V1)
+}
+
+/// Describes the catalogue and session roles for one explicitly selected wire.
+#[must_use]
+pub fn pi_sdk_sidecar_descriptor_for_wire(wire: PiSdkSidecarWire) -> DriverDescriptor {
     DriverDescriptor::new(
         AdapterIdentity::new(
             AdapterId::new(SIDECAR_DRIVER_ID).expect("static adapter id is valid"),
@@ -18,8 +22,7 @@ pub fn pi_sdk_sidecar_descriptor() -> DriverDescriptor {
                 .expect("package version is a valid adapter version"),
         ),
         IntegrationFamilyId::new("pi").expect("static family id is valid"),
-        TransportFamilyId::new(crate::sidecar::PI_SDK_SIDECAR_WIRE)
-            .expect("static transport id is valid"),
+        TransportFamilyId::new(wire.version()).expect("static transport id is valid"),
     )
     .with_roles([DriverRole::ModelCatalog, DriverRole::InteractiveSession])
     .with_execution_layers([ExecutionLayer::HarnessInteraction])
@@ -43,8 +46,8 @@ pub fn pi_sdk_sidecar_descriptor() -> DriverDescriptor {
             HostServiceKind::Time,
         ],
     )
-    .with_interface_compatibility(pi_sdk_sidecar_package_claim())
+    .with_interface_compatibility(package_claim(wire))
     .with_interface_compatibility(pi_sdk_sidecar_node_claim())
-    .with_interface_compatibility(pi_sdk_sidecar_wire_claim())
-    .with_interface_compatibility(pi_sdk_sidecar_sidecar_claim())
+    .with_interface_compatibility(wire_claim(wire))
+    .with_interface_compatibility(sidecar_claim(wire))
 }

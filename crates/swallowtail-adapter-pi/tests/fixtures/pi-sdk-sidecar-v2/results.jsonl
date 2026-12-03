@@ -1,0 +1,8 @@
+{"type":"response","id":"prompt","command":"prompt","success":true,"data":{"accepted":true}}
+{"type":"response","id":"prompt","command":"prompt","success":false,"failure":{"code":"prompt_rejected","message":"sidecar command failed: prompt_rejected"}}
+{"type":"terminal","failure":{"code":"record_too_large","message":"sidecar terminated: record_too_large"}}
+{"type":"terminal","failure":{"code":"malformed_json","message":"sidecar terminated: malformed_json"}}
+{"type":"terminal","failure":{"code":"write_failed","message":"sidecar terminated: write_failed"}}
+{"type":"response","id":"replay","command":"session_replay","success":false,"failure":{"code":"replay_item_too_large","message":"sidecar command failed: replay_item_too_large"}}
+{"type":"response","id":"replay","command":"session_replay","success":false,"failure":{"code":"replay_overflow","message":"sidecar command failed: replay_overflow"}}
+{"type":"response","id":"close","command":"close","success":true,"data":{}}

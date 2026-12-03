@@ -2,7 +2,8 @@
 
 Use the prepared facade for the Pi SDK sidecar route: Pi's official
 TypeScript SDK running inside a host-owned Node sidecar over the private
-strict LF-JSON wire `swallowtail-pi-sdk-jsonl-v1`. The application provisions
+strict LF-JSON wire. Preparation defaults to `swallowtail-pi-sdk-jsonl-v1`.
+The application provisions
 the exact approved Node runtime, the source-tagged sidecar entry point, and
 the exact SDK package through a host-approved interpreted-script launch
 recipe; preparation binds the configured instance, exact version bindings,
@@ -19,7 +20,7 @@ structured runs, typed UI questions, writes, permission
 exchange, or provider-session lifecycle management. Optional portable
 `ReasoningSelection` is available only for the closed Research 228 row:
 `anthropic` / `claude-opus-4-5` with `off`, `minimal`, `low`, `medium`, or
-`high` on each exact Pi SDK package point qualified in Research 400.
+`high` on the exact SDK points admitted by the selected wire.
 
 Both Pi routes remain production. `pi.rpc` needs only one installed upstream
 executable and speaks an upstream-owned wire, but stays fresh-only: Research
@@ -47,6 +48,14 @@ configured-instance identity and revision, execution host, launch target,
 environment, credential, access profile, provider, model route, model,
 working-resource reference, and request identity.
 
+For v2, provision the shipped `pi-sdk-sidecar-v2.mjs` asset in the launch
+recipe and call `with_wire(PiSdkSidecarWire::V2)` on the preparation input.
+For low-level session or catalogue preflight, use
+`pi_sdk_sidecar_descriptor_for_wire(PiSdkSidecarWire::V2)` and bind the
+matching wire and source tag explicitly. Use the qualified Node and SDK
+versions below. The driver launches the bound recipe once and verifies
+the selected identity during bootstrap.
+
 Swallowtail does not choose the provider, model, account, credential,
 workspace, Node runtime, SDK package, or fallback route, and never runs
 `npm install` or ambient discovery.
@@ -59,25 +68,19 @@ a sandbox.
 
 ## Version Posture
 
-Four separate axes carry qualified-only claims; none admits an
-unverified-newer point:
+Four separate axes carry qualified-only claims.
 
-- `pi.sdk-sidecar.package`: exact `@earendil-works/pi-coding-agent` points
-  `0.84.2`, `0.84.3`, `0.84.4`, `0.85.0`, `0.85.1`, `0.86.0`,
-  `0.86.1`, `0.87.0`, `0.87.1`, `0.99.0`, `0.99.1`, `0.99.2`,
-  `1.0.0`, `1.0.1`, `1.0.2`, `1.0.3`, `1.0.4`, and `1.1.0`
-- `pi.sdk-sidecar.node`: maintained Node `22.23.2..=22.23.3` (satisfying the
-  upstream `>=22.19.0` requirement; Research 396)
-- `pi.sdk-sidecar.wire`: exact `swallowtail-pi-sdk-jsonl-v1` (opaque)
-- `pi.sdk-sidecar.sidecar`: the exact source tag that derives from the
-  coordinated package version, `swallowtail-pi-sdk-sidecar@0.7.1` for the
-  `0.7.1` candidate. Research 400 freezes the shipped sidecar asset's content
-  hash
+| Wire | Exact source tag | Exact SDK points |
+| --- | --- | --- |
+| `swallowtail-pi-sdk-jsonl-v1` | `swallowtail-pi-sdk-sidecar@0.7.1` | `0.84.2`, `0.84.3`, `0.84.4`, `0.85.0`, `0.85.1`, `0.86.0`, `0.86.1`, `0.87.0`, `0.87.1`, `0.99.0`, `0.99.1`, `0.99.2`, `1.0.0`, `1.0.1`, `1.0.2`, `1.0.3`, `1.0.4`, `1.1.0` (Research 400) |
+| `swallowtail-pi-sdk-jsonl-v2` | `swallowtail-pi-sdk-sidecar-v2@0.7.1` | `1.1.0` (Research 495) |
 
-Unlisted package points, including unpublished gaps and prereleases, do not
-prepare. No package range is inferred between exact points. The claim does not
-inherit the RPC package window or its unverified-newer posture even though
-both routes qualify the same upstream package releases.
+Both wires qualify Node `22.23.2..=22.23.3` on `pi.sdk-sidecar.node`
+(Research 396). The prepared facade binds Node `22.23.3` and SDK `1.1.0`.
+Unlisted package points, including unpublished gaps and prereleases, do
+not prepare. The SDK wire claims are independent of the Pi RPC window.
+[Research 495](../research/495-pi-sdk-sidecar-wire-v2.md) records each
+shipped asset's SHA-256 and the upstream and fake-SDK evidence.
 
 Node `22.23.3` carries a version-specific bundled TLS root snapshot (NSS
 3.125): the frozen comparison has 145 roots at `22.23.2` and 119 at
@@ -92,8 +95,7 @@ custom CA, or system trust store. No provider endpoint was contacted
 
 The prepared plan binds:
 
-- the private `swallowtail-pi-sdk-jsonl-v1` wire over one owned sidecar
-  process per attachment
+- the selected private wire over one owned sidecar process per attachment
 - ambient-host execution with provider configuration sources suppressed by
   construction (in-memory settings, no extensions, skills, prompts, context
   files, themes, aliases, update checks, retry, or catalogue network)
@@ -113,6 +115,17 @@ behavior revision, SDK package and version, Node version, the exact leased
 working directory, provider, model, the read-only tool set, optional
 `thinkingLevel` when the prepared plan binds `ReasoningSelection`, and a state
 re-check. Every mismatch fails startup before a prompt exists.
+
+V2 also checks the entry-point SHA-256 and source tag before importing the
+SDK and returns both to the driver. An incompatible wire or source fails
+startup and joins cleanup. V1 uses the existing host-approved source recipe
+and v1 identity fields.
+
+V2 accepts up to 2 MiB per command record, counting UTF-8 bytes and LF. A
+prompt can carry one PNG of up to 1 MiB with the attachment capability
+enabled. The sidecar retains a 1 MiB output record cap and the existing
+replay limits. An SDK rejection before prompt preflight returns the typed
+`swallowtail.pi.sdk-sidecar.prompt_rejected` failure.
 
 `prepare_pi_sdk_sidecar_session` accepts optional `SessionOptions` carrying
 one exact `ReasoningMode` for the qualified row only. Omission uses empty
@@ -175,6 +188,7 @@ binding, bounded fixtures, and route-matrix coverage.
 ```sh
 effigy format:current-pi-sdk-sidecar
 effigy validate:current-pi-sdk-sidecar
+effigy validate:current-pi-sdk-sidecar-node
 effigy check:current-pi-sdk-sidecar
 effigy format:pi-replay-cleanup
 effigy validate:pi-replay-cleanup
@@ -185,5 +199,6 @@ The `pi-replay-cleanup` proofs occupy an owned tree on the fake host, reap
 it on wait, and assert `OwnedTreeEmpty` plus wait/resource/credential order.
 Host-local stays `RootOnly`.
 
-No Node install, package resolution, configured provider call, credential
-use, prompt, or account mutation is required.
+Run the sidecar proofs with an approved Node `22.23.2` or `22.23.3` on
+`PATH`. They run the actual assets against an owned fake SDK and use no
+provider credentials or provider calls.

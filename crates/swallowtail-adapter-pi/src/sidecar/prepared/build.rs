@@ -5,8 +5,8 @@ use super::super::selection::{
     pi_sdk_sidecar_wire_binding,
 };
 use super::super::{
-    PI_SDK_SIDECAR_NODE_RUNTIME, PI_SDK_SIDECAR_SDK_VERSION, PI_SDK_SIDECAR_SOURCE_TAG,
-    PI_SDK_SIDECAR_WIRE,
+    PI_SDK_SIDECAR_NODE_RUNTIME, PI_SDK_SIDECAR_SDK_VERSION, PI_SDK_SIDECAR_V2_SDK_VERSION,
+    PiSdkSidecarWire,
 };
 use super::{PiSdkSidecarPreparedSession, PiSdkSidecarSessionPreparation};
 use std::num::NonZeroU32;
@@ -77,10 +77,13 @@ pub(super) fn prepare(
     }
     let capabilities = CapabilityProfile::new(capability_requirements.clone());
     let versions = [
-        pi_sdk_sidecar_package_binding(PI_SDK_SIDECAR_SDK_VERSION),
+        pi_sdk_sidecar_package_binding(match input.wire {
+            PiSdkSidecarWire::V1 => PI_SDK_SIDECAR_SDK_VERSION,
+            PiSdkSidecarWire::V2 => PI_SDK_SIDECAR_V2_SDK_VERSION,
+        }),
         pi_sdk_sidecar_node_binding(PI_SDK_SIDECAR_NODE_RUNTIME),
-        pi_sdk_sidecar_wire_binding(PI_SDK_SIDECAR_WIRE),
-        pi_sdk_sidecar_sidecar_binding(PI_SDK_SIDECAR_SOURCE_TAG),
+        pi_sdk_sidecar_wire_binding(input.wire.version()),
+        pi_sdk_sidecar_sidecar_binding(input.wire.source_tag()),
     ];
     let versions = versions
         .into_iter()
@@ -93,7 +96,7 @@ pub(super) fn prepare(
         one,
         one,
     ));
-    let descriptor = super::super::pi_sdk_sidecar_descriptor();
+    let descriptor = super::super::pi_sdk_sidecar_descriptor_for_wire(input.wire);
     let instance = ConfiguredInstance::new(
         input.instance_id.clone(),
         input.instance_revision,
@@ -103,7 +106,11 @@ pub(super) fn prepare(
         InstanceOwnership::HostOwnedEphemeral,
         input.access_profile_id.clone(),
         SupportAuthority::IntegrationMaintainerSupported,
-        ProtocolFacadeId::new("pi-sdk-sidecar-jsonl-v1").expect("static facade is valid"),
+        ProtocolFacadeId::new(match input.wire {
+            PiSdkSidecarWire::V1 => "pi-sdk-sidecar-jsonl-v1",
+            PiSdkSidecarWire::V2 => "pi-sdk-sidecar-jsonl-v2",
+        })
+        .expect("static facade is valid"),
         InstancePolicyId::new("pi-sdk-sidecar-ambient-read").expect("static policy is valid"),
         capabilities.clone(),
     )

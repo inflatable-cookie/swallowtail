@@ -1,16 +1,51 @@
 use crate::failure::failure;
+use crate::sidecar::asset::PI_SDK_SIDECAR_V2_SHA256;
 use crate::sidecar::connection::SidecarConnection;
 use crate::sidecar::reasoning;
 use crate::sidecar::selection::{
-    PI_SDK_SIDECAR_NODE_AXIS, PI_SDK_SIDECAR_PACKAGE_AXIS, PI_SDK_SIDECAR_WIRE_AXIS,
+    PI_SDK_SIDECAR_NODE_AXIS, PI_SDK_SIDECAR_PACKAGE_AXIS, bound_version,
 };
 use crate::sidecar::wire::PiSdkSidecarCommand;
-use crate::sidecar::{PI_SDK_SIDECAR_BEHAVIOR, PI_SDK_SIDECAR_SDK_PACKAGE, PI_SDK_SIDECAR_WIRE};
+use crate::sidecar::{PI_SDK_SIDECAR_SDK_PACKAGE, PiSdkSidecarWire};
 use serde_json::{Value, json};
 use swallowtail_core::PreflightPlan;
 use swallowtail_runtime::{RuntimeFailure, SessionOptions};
 
 const EXPECTED_TOOLS: [&str; 4] = ["read", "grep", "find", "ls"];
+
+pub(super) fn bootstrap_identity(plan: &PreflightPlan, wire: PiSdkSidecarWire) -> Value {
+    let mut identity = json!({
+        "wire": wire.version(),
+        "behavior": wire.behavior(),
+        "sdkPackage": PI_SDK_SIDECAR_SDK_PACKAGE,
+        "sdkVersion": bound_version(plan, PI_SDK_SIDECAR_PACKAGE_AXIS),
+        "nodeVersion": bound_version(plan, PI_SDK_SIDECAR_NODE_AXIS),
+    });
+    if wire == PiSdkSidecarWire::V2 {
+        identity["sidecarSource"] = json!(wire.source_tag());
+        identity["sourceSha256"] = json!(PI_SDK_SIDECAR_V2_SHA256);
+    }
+    identity
+}
+
+pub(super) fn bootstrap_params(
+    mut params: Value,
+    wire: PiSdkSidecarWire,
+    identity: &Value,
+) -> Value {
+    if wire == PiSdkSidecarWire::V2 {
+        params["identity"] = identity.clone();
+    }
+    params
+}
+
+pub(super) fn identity_matches(data: &Value, expected: &Value) -> bool {
+    expected
+        .as_object()
+        .expect("sidecar identity is a JSON object")
+        .iter()
+        .all(|(key, value)| data.get(key) == Some(value))
+}
 
 /// Runs the restrictive bootstrap and verifies the reported runtime, wire,
 /// resource, provider, model, optional thinking level, and tool identity
@@ -27,9 +62,8 @@ pub(super) async fn bootstrap(
         .expect("validated sidecar provider")
         .as_str();
     let model = plan.model_id().expect("validated sidecar model").as_str();
-    let sdk_version = bound_version(plan, PI_SDK_SIDECAR_PACKAGE_AXIS);
-    let node_version = bound_version(plan, PI_SDK_SIDECAR_NODE_AXIS);
-    let wire_version = bound_version(plan, PI_SDK_SIDECAR_WIRE_AXIS);
+    let wire = connection.wire();
+    let identity = bootstrap_identity(plan, wire);
     let expected_thinking = reasoning::expected_thinking_level(plan, options)?;
     let mut params = json!({"cwd": leased_cwd, "provider": provider, "model": model});
     if let Some(thinking_level) = expected_thinking.as_deref() {
@@ -39,7 +73,7 @@ pub(super) async fn bootstrap(
         .command(
             "bootstrap-1".to_owned(),
             PiSdkSidecarCommand::Bootstrap,
-            params,
+            bootstrap_params(params, wire, &identity),
         )
         .await?;
     if !response.success {
@@ -54,9 +88,7 @@ pub(super) async fn bootstrap(
             cwd: leased_cwd,
             provider,
             model,
-            sdk_version: &sdk_version,
-            node_version: &node_version,
-            wire_version: &wire_version,
+            identity: &identity,
             expected_thinking: expected_thinking.as_deref(),
         },
     )?;
@@ -100,22 +132,11 @@ pub(super) async fn check_state(
     Ok(())
 }
 
-fn bound_version(plan: &PreflightPlan, axis: &str) -> String {
-    plan.interface_versions()
-        .find(|binding| binding.axis().as_str() == axis)
-        .expect("validated sidecar plan binds every axis")
-        .version()
-        .as_str()
-        .to_owned()
-}
-
 struct BootstrapExpectation<'a> {
     cwd: &'a str,
     provider: &'a str,
     model: &'a str,
-    sdk_version: &'a str,
-    node_version: &'a str,
-    wire_version: &'a str,
+    identity: &'a Value,
     expected_thinking: Option<&'a str>,
 }
 
@@ -124,12 +145,7 @@ fn bootstrap_session_ref(
     expected: &BootstrapExpectation<'_>,
 ) -> Result<String, RuntimeFailure> {
     let matches = data.is_some_and(|data| {
-        expected.wire_version == PI_SDK_SIDECAR_WIRE
-            && data.get("wire").and_then(Value::as_str) == Some(PI_SDK_SIDECAR_WIRE)
-            && data.get("behavior").and_then(Value::as_str) == Some(PI_SDK_SIDECAR_BEHAVIOR)
-            && data.get("sdkPackage").and_then(Value::as_str) == Some(PI_SDK_SIDECAR_SDK_PACKAGE)
-            && data.get("sdkVersion").and_then(Value::as_str) == Some(expected.sdk_version)
-            && data.get("nodeVersion").and_then(Value::as_str) == Some(expected.node_version)
+        identity_matches(data, expected.identity)
             && data.get("cwd").and_then(Value::as_str) == Some(expected.cwd)
             && data.get("provider").and_then(Value::as_str) == Some(expected.provider)
             && data.get("model").and_then(Value::as_str) == Some(expected.model)

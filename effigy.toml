@@ -427,13 +427,13 @@ group = "Check"
 description = "Compile the Claude Agent SDK trusted-native scripts and syntax-check the Node sidecars."
 
 [tasks."check:format:claude-agent-sdk-trusted-native"]
-run = "bash scripts/check-python-format.sh scripts/claude-agent-sdk-trusted-native.py scripts/tests/claude-agent-sdk-trusted-native.py scripts/check-chrono-maintenance.py"
+run = "bash scripts/check-python-format.sh scripts/claude-agent-sdk-trusted-native.py scripts/tests/claude-agent-sdk-trusted-native.py"
 group = "Format"
 description = "Check Python formatting of the Claude Agent SDK trusted-native scripts."
 visibility = "internal"
 
 [tasks."format:claude-agent-sdk-trusted-native"]
-run = "ruff format --no-cache scripts/claude-agent-sdk-trusted-native.py scripts/tests/claude-agent-sdk-trusted-native.py scripts/check-chrono-maintenance.py"
+run = "ruff format --no-cache scripts/claude-agent-sdk-trusted-native.py scripts/tests/claude-agent-sdk-trusted-native.py"
 group = "Format"
 description = "Format the Claude Agent SDK trusted-native Python scripts with Ruff."
 visibility = "internal"
@@ -1014,12 +1014,10 @@ visibility = "public"
 
 [tasks."security:dependencies"]
 run = [
-  "python3 -B scripts/check-chrono-maintenance.py --self-test",
-  "python3 -B scripts/check-chrono-maintenance.py",
   "bash scripts/oxide-rust.sh deny check advisories licenses sources",
 ]
 group = "Release"
-description = "Run the chrono maintenance checks and cargo-deny advisories, licenses and sources."
+description = "Run cargo-deny advisories, licenses and sources."
 visibility = "public"
 
 [tasks."package:verify-affected"]

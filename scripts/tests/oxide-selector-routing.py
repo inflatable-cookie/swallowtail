@@ -774,16 +774,28 @@ def check_workflows():
         if path.name == "sdk240-trusted-native.yml":
             # Decision1ec44a26 v2: ordinary PR-triggered frozen original tests,
             # through the narrow Effigy selector, on disposable trusted hosts.
+            # Effigy is built from its checksum-pinned source archive because
+            # the released binary predates task platform support.
             required = (
                 "pull_request:",
                 "contents: read",
                 "persist-credentials: false",
                 "timeout-minutes: 20",
                 "effigy validate:claude-agent-sdk-trusted-native",
+                "commit=651d102a8c4e1fd34cbeca378c36bb42f7a6497a",
+                "archive_digest=4f39192d247adc1837b16af9b8e91c35718c6504a1b3d0ae5b159d4faf4786eb",
+                'test "$(shasum -a 256 "$archive" | cut -d\' \' -f1)" = "$archive_digest"',
             )
-            if any(token not in text for token in required) or any(
-                token in text for token in ("workflow_dispatch:", "secrets:", "cargo ")
+            effigy_install = (
+                'cargo +1.100.0 install --debug --locked --path "$source" '
+                '--root "$install_root"'
+            )
+            if text.count(effigy_install) != 1 or any(
+                token not in text for token in required
             ):
+                fail("trusted SDK original job lost the pinned Effigy installer")
+            scrubbed = text.replace(effigy_install, "")
+            if any(token in scrubbed for token in ("workflow_dispatch:", "secrets:", "cargo ")):
                 fail("trusted SDK original job routing/authority changed")
             continue
         scrubbed = text.replace("scripts/tests/oxide-selector-routing.py", "").replace(

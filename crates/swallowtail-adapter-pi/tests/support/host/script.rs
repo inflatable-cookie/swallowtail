@@ -222,7 +222,20 @@ pub(super) fn respond(
                                     "kind": "cache_warm",
                                     "provider": "fixture-provider",
                                     "model": "fixture-model",
-                                    "usage": {"input": 777, "output": 1, "cacheRead": 6666, "cacheWrite": 0}
+                                    "usage": {
+                                        "input": 777,
+                                        "output": 1,
+                                        "cacheRead": 6666,
+                                        "cacheWrite": 0,
+                                        "totalTokens": 7444,
+                                        "cost": {
+                                            "input": 0.002331,
+                                            "output": 0.000015,
+                                            "cacheRead": 0.0019998,
+                                            "cacheWrite": 0.0,
+                                            "total": 0.0043458
+                                        }
+                                    }
                                 }
                             }),
                         );
@@ -301,25 +314,12 @@ pub(super) fn respond(
                         );
                         settled(state, Some(false));
                     } else {
-                        // Interrupted two-tool batch (1.6.0+): call_1 entered body and aborted (durationMs: 4),
-                        // call_2 abort-skipped before body (no durationMs), then agent_settled { aborted: true }.
+                        // Interrupted two-tool batch (1.6.0+): emit call_1 start and hold until
+                        // the caller explicitly requests cancellation (abort command).
                         output(
                             state,
                             json!({"type": "tool_execution_start", "toolCallId": "call_1", "toolName": "read", "args": {"path": "a.rs"}}),
                         );
-                        output(
-                            state,
-                            json!({"type": "tool_execution_end", "toolCallId": "call_1", "toolName": "read", "result": {"content": [{"type": "text", "text": "Operation aborted"}], "details": {}}, "isError": true, "durationMs": 4}),
-                        );
-                        output(
-                            state,
-                            json!({"type": "tool_execution_start", "toolCallId": "call_2", "toolName": "grep", "args": {"pattern": "foo"}}),
-                        );
-                        output(
-                            state,
-                            json!({"type": "tool_execution_end", "toolCallId": "call_2", "toolName": "grep", "result": {"content": [{"type": "text", "text": "Operation aborted"}], "details": {}}, "isError": true}),
-                        );
-                        settled(state, Some(true));
                     }
                 }
                 Scenario::Hold
@@ -349,7 +349,23 @@ pub(super) fn respond(
                 state,
                 json!({"id": id, "type": "response", "command": "abort", "success": true}),
             );
-            settled(state, Some(false));
+            if matches!(scenario, Scenario::ToolPreExecRejectionAndAbortedBatch) {
+                output(
+                    state,
+                    json!({"type": "tool_execution_end", "toolCallId": "call_1", "toolName": "read", "result": {"content": [{"type": "text", "text": "Operation aborted"}], "details": {}}, "isError": true, "durationMs": 4}),
+                );
+                output(
+                    state,
+                    json!({"type": "tool_execution_start", "toolCallId": "call_2", "toolName": "grep", "args": {"pattern": "foo"}}),
+                );
+                output(
+                    state,
+                    json!({"type": "tool_execution_end", "toolCallId": "call_2", "toolName": "grep", "result": {"content": [{"type": "text", "text": "Operation aborted"}], "details": {}}, "isError": true}),
+                );
+                settled(state, Some(true));
+            } else {
+                settled(state, Some(false));
+            }
         }
         _ => return Err(fixture_failure()),
     }

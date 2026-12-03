@@ -14,7 +14,20 @@ fn prepared_sessions_admit_native_cache_warm_records_idle_active_and_closing_on_
             "kind": "cache_warm",
             "provider": "fixture-provider",
             "model": "fixture-model",
-            "usage": {"input": 333, "output": 1, "cacheRead": 2222, "cacheWrite": 0}
+            "usage": {
+                "input": 333,
+                "output": 1,
+                "cacheRead": 2222,
+                "cacheWrite": 0,
+                "totalTokens": 2556,
+                "cost": {
+                    "input": 0.000999,
+                    "output": 0.000015,
+                    "cacheRead": 0.0006666,
+                    "cacheWrite": 0.0,
+                    "total": 0.0016806
+                }
+            }
         }
     });
 
@@ -96,8 +109,9 @@ fn prepared_sessions_admit_native_cache_warm_records_idle_active_and_closing_on_
         assert_eq!(usage_1.cache_write_input_tokens(), Some(5));
         assert_eq!(block_on(turn_1.close()), CleanupOutcome::NotApplicable);
 
-        // Recognized cache_warm entry arrives in the idle gap between turns.
-        operation.push_stdout_json(json!({
+        // Recognized cache_warm entry arrives in the idle gap between turns and is
+        // deterministically observed as dispatched by the pump before turn 2 starts.
+        operation.push_stdout_json_and_wait_idle_dispatch(json!({
             "type": "entry_appended",
             "entry": {
                 "type": "usage",
@@ -107,7 +121,20 @@ fn prepared_sessions_admit_native_cache_warm_records_idle_active_and_closing_on_
                 "kind": "cache_warm",
                 "provider": "fixture-provider",
                 "model": "fixture-model",
-                "usage": {"input": 999, "output": 1, "cacheRead": 8888, "cacheWrite": 0}
+                "usage": {
+                    "input": 999,
+                    "output": 1,
+                    "cacheRead": 8888,
+                    "cacheWrite": 0,
+                    "totalTokens": 9888,
+                    "cost": {
+                        "input": 0.002997,
+                        "output": 0.000015,
+                        "cacheRead": 0.0026664,
+                        "cacheWrite": 0.0,
+                        "total": 0.0056784
+                    }
+                }
             }
         }));
 
@@ -186,7 +213,59 @@ fn prepared_idle_cache_warm_handling_still_fails_malformed_and_out_of_turn_event
                     "kind": "cache_warm",
                     "provider": "fixture-provider",
                     "model": "fixture-model",
-                    "usage": {"input": -1, "output": 1, "cacheRead": 0, "cacheWrite": 0}
+                    "usage": {
+                        "input": -1,
+                        "output": 1,
+                        "cacheRead": 0,
+                        "cacheWrite": 0,
+                        "totalTokens": 0,
+                        "cost": {"input": 0.0, "output": 0.0, "cacheRead": 0.0, "cacheWrite": 0.0, "total": 0.0}
+                    }
+                }
+            }),
+        ),
+        (
+            "cache-warm-missing-parent-id",
+            json!({
+                "type": "entry_appended",
+                "entry": {
+                    "type": "usage",
+                    "id": "warm-no-parent",
+                    "timestamp": "2026-12-03T12:00:02.000Z",
+                    "kind": "cache_warm",
+                    "provider": "fixture-provider",
+                    "model": "fixture-model",
+                    "usage": {
+                        "input": 1,
+                        "output": 1,
+                        "cacheRead": 0,
+                        "cacheWrite": 0,
+                        "totalTokens": 2,
+                        "cost": {"input": 0.0, "output": 0.0, "cacheRead": 0.0, "cacheWrite": 0.0, "total": 0.0}
+                    }
+                }
+            }),
+        ),
+        (
+            "cache-warm-malformed-cost",
+            json!({
+                "type": "entry_appended",
+                "entry": {
+                    "type": "usage",
+                    "id": "warm-bad-cost",
+                    "parentId": null,
+                    "timestamp": "2026-12-03T12:00:02.000Z",
+                    "kind": "cache_warm",
+                    "provider": "fixture-provider",
+                    "model": "fixture-model",
+                    "usage": {
+                        "input": 1,
+                        "output": 1,
+                        "cacheRead": 0,
+                        "cacheWrite": 0,
+                        "totalTokens": 2,
+                        "cost": {"input": 0.0, "output": 0.0, "cacheRead": 0.0, "cacheWrite": 0.0, "total": -0.1}
+                    }
                 }
             }),
         ),
@@ -458,8 +537,9 @@ fn prepared_1_8_0_session_proves_tool_success_body_error_pre_exec_rejection_and_
     );
     assert_eq!(block_on(turn_3.close()), CleanupOutcome::NotApplicable);
 
-    // 4. Interrupted two-tool batch (1.6.0+): call_1 body-entered abort, call_2 abort-skipped,
-    // both project Started/InProgress -> Completed/Failed before TerminalStatus::Cancelled.
+    // 4. Interrupted two-tool batch (1.6.0+): fake holds after call_1 start; caller requests
+    // cancellation through the prepared turn; fake replies to abort with call_1 body-entered
+    // abort (durationMs: 4), call_2 abort-skipped (no durationMs), and agent_settled { aborted: true }.
     let mut turn_4 = block_on(session_2.start_turn(
         TurnRequest::new(
             RuntimeTurnId::new("tool-turn-4").expect("valid turn"),
@@ -469,9 +549,34 @@ fn prepared_1_8_0_session_proves_tool_success_body_error_pre_exec_rejection_and_
         services_2.clone(),
     ))
     .expect("turn 4 starts");
-    let events_4 = block_on(turn_4.take_events().expect("events").collect::<Vec<_>>());
+    let mut stream_4 = turn_4.take_events().expect("events");
+    let mut events_4 = Vec::new();
+    while let Some(event) = block_on(stream_4.next()) {
+        let started_call_1 = event.as_ref().is_ok_and(|ev| {
+            matches!(
+                ev.kind(),
+                RuntimeEventKind::Activity(obs)
+                    if obs.kind() == &ActivityKind::ProviderOwnedTool
+                        && obs.provider_activity_ref() == pref("call_1").as_ref()
+                        && obs.phase() == ActivityLifecyclePhase::Started
+            )
+        });
+        events_4.push(event);
+        if started_call_1 {
+            break;
+        }
+    }
+    block_on(turn_4.cancellation().request()).expect("caller cancellation succeeds");
+    events_4.extend(block_on(stream_4.collect::<Vec<_>>()));
     let outcome_4 = block_on(turn_4.take_terminal_outcome().expect("terminal"));
     assert_eq!(outcome_4.status(), &TerminalStatus::Cancelled);
+    assert!(
+        operation_2
+            .inputs()
+            .iter()
+            .any(|input| input["type"] == "abort"),
+        "caller cancellation must dispatch an abort RPC command"
+    );
     assert_eq!(
         collect_tool_observations(&events_4),
         vec![

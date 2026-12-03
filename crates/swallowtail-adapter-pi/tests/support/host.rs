@@ -86,6 +86,8 @@ struct ProcessState {
     input: Vec<Value>,
     output: VecDeque<ProcessOutputChunk>,
     stopped: bool,
+    chunks_delivered: usize,
+    waiting_for_output: bool,
 }
 
 impl FixtureHost {
@@ -122,6 +124,42 @@ impl FixtureHost {
             .output
             .push_back(ProcessOutputChunk::new(ProcessOutputStream::Stdout, bytes));
         self.shared.changed.notify_all();
+    }
+
+    #[allow(dead_code)]
+    pub fn push_stdout_json_and_wait_idle_dispatch(&self, value: Value) {
+        let mut bytes = serde_json::to_vec(&value).expect("fixture JSON serializes");
+        bytes.push(b'\n');
+        let mut state = self
+            .shared
+            .process
+            .lock()
+            .expect("Pi fixture state lock poisoned");
+        let target = state.chunks_delivered + 1;
+        state
+            .output
+            .push_back(ProcessOutputChunk::new(ProcessOutputStream::Stdout, bytes));
+        self.shared.changed.notify_all();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !state.stopped
+            && !(state.chunks_delivered >= target
+                && state.output.is_empty()
+                && state.waiting_for_output)
+        {
+            let Some(remaining) = deadline.checked_duration_since(std::time::Instant::now()) else {
+                panic!("timed out waiting for idle pump dispatch barrier");
+            };
+            let (next_state, _) = self
+                .shared
+                .changed
+                .wait_timeout(state, remaining)
+                .expect("Pi fixture wait lock poisoned");
+            state = next_state;
+        }
+        assert!(
+            !state.stopped && self.force_stops() == 0,
+            "idle session notice must be dispatched without stopping the connection"
+        );
     }
 
     #[allow(dead_code)]
@@ -322,13 +360,20 @@ impl ProcessHandle for FixtureProcess {
                 .lock()
                 .expect("Pi fixture state lock poisoned");
             while state.output.is_empty() && !state.stopped {
+                state.waiting_for_output = true;
+                self.shared.changed.notify_all();
                 state = self
                     .shared
                     .changed
                     .wait(state)
                     .expect("Pi fixture wait lock poisoned");
             }
-            Ok(state.output.pop_front())
+            state.waiting_for_output = false;
+            let chunk = state.output.pop_front();
+            if chunk.is_some() {
+                state.chunks_delivered += 1;
+            }
+            Ok(chunk)
         })
     }
 

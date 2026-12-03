@@ -203,9 +203,9 @@ fn decode_entry_appended(value: &Value) -> Result<PiRpcRecord, PiRpcProtocolFail
     {
         let _ = required_text(entry, "id", PiRpcProtocolFailureKind::UnknownRecord)?;
         match entry.get("parentId") {
-            None | Some(Value::Null) => {}
+            Some(Value::Null) => {}
             Some(Value::String(parent_id)) if !parent_id.is_empty() => {}
-            Some(_) => return Err(failure(PiRpcProtocolFailureKind::UnknownRecord)),
+            None | Some(_) => return Err(failure(PiRpcProtocolFailureKind::UnknownRecord)),
         }
         let _ = required_text(entry, "timestamp", PiRpcProtocolFailureKind::UnknownRecord)?;
         let _ = required_text(entry, "provider", PiRpcProtocolFailureKind::UnknownRecord)?;
@@ -223,6 +223,14 @@ fn decode_entry_appended(value: &Value) -> Result<PiRpcRecord, PiRpcProtocolFail
         let _ = required_u64(usage, "output")?;
         let _ = required_u64(usage, "cacheRead")?;
         let _ = required_u64(usage, "cacheWrite")?;
+        let _ = required_u64(usage, "totalTokens")?;
+        let cost = usage
+            .get("cost")
+            .filter(|cost| cost.is_object())
+            .ok_or_else(|| failure(PiRpcProtocolFailureKind::UnknownRecord))?;
+        for field in ["input", "output", "cacheRead", "cacheWrite", "total"] {
+            let _ = required_non_negative_f64(cost, field)?;
+        }
         return Ok(PiRpcRecord::SessionNotice(PiSessionNotice::CacheWarm));
     }
     Ok(PiRpcRecord::AgentEvent(PiAgentEvent::Unknown(
@@ -344,6 +352,14 @@ fn required_u64(value: &Value, field: &str) -> Result<u64, PiRpcProtocolFailure>
     value
         .get(field)
         .and_then(Value::as_u64)
+        .ok_or_else(|| failure(PiRpcProtocolFailureKind::UnknownRecord))
+}
+
+fn required_non_negative_f64(value: &Value, field: &str) -> Result<f64, PiRpcProtocolFailure> {
+    value
+        .get(field)
+        .and_then(Value::as_f64)
+        .filter(|amount| amount.is_finite() && *amount >= 0.0)
         .ok_or_else(|| failure(PiRpcProtocolFailureKind::UnknownRecord))
 }
 

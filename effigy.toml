@@ -1553,14 +1553,14 @@ group = "Currentness"
 description = "Run the OpenCode HTTP currentness nextest suites through Oxide."
 
 [tasks."validate:current-pi-sdk-sidecar-node"]
+# The process proof uses the caller's exact qualified Node binary on PATH.
 run = [
   "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered -p swallowtail-adapter-pi --lib -E 'test(/sidecar::selection::tests::node_claim_retains_22_23_2_and_qualifies_22_23_3_only/) | test(/sidecar::protocol::tests::(qualified_corpora_decode|corpus_identity_matches_the_frozen_sidecar_identity)/)'",
   "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered -p swallowtail-adapter-pi --test integration -E 'test(/pi_sdk_sidecar_identity::/)'",
   "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered -p swallowtail-adapter-pi --test sidecar_driver",
 ]
-platform = "any"
 group = "Currentness"
-description = "Run the Pi SDK sidecar Node currentness nextest suites through Oxide."
+description = "Run the Pi SDK sidecar Node proofs through Oxide on the qualified local runtime."
 
 [tasks."validate:opaque-set-claim"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-core -p swallowtail-runtime --lib -E 'test(/interface_version::tests::/) | test(/installed_executable::tests::/) | test(/connection_lifecycle::tests::/) | test(/connection_lifecycle::update_tests::/) | test(/prepared_operation::tests::(opaque_set|prepared_opaque_set)/)'"

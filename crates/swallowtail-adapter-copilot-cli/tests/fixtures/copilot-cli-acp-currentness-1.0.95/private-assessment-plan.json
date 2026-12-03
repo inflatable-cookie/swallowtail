@@ -82,15 +82,15 @@
     "files": [
       {
         "path": "Cargo.lock",
-        "sha256": "5a7e1a27efa25fa132b9ccbbffa1904a99c6f2a763117f998b92ba585fc7714d"
+        "sha256": "7b97981fea0eae5e5a9b404893a334e3851abdc8e90bb2c57231e08c0468993f"
       },
       {
         "path": "crates/swallowtail-adapter-copilot-cli/Cargo.toml",
-        "sha256": "22bdfe9eec63f1c33034e7c23c4ab94f5a0ed405790a4ab8407b1db5ebc7c29e"
+        "sha256": "de31c9e444172921331b51b0dddffe4534619dd4cd4b040ecf21f535111dc051"
       },
       {
         "path": "crates/swallowtail-adapter-copilot-cli/src/acp_activity.rs",
-        "sha256": "53a6247ab72a5a00538f73781a1a12b7f70ef52205e739321e098c5605d0e0e1"
+        "sha256": "e6cf8743ecc829924ea647e19580eb377b16283454b274d8d41a7c1161e0dfa2"
       },
       {
         "path": "crates/swallowtail-adapter-copilot-cli/src/assessment.rs",
@@ -106,7 +106,7 @@
       },
       {
         "path": "crates/swallowtail-adapter-copilot-cli/src/connection.rs",
-        "sha256": "344e5643d15d1f0f843c2d32523c23d06f301dbd948abbf1e03322dbc122ad26"
+        "sha256": "36df33942d2cbf5d1919c3e71d0d6c701bd437e268c28384d9a8ef19b374746e"
       },
       {
         "path": "crates/swallowtail-adapter-copilot-cli/src/discovery.rs",
@@ -118,11 +118,11 @@
       },
       {
         "path": "crates/swallowtail-adapter-copilot-cli/src/driver/session.rs",
-        "sha256": "09566df323199b5abe8e15f02a6e39d99a8c7939cf228fd438f51b4046a26e55"
+        "sha256": "c8eb3088933a6ae22fb531c21661ba6fc1f6dcf0b2f1240c13b3328fd2a40588"
       },
       {
         "path": "crates/swallowtail-adapter-copilot-cli/src/lib.rs",
-        "sha256": "aff1ef5333bb8f126e04a159375439026197082d85ba8cb9ccc0c0da602e3096"
+        "sha256": "8b435a92e31d94f3e3c9dfd095a3223749b9b8782062c374a4435f7585990728"
       },
       {
         "path": "crates/swallowtail-adapter-copilot-cli/src/prepared.rs",
@@ -138,7 +138,7 @@
       },
       {
         "path": "crates/swallowtail-adapter-copilot-cli/src/turn.rs",
-        "sha256": "fe7a627b2b0810f0202b08401fb1f70e77785878f664ea5d3948a0c11856344b"
+        "sha256": "e68e5ae226c109765c147271f736003e0c4ee4d34e2f198aa01509879fdbde18"
       },
       {
         "path": "crates/swallowtail-adapter-copilot-cli/src/turn_tests.rs",
@@ -162,14 +162,14 @@
       },
       {
         "path": "effigy.toml",
-        "sha256": "0a77fceec04fd5559e139ca69889a66f325078e0bd79db301b2794de29b4e54a"
+        "sha256": "453eb4a568bc040826f16dc55979448dd0f01f237c23bc9ea5844d4c35d1b511"
       },
       {
         "path": "scripts/copilot-acp-original-entry.sh",
         "sha256": "3d756bd0a7d59cf1091ae2630a0aaa893b2857201efb14aac1709772c3c1af7e"
       }
     ],
-    "sha256": "f3bfccc8e3e7710dba064adb820aa7ff0a1a92e0609f0f1d29d9a9e7e366635b"
+    "sha256": "36559ef010ea5f3c76e245041b812e6963773ab11758531eea94335e23858f2f"
   },
   "production_route": {
     "argv": [
@@ -235,7 +235,7 @@
     "implementation_path": "crates/swallowtail-adapter-copilot-cli/src/assessment_runner.rs",
     "implementation_sha256": "298dfc870292a282f01448d09ea9d7cbdd5bed1d626fefd2776a6b4f7a1ef873",
     "path": "scripts/copilot-acp-private-assessment.py",
-    "sha256": "aade0ca8632d79c9c232b207da67c121ea4b3ac18399dd513994ca2d5228e662"
+    "sha256": "0d40e5308049e4d5a14abc64e8f9665a7cb5907dcdc61c290d78ebaffea2e832"
   },
   "schema": "copilot-cli-private-assessment-plan.v1",
   "task": {

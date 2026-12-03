@@ -265,6 +265,13 @@ def parse_tasks_tomllib(path):
         fail("[tasks] must be a TOML table")
     tasks = {}
     for name, value in raw_tasks.items():
+        if isinstance(value, dict):
+            # A [tasks."name"] table carries its command in `run`; its other
+            # keys (platform, group, description, visibility) hold no route.
+            value = value.get("run")
+            if value is None:
+                tasks[name] = [None]
+                continue
         if isinstance(value, str):
             tasks[name] = [value]
         elif isinstance(value, list):
@@ -284,6 +291,25 @@ def parse_tasks_tomllib(path):
     return tasks
 
 
+def parse_task_table(lines, index, name, tasks):
+    """Read the `run` of one [tasks."name"] table; other keys hold no route."""
+    if name in tasks:
+        fail("duplicate selector: %s" % name)
+    tasks[name] = [None]
+    while index < len(lines) and not lines[index].startswith("["):
+        match = re.match(r"^run = (.+)$", lines[index])
+        if match:
+            rest = match.group(1)
+            if rest.startswith('"'):
+                tasks[name] = [unquote(rest)]
+            elif rest.strip() == "[":
+                tasks[name], index = parse_array(lines, index)
+            else:
+                fail("unsupported run value for %s: %r" % (name, rest))
+        index += 1
+    return index
+
+
 def parse_tasks_fallback(path):
     lines = path.read_text().splitlines()
     tasks = {}
@@ -293,6 +319,10 @@ def parse_tasks_fallback(path):
         line = lines[index]
         if line.startswith("["):
             in_tasks = line.strip() == "[tasks]"
+            table = re.match(r'^\[tasks\."([^"]+)"\]$', line.strip())
+            if table:
+                index = parse_task_table(lines, index + 1, table.group(1), tasks)
+                continue
             index += 1
             continue
         if not in_tasks:
@@ -795,7 +825,10 @@ def check_workflows():
             ):
                 fail("trusted SDK original job lost the pinned Effigy installer")
             scrubbed = text.replace(effigy_install, "")
-            if any(token in scrubbed for token in ("workflow_dispatch:", "secrets:", "cargo ")):
+            if any(
+                token in scrubbed
+                for token in ("workflow_dispatch:", "secrets:", "cargo ")
+            ):
                 fail("trusted SDK original job routing/authority changed")
             continue
         scrubbed = text.replace("scripts/tests/oxide-selector-routing.py", "").replace(

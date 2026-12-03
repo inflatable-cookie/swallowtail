@@ -1,6 +1,6 @@
 use super::{CommandResult, PiConnection};
 use crate::failure::{failure, protocol_failure};
-use crate::protocol::{PiRpcDecoder, PiRpcRecord};
+use crate::protocol::{PiRpcDecoder, PiRpcRecord, PiSessionNotice};
 use crate::turn::CallbackTimer;
 use std::future::{Future, poll_fn};
 use std::sync::Arc;
@@ -137,6 +137,7 @@ impl PiConnection {
                 Ok(())
             }
             PiRpcRecord::AgentEvent(event) => self.with_active(|turn| turn.handle_event(event)),
+            PiRpcRecord::SessionNotice(PiSessionNotice::CacheWarm) => Ok(()),
             PiRpcRecord::UiDialog(dialog) => {
                 let deadline = dialog.timeout_millis.map(|millis| {
                     Deadline::at(MonotonicInstant::from_ticks(

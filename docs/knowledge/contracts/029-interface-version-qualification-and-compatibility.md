@@ -389,9 +389,25 @@ plan bind that exact point separately from strict-LF RPC framing, Pi's
 downstream provider and model, Swallowtail's adapter version, and the instance
 revision.
 
-The qualified package window currently extends through exact published
-`0.84.2` on `pi.rpc.package-window-2`, with unpublished `0.83.1` remaining
-incompatible. Later stable Pi releases remain unverified newer.
+The qualified package window currently extends through exact published `1.8.0`
+on `pi.rpc.package-window-2`, retaining earlier segments and unpublished gaps
+(`0.83.1`, `0.84.5`, `0.85.2`, `0.86.2`, `0.87.2` through `0.98.x`, `0.99.3+`,
+`1.0.5+`, `1.1.1+`, `1.2.1+`, `1.3.1+`, `1.4.1+`, `1.5.3+`, `1.6.2+`, and
+`1.7.1+`). Later stable Pi releases remain unverified newer.
+
+Under the operator's scoped Pi RPC route-support reframe ruling (2026-12-03,
+[Research 496](../../research/496-pi-rpc-1-8-0-identity-and-qualification.md)),
+`pi.rpc` supports Pi's ordinary cache warming under the already-approved
+executable, configuration, and delegated credential custody without forcing
+cache warming off or relocating the agent directory. Recognized native
+`cache_warm` `entry_appended` records are admitted as session-scoped notices so
+they neither fail an idle session nor enter per-turn usage, activity, callbacks,
+or terminal handling, while malformed records and turn-scoped out-of-turn events
+still fail closed. From `1.6.0` through `1.8.0`, the distinct behavior revision
+`pi.rpc.strict-lf-v1.6.0-aborted-tool-pairs` documents Pi's provider-reported
+tool start/end pairs in interrupted batches without inferring skipped execution
+from display text or missing duration. This ruling is specific to `pi.rpc` and
+does not alter sibling routes or the general qualification workflow.
 
 A later compatible Pi release can extend the latest-qualified boundary after
 its corpus passes the same assertions. A behavior change adds a milestone and

@@ -40,6 +40,9 @@ pub enum Scenario {
     SettledMissingAborted,
     SummarizationRetryDrift,
     StateMismatch,
+    CacheWarmTwoTurns,
+    ToolSuccessAndBodyError,
+    ToolPreExecRejectionAndAbortedBatch,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -58,6 +61,7 @@ pub struct FixtureHost {
     unresponsive_shutdown: bool,
     process_wait_failure: bool,
     version: Option<String>,
+    close_stdout_records: Vec<Value>,
 }
 
 struct Shared {
@@ -101,7 +105,29 @@ impl FixtureHost {
             unresponsive_shutdown: false,
             process_wait_failure: false,
             version: None,
+            close_stdout_records: Vec::new(),
         }
+    }
+
+    #[allow(dead_code)]
+    pub fn push_stdout_json(&self, value: Value) {
+        let mut bytes = serde_json::to_vec(&value).expect("fixture JSON serializes");
+        bytes.push(b'\n');
+        let mut state = self
+            .shared
+            .process
+            .lock()
+            .expect("Pi fixture state lock poisoned");
+        state
+            .output
+            .push_back(ProcessOutputChunk::new(ProcessOutputStream::Stdout, bytes));
+        self.shared.changed.notify_all();
+    }
+
+    #[allow(dead_code)]
+    pub fn with_close_stdout_json(mut self, value: Value) -> Self {
+        self.close_stdout_records.push(value);
+        self
     }
 
     #[allow(dead_code)]
@@ -228,6 +254,7 @@ impl ProcessService for FixtureHost {
             held_command: self.held_command,
             unresponsive_shutdown: self.unresponsive_shutdown,
             wait_failure: self.process_wait_failure,
+            close_stdout_records: self.close_stdout_records.clone(),
         };
         Box::pin(async move { Ok(Box::new(handle) as Box<dyn ProcessHandle>) })
     }
@@ -239,6 +266,7 @@ struct FixtureProcess {
     held_command: Option<&'static str>,
     unresponsive_shutdown: bool,
     wait_failure: bool,
+    close_stdout_records: Vec<Value>,
 }
 
 impl ProcessHandle for FixtureProcess {
@@ -268,6 +296,21 @@ impl ProcessHandle for FixtureProcess {
     }
 
     fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
+        if !self.close_stdout_records.is_empty() {
+            let mut state = self
+                .shared
+                .process
+                .lock()
+                .expect("Pi fixture state lock poisoned");
+            for value in &self.close_stdout_records {
+                let mut bytes = serde_json::to_vec(value).expect("fixture JSON serializes");
+                bytes.push(b'\n');
+                state
+                    .output
+                    .push_back(ProcessOutputChunk::new(ProcessOutputStream::Stdout, bytes));
+            }
+            self.shared.changed.notify_all();
+        }
         self.request_stop()
     }
 

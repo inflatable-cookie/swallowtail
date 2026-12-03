@@ -771,14 +771,14 @@ fn selected_rpc_hops_extend_the_aborted_settled_revision() {
     }
 
     assert_eq!(PI_PACKAGE_BASELINE_VERSION, "0.80.10");
-    assert_eq!(PI_PACKAGE_LATEST_QUALIFIED_VERSION, "1.4.0");
+    assert_eq!(PI_PACKAGE_LATEST_QUALIFIED_VERSION, "1.8.0");
     let claim = pi_rpc_claim();
     assert_eq!(claim.id().as_str(), "pi.rpc.package-window-2");
     for (version, status) in [
-        ("1.1.0", InterfaceSupportStatus::Maintained),
-        ("1.2.0", InterfaceSupportStatus::Maintained),
-        ("1.3.0", InterfaceSupportStatus::Maintained),
-        ("1.4.0", InterfaceSupportStatus::Maintained),
+        ("1.1.0", InterfaceSupportStatus::Deprecated),
+        ("1.2.0", InterfaceSupportStatus::Deprecated),
+        ("1.3.0", InterfaceSupportStatus::Deprecated),
+        ("1.4.0", InterfaceSupportStatus::Deprecated),
     ] {
         assert!(matches!(
             claim.assess(&version_value(version)),
@@ -788,7 +788,7 @@ fn selected_rpc_hops_extend_the_aborted_settled_revision() {
                     && matched.support_status() == status
         ));
     }
-    for gap in ["1.1.1", "1.2.1", "1.3.1", "1.0.5", "0.99.3"] {
+    for gap in ["1.1.1", "1.2.1", "1.3.1", "1.4.1", "1.0.5", "0.99.3"] {
         assert!(
             matches!(
                 claim.assess(&version_value(gap)),
@@ -797,15 +797,6 @@ fn selected_rpc_hops_extend_the_aborted_settled_revision() {
             "{gap}"
         );
     }
-    let InterfaceCompatibilityAssessment::UnverifiedNewer(newer) =
-        claim.assess(&version_value("1.4.1"))
-    else {
-        panic!("stable after 1.4.0 remains unverified");
-    };
-    assert_eq!(
-        newer.behavior_revision().as_str(),
-        "pi.rpc.strict-lf-v1.1.0-aborted-settled"
-    );
     assert!(!claim.permits(&version_value("1.4.1-rc.1")));
 }
 

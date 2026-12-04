@@ -87,4 +87,33 @@ stay out of these files.
   Use HTTP 413 with `request body too large` as the baseline recovery
   control.
 
-The fixture tests run without vendor binaries or provider services.
+## Native recovery limits
+
+[Native recovery observations](native-recovery-producer.json) extend the
+same fixture boundary for Research 500. Keep the MCP declaration and the
+one-shot tool permission. Use a fresh child and approved fake services
+for every row.
+
+- For each exact GitLab executable, disable auto-compaction and use the
+  same agentic model and synthetic SSE usage as the earlier probe. Send
+  gateway responses in the order 401, MCP tool call, 401, final answer.
+  Match the whole request body within each pair and check that only the
+  second pair contains the fixture tool result. Match the bearer to the
+  active grant at every send. Run the no-401 control with the same
+  tool call and answer. Compare ordered ACP fields, prompt result and
+  usage after replacing synthetic identities with fixture aliases.
+  On separate prompts, return two consecutive gateway 401s or one
+  HTTP 403 with Anthropic error type `permission_error` and message
+  `expired token`.
+- For overflow, use the same model and 400 body above. Return it to the
+  original call and the first resumed answer. Complete each summary with
+  12/2 input/output and complete the second resumed answer with 13/3.
+  Compare default compaction, explicit `compaction.auto: false`, and
+  enabled config with `OPENCODE_DISABLE_AUTOCOMPACT=1`. Cancel the same
+  session when the fake receives the second summary request. For the
+  no-overflow control, send both summary strings and the answer as one
+  ordinary response. After close, count successful assistant summary
+  records in scratch storage.
+
+The fixture tests replay retained evidence without vendor binaries or
+provider services.

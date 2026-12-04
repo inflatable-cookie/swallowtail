@@ -98,6 +98,12 @@ existing profile, and qualification require a further ruling. Exact
 stays in force with its observed GitLab gateway retry recorded.
 [Shipped ACP evidence](../../research/499-opencode-acp-1-19-selected-proof.md).
 
+Tom chose native evidence first under Nucleus decision
+`d-43371d3d92a81f0d52504e1bb8aa01ee`. The ambient prepared entry and
+existing approvals stay in service during the proof. Both proposed
+capabilities remain disabled. A changed launch mode, new authority,
+caller migration or public enablement requires a separate ruling.
+
 #### Proposed agreements
 
 Use a separate prepared entry that receives the session's exact recovery
@@ -241,6 +247,73 @@ The [test-only admission and settlement model](../../../crates/swallowtail-adapt
 checks exact opt-in, configuration drift, refusal by the ordinary process
 service, recovery budgets, same-turn evidence, cancellation and join order.
 Its typed signals are synthetic. They establish no shipped support.
+
+#### Native producer result
+
+The confined [exact-artifact probes](../../research/500-opencode-acp-native-recovery-producer.md)
+found no producer that meets either agreement on the selected shipped
+path. Both conclusions have independent proof requirements.
+
+- **GitLab gateway retry on `1.19.5` and `1.19.6`.** A single prompt
+  resent two separate model steps after gateway 401 responses, with an
+  approved MCP tool result between the steps. Each stream allowed one
+  resend, and token-error text on a 403 also triggered a resend. The
+  reduced ACP transcript matched the no-401 tool turn. The missing
+  control is a shared prompt budget and a typed before-content trigger
+  at the GitLab resend branch. The missing signal is an ordered attempt
+  and settlement record for that same step and prompt. The smallest
+  upstream path is for OpenCode to pass the prompt budget and correlation
+  into the built-in GitLab provider, have the stream retry branch enforce
+  it before forwarding the request, and drain its safe records through
+  the ACP event bridge before the prompt result.
+- **Overflow compaction on `1.19.6`.** The enabled path completed two
+  summaries and two continuations within one prompt. Config and
+  environment controls turned automatic compaction off entirely.
+  Summary text used the same ACP update as answer text. The internal
+  compaction marker follows the effect. The missing control is a
+  one-cycle prompt budget at the summary and continuation dispatch
+  points. The missing signal is an ordered record for each phase,
+  including a content role and final result for the same prompt. The
+  smallest upstream path is to enforce the budget in the native session
+  prompt loop and carry the phase and content evidence through ACP.
+
+OpenCode's general session retry schedule remains outside both scopes.
+Require separate suppression and proof before either new capability is
+eligible. The version-currentness planner owns independent native
+qualification of the two producers, including proof that out-of-budget
+calls never reach the model. An alternate host-mediated or instrumented
+artifact needs its own identity and authority ruling. An upstream fix
+qualifies only the artifact on which the producer is proved. The stock
+`1.19.5` and `1.19.6` points keep their independent proof gates.
+A process or network trace can corroborate sends. It cannot supply the
+missing harness decision, cap, or terminal evidence.
+
+#### Proposed approval migration
+
+Start with a host-side inventory of existing approvals. Register a
+trusted digest, platform and exact version from verified package records
+or an independently qualified host registration. Match it to the same
+approved executable, environment, login audience and working-resource
+authority. Keep this evidence alongside the approval while existing
+callers continue through the ambient entry. An opaque executable reference
+or a version string by itself is insufficient migration evidence.
+
+At a separately approved cutover, permit existing approvals for
+previously qualified points to exchange their matching registered
+evidence for a revised approval without expanding authority. Preserve the
+deprecated segment, the `1.18.36` gap and exact `1.18.18` MCP evidence.
+Keep the `1.19.4` GitLab retry finding visible as part of legacy behavior.
+Older targets with missing or stale identity need renewed host approval
+before the proposed pre-launch gate can accept them. Running sessions
+retain their existing close and join obligations. New launches and
+fresh-state restoration revalidate the revised binding.
+
+For `1.19.5` and `1.19.6`, registration alone carries only version
+identity. At cutover, keep those points unqualified and fence launch
+before effects pending the exact native proof and an affirmative caller
+opt-in on a new prepared request. Changing the ambient entry or
+grandfathering legacy approvals through a new enforcement policy belongs
+to the operator's cutover ruling.
 
 ## Active-Turn Reattachment Agreement
 

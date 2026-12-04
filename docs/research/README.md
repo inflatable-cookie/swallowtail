@@ -10,6 +10,8 @@ leave implementation-critical rules here.
 
 ## Research Records
 
+- [500 OpenCode ACP native recovery producer](./500-opencode-acp-native-recovery-producer.md) — checks prompt-wide GitLab resend and overflow limits against exact shipped ACP behavior.
+
 - [499 OpenCode ACP 1.19 selected-path proof](./499-opencode-acp-1-19-selected-proof.md) — records confined ACP GitLab, MCP, image history, and recovery observations through 1.19.6.
 - [498 OpenCode HTTP 1.19.6 schema fidelity](./498-opencode-http-1-19-6-schema-fidelity.md) — records invalid structured output, format loss after compaction, and replay encoding failures on the shipped HTTP route.
 - [497 OpenCode HTTP 1.19.5 GitLab and 1.19.6 overflow](./497-opencode-http-1-19-5-gitlab-and-1-19-6-overflow.md) — exercises both shipped GitLab paths and records exact image replacement and overflow settlement evidence for the attached HTTP route.

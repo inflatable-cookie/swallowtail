@@ -24,6 +24,14 @@
     {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "usage_update", "used": 13, "size": 128000, "cost": {"amount": 0, "currency": "USD"}}}},
     {"jsonrpc": "2.0", "result": {"stopReason": "end_turn", "usage": {"inputTokens": 13, "outputTokens": 3, "totalTokens": 16}, "_meta": {}}}
   ],
+  "overflow-recovered-twice": [
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "available_commands_update", "availableCommands": []}}},
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "agent_message_chunk", "messageId": "fixture-assistant-1", "content": {"type": "text", "text": "Fixture summary one. "}}}},
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "agent_message_chunk", "messageId": "fixture-assistant-2", "content": {"type": "text", "text": "Fixture summary two. "}}}},
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "agent_message_chunk", "messageId": "fixture-assistant-3", "content": {"type": "text", "text": "Fixture answer."}}}},
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "usage_update", "used": 13, "size": 128000, "cost": {"amount": 0, "currency": "USD"}}}},
+    {"jsonrpc": "2.0", "result": {"stopReason": "end_turn", "usage": {"inputTokens": 13, "outputTokens": 3, "totalTokens": 16}, "_meta": {}}}
+  ],
   "overflow-after-summary": [
     {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "available_commands_update", "availableCommands": []}}},
     {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Fixture summary"}}}},

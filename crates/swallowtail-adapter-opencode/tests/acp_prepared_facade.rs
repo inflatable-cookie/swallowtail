@@ -186,6 +186,16 @@ fn prepared_session_replays_shipped_terminal_evidence_and_joins_close() {
             &["Fixture summary"][..],
             Some("swallowtail.opencode.acp.request_rejected"),
         ),
+        (
+            "1.19.6",
+            "overflow-recovered-twice",
+            &[
+                "Fixture summary one. ",
+                "Fixture summary two. ",
+                "Fixture answer.",
+            ][..],
+            None,
+        ),
     ] {
         let host_id = ExecutionHostId::new("fixture.prepared.terminal").expect("host");
         let operation = FixtureHost::with_version(Scenario::ShippedPrompt(case), version);
@@ -391,6 +401,55 @@ fn shipped_acp_evidence_binds_all_executables_and_the_changed_history_and_retry(
         assert_eq!(gateway[1]["response"], "end_turn");
         assert_eq!(gateway[0]["model"], gateway[1]["model"]);
         assert_ne!(gateway[0]["grant_ordinal"], gateway[1]["grant_ordinal"]);
+    }
+}
+
+#[test]
+fn native_recovery_evidence_preserves_distinct_prompt_counts_and_wire_truth() {
+    use serde_json::{Value, json};
+
+    let proof: Value = serde_json::from_str(include_str!(
+        "fixtures/opencode-acp-1.19-proof/native-recovery-producer.json"
+    ))
+    .expect("valid native recovery observations");
+    assert_eq!(proof["axis"], OPENCODE_ACP_AXIS);
+    assert_eq!(proof["argv"], json!(["acp", "--pure"]));
+    for version in ["1.19.4", "1.19.5", "1.19.6"] {
+        let gateway = &proof["gateway"][version];
+        let retried = &gateway["cases"]["retry-each-step"];
+        let control = &gateway["cases"]["mcp-allow"];
+        assert_eq!(gateway["same_step_request_repeated"], json!([true, true]));
+        assert_eq!(gateway["tool_result_in_second_step"], true);
+        assert_eq!(retried["mcp_tool_calls"], 1);
+        assert_eq!(
+            retried["gateway_responses"],
+            json!(["unauthorized", "tool", "unauthorized", "end_turn"]),
+        );
+        assert_eq!(control["gateway_responses"], json!(["tool", "end_turn"]));
+        assert_eq!(retried["prompt_wire"], control["prompt_wire"], "{version}");
+    }
+
+    let overflow = proof["overflow"].as_array().expect("overflow cases");
+    let case = |mode| {
+        overflow
+            .iter()
+            .find(|row| row["version"] == "1.19.6" && row["mode"] == mode)
+            .expect("exact 1.19.6 observation")
+    };
+    let recovered = case("default");
+    assert_eq!(
+        recovered["model_steps"],
+        json!(["answer", "summary", "answer", "summary", "answer"]),
+    );
+    assert_eq!(recovered["completed_summaries_in_scratch"], 2);
+    let control = case("control-text");
+    assert_eq!(control["model_steps"], json!(["answer"]));
+    assert_eq!(recovered["assistant_text"], control["assistant_text"]);
+    assert_eq!(recovered["terminal"], "end_turn");
+    assert_eq!(case("cancel-second-summary")["terminal"], "cancelled");
+    for mode in ["config-disabled", "env-disabled"] {
+        assert_eq!(case(mode)["model_steps"], json!(["answer"]));
+        assert_eq!(case(mode)["terminal"], "ContextOverflowError");
     }
 }
 

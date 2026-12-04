@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-10-23
+Updated: 2026-12-04
 
 ## Purpose
 
@@ -202,6 +202,33 @@ retaining old installed harnesses deliberately. It also prevents compatibility
 shims from accumulating in core. Provider-specific decoding and migration stay
 inside the owning driver unless two adapters prove a shared protocol boundary.
 
+### Consumer Guarantees and Bounded Authority
+
+Qualification is against the consuming route's named guarantees and the
+authority already approved for that route. For the exact official artifact,
+name the affected guarantees and authority, then prove both the selected
+shipped behavior and the prepared adapter response against them. A change in
+selected provider behavior is evidence to investigate; it does not by itself
+change the consumer guarantee or require a new public driver.
+
+Keep exact artifact identity, frozen evidence, and prepared-route conformance.
+Reuse retained identity and unchanged evidence. Scope the investigation to
+changed shipped paths that can affect the named guarantees or authority. When
+public source cannot be correlated to the artifact, retain the complete
+shipped-tree inventory and selected-artifact proof requirements. Artifact
+evidence establishes identity; changelogs find candidate changes; prepared
+adapter fakes establish the adapter response. None of these alone proves an
+unobserved vendor effect. An unresolved selected effect leaves that exact point
+unqualified until a concrete proof owner or adaptation resolves it.
+
+Within an approved one-family scope, adapt a changed provider behavior when
+the prepared route can still meet its named guarantees within the same
+authority. Preserve meaningful provider variation in capability evidence and
+the existing behavior revisions. Keep the current revision when the mapped
+behavior is unchanged; use a private milestone when adapter mapping changes.
+A change to a public guarantee, approved authority, or task scope still needs
+its applicable ruling. Route-specific rulings remain in force.
+
 ### In-Run Latest Movement
 
 A one-family run targets the official stable that was latest when the lane
@@ -215,8 +242,8 @@ happens until every hop in the extended set is classified.
 The extension is bounded. The worker stops and escalates to the operator
 when:
 
-- an added hop changes a selected mapped surface, a capability, or process
-  authority, or requires a new driver or facade revision;
+- an added hop changes a named consumer guarantee or approved authority, or
+  requires a public lifecycle change;
 - an added hop is a major-line reset;
 - identity for any hop disagrees across official channels;
 - latest moves again after the identity commit has landed, in which case the
@@ -226,32 +253,49 @@ when:
 The pre-push recheck remains mandatory. A move found at that recheck follows
 this same rule: extend before the identity commit, record after it.
 
+A selected mapped change that preserves the named guarantees and authority
+may be adapted and qualified in the same one-family run. Before the identity
+commit lands, include each newly published stable as another hop and prove it
+under the same rule. Preserve the exact-pin boundary and do not reopen a claim
+for a later point first observed after the identity commit.
+
 ### No Terminal Stop — 2026-09-24
 
 Operator direction (Tom, 2026-09-24): staying on an older ceiling is not an
 outcome. When an identity run finds that official stable changes a selected
-mapped surface, a capability, or process authority, the record still names the
-change exactly and moves no claim, but the stop is transient. It is a work
-item, the same way an unavailable matrix cell is.
+mapped surface, compare that change with the route's named consumer guarantees
+and approved authority under [Consumer Guarantees and Bounded
+Authority](#consumer-guarantees-and-bounded-authority). A compatible adapter
+change is qualified within the approved one-family scope; the record preserves
+the provider variation and the adapter's behavior revision. A selected-path
+change alone is not a stop. A change to a public guarantee, approved authority,
+or approved scope still requires its applicable ruling.
 
 - The planner briefs an adaptation task as soon as the stop lands and lists
-  it under the `version-currentness` Queue lane. That task owns qualifying the
-  then-current official stable.
-- The adaptation takes the Upgrade Workflow's ordinary path: an adapter-private
-  milestone when mapping changes, a new driver or facade revision when the
-  public lifecycle changes, and additional pinned arguments or settings when
-  the provider moves an isolation or safety default.
-- When the provider removes or weakens behavior the route claimed, the route
-  still qualifies the new version and narrows that capability honestly through
-  Contract 061. A narrowing that changes a consumer-visible guarantee is an
-  operator ruling, raised with the evidence, not a reason to hold the ceiling.
+  it under the `version-currentness` Queue lane. That task owns concrete proof
+  or adaptation for the then-current official stable; an unresolved selected
+  effect leaves that exact point unqualified until the work resolves it.
+- Follow the Upgrade Workflow: retain the current behavior revision when the
+  mapping is unchanged, use an adapter-private milestone when mapping changes,
+  and seek a ruling for a public lifecycle or guarantee change or an authority
+  change.
+- When the provider removes or weakens behavior, prove whether the prepared
+  route can still meet its guarantees. If it cannot, the point remains
+  unqualified under the current route contract; a change to the public
+  guarantee needs its applicable ruling under Contract 061.
 - `UnverifiedNewer` under `AllowUnverified` remains the posture while the
   adaptation task is open. A stop with no owning task is a defect.
 
-Shared native payload identity can support multiple routes. Each route
-still needs its own selected-path proof. OpenCode's distinct overflow
-settlement paths illustrate the boundary. [ACP evidence](../../research/489-opencode-acp-1-19-6-identity.md),
-[HTTP evidence](../../research/486-opencode-http-1-19-6-identity.md).
+Shared native artifact identity can support multiple routes, but each route
+still needs its own selected-path proof. Examples remain route-specific. Pi
+RPC's accepted native cache-warming effect is handled as a session-scoped notice
+while its turn guarantees and approved authority remain intact; the
+session-level provider usage limitation remains recorded ([Research
+496](../../research/496-pi-rpc-1-8-0-identity-and-qualification.md)).
+OpenCode HTTP recovery remains unqualified until evidence establishes which
+overflow outcome is terminal ([Research 486](../../research/486-opencode-http-1-19-6-identity.md)).
+Kimi ACP process mediation remains governed by its explicit operator ruling
+([Research 403](../../research/403-kimi-code-acp-2-1-1-currentness-stop.md)).
 
 ### Artifact Authority Without Public Source
 
@@ -264,10 +308,13 @@ is discovery evidence only and cannot prove shipped behavior or source parity.
 
 The identity record states this narrower authority explicitly. Qualification
 freezes and inspects the complete shipped tree and tests the selected behavior
-against that artifact. Rapid publication cadence does not waive exact identity,
-one-family qualification, or the requirement to recheck the official point
-immediately before a support claim. An initial claim may therefore stay on one
-exact qualified point until another artifact has its own evidence.
+against that artifact, scoped to the named consumer guarantees and approved
+route authority. The narrower authority changes the evidence source, not the
+complete-tree or selected-artifact proof requirements. Rapid publication
+cadence does not waive exact identity, one-family qualification, or the
+requirement to recheck the official point immediately before a support claim.
+An initial claim may therefore stay on one exact qualified point until another
+artifact has its own evidence.
 
 ## Recurring Currentness Checkpoint
 

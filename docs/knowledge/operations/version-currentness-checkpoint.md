@@ -85,9 +85,11 @@ or publication.
 ## After The Record
 
 A checkpoint row of `visible unverified-newer` is research, not permission
-to skip the family. Do not leave the current host or official stable
-UnverifiedNewer without a named incompatible reason. g03.068
-provisional-newer is only for stables above the latest qualified point.
+to skip the family. Keep a current point unqualified only while its proof or
+adaptation has an owner under [Contract 029's No Terminal Stop
+rule](../contracts/029-interface-version-qualification-and-compatibility.md#no-terminal-stop--2026-09-24);
+the classification itself is not an endpoint. g03.068 provisional-newer is
+only for stables above the latest qualified point.
 
 Compile one-family range work using Contract 029's Upgrade Workflow:
 
@@ -98,13 +100,20 @@ Compile one-family range work using Contract 029's Upgrade Workflow:
    when adapter-private mapping changes, or create a new driver/facade
    revision when the public lifecycle changed materially
 
-One family per card. When official latest moves during a run and before
-the identity commit lands, extend the hop set under Contract 029's In-Run
-Latest Movement rule instead of stopping; stop only on a changed selected
-surface, authority change, major-line reset, or channel disagreement. Exact-pin and qualified-only claims stay rejected
-above the pin until that family has its own corpus. A major-line reset on
-the same package is an identity investigation, not an unverified-newer
-default.
+One family per card. For selected-path changes, apply [Contract 029's Consumer
+Guarantees and Bounded Authority rule](../contracts/029-interface-version-qualification-and-compatibility.md#consumer-guarantees-and-bounded-authority).
+A changed path alone is not a stop: adapt and qualify it within the approved
+family scope when the prepared route still meets its guarantees and authority.
+An unresolved effect leaves that point unqualified with a concrete proof owner
+or adaptation. A guarantee, authority, or scope change needs its applicable
+ruling.
+
+When official latest moves before the identity commit lands, extend the hop
+set under Contract 029's In-Run Latest Movement rule. Preserve the major-line,
+official-channel disagreement, exact-pin, and post-identity movement
+boundaries. Exact-pin and qualified-only claims stay rejected above the pin
+until that family has its own corpus. A major-line reset on the same package
+is an identity investigation, not an unverified-newer default.
 
 Execute that upgrade loop through the repo skill `version-currentness`
 (`.cursor/skills/version-currentness/`). Gemini requalification stays

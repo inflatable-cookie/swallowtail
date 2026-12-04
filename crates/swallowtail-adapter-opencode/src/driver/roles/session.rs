@@ -6,7 +6,7 @@ impl InteractiveSessionDriver for OpenCodeHttpDriver {
         services: HostServices,
     ) -> BoxFuture<'_, Result<Box<dyn InteractiveSessionHandle>, RuntimeFailure>> {
         Box::pin(async move {
-            let version = Self::validate_plan(&plan)?;
+            let version = Self::validate_prompt_plan(&plan)?;
             services.require_execution_host(plan.execution_host_id())?;
             validate_open(&plan, &request, &services)?;
             let callback_enabled = provider_callbacks(&plan)?;
@@ -163,7 +163,7 @@ impl InteractiveSessionDriver for OpenCodeHttpDriver {
         services: HostServices,
     ) -> BoxFuture<'_, Result<LoadedSession, RuntimeFailure>> {
         Box::pin(async move {
-            let version = Self::validate_plan(&plan)?;
+            let version = Self::validate_prompt_plan(&plan)?;
             services.require_execution_host(plan.execution_host_id())?;
             require_continuity(&plan, Capability::LoadSession)?;
             let working_resource = request.working_resource().ok_or_else(|| {
@@ -275,7 +275,7 @@ impl InteractiveSessionDriver for OpenCodeHttpDriver {
         services: HostServices,
     ) -> BoxFuture<'_, Result<Box<dyn InteractiveSessionHandle>, RuntimeFailure>> {
         Box::pin(async move {
-            let version = Self::validate_plan(&plan)?;
+            let version = Self::validate_prompt_plan(&plan)?;
             services.require_execution_host(plan.execution_host_id())?;
             require_continuity(&plan, Capability::Resume)?;
             let attachment = AttachmentValidation::new(

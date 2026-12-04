@@ -17,6 +17,45 @@ fn preparation_preserves_unverified_newer_and_rejects_binding_drift() {
 }
 
 #[test]
+fn prepared_1_19_6_model_catalogue_cannot_grant_prompt_or_recovery_authority() {
+    let fixture = PreparedFixture::new("opencode.prepared.recovery-unqualified", "1.19.6");
+    let prepared = fixture.prepared();
+    let catalogue = prepared
+        .prepare_catalogue(OpenCodeCatalogueProfileInput::new(
+            RequestId::new("unqualified-catalogue").unwrap(),
+        ))
+        .expect("catalogue prepares on the observed endpoint");
+    let mut models = block_on(catalogue.list_models(fixture.services())).unwrap();
+    let model = fixture.model().with_catalogue_entry(models.remove(0));
+    let requests = fixture.server.requests();
+    let credential_releases = fixture.releases.load(Ordering::SeqCst);
+    let session = prepared.prepare_session(OpenCodeSessionProfileInput::new(
+        RequestId::new("unqualified-session").unwrap(),
+        model.clone(),
+        fixture.resource.clone(),
+    ));
+    let run = prepared.prepare_run(
+        OpenCodeRunProfileInput::new(
+            RequestId::new("unqualified-schema").unwrap(),
+            model,
+            OperationContent::new("return one fixture result").unwrap(),
+            fixture.resource.clone(),
+        )
+        .with_structured_output(schema()),
+    );
+    for error in [session.unwrap_err(), run.unwrap_err()] {
+        assert_eq!(error.stage(), PreparationStage::Preflight);
+        assert_eq!(
+            error.diagnostic().safe().code(),
+            "swallowtail.opencode.managed_recovery_unqualified"
+        );
+    }
+    assert_eq!(fixture.server.requests(), requests);
+    assert_eq!(fixture.releases.load(Ordering::SeqCst), credential_releases);
+    assert_eq!(fixture.resource_releases.load(Ordering::SeqCst), 0);
+}
+
+#[test]
 fn cancelled_or_mismatched_preparation_stops_before_endpoint_work() {
     let fixture = PreparedFixture::new("opencode.prepared.cancelled", "1.18.4");
     let cancellation = DiscoveryCancellation::new();
@@ -163,16 +202,7 @@ fn prepared_delete_rejects_route_drift_and_unverified_newer_by_default() {
 
     let newer = PreparedFixture::new("opencode.prepared.delete.newer", "1.19.6");
     let newer_prepared = newer.prepared();
-    let session = newer_prepared
-        .prepare_session(OpenCodeSessionProfileInput::new(
-            RequestId::new("delete-newer-session").unwrap(),
-            newer.model(),
-            newer.resource.clone(),
-        ))
-        .expect("newer session prepares");
-    let handle = block_on(session.open_session(newer.services())).expect("newer session opens");
-    let binding = handle.management_binding().unwrap().clone();
-    assert_eq!(block_on(newer.close_session(handle)), CleanupOutcome::Clean);
+    let binding = newer.retained_management_binding(&newer_prepared);
     let error = newer_prepared
         .prepare_delete_session(OpenCodeSessionManagementInput::new(
             RequestId::new("delete-newer").unwrap(),

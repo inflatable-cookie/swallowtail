@@ -72,8 +72,8 @@ fn provider_disconnect_and_unknown_event_remain_distinct_and_redacted() {
 }
 
 #[test]
-fn unverified_1_19_6_overflow_followed_by_recovery_ends_the_local_turn() {
-    let version = "1.19.6";
+fn qualified_1_19_5_overflow_is_terminal_under_its_existing_profile() {
+    let version = "1.19.5";
     let server = FixtureServer::start_with_version(StreamFixture::OverflowRecovery, version);
     let fixture = Fixture::new_with_version(server.endpoint(), "host.overflow", version);
     let mut session = block_on(OpenCodeHttpDriver::new().open_session(
@@ -81,7 +81,7 @@ fn unverified_1_19_6_overflow_followed_by_recovery_ends_the_local_turn() {
         open_session_request("overflow-session", fixture.resource.clone()),
         fixture.services(),
     ))
-    .expect("unverified newer session opens");
+    .expect("qualified session opens");
     let mut turn = block_on(session.start_turn(
         TurnRequest::new(
             RuntimeTurnId::new("overflow-turn").expect("turn id is valid"),

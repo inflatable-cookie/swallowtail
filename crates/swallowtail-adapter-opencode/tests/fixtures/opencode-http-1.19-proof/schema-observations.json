@@ -1,0 +1,223 @@
+{
+  "server_version": "1.19.6",
+  "native_target": "opencode-darwin-arm64",
+  "binary_sha256": "caf965f08f58574a79a9b5b579856d1cf443e8ed55d310e3529ddd5ae8cf5698",
+  "prompt_async_submissions_per_case": 1,
+  "prompt_async_status": 204,
+  "session_delete_confirmed_per_case": true,
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "answer": {
+        "type": "integer"
+      }
+    },
+    "required": ["answer"],
+    "additionalProperties": false
+  },
+  "cases": {
+    "direct-denied": {
+      "provider_tools_and_choices": [
+        [false, "required"]
+      ],
+      "user_retry_counts": [0],
+      "ordered_events": [
+        ["usage", 11, 1],
+        ["session.idle"]
+      ],
+      "last_assistant": {
+        "summary": false,
+        "finish": "stop",
+        "error": "StructuredOutputError",
+        "structured": null
+      },
+      "replay_statuses": {
+        "limit_100": 400,
+        "original_user": 400,
+        "last_assistant": 200,
+        "limit_1": 200
+      },
+      "replay_format_encode_error": true
+    },
+    "direct-callbacks": {
+      "provider_tools_and_choices": [
+        [true, "required"]
+      ],
+      "user_retry_counts": [0],
+      "ordered_events": [
+        ["usage", 11, 1],
+        ["session.idle"]
+      ],
+      "last_assistant": {
+        "summary": false,
+        "finish": "tool-calls",
+        "error": null,
+        "structured": {
+          "answer": 7
+        }
+      },
+      "replay_statuses": {
+        "limit_100": 400,
+        "original_user": 400,
+        "last_assistant": 200,
+        "limit_1": 200
+      },
+      "replay_format_encode_error": true
+    },
+    "direct": {
+      "provider_tools_and_choices": [
+        [true, "required"]
+      ],
+      "user_retry_counts": [0],
+      "ordered_events": [
+        ["usage", 11, 1],
+        ["session.idle"]
+      ],
+      "last_assistant": {
+        "summary": false,
+        "finish": "tool-calls",
+        "error": null,
+        "structured": {
+          "answer": 7
+        }
+      },
+      "replay_statuses": {
+        "limit_100": 400,
+        "original_user": 400,
+        "last_assistant": 200,
+        "limit_1": 200
+      },
+      "replay_format_encode_error": true
+    },
+    "invalid": {
+      "provider_tools_and_choices": [
+        [true, "required"]
+      ],
+      "user_retry_counts": [0],
+      "ordered_events": [
+        ["usage", 11, 1],
+        ["session.idle"]
+      ],
+      "last_assistant": {
+        "summary": false,
+        "finish": "tool-calls",
+        "error": null,
+        "structured": {
+          "answer": "invalid"
+        }
+      },
+      "replay_statuses": {
+        "limit_100": 400,
+        "original_user": 400,
+        "last_assistant": 200,
+        "limit_1": 200
+      },
+      "replay_format_encode_error": true
+    },
+    "unstructured": {
+      "provider_tools_and_choices": [
+        [true, "required"]
+      ],
+      "user_retry_counts": [0],
+      "ordered_events": [
+        ["usage", 11, 1],
+        ["session.idle"]
+      ],
+      "last_assistant": {
+        "summary": false,
+        "finish": "stop",
+        "error": "StructuredOutputError",
+        "structured": null
+      },
+      "replay_statuses": {
+        "limit_100": 400,
+        "original_user": 400,
+        "last_assistant": 200,
+        "limit_1": 200
+      },
+      "replay_format_encode_error": true
+    },
+    "recover": {
+      "provider_tools_and_choices": [
+        [true, "required"],
+        [false, null],
+        [false, "auto"]
+      ],
+      "user_retry_counts": [0, null, null],
+      "ordered_events": [
+        ["session.error", "ContextOverflowError"],
+        ["usage", 12, 2],
+        ["session.compacted"],
+        ["usage", 13, 3],
+        ["session.idle"]
+      ],
+      "last_assistant": {
+        "summary": false,
+        "finish": "stop",
+        "error": null,
+        "structured": null
+      },
+      "replay_statuses": {
+        "limit_100": 400,
+        "original_user": 400,
+        "last_assistant": 200,
+        "limit_1": 200
+      },
+      "replay_format_encode_error": true
+    },
+    "fatal": {
+      "provider_tools_and_choices": [
+        [true, "required"]
+      ],
+      "user_retry_counts": [0],
+      "ordered_events": [
+        ["session.error", "ContextOverflowError"],
+        ["session.idle"]
+      ],
+      "last_assistant": {
+        "summary": false,
+        "finish": "error",
+        "error": "ContextOverflowError",
+        "structured": null
+      },
+      "replay_statuses": {
+        "limit_100": 400,
+        "original_user": 400,
+        "last_assistant": 200,
+        "limit_1": 200
+      },
+      "replay_format_encode_error": true
+    },
+    "fatal-after-summary": {
+      "provider_tools_and_choices": [
+        [true, "required"],
+        [false, null],
+        [false, "auto"],
+        [false, null]
+      ],
+      "user_retry_counts": [0, null, null, null],
+      "ordered_events": [
+        ["session.error", "ContextOverflowError"],
+        ["usage", 12, 2],
+        ["session.compacted"],
+        ["session.error", "ContextOverflowError"],
+        ["session.error", "ContextOverflowError"],
+        ["session.idle"]
+      ],
+      "last_assistant": {
+        "summary": true,
+        "finish": "error",
+        "error": "ContextOverflowError",
+        "structured": null
+      },
+      "replay_statuses": {
+        "limit_100": 400,
+        "original_user": 400,
+        "last_assistant": 200,
+        "limit_1": 200
+      },
+      "replay_format_encode_error": true
+    }
+  }
+}

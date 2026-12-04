@@ -184,6 +184,7 @@ impl Fixture {
         let access_id = AccessProfileId::new("access.opencode").expect("access id is valid");
         let capability = match role {
             DriverRole::ModelCatalog => Capability::ModelCatalog,
+            DriverRole::StructuredRun => Capability::StructuredRun,
             DriverRole::ProviderSessionCatalogue => Capability::ProviderSessionCatalogue,
             DriverRole::ProviderSessionReconciliation => {
                 Capability::ProviderSessionReconciliation
@@ -292,7 +293,8 @@ impl Fixture {
             InstancePolicyId::new("read-only-deny-first").expect("policy is valid"),
             capabilities.clone(),
         )
-        .with_interface_versions(versions.clone());
+        .with_interface_versions(versions.clone())
+        .with_harness_configuration_posture(swallowtail_core::HarnessConfigurationPosture::Ambient);
         let route = ModelRoute::new(
             ModelRouteId::new(route_id).expect("route id is valid"),
             ModelRouteRevision::new("1").expect("route revision is valid"),
@@ -323,6 +325,7 @@ impl Fixture {
         let requirements = OperationRequirements::new(
             ExecutionLayer::HarnessInteraction,
             match role {
+                DriverRole::StructuredRun => OperationShape::StructuredRun,
                 DriverRole::ProviderSessionCatalogue => OperationShape::ProviderSessionCatalogue,
                 DriverRole::ProviderSessionReconciliation => {
                     OperationShape::ProviderSessionReconciliation
@@ -345,6 +348,10 @@ impl Fixture {
         .with_interface_versions(versions);
         let requirements = if role == DriverRole::ProviderSessionCatalogue {
             requirements
+        } else if role == DriverRole::StructuredRun {
+            requirements.with_harness_configuration_posture(
+                swallowtail_core::HarnessConfigurationPosture::Ambient,
+            )
         } else {
             requirements
                 .with_session_access_policy(SessionAccessPolicy::ambient_harness(

@@ -33,6 +33,11 @@ fn frozen_hop_ledgers_retain_the_reviewed_artifact_and_path_sets() {
                 .as_slice(),
             "d86c0d23b44d1f87c295bc64379b01f22231f364ccf1e0a974f38009caaf13f4",
         ),
+        (
+            "shipped schema observations",
+            include_bytes!("fixtures/opencode-http-1.19-proof/schema-observations.json").as_slice(),
+            "fecc6a9c4c35392c50e215ecf7c4ac7c55f364309b2d4682c19a8a045de8cc10",
+        ),
     ];
     for (name, contents, expected_sha256) in ledgers {
         assert_eq!(
@@ -41,6 +46,91 @@ fn frozen_hop_ledgers_retain_the_reviewed_artifact_and_path_sets() {
             "{name}"
         );
     }
+}
+
+#[test]
+fn shipped_schema_does_not_validate_recover_or_replay_the_original_user_message() {
+    use serde_json::{Value, json};
+
+    let evidence: Value = serde_json::from_str(include_str!(
+        "fixtures/opencode-http-1.19-proof/schema-observations.json"
+    ))
+    .expect("schema observations are valid JSON");
+    let cases = &evidence["cases"];
+    assert_eq!(
+        evidence["schema"]["properties"]["answer"]["type"],
+        "integer"
+    );
+    assert_eq!(evidence["prompt_async_submissions_per_case"], 1);
+    assert_eq!(evidence["prompt_async_status"], 204);
+    assert_eq!(evidence["session_delete_confirmed_per_case"], true);
+    for (name, case) in cases.as_object().expect("case records") {
+        assert_eq!(case["user_retry_counts"][0], 0, "{name}");
+        assert_eq!(case["replay_format_encode_error"], true, "{name}");
+        assert_eq!(
+            case["replay_statuses"],
+            json!({"limit_100": 400, "original_user": 400, "last_assistant": 200, "limit_1": 200}),
+            "{name}"
+        );
+    }
+
+    assert_eq!(
+        cases["direct-denied"]["provider_tools_and_choices"],
+        json!([[false, "required"]])
+    );
+    assert_eq!(
+        cases["unstructured"]["last_assistant"]["error"],
+        "StructuredOutputError"
+    );
+    assert_eq!(
+        cases["direct"]["last_assistant"]["structured"],
+        json!({"answer": 7})
+    );
+    assert_eq!(cases["direct-callbacks"], cases["direct"]);
+    assert_eq!(
+        cases["invalid"]["last_assistant"],
+        json!({"summary": false, "finish": "tool-calls", "error": null, "structured": {"answer": "invalid"}})
+    );
+    assert_eq!(
+        cases["recover"]["provider_tools_and_choices"],
+        json!([[true, "required"], [false, null], [false, "auto"]])
+    );
+    assert_eq!(
+        cases["recover"]["user_retry_counts"],
+        json!([0, null, null])
+    );
+    assert_eq!(
+        cases["recover"]["last_assistant"],
+        json!({"summary": false, "finish": "stop", "error": null, "structured": null})
+    );
+    assert_eq!(
+        cases["recover"]["ordered_events"],
+        json!([
+            ["session.error", "ContextOverflowError"],
+            ["usage", 12, 2],
+            ["session.compacted"],
+            ["usage", 13, 3],
+            ["session.idle"]
+        ])
+    );
+    for (name, summary) in [("fatal", false), ("fatal-after-summary", true)] {
+        assert_eq!(
+            cases[name]["last_assistant"],
+            json!({"summary": summary, "finish": "error", "error": "ContextOverflowError", "structured": null}),
+            "{name}"
+        );
+    }
+    assert_eq!(
+        cases["fatal-after-summary"]["ordered_events"],
+        json!([
+            ["session.error", "ContextOverflowError"],
+            ["usage", 12, 2],
+            ["session.compacted"],
+            ["session.error", "ContextOverflowError"],
+            ["session.error", "ContextOverflowError"],
+            ["session.idle"]
+        ])
+    );
 }
 
 #[test]

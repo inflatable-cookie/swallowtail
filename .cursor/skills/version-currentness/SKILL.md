@@ -46,6 +46,9 @@ rediscover them.
 - **One family per run.** No bulk bump from registry `latest`.
 - **Identity before claim.** Freeze evidence and name the segment shape
   before editing production claims.
+- **Prove the consumer route.** Follow Contract 029's Consumer Guarantees and
+  Bounded Authority rule for proof scope, artifact identity, retained evidence,
+  artifact-authoritative proof, and the limits of adapter fakes.
 - **Changelog is discovery, not completeness evidence.** Release notes
   and changelogs find candidate changes. When shipped files feeding
   mapped behavior are non-byte-identical or package trees refactor,
@@ -65,17 +68,15 @@ rediscover them.
 - **Respect recorded deferrals** in the `version-currentness` lane and its
   leads.
   Completing every other family does not lift one; only the operator does.
-- **No terminal stop.** A stop moves no claim but is never an endpoint: the
-  planner adds an adaptation task that qualifies the current official stable
-  (Contract 029).
-- **Recheck official latest before final push.** Re-probe official latest
-  after evidence repairs and immediately before push. If it moved before
-  the identity commit landed, extend the hop set under Contract 029's
-  In-Run Latest Movement rule and recompute identity for each added hop;
-  stop and ask only when an added hop changes a selected surface,
-  capability, or authority, is a major-line reset, or disagrees across
-  channels. If it moved after the identity commit landed, record the later
-  stable as `UnverifiedNewer` and do not reopen the claim.
+- **No terminal stop.** A selected-path difference is not itself a stop. Use
+  Contract 029's compatible-adaptation path when guarantees and authority
+  remain intact; leave an unresolved point unqualified with a proof owner or
+  adaptation. A guarantee, authority, or scope change needs its ruling.
+- **Recheck official latest before final push.** Follow Contract 029's
+  In-Run Latest Movement rule: extend and re-prove hops found before the
+  identity commit; leave a later point found after it `UnverifiedNewer`.
+  Preserve the exact-pin boundary. Ask on a guarantee, authority, or public
+  lifecycle change, major-line reset, or official-channel disagreement.
 - **Number from canonical pushed main.** Authority is
   `https://github.com/inflatable-cookie/swallowtail.git` `main`, not
   `origin/main`. Refresh it immediately before allocating ids and again
@@ -170,7 +171,9 @@ Public git may be changelog-only. Then evidence is host binary + official
 release binary + changelog + artifact inventory, not an unverified source diff.
 
 Re-probe official latest after evidence repairs and immediately before final
-push; if it moved, obey the stop-and-ask rule.
+push. If it moved before the identity commit, extend and re-prove the hop set
+under Contract 029's In-Run Latest Movement rule; if it moved after the
+identity commit, leave the later stable `UnverifiedNewer` for a later run.
 
 Always `cd` to the Swallowtail repo root before `cargo` / `effigy`.
 
@@ -185,13 +188,16 @@ Name one of:
   revision on a new or split segment
 - **new-driver-or-facade** — public lifecycle changed materially; stop
   and ask
-- **stop** — identity needs a prompt/live session; mapped protocol
-  differs; official point moved mid-run or before push; would flatten onto
-  another family; would require mapping a new public operation to close
-  the pin
+- **stop** — identity needs a prompt/live session; a selected effect remains
+  unresolved after scoped investigation; the shape would flatten onto another
+  family; or a new public operation is needed to close the pin
 
 Fixes that make already-mapped flags actually apply are compatible
 extension, not a milestone.
+
+A private milestone can qualify a changed selected behavior when its adapter
+mapping preserves the named consumer guarantees and approved authority. A
+selected-path difference alone does not require a new public driver or facade.
 
 ## Edit set (claim only)
 

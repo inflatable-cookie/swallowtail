@@ -247,17 +247,36 @@ every current official/host stable that is newer than the qualified
 ceiling and is not a named deferral. A named incompatible gap still gets
 an adaptation task (Contract 029, No Terminal Stop).
 
+For a family qualification, record the affected guarantees and approved
+authority in the identity decision. Follow [Contract 029's Consumer Guarantees
+and Bounded Authority rule](../../../docs/knowledge/contracts/029-interface-version-qualification-and-compatibility.md#consumer-guarantees-and-bounded-authority)
+for proof scope and evidence limits. A changed selected path may qualify when
+the prepared route preserves its guarantees and authority; leave unresolved
+effects unqualified with a proof owner or adaptation. A guarantee, authority,
+or scope change needs its applicable ruling.
+
 ## Stops
 
 Stop the family and report, leaving claims unchanged, when:
 
 - exact artifact identity cannot be corroborated from official sources
-- selected mapped help or protocol differs from recorded evidence
+- a selected effect remains unresolved against the named guarantees and
+  authority after scoped investigation; leave that exact point unqualified and
+  name its concrete proof owner or adaptation under Contract 029's No Terminal
+  Stop rule
 - qualifying the official point needs a provider prompt or live session
-- official latest moves during the run or before final push
+- an added hop changes a named consumer guarantee or approved authority, is a
+  major-line reset, or disagrees across official channels
 - the shape would flatten onto another family
 - a new mapped public operation is required before the pin can be named
 - the family is exact-pin / qualified-only and the operator did not ask
   to reopen it
-- shipped tree inventory reveals unclassified changes to mapped wire format,
-  lifecycle, or failure behavior
+- a public lifecycle change or task-scope change needs a ruling
+
+Before the identity commit lands, a new stable found during the run or
+pre-push recheck extends the hop set under Contract 029's In-Run Latest
+Movement rule; it is not a stop by itself. If the point moves after the
+identity commit, leave the later stable `UnverifiedNewer` and do not reopen the
+claim. An unclassified changed file is a proof gap only when it can affect a
+named guarantee or authority; resolve it or leave that exact point unqualified
+with an owner.

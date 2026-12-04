@@ -52,6 +52,7 @@ impl OpenCodePreparedIntegration {
                 "OpenCode active-turn detachment requires a qualified server version",
             ));
         }
+        self.require_prompt_version()?;
         let capabilities = crate::prepared::all_capabilities();
         let activity_profile = crate::activity::profile::activity_profile(self)?;
         let session_capabilities = crate::activity::profile::with_activity(
@@ -117,6 +118,7 @@ impl OpenCodePreparedIntegration {
         &self,
         input: OpenCodeRunProfileInput,
     ) -> Result<OpenCodePreparedRun, PreparationFailure> {
+        self.require_prompt_version()?;
         let OpenCodeRunProfileParts {
             request_id,
             model,
@@ -193,6 +195,15 @@ impl OpenCodePreparedIntegration {
                 activity_profile,
             )?,
             request,
+        })
+    }
+
+    fn require_prompt_version(&self) -> Result<(), PreparationFailure> {
+        crate::selection::require_prompt_version(self.server().binding()).map_err(|error| {
+            PreparationFailure::new(
+                swallowtail_runtime::PreparationStage::Preflight,
+                swallowtail_core::Diagnostic::new(error.diagnostic().clone()),
+            )
         })
     }
 

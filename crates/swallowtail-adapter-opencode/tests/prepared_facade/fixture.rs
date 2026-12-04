@@ -134,6 +134,21 @@ impl PreparedFixture {
         .expect("OpenCode attached integration prepares")
     }
 
+    pub(super) fn retained_management_binding(
+        &self,
+        prepared: &OpenCodePreparedIntegration,
+    ) -> swallowtail_runtime::ProviderSessionManagementBinding {
+        swallowtail_runtime::ProviderSessionManagementBinding::from_bound_session(
+            swallowtail_core::SessionRef::new("ses_fixture").expect("fixture session id is valid"),
+            &swallowtail_adapter_opencode::opencode_http_descriptor(),
+            prepared.instance(),
+            prepared.access_evidence().clone(),
+            Some(self.resource.clone()),
+            swallowtail_core::ProviderSessionBindingOrigin::Created,
+        )
+        .expect("retained fixture session has an exact management binding")
+    }
+
     pub(super) fn preparation_input(&self) -> OpenCodePreparationInput {
         OpenCodePreparationInput::new(
             ConfiguredInstanceId::new("opencode.prepared").unwrap(),

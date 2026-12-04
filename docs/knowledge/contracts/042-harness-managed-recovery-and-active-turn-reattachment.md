@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-07-28
+Updated: 2026-12-04
 
 ## Purpose
 
@@ -66,6 +66,22 @@ credentials, session ids, and endpoint values remain private.
 Malformed, decreasing, contradictory, foreign-turn, or out-of-range retry
 evidence fails closed. Swallowtail never invents an attempt count from
 disconnects or repeated events.
+
+### OpenCode HTTP 1.19.6
+
+Tom approved explicit `ManagedAllowed` for the exact attached HTTP
+`1.19.6` interactive and structured-run profiles under Nucleus decision
+`d-5129272a9297c50678174fe2e9bf7e97`. Qualification requires preserving
+schema validation, zero schema retries, and replay. The opt-in would
+cover only server-owned compaction and continuation of the same turn
+after overflow, including a summary model call and resumed answer call.
+
+The shipped release accepts invalid structured output, can lose the
+schema on continuation, and fails replay of the original schema message.
+The recovery capability remains unqualified. Prompt-capable operations
+on this exact version stop before endpoint, credential, resource, or
+prompt effects. The attached endpoint and credential audience stay
+bound to the configured server. [Shipped evidence](../../research/498-opencode-http-1-19-6-schema-fidelity.md).
 
 ## Active-Turn Reattachment Agreement
 

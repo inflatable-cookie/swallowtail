@@ -102,6 +102,12 @@ impl OpenCodeHttpDriver {
         }
         classify_plan(plan)
     }
+
+    fn validate_prompt_plan(plan: &PreflightPlan) -> Result<OpenCodePlanVersion, RuntimeFailure> {
+        let version = Self::validate_plan(plan)?;
+        crate::selection::require_prompt_version(version.binding())?;
+        Ok(version)
+    }
 }
 
 /// Describes the attached OpenCode server's separately authorized roles.

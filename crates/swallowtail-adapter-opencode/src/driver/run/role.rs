@@ -6,7 +6,7 @@ impl StructuredRunDriver for OpenCodeHttpDriver {
         services: HostServices,
     ) -> BoxFuture<'_, Result<Box<dyn RunHandle>, RuntimeFailure>> {
         Box::pin(async move {
-            let version = Self::validate_plan(&plan)?;
+            let version = Self::validate_prompt_plan(&plan)?;
             services.require_execution_host(plan.execution_host_id())?;
             validate_run(&plan, &request, &services)?;
             let run_id =

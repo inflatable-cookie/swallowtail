@@ -188,6 +188,19 @@ pub(crate) fn classify_plan(plan: &PreflightPlan) -> Result<OpenCodePlanVersion,
     }
 }
 
+pub(crate) fn require_prompt_version(
+    binding: &InterfaceVersionBinding,
+) -> Result<(), RuntimeFailure> {
+    // The exact release can recover internally, but cannot preserve structured output.
+    if binding.version().as_str() == "1.19.6" {
+        return Err(crate::failure::failure(
+            "swallowtail.opencode.managed_recovery_unqualified",
+            "OpenCode 1.19.6 prompt execution requires qualified managed recovery",
+        ));
+    }
+    Ok(())
+}
+
 fn segment(minimum: &str, maximum: &str, surface: &str) -> InterfaceVersionSegment {
     InterfaceVersionSegment::new(
         version(minimum).expect("static OpenCode version is valid"),

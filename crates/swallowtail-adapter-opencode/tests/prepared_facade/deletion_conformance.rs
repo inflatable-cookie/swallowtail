@@ -98,7 +98,8 @@ fn local_remote_and_explicit_unverified_newer_execution_preserve_truth() {
             outcome.effect().confirmed_deletion_strength(),
             Some(ProviderSessionDeletionStrength::ProviderDataDeleted)
         );
-        assert_eq!(fixture.releases.load(Ordering::SeqCst), 3);
+        let expected_releases = if allow_unverified_newer { 2 } else { 3 };
+        assert_eq!(fixture.releases.load(Ordering::SeqCst), expected_releases);
     }
 }
 
@@ -258,7 +259,11 @@ fn prepared_delete(
     allow_unverified_newer: bool,
 ) -> OpenCodePreparedDelete {
     let prepared = fixture.prepared();
-    let binding = opened_binding(fixture, &prepared, suffix);
+    let binding = if allow_unverified_newer {
+        fixture.retained_management_binding(&prepared)
+    } else {
+        opened_binding(fixture, &prepared, suffix)
+    };
     let mut input = OpenCodeSessionManagementInput::new(
         RequestId::new(format!("delete-{suffix}")).expect("request id"),
         binding,

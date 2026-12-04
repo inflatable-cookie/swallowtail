@@ -103,9 +103,10 @@ fn latest_qualified_session_uses_the_same_exact_version() {
 
 #[test]
 fn unverified_newer_catalogue_and_session_use_the_latest_qualified_surface() {
+    let version = "1.19.7";
     for host in ["host.local", "host.remote-authoritative"] {
-        let server = FixtureServer::start_with_version(StreamFixture::Success, "1.19.6");
-        let fixture = Fixture::new_with_version(server.endpoint(), host, "1.19.6");
+        let server = FixtureServer::start_with_version(StreamFixture::Success, version);
+        let fixture = Fixture::new_with_version(server.endpoint(), host, version);
         let models = block_on(OpenCodeHttpDriver::new().list_models(
             fixture.plan(DriverRole::ModelCatalog),
             ModelCatalogRequest::new(
@@ -128,6 +129,86 @@ fn unverified_newer_catalogue_and_session_use_the_latest_qualified_surface() {
             swallowtail_runtime::CleanupOutcome::Clean
         ));
     }
+}
+
+#[test]
+fn known_managed_recovery_without_qualification_rejects_all_prompt_entry_points() {
+    use swallowtail_runtime::{
+        OperationPolicy, ProviderRecoveryPolicy, ProviderRetentionPolicy, StructuredRunDriver,
+        StructuredRunRequest,
+    };
+
+    let server = FixtureServer::start_with_version(StreamFixture::Success, "1.19.6");
+    let fixture = Fixture::new_with_version(server.endpoint(), "host.recovery-unqualified", "1.19.6");
+    let driver = OpenCodeHttpDriver::new();
+    let plan = fixture.plan(DriverRole::InteractiveSession);
+    let services = HostServices::new(fixture.host_id.clone());
+    let binding = SessionResumeBinding::new(
+        swallowtail_core::SessionRef::new("ses_fixture").unwrap(),
+        plan.instance_id().clone(),
+        plan.execution_host_id().clone(),
+        plan.model_route_id().unwrap().clone(),
+        plan.model_id().unwrap().clone(),
+        fixture.resource.clone(),
+        SessionAccessPolicy::ambient_harness(ResourceAccess::Read),
+    );
+    let load = LoadSessionRequest::from_plan(
+        &plan,
+        RequestId::new("unqualified-load").unwrap(),
+        binding.clone(),
+        fixture.resource.clone(),
+        None,
+    )
+    .unwrap();
+    let resume = ResumeSessionRequest::from_plan(
+        &plan,
+        RequestId::new("unqualified-resume").unwrap(),
+        binding,
+        fixture.resource.clone(),
+        None,
+    )
+    .unwrap();
+    for error in [
+        block_on(driver.open_session(
+            plan.clone(),
+            open_session_request("unqualified-open", fixture.resource.clone()),
+            services.clone(),
+        ))
+        .err(),
+        block_on(driver.load_session(plan.clone(), load, services.clone())).err(),
+        block_on(driver.resume_session(plan, resume, services.clone())).err(),
+    ] {
+        assert_eq!(
+            error.expect("no interactive prompt path is admitted").diagnostic().code(),
+            "swallowtail.opencode.managed_recovery_unqualified"
+        );
+    }
+
+    for recovery in [ProviderRecoveryPolicy::Prohibited, ProviderRecoveryPolicy::ManagedAllowed] {
+        let policy = OperationPolicy::offline()
+            .with_provider_retention(ProviderRetentionPolicy::TemporaryAllowed)
+            .with_harness_isolation(swallowtail_core::HarnessIsolation::AmbientHost)
+            .with_harness_configuration_posture(swallowtail_core::HarnessConfigurationPosture::Ambient)
+            .with_provider_recovery(recovery);
+        let request = StructuredRunRequest::new(
+            RequestId::new("unqualified-run").unwrap(),
+            OperationContent::new("fixture prompt").unwrap(),
+            policy,
+        )
+        .with_working_resource(fixture.resource.clone());
+        let error = block_on(driver.start_run(
+            fixture.plan(DriverRole::StructuredRun),
+            request,
+            services.clone(),
+        ))
+        .err()
+        .expect("unqualified recovery rejects either policy");
+        assert_eq!(
+            error.diagnostic().code(),
+            "swallowtail.opencode.managed_recovery_unqualified"
+        );
+    }
+    assert!(server.requests().is_empty());
 }
 
 #[test]

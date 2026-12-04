@@ -6,12 +6,14 @@ use swallowtail_core::{
 };
 use swallowtail_runtime::RuntimeFailure;
 
+use crate::protocol::EventProtocol;
+
 /// Semantic-version axis reported by an attached OpenCode server.
 pub const OPENCODE_SERVER_AXIS: &str = "opencode.server";
 /// Oldest OpenCode server release qualified by the HTTP facade.
 pub const OPENCODE_BASELINE_VERSION: &str = "1.14.48";
 /// Newest OpenCode server release behaviorally qualified by the HTTP facade.
-pub const OPENCODE_LATEST_QUALIFIED_VERSION: &str = "1.19.4";
+pub const OPENCODE_LATEST_QUALIFIED_VERSION: &str = "1.19.5";
 const MAX_SERVER_VERSION_BYTES: usize = 64;
 
 /// Parses one exact OpenCode server semantic-version binding.
@@ -60,7 +62,12 @@ pub fn opencode_http_claim() -> InterfaceCompatibilityClaim {
         ("1.17.12", "1.17.20", "surface-18"),
         ("1.18.0", "1.18.10", "surface-18"),
         ("1.18.11", "1.18.35", "surface-19"),
-        ("1.19.0", OPENCODE_LATEST_QUALIFIED_VERSION, "surface-19"),
+        ("1.19.0", "1.19.4", "surface-19"),
+        (
+            OPENCODE_LATEST_QUALIFIED_VERSION,
+            OPENCODE_LATEST_QUALIFIED_VERSION,
+            "surface-20",
+        ),
     ]
     .into_iter()
     .map(|(minimum, maximum, surface)| segment(minimum, maximum, surface));
@@ -90,6 +97,17 @@ impl OpenCodePlanVersion {
 
     pub(crate) const fn assessment(&self) -> &InterfaceCompatibilityAssessment {
         &self.assessment
+    }
+
+    pub(crate) fn event_protocol(&self) -> EventProtocol {
+        match self
+            .assessment
+            .behavior_revision()
+            .map(InterfaceBehaviorRevision::as_str)
+        {
+            Some("opencode.http-sse.surface-20") => EventProtocol::MessageLifecycle,
+            _ => EventProtocol::Legacy,
+        }
     }
 }
 
@@ -158,7 +176,8 @@ pub(crate) fn classify_plan(plan: &PreflightPlan) -> Result<OpenCodePlanVersion,
         | "opencode.http-sse.surface-16"
         | "opencode.http-sse.surface-17"
         | "opencode.http-sse.surface-18"
-        | "opencode.http-sse.surface-19" => Ok(OpenCodePlanVersion {
+        | "opencode.http-sse.surface-19"
+        | "opencode.http-sse.surface-20" => Ok(OpenCodePlanVersion {
             binding: binding.clone(),
             assessment,
         }),

@@ -35,6 +35,7 @@ fn session(services: HostServices, endpoint: String) -> OpenCodeSessionHandle {
         provider_id: ProviderId::new("fixture").expect("provider id"),
         model_id,
         provider_session_id: "fixture-session".to_owned(),
+        event_protocol: EventProtocol::Legacy,
         directory: "/workspace".to_owned(),
         services,
         transport: CurlTransport,

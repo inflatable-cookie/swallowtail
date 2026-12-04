@@ -6,18 +6,19 @@ use std::sync::atomic::Ordering;
 use swallowtail_adapter_opencode::{OpenCodeRunProfileInput, OpenCodeSessionProfileInput};
 use swallowtail_core::{Capability, ResourceAccess};
 use swallowtail_runtime::{
-    AttachmentDescriptor, AttachmentRole, CallbackFailureKind, CallbackPayload, CallbackRequest,
-    CallbackRequestKind, CallbackResponse, CallbackResult, CleanupOutcome, HarnessQuestionId,
-    HarnessQuestionOptionId, HarnessUserInputAnswer, HarnessUserInputResponse, OperationContent,
-    RequestId, RuntimeTurnId, TerminalStatus, TurnRequest,
+    AttachmentDescriptor, AttachmentRole, BoxEventStream, CallbackFailureKind, CallbackPayload,
+    CallbackRequest, CallbackRequestKind, CallbackResponse, CallbackResult, CleanupOutcome,
+    HarnessQuestionId, HarnessQuestionOptionId, HarnessUserInputAnswer, HarnessUserInputResponse,
+    OperationContent, ProviderObservation, RequestId, RuntimeEventKind, RuntimeTurnId,
+    TerminalStatus, TokenUsage, TurnRequest,
 };
 
 #[test]
 fn prepared_session_dispatches_one_image_and_correlated_permission_and_question_responses() {
     let fixture = PreparedFixture::new_with_fixture(
         "opencode.input-callback.session",
-        "1.18.10",
-        StreamFixture::InputCallbacks,
+        "1.19.5",
+        StreamFixture::MessageLifecycleCallbacks,
     );
     let prepared = fixture.prepared();
     let profile = prepared
@@ -128,11 +129,16 @@ fn prepared_session_dispatches_one_image_and_correlated_permission_and_question_
     )
     .expect("ordered answer is accepted");
 
+    assert_gitlab_turn_events(turn.take_events().expect("turn exposes events"));
     let outcome = block_on(
         turn.take_terminal_outcome()
             .expect("terminal outcome exists"),
     );
     assert_eq!(outcome.status(), &TerminalStatus::Completed);
+    assert_eq!(
+        outcome.output().map(OperationContent::as_str),
+        Some("Owned direct response")
+    );
     assert_eq!(block_on(turn.close()), CleanupOutcome::Clean);
     assert_eq!(
         block_on(fixture.close_session(session)),
@@ -167,8 +173,8 @@ fn prepared_session_dispatches_one_image_and_correlated_permission_and_question_
 fn prepared_run_uses_run_correlation_and_reject_paths_without_persistent_authority() {
     let fixture = PreparedFixture::new_with_fixture(
         "opencode.input-callback.run",
-        "1.18.10",
-        StreamFixture::InputCallbacks,
+        "1.19.5",
+        StreamFixture::MessageLifecycleCallbacks,
     );
     let prepared = fixture.prepared();
     let profile = prepared
@@ -226,11 +232,20 @@ fn prepared_run_uses_run_correlation_and_reject_paths_without_persistent_authori
     )))
     .expect("question rejection is accepted");
 
+    assert_gitlab_turn_events(run.take_events().expect("run exposes events"));
     let outcome = block_on(
         run.take_terminal_outcome()
             .expect("terminal outcome exists"),
     );
     assert_eq!(outcome.status(), &TerminalStatus::Completed);
+    assert_eq!(
+        outcome.output().map(OperationContent::as_str),
+        Some("Owned direct response")
+    );
+    assert_eq!(
+        outcome.remote_resource_deletion(swallowtail_core::OwnedRemoteResourceKind::Session),
+        Some(swallowtail_runtime::RemoteResourceDeletionOutcome::Confirmed)
+    );
     assert_eq!(block_on(run.close()), CleanupOutcome::Clean);
     assert_eq!(fixture.attachment_releases.load(Ordering::SeqCst), 1);
 
@@ -249,6 +264,34 @@ fn prepared_run_uses_run_correlation_and_reject_paths_without_persistent_authori
         !requests
             .iter()
             .any(|request| request.contains(r#""reply":"always""#))
+    );
+}
+
+fn assert_gitlab_turn_events(mut events: BoxEventStream) {
+    let observed = block_on(async {
+        let mut observed = Vec::new();
+        while let Some(event) = events.next().await {
+            observed.push(event.expect("runtime event succeeds"));
+        }
+        observed
+    });
+    assert!(
+        observed
+            .windows(2)
+            .all(|pair| pair[0].sequence() < pair[1].sequence())
+    );
+    let contents = observed
+        .iter()
+        .filter_map(|event| event.content().map(OperationContent::as_str))
+        .collect::<Vec<_>>();
+    assert_eq!(contents, ["Owned direct response", "Owned direct response"]);
+    assert_eq!(
+        observed.last().expect("usage is present").kind(),
+        &RuntimeEventKind::ProviderObservation(ProviderObservation::Usage(
+            TokenUsage::new(Some(34), Some(10))
+                .with_reasoning_tokens(Some(0))
+                .with_cache_tokens(Some(4), Some(6)),
+        )),
     );
 }
 

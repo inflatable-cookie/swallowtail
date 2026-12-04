@@ -9,7 +9,7 @@
         decoder.finish().expect("stream finishes");
         let events: Vec<_> = frames
             .iter()
-            .map(|frame| parse_event(frame, "ses_fixture").expect("event parses"))
+            .map(|frame| parse_event(frame, "ses_fixture", EventProtocol::Legacy).expect("event parses"))
             .collect();
         assert_eq!(
             events.iter().filter(|event| **event == Event::Idle).count(),
@@ -49,7 +49,7 @@
             br#"{"type":"message.part.updated","properties":{"sessionID":"ses_fixture","part":{"id":"part","type":"step-finish","tokens":{"input":1.5,"output":1,"reasoning":1,"cache":{"read":0,"write":0}}}}}"#.as_slice(),
             br#"{"type":"message.part.updated","properties":{"sessionID":"ses_fixture","part":{"id":"part","type":"step-finish","tokens":{"input":1,"output":1,"cache":{"read":0,"write":0}}}}}"#.as_slice(),
         ] {
-            let error = parse_event(frame, "ses_fixture").expect_err("usage rejects");
+            let error = parse_event(frame, "ses_fixture", EventProtocol::Legacy).expect_err("usage rejects");
             assert_eq!(error.diagnostic().code(), "swallowtail.opencode.event_invalid");
         }
     }
@@ -71,7 +71,7 @@
         let bytes = std::fs::read(format!("{ROOT}/provider-error.sse")).expect("fixture reads");
         let mut decoder = SseDecoder::default();
         let frames = decoder.push(&bytes).expect("fixture parses");
-        let event = parse_event(&frames[1], "ses_fixture").expect("event parses");
+        let event = parse_event(&frames[1], "ses_fixture", EventProtocol::Legacy).expect("event parses");
         assert_eq!(event, Event::ProviderFailed);
         assert!(!format!("{event:?}").contains("raw-secret-error-sentinel"));
     }

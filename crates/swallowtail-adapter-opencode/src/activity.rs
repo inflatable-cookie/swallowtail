@@ -123,6 +123,7 @@ impl OpenCodeActivityProjection {
             Event::Connected
             | Event::Busy
             | Event::Cancelled
+            | Event::UserMessage(_)
             | Event::ProviderRequest(_)
             | Event::Foreign => Ok(Vec::new()),
         }

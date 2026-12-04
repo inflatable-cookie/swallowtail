@@ -192,6 +192,28 @@ fn invalid_usage() -> RuntimeFailure {
     )
 }
 
+fn parse_message_update(
+    properties: &Map<String, Value>,
+    session_id: &str,
+) -> Result<Event, RuntimeFailure> {
+    fn invalid() -> RuntimeFailure {
+        failure("swallowtail.opencode.event_invalid", "OpenCode message update was invalid")
+    }
+    let info = properties
+        .get("info")
+        .and_then(Value::as_object)
+        .ok_or_else(invalid)?;
+    if info.get("sessionID").and_then(Value::as_str) != Some(session_id) {
+        return Err(invalid());
+    }
+
+    match info.get("role").and_then(Value::as_str) {
+        Some("user") => required_identity(info, "id").map(Event::UserMessage),
+        Some("assistant") => Ok(Event::Unknown("message.updated".to_owned())),
+        _ => Err(invalid()),
+    }
+}
+
 fn parse_error(properties: &Map<String, Value>) -> Result<Event, RuntimeFailure> {
     match properties
         .get("error")

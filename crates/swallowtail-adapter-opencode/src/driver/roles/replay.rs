@@ -159,6 +159,7 @@ fn require_continuity(plan: &PreflightPlan, capability: Capability) -> Result<()
 #[allow(clippy::too_many_arguments)]
 async fn build_attached_handle(
     plan: &PreflightPlan,
+    event_protocol: EventProtocol,
     request_id: RequestId,
     resume_binding: SessionResumeBinding,
     provider_ref: SessionRef,
@@ -187,6 +188,7 @@ async fn build_attached_handle(
         provider_id,
         model_id,
         provider_session_id: provider_ref.as_provider_value().to_owned(),
+        event_protocol,
         directory,
         endpoint: access.endpoint.clone(),
         services,

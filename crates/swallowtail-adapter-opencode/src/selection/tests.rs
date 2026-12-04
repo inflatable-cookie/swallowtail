@@ -120,7 +120,7 @@ fn claim_preserves_unpublished_and_outer_gaps() {
             "opencode.http-sse.surface-19"
         );
     }
-    let newer = opencode_server_binding("1.19.5").expect("newer version is safe");
+    let newer = opencode_server_binding("1.19.6").expect("newer version is safe");
     assert!(!claim.supports(newer.version()));
     assert!(claim.permits(newer.version()));
     let InterfaceCompatibilityAssessment::UnverifiedNewer(unverified) =
@@ -135,7 +135,7 @@ fn claim_preserves_unpublished_and_outer_gaps() {
     );
     assert_eq!(
         unverified.behavior_revision().as_str(),
-        "opencode.http-sse.surface-19"
+        "opencode.http-sse.surface-20"
     );
     for malformed in ["", " current", "current ", "current", "1.18.10\n"] {
         assert!(opencode_server_binding(malformed).is_none());
@@ -149,7 +149,7 @@ fn candidate_segments_match_the_recursively_closed_manifest() {
     let claim = opencode_http_claim();
     let segments = fixture["segments"].as_array().expect("segment array");
     let milestones: Vec<_> = claim.milestones().collect();
-    assert_eq!(milestones.len(), segments.len() + 1);
+    assert_eq!(milestones.len(), segments.len() + 2);
     for (index, segment) in segments.iter().enumerate() {
         let actual = milestones[index];
         assert_eq!(actual.minimum().as_str(), segment["minimum"]);
@@ -161,9 +161,9 @@ fn candidate_segments_match_the_recursively_closed_manifest() {
         assert_eq!(actual.maximum().as_str(), expected_maximum);
         assert_eq!(actual.behavior_revision().as_str(), segment["behavior"]);
     }
-    let added = milestones.last().expect("1.19 segment");
+    let added = milestones[segments.len()];
     assert_eq!(added.minimum().as_str(), "1.19.0");
-    assert_eq!(added.maximum().as_str(), OPENCODE_LATEST_QUALIFIED_VERSION);
+    assert_eq!(added.maximum().as_str(), "1.19.4");
     assert_eq!(
         added.behavior_revision().as_str(),
         "opencode.http-sse.surface-19"

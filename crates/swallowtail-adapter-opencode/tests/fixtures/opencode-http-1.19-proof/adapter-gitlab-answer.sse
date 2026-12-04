@@ -1,0 +1,11 @@
+data: {"id":"evt_first_usage","type":"message.part.updated","properties":{"sessionID":"ses_fixture","part":{"sessionID":"ses_fixture","id":"prt_first_usage","messageID":"msg_tool","type":"step-finish","reason":"tool-calls","tokens":{"input":17,"output":5,"reasoning":0,"cache":{"read":2,"write":3}}}}}
+
+data: {"id":"evt_answer","type":"message.updated","properties":{"sessionID":"ses_fixture","info":{"sessionID":"ses_fixture","id":"msg_answer","role":"assistant"}}}
+
+data: {"id":"evt_answer_delta","type":"message.part.delta","properties":{"sessionID":"ses_fixture","partID":"prt_answer","messageID":"msg_answer","field":"text","delta":"Owned direct response"}}
+
+data: {"id":"evt_answer_text","type":"message.part.updated","properties":{"sessionID":"ses_fixture","part":{"sessionID":"ses_fixture","id":"prt_answer","messageID":"msg_answer","type":"text","text":"Owned direct response"}}}
+
+data: {"id":"evt_answer_usage","type":"message.part.updated","properties":{"sessionID":"ses_fixture","part":{"sessionID":"ses_fixture","id":"prt_answer_usage","messageID":"msg_answer","type":"step-finish","reason":"stop","tokens":{"input":17,"output":5,"reasoning":0,"cache":{"read":2,"write":3}}}}}
+
+data: {"id":"evt_idle","type":"session.status","properties":{"sessionID":"ses_fixture","status":{"type":"idle"}}}

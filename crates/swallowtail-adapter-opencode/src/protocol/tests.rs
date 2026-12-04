@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests {
     use super::{
-        Event, PromptPayload, ProviderRequestKind, Response, SessionDeleteResponse, SseDecoder,
+        Event, EventProtocol, PromptPayload, ProviderRequestKind, Response, SessionDeleteResponse, SseDecoder,
         abort, callback_response, classify_session_delete, observe_health, parse_catalog,
         parse_event, parse_session_for_version, prompt, question_request, session_create,
         session_delete,

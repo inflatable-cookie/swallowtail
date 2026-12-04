@@ -23,9 +23,9 @@ the allowed port, rejected another loopback port and a non-loopback
 destination, and denied an out-of-scratch file read. Server environment,
 HOME, XDG state, repository, auth, cache, and temporary files were confined
 to fresh scratch. Only local Git project metadata was needed. Endpoint
-authentication used a distinct Basic dummy. No provider, plugin,
-installation, or release operation ran outside the sandbox. The artifact's
-attempt to fetch ripgrep was denied by the network boundary.
+authentication used a distinct Basic dummy. macOS recorded crash diagnostics
+for failed sandbox preflights before the working profile was established.
+The network boundary denied the artifact's attempted ripgrep fetch.
 
 ## GitLab on 1.19.5 and 1.19.6
 

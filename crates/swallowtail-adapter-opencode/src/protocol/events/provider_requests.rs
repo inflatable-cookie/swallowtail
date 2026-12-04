@@ -27,9 +27,16 @@ pub(crate) enum Event {
     Idle,
     Cancelled,
     ProviderFailed,
+    UserMessage(String),
     ProviderRequest(PendingProviderRequest),
     Unknown(String),
     Foreign,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum EventProtocol {
+    Legacy,
+    MessageLifecycle,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -40,7 +47,11 @@ pub(crate) enum ToolStatus {
     Failed,
 }
 
-pub(crate) fn parse_event(data: &[u8], session_id: &str) -> Result<Event, RuntimeFailure> {
+pub(crate) fn parse_event(
+    data: &[u8],
+    session_id: &str,
+    protocol: EventProtocol,
+) -> Result<Event, RuntimeFailure> {
     let envelope: Value = parse_json(data, "event")?;
     let kind = envelope
         .get("type")
@@ -77,6 +88,9 @@ pub(crate) fn parse_event(data: &[u8], session_id: &str) -> Result<Event, Runtim
         return Ok(Event::Foreign);
     }
     if observed_session.is_none() {
+        if protocol == EventProtocol::MessageLifecycle && is_server_notice(kind, properties) {
+            return Ok(Event::Foreign);
+        }
         return Err(failure(
             "swallowtail.opencode.event_unknown",
             "OpenCode emitted an uncorrelated event type",
@@ -87,10 +101,28 @@ pub(crate) fn parse_event(data: &[u8], session_id: &str) -> Result<Event, Runtim
         "session.idle" => Ok(Event::Idle),
         "message.part.delta" => parse_delta(properties),
         "message.part.updated" => parse_part(properties),
+        "message.updated" if protocol == EventProtocol::MessageLifecycle => {
+            parse_message_update(properties, session_id)
+        }
         "session.error" => parse_error(properties),
         "permission.asked" => parse_permission(properties),
         "question.asked" => parse_question(properties),
         _ => Ok(Event::Unknown(kind.to_owned())),
+    }
+}
+
+fn is_server_notice(kind: &str, properties: &Map<String, Value>) -> bool {
+    match kind {
+        "catalog.updated" | "integration.updated" | "reference.updated" | "server.heartbeat" => {
+            properties.is_empty()
+        }
+        "plugin.added" => {
+            properties.len() == 1
+                && properties.get("id").and_then(Value::as_str).is_some_and(|id| {
+                    !id.is_empty() && id.len() <= 4096 && !id.chars().any(char::is_control)
+                })
+        }
+        _ => false,
     }
 }
 

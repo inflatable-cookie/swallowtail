@@ -272,6 +272,7 @@ impl OpenCodeHttpDriver {
             provider_id,
             model_id,
             provider_session_id,
+            event_protocol: version.event_protocol(),
             directory,
             endpoint: access.endpoint.clone(),
             services: services.clone(),

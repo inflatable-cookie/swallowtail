@@ -1,5 +1,5 @@
 use super::*;
-use crate::protocol::{SseDecoder, parse_event};
+use crate::protocol::{EventProtocol, SseDecoder, parse_event};
 
 #[test]
 fn frozen_rich_sse_projects_reasoning_tool_and_step_completion() {
@@ -15,7 +15,8 @@ fn frozen_rich_sse_projects_reasoning_tool_and_step_completion() {
     );
     let mut observations = Vec::new();
     for frame in frames {
-        let event = parse_event(&frame, "session-fixture").expect("event parses");
+        let event =
+            parse_event(&frame, "session-fixture", EventProtocol::Legacy).expect("event parses");
         observations.extend(projection.project(&event).expect("activity projects"));
     }
     assert!(observations.iter().any(|item| {
@@ -51,7 +52,8 @@ fn frozen_gap_sse_exposes_only_operation_local_assistant_updates() {
     let observations = frames
         .into_iter()
         .flat_map(|frame| {
-            let event = parse_event(&frame, "session-fixture").expect("event parses");
+            let event = parse_event(&frame, "session-fixture", EventProtocol::Legacy)
+                .expect("event parses");
             projection.project(&event).expect("activity projects")
         })
         .collect::<Vec<_>>();

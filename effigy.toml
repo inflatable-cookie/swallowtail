@@ -1547,7 +1547,7 @@ group = "Currentness"
 description = "Run the OpenCode ACP currentness nextest suites through Oxide."
 
 [tasks."validate:current-opencode-http"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-opencode --lib --test integration -E 'test(/^opencode_http_1_18_35_delta_ledger::/) | test(/^opencode_http_1_19_4_delta_ledger::/) | test(/^opencode_http_1_19_5_delta_ledger::/) | test(/^(selection::tests|driver::tests|protocol::tests|opencode_http_1_18_[0-9]+_delta_ledger|protocol_fixtures|session_import_corpus|session_continuity_corpus|usage_corpus|conformance|deletion_range|http_driver|prepared_facade)::/)'"
+run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-opencode --lib --test integration -E 'test(/^opencode_http_1_18_35_delta_ledger::/) | test(/^opencode_http_1_19_4_delta_ledger::/) | test(/^opencode_http_1_19_(5_delta_ledger|6_evidence)::/) | test(/^(activity|selection|driver|protocol)::tests::/) | test(/^protocol_suite::(opencode_http_1_18_[0-9]+_delta_ledger|protocol_fixtures|session_import_corpus|session_continuity_corpus|usage_corpus)::/) | test(/^runtime_suite::(conformance|deletion_range|http_driver|prepared_facade)::/)'"
 platform = "any"
 group = "Currentness"
 description = "Run the OpenCode HTTP currentness nextest suites through Oxide."

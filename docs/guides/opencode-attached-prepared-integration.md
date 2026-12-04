@@ -45,12 +45,16 @@ Neither posture is a sandbox or host-containment claim.
 
 ## Version Posture
 
-The guaranteed server window is `1.14.48` through `1.19.4` across the
+The guaranteed server window is `1.14.48` through `1.19.5` across the
 qualified release segments and exact exclusions. Maintained
 `opencode.http-sse.surface-19` covers `1.18.11..=1.18.35` and
-`1.19.0..=1.19.4`. Unpublished `1.18.36` stays incompatible. A later exact
-stable release, starting at `1.19.5`, may proceed as visibly unverified
-through the latest qualified behavior. It does not expand guaranteed support.
+`1.19.0..=1.19.4`. Exact `1.19.5` uses `opencode.http-sse.surface-20`
+for its observed message lifecycle. Unpublished `1.18.36` is incompatible.
+
+Later stable releases may proceed as visibly unverified through the latest
+qualified behavior. On `1.19.6`, the server may compact and retry after
+overflow within the same turn. That recovery is outside the qualified
+operation profile. [Shipped behavior evidence](../research/497-opencode-http-1-19-5-gitlab-and-1-19-6-overflow.md).
 
 Catalogue and session operations repeat the health check and require the exact
 prepared version. Session creation must report that same release. Endpoint or
@@ -66,6 +70,12 @@ access policy.
 `GET /provider` operation. Catalogue entries are observations from the
 selected OpenCode service. They do not prove access, entitlement, model
 availability, or route selection.
+
+On `1.19.5`, an attached server configured for GitLab can advertise
+workflow models discovered for its project. It dispatches their workflows
+and owns downstream OAuth refresh and optional direct-access caching.
+Workflow usage reflects the estimates returned by OpenCode. The delegated
+Swallowtail credential lease authorizes the OpenCode endpoint.
 
 ## Read-Only Session
 
@@ -134,7 +144,7 @@ revision, root, archive, and idle-status checks before issuing a normal
 without replay.
 
 Import support is guaranteed only for the qualified published segments from
-`1.14.48` through `1.19.4`. Visible unverified-newer servers do not inherit
+`1.14.48` through `1.19.5`. Visible unverified-newer servers do not inherit
 it. Unpublished `1.18.36` is incompatible. Child, active,
 archived, incompatible, missing-status, changed, or missing sessions issue no
 binding.

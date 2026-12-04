@@ -34,6 +34,14 @@ The claim is `opencode.acp.executable-window-1`. Behavior
 starting at `1.19.5`, may run as visibly unverified without extending
 guaranteed support.
 
+The confined ACP probes for `1.19.5` and `1.19.6` observed a built-in
+GitLab gateway retry within one submitted prompt. Default `1.19.6`
+also recovered from an additional overflow form by summarizing and
+continuing the prompt. The prepared path has no managed-recovery
+agreement or pre-launch check of the effective compaction configuration.
+These versions remain unqualified under Contract 042. See
+[Research 499](../research/499-opencode-acp-1-19-selected-proof.md).
+
 OpenCode answers `protocolVersion` `1` regardless of the requested revision.
 The driver records that provider-fixed value and does not infer that its
 requested revision was accepted.

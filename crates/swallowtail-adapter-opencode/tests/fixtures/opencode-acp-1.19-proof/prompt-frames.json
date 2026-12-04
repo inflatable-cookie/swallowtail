@@ -1,0 +1,37 @@
+{
+  "workflow-answer": [
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "available_commands_update", "availableCommands": []}}},
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Fixture workflow answer"}}}},
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "usage_update", "used": 4, "size": 128000, "cost": {"amount": 0, "currency": "USD"}}}},
+    {"jsonrpc": "2.0", "result": {"stopReason": "end_turn", "usage": {"inputTokens": 4, "outputTokens": 6, "totalTokens": 10}, "_meta": {}}}
+  ],
+  "workflow-failed": [
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "available_commands_update", "availableCommands": []}}},
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Fixture workflow answer"}}}},
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "usage_update", "used": 0, "size": 128000, "cost": {"amount": 0, "currency": "USD"}}}},
+    {"jsonrpc": "2.0", "error": {"code": -32603, "message": "Internal error: private fixture detail", "data": {"service": "session", "errorName": "UnknownError"}}}
+  ],
+  "refusal": [
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "available_commands_update", "availableCommands": []}}},
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Fixture answer"}}}},
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "usage_update", "used": 22, "size": 128000, "cost": {"amount": 0, "currency": "USD"}}}},
+    {"jsonrpc": "2.0", "result": {"stopReason": "refusal", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}, "_meta": {}}}
+  ],
+  "overflow-recovered": [
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "available_commands_update", "availableCommands": []}}},
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Fixture summary"}}}},
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Fixture answer"}}}},
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "usage_update", "used": 13, "size": 128000, "cost": {"amount": 0, "currency": "USD"}}}},
+    {"jsonrpc": "2.0", "result": {"stopReason": "end_turn", "usage": {"inputTokens": 13, "outputTokens": 3, "totalTokens": 16}, "_meta": {}}}
+  ],
+  "overflow-after-summary": [
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "available_commands_update", "availableCommands": []}}},
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Fixture summary"}}}},
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "usage_update", "used": 0, "size": 128000, "cost": {"amount": 0, "currency": "USD"}}}},
+    {"jsonrpc": "2.0", "error": {"code": -32603, "message": "Internal error: private fixture detail", "data": {"service": "session", "errorName": "ContextOverflowError"}}}
+  ],
+  "mcp-observe": [
+    {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "opaque-fixture-session", "update": {"sessionUpdate": "tool_call", "toolCallId": "tool-1", "status": "pending", "title": "Fixture MCP tool", "kind": "other"}}},
+    {"jsonrpc": "2.0", "method": "session/request_permission", "id": 900, "params": {"sessionId": "opaque-fixture-session", "toolCall": {"toolCallId": "tool-1", "status": "pending"}, "options": [{"optionId": "once", "name": "allow_once", "kind": "allow_once"}, {"optionId": "always", "name": "allow_always", "kind": "allow_always"}, {"optionId": "reject", "name": "reject_once", "kind": "reject_once"}]}}
+  ]
+}

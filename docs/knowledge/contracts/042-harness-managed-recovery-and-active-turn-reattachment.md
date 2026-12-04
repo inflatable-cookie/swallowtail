@@ -83,6 +83,12 @@ on this exact version stop before endpoint, credential, resource, or
 prompt effects. The attached endpoint and credential audience stay
 bound to the configured server. [Shipped evidence](../../research/498-opencode-http-1-19-6-schema-fidelity.md).
 
+The next qualification target is the first official stable OpenCode 1.x
+artifact that fixes these failures. Before claiming support, prove schema
+validation, zero schema retries, recovery with the schema preserved, and
+replay on the selected shipped HTTP path and its prepared projection.
+A separate text-only profile requires an operator ruling.
+
 ## Active-Turn Reattachment Agreement
 
 Stream reattachment is separately disabled by default. A positive bounded

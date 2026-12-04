@@ -52,11 +52,15 @@ qualified release segments and exact exclusions. Maintained
 for its observed message lifecycle. Unpublished `1.18.36` is incompatible.
 
 Later stable releases may proceed as visibly unverified through the latest
-qualified behavior. Exact `1.19.6` remains unverified and rejects interactive
-session open, load, resume, and structured-run preparation. That release
-can compact and continue after overflow within the same turn. Its schema
-and replay behavior prevents qualifying the required recovery agreement.
-Model catalogue discovery remains available under the usual version posture.
+qualified behavior. Exact `1.19.6` remains `UnverifiedNewer`. Swallowtail
+rejects interactive session open, load, resume, and structured runs for
+that version before endpoint, credential, or working-resource access.
+Model catalogue discovery remains available.
+
+The shipped schema tool accepted a string where the schema required an
+integer. After overflow and compaction, the resumed model call dropped
+the schema and settled as text. Bounded replay and lookup of the original
+schema message both returned HTTP 400.
 [Shipped behavior evidence](../research/498-opencode-http-1-19-6-schema-fidelity.md).
 
 Catalogue and session operations repeat the health check and require the exact

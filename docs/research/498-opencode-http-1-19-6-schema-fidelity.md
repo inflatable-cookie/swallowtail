@@ -69,11 +69,11 @@ leave those provider-side failures. The prepared HTTP route rejects
 prompt-capable operations before access for this exact version pending
 the [Contract 042 agreement](../knowledge/contracts/042-harness-managed-recovery-and-active-turn-reattachment.md#opencode-http-1196).
 
-One possible scope change is a separately approved text-only profile for
-interactive and operation-private runs with explicit managed recovery.
-That would require a qualified capability, terminal, cancellation and
-cleanup proof for that profile, and an early rejection of schema inputs
-on this version. The existing full profile requires a shipped fix.
+The 2026-12-04 closeout check of the npm wrapper's complete stable 1.x
+history, GitHub's stable releases, and the official 1.x tags found
+`1.19.6` at the ceiling of each. No successor artifact is available to
+qualify. [Contract 042](../knowledge/contracts/042-harness-managed-recovery-and-active-turn-reattachment.md#opencode-http-1196)
+defines the proof for the first official stable that fixes the failures.
 
 ## Sources
 

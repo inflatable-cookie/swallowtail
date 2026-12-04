@@ -9,6 +9,10 @@ Promote accepted findings into [knowledge](../knowledge/README.md). Do not
 leave implementation-critical rules here.
 
 ## Research Records
+
+- [500 OpenCode ACP native recovery producer](./500-opencode-acp-native-recovery-producer.md) — checks prompt-wide GitLab resend and overflow limits against exact shipped ACP behavior.
+
+- [499 OpenCode ACP 1.19 selected-path proof](./499-opencode-acp-1-19-selected-proof.md) — records confined ACP GitLab, MCP, image history, and recovery observations through 1.19.6.
 - [498 OpenCode HTTP 1.19.6 schema fidelity](./498-opencode-http-1-19-6-schema-fidelity.md) — records invalid structured output, format loss after compaction, and replay encoding failures on the shipped HTTP route.
 - [497 OpenCode HTTP 1.19.5 GitLab and 1.19.6 overflow](./497-opencode-http-1-19-5-gitlab-and-1-19-6-overflow.md) — exercises both shipped GitLab paths and records exact image replacement and overflow settlement evidence for the attached HTTP route.
 - [496 Pi RPC 1.8.0 Identity and Qualification](./496-pi-rpc-1-8-0-identity-and-qualification.md) — extends Research 485 through published hops `1.6.1`, `1.7.0`, and `1.8.0`, records the Pi RPC route-support reframe pilot (admitting native `cache_warm` `entry_appended` records as session-scoped notices under existing approved configuration and credential custody), qualifies `1.5.0..=1.5.2` on `pi.rpc.strict-lf-v1.1.0-aborted-settled` and `1.6.0..=1.6.1`, `1.7.0`, and `1.8.0` on `pi.rpc.strict-lf-v1.6.0-aborted-tool-pairs`, and proves idle/active/closing warm records and all four `1.8.0` tool paths through the prepared driver.

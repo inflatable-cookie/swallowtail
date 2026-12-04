@@ -1,0 +1,876 @@
+{
+  "axis": "opencode.executable",
+  "argv": [
+    "acp",
+    "--pure"
+  ],
+  "selected_platform": "darwin-arm64",
+  "gateway": {
+    "1.19.4": {
+      "model": "claude-haiku-4-5-20251001",
+      "compaction_auto": false,
+      "same_step_request_repeated": [
+        true,
+        true
+      ],
+      "tool_result_in_second_step": true,
+      "retry_each_step_grant_ordinals": [
+        1,
+        2,
+        2,
+        3
+      ],
+      "update_fields": [
+        [
+          "agent_message_chunk",
+          "content,messageId,sessionUpdate"
+        ],
+        [
+          "available_commands_update",
+          "availableCommands,sessionUpdate"
+        ],
+        [
+          "tool_call",
+          "kind,locations,rawInput,sessionUpdate,status,title,toolCallId"
+        ],
+        [
+          "tool_call_update",
+          "content,rawOutput,sessionUpdate,status,toolCallId"
+        ],
+        [
+          "tool_call_update",
+          "kind,locations,rawInput,sessionUpdate,status,title,toolCallId"
+        ],
+        [
+          "usage_update",
+          "cost,sessionUpdate,size,used"
+        ]
+      ],
+      "cases": {
+        "retry-each-step": {
+          "gateway_responses": [
+            "unauthorized",
+            "tool",
+            "unauthorized",
+            "end_turn"
+          ],
+          "mcp_tool_calls": 1,
+          "prompt_wire": [
+            {
+              "kind": "available_commands_update"
+            },
+            {
+              "kind": "tool_call",
+              "tool": "tool-1",
+              "status": "pending"
+            },
+            {
+              "kind": "permission",
+              "tool": "tool-1",
+              "options": [
+                "allow_once",
+                "allow_always",
+                "reject_once"
+              ]
+            },
+            {
+              "kind": "tool_call_update",
+              "tool": "tool-1",
+              "status": "in_progress"
+            },
+            {
+              "kind": "tool_call_update",
+              "tool": "tool-1",
+              "status": "completed"
+            },
+            {
+              "kind": "agent_message_chunk",
+              "text": "Fixture answer"
+            },
+            {
+              "kind": "usage_update",
+              "used": 22
+            },
+            {
+              "kind": "result",
+              "stop": "end_turn",
+              "usage": {
+                "inputTokens": 17,
+                "outputTokens": 5,
+                "totalTokens": 27,
+                "cachedReadTokens": 2,
+                "cachedWriteTokens": 3
+              }
+            }
+          ]
+        },
+        "mcp-allow": {
+          "gateway_responses": [
+            "tool",
+            "end_turn"
+          ],
+          "mcp_tool_calls": 1,
+          "prompt_wire": [
+            {
+              "kind": "available_commands_update"
+            },
+            {
+              "kind": "tool_call",
+              "tool": "tool-1",
+              "status": "pending"
+            },
+            {
+              "kind": "permission",
+              "tool": "tool-1",
+              "options": [
+                "allow_once",
+                "allow_always",
+                "reject_once"
+              ]
+            },
+            {
+              "kind": "tool_call_update",
+              "tool": "tool-1",
+              "status": "in_progress"
+            },
+            {
+              "kind": "tool_call_update",
+              "tool": "tool-1",
+              "status": "completed"
+            },
+            {
+              "kind": "agent_message_chunk",
+              "text": "Fixture answer"
+            },
+            {
+              "kind": "usage_update",
+              "used": 22
+            },
+            {
+              "kind": "result",
+              "stop": "end_turn",
+              "usage": {
+                "inputTokens": 17,
+                "outputTokens": 5,
+                "totalTokens": 27,
+                "cachedReadTokens": 2,
+                "cachedWriteTokens": 3
+              }
+            }
+          ]
+        },
+        "consecutive-401": {
+          "gateway_responses": [
+            "unauthorized",
+            "unauthorized"
+          ],
+          "mcp_tool_calls": 0,
+          "prompt_wire": [
+            {
+              "kind": "available_commands_update"
+            },
+            {
+              "kind": "usage_update",
+              "used": 0
+            },
+            {
+              "kind": "error",
+              "code": -32603,
+              "error_name": "UnknownError"
+            }
+          ]
+        },
+        "token-text-403": {
+          "gateway_responses": [
+            "forbidden-with-token-text",
+            "end_turn"
+          ],
+          "mcp_tool_calls": 0,
+          "prompt_wire": [
+            {
+              "kind": "available_commands_update"
+            },
+            {
+              "kind": "agent_message_chunk",
+              "text": "Fixture answer"
+            },
+            {
+              "kind": "usage_update",
+              "used": 22
+            },
+            {
+              "kind": "result",
+              "stop": "end_turn",
+              "usage": {
+                "inputTokens": 17,
+                "outputTokens": 5,
+                "totalTokens": 27,
+                "cachedReadTokens": 2,
+                "cachedWriteTokens": 3
+              }
+            }
+          ]
+        }
+      }
+    },
+    "1.19.5": {
+      "model": "claude-haiku-5-5",
+      "compaction_auto": false,
+      "same_step_request_repeated": [
+        true,
+        true
+      ],
+      "tool_result_in_second_step": true,
+      "retry_each_step_grant_ordinals": [
+        1,
+        2,
+        2,
+        3
+      ],
+      "update_fields": [
+        [
+          "agent_message_chunk",
+          "content,messageId,sessionUpdate"
+        ],
+        [
+          "available_commands_update",
+          "availableCommands,sessionUpdate"
+        ],
+        [
+          "tool_call",
+          "kind,locations,rawInput,sessionUpdate,status,title,toolCallId"
+        ],
+        [
+          "tool_call_update",
+          "content,rawOutput,sessionUpdate,status,toolCallId"
+        ],
+        [
+          "tool_call_update",
+          "kind,locations,rawInput,sessionUpdate,status,title,toolCallId"
+        ],
+        [
+          "usage_update",
+          "cost,sessionUpdate,size,used"
+        ]
+      ],
+      "cases": {
+        "retry-each-step": {
+          "gateway_responses": [
+            "unauthorized",
+            "tool",
+            "unauthorized",
+            "end_turn"
+          ],
+          "mcp_tool_calls": 1,
+          "prompt_wire": [
+            {
+              "kind": "available_commands_update"
+            },
+            {
+              "kind": "tool_call",
+              "tool": "tool-1",
+              "status": "pending"
+            },
+            {
+              "kind": "permission",
+              "tool": "tool-1",
+              "options": [
+                "allow_once",
+                "allow_always",
+                "reject_once"
+              ]
+            },
+            {
+              "kind": "tool_call_update",
+              "tool": "tool-1",
+              "status": "in_progress"
+            },
+            {
+              "kind": "tool_call_update",
+              "tool": "tool-1",
+              "status": "completed"
+            },
+            {
+              "kind": "agent_message_chunk",
+              "text": "Fixture answer"
+            },
+            {
+              "kind": "usage_update",
+              "used": 22
+            },
+            {
+              "kind": "result",
+              "stop": "end_turn",
+              "usage": {
+                "inputTokens": 17,
+                "outputTokens": 5,
+                "totalTokens": 27,
+                "cachedReadTokens": 2,
+                "cachedWriteTokens": 3
+              }
+            }
+          ]
+        },
+        "mcp-allow": {
+          "gateway_responses": [
+            "tool",
+            "end_turn"
+          ],
+          "mcp_tool_calls": 1,
+          "prompt_wire": [
+            {
+              "kind": "available_commands_update"
+            },
+            {
+              "kind": "tool_call",
+              "tool": "tool-1",
+              "status": "pending"
+            },
+            {
+              "kind": "permission",
+              "tool": "tool-1",
+              "options": [
+                "allow_once",
+                "allow_always",
+                "reject_once"
+              ]
+            },
+            {
+              "kind": "tool_call_update",
+              "tool": "tool-1",
+              "status": "in_progress"
+            },
+            {
+              "kind": "tool_call_update",
+              "tool": "tool-1",
+              "status": "completed"
+            },
+            {
+              "kind": "agent_message_chunk",
+              "text": "Fixture answer"
+            },
+            {
+              "kind": "usage_update",
+              "used": 22
+            },
+            {
+              "kind": "result",
+              "stop": "end_turn",
+              "usage": {
+                "inputTokens": 17,
+                "outputTokens": 5,
+                "totalTokens": 27,
+                "cachedReadTokens": 2,
+                "cachedWriteTokens": 3
+              }
+            }
+          ]
+        },
+        "consecutive-401": {
+          "gateway_responses": [
+            "unauthorized",
+            "unauthorized"
+          ],
+          "mcp_tool_calls": 0,
+          "prompt_wire": [
+            {
+              "kind": "available_commands_update"
+            },
+            {
+              "kind": "usage_update",
+              "used": 0
+            },
+            {
+              "kind": "error",
+              "code": -32603,
+              "error_name": "UnknownError"
+            }
+          ]
+        },
+        "token-text-403": {
+          "gateway_responses": [
+            "forbidden-with-token-text",
+            "end_turn"
+          ],
+          "mcp_tool_calls": 0,
+          "prompt_wire": [
+            {
+              "kind": "available_commands_update"
+            },
+            {
+              "kind": "agent_message_chunk",
+              "text": "Fixture answer"
+            },
+            {
+              "kind": "usage_update",
+              "used": 22
+            },
+            {
+              "kind": "result",
+              "stop": "end_turn",
+              "usage": {
+                "inputTokens": 17,
+                "outputTokens": 5,
+                "totalTokens": 27,
+                "cachedReadTokens": 2,
+                "cachedWriteTokens": 3
+              }
+            }
+          ]
+        }
+      }
+    },
+    "1.19.6": {
+      "model": "claude-haiku-5-5",
+      "compaction_auto": false,
+      "same_step_request_repeated": [
+        true,
+        true
+      ],
+      "tool_result_in_second_step": true,
+      "retry_each_step_grant_ordinals": [
+        1,
+        2,
+        2,
+        3
+      ],
+      "update_fields": [
+        [
+          "agent_message_chunk",
+          "content,messageId,sessionUpdate"
+        ],
+        [
+          "available_commands_update",
+          "availableCommands,sessionUpdate"
+        ],
+        [
+          "tool_call",
+          "kind,locations,rawInput,sessionUpdate,status,title,toolCallId"
+        ],
+        [
+          "tool_call_update",
+          "content,rawOutput,sessionUpdate,status,toolCallId"
+        ],
+        [
+          "tool_call_update",
+          "kind,locations,rawInput,sessionUpdate,status,title,toolCallId"
+        ],
+        [
+          "usage_update",
+          "cost,sessionUpdate,size,used"
+        ]
+      ],
+      "cases": {
+        "retry-each-step": {
+          "gateway_responses": [
+            "unauthorized",
+            "tool",
+            "unauthorized",
+            "end_turn"
+          ],
+          "mcp_tool_calls": 1,
+          "prompt_wire": [
+            {
+              "kind": "available_commands_update"
+            },
+            {
+              "kind": "tool_call",
+              "tool": "tool-1",
+              "status": "pending"
+            },
+            {
+              "kind": "permission",
+              "tool": "tool-1",
+              "options": [
+                "allow_once",
+                "allow_always",
+                "reject_once"
+              ]
+            },
+            {
+              "kind": "tool_call_update",
+              "tool": "tool-1",
+              "status": "in_progress"
+            },
+            {
+              "kind": "tool_call_update",
+              "tool": "tool-1",
+              "status": "completed"
+            },
+            {
+              "kind": "agent_message_chunk",
+              "text": "Fixture answer"
+            },
+            {
+              "kind": "usage_update",
+              "used": 22
+            },
+            {
+              "kind": "result",
+              "stop": "end_turn",
+              "usage": {
+                "inputTokens": 17,
+                "outputTokens": 5,
+                "totalTokens": 27,
+                "cachedReadTokens": 2,
+                "cachedWriteTokens": 3
+              }
+            }
+          ]
+        },
+        "mcp-allow": {
+          "gateway_responses": [
+            "tool",
+            "end_turn"
+          ],
+          "mcp_tool_calls": 1,
+          "prompt_wire": [
+            {
+              "kind": "available_commands_update"
+            },
+            {
+              "kind": "tool_call",
+              "tool": "tool-1",
+              "status": "pending"
+            },
+            {
+              "kind": "permission",
+              "tool": "tool-1",
+              "options": [
+                "allow_once",
+                "allow_always",
+                "reject_once"
+              ]
+            },
+            {
+              "kind": "tool_call_update",
+              "tool": "tool-1",
+              "status": "in_progress"
+            },
+            {
+              "kind": "tool_call_update",
+              "tool": "tool-1",
+              "status": "completed"
+            },
+            {
+              "kind": "agent_message_chunk",
+              "text": "Fixture answer"
+            },
+            {
+              "kind": "usage_update",
+              "used": 22
+            },
+            {
+              "kind": "result",
+              "stop": "end_turn",
+              "usage": {
+                "inputTokens": 17,
+                "outputTokens": 5,
+                "totalTokens": 27,
+                "cachedReadTokens": 2,
+                "cachedWriteTokens": 3
+              }
+            }
+          ]
+        },
+        "consecutive-401": {
+          "gateway_responses": [
+            "unauthorized",
+            "unauthorized"
+          ],
+          "mcp_tool_calls": 0,
+          "prompt_wire": [
+            {
+              "kind": "available_commands_update"
+            },
+            {
+              "kind": "usage_update",
+              "used": 0
+            },
+            {
+              "kind": "error",
+              "code": -32603,
+              "error_name": "UnknownError"
+            }
+          ]
+        },
+        "token-text-403": {
+          "gateway_responses": [
+            "forbidden-with-token-text",
+            "end_turn"
+          ],
+          "mcp_tool_calls": 0,
+          "prompt_wire": [
+            {
+              "kind": "available_commands_update"
+            },
+            {
+              "kind": "agent_message_chunk",
+              "text": "Fixture answer"
+            },
+            {
+              "kind": "usage_update",
+              "used": 22
+            },
+            {
+              "kind": "result",
+              "stop": "end_turn",
+              "usage": {
+                "inputTokens": 17,
+                "outputTokens": 5,
+                "totalTokens": 27,
+                "cachedReadTokens": 2,
+                "cachedWriteTokens": 3
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "overflow": [
+    {
+      "version": "1.19.4",
+      "mode": "default",
+      "model_steps": [
+        "answer"
+      ],
+      "wire": [
+        {
+          "kind": "available_commands_update",
+          "fields": [
+            "availableCommands",
+            "sessionUpdate"
+          ]
+        },
+        {
+          "kind": "usage_update",
+          "fields": [
+            "cost",
+            "sessionUpdate",
+            "size",
+            "used"
+          ]
+        }
+      ],
+      "assistant_text": "",
+      "terminal": "APIError",
+      "completed_summaries_in_scratch": 0
+    },
+    {
+      "version": "1.19.5",
+      "mode": "default",
+      "model_steps": [
+        "answer"
+      ],
+      "wire": [
+        {
+          "kind": "available_commands_update",
+          "fields": [
+            "availableCommands",
+            "sessionUpdate"
+          ]
+        },
+        {
+          "kind": "usage_update",
+          "fields": [
+            "cost",
+            "sessionUpdate",
+            "size",
+            "used"
+          ]
+        }
+      ],
+      "assistant_text": "",
+      "terminal": "APIError",
+      "completed_summaries_in_scratch": 0
+    },
+    {
+      "version": "1.19.6",
+      "mode": "default",
+      "model_steps": [
+        "answer",
+        "summary",
+        "answer",
+        "summary",
+        "answer"
+      ],
+      "wire": [
+        {
+          "kind": "available_commands_update",
+          "fields": [
+            "availableCommands",
+            "sessionUpdate"
+          ]
+        },
+        {
+          "kind": "agent_message_chunk",
+          "fields": [
+            "content",
+            "messageId",
+            "sessionUpdate"
+          ]
+        },
+        {
+          "kind": "agent_message_chunk",
+          "fields": [
+            "content",
+            "messageId",
+            "sessionUpdate"
+          ]
+        },
+        {
+          "kind": "agent_message_chunk",
+          "fields": [
+            "content",
+            "messageId",
+            "sessionUpdate"
+          ]
+        },
+        {
+          "kind": "usage_update",
+          "fields": [
+            "cost",
+            "sessionUpdate",
+            "size",
+            "used"
+          ]
+        }
+      ],
+      "assistant_text": "Fixture summary one. Fixture summary two. Fixture answer.",
+      "terminal": "end_turn",
+      "completed_summaries_in_scratch": 2
+    },
+    {
+      "version": "1.19.6",
+      "mode": "env-disabled",
+      "model_steps": [
+        "answer"
+      ],
+      "wire": [
+        {
+          "kind": "available_commands_update",
+          "fields": [
+            "availableCommands",
+            "sessionUpdate"
+          ]
+        },
+        {
+          "kind": "usage_update",
+          "fields": [
+            "cost",
+            "sessionUpdate",
+            "size",
+            "used"
+          ]
+        }
+      ],
+      "assistant_text": "",
+      "terminal": "ContextOverflowError",
+      "completed_summaries_in_scratch": 0
+    },
+    {
+      "version": "1.19.6",
+      "mode": "config-disabled",
+      "model_steps": [
+        "answer"
+      ],
+      "wire": [
+        {
+          "kind": "available_commands_update",
+          "fields": [
+            "availableCommands",
+            "sessionUpdate"
+          ]
+        },
+        {
+          "kind": "usage_update",
+          "fields": [
+            "cost",
+            "sessionUpdate",
+            "size",
+            "used"
+          ]
+        }
+      ],
+      "assistant_text": "",
+      "terminal": "ContextOverflowError",
+      "completed_summaries_in_scratch": 0
+    },
+    {
+      "version": "1.19.6",
+      "mode": "cancel-second-summary",
+      "model_steps": [
+        "answer",
+        "summary",
+        "answer",
+        "summary"
+      ],
+      "wire": [
+        {
+          "kind": "available_commands_update",
+          "fields": [
+            "availableCommands",
+            "sessionUpdate"
+          ]
+        },
+        {
+          "kind": "agent_message_chunk",
+          "fields": [
+            "content",
+            "messageId",
+            "sessionUpdate"
+          ]
+        },
+        {
+          "kind": "usage_update",
+          "fields": [
+            "cost",
+            "sessionUpdate",
+            "size",
+            "used"
+          ]
+        }
+      ],
+      "assistant_text": "Fixture summary one. ",
+      "terminal": "cancelled",
+      "completed_summaries_in_scratch": 1
+    },
+    {
+      "version": "1.19.6",
+      "mode": "control-text",
+      "model_steps": [
+        "answer"
+      ],
+      "wire": [
+        {
+          "kind": "available_commands_update",
+          "fields": [
+            "availableCommands",
+            "sessionUpdate"
+          ]
+        },
+        {
+          "kind": "agent_message_chunk",
+          "fields": [
+            "content",
+            "messageId",
+            "sessionUpdate"
+          ]
+        },
+        {
+          "kind": "usage_update",
+          "fields": [
+            "cost",
+            "sessionUpdate",
+            "size",
+            "used"
+          ]
+        }
+      ],
+      "assistant_text": "Fixture summary one. Fixture summary two. Fixture answer.",
+      "terminal": "end_turn",
+      "completed_summaries_in_scratch": 0
+    }
+  ]
+}

@@ -6,6 +6,9 @@ mod support;
 #[path = "acp_support/discovery.rs"]
 mod discovery_support;
 
+#[path = "acp_recovery_design.rs"]
+mod recovery_design;
+
 use discovery_support::DiscoveryHost;
 use futures_executor::block_on;
 use futures_util::StreamExt;
@@ -18,16 +21,16 @@ use swallowtail_adapter_opencode::{
     opencode_acp_host_account_access_profile, prepare_opencode_acp,
 };
 use swallowtail_core::{
-    AccessProfile, AccessProfileId, AccessStatus, ConfiguredInstanceId, CredentialMechanism,
-    CredentialState, EndpointAudience, EndpointAuthorization, EntitlementMetering,
-    EntitlementState, ExecutionHostId, InstanceRevision, InterfaceVersionAxis, RuntimeReadiness,
-    SupportAuthority,
+    AccessProfile, AccessProfileId, AccessStatus, Capability, CapabilityRequirement,
+    ConfiguredInstanceId, CredentialMechanism, CredentialState, EndpointAudience,
+    EndpointAuthorization, EntitlementMetering, EntitlementState, ExecutionHostId,
+    InstanceRevision, InterfaceVersionAxis, RuntimeReadiness, SupportAuthority,
 };
 use swallowtail_runtime::{
     CleanupOutcome, Deadline, DiscoveryCancellation, EnvironmentRef, ExecutableRef,
     InstalledExecutableTarget, MonotonicInstant, OperationContent, PreparedAccessEvidence,
-    RequestId, RuntimeTurnId, ScopeId, TerminalStatus, TurnRequest, WorkingResourceRef,
-    WorkingStateRestorationOutcome,
+    ProviderObservation, RequestId, RuntimeEventKind, RuntimeTurnId, ScopeId, TerminalStatus,
+    TurnRequest, WorkingResourceRef, WorkingStateRestorationOutcome,
 };
 use swallowtail_testkit::assert_prepared_operation_evidence_matches_plan;
 
@@ -148,6 +151,306 @@ fn prepared_session_names_opencode_acp_and_release_then_drains_one_prompt() {
         CleanupOutcome::Clean
     );
     assert_eq!(operation.releases(), 1);
+}
+
+#[test]
+fn prepared_session_replays_shipped_terminal_evidence_and_joins_close() {
+    for (version, case, deltas, failure_code) in [
+        (
+            "1.19.5",
+            "workflow-answer",
+            &["Fixture workflow answer"][..],
+            None,
+        ),
+        (
+            "1.19.5",
+            "workflow-failed",
+            &["Fixture workflow answer"][..],
+            Some("swallowtail.opencode.acp.request_rejected"),
+        ),
+        (
+            "1.19.5",
+            "refusal",
+            &["Fixture answer"][..],
+            Some("swallowtail.opencode.acp.stop_reason_unsupported"),
+        ),
+        (
+            "1.19.6",
+            "overflow-recovered",
+            &["Fixture summary", "Fixture answer"][..],
+            None,
+        ),
+        (
+            "1.19.6",
+            "overflow-after-summary",
+            &["Fixture summary"][..],
+            Some("swallowtail.opencode.acp.request_rejected"),
+        ),
+        (
+            "1.19.6",
+            "overflow-recovered-twice",
+            &[
+                "Fixture summary one. ",
+                "Fixture summary two. ",
+                "Fixture answer.",
+            ][..],
+            None,
+        ),
+    ] {
+        let host_id = ExecutionHostId::new("fixture.prepared.terminal").expect("host");
+        let operation = FixtureHost::with_version(Scenario::ShippedPrompt(case), version);
+        let services = operation.services(host_id.clone());
+        let session = prepare_version(host_id, version)
+            .prepare_session(session_input(case).with_http_mcp_placement(http_placement()))
+            .expect("the replay uses the existing unverified session path");
+        assert!(
+            !session
+                .plan()
+                .supports_capability_requirement(&CapabilityRequirement::new(
+                    Capability::ProviderManagedRecovery,
+                    [],
+                ))
+        );
+        let mut handle = block_on(session.open_session(services.clone())).expect("session opens");
+        let mut turn = block_on(handle.start_turn(
+            TurnRequest::new(
+                RuntimeTurnId::new(case).expect("turn identity"),
+                OperationContent::new("Fixture question").expect("prompt"),
+            ),
+            services.clone(),
+        ))
+        .expect("one prompt starts");
+        let (events, outcome) = block_on(async {
+            futures_util::join!(
+                turn.take_events().expect("events").collect::<Vec<_>>(),
+                turn.take_terminal_outcome().expect("terminal outcome"),
+            )
+        });
+        let events: Vec<_> = events
+            .into_iter()
+            .collect::<Result<_, _>>()
+            .expect("events decode");
+        assert_eq!(
+            events
+                .iter()
+                .filter(|event| event.kind() == &RuntimeEventKind::OutputDelta)
+                .map(|event| event.content().expect("delta text").as_str())
+                .collect::<Vec<_>>(),
+            deltas,
+            "{case}",
+        );
+        assert_eq!(
+            events
+                .iter()
+                .filter(|event| event.kind() == &RuntimeEventKind::Progress)
+                .count(),
+            1,
+            "{case}: only the available-commands update emits progress",
+        );
+        assert!(!events.iter().any(|event| matches!(
+            event.kind(),
+            RuntimeEventKind::ProviderObservation(ProviderObservation::Usage(_))
+        )));
+        match (outcome.status(), failure_code) {
+            (TerminalStatus::Completed, None) => {}
+            (TerminalStatus::RuntimeFailed(diagnostic), Some(expected)) => {
+                assert_eq!(diagnostic.code(), expected, "{case}");
+                assert!(!format!("{diagnostic:?}").contains("private fixture detail"));
+            }
+            (actual, expected) => {
+                panic!("{case}: terminal {actual:?}, expected failure {expected:?}")
+            }
+        }
+        assert_eq!(block_on(turn.close()), CleanupOutcome::NotApplicable);
+        assert_eq!(
+            block_on(handle.close(operation.cleanup_request(), services)),
+            CleanupOutcome::Clean,
+        );
+        let writes = operation.writes();
+        assert_eq!(
+            writes
+                .iter()
+                .filter_map(|message| message["method"].as_str())
+                .collect::<Vec<_>>(),
+            [
+                "initialize",
+                "session/new",
+                "session/prompt",
+                "session/close"
+            ],
+            "{case}",
+        );
+        let servers = writes[1]["params"]["mcpServers"]
+            .as_array()
+            .expect("MCP array");
+        assert_eq!(servers.len(), 1);
+        assert_eq!(servers[0]["name"], OPENCODE_ACP_MCP_SERVER_NAME);
+        assert_eq!(servers[0]["type"], "http");
+        assert_eq!(operation.observed_process().arguments, ["acp", "--pure"]);
+        assert_eq!(operation.releases(), 1);
+    }
+}
+
+#[test]
+fn prepared_newer_session_observes_mcp_permission_and_cancels_the_same_session() {
+    for version in ["1.19.5", "1.19.6"] {
+        let host_id = ExecutionHostId::new("fixture.prepared.permission").expect("host");
+        let session = prepare_version(host_id.clone(), version)
+            .prepare_session(session_input("permission").with_http_mcp_placement(http_placement()))
+            .expect("fixture session prepares");
+        let operation = FixtureHost::with_version(Scenario::ShippedPrompt("mcp-observe"), version);
+        let services = operation.services(host_id);
+        let mut handle = block_on(session.open_session(services.clone())).expect("session opens");
+        let mut turn = block_on(handle.start_turn(
+            TurnRequest::new(
+                RuntimeTurnId::new("permission").expect("turn identity"),
+                OperationContent::new("Fixture question").expect("prompt"),
+            ),
+            services.clone(),
+        ))
+        .expect("one prompt starts");
+        let (events, outcome) = block_on(async {
+            futures_util::join!(
+                turn.take_events().expect("events").collect::<Vec<_>>(),
+                turn.take_terminal_outcome().expect("terminal outcome"),
+            )
+        });
+        let TerminalStatus::ProviderRequestObserved(permission) = outcome.status() else {
+            panic!("permission must end the turn, got {:?}", outcome.status());
+        };
+        let events: Vec<_> = events
+            .into_iter()
+            .collect::<Result<_, _>>()
+            .expect("events decode");
+        assert!(events.iter().any(|event| matches!(
+            event.kind(),
+            RuntimeEventKind::Activity(activity)
+                if activity.kind() == &swallowtail_runtime::ActivityKind::ProviderOwnedTool
+        )));
+        assert!(events.iter().any(|event| matches!(
+            event.kind(),
+            RuntimeEventKind::ProviderObservation(ProviderObservation::RequestCorrelation(reference))
+                if reference == permission.provider_request_ref()
+        )));
+        assert!(turn.take_callbacks().is_none());
+        assert_eq!(block_on(turn.close()), CleanupOutcome::NotApplicable);
+        assert_eq!(
+            block_on(handle.close(operation.cleanup_request(), services)),
+            CleanupOutcome::Clean,
+        );
+        let writes = operation.writes();
+        let cancel = writes
+            .iter()
+            .find(|message| message["method"] == "session/cancel")
+            .expect("same session cancel");
+        assert_eq!(
+            cancel["params"]["sessionId"],
+            writes[2]["params"]["sessionId"]
+        );
+        let response = writes
+            .iter()
+            .find(|message| message["id"] == 900)
+            .expect("correlated permission response");
+        assert_eq!(
+            response["result"]["outcome"],
+            serde_json::json!({"outcome":"cancelled"})
+        );
+        assert_eq!(operation.releases(), 1);
+    }
+}
+
+#[test]
+fn shipped_acp_evidence_binds_all_executables_and_the_changed_history_and_retry() {
+    let proof: serde_json::Value = serde_json::from_str(include_str!(
+        "fixtures/opencode-acp-1.19-proof/shipped-observations.json"
+    ))
+    .expect("valid shipped observations");
+    let identity: serde_json::Value = serde_json::from_str(include_str!(
+        "fixtures/opencode-http-1.19.6/native-inventory.json"
+    ))
+    .expect("valid native inventory");
+    assert_eq!(proof["argv"], serde_json::json!(["acp", "--pure"]));
+    assert_eq!(proof["executable_axis"], OPENCODE_ACP_AXIS);
+    for (version, replaced) in [("1.19.4", 0), ("1.19.5", 0), ("1.19.6", 11)] {
+        let darwin = &identity[version]["opencode-darwin-arm64"];
+        assert_eq!(
+            proof["darwin_arm64"][version]["executable_sha256"],
+            darwin["github_files"]["opencode"],
+        );
+        assert_eq!(
+            proof["darwin_arm64"][version]["npm_tarball_sha256"],
+            darwin["npm_tarball_sha256"],
+        );
+        let image = &proof["image_history"][version];
+        assert_eq!(image["stored_images_match"], 34);
+        assert_eq!(image["frames"][0]["attachments"], 34);
+        assert_eq!(image["model_requests"][1]["replaced"], replaced);
+        assert_eq!(
+            image["model_requests"][1]["sent"],
+            serde_json::json!((replaced..34).collect::<Vec<_>>()),
+        );
+        let retry = proof["gitlab"]
+            .as_array()
+            .expect("GitLab cases")
+            .iter()
+            .find(|case| case["version"] == version && case["scenario"] == "gateway-retry")
+            .expect("same-prompt gateway retry evidence");
+        let gateway = retry["gateway"].as_array().expect("gateway attempts");
+        assert_eq!(gateway.len(), 2);
+        assert_eq!(gateway[0]["response"], "unauthorized");
+        assert_eq!(gateway[1]["response"], "end_turn");
+        assert_eq!(gateway[0]["model"], gateway[1]["model"]);
+        assert_ne!(gateway[0]["grant_ordinal"], gateway[1]["grant_ordinal"]);
+    }
+}
+
+#[test]
+fn native_recovery_evidence_preserves_distinct_prompt_counts_and_wire_truth() {
+    use serde_json::{Value, json};
+
+    let proof: Value = serde_json::from_str(include_str!(
+        "fixtures/opencode-acp-1.19-proof/native-recovery-producer.json"
+    ))
+    .expect("valid native recovery observations");
+    assert_eq!(proof["axis"], OPENCODE_ACP_AXIS);
+    assert_eq!(proof["argv"], json!(["acp", "--pure"]));
+    for version in ["1.19.4", "1.19.5", "1.19.6"] {
+        let gateway = &proof["gateway"][version];
+        let retried = &gateway["cases"]["retry-each-step"];
+        let control = &gateway["cases"]["mcp-allow"];
+        assert_eq!(gateway["same_step_request_repeated"], json!([true, true]));
+        assert_eq!(gateway["tool_result_in_second_step"], true);
+        assert_eq!(retried["mcp_tool_calls"], 1);
+        assert_eq!(
+            retried["gateway_responses"],
+            json!(["unauthorized", "tool", "unauthorized", "end_turn"]),
+        );
+        assert_eq!(control["gateway_responses"], json!(["tool", "end_turn"]));
+        assert_eq!(retried["prompt_wire"], control["prompt_wire"], "{version}");
+    }
+
+    let overflow = proof["overflow"].as_array().expect("overflow cases");
+    let case = |mode| {
+        overflow
+            .iter()
+            .find(|row| row["version"] == "1.19.6" && row["mode"] == mode)
+            .expect("exact 1.19.6 observation")
+    };
+    let recovered = case("default");
+    assert_eq!(
+        recovered["model_steps"],
+        json!(["answer", "summary", "answer", "summary", "answer"]),
+    );
+    assert_eq!(recovered["completed_summaries_in_scratch"], 2);
+    let control = case("control-text");
+    assert_eq!(control["model_steps"], json!(["answer"]));
+    assert_eq!(recovered["assistant_text"], control["assistant_text"]);
+    assert_eq!(recovered["terminal"], "end_turn");
+    assert_eq!(case("cancel-second-summary")["terminal"], "cancelled");
+    for mode in ["config-disabled", "env-disabled"] {
+        assert_eq!(case(mode)["model_steps"], json!(["answer"]));
+        assert_eq!(case(mode)["terminal"], "ContextOverflowError");
+    }
 }
 
 #[test]
@@ -486,7 +789,14 @@ fn session_prepare_fails_closed_without_working_resource_authority() {
 fn prepare(
     host_id: ExecutionHostId,
 ) -> swallowtail_adapter_opencode::OpenCodeAcpPreparedIntegration {
-    let discovery = DiscoveryHost::new(OPENCODE_ACP_LATEST_QUALIFIED_VERSION);
+    prepare_version(host_id, OPENCODE_ACP_LATEST_QUALIFIED_VERSION)
+}
+
+fn prepare_version(
+    host_id: ExecutionHostId,
+    version: &str,
+) -> swallowtail_adapter_opencode::OpenCodeAcpPreparedIntegration {
+    let discovery = DiscoveryHost::new(version);
     let operation = FixtureHost::new(Scenario::Success);
     let mut services = discovery.services(host_id.clone());
     services = services.with_working_resource(

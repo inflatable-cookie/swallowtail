@@ -89,6 +89,232 @@ validation, zero schema retries, recovery with the schema preserved, and
 replay on the selected shipped HTTP path and its prepared projection.
 A separate text-only profile requires an operator ruling.
 
+### OpenCode ACP recovery design
+
+Tom approved design and bounded fake proof under Nucleus decision
+`d-f3a46f363fb0a351a79be425e494788d`. Public enablement, changes to the
+existing profile, and qualification require a further ruling. Exact
+`1.19.5` and `1.19.6` remain `UnverifiedNewer`. The `1.19.4` claim
+stays in force with its observed GitLab gateway retry recorded.
+[Shipped ACP evidence](../../research/499-opencode-acp-1-19-selected-proof.md).
+
+Tom chose native evidence first under Nucleus decision
+`d-43371d3d92a81f0d52504e1bb8aa01ee`. The ambient prepared entry and
+existing approvals stay in service during the proof. Both proposed
+capabilities remain disabled. A changed launch mode, new authority,
+caller migration or public enablement requires a separate ruling.
+
+#### Proposed agreements
+
+Use a separate prepared entry that receives the session's exact recovery
+selection before discovery. The request defaults to `Prohibited`.
+`Prohibited` refuses both candidates before any effects. `ManagedAllowed`
+must name one recovery capability. Bind that capability as an exact constraint
+on `ProviderManagedRecovery`, checked against the configured instance and
+qualified behavior revision. The prepared session-open request must carry the
+same agreement as preflight. A bare
+capability or caller policy enum supplies insufficient authority.
+
+| Candidate | Required configuration | Maximum per submitted prompt |
+| --- | --- | --- |
+| GitLab gateway retry on exact `1.19.5` or `1.19.6` | Built-in GitLab agentic Anthropic path with the exact admitted model and variant. Effective auto-compaction is off. | One native resend of the same model step after a gateway 401 before content, using the refreshed grant for the same audience. |
+| Overflow compaction on exact `1.19.6` | Exact proved model transport with effective auto-compaction enabled. Bind the initial, summary and resumed models to the same admitted model and variant. | One bounded summary call and, after successful summary, one continuation of the same prompt. A second overflow fails the turn. |
+
+For the gateway route, `OPENCODE_DISABLE_AUTOCOMPACT=1` is a candidate
+configuration control. Prove it after config merge on each executable.
+The proposed gateway retry needs a typed 401 result. The pinned GitLab
+dependency can also retry on token-error text. Qualify or prevent those
+additional triggers before admitting the proposed 401-only capability.
+
+These are proposed caps. The gateway dependency's once-before-content guard
+is per model stream. The shipped overflow loop can start another summary in
+the same submitted prompt. Bound the proposed caps inside the admitted
+harness or at a qualified before-send boundary. Observation after a send
+cannot enforce them. Each proof excludes the other recovery mechanism,
+OpenCode's separate session retry schedule, and SDK or transport retries.
+Ordinary model steps following correlated tool results remain distinct
+from retries. Workflow transport, combined opt-in, title and subagent
+model calls, slash commands and automatic model fallback require their own
+authority and proof. A GitLab grant or OAuth refresh retains the existing
+host-owned access boundary and adds no Swallowtail credential authority.
+
+#### Admission before effects
+
+The host supplies one opaque checked launch binding from trusted,
+effect-free registration evidence. It binds the exact executable bytes,
+platform, version, driver and claim revisions, host, configured instance,
+`acp --pure` invocation, environment, explicit working resource,
+configuration revision, effective mode and model selection, recovery
+capability and bounds, audiences, and the admitted zero or one route-owned
+MCP declaration. The same agreement repeats the existing retention,
+resource and credential policy. Binding evidence carries neither provider
+secret values nor prompt content.
+
+Pin the GitLab instance, OAuth refresh and gateway audiences independently
+of the MCP audience. Bind login and optional cache custody to that approved
+environment. A rotated credential may stay within the same host-owned login
+binding. Rotation supplies no authority to change an audience or move cache
+custody.
+
+Resolve the effective configuration under launch custody. Account and
+remote config, user and project files, environment overrides, default
+agent, catalogue availability, variants, and the compaction agent can
+affect the selected path. The shipped ACP directory snapshot uses the root
+`model` when the model is present in its catalogue and otherwise can select
+a different default. Require an explicit root model that resolves to the
+exact admitted provider, model and variant. A catalogue change, unknown
+overlay or unresolved default refuses admission.
+`session/new` and its model echo occur after launch and can only confirm
+the binding. They cannot supply the initial authority. Require matching
+mode and model before the first prompt or any child model call and refuse
+drift, including changes caused by command dispatch or a summary agent.
+
+Compare policy, qualification and current host binding before invoking
+the binary, including `--version`, and before acquiring credential or
+working-resource access. Reuse Contract 010 checked process admission.
+The host must carry custody atomically from admission through resource
+binding and checked launch, and retain it for the operation. A validation
+result followed by independent resolution and spawn leaves a race in
+which resource effects can precede discovery of a stale binding.
+Missing, changed, revoked or unverifiable evidence must refuse before
+effects. Do not fall back to the ordinary process path. A version probe
+after admission, if required, confirms identity under the same custody.
+[Host launch contract](010-execution-host-services-and-inputs.md#process-service).
+
+Today the ACP integration runs `--version` during preparation, accepts
+opaque ambient environment inputs and resolves the working resource
+before process start. `SessionPlanAgreement` has no recovery dimension.
+The shipped configuration can select a different model if its configured
+default disappears. Existing checked-process validation alone gives no
+operation-scoped custody over this configuration or resource. A production
+implementation needs the compound admission path and enforcement above.
+
+The ambient entry currently admits both points as unverified. A separate
+checked entry would still leave that path available. To enforce the
+before-executable rule there, the host would need trusted executable
+identity at approval time. A target whose version is known only after
+`--version` cannot pass that gate. Requiring this evidence for the ambient
+entry changes its caller requirements and needs its own ruling. Preserve
+previously qualified membership while deciding how older approvals enter
+that path.
+
+#### Evidence and settlement gates
+
+Require a qualified, versioned source of ordered, bounded recovery records.
+The proposed producer reports an intent before each extra model call and
+reports the correlated result. Bind records to the admitted session,
+runtime turn, single outstanding ACP prompt, model step and exact capability.
+The enforcing boundary checks the trigger, step identity and budget before
+the call. The adapter observes that decision without directing the resend,
+selecting recovery models or authorizing a new prompt.
+Require settlement evidence that accounts for every effect and identifies
+which assistant updates are summary work and which are answer content.
+Project only safe status and supported counts and timing. Refuse missing,
+foreign, duplicate, decreasing, contradictory and excessive evidence.
+Ordinary ACP text, usage updates, tool continuation, and request counts
+provide no recovery identity or output classification.
+
+Require the correlated ACP prompt result after accepted evidence.
+`end_turn`, refusal, native failure and `cancelled` remain distinct.
+Summary use or text followed by failure never becomes a completed answer.
+On cancellation or evidence failure, fence further model effects and
+callbacks, cancel the same known session, close and join its child and
+operation tasks, then release host custody and the working resource.
+Record unconfirmed provider stop separately from local cleanup.
+Swallowtail sends no replacement prompt and claims no replay, schema,
+usage or retention capability from recovery.
+
+Both exact shipped points need separate proof of selection and pre-effect
+enforcement, including a changed default, credential audiences, rejection
+of out-of-policy retries, malformed evidence, and joined close. The
+overflow gate also needs image-bearing history, successful and fatal
+compaction, failure after summary usage, ordering and cancellation during
+summary or continuation. Keep the existing one-entry MCP, permission
+correlation and exact `1.18.18` live honouring boundary.
+
+Stock ACP forwards neither the GitLab gateway retry decision nor typed
+overflow and summary boundaries. Its event bridge uses the internal
+session status to observe idle and publishes ordinary assistant text for
+summary output. The separate native session retry schedule is also
+outside this evidence surface. The proposed gate is exercised only with
+fakes. Qualifying either point needs an exact shipped or separately
+authorized, correlated enforcement and observation surface with proof
+against the selected artifact. An external plugin would change the
+`--pure` boundary. A transcript filter or ambient config promise cannot
+close the gap.
+
+The [test-only admission and settlement model](../../../crates/swallowtail-adapter-opencode/tests/acp_recovery_design.rs)
+checks exact opt-in, configuration drift, refusal by the ordinary process
+service, recovery budgets, same-turn evidence, cancellation and join order.
+Its typed signals are synthetic. They establish no shipped support.
+
+#### Native producer result
+
+The confined [exact-artifact probes](../../research/500-opencode-acp-native-recovery-producer.md)
+found no producer that meets either agreement on the selected shipped
+path. Both conclusions have independent proof requirements.
+
+- **GitLab gateway retry on `1.19.5` and `1.19.6`.** A single prompt
+  resent two separate model steps after gateway 401 responses, with an
+  approved MCP tool result between the steps. Each stream allowed one
+  resend, and token-error text on a 403 also triggered a resend. The
+  reduced ACP transcript matched the no-401 tool turn. The missing
+  control is a shared prompt budget and a typed before-content trigger
+  at the GitLab resend branch. The missing signal is an ordered attempt
+  and settlement record for that same step and prompt. The smallest
+  upstream path is for OpenCode to pass the prompt budget and correlation
+  into the built-in GitLab provider, have the stream retry branch enforce
+  it before forwarding the request, and drain its safe records through
+  the ACP event bridge before the prompt result.
+- **Overflow compaction on `1.19.6`.** The enabled path completed two
+  summaries and two continuations within one prompt. Config and
+  environment controls turned automatic compaction off entirely.
+  Summary text used the same ACP update as answer text. The internal
+  compaction marker follows the effect. The missing control is a
+  one-cycle prompt budget at the summary and continuation dispatch
+  points. The missing signal is an ordered record for each phase,
+  including a content role and final result for the same prompt. The
+  smallest upstream path is to enforce the budget in the native session
+  prompt loop and carry the phase and content evidence through ACP.
+
+OpenCode's general session retry schedule remains outside both scopes.
+Require separate suppression and proof before either new capability is
+eligible. The version-currentness planner owns independent native
+qualification of the two producers, including proof that out-of-budget
+calls never reach the model. An alternate host-mediated or instrumented
+artifact needs its own identity and authority ruling. An upstream fix
+qualifies only the artifact on which the producer is proved. The stock
+`1.19.5` and `1.19.6` points keep their independent proof gates.
+A process or network trace can corroborate sends. It cannot supply the
+missing harness decision, cap, or terminal evidence.
+
+#### Proposed approval migration
+
+Start with a host-side inventory of existing approvals. Register a
+trusted digest, platform and exact version from verified package records
+or an independently qualified host registration. Match it to the same
+approved executable, environment, login audience and working-resource
+authority. Keep this evidence alongside the approval while existing
+callers continue through the ambient entry. An opaque executable reference
+or a version string by itself is insufficient migration evidence.
+
+At a separately approved cutover, permit existing approvals for
+previously qualified points to exchange their matching registered
+evidence for a revised approval without expanding authority. Preserve the
+deprecated segment, the `1.18.36` gap and exact `1.18.18` MCP evidence.
+Keep the `1.19.4` GitLab retry finding visible as part of legacy behavior.
+Older targets with missing or stale identity need renewed host approval
+before the proposed pre-launch gate can accept them. Running sessions
+retain their existing close and join obligations. New launches and
+fresh-state restoration revalidate the revised binding.
+
+For `1.19.5` and `1.19.6`, registration alone carries only version
+identity. At cutover, keep those points unqualified and fence launch
+before effects pending the exact native proof and an affirmative caller
+opt-in on a new prepared request. Changing the ambient entry or
+grandfathering legacy approvals through a new enforcement policy belongs
+to the operator's cutover ruling.
+
 ## Active-Turn Reattachment Agreement
 
 Stream reattachment is separately disabled by default. A positive bounded

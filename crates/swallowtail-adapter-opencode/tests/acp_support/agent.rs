@@ -3,6 +3,8 @@ pub enum Scenario {
     Success,
     #[allow(dead_code)]
     HttpMcpHonour,
+    #[allow(dead_code)]
+    ShippedPrompt(&'static str),
     UnexpectedWrite,
     Permission,
     Cancellation,
@@ -241,6 +243,19 @@ impl SharedAgent {
                             );
                         }
                     }
+                    Scenario::ShippedPrompt(case) => {
+                        let corpus: Value = serde_json::from_str(include_str!(
+                            "../fixtures/opencode-acp-1.19-proof/prompt-frames.json"
+                        ))
+                        .expect("valid retained ACP wire corpus");
+                        let frames = corpus[case].as_array().expect("retained prompt case");
+                        for mut frame in frames.iter().cloned() {
+                            if frame.get("method").is_none() {
+                                frame["id"] = json!(state.prompt_id.take().expect("prompt id"));
+                            }
+                            Self::enqueue(&mut state, frame);
+                        }
+                    }
                     Scenario::UnexpectedWrite => Self::enqueue(
                         &mut state,
                         json!({
@@ -273,11 +288,26 @@ impl SharedAgent {
                         }),
                     ),
                     Scenario::Oversized => {
-                        let mut bytes = b"{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"opaque-fixture-session\",\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"type\":\"text\",\"text\":\"".to_vec();
-                        bytes.extend(std::iter::repeat_n(b'x', 64 * 1024));
-                        bytes.extend(br#"\"}}}"#);
-                        bytes.push(b'\n');
-                        Self::enqueue_raw(&mut state, bytes);
+                        Self::enqueue(
+                            &mut state,
+                            json!({
+                                "jsonrpc": "2.0",
+                                "method": "session/update",
+                                "params": {
+                                    "sessionId": "opaque-fixture-session",
+                                    "update": {
+                                        "sessionUpdate": "tool_call_update",
+                                        "toolCallId": "tool-1",
+                                        "status": "completed",
+                                        "rawOutput": {"attachments": [{
+                                            "type": "file",
+                                            "mime": "image/png",
+                                            "url": format!("data:image/png;base64,{}", "A".repeat(64 * 1024))
+                                        }]}
+                                    }
+                                }
+                            }),
+                        );
                     }
                     Scenario::Cancellation => {}
                     Scenario::Disconnect => state.stopped = true,

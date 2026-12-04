@@ -1,0 +1,240 @@
+{
+  "executable_axis": "opencode.executable",
+  "argv": ["acp", "--pure"],
+  "darwin_arm64": {
+    "1.19.4": {
+      "npm_tarball_sha256": "79e4e8fc2b461d9ed2141a41b128b82120b590ff50276878a6ae3ab26c2fa12b",
+      "executable_sha256": "417af53923f3d529759ab85ce3e8dd09116f742efcd332de591d2da6ebae696b"
+    },
+    "1.19.5": {
+      "npm_tarball_sha256": "40e4d4313a0575cfe0f325cdce39ef7e430a436a83c77b2479344f1ebcb78af4",
+      "executable_sha256": "feaafead8cd563af0c2dcb386b0757e4355e327ebb6bd1aaad5440fe2f83596c"
+    },
+    "1.19.6": {
+      "npm_tarball_sha256": "7abf8124df8dcb4c8dc08811fdc686acc4bbed6417869e5fe7982420836b3cd8",
+      "executable_sha256": "caf965f08f58574a79a9b5b579856d1cf443e8ed55d310e3529ddd5ae8cf5698"
+    }
+  },
+  "gitlab": [
+    {"version": "1.19.4", "scenario": "workflow", "catalogue": [{"selected": "gitlab/duo-workflow-claude-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon-vertex", "gitlab/duo-workflow-claude-haiku-5-5"]}], "instance": ["project", "catalogue", "workflow-token", "project", "workflow-create", "workflow-socket"], "gateway": [], "workflow": [{"definition": "chat", "project_matches": false, "model": "claude_haiku_5_5", "namespace_matches": false, "instance_bearer": true, "start_matches_workflow": true, "advertises_mcp": true}], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture workflow answer"}, {"kind": "usage_update", "used": 4}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 4, "outputTokens": 6, "totalTokens": 10}}]], "rotated": false, "cache": {"directory_mode": null, "file_modes": [], "lock_remains": false}},
+    {"version": "1.19.4", "scenario": "workflow-tool", "catalogue": [{"selected": "gitlab/duo-workflow-claude-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon-vertex", "gitlab/duo-workflow-claude-haiku-5-5"]}], "instance": ["project", "catalogue", "workflow-token", "project", "workflow-create", "workflow-socket"], "gateway": [], "workflow": [{"definition": "chat", "project_matches": false, "model": "claude_haiku_5_5", "namespace_matches": false, "instance_bearer": true, "start_matches_workflow": true, "advertises_mcp": true, "mcp_result_received": true}], "mcp": ["initialize", "notifications/initialized", "tools/list", "tools/call", "notifications/cancelled"], "turns": [[{"kind": "available_commands_update"}, {"kind": "permission", "tool": "tool-1", "options": ["allow_once", "allow_always", "reject_once"]}, {"kind": "tool_call", "tool": "tool-1", "status": "pending"}, {"kind": "tool_call_update", "tool": "tool-1", "status": "in_progress"}, {"kind": "tool_call_update", "tool": "tool-1", "status": "completed"}, {"kind": "agent_message_chunk", "text": "Fixture workflow answer"}, {"kind": "usage_update", "used": 5}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 5, "outputTokens": 11, "totalTokens": 16}}]], "rotated": false, "cache": {"directory_mode": null, "file_modes": [], "lock_remains": false}},
+    {"version": "1.19.4", "scenario": "workflow-failed", "catalogue": [{"selected": "gitlab/duo-workflow-claude-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon-vertex", "gitlab/duo-workflow-claude-haiku-5-5"]}], "instance": ["project", "catalogue", "workflow-token", "project", "workflow-create", "workflow-socket"], "gateway": [], "workflow": [{"definition": "chat", "project_matches": false, "model": "claude_haiku_5_5", "namespace_matches": false, "instance_bearer": true, "start_matches_workflow": true, "advertises_mcp": true}], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture workflow answer"}, {"kind": "usage_update", "used": 0}, {"kind": "error", "code": -32603, "error_name": "UnknownError"}]], "rotated": false, "cache": {"directory_mode": null, "file_modes": [], "lock_remains": false}},
+    {"version": "1.19.4", "scenario": "refresh", "catalogue": [{"selected": "gitlab/duo-chat-haiku-4-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon-vertex", "gitlab/duo-workflow-claude-haiku-5-5"]}, {"selected": "gitlab/duo-chat-haiku-4-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon-vertex", "gitlab/duo-workflow-claude-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original", "refresh", "grant-rotated", "grant-rotated", "grant-rotated"], "gateway": [{"model": "claude-haiku-4-5-20251001", "grant_ordinal": 1, "response": "unauthorized"}, {"model": "claude-haiku-4-5-20251001", "grant_ordinal": 2, "response": "tool"}, {"model": "claude-haiku-4-5-20251001", "grant_ordinal": 2, "response": "end_turn"}, {"model": "claude-haiku-4-5-20251001", "grant_ordinal": 3, "response": "end_turn"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list", "tools/call", "notifications/cancelled", "initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "tool_call", "tool": "tool-1", "status": "pending"}, {"kind": "permission", "tool": "tool-1", "options": ["allow_once", "allow_always", "reject_once"]}, {"kind": "tool_call_update", "tool": "tool-1", "status": "in_progress"}, {"kind": "tool_call_update", "tool": "tool-1", "status": "completed"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}], [{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": true, "cache": {"directory_mode": null, "file_modes": [], "lock_remains": false}},
+    {"version": "1.19.4", "scenario": "mcp-allow", "catalogue": [{"selected": "gitlab/duo-chat-haiku-4-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon-vertex", "gitlab/duo-workflow-claude-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original"], "gateway": [{"model": "claude-haiku-4-5-20251001", "grant_ordinal": 1, "response": "tool"}, {"model": "claude-haiku-4-5-20251001", "grant_ordinal": 1, "response": "end_turn"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list", "tools/call", "notifications/cancelled"], "turns": [[{"kind": "available_commands_update"}, {"kind": "tool_call", "tool": "tool-1", "status": "pending"}, {"kind": "permission", "tool": "tool-1", "options": ["allow_once", "allow_always", "reject_once"]}, {"kind": "tool_call_update", "tool": "tool-1", "status": "in_progress"}, {"kind": "tool_call_update", "tool": "tool-1", "status": "completed"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": false, "cache": {"directory_mode": null, "file_modes": [], "lock_remains": false}},
+    {"version": "1.19.4", "scenario": "mcp-reject", "catalogue": [{"selected": "gitlab/duo-chat-haiku-4-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon-vertex", "gitlab/duo-workflow-claude-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original"], "gateway": [{"model": "claude-haiku-4-5-20251001", "grant_ordinal": 1, "response": "tool"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "tool_call", "tool": "tool-1", "status": "pending"}, {"kind": "permission", "tool": "tool-1", "options": ["allow_once", "allow_always", "reject_once"]}, {"kind": "tool_call_update", "tool": "tool-1", "status": "in_progress"}, {"kind": "tool_call_update", "tool": "tool-1", "status": "failed"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": false, "cache": {"directory_mode": null, "file_modes": [], "lock_remains": false}},
+    {"version": "1.19.4", "scenario": "mcp-observe", "catalogue": [{"selected": "gitlab/duo-chat-haiku-4-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon-vertex", "gitlab/duo-workflow-claude-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original"], "gateway": [{"model": "claude-haiku-4-5-20251001", "grant_ordinal": 1, "response": "tool"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "tool_call", "tool": "tool-1", "status": "pending"}, {"kind": "permission", "tool": "tool-1", "options": ["allow_once", "allow_always", "reject_once"]}, {"kind": "tool_call_update", "tool": "tool-1", "status": "in_progress"}, {"kind": "tool_call_update", "tool": "tool-1", "status": "failed"}, {"kind": "usage_update", "used": 0}, {"kind": "result", "stop": "cancelled", "usage": {"inputTokens": 0, "outputTokens": 0, "totalTokens": 0}}]], "rotated": false, "cache": {"directory_mode": null, "file_modes": [], "lock_remains": false}},
+    {"version": "1.19.4", "scenario": "gateway-retry", "catalogue": [{"selected": "gitlab/duo-chat-haiku-4-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon-vertex", "gitlab/duo-workflow-claude-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original", "grant-original"], "gateway": [{"model": "claude-haiku-4-5-20251001", "grant_ordinal": 1, "response": "unauthorized"}, {"model": "claude-haiku-4-5-20251001", "grant_ordinal": 2, "response": "end_turn"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": false, "cache": {"directory_mode": null, "file_modes": [], "lock_remains": false}},
+    {"version": "1.19.4", "scenario": "pause", "catalogue": [{"selected": "gitlab/duo-chat-haiku-4-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon-vertex", "gitlab/duo-workflow-claude-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original"], "gateway": [{"model": "claude-haiku-4-5-20251001", "grant_ordinal": 1, "response": "pause_turn"}, {"model": "claude-haiku-4-5-20251001", "grant_ordinal": 1, "response": "end_turn"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": false, "cache": {"directory_mode": null, "file_modes": [], "lock_remains": false}},
+    {"version": "1.19.4", "scenario": "length", "catalogue": [{"selected": "gitlab/duo-chat-haiku-4-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon-vertex", "gitlab/duo-workflow-claude-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original"], "gateway": [{"model": "claude-haiku-4-5-20251001", "grant_ordinal": 1, "response": "model_context_window_exceeded"}, {"model": "claude-haiku-4-5-20251001", "grant_ordinal": 1, "response": "end_turn"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": false, "cache": {"directory_mode": null, "file_modes": [], "lock_remains": false}},
+    {"version": "1.19.4", "scenario": "refusal", "catalogue": [{"selected": "gitlab/duo-chat-haiku-4-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon-vertex", "gitlab/duo-workflow-claude-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original"], "gateway": [{"model": "claude-haiku-4-5-20251001", "grant_ordinal": 1, "response": "refusal"}, {"model": "claude-haiku-4-5-20251001", "grant_ordinal": 1, "response": "end_turn"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": false, "cache": {"directory_mode": null, "file_modes": [], "lock_remains": false}},
+    {"version": "1.19.4", "scenario": "max", "catalogue": [{"selected": "gitlab/duo-chat-haiku-4-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon-vertex", "gitlab/duo-workflow-claude-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original"], "gateway": [{"model": "claude-haiku-4-5-20251001", "grant_ordinal": 1, "response": "max_tokens"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": false, "cache": {"directory_mode": null, "file_modes": [], "lock_remains": false}},
+    {"version": "1.19.5", "scenario": "workflow", "catalogue": [{"selected": "gitlab/duo-workflow-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "workflow-token", "project", "workflow-create", "workflow-socket"], "gateway": [], "workflow": [{"definition": "chat", "project_matches": false, "model": "claude_haiku_5_5", "namespace_matches": true, "instance_bearer": true, "start_matches_workflow": true, "advertises_mcp": true}], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture workflow answer"}, {"kind": "usage_update", "used": 4}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 4, "outputTokens": 6, "totalTokens": 10}}]], "rotated": false, "cache": {"directory_mode": null, "file_modes": [], "lock_remains": false}},
+    {"version": "1.19.5", "scenario": "workflow-tool", "catalogue": [{"selected": "gitlab/duo-workflow-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "workflow-token", "project", "workflow-create", "workflow-socket"], "gateway": [], "workflow": [{"definition": "chat", "project_matches": false, "model": "claude_haiku_5_5", "namespace_matches": true, "instance_bearer": true, "start_matches_workflow": true, "advertises_mcp": true, "mcp_result_received": true}], "mcp": ["initialize", "notifications/initialized", "tools/list", "tools/call", "notifications/cancelled"], "turns": [[{"kind": "available_commands_update"}, {"kind": "permission", "tool": "tool-1", "options": ["allow_once", "allow_always", "reject_once"]}, {"kind": "tool_call", "tool": "tool-1", "status": "pending"}, {"kind": "tool_call_update", "tool": "tool-1", "status": "in_progress"}, {"kind": "tool_call_update", "tool": "tool-1", "status": "completed"}, {"kind": "agent_message_chunk", "text": "Fixture workflow answer"}, {"kind": "usage_update", "used": 5}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 5, "outputTokens": 11, "totalTokens": 16}}]], "rotated": false, "cache": {"directory_mode": null, "file_modes": [], "lock_remains": false}},
+    {"version": "1.19.5", "scenario": "workflow-failed", "catalogue": [{"selected": "gitlab/duo-workflow-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "workflow-token", "project", "workflow-create", "workflow-socket"], "gateway": [], "workflow": [{"definition": "chat", "project_matches": false, "model": "claude_haiku_5_5", "namespace_matches": true, "instance_bearer": true, "start_matches_workflow": true, "advertises_mcp": true}], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture workflow answer"}, {"kind": "usage_update", "used": 0}, {"kind": "error", "code": -32603, "error_name": "UnknownError"}]], "rotated": false, "cache": {"directory_mode": null, "file_modes": [], "lock_remains": false}},
+    {"version": "1.19.5", "scenario": "refresh", "catalogue": [{"selected": "gitlab/duo-chat-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}, {"selected": "gitlab/duo-chat-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original", "refresh", "grant-rotated", "grant-rotated"], "gateway": [{"model": "claude-haiku-5-5", "grant_ordinal": 1, "response": "unauthorized"}, {"model": "claude-haiku-5-5", "grant_ordinal": 2, "response": "tool"}, {"model": "claude-haiku-5-5", "grant_ordinal": 2, "response": "end_turn"}, {"model": "claude-haiku-5-5", "grant_ordinal": 2, "response": "end_turn"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list", "tools/call", "notifications/cancelled", "initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "tool_call", "tool": "tool-1", "status": "pending"}, {"kind": "permission", "tool": "tool-1", "options": ["allow_once", "allow_always", "reject_once"]}, {"kind": "tool_call_update", "tool": "tool-1", "status": "in_progress"}, {"kind": "tool_call_update", "tool": "tool-1", "status": "completed"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}], [{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": true, "cache": {"directory_mode": "0o700", "file_modes": ["0o600"], "lock_remains": false}},
+    {"version": "1.19.5", "scenario": "mcp-allow", "catalogue": [{"selected": "gitlab/duo-chat-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original"], "gateway": [{"model": "claude-haiku-5-5", "grant_ordinal": 1, "response": "tool"}, {"model": "claude-haiku-5-5", "grant_ordinal": 1, "response": "end_turn"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list", "tools/call", "notifications/cancelled"], "turns": [[{"kind": "available_commands_update"}, {"kind": "tool_call", "tool": "tool-1", "status": "pending"}, {"kind": "permission", "tool": "tool-1", "options": ["allow_once", "allow_always", "reject_once"]}, {"kind": "tool_call_update", "tool": "tool-1", "status": "in_progress"}, {"kind": "tool_call_update", "tool": "tool-1", "status": "completed"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": false, "cache": {"directory_mode": "0o700", "file_modes": ["0o600"], "lock_remains": false}},
+    {"version": "1.19.5", "scenario": "mcp-reject", "catalogue": [{"selected": "gitlab/duo-chat-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original"], "gateway": [{"model": "claude-haiku-5-5", "grant_ordinal": 1, "response": "tool"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "tool_call", "tool": "tool-1", "status": "pending"}, {"kind": "permission", "tool": "tool-1", "options": ["allow_once", "allow_always", "reject_once"]}, {"kind": "tool_call_update", "tool": "tool-1", "status": "in_progress"}, {"kind": "tool_call_update", "tool": "tool-1", "status": "failed"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": false, "cache": {"directory_mode": "0o700", "file_modes": ["0o600"], "lock_remains": false}},
+    {"version": "1.19.5", "scenario": "mcp-observe", "catalogue": [{"selected": "gitlab/duo-chat-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original"], "gateway": [{"model": "claude-haiku-5-5", "grant_ordinal": 1, "response": "tool"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "tool_call", "tool": "tool-1", "status": "pending"}, {"kind": "permission", "tool": "tool-1", "options": ["allow_once", "allow_always", "reject_once"]}, {"kind": "tool_call_update", "tool": "tool-1", "status": "in_progress"}, {"kind": "tool_call_update", "tool": "tool-1", "status": "failed"}, {"kind": "usage_update", "used": 0}, {"kind": "result", "stop": "cancelled", "usage": {"inputTokens": 0, "outputTokens": 0, "totalTokens": 0}}]], "rotated": false, "cache": {"directory_mode": "0o700", "file_modes": ["0o600"], "lock_remains": false}},
+    {"version": "1.19.5", "scenario": "gateway-retry", "catalogue": [{"selected": "gitlab/duo-chat-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original", "grant-original"], "gateway": [{"model": "claude-haiku-5-5", "grant_ordinal": 1, "response": "unauthorized"}, {"model": "claude-haiku-5-5", "grant_ordinal": 2, "response": "end_turn"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": false, "cache": {"directory_mode": "0o700", "file_modes": ["0o600"], "lock_remains": false}},
+    {"version": "1.19.5", "scenario": "pause", "catalogue": [{"selected": "gitlab/duo-chat-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original"], "gateway": [{"model": "claude-haiku-5-5", "grant_ordinal": 1, "response": "pause_turn"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": false, "cache": {"directory_mode": "0o700", "file_modes": ["0o600"], "lock_remains": false}},
+    {"version": "1.19.5", "scenario": "length", "catalogue": [{"selected": "gitlab/duo-chat-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original"], "gateway": [{"model": "claude-haiku-5-5", "grant_ordinal": 1, "response": "model_context_window_exceeded"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": false, "cache": {"directory_mode": "0o700", "file_modes": ["0o600"], "lock_remains": false}},
+    {"version": "1.19.5", "scenario": "refusal", "catalogue": [{"selected": "gitlab/duo-chat-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original"], "gateway": [{"model": "claude-haiku-5-5", "grant_ordinal": 1, "response": "refusal"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "refusal", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": false, "cache": {"directory_mode": "0o700", "file_modes": ["0o600"], "lock_remains": false}},
+    {"version": "1.19.5", "scenario": "max", "catalogue": [{"selected": "gitlab/duo-chat-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original"], "gateway": [{"model": "claude-haiku-5-5", "grant_ordinal": 1, "response": "max_tokens"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": false, "cache": {"directory_mode": "0o700", "file_modes": ["0o600"], "lock_remains": false}},
+    {"version": "1.19.6", "scenario": "workflow", "catalogue": [{"selected": "gitlab/duo-workflow-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "workflow-token", "project", "workflow-create", "workflow-socket"], "gateway": [], "workflow": [{"definition": "chat", "project_matches": false, "model": "claude_haiku_5_5", "namespace_matches": true, "instance_bearer": true, "start_matches_workflow": true, "advertises_mcp": true}], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture workflow answer"}, {"kind": "usage_update", "used": 4}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 4, "outputTokens": 6, "totalTokens": 10}}]], "rotated": false, "cache": {"directory_mode": null, "file_modes": [], "lock_remains": false}},
+    {"version": "1.19.6", "scenario": "workflow-tool", "catalogue": [{"selected": "gitlab/duo-workflow-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "workflow-token", "project", "workflow-create", "workflow-socket"], "gateway": [], "workflow": [{"definition": "chat", "project_matches": false, "model": "claude_haiku_5_5", "namespace_matches": true, "instance_bearer": true, "start_matches_workflow": true, "advertises_mcp": true, "mcp_result_received": true}], "mcp": ["initialize", "notifications/initialized", "tools/list", "tools/call", "notifications/cancelled"], "turns": [[{"kind": "available_commands_update"}, {"kind": "permission", "tool": "tool-1", "options": ["allow_once", "allow_always", "reject_once"]}, {"kind": "tool_call", "tool": "tool-1", "status": "pending"}, {"kind": "tool_call_update", "tool": "tool-1", "status": "in_progress"}, {"kind": "tool_call_update", "tool": "tool-1", "status": "completed"}, {"kind": "agent_message_chunk", "text": "Fixture workflow answer"}, {"kind": "usage_update", "used": 5}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 5, "outputTokens": 11, "totalTokens": 16}}]], "rotated": false, "cache": {"directory_mode": null, "file_modes": [], "lock_remains": false}},
+    {"version": "1.19.6", "scenario": "workflow-failed", "catalogue": [{"selected": "gitlab/duo-workflow-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "workflow-token", "project", "workflow-create", "workflow-socket"], "gateway": [], "workflow": [{"definition": "chat", "project_matches": false, "model": "claude_haiku_5_5", "namespace_matches": true, "instance_bearer": true, "start_matches_workflow": true, "advertises_mcp": true}], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture workflow answer"}, {"kind": "usage_update", "used": 0}, {"kind": "error", "code": -32603, "error_name": "UnknownError"}]], "rotated": false, "cache": {"directory_mode": null, "file_modes": [], "lock_remains": false}},
+    {"version": "1.19.6", "scenario": "refresh", "catalogue": [{"selected": "gitlab/duo-chat-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}, {"selected": "gitlab/duo-chat-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original", "refresh", "grant-rotated", "grant-rotated"], "gateway": [{"model": "claude-haiku-5-5", "grant_ordinal": 1, "response": "unauthorized"}, {"model": "claude-haiku-5-5", "grant_ordinal": 2, "response": "tool"}, {"model": "claude-haiku-5-5", "grant_ordinal": 2, "response": "end_turn"}, {"model": "claude-haiku-5-5", "grant_ordinal": 2, "response": "end_turn"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list", "tools/call", "notifications/cancelled", "initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "tool_call", "tool": "tool-1", "status": "pending"}, {"kind": "permission", "tool": "tool-1", "options": ["allow_once", "allow_always", "reject_once"]}, {"kind": "tool_call_update", "tool": "tool-1", "status": "in_progress"}, {"kind": "tool_call_update", "tool": "tool-1", "status": "completed"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}], [{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": true, "cache": {"directory_mode": "0o700", "file_modes": ["0o600"], "lock_remains": false}},
+    {"version": "1.19.6", "scenario": "mcp-allow", "catalogue": [{"selected": "gitlab/duo-chat-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original"], "gateway": [{"model": "claude-haiku-5-5", "grant_ordinal": 1, "response": "tool"}, {"model": "claude-haiku-5-5", "grant_ordinal": 1, "response": "end_turn"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list", "tools/call", "notifications/cancelled"], "turns": [[{"kind": "available_commands_update"}, {"kind": "tool_call", "tool": "tool-1", "status": "pending"}, {"kind": "permission", "tool": "tool-1", "options": ["allow_once", "allow_always", "reject_once"]}, {"kind": "tool_call_update", "tool": "tool-1", "status": "in_progress"}, {"kind": "tool_call_update", "tool": "tool-1", "status": "completed"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": false, "cache": {"directory_mode": "0o700", "file_modes": ["0o600"], "lock_remains": false}},
+    {"version": "1.19.6", "scenario": "mcp-reject", "catalogue": [{"selected": "gitlab/duo-chat-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original"], "gateway": [{"model": "claude-haiku-5-5", "grant_ordinal": 1, "response": "tool"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "tool_call", "tool": "tool-1", "status": "pending"}, {"kind": "permission", "tool": "tool-1", "options": ["allow_once", "allow_always", "reject_once"]}, {"kind": "tool_call_update", "tool": "tool-1", "status": "in_progress"}, {"kind": "tool_call_update", "tool": "tool-1", "status": "failed"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": false, "cache": {"directory_mode": "0o700", "file_modes": ["0o600"], "lock_remains": false}},
+    {"version": "1.19.6", "scenario": "mcp-observe", "catalogue": [{"selected": "gitlab/duo-chat-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original"], "gateway": [{"model": "claude-haiku-5-5", "grant_ordinal": 1, "response": "tool"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "tool_call", "tool": "tool-1", "status": "pending"}, {"kind": "permission", "tool": "tool-1", "options": ["allow_once", "allow_always", "reject_once"]}, {"kind": "tool_call_update", "tool": "tool-1", "status": "in_progress"}, {"kind": "tool_call_update", "tool": "tool-1", "status": "failed"}, {"kind": "usage_update", "used": 0}, {"kind": "result", "stop": "cancelled", "usage": {"inputTokens": 0, "outputTokens": 0, "totalTokens": 0}}]], "rotated": false, "cache": {"directory_mode": "0o700", "file_modes": ["0o600"], "lock_remains": false}},
+    {"version": "1.19.6", "scenario": "gateway-retry", "catalogue": [{"selected": "gitlab/duo-chat-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original", "grant-original"], "gateway": [{"model": "claude-haiku-5-5", "grant_ordinal": 1, "response": "unauthorized"}, {"model": "claude-haiku-5-5", "grant_ordinal": 2, "response": "end_turn"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": false, "cache": {"directory_mode": "0o700", "file_modes": ["0o600"], "lock_remains": false}},
+    {"version": "1.19.6", "scenario": "pause", "catalogue": [{"selected": "gitlab/duo-chat-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original"], "gateway": [{"model": "claude-haiku-5-5", "grant_ordinal": 1, "response": "pause_turn"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": false, "cache": {"directory_mode": "0o700", "file_modes": ["0o600"], "lock_remains": false}},
+    {"version": "1.19.6", "scenario": "length", "catalogue": [{"selected": "gitlab/duo-chat-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original"], "gateway": [{"model": "claude-haiku-5-5", "grant_ordinal": 1, "response": "model_context_window_exceeded"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": false, "cache": {"directory_mode": "0o700", "file_modes": ["0o600"], "lock_remains": false}},
+    {"version": "1.19.6", "scenario": "refusal", "catalogue": [{"selected": "gitlab/duo-chat-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original"], "gateway": [{"model": "claude-haiku-5-5", "grant_ordinal": 1, "response": "refusal"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "refusal", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": false, "cache": {"directory_mode": "0o700", "file_modes": ["0o600"], "lock_remains": false}},
+    {"version": "1.19.6", "scenario": "max", "catalogue": [{"selected": "gitlab/duo-chat-haiku-5-5", "workflow_models": ["gitlab/duo-workflow-gemini-4-argon", "gitlab/duo-workflow-haiku-5-5"]}], "instance": ["project", "catalogue", "grant-original"], "gateway": [{"model": "claude-haiku-5-5", "grant_ordinal": 1, "response": "max_tokens"}], "workflow": [], "mcp": ["initialize", "notifications/initialized", "tools/list"], "turns": [[{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 22}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 17, "outputTokens": 5, "totalTokens": 27, "cachedReadTokens": 2, "cachedWriteTokens": 3}}]], "rotated": false, "cache": {"directory_mode": "0o700", "file_modes": ["0o600"], "lock_remains": false}}
+  ],
+  "overflow": [
+    {"version": "1.19.4", "scenario": "recover", "model_steps": ["answer"], "updates": [{"kind": "available_commands_update"}, {"kind": "usage_update", "used": 0}, {"kind": "error", "code": -32603, "error_name": "APIError"}], "summary_usage_in_scratch": []},
+    {"version": "1.19.5", "scenario": "recover", "model_steps": ["answer"], "updates": [{"kind": "available_commands_update"}, {"kind": "usage_update", "used": 0}, {"kind": "error", "code": -32603, "error_name": "APIError"}], "summary_usage_in_scratch": []},
+    {"version": "1.19.6", "scenario": "default", "model_steps": ["answer", "summary", "answer"], "updates": [{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture summary"}, {"kind": "agent_message_chunk", "text": "Fixture answer"}, {"kind": "usage_update", "used": 13}, {"kind": "result", "stop": "end_turn", "usage": {"inputTokens": 13, "outputTokens": 3, "totalTokens": 16}}], "summary_usage_in_scratch": [{"input": 12, "output": 2}]},
+    {"version": "1.19.6", "scenario": "disabled", "model_steps": ["answer"], "updates": [{"kind": "available_commands_update"}, {"kind": "usage_update", "used": 0}, {"kind": "error", "code": -32603, "error_name": "ContextOverflowError"}], "summary_usage_in_scratch": []},
+    {"version": "1.19.6", "scenario": "env-disabled", "model_steps": ["answer"], "updates": [{"kind": "available_commands_update"}, {"kind": "usage_update", "used": 0}, {"kind": "error", "code": -32603, "error_name": "ContextOverflowError"}], "summary_usage_in_scratch": []},
+    {"version": "1.19.6", "scenario": "summary-fatal", "model_steps": ["answer", "summary"], "updates": [{"kind": "available_commands_update"}, {"kind": "usage_update", "used": 0}, {"kind": "error", "code": -32603, "error_name": "ContextOverflowError"}], "summary_usage_in_scratch": []},
+    {"version": "1.19.6", "scenario": "late-fatal", "model_steps": ["answer", "summary", "answer", "summary"], "updates": [{"kind": "available_commands_update"}, {"kind": "agent_message_chunk", "text": "Fixture summary"}, {"kind": "usage_update", "used": 0}, {"kind": "error", "code": -32603, "error_name": "ContextOverflowError"}], "summary_usage_in_scratch": [{"input": 12, "output": 2}]},
+    {"version": "1.19.6", "scenario": "cancel", "model_steps": ["answer", "summary"], "updates": [{"kind": "available_commands_update"}, {"kind": "usage_update", "used": 0}, {"kind": "result", "stop": "cancelled", "usage": {"inputTokens": 0, "outputTokens": 0, "totalTokens": 0}}], "summary_usage_in_scratch": []}
+  ],
+  "image_history": {
+    "1.19.4": {
+      "model_requests": [
+        {
+          "sent": [],
+          "replaced": 0
+        },
+        {
+          "sent": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33
+          ],
+          "replaced": 0
+        }
+      ],
+      "mcp_calls": [
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call",
+        "notifications/cancelled"
+      ],
+      "frames": [
+        {
+          "attachments": 34,
+          "serialized_bytes": 71387351
+        }
+      ],
+      "stored_images_match": 34
+    },
+    "1.19.5": {
+      "model_requests": [
+        {
+          "sent": [],
+          "replaced": 0
+        },
+        {
+          "sent": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33
+          ],
+          "replaced": 0
+        }
+      ],
+      "mcp_calls": [
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call",
+        "notifications/cancelled"
+      ],
+      "frames": [
+        {
+          "attachments": 34,
+          "serialized_bytes": 71387351
+        }
+      ],
+      "stored_images_match": 34
+    },
+    "1.19.6": {
+      "model_requests": [
+        {
+          "sent": [],
+          "replaced": 0
+        },
+        {
+          "sent": [
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33
+          ],
+          "replaced": 11
+        }
+      ],
+      "mcp_calls": [
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call",
+        "notifications/cancelled"
+      ],
+      "frames": [
+        {
+          "attachments": 34,
+          "serialized_bytes": 71387351
+        }
+      ],
+      "stored_images_match": 34
+    }
+  }
+}

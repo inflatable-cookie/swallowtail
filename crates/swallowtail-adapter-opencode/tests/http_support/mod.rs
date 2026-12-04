@@ -39,6 +39,7 @@ pub enum StreamFixture {
     MissingUsage,
     Compaction,
     InputCallbacks,
+    MessageLifecycleCallbacks,
     GatedCallbackReply,
     WaitForAbort,
     DeleteMissing,
@@ -107,6 +108,7 @@ impl FixtureServer {
                             fixture,
                             StreamFixture::WaitForAbort
                                 | StreamFixture::InputCallbacks
+                                | StreamFixture::MessageLifecycleCallbacks
                                 | StreamFixture::GatedCallbackReply
                                 | StreamFixture::HoldPromptAndAbort
                                 | StreamFixture::HoldPromptAbortAndMalformedSse

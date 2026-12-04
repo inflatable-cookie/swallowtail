@@ -138,6 +138,7 @@ impl InteractiveSessionDriver for OpenCodeHttpDriver {
                 provider_id,
                 model_id,
                 provider_session_id,
+                event_protocol: version.event_protocol(),
                 directory,
                 endpoint: access.endpoint.clone(),
                 services,
@@ -251,6 +252,7 @@ impl InteractiveSessionDriver for OpenCodeHttpDriver {
             };
             let handle = build_attached_handle(
                 &plan,
+                version.event_protocol(),
                 request.request_id().clone(),
                 request.resume_binding().clone(),
                 provider_ref,
@@ -346,6 +348,7 @@ impl InteractiveSessionDriver for OpenCodeHttpDriver {
             };
             build_attached_handle(
                 &plan,
+                version.event_protocol(),
                 request.request_id().clone(),
                 request.resume_binding().clone(),
                 provider_ref,

@@ -112,7 +112,19 @@ fn respond_sse(
         StreamFixture::DuplicateUsage => write_fixture(stream, DUPLICATE_USAGE.as_bytes()),
         StreamFixture::MissingUsage => write_fixture(stream, MISSING_USAGE.as_bytes()),
         StreamFixture::Compaction => write_fixture(stream, COMPACTION.as_bytes()),
-        StreamFixture::InputCallbacks | StreamFixture::GatedCallbackReply => {
+        StreamFixture::InputCallbacks
+        | StreamFixture::GatedCallbackReply
+        | StreamFixture::MessageLifecycleCallbacks => {
+            if fixture == StreamFixture::MessageLifecycleCallbacks {
+                write_fixture(
+                    stream,
+                    concat!(
+                        include_str!("../fixtures/opencode-http-1.19-proof/adapter-message-lifecycle.sse"),
+                        "\n",
+                    )
+                    .as_bytes(),
+                );
+            }
             for (event, expected_replies) in [
                 (
                     r#"{"id":"evt_permission_1","type":"permission.asked","properties":{"id":"per_fixture","sessionID":"ses_fixture","permission":"edit","patterns":["src/approved.rs"],"metadata":{},"always":["src/**"]}}"#,
@@ -136,7 +148,15 @@ fn respond_sse(
                 }
             }
             if !aborted.load(Ordering::SeqCst) && !stop.load(Ordering::SeqCst) {
-                write_fixture(stream, SUCCESS.as_bytes());
+                let response = if fixture == StreamFixture::MessageLifecycleCallbacks {
+                    concat!(
+                        include_str!("../fixtures/opencode-http-1.19-proof/adapter-gitlab-answer.sse"),
+                        "\n",
+                    )
+                } else {
+                    SUCCESS
+                };
+                write_fixture(stream, response.as_bytes());
             }
         }
         StreamFixture::WaitForAbort

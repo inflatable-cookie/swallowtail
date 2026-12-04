@@ -5,6 +5,7 @@ struct OpenCodeSessionHandle {
     provider_id: ProviderId,
     model_id: swallowtail_core::ModelId,
     provider_session_id: String,
+    event_protocol: EventProtocol,
     directory: String,
     endpoint: String,
     services: HostServices,
@@ -166,6 +167,7 @@ impl InteractiveSessionHandle for OpenCodeSessionHandle {
             );
             let pump_services = services.clone();
             let pump_callback_hub = callback_hub.clone();
+            let event_protocol = self.event_protocol;
             let pump_detachment = detachment.clone();
             // The pump takes the subscription from this slot only when it runs.
             // If the spawn is refused the slot still holds it, so the failure
@@ -184,6 +186,7 @@ impl InteractiveSessionHandle for OpenCodeSessionHandle {
                     };
                     pump_turn(TurnPump {
                         turn_id: pump_turn_id,
+                        event_protocol,
                         subscription,
                         deadline,
                         services: pump_services,

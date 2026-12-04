@@ -27,6 +27,12 @@ fn frozen_hop_ledgers_retain_the_reviewed_artifact_and_path_sets() {
             include_bytes!("fixtures/opencode-http-1.19.6/source-delta-1.19.6.tsv").as_slice(),
             "e96ec3888034f4fe15705d4b19e2087cacf4d25b7eaebe1bf5b6df013174a2de",
         ),
+        (
+            "shipped observations",
+            include_bytes!("fixtures/opencode-http-1.19-proof/shipped-observations.json")
+                .as_slice(),
+            "d86c0d23b44d1f87c295bc64379b01f22231f364ccf1e0a974f38009caaf13f4",
+        ),
     ];
     for (name, contents, expected_sha256) in ledgers {
         assert_eq!(
@@ -38,10 +44,10 @@ fn frozen_hop_ledgers_retain_the_reviewed_artifact_and_path_sets() {
 }
 
 #[test]
-fn stopped_http_hops_remain_unverified_above_the_retained_ceiling() {
+fn http_gitlab_hop_qualifies_under_a_new_revision_and_overflow_remains_unverified() {
     let claim = opencode_http_claim();
     assert_eq!(claim.axis().as_str(), "opencode.server");
-    assert_eq!(claim.latest_qualified().as_str(), "1.19.4");
+    assert_eq!(claim.latest_qualified().as_str(), "1.19.5");
     assert_eq!(
         claim.newer_version_posture(),
         InterfaceNewerVersionPosture::AllowUnverified
@@ -66,7 +72,20 @@ fn stopped_http_hops_remain_unverified_above_the_retained_ceiling() {
         InterfaceCompatibilityAssessment::Incompatible
     ));
 
-    for version in ["1.19.5", "1.19.6", "1.19.7"] {
+    let gitlab = opencode_server_binding("1.19.5").expect("valid server version");
+    let InterfaceCompatibilityAssessment::Qualified(segment) = claim.assess(gitlab.version())
+    else {
+        panic!("1.19.5 must be qualified");
+    };
+    assert_eq!(
+        segment.behavior_revision().as_str(),
+        "opencode.http-sse.surface-20"
+    );
+    let exact = claim.milestones().last().expect("latest segment exists");
+    assert_eq!(exact.minimum(), gitlab.version());
+    assert_eq!(exact.maximum(), gitlab.version());
+
+    for version in ["1.19.6", "1.19.7"] {
         let binding = opencode_server_binding(version).expect("valid server version");
         assert!(
             matches!(

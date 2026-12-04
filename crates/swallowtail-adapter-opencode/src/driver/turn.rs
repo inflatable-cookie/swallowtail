@@ -86,6 +86,7 @@ impl Drop for ObservedEventStream {
 
 struct TurnPump {
     turn_id: RuntimeTurnId,
+    event_protocol: EventProtocol,
     subscription: Subscription,
     deadline: Option<Deadline>,
     services: HostServices,
@@ -102,6 +103,7 @@ struct TurnPump {
 async fn pump_turn(pump: TurnPump) {
     let TurnPump {
         turn_id,
+        event_protocol,
         mut subscription,
         deadline,
         services,
@@ -121,6 +123,7 @@ async fn pump_turn(pump: TurnPump) {
     let mut usage: Option<swallowtail_runtime::TokenUsage> = None;
     let mut usage_part_ids = BTreeSet::new();
     let mut activity = crate::activity::OpenCodeActivityProjection::new(turn_id);
+    let mut user_messages = BTreeSet::new();
     let status = loop {
         match next_signal(&mut subscription, &mut deadline_wait).await {
             TurnSignal::Deadline => {
@@ -176,15 +179,26 @@ async fn pump_turn(pump: TurnPump) {
                     CleanupOutcome::Clean,
                 );
             }
-            TurnSignal::Data(data) => match parse_event(&data, &cancellation.session_id).and_then(
+            TurnSignal::Data(data) => match parse_event(&data, &cancellation.session_id, event_protocol).and_then(
                 |event| {
-                    if matches!(event, Event::Idle) && usage.is_none() {
-                        return Ok(event);
+                    match &event {
+                        Event::Idle if usage.is_none() => return Ok(event),
+                        Event::OutputDelta { message_id, .. }
+                        | Event::OutputSnapshot { message_id, .. }
+                        | Event::ReasoningSnapshot { message_id, .. }
+                            if user_messages.contains(message_id) =>
+                        {
+                            return Ok(Event::Foreign);
+                        }
+                        _ => {}
                     }
                     project_event(&mut activity, &events, &mut sequence, event)
                 },
             ) {
                 Ok(Event::Connected | Event::Foreign) => {}
+                Ok(Event::UserMessage(id)) => {
+                    user_messages.insert(id);
+                }
                 Ok(Event::Busy) => {
                     if let Err(error) =
                         events.send(RuntimeEvent::new(sequence, RuntimeEventKind::Progress))

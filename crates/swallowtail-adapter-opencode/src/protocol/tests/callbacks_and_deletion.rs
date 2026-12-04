@@ -142,31 +142,48 @@
     }
 
     #[test]
+    fn message_lifecycle_accepts_only_recognized_server_notices() {
+        let protocol = EventProtocol::MessageLifecycle;
+        let heartbeat = br#"{"type":"server.heartbeat","properties":{}}"#;
+        assert_eq!(
+            parse_event(heartbeat, "ses_fixture", protocol).expect("heartbeat is accepted"),
+            Event::Foreign,
+        );
+        for rejected in [
+            br#"{"type":"server.heartbeat","properties":{"data":"unexpected"}}"#.as_slice(),
+            br#"{"type":"unknown.notice","properties":{}}"#.as_slice(),
+            br#"{"type":"message.updated","properties":{"sessionID":"ses_fixture","info":{"sessionID":"ses_other","id":"msg_fixture","role":"user"}}}"#.as_slice(),
+        ] {
+            assert!(parse_event(rejected, "ses_fixture", protocol).is_err());
+        }
+    }
+
+    #[test]
     fn foreign_events_are_quarantined_and_provider_requests_are_typed() {
         let foreign = br#"{"id":"evt","type":"session.idle","properties":{"sessionID":"other"}}"#;
         assert_eq!(
-            parse_event(foreign, "ses_fixture").expect("foreign event parses"),
+            parse_event(foreign, "ses_fixture", EventProtocol::Legacy).expect("foreign event parses"),
             Event::Foreign
         );
         let permission = br#"{"id":"evt","type":"permission.asked","properties":{"id":"per_fixture","sessionID":"ses_fixture","permission":"edit","patterns":["src/**"],"metadata":{},"always":["*"]}}"#;
         assert!(matches!(
-            parse_event(permission, "ses_fixture").expect("permission parses"),
+            parse_event(permission, "ses_fixture", EventProtocol::Legacy).expect("permission parses"),
             Event::ProviderRequest(_)
         ));
         let unknown =
             br#"{"id":"evt","type":"provider.future","properties":{"sessionID":"ses_fixture"}}"#;
         assert_eq!(
-            parse_event(unknown, "ses_fixture").expect("correlated unknown is preserved"),
+            parse_event(unknown, "ses_fixture", EventProtocol::Legacy).expect("correlated unknown is preserved"),
             Event::Unknown("provider.future".to_owned())
         );
         let compacted = br#"{"id":"evt","type":"session.compacted","properties":{"sessionID":"ses_fixture"}}"#;
         assert_eq!(
-            parse_event(compacted, "ses_fixture").expect("same-session compaction is accepted"),
+            parse_event(compacted, "ses_fixture", EventProtocol::Legacy).expect("same-session compaction is accepted"),
             Event::Unknown("session.compacted".to_owned())
         );
         let foreign_compaction = br#"{"id":"evt","type":"session.compacted","properties":{"sessionID":"other"}}"#;
         assert_eq!(
-            parse_event(foreign_compaction, "ses_fixture")
+            parse_event(foreign_compaction, "ses_fixture", EventProtocol::Legacy)
                 .expect("foreign compaction is quarantined"),
             Event::Foreign
         );

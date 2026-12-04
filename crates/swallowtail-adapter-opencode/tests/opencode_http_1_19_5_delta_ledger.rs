@@ -2,8 +2,7 @@ use std::collections::BTreeSet;
 
 use serde_json::{Map, Value};
 use swallowtail_adapter_opencode::{
-    OPENCODE_LATEST_QUALIFIED_VERSION, opencode_acp_claim, opencode_http_claim,
-    opencode_server_binding,
+    opencode_acp_claim, opencode_http_claim, opencode_server_binding,
 };
 use swallowtail_core::{InterfaceCompatibilityAssessment, InterfaceSupportStatus};
 
@@ -329,12 +328,10 @@ fn repository_hop_classifies_every_changed_path_without_moving_selected_files() 
 }
 
 #[test]
-fn claim_retains_surface_19_and_leaves_1_19_5_unverified() {
+fn claim_retains_the_surface_19_segment_from_the_frozen_record() {
     let fixture = json(CLAIM);
     let claim = opencode_http_claim();
     let acp = opencode_acp_claim();
-    assert_eq!(OPENCODE_LATEST_QUALIFIED_VERSION, "1.19.4");
-    assert_eq!(claim.latest_qualified().as_str(), "1.19.4");
     assert_eq!(claim.id().as_str(), fixture["claim_id"]);
     assert_eq!(claim.id().as_str(), "opencode.http.server-window-1");
     assert_eq!(claim.axis().as_str(), "opencode.server");
@@ -369,11 +366,6 @@ fn claim_retains_surface_19_and_leaves_1_19_5_unverified() {
     assert!(matches!(
         claim.assess(gap.version()),
         InterfaceCompatibilityAssessment::Incompatible
-    ));
-    let later = opencode_server_binding("1.19.5").unwrap();
-    assert!(matches!(
-        claim.assess(later.version()),
-        InterfaceCompatibilityAssessment::UnverifiedNewer(_)
     ));
 }
 

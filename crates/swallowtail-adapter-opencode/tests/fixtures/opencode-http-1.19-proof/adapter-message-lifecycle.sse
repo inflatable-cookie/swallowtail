@@ -1,0 +1,15 @@
+data: {"id":"evt_connected","type":"server.connected","properties":{}}
+
+data: {"id":"evt_catalog","type":"catalog.updated","properties":{}}
+
+data: {"id":"evt_plugin","type":"plugin.added","properties":{"id":"core/config-reference"}}
+
+data: {"id":"evt_integration","type":"integration.updated","properties":{}}
+
+data: {"id":"evt_reference","type":"reference.updated","properties":{}}
+
+data: {"id":"evt_heartbeat","type":"server.heartbeat","properties":{}}
+
+data: {"id":"evt_input","type":"message.updated","properties":{"sessionID":"ses_fixture","info":{"sessionID":"ses_fixture","id":"msg_input","role":"user"}}}
+
+data: {"id":"evt_echo","type":"message.part.updated","properties":{"sessionID":"ses_fixture","part":{"sessionID":"ses_fixture","id":"prt_input","messageID":"msg_input","type":"text","text":"input echo"}}}

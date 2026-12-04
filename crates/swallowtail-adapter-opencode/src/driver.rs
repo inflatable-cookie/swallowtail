@@ -1,11 +1,11 @@
 use crate::failure::{failure, unsupported};
 use crate::protocol::{
-    Event, OpenCodeSessionObservation, OpenCodeSessionStatus, PromptPayload, Request, Response,
-    SessionDeleteResponse, abort, classify_session_delete, parse_catalog, parse_event,
-    parse_session_for_version, parse_session_list, parse_session_lookup, parse_session_statuses,
-    project_session_messages, prompt, require_abort_success, require_existing_session,
-    require_health_matches, require_no_content, session_create, session_delete, session_get,
-    session_list, session_messages, session_status,
+    Event, EventProtocol, OpenCodeSessionObservation, OpenCodeSessionStatus, PromptPayload,
+    Request, Response, SessionDeleteResponse, abort, classify_session_delete, parse_catalog,
+    parse_event, parse_session_for_version, parse_session_list, parse_session_lookup,
+    parse_session_statuses, project_session_messages, prompt, require_abort_success,
+    require_existing_session, require_health_matches, require_no_content, session_create,
+    session_delete, session_get, session_list, session_messages, session_status,
 };
 use crate::selection::{OpenCodePlanVersion, classify_plan, opencode_http_claim};
 use crate::transport::{CurlTransport, Subscription};

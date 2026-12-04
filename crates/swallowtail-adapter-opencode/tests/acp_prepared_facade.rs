@@ -6,6 +6,9 @@ mod support;
 #[path = "acp_support/discovery.rs"]
 mod discovery_support;
 
+#[path = "acp_recovery_design.rs"]
+mod recovery_design;
+
 use discovery_support::DiscoveryHost;
 use futures_executor::block_on;
 use futures_util::StreamExt;

@@ -33,6 +33,109 @@ class TrustedTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "digest"):
             T.checked(b"substitution", T.PLAN_SHA)
 
+    def test_current_original_plan_matches_exact_frozen_trees_and_cases(self):
+        plan = T.qualification_plan(T.CURRENT_SCOPE)
+        artifacts = plan["artifacts"]
+        self.assertEqual(
+            [row["sdk_version"] for row in artifacts],
+            [f"0.3.{patch}" for patch in range(323, 338)],
+        )
+        inventory = json.loads(
+            T.checked(
+                (T.CURRENT / "dist-inventory.json").read_bytes(),
+                "798ee8f4a8a8d7eabeb908a0e763bd8386b2400983196ef60613f6b2716a7a4c",
+            )
+        )
+        self.assertEqual(
+            inventory["versions"],
+            ["0.3.322"] + [row["sdk_version"] for row in artifacts],
+        )
+        self.assertEqual(
+            T.qualification_cases(T.CURRENT_SCOPE),
+            [
+                ("prepared", "allow", False),
+                ("prepared", "deny", False),
+                ("prepared", "user-deny", False),
+                ("prepared", "managed-deny", False),
+                ("prepared", "error", False),
+                ("prepared", "mcp-allow", False),
+                ("prepared", "mcp-deny", False),
+                ("prepared", "deadline", True),
+                ("prepared", "cancel", True),
+                ("prepared", "next-turn", True),
+                ("sdk-options", "selected-user-deny", False),
+            ],
+        )
+
+    def test_owned_mcp_peer_and_currentness_assertions(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            effect = Path(temporary) / "owned-effect"
+            requests = [
+                ("initialize", {"protocolVersion": "2025-11-25"}),
+                ("tools/list", {}),
+                ("tools/call", {"name": "echo", "arguments": {"text": "owned"}}),
+            ]
+            wire = "".join(
+                json.dumps(
+                    {"jsonrpc": "2.0", "id": i, "method": method, "params": params}
+                )
+                + "\n"
+                for i, (method, params) in enumerate(requests)
+            )
+            peer = subprocess.run(
+                [
+                    "node",
+                    str(ROOT / "scripts/claude-agent-sdk-trusted-mcp.mjs"),
+                    str(effect),
+                ],
+                input=wire,
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=True,
+            )
+            replies = [json.loads(line) for line in peer.stdout.splitlines()]
+            self.assertEqual([reply["id"] for reply in replies], [0, 1, 2])
+            self.assertEqual(replies[0]["result"]["protocolVersion"], "2025-11-25")
+            self.assertEqual(replies[1]["result"]["tools"][0]["name"], "echo")
+            self.assertEqual(replies[2]["result"]["content"][0]["text"], "owned result")
+            self.assertEqual(effect.read_text(), "called\n")
+
+        fixture = self.fixture("prepared", "allow")
+        fixture.update(case="mcp-allow", effectContent="called\n")
+        fixture["callbacks"][0]["toolName"] = "mcp__fixture__echo"
+        next(e for e in fixture["events"] if e["event"] == "tool_started")[
+            "toolName"
+        ] = "mcp__fixture__echo"
+        next(e for e in fixture["events"] if e["event"] == "turn_ended")["usage"] = {
+            "inputTokens": 32,
+            "outputTokens": 8,
+        }
+        fixture["events"] += [
+            {"event": "spawn", "args": ["--await-initialize"]},
+            {
+                "event": "wire",
+                "type": "response",
+                "data": {
+                    "mcpServerStatus": [{"name": "fixture", "status": "connected"}],
+                },
+            },
+        ]
+        row = {"sdk_version": "0.3.333", "mcp_delivery": "initialize"}
+        T.assert_case(fixture, row["sdk_version"], "prepared")
+        T.assert_current_prepared(fixture, row)
+        for event in ("spawn", "wire", "turn_ended"):
+            edited = copy.deepcopy(fixture)
+            edited["events"] = [
+                record for record in edited["events"] if record["event"] != event
+            ]
+            with self.subTest(event=event), self.assertRaises(ValueError):
+                T.assert_case(edited, row["sdk_version"], "prepared")
+                T.assert_current_prepared(edited, row)
+        fixture["effectContent"] = "called\ncalled\n"
+        with self.assertRaisesRegex(ValueError, "dispatch count"):
+            T.assert_case(fixture, row["sdk_version"], "prepared")
+
     def test_unsafe_sdk_archive_never_extracts(self):
         with tempfile.TemporaryDirectory(dir=os.environ["TMPDIR"]) as temporary:
             raw = io.BytesIO()

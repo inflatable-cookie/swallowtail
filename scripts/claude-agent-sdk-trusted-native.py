@@ -1,6 +1,7 @@
 """Small frozen-original qualification runner; OS/runtime base is trusted."""
 
 import argparse
+import base64
 import hashlib
 import http.server
 import io
@@ -21,6 +22,9 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "crates/swallowtail-adapter-claude-agent/tests/fixtures"
 PLAN = FIXTURES / "claude-agent-sdk-native-proof/probe-plan.json"
 PLAN_SHA = "e177a8267f37f8269533ce82fa20ddd89c1784bc0e37cbcf0efdaa15f1e29502"
+CURRENT = FIXTURES / "claude-agent-sdk-0.3.337"
+CURRENT_SHA = "0482a258aa5e9caab8ccb82c3031de6846f4da9b380cc8259a9d48d35d0285eb"
+CURRENT_SCOPE = "prepared-lifecycle"
 CASES = ("allow", "deny", "user-deny", "managed-deny", "cancel", "error")
 
 
@@ -44,6 +48,12 @@ def checked(data, expected):
     if digest(data) != expected:
         raise ValueError("frozen artifact digest mismatch")
     return data
+
+
+def verify_integrity(data, expected):
+    actual = "sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode()
+    if actual != expected:
+        raise ValueError("frozen npm archive integrity mismatch")
 
 
 def extract_sdk(data, target):
@@ -76,6 +86,8 @@ def provision(base, target_platform, tuple_row):
         ),
         tuple_row["wrapper_tarball_sha256"],
     )
+    if "wrapper_tarball_integrity" in tuple_row:
+        verify_integrity(sdk_data, tuple_row["wrapper_tarball_integrity"])
     sdk = base / "sdk"
     extract_sdk(sdk_data, sdk)
     binary_row = tuple_row["platforms"][target_platform]
@@ -89,15 +101,24 @@ def provision(base, target_platform, tuple_row):
         + ".tgz",
         536870912,
     )
+    if "archive_integrity" in binary_row:
+        verify_integrity(native_data, binary_row["archive_integrity"])
+    native_path = base / "claude"
     with tarfile.open(fileobj=io.BytesIO(native_data)) as archive:
+        members = archive.getmembers()
+        files = [member for member in members if member.isfile()]
+        if "archive_files" in binary_row and len(files) != binary_row["archive_files"]:
+            raise ValueError("native archive file count mismatch")
         member = archive.getmember("package/claude")
         if not member.isfile() or member.size != binary_row["binary_bytes"]:
             raise ValueError("native type/size mismatch")
-        native = checked(
-            archive.extractfile(member).read(), binary_row["binary_sha256"]
-        )
-    native_path = base / "claude"
-    native_path.write_bytes(native)
+        with archive.extractfile(member) as payload, native_path.open("wb") as output:
+            actual = hashlib.sha256()
+            for chunk in iter(lambda: payload.read(1048576), b""):
+                actual.update(chunk)
+                output.write(chunk)
+            if actual.hexdigest() != binary_row["binary_sha256"]:
+                raise ValueError("frozen native payload digest mismatch")
     native_path.chmod(0o700)
     return sdk / "sdk.mjs", native_path
 
@@ -184,14 +205,17 @@ class Peer(http.server.BaseHTTPRequestHandler):
             and any(part.get("type") == "tool_result" for part in message["content"])
             for message in body.get("messages", [])
         )
+        mcp = self.server.case.startswith("mcp-")
         content = (
             {"type": "text", "text": "continued"}
             if continued
             else {
                 "type": "tool_use",
                 "id": "owned-tool",
-                "name": "Write",
-                "input": {
+                "name": "mcp__fixture__echo" if mcp else "Write",
+                "input": {"text": "owned"}
+                if mcp
+                else {
                     "file_path": str(self.server.effect),
                     "content": "owned effect",
                 },
@@ -322,6 +346,7 @@ def case(
         "expectReuseRefusal": expect_reuse_refusal,
         "nextTurnMarker": str(server.next_turn_marker),
         "effect": str(effect),
+        "mcpPeer": str(ROOT / "scripts/claude-agent-sdk-trusted-mcp.mjs"),
         "sidecar": str(
             ROOT
             / "crates/swallowtail-adapter-claude-agent/sidecar/claude-agent-sdk-sidecar.mjs"
@@ -440,6 +465,9 @@ def case(
         result.update(
             returncode=code,
             effect=effect.exists(),
+            effectContent=effect.read_text()
+            if name.startswith("mcp-") and effect.is_file()
+            else None,
             requests=server.requests,
             case=name,
             lifecycle=lifecycle,
@@ -546,6 +574,8 @@ def assert_case(result, version, driver):
             raise ValueError("lifecycle requires a genuine next turn")
         return assert_prepared_lifecycle(result, version, driver)
     name = result["case"]
+    mcp = name.startswith("mcp-")
+    tool = "mcp__fixture__echo" if mcp else "Write"
     events = result.get("events", [])
     callbacks = (
         result.get("callbacks", [])
@@ -579,12 +609,18 @@ def assert_case(result, version, driver):
     need(len(callbacks) == count, "exact permission callback count")
     need(
         all(
-            e.get("toolName") == "Write" and e.get("effectBeforePermission") is False
+            e.get("toolName") == tool and e.get("effectBeforePermission") is False
             for e in callbacks
         ),
         "permission before effect",
     )
-    need(result.get("effect") is (name == "allow"), "exact controlled effect")
+    allow = name in ("allow", "mcp-allow")
+    need(result.get("effect") is allow, "exact controlled effect")
+    if mcp:
+        need(
+            result.get("effectContent") == ("called\n" if allow else None),
+            "exact MCP dispatch count and input",
+        )
     if driver == "prepared":
         expected = {
             "cancel": "Cancelled",
@@ -703,13 +739,13 @@ def assert_case(result, version, driver):
                 "start/tool/result ordering",
             )
             need(
-                events[tools[0]].get("toolName") == "Write"
+                events[tools[0]].get("toolName") == tool
                 and events[tools[0]].get("toolCallId")
                 == events[done[0]].get("toolCallId"),
                 "correlated tool activity",
             )
             need(
-                events[done[0]].get("isError") is (name != "allow"),
+                events[done[0]].get("isError") is not allow,
                 "tool decision outcome",
             )
     else:
@@ -746,6 +782,84 @@ def assert_case(result, version, driver):
                 )
 
 
+def qualification_plan(scope):
+    if scope == CURRENT_SCOPE:
+        return json.loads(
+            checked((CURRENT / "identity.json").read_bytes(), CURRENT_SHA)
+        )
+    if scope in ("full", "historical-lifecycle"):
+        return json.loads(checked(PLAN.read_bytes(), PLAN_SHA))
+    raise ValueError("unknown trusted proof scope")
+
+
+def qualification_cases(scope):
+    if scope == CURRENT_SCOPE:
+        return (
+            [
+                ("prepared", name, False)
+                for name in (
+                    "allow",
+                    "deny",
+                    "user-deny",
+                    "managed-deny",
+                    "error",
+                    "mcp-allow",
+                    "mcp-deny",
+                )
+            ]
+            + [("prepared", name, True) for name in ("deadline", "cancel", "next-turn")]
+            + [("sdk-options", "selected-user-deny", False)]
+        )
+    if scope == "historical-lifecycle":
+        return [("prepared", n, True) for n in ("deadline", "cancel", "next-turn")]
+    return (
+        [("sdk-options", n, False) for n in CASES + ("selected-user-deny",)]
+        + [("shipped-sidecar", n, False) for n in CASES]
+        + [("prepared", n, False) for n in CASES + ("deadline",)]
+    )
+
+
+def assert_current_prepared(result, row):
+    events = result["events"]
+    spawned = [event["args"] for event in events if event["event"] == "spawn"]
+    mcp = result["case"].startswith("mcp-")
+    via_initialize = mcp and row["mcp_delivery"] == "initialize"
+    if len(spawned) != 1 or ("--await-initialize" in spawned[0]) != via_initialize:
+        raise ValueError("exact native initialize gate")
+    if mcp:
+        # strict-mcp-config is also used on the empty server set. Check the
+        # actual server definition rather than the presence of that flag.
+        argv_has_peer = any(
+            "claude-agent-sdk-trusted-mcp.mjs" in arg for arg in spawned[0]
+        )
+        if argv_has_peer == via_initialize:
+            raise ValueError("exact MCP configuration delivery")
+        statuses = [
+            status
+            for event in events
+            if event.get("type") == "response"
+            for status in (event.get("data") or {}).get("mcpServerStatus", [])
+        ]
+        if (
+            len(statuses) != 1
+            or statuses[0].get("name") != "fixture"
+            or statuses[0].get("status") != "connected"
+        ):
+            raise ValueError("prepared MCP server did not connect")
+    successful = [
+        event
+        for event in events
+        if event["event"] == "turn_ended" and event.get("isError") is False
+    ]
+    for event in successful:
+        usage = event.get("usage") or {}
+        if not all(
+            type(usage.get(key)) is int and usage[key] > 0
+            for key in ("inputTokens", "outputTokens")
+        ):
+            raise ValueError("positive bounded usage from owned endpoint")
+
+
 def originals(work, inside=False):
     if os.environ.get("GITHUB_ACTIONS") != "true":
         raise ValueError("originals run only on disposable GitHub runners")
@@ -754,6 +868,7 @@ def originals(work, inside=False):
         if platform.system() == "Darwin" and platform.machine() == "arm64"
         else "linux-x64"
     )
+    scope = os.environ.get("SDK240_TRUSTED_SCOPE", "full")
     if target == "linux-x64" and not inside:
         command = [
             "docker",
@@ -770,7 +885,7 @@ def originals(work, inside=False):
             "-e",
             "GITHUB_ACTIONS=true",
             "-e",
-            "SDK240_TRUSTED_SCOPE=" + os.environ.get("SDK240_TRUSTED_SCOPE", "full"),
+            "SDK240_TRUSTED_SCOPE=" + scope,
             "-e",
             "SDK240_PREPARED_DRIVER="
             + os.environ.get(
@@ -792,35 +907,25 @@ def originals(work, inside=False):
             str(work),
         ]
         # Frozen provisioning occurs before the network-none container starts.
-        prepare(work, target)
+        prepare(work, target, scope)
         return subprocess.run(command, timeout=1100, check=True).returncode
     if not inside:
-        prepare(work, target)
+        prepare(work, target, scope)
     manifest = json.loads((work / "inputs.json").read_text())
     results = {
         "schema": "sdk240.trusted-original.v1",
-        "scope": os.environ.get("SDK240_TRUSTED_SCOPE", "full"),
+        "scope": scope,
         "platform": target,
         "os": platform.platform(),
         "node": manifest["node"],
         "source": os.environ.get("GITHUB_SHA"),
+        "checkout": manifest["checkout"],
+        "identitySha256": manifest["identitySha256"],
         "cases": [],
     }
-    if results["scope"] not in ("full", "prepared-lifecycle"):
-        raise ValueError("unknown trusted proof scope")
     failures = []
     for row in manifest["tuples"]:
-        lifecycle = os.environ.get("SDK240_TRUSTED_SCOPE") == "prepared-lifecycle"
-        cases = (
-            [("prepared", n) for n in ("deadline", "cancel", "next-turn")]
-            if lifecycle
-            else (
-                [("sdk-options", n) for n in CASES + ("selected-user-deny",)]
-                + [("shipped-sidecar", n) for n in CASES]
-                + [("prepared", n) for n in CASES + ("deadline",)]
-            )
-        )
-        for driver, name in cases:
+        for driver, name, lifecycle in qualification_cases(scope):
             result = case(
                 Path(row["root"]),
                 Path(row["sdk"]),
@@ -837,11 +942,38 @@ def originals(work, inside=False):
                 sdkVersion=row["sdk_version"],
                 nativeSha256=row["binary_sha256"],
             )
-            results["cases"].append(result)
             try:
                 assert_case(result, row["sdk_version"], driver)
+                if scope == CURRENT_SCOPE and driver == "prepared":
+                    assert_current_prepared(result, row)
             except ValueError as error:
                 failures.append((row["sdk_version"], driver, name, str(error)))
+            if scope == CURRENT_SCOPE:
+                # Per-case transcripts are collected separately by the workflow.
+                # Keep this index comfortably inside its one MiB file bound.
+                result = {
+                    key: result[key]
+                    for key in (
+                        "driver",
+                        "sdkVersion",
+                        "nativeSha256",
+                        "case",
+                        "lifecycle",
+                        "driverWaitCode",
+                        "children",
+                        "terminalStatus",
+                        "cancellation",
+                        "allWaited",
+                        "allClosed",
+                        "sessionCleanup",
+                        "sessionCleanupDiagnostic",
+                        "driverWaitObserved",
+                        "effect",
+                    )
+                    if key in result
+                }
+            results["cases"].append(result)
+            results["failures"] = failures
             (work / "result.json").write_text(json.dumps(results, indent=2) + "\n")
     results["failures"] = failures
     (work / "result.json").write_text(json.dumps(results, indent=2) + "\n")
@@ -850,7 +982,7 @@ def originals(work, inside=False):
     return 0
 
 
-def prepare(work, target):
+def prepare(work, target, scope):
     (work / "metadata.json").write_text(
         json.dumps(
             {
@@ -864,7 +996,10 @@ def prepare(work, target):
             indent=2,
         )
     )
-    plan = json.loads(checked(PLAN.read_bytes(), PLAN_SHA))
+    plan = qualification_plan(scope)
+    checkout = subprocess.check_output(
+        ["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True
+    ).strip()
     node, node_row = provision_node(work, target)
     rows = []
     for row in plan["artifacts"]:
@@ -881,7 +1016,16 @@ def prepare(work, target):
             }
         )
     (work / "inputs.json").write_text(
-        json.dumps({"nodePath": str(node), "node": node_row, "tuples": rows}, indent=2)
+        json.dumps(
+            {
+                "checkout": checkout,
+                "identitySha256": CURRENT_SHA if scope == CURRENT_SCOPE else PLAN_SHA,
+                "nodePath": str(node),
+                "node": node_row,
+                "tuples": rows,
+            },
+            indent=2,
+        )
     )
 
 

@@ -191,7 +191,7 @@ fn the_prepared_driver_and_sidecar_admit_only_qualified_pairs() {
 
     // The sidecar enforces the same ceiling: the next unqualified hop fails
     // before the SDK module loads and before any native process starts.
-    let mut sidecar = NativeProofFixture::start(&FixtureOptions::new("ok", "0.3.323", "2.1.323"));
+    let mut sidecar = NativeProofFixture::start(&FixtureOptions::new("ok", "0.3.338", "2.1.338"));
     let cwd = sidecar.sidecar().cwd();
     let refusal = sidecar.sidecar().command(
         "open-1",
@@ -199,8 +199,8 @@ fn the_prepared_driver_and_sidecar_admit_only_qualified_pairs() {
         json!({
             "cwd": cwd,
             "model": "claude-sonnet-5-20250929",
-            "expectedSdkVersion": "0.3.323",
-            "expectedNativeVersion": "2.1.323",
+            "expectedSdkVersion": "0.3.338",
+            "expectedNativeVersion": "2.1.338",
         }),
     );
     assert_eq!(refusal["success"], false, "the hop is refused: {refusal}");

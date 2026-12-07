@@ -27,7 +27,7 @@ const CARD126_SELECTED_SKILL: &str =
 
 #[test]
 fn all_maintained_pairs_flow_from_prepared_plan_into_the_shipped_sidecar() {
-    assert_eq!(ClaudeAgentSdkPackageNativePair::MAINTAINED.len(), 35);
+    assert_eq!(ClaudeAgentSdkPackageNativePair::MAINTAINED.len(), 50);
     for (index, pair) in ClaudeAgentSdkPackageNativePair::MAINTAINED[..12]
         .iter()
         .copied()
@@ -136,8 +136,7 @@ fn all_maintained_pairs_flow_from_prepared_plan_into_the_shipped_sidecar() {
 
 #[test]
 fn new_qualified_pairs_bind_through_the_prepared_facade_and_sidecar() {
-    // Research 472 adds every published hop 0.3.296..=0.3.317 (keeping the
-    // unpublished gaps out); the retained pairs are exercised above.
+    // Exercise every published pair after 0.3.295 through the current ceiling.
     for pair in ClaudeAgentSdkPackageNativePair::MAINTAINED[12..]
         .iter()
         .copied()
@@ -245,10 +244,10 @@ fn wrong_unsupported_and_unreadable_package_native_identities_fail_before_sdk_co
             "native_version_mismatch",
         ),
         (
-            "0.3.323",
-            "2.1.323",
-            "0.3.323",
-            "2.1.323",
+            "0.3.338",
+            "2.1.338",
+            "0.3.338",
+            "2.1.338",
             "sdk_version_mismatch",
         ),
         (

@@ -4,7 +4,7 @@ use futures_util::{FutureExt, StreamExt, select_biased};
 use serde_json::{Value, json};
 use std::{ffi::OsString, fs, path::PathBuf, time::Duration};
 use swallowtail_adapter_claude_agent::sdk::{
-    ClaudeAgentSdkPackageNativePair, ClaudeAgentSdkPermissionMode,
+    ClaudeAgentSdkMcpServer, ClaudeAgentSdkPackageNativePair, ClaudeAgentSdkPermissionMode,
     ClaudeAgentSdkSessionPreparation, ClaudeAgentSdkSessionProfile, ClaudeAgentSdkTool,
     prepare_claude_agent_sdk_session,
 };
@@ -82,38 +82,48 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
         .copied()
         .find(|p| p.package_version() == text("sdkVersion"))
         .expect("exact maintained pair");
-    let prepared = prepare_claude_agent_sdk_session(
-        ClaudeAgentSdkSessionPreparation::new(
-            ConfiguredInstanceId::new("sdk240.trusted").expect("instance"),
-            InstanceRevision::new("1").expect("revision"),
-            host,
-            target,
-            environment,
-            credential,
-            AccessProfileId::new("sdk240.trusted").expect("access"),
-            ModelRouteId::new("sdk240.trusted").expect("route"),
-            ModelRouteRevision::new("1").expect("route revision"),
-            ModelId::new("claude-sonnet-5-20250929").expect("model"),
-            resource,
-            RequestId::new("open").expect("request"),
-            local.deadline_after(Duration::from_secs(25)),
-        )
-        .with_package_native_pair(pair)
-        .with_session_profile(
-            ClaudeAgentSdkSessionProfile::new(
-                [ClaudeAgentSdkTool::Write],
-                ClaudeAgentSdkPermissionMode::Default,
-            )
-            .expect("profile"),
-        ),
-        SessionOptions::default(),
+    let case = text("case");
+    let profile = ClaudeAgentSdkSessionProfile::new(
+        [ClaudeAgentSdkTool::Write],
+        ClaudeAgentSdkPermissionMode::Default,
     )
-    .expect("prepare");
+    .expect("profile");
+    let preparation = ClaudeAgentSdkSessionPreparation::new(
+        ConfiguredInstanceId::new("sdk240.trusted").expect("instance"),
+        InstanceRevision::new("1").expect("revision"),
+        host,
+        target,
+        environment,
+        credential,
+        AccessProfileId::new("sdk240.trusted").expect("access"),
+        ModelRouteId::new("sdk240.trusted").expect("route"),
+        ModelRouteRevision::new("1").expect("route revision"),
+        ModelId::new("claude-sonnet-5-20250929").expect("model"),
+        resource,
+        RequestId::new("open").expect("request"),
+        local.deadline_after(Duration::from_secs(25)),
+    )
+    .with_package_native_pair(pair)
+    .with_session_profile(profile);
+    let preparation = if case.starts_with("mcp-") {
+        let server = ClaudeAgentSdkMcpServer::stdio(
+            "fixture",
+            text("node"),
+            [text("mcpPeer"), text("effect")],
+            [] as [&str; 0],
+            ["echo"],
+        )
+        .expect("owned stdio MCP peer");
+        preparation.with_mcp_binding(profile.with_mcp_servers([server]).expect("binding"))
+    } else {
+        preparation
+    };
+    let prepared =
+        prepare_claude_agent_sdk_session(preparation, SessionOptions::default()).expect("prepare");
     let mut session = prepared
         .open_session(services.clone())
         .await
         .expect("actual prepared open");
-    let case = text("case");
     let deadline = local.deadline_after(Duration::from_millis(if case == "deadline" {
         1000
     } else {
@@ -250,9 +260,13 @@ async fn observe_turn(
                 let swallowtail_runtime::CallbackRequestKind::Extension(extension) = request.kind() else { panic!("typed tool extension") };
                 assert_eq!(extension.namespace().as_str(), "claude-agent-sdk/can-use-tool");
                 let payload: Value = serde_json::from_slice(extension.payload()).expect("callback JSON");
-                assert_eq!(payload["toolName"], "Write");
-                callbacks.push(json!({"event":"callback", "toolName":"Write", "effectBeforePermission":before}));
-                let payload = if case == "allow" { br#"{"decision":"allow"}"#.to_vec() } else { br#"{"decision":"deny"}"#.to_vec() };
+                let tool = if case.starts_with("mcp-") { "mcp__fixture__echo" } else { "Write" };
+                assert_eq!(payload["toolName"], tool);
+                if case.starts_with("mcp-") {
+                    assert_eq!(payload["input"], json!({"text":"owned"}));
+                }
+                callbacks.push(json!({"event":"callback", "toolName":tool, "effectBeforePermission":before}));
+                let payload = if matches!(case, "allow" | "mcp-allow") { br#"{"decision":"allow"}"#.to_vec() } else { br#"{"decision":"deny"}"#.to_vec() };
                 responder.respond(CallbackResponse::for_request(&request,
                     CallbackResult::Success(CallbackPayload::new(payload,4096).expect("bounded callback"))))
                     .await.expect("real permission response");

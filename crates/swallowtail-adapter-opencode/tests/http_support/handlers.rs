@@ -161,7 +161,12 @@ fn handle(mut stream: TcpStream, fixture: StreamFixture, state: HandleState, ser
         || path.starts_with("/question/que_fixture/reply?")
         || path.starts_with("/question/que_fixture/reject?")
     {
-        if fixture == StreamFixture::GatedCallbackReply {
+        if matches!(
+            fixture,
+            StreamFixture::GatedCallbackReply
+                | StreamFixture::GatedCallbackCompletion
+                | StreamFixture::GatedCallbackDisconnect
+        ) {
             delete_gate.mark_dispatched_and_wait_for_release();
         }
         respond_json(&mut stream, 200, "true");
@@ -180,7 +185,14 @@ fn handle(mut stream: TcpStream, fixture: StreamFixture, state: HandleState, ser
         }
         respond_json(&mut stream, 200, "true");
     } else if path.starts_with("/event?") {
-        respond_sse(&mut stream, fixture, &aborted, &callback_replies, &stop);
+        respond_sse(
+            &mut stream,
+            fixture,
+            &aborted,
+            &callback_replies,
+            &delete_gate,
+            &stop,
+        );
     } else {
         respond_json(&mut stream, 404, r#"{"error":"private fixture payload"}"#);
     }

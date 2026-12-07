@@ -378,17 +378,23 @@ async fn pump_turn(pump: TurnPump) {
         }
     };
     let stream_cleanup = cleanup_from_result(subscription.close().await);
-    if let Some(callbacks) = &callback_hub {
-        let reason = match &status.0 {
-            TerminalStatus::TimedOut => swallowtail_runtime::CallbackAbandonment::TimedOut,
-            TerminalStatus::Cancelled => {
-                swallowtail_runtime::CallbackAbandonment::TurnCancelled
-            }
-            _ => swallowtail_runtime::CallbackAbandonment::TurnTerminated,
-        };
-        callbacks.abandon(reason);
-    }
-    let cleanup = CleanupOutcome::merge(status.1, stream_cleanup);
+    let callback_cleanup = match &callback_hub {
+        Some(callbacks) => {
+            let reason = match &status.0 {
+                TerminalStatus::TimedOut => swallowtail_runtime::CallbackAbandonment::TimedOut,
+                TerminalStatus::Cancelled => {
+                    swallowtail_runtime::CallbackAbandonment::TurnCancelled
+                }
+                _ => swallowtail_runtime::CallbackAbandonment::TurnTerminated,
+            };
+            callbacks.abandon_and_join(reason, &services).await
+        }
+        None => CleanupOutcome::NotApplicable,
+    };
+    let cleanup = CleanupOutcome::merge(
+        CleanupOutcome::merge(status.1, stream_cleanup),
+        callback_cleanup,
+    );
     let final_status =
         finalize_turn_events(&mut activity, &events, &events_dropped, sequence, status.0, usage);
     events.mark_terminal();

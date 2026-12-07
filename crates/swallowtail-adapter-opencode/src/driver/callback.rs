@@ -18,6 +18,8 @@ use swallowtail_runtime::{
 
 const CALLBACK_CAPACITY: usize = 16;
 const CALLBACK_BYTES: usize = 64 * 1024;
+const CALLBACK_IN_FLIGHT_GRACE_TICKS: u64 = 500;
+const CALLBACK_CANCEL_DRAIN_TICKS: u64 = 2_000;
 
 pub(crate) fn permission_namespace() -> ExtensionNamespace {
     ExtensionNamespace::new("opencode/permission").expect("static namespace is valid")
@@ -40,7 +42,9 @@ struct State {
     provider_ids: BTreeSet<String>,
     closed: bool,
     next_id: u64,
+    in_flight: usize,
     waiter: Option<Waker>,
+    drained_waiter: Option<Waker>,
 }
 
 #[derive(Clone)]
@@ -74,7 +78,9 @@ impl CallbackHub {
             provider_ids: BTreeSet::new(),
             closed: false,
             next_id: 1,
+            in_flight: 0,
             waiter: None,
+            drained_waiter: None,
         }));
         let requests: BoxCallbackStream = Box::pin(RequestStream {
             state: Arc::clone(&state),
@@ -183,9 +189,9 @@ impl CallbackHub {
     }
 
     pub(super) fn abandon(&self, reason: CallbackAbandonment) {
-        // Cancel in-flight callback HTTP requests only on cancellation,
-        // timeout, or unstarted close; normal turn completion must let
-        // already-dispatched callback replies finish reading their response.
+        // Cancel in-flight callback HTTP requests immediately on cancellation,
+        // timeout, or unstarted close; normal terminal cleanup waits a short
+        // grace window first so a racing HTTP 200 reply can finish cleanly.
         if matches!(
             reason,
             CallbackAbandonment::TurnCancelled
@@ -199,6 +205,117 @@ impl CallbackHub {
         state.requests.clear();
         state.pending.clear();
         wake(&mut state);
+    }
+
+    pub(super) async fn abandon_and_join(
+        &self,
+        reason: CallbackAbandonment,
+        services: &HostServices,
+    ) -> swallowtail_runtime::CleanupOutcome {
+        self.abandon(reason);
+        if self.in_flight_count() == 0 {
+            return swallowtail_runtime::CleanupOutcome::NotApplicable;
+        }
+        if !self.cancelled.load(Ordering::SeqCst) {
+            let grace = self
+                .await_drained(
+                    services,
+                    CALLBACK_IN_FLIGHT_GRACE_TICKS,
+                    "swallowtail.opencode.callback_grace_timed_out",
+                    "OpenCode in-flight callback reply did not finish within grace",
+                )
+                .await;
+            if grace.is_ok() {
+                return swallowtail_runtime::CleanupOutcome::Clean;
+            }
+            self.cancelled.store(true, Ordering::SeqCst);
+        }
+        match self
+            .await_drained(
+                services,
+                CALLBACK_CANCEL_DRAIN_TICKS,
+                "swallowtail.opencode.callback_cleanup_timed_out",
+                "OpenCode in-flight callback reply did not stop before cleanup timeout",
+            )
+            .await
+        {
+            Ok(()) => swallowtail_runtime::CleanupOutcome::Clean,
+            Err(error) => swallowtail_runtime::CleanupOutcome::Failed(error.diagnostic().clone()),
+        }
+    }
+
+    fn in_flight_count(&self) -> usize {
+        self.state
+            .lock()
+            .expect("OpenCode callback lock poisoned")
+            .in_flight
+    }
+
+    #[cfg(test)]
+    pub(super) fn is_cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::SeqCst)
+    }
+
+    async fn wait_drained(&self) {
+        std::future::poll_fn(|context| {
+            let mut state = self.state.lock().expect("OpenCode callback lock poisoned");
+            if state.in_flight == 0 {
+                Poll::Ready(())
+            } else {
+                state.drained_waiter = Some(context.waker().clone());
+                Poll::Pending
+            }
+        })
+        .await;
+    }
+
+    async fn await_drained(
+        &self,
+        services: &HostServices,
+        deadline_ticks: u64,
+        timeout_code: &'static str,
+        timeout_message: &'static str,
+    ) -> Result<(), RuntimeFailure> {
+        let deadline = services.time().map(|time| {
+            swallowtail_runtime::Deadline::at(swallowtail_runtime::MonotonicInstant::from_ticks(
+                time.now().ticks().saturating_add(deadline_ticks),
+            ))
+        });
+        let drain_aborted = Arc::new(AtomicBool::new(false));
+        super::complete_before_deadline(
+            async {
+                self.wait_drained().await;
+                Ok(())
+            },
+            deadline,
+            services,
+            drain_aborted,
+            timeout_code,
+            timeout_message,
+        )
+        .await
+    }
+}
+
+struct InFlightGuard(Arc<Mutex<State>>);
+
+impl Drop for InFlightGuard {
+    fn drop(&mut self) {
+        let waiter = {
+            let mut state = self
+                .0
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            state.in_flight = state.in_flight.saturating_sub(1);
+            if state.in_flight == 0 {
+                state.drained_waiter.take()
+            } else {
+                None
+            }
+        };
+        if let Some(waiter) = waiter {
+            waiter.wake();
+        }
     }
 }
 
@@ -233,8 +350,10 @@ impl CallbackResponder for ResponseContext {
                     .pending
                     .remove(response.callback_id())
                     .expect("validated callback remains pending");
+                state.in_flight += 1;
                 request
             };
+            let _in_flight = InFlightGuard(Arc::clone(&self.state));
             let response = self
                 .transport
                 .request(

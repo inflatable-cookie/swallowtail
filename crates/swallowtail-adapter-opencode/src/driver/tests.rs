@@ -470,6 +470,94 @@ fn finalize_turn_events_preserves_authentic_status_on_dropped_stream_and_surface
     );
 }
 
+#[test]
+fn stalled_callback_cleanup_is_bounded_and_sets_cancelled() {
+    use futures_util::FutureExt;
+    use std::task::{Context, Waker};
+    use swallowtail_core::ExecutionHostId;
+    use swallowtail_runtime::{
+        BlockingJob, BlockingWorkService, CallbackAbandonment, CallbackOperationId,
+        CallbackPayload, CallbackResponse, CallbackResult, Deadline, DeadlineObservation,
+        MonotonicInstant, ScopeId, TimeService,
+    };
+
+    struct PastClock;
+
+    impl TimeService for PastClock {
+        fn now(&self) -> MonotonicInstant {
+            MonotonicInstant::from_ticks(10)
+        }
+
+        fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
+            Box::pin(async move {
+                DeadlineObservation::new(deadline, MonotonicInstant::from_ticks(u64::MAX))
+            })
+        }
+    }
+
+    struct StalledBlocking;
+
+    impl BlockingWorkService for StalledBlocking {
+        fn run(
+            &self,
+            _scope: ScopeId,
+            _job: BlockingJob,
+        ) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
+            Box::pin(std::future::pending())
+        }
+    }
+
+    let services = HostServices::new(ExecutionHostId::new("opencode.callback.bound").expect("host"))
+        .with_time(Arc::new(PastClock))
+        .with_blocking_work(Arc::new(StalledBlocking));
+    let (hub, exchange) = callback::CallbackHub::new(
+        ScopeId::new("opencode.test.callback-bound").expect("scope"),
+        "/workspace".to_owned(),
+        "http://127.0.0.1:4096".to_owned(),
+        services.clone(),
+        CurlTransport,
+    );
+    let turn_id = RuntimeTurnId::new("turn-stalled-callback").expect("turn id");
+    let callback_id = hub
+        .enqueue(
+            CallbackOperationId::Turn(turn_id.clone()),
+            2,
+            None,
+            crate::protocol::PendingProviderRequest {
+                id: "per-1".to_owned(),
+                kind: crate::protocol::ProviderRequestKind::Permission,
+                payload: br#"{"permission":"edit"}"#.to_vec(),
+            },
+        )
+        .expect("callback enqueues");
+    let responder = exchange.responder();
+    let mut in_flight = responder.respond(CallbackResponse::new(
+        callback_id,
+        turn_id,
+        CallbackResult::Success(
+            CallbackPayload::new(br#"{"reply":"once"}"#, 256).expect("reply is bounded"),
+        ),
+    ));
+    let mut context = Context::from_waker(Waker::noop());
+    assert!(in_flight.as_mut().poll(&mut context).is_pending());
+    assert!(!hub.is_cancelled());
+
+    let cleanup = hub
+        .abandon_and_join(CallbackAbandonment::TurnTerminated, &services)
+        .now_or_never()
+        .expect("stalled callback cleanup is bounded");
+    assert!(
+        hub.is_cancelled(),
+        "stalled TurnTerminated cleanup must trip callback cancellation"
+    );
+    assert_eq!(
+        cleanup.diagnostic().map(SafeDiagnostic::code),
+        Some("swallowtail.opencode.callback_cleanup_timed_out")
+    );
+    drop(in_flight);
+    drop(exchange);
+}
+
 #[cfg(test)]
 mod session_cleanup_tests {
     include!("tests/session_cleanup.rs");

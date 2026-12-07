@@ -253,6 +253,10 @@ impl PreparedFixture {
     pub(super) fn attachment(&self) -> AttachmentDescriptor {
         self.attachment.clone()
     }
+
+    pub(super) fn completed_blocking_jobs(&self) -> usize {
+        self.thread.completed_blocking_jobs()
+    }
 }
 
 impl Drop for PreparedFixture {

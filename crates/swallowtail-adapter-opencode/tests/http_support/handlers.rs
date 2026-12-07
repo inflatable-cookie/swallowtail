@@ -164,8 +164,9 @@ fn handle(mut stream: TcpStream, fixture: StreamFixture, state: HandleState, ser
         if fixture == StreamFixture::GatedCallbackReply {
             delete_gate.mark_dispatched_and_wait_for_release();
         }
-        callback_replies.fetch_add(1, Ordering::SeqCst);
         respond_json(&mut stream, 200, "true");
+        flush_fixture(&mut stream);
+        callback_replies.fetch_add(1, Ordering::SeqCst);
     } else if path.contains("/abort?") {
         aborted.store(true, Ordering::SeqCst);
         if matches!(

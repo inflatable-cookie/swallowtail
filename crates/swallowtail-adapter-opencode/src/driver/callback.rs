@@ -6,7 +6,7 @@ use crate::transport::CurlTransport;
 use futures_core::Stream;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::pin::Pin;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use swallowtail_core::{ExtensionNamespace, ProviderExtension, ProviderRequestRef};
@@ -46,6 +46,7 @@ struct State {
 #[derive(Clone)]
 pub(super) struct CallbackHub {
     state: Arc<Mutex<State>>,
+    cancelled: Arc<AtomicBool>,
 }
 
 struct ResponseContext {
@@ -65,8 +66,8 @@ impl CallbackHub {
         endpoint: String,
         services: HostServices,
         transport: CurlTransport,
-        cancelled: Arc<AtomicBool>,
     ) -> (Self, CallbackExchange) {
+        let cancelled = Arc::new(AtomicBool::new(false));
         let state = Arc::new(Mutex::new(State {
             requests: VecDeque::new(),
             pending: BTreeMap::new(),
@@ -85,9 +86,12 @@ impl CallbackHub {
             endpoint,
             services,
             transport,
-            cancelled,
+            cancelled: Arc::clone(&cancelled),
         });
-        (Self { state }, CallbackExchange::new(requests, responder))
+        (
+            Self { state, cancelled },
+            CallbackExchange::new(requests, responder),
+        )
     }
 
     pub(super) fn enqueue(
@@ -178,7 +182,18 @@ impl CallbackHub {
         Ok(callback_id)
     }
 
-    pub(super) fn abandon(&self, _reason: CallbackAbandonment) {
+    pub(super) fn abandon(&self, reason: CallbackAbandonment) {
+        // Cancel in-flight callback HTTP requests only on cancellation,
+        // timeout, or unstarted close; normal turn completion must let
+        // already-dispatched callback replies finish reading their response.
+        if matches!(
+            reason,
+            CallbackAbandonment::TurnCancelled
+                | CallbackAbandonment::TimedOut
+                | CallbackAbandonment::Closed
+        ) {
+            self.cancelled.store(true, Ordering::SeqCst);
+        }
         let mut state = self.state.lock().expect("OpenCode callback lock poisoned");
         state.closed = true;
         state.requests.clear();

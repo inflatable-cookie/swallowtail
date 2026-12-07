@@ -255,19 +255,12 @@ async fn enqueue_pending(
                 kind,
                 request,
             )?;
-        let event = RuntimeEvent::new(*sequence, RuntimeEventKind::CallbackRequested(callback_id));
-        let event = match *provider_turn {
-            Some(provider_turn) => {
-                event.with_reconciliation_checkpoint(operation_checkpoint(input, provider_turn)?)
-            }
-            None => event,
-        };
+        let event = attach_checkpoint(
+            input,
+            RuntimeEvent::new(*sequence, RuntimeEventKind::CallbackRequested(callback_id)),
+            *provider_turn,
+        )?;
         input.events.send(event)?;
-        if provider_turn.is_some() {
-            input
-                .checkpoint_ready
-                .store(true, std::sync::atomic::Ordering::SeqCst);
-        }
         *sequence += 1;
     }
     Ok(())
@@ -284,20 +277,28 @@ fn emit(
         Some(content) => RuntimeEvent::with_content(*sequence, kind, content),
         None => RuntimeEvent::new(*sequence, kind),
     };
-    let event = match provider_turn {
-        Some(provider_turn) => {
-            event.with_reconciliation_checkpoint(operation_checkpoint(input, provider_turn)?)
-        }
-        None => event,
-    };
+    let event = attach_checkpoint(input, event, provider_turn)?;
     input.events.send(event)?;
-    if provider_turn.is_some() {
-        input
-            .checkpoint_ready
-            .store(true, std::sync::atomic::Ordering::SeqCst);
-    }
     *sequence += 1;
     Ok(())
+}
+
+/// Attaches the current cursor checkpoint and publishes `checkpoint_ready`
+/// before the event enters the stream, so a consumer observing a checkpoint
+/// cannot race ahead of `detachment.request()`.
+fn attach_checkpoint(
+    input: &PumpInput,
+    event: RuntimeEvent,
+    provider_turn: Option<u64>,
+) -> Result<RuntimeEvent, RuntimeFailure> {
+    let Some(provider_turn) = provider_turn else {
+        return Ok(event);
+    };
+    let checkpoint = operation_checkpoint(input, provider_turn)?;
+    input
+        .checkpoint_ready
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    Ok(event.with_reconciliation_checkpoint(checkpoint))
 }
 
 fn emit_content(

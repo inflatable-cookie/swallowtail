@@ -106,6 +106,10 @@ impl SharedAgent {
                     }
                     let mut state = self.state.lock().expect("fixture agent lock poisoned");
                     state.http_mcp = placement;
+                    // Send session-scoped metadata before the session/new response
+                    // so the pump processes it while no turn is active instead of
+                    // racing with the caller's start_turn().
+                    enqueue_session_metadata(&mut state);
                     Self::enqueue(
                         &mut state,
                         json!({
@@ -116,9 +120,12 @@ impl SharedAgent {
                             }
                         }),
                     );
-                    enqueue_session_metadata(&mut state);
                 }
                 _ => {
+                    // Send session-scoped metadata before the session/new response
+                    // so the pump processes it while no turn is active instead of
+                    // racing with the caller's start_turn().
+                    enqueue_session_metadata(&mut state);
                     Self::enqueue(
                         &mut state,
                         json!({
@@ -129,7 +136,6 @@ impl SharedAgent {
                             }
                         }),
                     );
-                    enqueue_session_metadata(&mut state);
                 }
             },
             Some("session/prompt") => {

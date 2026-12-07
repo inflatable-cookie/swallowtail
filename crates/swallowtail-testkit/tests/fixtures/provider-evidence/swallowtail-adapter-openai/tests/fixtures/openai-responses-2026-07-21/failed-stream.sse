@@ -1,3 +1,0 @@
-event: response.failed
-data: {"type":"response.failed","sequence_number":4,"response":{"id":"resp_fixture_123","status":"failed","output":[],"usage":null,"error":{"code":"server_error","message":"synthetic-private-message"}}}
-

@@ -1,5 +1,5 @@
 structured = Counter(row["structured_run"] for row in rows)
-if structured != Counter({"No": 10, "Not applicable": 1, "Yes": 30}):
+if structured != Counter({"No": 9, "Not applicable": 1, "Yes": 15}):
     raise SystemExit(
         f"provider solution structured_run dispositions changed: {dict(structured)}"
     )
@@ -13,9 +13,8 @@ structured_by_route = {
     row["route_id"]: row["structured_run"]
     for row in rows
 }
-for route in ["gemini.live", "openai.realtime"]:
-    if structured_by_route.get(route) != "No":
-        raise SystemExit(f"realtime route must remain structured No: {route}")
+if structured_by_route.get("gemini.live") != "No":
+    raise SystemExit("Gemini Live must remain structured No")
 if structured_by_route.get("llama-cpp.owned") != "Not applicable":
     raise SystemExit("llama.cpp owned serving facade must remain structured Not applicable")
 for route in [

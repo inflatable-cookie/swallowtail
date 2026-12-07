@@ -1,3 +1,0 @@
-event: response.output_text.delta
-data: {"type":"response.output_text.delta","sequence_number":5,"response_id":"resp_fixture_123","delta":"gap"}
-

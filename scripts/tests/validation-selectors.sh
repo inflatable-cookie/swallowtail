@@ -39,7 +39,7 @@ validation_focused_plan=$(
   bash scripts/validate-focused-packages.sh \
     --plan \
     swallowtail-adapter-pi \
-    swallowtail-adapter-xai
+    swallowtail-adapter-gemini
 )
 [[ "$validation_focused_plan" == *"selector=validate:focused"* ]]
 [[ "$validation_focused_plan" == *"package=swallowtail-adapter-pi"* ]]
@@ -49,7 +49,7 @@ validation_affected_plan=$(
   bash scripts/verify-affected-packages.sh \
     --plan \
     swallowtail-adapter-pi \
-    swallowtail-adapter-xai
+    swallowtail-adapter-gemini
 )
 [[ "$validation_affected_plan" == *"selector=package:verify-affected"* ]]
 [[ "$validation_affected_plan" == *"archive_isolation=independent"* ]]

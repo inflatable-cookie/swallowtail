@@ -12,6 +12,10 @@ use swallowtail_acp_client::{
 use swallowtail_core::{InterfaceNewerVersionPosture, SafeDiagnostic};
 use swallowtail_runtime::{RuntimeFailure, installed_probe_codes};
 
+mod semantic_releases;
+
+use semantic_releases::SemanticReleases;
+
 macro_rules! route_diagnostic {
     ($driver:literal, $label:literal, $code:literal, $message:literal) => {
         SafeDiagnostic::new(concat!($driver, ".", $code), concat!($label, $message))
@@ -276,6 +280,18 @@ macro_rules! http_mcp {
     };
 }
 
+const GOOSE_RELEASES: SemanticReleases = SemanticReleases {
+    executable: "goose",
+    axis: "goose.release",
+    claim_id: "goose.acp.release-window-1",
+    behavior: "goose.acp.stdio-v2.auth-required",
+    qualified: &[
+        "1.50.1", "1.51.0", "1.52.0", "1.53.0", "1.54.0", "1.55.0", "1.56.0", "1.57.0", "1.58.0",
+        "1.58.1", "1.59.0",
+    ],
+    newer: InterfaceNewerVersionPosture::AllowUnverified,
+};
+
 /// Goose ACP over the host-approved `goose acp` entry point.
 pub static GOOSE: AcpHarness = AcpHarness {
     route: "goose.acp",
@@ -291,15 +307,12 @@ pub static GOOSE: AcpHarness = AcpHarness {
         policy_id: "goose-prepared-ambient-acp",
     },
     version: VersionProbe {
-        executable: "goose",
-        axis: "goose.release",
-        claim_id: "goose.acp.release-window-1",
-        behavior: "goose.acp.stdio-v2.auth-required",
-        qualified: &[
-            "1.50.1", "1.51.0", "1.52.0", "1.53.0", "1.54.0", "1.55.0", "1.56.0", "1.57.0",
-            "1.58.0", "1.58.1", "1.59.0",
-        ],
-        newer: InterfaceNewerVersionPosture::AllowUnverified,
+        executable: GOOSE_RELEASES.executable,
+        axis: GOOSE_RELEASES.axis,
+        latest_qualified: GOOSE_RELEASES.latest_qualified(),
+        claim: || GOOSE_RELEASES.claim(),
+        bind: |value| GOOSE_RELEASES.bind(value),
+        parse_stdout: |stdout| GOOSE_RELEASES.parse_stdout(stdout),
     },
     probe_codes: installed_probe_codes!("swallowtail.goose"),
     http_mcp: Some(http_mcp!(
@@ -348,6 +361,16 @@ fn goose_auth_error(message: &str) -> Option<RuntimeFailure> {
     }
 }
 
+const KIRO_RELEASES: SemanticReleases = SemanticReleases {
+    executable: "kiro-cli",
+    axis: "kiro-cli.release",
+    claim_id: "kiro.acp.release-window-1",
+    behavior: "kiro.acp.stdio-v1",
+    // Contract 023 holds this claim until exact ACP owner-state proof.
+    qualified: &["2.21.4"],
+    newer: InterfaceNewerVersionPosture::QualifiedOnly,
+};
+
 /// Kiro ACP over the host-approved `kiro-cli acp` entry point.
 pub static KIRO: AcpHarness = AcpHarness {
     route: "kiro.acp",
@@ -364,13 +387,12 @@ pub static KIRO: AcpHarness = AcpHarness {
         policy_id: "kiro-prepared-ambient-acp",
     },
     version: VersionProbe {
-        executable: "kiro-cli",
-        axis: "kiro-cli.release",
-        claim_id: "kiro.acp.release-window-1",
-        behavior: "kiro.acp.stdio-v1",
-        // Contract 023 holds this claim until exact ACP owner-state proof.
-        qualified: &["2.21.4"],
-        newer: InterfaceNewerVersionPosture::QualifiedOnly,
+        executable: KIRO_RELEASES.executable,
+        axis: KIRO_RELEASES.axis,
+        latest_qualified: KIRO_RELEASES.latest_qualified(),
+        claim: || KIRO_RELEASES.claim(),
+        bind: |value| KIRO_RELEASES.bind(value),
+        parse_stdout: |stdout| KIRO_RELEASES.parse_stdout(stdout),
     },
     probe_codes: installed_probe_codes!("swallowtail.kiro"),
     http_mcp: Some(http_mcp!(

@@ -87,26 +87,22 @@ fn published_points_gaps_and_later_stable_keep_their_classification() {
 #[test]
 fn goose_version_stdout_parser_accepts_bare_or_named_exact_release() {
     assert_eq!(
-        GOOSE
-            .version
-            .parse_stdout(b"1.57.0\n")
+        (GOOSE.version.parse_stdout)(b"1.57.0\n")
             .expect("exact version parses")
             .version()
             .as_str(),
         "1.57.0"
     );
     assert_eq!(
-        GOOSE
-            .version
-            .parse_stdout(b"goose 1.53.1\n")
+        (GOOSE.version.parse_stdout)(b"goose 1.53.1\n")
             .expect("named version parses")
             .version()
             .as_str(),
         "1.53.1"
     );
-    assert!(GOOSE.version.parse_stdout(b"1.53.1-beta\n").is_none());
-    assert!(GOOSE.version.parse_stdout(b"v1.50.1\n").is_none());
-    assert!(GOOSE.version.parse_stdout(b"goose  1.50.1\n").is_none());
+    assert!((GOOSE.version.parse_stdout)(b"1.53.1-beta\n").is_none());
+    assert!((GOOSE.version.parse_stdout)(b"v1.50.1\n").is_none());
+    assert!((GOOSE.version.parse_stdout)(b"goose  1.50.1\n").is_none());
 }
 
 #[test]
@@ -151,24 +147,22 @@ fn exact_release_is_permitted_and_newer_is_not() {
 #[test]
 fn kiro_version_stdout_parser_accepts_bare_or_named_exact_release() {
     assert_eq!(
-        KIRO.version
-            .parse_stdout(b"2.21.4\n")
+        (KIRO.version.parse_stdout)(b"2.21.4\n")
             .expect("exact version parses")
             .version()
             .as_str(),
         "2.21.4"
     );
     assert_eq!(
-        KIRO.version
-            .parse_stdout(b"kiro-cli 2.21.4\n")
+        (KIRO.version.parse_stdout)(b"kiro-cli 2.21.4\n")
             .expect("named version parses")
             .version()
             .as_str(),
         "2.21.4"
     );
-    assert!(KIRO.version.parse_stdout(b"2.21.5\n").is_none());
-    assert!(KIRO.version.parse_stdout(b"v2.21.4\n").is_none());
-    assert!(KIRO.version.parse_stdout(b"kiro-cli  2.21.4\n").is_none());
+    assert!((KIRO.version.parse_stdout)(b"2.21.5\n").is_none());
+    assert!((KIRO.version.parse_stdout)(b"v2.21.4\n").is_none());
+    assert!((KIRO.version.parse_stdout)(b"kiro-cli  2.21.4\n").is_none());
 }
 
 #[test]
@@ -357,3 +351,5 @@ fn auth_classifiers_redact_provider_errors_and_preserve_route_codes() {
         assert_redacted(&error);
     }
 }
+
+mod dated;

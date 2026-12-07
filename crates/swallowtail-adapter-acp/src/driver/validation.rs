@@ -1,7 +1,9 @@
 use super::AcpDriver;
 use crate::{AcpHarness, descriptor::AgentInfo, failure::RouteFailure};
 use serde_json::Value;
-use swallowtail_core::{InterfaceVersion, PreflightPlan, ResourceAccess, SessionAccessPolicy};
+use swallowtail_core::{
+    InterfaceVersionBinding, PreflightPlan, ResourceAccess, SessionAccessPolicy,
+};
 use swallowtail_runtime::{HostServices, OpenSessionRequest, RuntimeFailure};
 
 impl AcpDriver {
@@ -86,7 +88,7 @@ impl AcpHarness {
     pub(super) fn validate_initialize(
         &self,
         response: &Value,
-        selected: &InterfaceVersion,
+        selected: &InterfaceVersionBinding,
     ) -> Result<(), RuntimeFailure> {
         let required = matches!(self.agent_info, AgentInfo::Required);
         let Some(info) = response.get("agentInfo") else {
@@ -99,17 +101,24 @@ impl AcpHarness {
         if !required && !info.is_object() {
             return Err(self.malformed());
         }
-        for (key, expected) in [("name", self.family), ("version", selected.as_str())] {
-            let field = info.get(key);
-            if (required || field.is_some()) && field.and_then(Value::as_str) != Some(expected) {
-                return Err(self.failure(
-                    RouteFailure::AgentVersionRejected,
-                    format!(
-                        "{} ACP identity does not match the preflight version",
-                        self.label
-                    ),
-                ));
-            }
+        let name = info.get("name");
+        let version = info.get("version");
+        let name_matches =
+            (!required && name.is_none()) || name.and_then(Value::as_str) == Some(self.family);
+        let version_matches = (!required && version.is_none())
+            || version
+                .and_then(Value::as_str)
+                .and_then(|reported| self.release_binding(reported))
+                .as_ref()
+                == Some(selected);
+        if !name_matches || !version_matches {
+            return Err(self.failure(
+                RouteFailure::AgentVersionRejected,
+                format!(
+                    "{} ACP identity does not match the preflight version",
+                    self.label
+                ),
+            ));
         }
         Ok(())
     }

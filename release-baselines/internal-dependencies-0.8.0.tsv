@@ -2,6 +2,10 @@ swallowtail-acp-client	swallowtail-core	^0.8.0
 swallowtail-acp-client	swallowtail-protocol-acp	^0.8.0
 swallowtail-acp-client	swallowtail-runtime	^0.8.0
 swallowtail-acp-client	swallowtail-transport-acp-remote	^0.8.0
+swallowtail-adapter-acp	swallowtail-acp-client	^0.8.0
+swallowtail-adapter-acp	swallowtail-core	^0.8.0
+swallowtail-adapter-acp	swallowtail-protocol-acp	^0.8.0
+swallowtail-adapter-acp	swallowtail-runtime	^0.8.0
 swallowtail-adapter-claude-agent	swallowtail-acp-client	^0.8.0
 swallowtail-adapter-claude-agent	swallowtail-core	^0.8.0
 swallowtail-adapter-claude-agent	swallowtail-protocol-acp	^0.8.0
@@ -29,10 +33,6 @@ swallowtail-adapter-gemini	swallowtail-core	^0.8.0
 swallowtail-adapter-gemini	swallowtail-protocol-acp	^0.8.0
 swallowtail-adapter-gemini	swallowtail-runtime	^0.8.0
 swallowtail-adapter-gemini	swallowtail-transport-http	^0.8.0
-swallowtail-adapter-goose	swallowtail-acp-client	^0.8.0
-swallowtail-adapter-goose	swallowtail-core	^0.8.0
-swallowtail-adapter-goose	swallowtail-protocol-acp	^0.8.0
-swallowtail-adapter-goose	swallowtail-runtime	^0.8.0
 swallowtail-adapter-grok	swallowtail-acp-client	^0.8.0
 swallowtail-adapter-grok	swallowtail-core	^0.8.0
 swallowtail-adapter-grok	swallowtail-protocol-acp	^0.8.0
@@ -42,10 +42,6 @@ swallowtail-adapter-kimi	swallowtail-core	^0.8.0
 swallowtail-adapter-kimi	swallowtail-protocol-acp	^0.8.0
 swallowtail-adapter-kimi	swallowtail-runtime	^0.8.0
 swallowtail-adapter-kimi	swallowtail-transport-http	^0.8.0
-swallowtail-adapter-kiro	swallowtail-acp-client	^0.8.0
-swallowtail-adapter-kiro	swallowtail-core	^0.8.0
-swallowtail-adapter-kiro	swallowtail-protocol-acp	^0.8.0
-swallowtail-adapter-kiro	swallowtail-runtime	^0.8.0
 swallowtail-adapter-openai-compatible	swallowtail-core	^0.8.0
 swallowtail-adapter-openai-compatible	swallowtail-protocol-openai-chat	^0.8.0
 swallowtail-adapter-openai-compatible	swallowtail-runtime	^0.8.0

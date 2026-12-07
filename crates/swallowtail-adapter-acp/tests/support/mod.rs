@@ -1,3 +1,4 @@
+use super::AcpHarness;
 use futures_executor::block_on;
 use serde_json::{Value, json};
 use std::{
@@ -8,7 +9,6 @@ use std::{
     },
     thread::JoinHandle,
 };
-use swallowtail_adapter_acp::AcpHarness;
 use swallowtail_core::{
     AccessProfileId, AccessRequirement, AccessStatus, Capability, CapabilityConstraint,
     CapabilityProfile, CapabilityRequirement, ConfiguredInstance, ConfiguredInstanceId,

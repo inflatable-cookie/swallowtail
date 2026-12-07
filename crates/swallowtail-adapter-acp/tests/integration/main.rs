@@ -1,3 +1,5 @@
+use swallowtail_adapter_acp::AcpHarness;
+
 #[path = "../conformance.rs"]
 mod conformance;
 #[path = "../goose/mod.rs"]

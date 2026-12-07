@@ -3,7 +3,7 @@ use serde_json::json;
 use std::sync::Arc;
 use swallowtail_acp_client::{AcpSessionOpenContext, AcpTransport, open_acp_session};
 use swallowtail_core::{
-    HarnessConfigurationPosture, HarnessIsolation, InterfaceVersion, PreflightPlan,
+    HarnessConfigurationPosture, HarnessIsolation, InterfaceVersionBinding, PreflightPlan,
     ResourceRepresentation,
 };
 use swallowtail_protocol_acp::{DEFAULT_MAX_BUFFER_BYTES, DEFAULT_MAX_FRAME_BYTES, FramingLimits};
@@ -47,7 +47,10 @@ impl AcpDriver {
         self
     }
 
-    fn validate_plan(&self, plan: &PreflightPlan) -> Result<InterfaceVersion, RuntimeFailure> {
+    fn validate_plan(
+        &self,
+        plan: &PreflightPlan,
+    ) -> Result<InterfaceVersionBinding, RuntimeFailure> {
         if plan.driver_identity().id().as_str() != self.harness.driver_id {
             return Err(self.harness.failure(
                 RouteFailure::PlanDriverMismatch,
@@ -152,7 +155,7 @@ impl AcpDriver {
         services: &HostServices,
         scope: ScopeId,
         resource: ResourceLease,
-        selected: InterfaceVersion,
+        selected: InterfaceVersionBinding,
     ) -> Result<swallowtail_acp_client::AcpSessionHandle, Box<(RuntimeFailure, ResourceLease)>>
     {
         let cwd = resource
@@ -220,7 +223,6 @@ mod tests {
     use crate::{GOOSE, KIRO};
     use serde_json::json;
     use swallowtail_acp_client::{AcpTurnSink, ActiveTurn};
-    use swallowtail_core::InterfaceVersion;
     use swallowtail_runtime::RuntimeTurnId;
 
     #[test]
@@ -250,8 +252,8 @@ mod tests {
 
     #[test]
     fn identity_must_match_when_required_or_returned() {
-        let goose = InterfaceVersion::new("1.59.0").expect("version");
-        let kiro = InterfaceVersion::new("2.21.4").expect("version");
+        let goose = GOOSE.release_binding("1.59.0").expect("version");
+        let kiro = KIRO.release_binding("2.21.4").expect("version");
         assert!(GOOSE.validate_initialize(&json!({}), &goose).is_err());
         assert!(KIRO.validate_initialize(&json!({}), &kiro).is_ok());
         assert!(

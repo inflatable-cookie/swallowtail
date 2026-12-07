@@ -13,8 +13,9 @@ driver identity, version axis, qualified releases, and access profile.
    authentication and configuration.
 2. Call `prepare_acp(&GOOSE, input, probe, services)` or use `&KIRO`. The
    bounded probe runs `--version` on the supplied target. Preparation requires
-   a qualified release. Use `validate_execution_binding` before reusing a
-   prepared integration against a target.
+   a qualified release. Each descriptor defines the version format, installed
+   identity, and compatibility claim. Use `validate_execution_binding` before
+   reusing a prepared integration against a target.
 3. Pass a request ID and read-only filesystem resource in
    `AcpSessionProfileInput`, then call `prepare_session` and `open_session`.
    The child uses the descriptor's exact ACP arguments and the delegated

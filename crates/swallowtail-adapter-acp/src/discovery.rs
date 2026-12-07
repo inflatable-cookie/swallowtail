@@ -32,7 +32,7 @@ impl DiscoveryDriver for AcpDriver {
             request,
             services,
             harness.compatibility_claim(),
-            move |output| harness.version.parse_stdout(output),
+            harness.version.parse_stdout,
             harness.probe_codes,
             harness.label,
         ))

@@ -11,9 +11,9 @@ use crate::{AcpDriver, AcpHarness, failure::RouteFailure};
 use std::collections::BTreeSet;
 use swallowtail_core::{
     AccessProfile, ConfiguredInstance, ConfiguredInstanceId, DiscoveryOutcome, DiscoveryStatus,
-    ExecutionHostId, HarnessConfigurationPosture, HostServiceKind,
-    InstalledExecutableCompatibility, InstalledExecutableObservation, InstanceOwnership,
-    InstancePolicyId, InstanceRevision, InstanceTargetRef, ProtocolFacadeId, SupportAuthority,
+    ExecutionHostId, HarnessConfigurationPosture, HostServiceKind, InstalledExecutableObservation,
+    InstanceOwnership, InstancePolicyId, InstanceRevision, InstanceTargetRef, ProtocolFacadeId,
+    SupportAuthority,
 };
 use swallowtail_runtime::{
     Deadline, DiscoveryCancellation, DiscoveryDriver, EnvironmentRef, HostServices,
@@ -256,11 +256,7 @@ fn promote(
         .ok_or_else(|| discovery_outcome_failure(harness, &outcome))?;
     if observation.execution_host_id() != &input.execution_host_id
         || observation.version().axis() != input.target.version_axis()
-        || !matches!(
-            observation.compatibility(),
-            InstalledExecutableCompatibility::Qualified(matched)
-                if matched.behavior_revision().as_str() == harness.version.behavior
-        )
+        || !observation.is_qualified()
     {
         return Err(failure(
             harness,

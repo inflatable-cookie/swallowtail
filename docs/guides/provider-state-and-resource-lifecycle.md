@@ -19,11 +19,6 @@ returns only a live handle. Neither operation synchronizes the consumer
 database. A raw provider session id, copied binding, or transcript cannot mint
 continuation authority.
 
-Provider-private continuation on Anthropic and DeepSeek direct routes is not
-serializable. It contains route-private state valid only inside the live
-session and is destroyed on close. Those routes can create a fresh usable
-session after process loss, but cannot recover the private continuation chain.
-
 ## Discover And Import External Sessions
 
 Provider session catalogue and import are separate prepared operations.

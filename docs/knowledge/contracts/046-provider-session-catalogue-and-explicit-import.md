@@ -253,7 +253,7 @@ The selected proof order is:
 3. OpenCode attached HTTP using exact session, message, load, and resume routes
 4. provider-wide classification and a consumer adoption handoff
 
-Kimi local server, Claude Agent, Cursor, Pi, Qwen, Gemini, Grok, and direct
+Kimi local server, Claude Agent, Cursor, Pi, Gemini, Grok, and direct
 routes gain no capability from this contract. They require their own complete
 evidence.
 

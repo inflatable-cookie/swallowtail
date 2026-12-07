@@ -399,13 +399,13 @@ it does not change the unsupported Gemini ACP mapping. Kimi Code ACP remains
 unsupported. The local-server and installed management routes cannot change
 their ACP classifications.
 
-Codex exec, Pi RPC, Qwen headless, direct one-attempt and locally continued
+Codex exec, Pi RPC, direct one-attempt and locally continued
 inference, realtime sessions, catalogues, SDK inference, and attached or owned
 model runtimes have no user-managed persistent provider session under their
 current contracts. Their consumer threads remain local-only.
 
-Alibaba's operation-owned delete-on-close conversation and Anthropic Managed
-Agent cleanup retain their driver-owned resource contracts. A separately
+Alibaba's operation-owned delete-on-close conversation retains its
+driver-owned resource contract. A separately
 prepared retained Alibaba conversation may issue this user-directed delete
 authority after successful open or load. Its management binding targets the
 exact resource-free conversation and retains Contract 025's complete item-

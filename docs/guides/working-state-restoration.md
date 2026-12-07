@@ -74,8 +74,6 @@ references, access, and working resources are exact route evidence.
 
 - Codex, OpenCode, and Kimi local server accept their existing session
   reconciliation input through `prepare_working_state_restoration`.
-- OpenAI background and Anthropic Managed Agents accept their existing run
-  reconciliation input through the same method name.
 - A prepared Claude Agent ACP or Kimi ACP session accepts request id, exact
   resume binding, and interrupted consumer turn id through
   `prepare_working_state_restoration`.
@@ -84,13 +82,12 @@ references, access, and working resources are exact route evidence.
   loaded session preserves provider state.
 - A prepared Cursor or Grok ACP session accepts the same exact attachment
   dimensions and returns a live attachment without claiming complete replay.
-- Prepared Gemini ACP, Pi RPC, and Qwen continuation sessions accept the
-  interrupted consumer turn id and return a fresh session.
-- Prepared Anthropic and DeepSeek direct-continuation sessions, Ollama attached
-  sessions, xAI WebSocket sessions, and ordinary Alibaba conversations accept
-  the interrupted turn id and return a fresh session with context loss.
-- Prepared OpenAI Realtime and Gemini Live sessions accept the interrupted turn
-  id and return a fresh realtime media session with connection-state loss.
+- Prepared Gemini ACP and Pi RPC sessions accept the interrupted consumer
+  turn id and return a fresh session.
+- Attached Ollama sessions and ordinary Alibaba conversations accept the
+  interrupted turn id and return a fresh session with context loss.
+- Gemini Live sessions accept the interrupted turn id and return a fresh
+  realtime media session with connection-state loss.
 
 Consumers may store the resulting prepared operation behind one application
 boundary. They must still persist the exact route identity and binding or
@@ -121,9 +118,9 @@ terminal evidence. Replacement is not recovery of provider state.
 | Kimi local server | exact-turn reconciliation; optional settled reconcile then replay-free resume |
 | Claude Agent ACP, Kimi ACP | complete continuation recovery |
 | Cursor ACP, Grok ACP | exact attachment; replay discarded |
-| Command Code interactive, Gemini ACP, Oh My Pi RPC, Pi RPC, Qwen continuation | fresh replacement; context lost |
-| Anthropic Messages, DeepSeek continuation, Ollama attached, xAI Responses WebSocket | fresh replacement; context lost |
-| OpenAI Realtime, Gemini Live | fresh realtime replacement; connection context lost |
+| Gemini ACP, Pi RPC | fresh replacement; context lost |
+| Ollama attached, ordinary Alibaba conversations | fresh replacement; context lost |
+| Gemini Live | fresh realtime replacement; connection context lost |
 
 This table covers prepared interactive harness routes. Catalogue-only and
 one-prompt headless routes do not automatically retry a prompt after restart.

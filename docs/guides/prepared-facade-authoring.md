@@ -95,7 +95,6 @@ The representative proofs fix these differences:
 | Route | Native evidence | Prepared operations | Authority that remains absent |
 | --- | --- | --- | --- |
 | Kimi Code ACP | executable observation, environment, delegated credential reference | new, load, resume, prompt, interruption | containment, provider-state ownership, implicit login |
-| Anthropic direct | public endpoint and API access binding | catalogue, one Messages attempt | retry, tool execution, continuation, endpoint or model fallback |
 | Ollama native | runtime version, installed/running inventory, selected detail | inventory observation, one chat attempt | install, pull, unload, model artifact, process, server lifecycle |
 
 These are not variants of one shared session or prompt abstraction.
@@ -146,7 +145,7 @@ Before rollout:
 - run the shared prepared-evidence assertions
 - classify the public API change against the held release baseline
 
-Kimi ACP, Anthropic direct, and Ollama native satisfy this pattern without a
+Kimi ACP and Ollama native satisfy this pattern without a
 new shared lifecycle or access rule. The remaining adapter rollout can reuse
 the pattern while keeping each route's native operations and evidence local.
 
@@ -191,7 +190,6 @@ impl <Route>PreparedExec {
 The three representative compile-tested examples show the real shape:
 
 - [Kimi ACP](../../crates/swallowtail-adapter-kimi/examples/prepared_acp.rs)
-- [Anthropic direct](../../crates/swallowtail-adapter-anthropic/examples/prepared_direct.rs)
 - [Ollama native](../../crates/swallowtail-adapter-ollama/examples/prepared_attached.rs)
 
 ## Validation

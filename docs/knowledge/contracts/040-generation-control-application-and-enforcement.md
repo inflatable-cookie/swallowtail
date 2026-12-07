@@ -166,13 +166,8 @@ another provider, or weaker enforcement.
 
 The first implementation covers:
 
-- OpenAI background reasoning and provider-native structured output
-- OpenAI Realtime output maximum
 - Ollama attached reasoning and provider-native structured output
 - OpenCode HTTP reasoning and harness-validated structured output
-
-All use existing route identities and prepared facades. xAI remains
-operator-held.
 
 ## Conformance
 

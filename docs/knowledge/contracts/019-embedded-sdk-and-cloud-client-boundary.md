@@ -274,45 +274,12 @@ integration family, cloud service, underlying model provider, model route, and
 model identity remain separate. A gateway model id cannot become an implicit
 provider or consumer routing preference.
 
-## First Bedrock Runtime Subset
-
-The first proof binds:
-
-- official `aws-sdk-bedrockruntime = 1.136.0`
-- direct structured inference through `ConverseStream`
-- one exact host-approved Bedrock Runtime endpoint and AWS region
-- provider-supported cloud-provider identity with cloud-account billing
-- one host-authorized delegated AWS credential provider
-- one exact configured model route
-- text input and output
-- one explicit positive consumer-owned maximum-output-token bound
-- one SDK attempt and bounded typed EventStream projection
-
-The SDK default credential chain is prohibited. Maximum attempts is one. The
-operation deadline covers the complete stream. The adapter-private Tokio,
-Hyper, rustls, `aws-lc-rs`, SigV4, and EventStream implementation stays behind
-the driver boundary.
-
-The first proof excludes model catalogue, cross-region inference profiles,
-global routing, provider tools, guardrails, prompt resources, attachments,
-images, documents, system-managed prompt storage, automatic retry, and live
-authentication from default QA.
-
 ## Access Evidence
 
-The first route reports these dimensions independently:
-
-- credential mechanism: cloud-provider identity
-- endpoint audience: exact Bedrock Runtime service audience
-- entitlement metering: cloud-account billing
-- support authority: provider-supported AWS SDK and Bedrock API
-- endpoint and IAM authorization
-- model access and regional availability
-- rate, quota, and runtime readiness
-
-Credential readiness does not prove IAM permission. Catalogue presence does
-not prove model access. Region support does not prove quota. A provider model's
-own public API credential or subscription does not authorize its Bedrock route.
+SDK-backed routes report credential mechanism, endpoint audience, billing,
+support authority, endpoint authorization, regional model access, and
+readiness independently. Authorization, model access, and quota each need
+their own evidence.
 
 ## Conformance
 

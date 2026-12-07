@@ -214,7 +214,6 @@ Crate placement:
 
 First-proof routes:
 
-- hosted API key: Anthropic Messages
 - hosted interactive OAuth: Anthropic or Claude subscription, whichever can
   be proved without extracting secrets
 - installed: Codex app-server

@@ -5,33 +5,9 @@
  "source_inventories": [
   "064-codex-observable-activity-range-evidence",
   "065-acp-observable-activity-currentness-and-corpus",
-  "066-non-acp-harness-observable-activity-inventory",
-  "109-oh-my-pi-rpc-route-qualification",
-  "112-muse-code-installed-route-qualification",
-  "116-command-code-harness-integration-assessment",
-  "118-command-code-session-continuity-and-export"
+  "066-non-acp-harness-observable-activity-inventory"
  ],
  "routes": [
-  {
-   "id": "anthropic.managed-agent",
-   "driver": "swallowtail.anthropic.managed-agent",
-   "transport": "https-sse",
-   "qualified": "managed-agents-2026-04-01 beta",
-   "prepared_profiles": [
-    {
-     "operation": "structured-run",
-     "availability": "available"
-    }
-   ],
-   "unavailable_operations": [],
-   "not_applicable_operations": [],
-   "unknown_posture": "preserve-namespaced",
-   "exact_absences": [
-    "preview deltas",
-    "readable thinking",
-    "custom-tool execution activity"
-   ]
-  },
   {
    "id": "claude-agent.acp",
    "driver": "swallowtail.claude-agent.acp",
@@ -206,33 +182,6 @@
    ]
   },
   {
-   "id": "command-code.headless",
-   "driver": "swallowtail.command-code.headless",
-   "transport": "command-code-agent-event-ndjson-stdio",
-   "qualified": "1.15.1",
-   "prepared_profiles": [
-    {
-     "operation": "structured-run",
-     "availability": "available"
-    },
-    {
-     "operation": "interactive-session",
-     "availability": "available"
-    }
-   ],
-   "unavailable_operations": [],
-   "not_applicable_operations": [],
-   "unknown_posture": "preserve-namespaced",
-   "exact_absences": [
-    "public load/resume",
-    "catalogue",
-    "import",
-    "provider export",
-    "tool body ingestion",
-    "run_end.result.nextState"
-   ]
-  },
-  {
    "id": "copilot-cli.acp",
    "driver": "swallowtail.copilot-cli.acp",
    "transport": "acp-v1-stdio",
@@ -327,60 +276,6 @@
     "raw tool output",
     "child topology",
     "public load or resume"
-   ]
-  },
-  {
-   "id": "deepseek-harness.jsonrpc",
-   "driver": "swallowtail.deepseek-harness.jsonrpc",
-   "transport": "deepseek-harness-jsonrpc-ndjson-stdio",
-   "qualified": "0.1.0rc6",
-   "prepared_profiles": [
-    {
-     "operation": "structured-run",
-     "availability": "available"
-    }
-   ],
-   "unavailable_operations": [],
-   "not_applicable_operations": [],
-   "unknown_posture": "preserve-namespaced",
-   "exact_absences": [
-    "interactive session continuity",
-    "model catalogue",
-    "consumer tool exchange",
-    "permission exchange",
-    "native JSON-RPC cancel",
-    "provider session management",
-    "subagent topology",
-    "reasoning content"
-   ]
-  },
-  {
-   "id": "deepseek-harness.local-server",
-   "driver": "swallowtail.deepseek-harness.local-server",
-   "transport": "deepseek-harness-local-server-http-ws-v1",
-   "qualified": "0.1.0-rc.6",
-   "prepared_profiles": [
-    {
-     "operation": "structured-run",
-     "availability": "available"
-    }
-   ],
-   "unavailable_operations": [],
-   "not_applicable_operations": [
-    "model-catalogue",
-    "interactive-session",
-    "provider-session-management"
-   ],
-   "unknown_posture": "preserve-namespaced",
-   "exact_absences": [
-    "configuration-plane methods",
-    "attachments",
-    "consumer tool exchange",
-    "permission exchange",
-    "question exchange",
-    "load/resume",
-    "restore/delete",
-    "billing evidence"
    ]
   },
   {
@@ -575,77 +470,6 @@
    ]
   },
   {
-   "id": "mistral-vibe.headless",
-   "driver": "swallowtail.mistral-vibe.headless",
-   "transport": "mistral-vibe-streaming-ndjson-stdio",
-   "qualified": "2.24.2",
-   "prepared_profiles": [
-    {
-     "operation": "structured-run",
-     "availability": "available"
-    }
-   ],
-   "unavailable_operations": [],
-   "not_applicable_operations": [],
-   "unknown_posture": "preserve-namespaced",
-   "exact_absences": [
-    "interactive session continuity",
-    "model catalogue",
-    "consumer tool exchange",
-    "permission exchange",
-    "raw tool input",
-    "raw tool output",
-    "public load or resume"
-   ]
-  },
-  {
-   "id": "muse-code.headless",
-   "driver": "swallowtail.muse-code.headless",
-   "transport": "muse-code-event-jsonl-stdio",
-   "qualified": "0.2.1-R1215.1",
-   "prepared_profiles": [
-    {
-     "operation": "structured-run",
-     "availability": "available"
-    }
-   ],
-   "unavailable_operations": [],
-   "not_applicable_operations": [],
-   "unknown_posture": "preserve-namespaced",
-   "exact_absences": [
-    "assistant activity",
-    "task-list snapshots",
-    "subagent topology",
-    "usage"
-   ]
-  },
-  {
-   "id": "oh-my-pi.rpc",
-   "driver": "swallowtail.oh-my-pi.rpc",
-   "transport": "oh-my-pi-rpc-v2-jsonl-stdio",
-   "qualified": "17.2.9",
-   "prepared_profiles": [
-    {
-     "operation": "structured-run",
-     "availability": "available"
-    },
-    {
-     "operation": "interactive-session",
-     "availability": "available"
-    }
-   ],
-   "unavailable_operations": [],
-   "not_applicable_operations": [
-    "model-catalogue"
-   ],
-   "unknown_posture": "preserve-namespaced",
-   "exact_absences": [
-    "write-capable tools",
-    "provider permission exchange",
-    "subagent topology"
-   ]
-  },
-  {
    "id": "opencode.acp",
    "driver": "swallowtail.opencode.acp",
    "transport": "acp-v1-stdio",
@@ -740,81 +564,6 @@
     "typed question, permission, and UI callback exchange",
     "stored-session load, resume, and typed replay",
     "structured runs and billed cost evidence"
-   ]
-  },
-  {
-   "id": "qoder.headless",
-   "driver": "swallowtail.qoder.headless",
-   "transport": "qoder-stream-json-stdio",
-   "qualified": "1.1.25",
-   "prepared_profiles": [
-    {
-     "operation": "structured-run",
-     "availability": "available"
-    }
-   ],
-   "unavailable_operations": [],
-   "not_applicable_operations": [],
-   "unknown_posture": "fail-closed",
-   "exact_absences": [
-    "interactive session continuity",
-    "model catalogue",
-    "consumer tool exchange",
-    "permission exchange",
-    "readable reasoning",
-    "provider tool lifecycle",
-    "public load or resume"
-   ]
-  },
-  {
-   "id": "qwen.headless",
-   "driver": "swallowtail.qwen.headless",
-   "transport": "strict-lf-jsonl-stdio",
-   "qualified": "0.19.11..=0.20.1; 0.21.0..=0.21.2",
-   "prepared_profiles": [
-    {
-     "operation": "structured-run",
-     "availability": "available"
-    },
-    {
-     "operation": "interactive-session",
-     "availability": "available"
-    }
-   ],
-   "unavailable_operations": [],
-   "not_applicable_operations": [
-    "model-catalogue"
-   ],
-   "unknown_posture": "preserve-namespaced",
-   "exact_absences": [
-    "public provider-session management",
-    "hidden reasoning",
-    "raw tool input and result"
-   ]
-  },
-  {
-   "id": "zcode.app-server",
-   "driver": "swallowtail.zcode.app-server",
-   "transport": "zcode-app-server-ldjson-stdio",
-   "qualified": "0.16.3",
-   "prepared_profiles": [
-    {
-     "operation": "structured-run",
-     "availability": "available"
-    }
-   ],
-   "unavailable_operations": [],
-   "not_applicable_operations": [],
-   "unknown_posture": "preserve-namespaced",
-   "exact_absences": [
-    "interactive session continuity",
-    "model catalogue",
-    "consumer tool exchange",
-    "permission exchange",
-    "native session/stop",
-    "provider session management",
-    "subagent topology",
-    "reasoning content"
    ]
   }
  ]

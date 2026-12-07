@@ -167,20 +167,20 @@ paths, hashes, and route-specific qualification notes.
 | GM | crates/swallowtail-adapter-gemini/tests/fixtures/gemini-cli-0.56.0 and protocol ACP fixtures | 182, 230, 235, 239, 244 |
 | GB | crates/swallowtail-protocol-acp/tests/fixtures/acp-v1-grok-build-0.2.114 | 163, 204, 219 |
 | KM | Kimi adapter fixtures for 0.38.0, headless v2, and local server 0.31.0; provider-evidence fixture corpus | 040, [066](066-non-acp-harness-activity-inventory-and-corpus.md), 068, 069, 179, 207, 208, 210, 211 |
-| MU | crates/swallowtail-adapter-muse/tests/fixtures/muse-code-0.2.1-R1215.1 | [112](112-muse-code-installed-route-qualification.md), 131 |
+| MU | crates/swallowtail-adapter-muse/tests/fixtures/muse-code-0.2.1-R1215.1 | [112](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/research/112-muse-code-installed-route-qualification.md), 131 |
 | CC | crates/swallowtail-adapter-command-code/tests/fixtures/command-code-1.15.1 | 116, 117, 118 |
 | CN | Cline ACP and headless fixtures for 3.0.55 | 146, 147, 220, 221, 240, 248 |
 | GO | Goose 1.46.0 fixtures and g04-089b ACP-builtins fixtures | [250](250-goose-acp-builtin-evidence.md), 148, 253 |
 | KI | Kiro ACP 2.18.1 fixtures | [251](251-kiro-acp-effort-evidence.md), [254](254-kiro-acp-agent-profile-evidence.md), 156 |
 | DA | DeepAgents ACP 0.1.25 fixtures | [206](206-deepagents-acp-model-selection-evidence.md), 157 |
 | CP | Copilot CLI ACP 1.0.80 fixtures | [218](218-copilot-cli-acp-built-in-tool-allowlist-evidence.md), 149, 188 |
-| MV | Mistral Vibe 2.24.2 route and agent-profile fixtures | [252](252-mistral-vibe-headless-agent-profile-evidence.md), 150, 199 |
+| MV | Mistral Vibe 2.24.2 route and agent-profile fixtures | [252](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/research/252-mistral-vibe-headless-agent-profile-evidence.md), 150, 199 |
 | QO | Qoder headless 1.1.25 fixtures | 151, 200 |
-| DS | DeepSeek harness runtime-bin and web fixtures for 0.1.0rc6 | 124, [125](125-deepseek-harness-web-api-route-qualification.md), 197 |
+| DS | DeepSeek harness runtime-bin and web fixtures for 0.1.0rc6 | 124, [125](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/research/125-deepseek-harness-web-api-route-qualification.md), 197 |
 | ZC | Zcode runtime 0.16.3 fixtures | 126 |
-| OP | oh-my-pi 17.4.0 fixtures | 109, 178, [217](217-oh-my-pi-18-identity.md) |
+| OP | oh-my-pi 17.4.0 fixtures | 109, 178, [217](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/research/217-oh-my-pi-18-identity.md) |
 | PI | Pi RPC 0.84.3 and SDK sidecar fixtures | [215](215-pi-rpc-0-84-3-identity.md), [181](181-pi-sdk-sidecar-route-qualification.md), 228 |
-| QW | Qwen 0.21.15 and 0.22.1 fixtures | [222](222-qwen-headless-plan-mode-evidence.md), 173, 198, 216 |
+| QW | Qwen 0.21.15 and 0.22.1 fixtures | [222](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/research/222-qwen-headless-plan-mode-evidence.md), 173, 198, 216 |
 | OC | OpenCode 1.18.20 and published segment fixtures | 039, 066, 136, 176, 214 |
 | MA | Managed Agents 2026-04-01 agent, session, and session-create fixtures | 016, 066, 102, 103 |
 

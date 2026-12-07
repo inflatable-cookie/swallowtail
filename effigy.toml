@@ -567,14 +567,6 @@ run = [
 group = "Currentness"
 description = "Format the llama.cpp attached currentness crate through Oxide."
 
-[tasks."format:current-oh-my-pi-rpc"]
-run = [
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-oh-my-pi",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-oh-my-pi -- --check",
-]
-group = "Currentness"
-description = "Format the Oh My Pi RPC currentness crate through Oxide."
-
 [tasks."check:adapt-codex-exec-policy"]
 run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-codex"
 group = "Check"
@@ -652,32 +644,6 @@ description = "Run the Codex exec-policy adaptation tests."
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-codex --lib --test integration -E 'test(/^codex_0_161_0_identity::/) | test(/^exec_currentness_suite::/) | test(/^(exec_deadline|exec_run|exec_validation|exec_verbosity|installed_discovery|prepared_profiles|structured_run_parity|version_range)::/) | test(exec_runs_at_every_qualified_point) | test(exec_policy_mismatch_rejects_before_process_work) | test(parser_ignores_additive_web_search_results_and_keeps_query_progress)'"
 group = "Currentness"
 description = "Run the Codex exec currentness nextest suites through Oxide."
-
-[tasks."validate:current-qwen-headless"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --all-features --profile ci -p swallowtail-adapter-qwen --lib --test integration"
-group = "Currentness"
-description = "Run the Qwen headless currentness nextest suites through Oxide."
-
-[tasks."format:current-qwen-headless"]
-run = [
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-qwen",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-qwen -- --check",
-]
-group = "Currentness"
-description = "Format the Qwen headless currentness crate through Oxide."
-
-[tasks."validate:current-qoder-headless"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-qoder --lib --test integration"
-group = "Currentness"
-description = "Run the Qoder headless currentness nextest suites through Oxide."
-
-[tasks."format:current-qoder-headless"]
-run = [
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-qoder",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-qoder -- --check",
-]
-group = "Currentness"
-description = "Format the Qoder headless currentness crate through Oxide."
 
 [tasks."validate:current-claude-code-headless"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered -p swallowtail-adapter-claude-agent --lib --test integration --test claude_code_structured_run -E 'binary(claude_code_structured_run) | test(/claude_code_headless_identity::/) | test(/claude_code_2_1_252_identity::/) | test(/claude_code_2_1_257_identity::/) | test(/claude_code_2_1_270_identity::/) | test(/claude_code_2_1_278_identity::/) | test(/claude_code_2_1_280_identity::/) | test(/claude_code_2_1_281_identity::/) | test(/claude_code_2_1_293_identity::/) | test(/claude_code_2_1_294_identity::/) | test(/claude_code_2_1_310_identity::/) | test(/claude_code_2_1_312_identity::/) | test(/claude_code_2_1_316_identity::/) | test(/claude_code_2_1_317_identity::/) | test(/claude_code_selection::tests::qualified_segments_cover_published_hops/) | test(/claude_code_maximum_turns::tests::unprobed_and_provisional_versions_do_not_admit_the_feature/) | test(/claude_code_activity::tests::forked_assistant_frame_accepts_null_stop_reason_without_final_activity/) | test(/claude_code_command::tests::omitted_maximum_turns_preserves_the_exact_prior_command/) | test(/claude_agent_sdk_identity::the_route_binds_package_native_segments_and_exact_axes_with_node_window/)'"
@@ -875,76 +841,6 @@ run = "bash scripts/oxide-rust.sh test -p swallowtail-adapter-kimi --features li
 group = "Probe"
 description = "Live probe confirming the pinned Kimi Code CLI is installed (live authority)."
 
-[tasks."probe:muse-installed"]
-run = "SWALLOWTAIL_LIVE_MUSE=1 bash scripts/oxide-rust.sh test -p swallowtail-adapter-muse --features live-probes --test integration -- --ignored --exact live_installed_probe::installed_muse_payload_is_exactly_classified"
-group = "Probe"
-description = "Live probe classifying the installed Muse payload (live authority)."
-
-[tasks."probe:muse-spark-low"]
-run = "bash scripts/oxide-rust.sh test -p swallowtail-adapter-muse --features live-probes --test integration -- --ignored --exact live_installed_probe::configured_muse_completes_spark_low_through_the_prepared_facade"
-group = "Probe"
-description = "Live Muse spark-low turn through the prepared facade (live authority)."
-
-[tasks."probe:command-code-installed"]
-run = "SWALLOWTAIL_LIVE_COMMAND_CODE=1 bash scripts/oxide-rust.sh test -p swallowtail-adapter-command-code --features live-probes --test integration -- --ignored --exact live_installed_probe::installed_command_code_payload_is_exactly_classified"
-group = "Probe"
-description = "Live probe classifying the installed Command Code payload (live authority)."
-
-[tasks."probe:command-code-plan"]
-run = "SWALLOWTAIL_LIVE_COMMAND_CODE_PROMPT=1 bash scripts/oxide-rust.sh test -p swallowtail-adapter-command-code --features live-probes --test integration -- --ignored --exact live_installed_probe::configured_command_code_completes_one_turn_through_the_prepared_facade"
-group = "Probe"
-description = "Live Command Code prompt through the prepared facade (live authority)."
-
-[tasks."probe:command-code-interactive"]
-run = "SWALLOWTAIL_LIVE_COMMAND_CODE_PROMPT=1 bash scripts/oxide-rust.sh test -p swallowtail-adapter-command-code --features live-probes --test integration -- --ignored --exact live_installed_probe::configured_command_code_completes_two_interactive_turns_with_exact_resume"
-group = "Probe"
-description = "Live Command Code two-turn interactive probe with exact resume (live authority)."
-
-[tasks."probe:deepseek-harness-installed"]
-run = "SWALLOWTAIL_LIVE_DEEPSEEK_HARNESS=1 bash scripts/oxide-rust.sh test -p swallowtail-adapter-deepseek-harness --features live-probes --test integration -- --ignored --exact live_installed_probe::installed_deepseek_harness_is_exactly_classified"
-group = "Probe"
-description = "Live probe classifying the installed DeepSeek harness (live authority)."
-
-[tasks."probe:deepseek-harness-live"]
-run = "SWALLOWTAIL_LIVE_DEEPSEEK_HARNESS_PROMPT=1 bash scripts/oxide-rust.sh test -p swallowtail-adapter-deepseek-harness --features live-probes --test integration -- --ignored --exact live_installed_probe::configured_deepseek_harness_completes_one_prompt_through_prepared_facade"
-group = "Probe"
-description = "Live DeepSeek harness prompt through the prepared facade (live authority)."
-
-[tasks."probe:deepseek-harness-web-installed"]
-run = "SWALLOWTAIL_LIVE_DEEPSEEK_HARNESS_WEB=1 bash scripts/oxide-rust.sh test -p swallowtail-adapter-deepseek-harness --features live-probes --test integration -- --ignored --exact live_installed_probe::installed_deepseek_harness_web_is_exactly_classified"
-group = "Probe"
-description = "Live probe classifying the installed DeepSeek harness web surface (live authority)."
-
-[tasks."probe:deepseek-harness-web-live"]
-run = "SWALLOWTAIL_LIVE_DEEPSEEK_HARNESS_WEB_PROMPT=1 bash scripts/oxide-rust.sh test -p swallowtail-adapter-deepseek-harness --features live-probes --test integration -- --ignored --exact live_installed_probe::configured_deepseek_harness_web_completes_one_prompt_through_prepared_facade"
-group = "Probe"
-description = "Live DeepSeek harness web prompt through the prepared facade (live authority)."
-
-[tasks."probe:zcode-installed"]
-run = "SWALLOWTAIL_LIVE_ZCODE=1 bash scripts/oxide-rust.sh test -p swallowtail-adapter-zcode --features live-probes --test integration -- --ignored --exact live_installed_probe::installed_zcode_app_server_is_exactly_classified"
-group = "Probe"
-description = "Live probe classifying the installed ZCode app-server (live authority)."
-
-[tasks."probe:zcode-live"]
-run = "SWALLOWTAIL_LIVE_ZCODE_PROMPT=1 bash scripts/oxide-rust.sh test -p swallowtail-adapter-zcode --features live-probes --test integration -- --ignored --exact live_installed_probe::configured_zcode_app_server_completes_one_prompt_through_prepared_facade"
-group = "Probe"
-description = "Live ZCode prompt through the prepared facade (live authority)."
-
-[tasks."probe:qwen-installed"]
-run = "bash scripts/oxide-rust.sh test -p swallowtail-adapter-qwen --features live-probes --test integration -- --ignored --exact live_installed_probe::installed_qwen_code_is_exactly_classified"
-group = "Probe"
-description = "Live probe classifying the installed Qwen Code binary (live authority)."
-
-[tasks."probe:qwen-catalogue"]
-run = "bash scripts/oxide-rust.sh test -p swallowtail-adapter-qwen --features live-probes --test integration -- --ignored --exact live_installed_probe::configured_qwen_code_returns_a_bounded_model_catalogue"
-group = "Probe"
-description = "Live Qwen Code bounded model-catalogue probe (live authority)."
-
-[tasks."probe:qwen-read-only"]
-run = "bash scripts/oxide-rust.sh test -p swallowtail-adapter-qwen --features live-probes --test integration -- --ignored --exact live_installed_probe::configured_qwen_code_completes_one_bounded_read_only_prompt"
-group = "Probe"
-description = "Live Qwen Code bounded read-only prompt (live authority)."
-
 [tasks."probe:pi-installed"]
 run = "SWALLOWTAIL_LIVE_PI=1 bash scripts/oxide-rust.sh test -p swallowtail-adapter-pi --features live-probes --test integration -- --ignored --exact live_installed_probe::installed_pi_is_exactly_classified"
 group = "Probe"
@@ -954,16 +850,6 @@ description = "Live probe classifying the installed Pi binary (live authority)."
 run = "bash scripts/oxide-rust.sh test -p swallowtail-adapter-ollama --features live-probes --test integration -- --ignored --exact installed_probe::installed_runtime_exposes_qualified_version_and_local_catalogue"
 group = "Probe"
 description = "Live probe of the installed Ollama runtime version and local catalogue (live authority)."
-
-[tasks."probe:omp-installed"]
-run = "SWALLOWTAIL_LIVE_OMP=1 bash scripts/oxide-rust.sh test -p swallowtail-adapter-oh-my-pi --features live-probes --test integration -- --ignored --exact live_installed_probe::installed_omp_is_exactly_classified"
-group = "Probe"
-description = "Live probe classifying the installed Oh My Pi binary (live authority)."
-
-[tasks."probe:omp-luna-low"]
-run = "bash scripts/oxide-rust.sh test -p swallowtail-adapter-oh-my-pi --features live-probes --test integration -- --ignored --exact live_installed_probe::configured_omp_completes_luna_low_through_the_prepared_facade"
-group = "Probe"
-description = "Live Oh My Pi luna-low turn through the prepared facade (live authority)."
 
 [tasks."bootstrap:claude-agent-acp"]
 run = "npm ci --ignore-scripts"
@@ -1102,18 +988,6 @@ platform = "any"
 group = "Check"
 description = "Check the Gemini adapter crate for the headless authority adaptation."
 
-[tasks."check:current-bedrock-catalogue"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-bedrock"
-platform = "any"
-group = "Currentness"
-description = "Check the Amazon Bedrock catalogue currentness crates through Oxide (locked, all targets)."
-
-[tasks."check:current-bedrock-runtime"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-bedrock"
-platform = "any"
-group = "Currentness"
-description = "Check the Amazon Bedrock runtime currentness crates through Oxide (locked, all targets)."
-
 [tasks."check:current-cline-acp"]
 run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-cline"
 platform = "any"
@@ -1137,12 +1011,6 @@ run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-ad
 platform = "any"
 group = "Currentness"
 description = "Check the Codex exec currentness crates through Oxide (locked, all targets)."
-
-[tasks."check:current-command-code-headless"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-command-code"
-platform = "any"
-group = "Currentness"
-description = "Check the Command Code headless currentness crates through Oxide (locked, all targets)."
 
 [tasks."check:current-copilot-cli-acp"]
 run = [
@@ -1179,12 +1047,6 @@ run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-ad
 platform = "any"
 group = "Currentness"
 description = "Check the DeepAgents ACP currentness crates through Oxide (locked, all targets)."
-
-[tasks."check:current-deepseek-harness-local-server"]
-run = "bash scripts/oxide-rust.sh check --locked -p swallowtail-adapter-deepseek-harness --test integration"
-platform = "any"
-group = "Currentness"
-description = "Check the DeepSeek harness local server currentness crates through Oxide (locked, all targets)."
 
 [tasks."check:current-gemini-cli-acp"]
 run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-gemini"
@@ -1234,18 +1096,6 @@ platform = "any"
 group = "Currentness"
 description = "Check the llama.cpp attached currentness crates through Oxide (locked, all targets)."
 
-[tasks."check:current-mistral-vibe-headless"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-mistral-vibe"
-platform = "any"
-group = "Currentness"
-description = "Check the Mistral Vibe headless currentness crates through Oxide (locked, all targets)."
-
-[tasks."check:current-oh-my-pi-rpc"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-oh-my-pi"
-platform = "any"
-group = "Currentness"
-description = "Check the Oh My Pi RPC currentness crates through Oxide (locked, all targets)."
-
 [tasks."check:current-ollama-attached"]
 run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-ollama"
 platform = "any"
@@ -1275,18 +1125,6 @@ run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-ad
 platform = "any"
 group = "Currentness"
 description = "Check the Pi SDK sidecar Node currentness crates through Oxide (locked, all targets)."
-
-[tasks."check:current-qoder-headless"]
-run = "bash scripts/oxide-rust.sh check --locked -p swallowtail-adapter-qoder --all-targets"
-platform = "any"
-group = "Currentness"
-description = "Check the Qoder headless currentness crates through Oxide (locked, all targets)."
-
-[tasks."check:current-qwen-headless"]
-run = "bash scripts/oxide-rust.sh check --locked --all-features -p swallowtail-adapter-qwen --all-targets"
-platform = "any"
-group = "Currentness"
-description = "Check the Qwen headless currentness crates through Oxide (locked, all targets)."
 
 [tasks."check:examples"]
 run = "bash scripts/oxide-rust.sh check --workspace --examples --locked"
@@ -1321,12 +1159,6 @@ run = "bash scripts/oxide-rust.sh clippy --locked --all-features -p swallowtail-
 platform = "any"
 group = "Currentness"
 description = "Clippy-lint the DeepAgents ACP currentness route with warnings denied."
-
-[tasks."lint:current-qwen-headless"]
-run = "bash scripts/oxide-rust.sh clippy --locked --all-features -p swallowtail-adapter-qwen --lib --test integration -- -D warnings"
-platform = "any"
-group = "Currentness"
-description = "Clippy-lint the Qwen headless currentness route with warnings denied."
 
 [tasks."lint:rust"]
 run = [
@@ -1375,18 +1207,6 @@ platform = "any"
 group = "Validate"
 description = "Run the Cline ACP 3.0.74 ledger tests."
 
-[tasks."validate:current-bedrock-catalogue"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-bedrock --lib --test integration -E 'test(/^bedrock_catalogue_1_161_0_identity::/) | test(/^bedrock_catalogue_1_166_0_identity::/) | test(/^catalogue_sdk_fixtures::/) | test(/catalogue::driver::tests::|catalogue::projection::tests::|catalogue_claim_preserves_old_point_gaps_and_yanked_hole|composite_facade_prepares_separate_sdk_operations_on_both_hosts|access_profiles_and_descriptors_cannot_cross_runtime_and_catalogue/)'"
-platform = "any"
-group = "Currentness"
-description = "Run the Amazon Bedrock catalogue currentness nextest suites through Oxide."
-
-[tasks."validate:current-bedrock-runtime"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-bedrock --lib --test integration -E 'test(/^bedrock_runtime_1_148_0_identity::/) | test(/^bedrock_runtime_1_153_0_identity::/) | test(/^sdk_fixtures::/) | test(/^runtime_version_qualification::/) | test(/local_and_remote_authoritative_hosts_complete_through_the_same_driver|cancellation_wakes_private_executor_and_joins_cleanup|deadline_cancels_sdk_work_and_reports_timeout|binding_and_input_mismatches_fail_before_sdk_work|generated_sdk_retry_configuration_is_one_attempt|provider_neutral_hosted_profile_covers_bedrock_runtime_boundaries|composite_facade_prepares_separate_sdk_operations_on_both_hosts|access_profiles_and_descriptors_cannot_cross_runtime_and_catalogue/)'"
-platform = "any"
-group = "Currentness"
-description = "Run the Amazon Bedrock runtime currentness nextest suites through Oxide."
-
 [tasks."validate:current-cline-acp"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-cline --lib --test integration -E 'test(/^cline_acp_identity::/) | test(/^cline_headless_identity::/) | test(/^cline_acp_3_0_70_delta_ledger::/) | test(/^acp_suite::/) | test(/^prepared_facade::/) | test(/official_stable_points_and_headless_claim_preserve_the_only_gap/) | test(/selection::tests::/) | test(/turn_tests::/)'"
 platform = "any"
@@ -1398,12 +1218,6 @@ run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowta
 platform = "any"
 group = "Currentness"
 description = "Run the Cline headless currentness nextest suites through Oxide."
-
-[tasks."validate:current-command-code-headless"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-command-code --lib --test integration -E 'test(/^command_code_1_79_1_identity::/) | test(/selection::tests::/) | test(/discovery::tests::/) | test(/events_tests::/) | test(/pump::tests::/) | test(/command_code_1_65_0_delta_ledger::/) | test(/prepared::plan_lane_model_observation_reports_requested_and_cli_selected_ids/) | test(/prepared::prepared_run_uses_local_account_ambient_host_and_exact_read_only_cli_binding/) | test(/artifact::exact_artifact_and_protocol_revisions_are_bound_together/) | test(/artifact::protocol_never_ingests_run_end_next_state/) | test(/interactive::/) | test(/prepared::.*session/)'"
-platform = "any"
-group = "Currentness"
-description = "Run the Command Code headless currentness nextest suites through Oxide."
 
 [tasks."validate:current-cursor-agent-acp"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-cursor --lib --test integration -E 'test(/^cursor_agent_release_identity::/) | test(/^cursor_agent_2026_10_01_acp_identity::/) | test(/^cursor_agent_acp_headless_2026_10_22_identity::/) | test(/^acp_suite::/) | test(/selection::tests::(cursor_acp_claim_qualifies_only_published_registry_hops|acp_and_headless_qualify_their_exact_published_hops|acp_and_catalogue_keep_distinct_behavior_claims|binding_validates_build_revision_but_orders_only_the_release_date|exact_releases_are_qualified_without_inferring_the_calendar_gap)/) | test(explicit_routes_prepare_only_their_typed_operations) | test(catalogue_acp_and_headless_qualify_their_exact_published_hops) | test(acp_session_prepares_and_opens_at_every_exact_qualified_release)'"
@@ -1428,12 +1242,6 @@ run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowta
 platform = "any"
 group = "Currentness"
 description = "Run the DeepAgents ACP currentness nextest suites through Oxide."
-
-[tasks."validate:current-deepseek-harness-local-server"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-deepseek-harness --lib --test integration -E 'test(/^deepseek_harness_web_identity_stop::/) | test(/web::selection::tests::/) | test(/web::protocol::tests::/) | test(/web::driver::tests::/) | test(/web_prepared::tests::prepared_web_facades_keep_route_endpoint_allowlist_and_access_explicit/) | test(/web_prepared::tests::invalid_prepared_web_endpoint_is_rejected_before_route_admission/)'"
-platform = "any"
-group = "Currentness"
-description = "Run the DeepSeek harness local server currentness nextest suites through Oxide."
 
 [tasks."validate:current-gemini-cli-acp"]
 run = [
@@ -1482,18 +1290,6 @@ run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci --all-featur
 platform = "any"
 group = "Currentness"
 description = "Run the llama.cpp attached currentness nextest suites through Oxide."
-
-[tasks."validate:current-mistral-vibe-headless"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-mistral-vibe --lib --test integration -E 'test(/selection::tests::(stable_release_versions_are_bound_for_claim_classification|published_hops_are_qualified_and_unpublished_holes_stay_excluded|version_stdout_parser_accepts_bare_or_named_stable_release)/) | test(/^mistral_vibe_headless_identity::/) | test(/^mistral_vibe_2_25_4_delta_ledger::/) | test(/^mistral_vibe_2_26_0_delta_ledger::/) | test(/^mistral_vibe_3_0_2_identity_stop::/) | test(/^activity_corpus::/) | test(/^headless_suite::/) | test(/^prepared_facade::/)'"
-platform = "any"
-group = "Currentness"
-description = "Run the Mistral Vibe headless currentness nextest suites through Oxide."
-
-[tasks."validate:current-oh-my-pi-rpc"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-oh-my-pi --lib --test integration -E 'test(/^oh_my_pi_18_8_3_identity::/) | test(/^oh_my_pi_18_12_6_identity::/) | test(/^oh_my_pi_package_identity::/) | test(/^compatibility_corpus::/) | test(/^driver::/) | test(/^prepared_facade::/) | test(/^oh_my_pi_18_2_7_identity::/) | test(/selection::tests::claim_qualifies_both_segments_and_keeps_later_stable_unverified/) | test(/selection::tests::binding_accepts_only_one_bare_semver/)'"
-platform = "any"
-group = "Currentness"
-description = "Run the Oh My Pi RPC currentness nextest suites through Oxide."
 
 [tasks."validate:current-ollama-attached"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-ollama --lib --test integration -E 'test(/^ollama_llama_cpp_pin_identity::/) | test(/^ollama_0_40_12_identity::/) | test(/^ollama_0_40_11_identity::/) | test(/^ollama_0_40_1_identity::/) | test(/^ollama_0_40_0_identity::/) | test(/^ollama_0_34_4_identity::/) | test(/^ollama_0_34_2_identity::/) | test(/^ollama_0_34_0_identity::/) | test(/^ollama_runtime_identity::/) | test(/^prepared_facade::/) | test(/^attached_driver::/) | test(/^connection_lifecycle::/) | test(/^context_window_corpus::/) | test(/^interactive_session_corpus::/) | test(/^conformance::/) | test(/^generation_control_corpus::/) | test(/(descriptor_publishes_maintained_segments_without_filling_published_holes|claim_keeps_historical_native_text_and_adds_manifest_list_runner_milestone|exact_version_codec_separates_qualified_unverified_and_incompatible_points|manifest_list_binds_tag_and_digest_and_skips_unmapped_siblings|runner_pin_is_omitted_unless_the_matching_catalogue_row_has_one)/)'"

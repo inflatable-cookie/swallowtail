@@ -68,11 +68,6 @@ separate. Raw ids stay out of stable diagnostics.
 
 Connection recovery is not implicit session resume.
 
-The first xAI proof fixes `store=false` and claims no durable provider session.
-When the socket closes, reaches its provider lifetime limit, is cancelled, or
-loses its connection-local continuation, the runtime session ends. It exposes
-no `SessionResumeBinding`.
-
 The driver cannot:
 
 - enable provider storage to make recovery easier
@@ -86,11 +81,9 @@ operation. That is not transparent recovery of the old session.
 
 ## Cancellation, Deadline, And Close
 
-Provider documentation for the first xAI text Responses WebSocket does not
-define a turn-cancel message. Cancellation or deadline therefore closes the
-owned socket, stops local reads and writes, joins all work, releases the
-credential, and ends the whole session. It must not report native provider
-cancellation or preserve the connection for another turn.
+On routes without native turn cancellation, cancellation or deadline closes
+the owned connection, stops local reads and writes, joins work, and releases
+the credential. It ends the session.
 
 Provider connection-limit errors, protocol errors, disconnect, consumer
 cancellation, deadline expiry, credential cleanup failure, and ordinary close
@@ -134,9 +127,8 @@ A portable billed-cost observation contains:
 - evidence that the provider, not Swallowtail, declared the amount billed
 - the exact operation, turn, route, access profile, and provider attempt scope
 
-Floating-point currency is not a stable record. For xAI,
-`cost_in_usd_ticks` is recorded as an integer with currency `USD` and denominator
-`10,000,000,000` ticks per USD.
+Record currency as integer units with the exact denominator supplied by the
+provider.
 
 Streaming cost observations follow the provider's cumulative semantics. The
 latest observation replaces an earlier value for the same attempt. Swallowtail
@@ -147,25 +139,6 @@ policy.
 Missing billed cost means unknown. It cannot be reconstructed from catalogue
 prices. Billed cost never authorizes retry, fallback, model selection, or a
 billing-boundary change.
-
-## First xAI Subset
-
-The first provider proof binds:
-
-- provider-supported xAI Responses WebSocket at one exact host-approved `wss`
-  endpoint
-- xAI public API bearer-key access, prepaid or usage-billed API credits, the
-  `api.x.ai` endpoint audience, and provider support authority
-- direct-model interactive session execution
-- one exact configured model route; no alias or model fallback
-- `store=false`
-- text input and text output only
-- one active turn and connection-local latest-response continuation
-- final token usage and provider-billed cost
-
-It excludes model catalogue HTTP, provider and client tools, external search,
-attachments, structured output, warmup, background mode, persistent storage,
-automatic retry, reconnect, resume, and live authentication from default QA.
 
 ## Conformance
 

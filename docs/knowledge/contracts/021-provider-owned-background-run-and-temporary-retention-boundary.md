@@ -142,30 +142,6 @@ cleanup. Drop sends no delete request.
 No global executor, detached poller, reader, timer, callback, credential task,
 or cleanup task is permitted.
 
-## First OpenAI Responses Subset
-
-The first proof binds:
-
-- the provider-supported OpenAI public Responses API
-- `POST /v1/responses` with `background=true`, `stream=true`, and `store=false`
-- `GET /v1/responses/{response_id}` for bounded status retrieval
-- streaming retrieval with `stream=true` and
-  `starting_after=<sequence_number>` for one reattachment
-- `POST /v1/responses/{response_id}/cancel` for native cancellation
-- `DELETE /v1/responses/{response_id}` for one terminal response-cleanup
-  attempt
-- public API-key access, API billing, the exact `api.openai.com` audience, and
-  provider support authority
-- one exact configured model and positive maximum-output-token bound
-- one explicit operation deadline
-- text input and output, status, usage, rate, and request-correlation evidence
-
-Temporary provider retention is required even with `store=false`. The subset
-excludes tools, search, files, conversations, durable response recovery,
-webhooks, Batch API, attachments, structured output, retry, fallback, model
-defaults, ChatGPT or Codex login, subscription OAuth, and live access from
-default QA.
-
 ## Conformance
 
 Deterministic dated fixtures and loopback HTTP/SSE tests must prove:

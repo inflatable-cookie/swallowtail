@@ -75,31 +75,10 @@ The driver performs one exact `thread/read` with turns included. Missing exact
 turns fail closed. It sends no turn start, interrupt, thread resume, archive,
 restore, or delete request.
 
-## OpenAI Background
-
-`OpenAiBackgroundPreparedIntegration::prepare_run_reconciliation` restores one
-exact background response checkpoint and performs one bounded response retrieval.
-See the [OpenAI background guide](openai-background-prepared-integration.md)
-for checkpoint persistence, optional controlled detachment, and exact terminal
-mapping.
-
-## Anthropic Managed Agents
-
-`AnthropicManagedPreparedIntegration::prepare_run_reconciliation` restores one
-exact Managed Agents run checkpoint and performs bounded session plus paginated
-persisted-event reads. A separate
-`prepare_recovered_cleanup` operation accepts only the separately emitted
-owned-resource cleanup binding. Reconciliation cannot answer a waiting
-callback or clean resources; cleanup cannot interrupt active or ambiguous
-work. See the
-[Anthropic Managed Agent guide](anthropic-managed-agent-prepared-integration.md)
-for the full persistence and cleanup sequence.
-
 ## Route Availability
 
 `codex.app-server` and `opencode.http` implement session reconciliation.
-`openai.background` and `anthropic.managed-agent` implement exact provider-run
-reconciliation. Kimi local server implements exact-turn reconciliation. Do not
+Kimi local server implements exact-turn reconciliation. Do not
 derive capability from provider family, session load support, durable
 retention, or another transport.
 
@@ -114,10 +93,7 @@ Kimi ACP continuation-recovery paths without changing reconciliation truth.
 
 ## Example And Validation
 
-The compile-tested
-[Anthropic Managed Agent example](../../crates/swallowtail-adapter-anthropic/examples/prepared_managed_agent.rs)
-shows the recoverable-run, reconciliation, and recovered-cleanup constructors
-together. The [working-state restoration guide](working-state-restoration.md)
+The [working-state restoration guide](working-state-restoration.md)
 shows the prepared facade and its outcome match with an inline example.
 
 Validate without provider work:

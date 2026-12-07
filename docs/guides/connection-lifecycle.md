@@ -15,8 +15,6 @@ Eight production routes currently export an `AddableRouteDescriptor`:
 
 | Route | Topology | Host service for Available | Credential |
 | --- | --- | --- | --- |
-| `anthropic.messages` | hosted | Credential | secret API-key field `api_key`; env name `ANTHROPIC_API_KEY` is a name, not a value |
-| `deepseek.continuation` | hosted | Credential | secret API-key field `api_key`; no environment name |
 | `kimi-platform.chat` | hosted | Credential | secret Platform API-key field `api_key`; no environment name |
 | `codex.app-server` | installed | Process | none; cached local ChatGPT login |
 | `claude-agent.acp` | installed | Process | none; inherited local Claude subscription |
@@ -56,8 +54,6 @@ Preparation stays after admission. Enablement is not 047 `Ready` /
 Call the adapter-local constructor with the same `HostServices` the later
 prepare will use:
 
-- `anthropic_messages_addable_route_descriptor`
-- `deepseek_continuation_addable_route_descriptor`
 - `kimi_platform_chat_addable_route_descriptor`
 - `codex_app_server_addable_route_descriptor`
 - `claude_agent_acp_addable_route_descriptor`
@@ -177,8 +173,6 @@ Build the route-local preparation input from the admitted record. Each
 constructor selects the exact route fields, retypes their opaque references for
 the adapter's host service, and leaves resolution to that host boundary:
 
-- `AnthropicPreparationInput::from_admitted` then `prepare_anthropic_direct`
-- `DeepSeekPreparationInput::from_admitted` then `prepare_deepseek_direct`
 - `KimiPlatformPreparationInput::from_admitted` then
   `prepare_kimi_platform_direct`
 - `CodexPreparationInput::from_admitted` then `prepare_codex` with
@@ -232,8 +226,6 @@ after this handoff; this facade does not start a session.
 
 Compile-tested Contract 057 examples:
 
-- [Anthropic Messages](../../crates/swallowtail-adapter-anthropic/examples/connection_lifecycle.rs)
-- [DeepSeek continuation](../../crates/swallowtail-adapter-deepseek/examples/connection_lifecycle.rs)
 - [Kimi Platform Chat](../../crates/swallowtail-adapter-kimi-platform/examples/connection_lifecycle.rs)
 - [Codex app-server](../../crates/swallowtail-adapter-codex/examples/connection_lifecycle.rs)
 - [Claude Agent ACP](../../crates/swallowtail-adapter-claude-agent/examples/connection_lifecycle.rs)
@@ -242,8 +234,6 @@ Compile-tested Contract 057 examples:
 
 Realized addable-route sequences:
 
-- [Anthropic Messages](anthropic-direct-prepared-integration.md)
-- [DeepSeek continuation](deepseek-prepared-integration.md)
 - [Kimi Platform Chat](kimi-platform-prepared-integration.md)
 - [Codex app-server](codex-prepared-integration.md); `codex.exec` is not
   addable

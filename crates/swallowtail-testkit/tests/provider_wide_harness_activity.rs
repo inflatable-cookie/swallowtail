@@ -11,7 +11,7 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
         "044-observable-agent-activity-and-disclosure"
     );
     let routes = inventory["routes"].as_array().expect("routes are an array");
-    assert_eq!(routes.len(), 36);
+    assert_eq!(routes.len(), 26);
 
     let ids = routes
         .iter()
@@ -20,7 +20,6 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
     assert_eq!(
         ids,
         BTreeSet::from([
-            "anthropic.managed-agent",
             "claude-agent.acp",
             "claude-agent.sdk",
             "claude-code.headless",
@@ -29,14 +28,11 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
             "cline.headless",
             "codex.app-server",
             "codex.exec",
-            "command-code.headless",
             "copilot-cli.acp",
             "cursor-agent.acp",
             "cursor-agent.catalogue",
             "cursor-agent.headless",
             "deepagents.acp",
-            "deepseek-harness.jsonrpc",
-            "deepseek-harness.local-server",
             "gemini-cli.acp",
             "gemini-cli.headless",
             "goose.acp",
@@ -46,16 +42,10 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
             "kimi-code.headless",
             "kimi-code.local-server",
             "kiro.acp",
-            "mistral-vibe.headless",
-            "muse-code.headless",
-            "oh-my-pi.rpc",
             "opencode.acp",
             "opencode.http",
             "pi.rpc",
             "pi.sdk-sidecar",
-            "qoder.headless",
-            "qwen.headless",
-            "zcode.app-server",
         ])
     );
 
@@ -70,12 +60,7 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
         }
         let expected_unknown_posture = if matches!(
             route["id"].as_str(),
-            Some(
-                "claude-agent.sdk"
-                    | "claude-code.response-only"
-                    | "qoder.headless"
-                    | "pi.sdk-sidecar"
-            )
+            Some("claude-agent.sdk" | "claude-code.response-only" | "pi.sdk-sidecar")
         ) {
             "fail-closed"
         } else {
@@ -113,24 +98,18 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
         }
     }
 
-    assert_eq!(profiles.len(), 42);
+    assert_eq!(profiles.len(), 29);
     for expected in [
         ("claude-agent.acp", "structured-run"),
         ("claude-agent.acp", "interactive-session"),
-        ("command-code.headless", "structured-run"),
-        ("command-code.headless", "interactive-session"),
         ("grok-build.acp", "structured-run"),
         ("grok-build.acp", "interactive-session"),
         ("kimi-code.local-server", "structured-run"),
         ("kimi-code.local-server", "interactive-session"),
         ("opencode.http", "structured-run"),
         ("opencode.http", "interactive-session"),
-        ("oh-my-pi.rpc", "structured-run"),
-        ("oh-my-pi.rpc", "interactive-session"),
         ("pi.rpc", "structured-run"),
         ("pi.rpc", "interactive-session"),
-        ("qwen.headless", "structured-run"),
-        ("qwen.headless", "interactive-session"),
     ] {
         assert!(
             profiles.contains(&expected),
@@ -167,21 +146,13 @@ fn catalogue_and_management_roles_are_not_misreported_as_ordinary_activity() {
             ("codex.app-server", "provider-session-management"),
             ("cursor-agent.catalogue", "model-catalogue"),
             ("grok-build.catalogue", "model-catalogue"),
-            ("deepseek-harness.local-server", "interactive-session"),
-            ("deepseek-harness.local-server", "model-catalogue"),
-            (
-                "deepseek-harness.local-server",
-                "provider-session-management",
-            ),
             ("gemini-cli.headless", "provider-session-management"),
             ("kimi-code.local-server", "model-catalogue"),
             ("kimi-code.local-server", "provider-session-management"),
             ("opencode.http", "model-catalogue"),
             ("opencode.http", "provider-session-management"),
-            ("oh-my-pi.rpc", "model-catalogue"),
             ("pi.rpc", "model-catalogue"),
             ("pi.sdk-sidecar", "model-catalogue"),
-            ("qwen.headless", "model-catalogue"),
         ])
     );
 }

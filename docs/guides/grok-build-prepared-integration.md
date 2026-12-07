@@ -1,7 +1,6 @@
 # Grok Build Prepared Integration
 
-Use `swallowtail-adapter-grok` for the installed Grok Build ACP harness. It is
-separate from xAI's hosted Responses WebSocket route.
+Use `swallowtail-adapter-grok` for the installed Grok Build ACP harness.
 New to the shared vocabulary? Read [Key Concepts](key-concepts.md).
 
 The route is `grok-build.acp`, driver ID `swallowtail.grok-build.acp`, over

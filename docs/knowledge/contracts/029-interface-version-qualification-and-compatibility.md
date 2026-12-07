@@ -431,13 +431,8 @@ or evidence revision. They do not invent a semantic version. Runtime capability
 negotiation may narrow qualified behavior or stop an unverified attempt; it
 cannot convert unverified evidence into qualified support.
 
-Exact-only surfaces (Bedrock Runtime service, Bedrock catalogue service,
-llama-cpp attached and owned) keep this posture by explicit recorded
-disposition rather than by silence: see Exact-Only Claims in the provider
-route matrix. Bedrock Runtime's SDK axis has a separate ordered claim. The
-Bedrock catalogue SDK's exact claim was reopened for the approved v0.5.2 sweep
-and now has its own evidence-backed semantic claim; that qualification does
-not infer support for either service API.
+The llama.cpp attached and owned surfaces use exact opaque claims. See the
+[provider route matrix](../../guides/provider-route-matrix.md#exact-only-claims).
 
 ## Conformance
 
@@ -508,41 +503,6 @@ session attachment behavior requires its own corpus and claim revision.
 Preparation and catalogue preflight select one wire and its matching sidecar
 source before launch. Start-up checks the observed identity against that
 binding. An identity mismatch fails the operation and joins the process.
-
-## Oh My Pi Mapping
-
-Oh My Pi is not another point on `pi.package`. Its first claim binds
-`@oh-my-pi/pi-coding-agent@17.2.9` on the separate `oh-my-pi.package` axis and
-the `oh-my-pi.rpc-v2-v17.2.9` behavior revision. Exact npm integrity, release
-commit, RPC negotiation, frame bounds, pre-turn lifecycle, and terminal event
-are frozen together.
-
-The qualified package window currently extends through exact `17.4.0` on that
-same behavior revision. Later stable OMP releases remain unverified newer.
-They do not extend the guarantee or inherit new command, tool, session, or
-subagent authority. `pi.rpc` and `oh-my-pi.rpc` cannot substitute for each
-other.
-
-## OpenAI Background Mapping
-
-The current OpenAI Background claim binds exact opaque facade point
-`openai-responses-background-2026-08-23-service-tier` on axis
-`openai.responses-background-facade` to behavior revision
-`openai.responses-background-v3` and claim revision
-`openai.responses-background-window-1`. The earlier point
-`openai-responses-background-2026-08-23` with behavior revision
-`openai.responses-background-v2` remains frozen historical evidence and is not
-a second executable segment.
-
-The current point admits adapter-local explicit `service_tier: "default"` only
-for ordinary attached runs and one in-process reattachment. Omission remains
-distinct and preserves the earlier create bytes. The binding qualifies
-requested and dispatched state only; it does not observe the returned tier or
-claim project configuration, price, latency, capacity, entitlement, fallback,
-or provider acceptance. Active-run detachment rejects before effects, and an
-adapter-owned cursor marker makes selected-tier checkpoints non-reconcilable
-before network work. Other current request and returned-tier spellings remain
-withheld.
 
 ## Gemini Live Mapping
 

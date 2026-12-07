@@ -50,24 +50,11 @@ are not durable adapter-instance identities.
 
 ## Coverage Posture
 
-Swallowtail aims to support as many useful harness and model-provider surfaces
-as practical. Coverage grows through explicit adapter implementations and
-conformance evidence, not conditionals in one generic connector.
-
-Initial research candidates include, without limiting later coverage:
-
-- Codex
-- Claude Code
-- OpenCode
-- Cursor
-- Pi
-- Kimi
-- xAI/Grok direct routes
-- GLM, Qwen, and DeepSeek hosted and open-weight routes
-- local model runtimes, including potential Monkey-backed routes
-
-This list records operator scope, not verified current transport availability.
-Official surface and capability research must precede implementation cards.
+The [route disposition register](../architecture/route-dispositions.md)
+governs the v0.8 integration scope. The
+[provider route matrix](../../guides/provider-route-matrix.md) records the
+current source inventory. Official surface and capability research must
+precede implementation.
 
 ## Stability Gate
 

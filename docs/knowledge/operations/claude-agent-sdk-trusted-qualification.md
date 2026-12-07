@@ -156,4 +156,12 @@ transport. Each allowed tool dispatched once and each denied tool
 dispatched zero times. The prepared cases kept the root-only degraded
 cleanup receipt and observed native and driver waits.
 
-Darwin arm64 requires its own original receipt for this extension.
+The first two Darwin arm64 attempts did not acquire a hosted runner and
+executed zero steps. [Job 146816088998](https://github.com/inflatable-cookie/swallowtail/actions/runs/47858807518/job/146816088998)
+ran and retained 23 passing cases. These cover every selected case for
+`0.3.323` and `0.3.324` and the prepared Allow case for `0.3.325`. The
+following case recorded driver and native waits, then failed to retain
+its observer file. The observer now saves its evidence before sending
+the close receipt. [Job 146831343197](https://github.com/inflatable-cookie/swallowtail/actions/runs/47876926662/job/146831343197)
+is the continuation for the remaining 142 original cases. The Darwin
+qualification remains open until those cases pass.

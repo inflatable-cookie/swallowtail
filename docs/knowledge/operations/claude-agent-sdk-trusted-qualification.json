@@ -395,6 +395,32 @@
         "mcp-allow": 15,
         "mcp-deny": 15
       }
+    },
+    "retainedDarwinPartial": {
+      "runId": 47858807518,
+      "jobId": 146816088998,
+      "implementationHead": "fdc094f1db7c43de130aff869b6e9b71d505a9a0",
+      "os": "macOS-15.8.2-arm64-arm-64bit-Mach-O",
+      "runnerImage": {
+        "imageOS": "macos15",
+        "imageVersion": "20261130.0572.1"
+      },
+      "workflowSha": "535f91f91eb9d78d9da386a5cc245fc8bb255cf8",
+      "artifactId": 16083818292,
+      "artifactSha256": "c6a6f116a1eb1b941ad07d67c6599e81390eaaff8cf11edc4967c3d9527a3954",
+      "resultSha256": "14ea1a0d63022af7aefb5e4c054bb959f1576ada92d4182afb28a79168051686",
+      "node": {
+        "archiveSha256": "72d5d8832b41c9d9646197af614ffd751406ea4d215060eb91b98864e1919a3e",
+        "binarySha256": "68f4d07ca49e0500cc135c7e0a445093e228e42e126ac22306d045f0a8c2636b",
+        "version": "22.23.3"
+      },
+      "cases": 23,
+      "observationsStoppedAt": {
+        "sdkVersion": "0.3.325",
+        "driver": "prepared",
+        "case": "deny",
+        "reason": "Observer exit hook left an empty file after the driver had joined."
+      }
     }
   }
 }

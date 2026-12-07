@@ -1,18 +1,23 @@
 name: ACP trusted original qualification
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
-      - 'crates/swallowtail-adapter-claude-agent/src/**'
-      - 'crates/swallowtail-adapter-claude-agent/sidecar/**'
+      - 'crates/swallowtail-adapter-claude-agent/src/driver.rs'
+      - 'crates/swallowtail-adapter-claude-agent/src/driver/**'
+      - 'crates/swallowtail-adapter-claude-agent/src/trusted_native_tests.rs'
+      - 'crates/swallowtail-adapter-claude-agent/tests/acp_guard_scope.rs'
       - 'crates/swallowtail-adapter-claude-agent/tests/fixtures/claude-agent-acp-0.106.0/**'
       - 'crates/swallowtail-adapter-claude-agent/tests/fixtures/claude-agent-acp-0.113.0/**'
-      - 'crates/swallowtail-host-local/src/captured_manifest.rs'
-      - 'crates/swallowtail-host-local/src/captured_source.rs'
+      - 'crates/swallowtail-adapter-claude-agent/sidecar/claude-agent-acp-guard-graphs/**'
+      - 'crates/swallowtail-adapter-claude-agent/sidecar/claude-agent-acp-guard-loader.mjs'
+      - 'crates/swallowtail-adapter-claude-agent/sidecar/claude-agent-acp-guard-v1-inventory.json'
+      - 'crates/swallowtail-acp-client/**'
+      - 'crates/swallowtail-protocol-acp/**'
+      - 'scripts/check-claude-acp-guard-api.sh'
       - 'scripts/claude-acp-trusted-*'
       - '.github/workflows/acp239-trusted-native.yml'
-      - 'effigy.toml'
-      - 'Cargo.lock'
 
 permissions:
   contents: read

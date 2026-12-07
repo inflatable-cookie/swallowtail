@@ -24,6 +24,21 @@ PLAN_SHA = "e177a8267f37f8269533ce82fa20ddd89c1784bc0e37cbcf0efdaa15f1e29502"
 CASES = ("allow", "deny", "user-deny", "managed-deny", "cancel", "error")
 
 
+def default_prepared_driver():
+    """The prepared example path: explicit override, else the build output.
+
+    The declared build selector puts the example through Oxide, which may
+    place it outside this checkout's target directory; an `oxide exec`
+    lease names that directory in CARGO_TARGET_DIR. CI keeps its normal
+    plain-Cargo output path because the variable is unset there."""
+    override = os.environ.get("SDK240_PREPARED_DRIVER")
+    if override:
+        return override
+    target = os.environ.get("CARGO_TARGET_DIR")
+    base = Path(target) if target else ROOT / "target"
+    return str(base / "debug/examples/sdk240-trusted-prepared")
+
+
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -351,10 +366,7 @@ def case(
     ]
     if prepared:
         command = [
-            os.environ.get(
-                "SDK240_PREPARED_DRIVER",
-                str(ROOT / "target/debug/examples/sdk240-trusted-prepared"),
-            ),
+            default_prepared_driver(),
             str(config_path),
         ]
         if os.environ.get("GITHUB_ACTIONS") == "true":
@@ -772,11 +784,7 @@ def originals(work, inside=False):
             "-e",
             "SDK240_TRUSTED_SCOPE=" + os.environ.get("SDK240_TRUSTED_SCOPE", "full"),
             "-e",
-            "SDK240_PREPARED_DRIVER="
-            + os.environ.get(
-                "SDK240_PREPARED_DRIVER",
-                str(ROOT / "target/debug/examples/sdk240-trusted-prepared"),
-            ),
+            "SDK240_PREPARED_DRIVER=" + default_prepared_driver(),
             "-e",
             "GITHUB_SHA=" + os.environ["GITHUB_SHA"],
             "-v",

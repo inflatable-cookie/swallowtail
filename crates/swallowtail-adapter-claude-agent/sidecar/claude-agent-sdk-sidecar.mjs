@@ -730,10 +730,16 @@ const MCP_STATUS_DECLARED_KEYS = new Set([
   "tools",
 ]);
 
-function projectMcpStatuses(reported, servers) {
+// The newer native mcp_status rows carry these fields even though the SDK
+// declaration still describes the earlier shape. The scoped stdio projection
+// uses only the connection status. Research 502 records the artifact binding.
+const MCP_STATUS_NATIVE_STDIO_KEYS = new Set(["transport", "error_code", "capabilities"]);
+
+function projectMcpStatuses(reported, servers, sdkVersion) {
   if (!Array.isArray(reported) || reported.length !== servers.length) {
     throw new SidecarFailure("mcp_status_invalid");
   }
+  const nativeStdioMetadata = Number(sdkVersion.split(".")[2]) >= 323;
   const projected = [];
   for (const server of servers) {
     const row = reported.find((entry) => entry && entry.name === server.name);
@@ -741,9 +747,15 @@ function projectMcpStatuses(reported, servers) {
       throw new SidecarFailure("mcp_status_invalid");
     }
     for (const key of Object.keys(row)) {
-      if (!MCP_STATUS_DECLARED_KEYS.has(key)) {
+      if (
+        !MCP_STATUS_DECLARED_KEYS.has(key) &&
+        !(nativeStdioMetadata && MCP_STATUS_NATIVE_STDIO_KEYS.has(key))
+      ) {
         throw new SidecarFailure("mcp_status_invalid");
       }
+    }
+    if (Object.hasOwn(row, "transport") && row.transport !== "stdio") {
+      throw new SidecarFailure("mcp_status_invalid");
     }
     const status = row.status;
     let kind;
@@ -1663,7 +1675,7 @@ async function handleOpen(params) {
   let mcpServerStatus;
   if (mcpServers.length > 0) {
     const reported = await boundedControl(() => query.mcpServerStatus(), "mcp_status_invalid");
-    mcpServerStatus = projectMcpStatuses(reported, mcpServers);
+    mcpServerStatus = projectMcpStatuses(reported, mcpServers, expectedPair.sdkVersion);
   }
   if (!state.native) {
     throw new SidecarFailure("native_child_unavailable");

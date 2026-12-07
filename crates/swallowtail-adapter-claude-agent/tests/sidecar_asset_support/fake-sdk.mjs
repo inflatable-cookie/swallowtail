@@ -777,6 +777,7 @@ function mcpStatusRows(options) {
     "mcp-disabled": "disabled",
     "mcp-pending": "pending",
     "mcp-unknown-status": "fixture-future",
+    "mcp-native-stdio-failed": "failed",
   };
   const status = scenarioStatus[SCENARIO] ?? "connected";
   const rows = names.map((name) => ({
@@ -800,7 +801,14 @@ function mcpStatusRows(options) {
       },
     ],
   }));
-  if (SCENARIO === "mcp-undeclared-url") {
+  if (SCENARIO.startsWith("mcp-native-")) {
+    rows.forEach((row) => {
+      row.transport = SCENARIO === "mcp-native-http" ? "http" : "stdio";
+      row.capabilities = { experimental: { "fixture-only": true } };
+      if (status === "failed") row.error_code = "fixture-only-native-error";
+      if (SCENARIO === "mcp-native-unknown") row.unknown = "fixture-only-unknown";
+    });
+  } else if (SCENARIO === "mcp-undeclared-url") {
     rows.forEach((row) => {
       row.url = "http://127.0.0.1:65001/fixture-only-undeclared";
     });

@@ -7,6 +7,34 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 const config = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const events = [], children = [];
+function observeMcpStatus(stream) {
+  let pending = "";
+  const push = stream.push;
+  stream.push = function (chunk, encoding) {
+    if (chunk === null) return push.call(this, chunk, encoding);
+    pending += chunk.toString();
+    let end;
+    while ((end = pending.indexOf("\n")) !== -1) {
+      const line = pending.slice(0, end);
+      pending = pending.slice(end + 1);
+      let record;
+      try { record = JSON.parse(line); } catch { continue; }
+      const rows = record?.response?.response?.mcpServers;
+      if (!Array.isArray(rows)) continue;
+      const shape = rows.map((row) => ({
+        selected: row?.name === "fixture",
+        keys: Object.keys(row ?? {}).sort(),
+        status: ["connected", "pending", "failed", "disabled", "needs-auth"].includes(row?.status)
+          ? row.status : "other",
+      }));
+      events.push({event:"native_mcp_status", rows:shape});
+      // A rejected open can stop the sidecar before its exit observer runs.
+      writeFileSync(config.observation, JSON.stringify({events}));
+    }
+    if (pending.length > 1048576) pending = "";
+    return push.call(this, chunk, encoding);
+  };
+}
 const originalSpawn = cp.spawn;
 cp.spawn = (command, args, options) => {
   if (command !== config.native) throw new Error("unexpected sidecar child");
@@ -15,6 +43,7 @@ cp.spawn = (command, args, options) => {
     ANTHROPIC_API_KEY: "owned-fixture-key",
     ANTHROPIC_BASE_URL: config.environment.ANTHROPIC_BASE_URL,
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1" } });
+  if (config.case.startsWith("mcp-")) observeMcpStatus(child.stdout);
   const observed = { child, closed: false, exited: false, stderr: "" };
   child.once("exit", (code, signal) => {
     observed.exited = true;

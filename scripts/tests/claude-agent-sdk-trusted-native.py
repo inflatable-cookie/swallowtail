@@ -51,7 +51,7 @@ class TrustedTests(unittest.TestCase):
             ["0.3.322"] + [row["sdk_version"] for row in artifacts],
         )
         self.assertEqual(
-            T.qualification_cases(T.CURRENT_SCOPE),
+            T.qualification_cases(T.CURRENT_SCOPE, "darwin-arm64"),
             [
                 ("prepared", "allow", False),
                 ("prepared", "deny", False),
@@ -65,6 +65,10 @@ class TrustedTests(unittest.TestCase):
                 ("prepared", "next-turn", True),
                 ("sdk-options", "selected-user-deny", False),
             ],
+        )
+        self.assertEqual(
+            T.qualification_cases(T.CURRENT_SCOPE, "linux-x64"),
+            [("prepared", "mcp-allow", False), ("prepared", "mcp-deny", False)],
         )
 
     def test_owned_mcp_peer_dispatches_and_returns_the_exact_result(self):
@@ -334,6 +338,10 @@ class AssertionTests(unittest.TestCase):
             with self.subTest(event=event), self.assertRaises(ValueError):
                 T.assert_case(edited, row["sdk_version"], "prepared")
                 T.assert_current_prepared(edited, row)
+        edited = copy.deepcopy(fixture)
+        next(e for e in edited["events"] if e["event"] == "tool_ended").pop("isError")
+        with self.assertRaisesRegex(ValueError, "tool decision outcome"):
+            T.assert_case(edited, row["sdk_version"], "prepared")
         fixture["effectContent"] = "called\ncalled\n"
         with self.assertRaisesRegex(ValueError, "dispatch count"):
             T.assert_case(fixture, row["sdk_version"], "prepared")

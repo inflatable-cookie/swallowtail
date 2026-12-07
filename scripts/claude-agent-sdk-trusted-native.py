@@ -745,7 +745,7 @@ def assert_case(result, version, driver):
                 "correlated tool activity",
             )
             need(
-                events[done[0]].get("isError") is not allow,
+                events[done[0]].get("isError") is (not allow),
                 "tool decision outcome",
             )
     else:
@@ -792,8 +792,12 @@ def qualification_plan(scope):
     raise ValueError("unknown trusted proof scope")
 
 
-def qualification_cases(scope):
+def qualification_cases(scope, target):
     if scope == CURRENT_SCOPE:
+        mcp_cases = [("prepared", name, False) for name in ("mcp-allow", "mcp-deny")]
+        if target == "linux-x64":
+            # Run 47849203293 settled the other nine cases per pair on Linux.
+            return mcp_cases
         return (
             [
                 ("prepared", name, False)
@@ -803,10 +807,9 @@ def qualification_cases(scope):
                     "user-deny",
                     "managed-deny",
                     "error",
-                    "mcp-allow",
-                    "mcp-deny",
                 )
             ]
+            + mcp_cases
             + [("prepared", name, True) for name in ("deadline", "cancel", "next-turn")]
             + [("sdk-options", "selected-user-deny", False)]
         )
@@ -925,7 +928,7 @@ def originals(work, inside=False):
     }
     failures = []
     for row in manifest["tuples"]:
-        for driver, name, lifecycle in qualification_cases(scope):
+        for driver, name, lifecycle in qualification_cases(scope, target):
             result = case(
                 Path(row["root"]),
                 Path(row["sdk"]),

@@ -641,6 +641,10 @@ still passes `settingSources: []`. From `0.3.333`, the SDK defaults to
 sending declared stdio MCP configuration during initialize. Earlier
 qualified pairs use argv. The prepared route still requires connected
 status for each required server and mediates each declared tool call.
+The original artifacts from SDK `0.3.323` can attach native metadata to
+MCP status rows. The sidecar checks the reported transport when present
+and keeps the projected status limited to the declared server and its
+connection outcome.
 
 `ClaudeAgentSdkSessionProfile` stays `Copy`. Declared servers live on
 `ClaudeAgentSdkMcpBinding`, produced by `with_mcp_servers`. Preparation takes

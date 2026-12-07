@@ -45,7 +45,7 @@ selected package, manifest and native version before opening.
 | .323–.325 | New managed-settings initialization is opt-in. The sidecar supplies neither a managed settings override nor user setting sources. Native managed denial, callbacks, tool activity and startup need original controls. The .325 in-process MCP filtering change concerns a different transport. |
 | .326–.330 | `.326` adds opt-in forwarding of external MCP declarations in initialize. The selected custom spawn still defaults to argv through .330. JSON-RPC ID and reconnect changes to SDK-created servers do not apply to the sidecar's declared stdio servers. Hook and agent option validation sees the sidecar's existing empty hook and agent sets. |
 | .331–.332 | The SDK sets `BUN_ENABLE_CRASH_REPORTING=0` by default in its requested child environment. The sidecar retains its child environment policy. The prepared route still ignores the value returned by `setPermissionMode` and consumes the established result and effective-mode evidence. Managed sideload refusal remains native policy. |
-| .333–.335 | With external MCP declarations, the default is now initialize rather than argv. The paired native releases understand it. The selected proof must check connected stdio MCP, both permission outcomes, continued output and close with this default. In-process MCP, browser, transcript, optional hooks and auto-mode extensions stay outside this route's selected options. |
+| .333–.335 | External MCP declarations now travel during initialize by default. The paired native releases understand it. The selected proof must check connected stdio MCP, both permission outcomes, continued output and close with this default. In-process MCP, browser, transcript, optional hooks and auto-mode extensions stay outside this route's selected options. |
 | .336–.337 | Additional directory initialize and permission classifications are unselected. The terminal classification and cancellation cases cover the exact changed native executables. Restore, fork and auto-mode behaviors are outside the prepared fresh/default-mode scenario. |
 
 All native binaries change, so wrapper inspection alone supplies no
@@ -55,6 +55,22 @@ peers and the actual prepared SDK route. The scope is permissions before
 effect, denial continuation, initialization and MCP delivery, usage and
 typed failure, cancellation, deadline and recipient reuse, and actual
 native and driver waits. The prior evidence retains its exact source scope.
+
+### Native MCP status
+
+The first [Linux original run](https://github.com/inflatable-cookie/swallowtail/actions/runs/47849203293/job/146733068795)
+completed all 165 cases. The 135 cases without declared MCP passed. The
+30 stdio MCP cases stopped before a turn with `mcp_status_invalid`.
+
+The exact `2.1.337` Linux x64 executable emits `transport` on native
+`mcp_status` rows and can attach `error_code` and `capabilities` to
+local stdio rows. The root SDK entry returns those rows directly. The
+SDK declaration still describes the earlier shape. For the new pairs,
+the sidecar accepts the explicit `stdio` transport and discards these
+metadata fields. Required server readiness, exact names, the callback
+boundary and the projected row shape stay strict. The added parser
+branch runs only when there are declared MCP servers, so the Linux
+follow-up can reuse the 135 passing cases.
 
 The v1 package/native boundary, unpublished gaps, default
 `0.3.293`/`2.1.293`, independent Node/wire/source axes and registered-tool

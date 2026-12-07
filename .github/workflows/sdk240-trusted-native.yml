@@ -10,6 +10,7 @@ on:
       - 'crates/swallowtail-adapter-claude-agent/tests/fixtures/claude-agent-sdk*/**'
       - 'scripts/claude-agent-sdk-trusted-*'
       - 'scripts/tests/claude-agent-sdk-trusted-*'
+      - 'scripts/run-claude-agent-sdk-trusted-native.sh'
       - '.github/workflows/sdk240-trusted-native.yml'
 permissions:
   contents: read

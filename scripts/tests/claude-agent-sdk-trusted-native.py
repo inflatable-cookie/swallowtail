@@ -67,7 +67,7 @@ class TrustedTests(unittest.TestCase):
             ],
         )
 
-    def test_owned_mcp_peer_and_currentness_assertions(self):
+    def test_owned_mcp_peer_dispatches_and_returns_the_exact_result(self):
         with tempfile.TemporaryDirectory() as temporary:
             effect = Path(temporary) / "owned-effect"
             requests = [
@@ -100,41 +100,6 @@ class TrustedTests(unittest.TestCase):
             self.assertEqual(replies[1]["result"]["tools"][0]["name"], "echo")
             self.assertEqual(replies[2]["result"]["content"][0]["text"], "owned result")
             self.assertEqual(effect.read_text(), "called\n")
-
-        fixture = self.fixture("prepared", "allow")
-        fixture.update(case="mcp-allow", effectContent="called\n")
-        fixture["callbacks"][0]["toolName"] = "mcp__fixture__echo"
-        next(e for e in fixture["events"] if e["event"] == "tool_started")[
-            "toolName"
-        ] = "mcp__fixture__echo"
-        next(e for e in fixture["events"] if e["event"] == "turn_ended")["usage"] = {
-            "inputTokens": 32,
-            "outputTokens": 8,
-        }
-        fixture["events"] += [
-            {"event": "spawn", "args": ["--await-initialize"]},
-            {
-                "event": "wire",
-                "type": "response",
-                "data": {
-                    "mcpServerStatus": [{"name": "fixture", "status": "connected"}],
-                },
-            },
-        ]
-        row = {"sdk_version": "0.3.333", "mcp_delivery": "initialize"}
-        T.assert_case(fixture, row["sdk_version"], "prepared")
-        T.assert_current_prepared(fixture, row)
-        for event in ("spawn", "wire", "turn_ended"):
-            edited = copy.deepcopy(fixture)
-            edited["events"] = [
-                record for record in edited["events"] if record["event"] != event
-            ]
-            with self.subTest(event=event), self.assertRaises(ValueError):
-                T.assert_case(edited, row["sdk_version"], "prepared")
-                T.assert_current_prepared(edited, row)
-        fixture["effectContent"] = "called\ncalled\n"
-        with self.assertRaisesRegex(ValueError, "dispatch count"):
-            T.assert_case(fixture, row["sdk_version"], "prepared")
 
     def test_unsafe_sdk_archive_never_extracts(self):
         with tempfile.TemporaryDirectory(dir=os.environ["TMPDIR"]) as temporary:
@@ -337,6 +302,42 @@ export function query({options}) {
 
 
 class AssertionTests(unittest.TestCase):
+    def test_current_mcp_assertions_reject_missing_evidence(self):
+        fixture = self.fixture("prepared", "allow")
+        fixture.update(case="mcp-allow", effectContent="called\n")
+        fixture["callbacks"][0]["toolName"] = "mcp__fixture__echo"
+        next(e for e in fixture["events"] if e["event"] == "tool_started")[
+            "toolName"
+        ] = "mcp__fixture__echo"
+        next(e for e in fixture["events"] if e["event"] == "turn_ended")["usage"] = {
+            "inputTokens": 32,
+            "outputTokens": 8,
+        }
+        fixture["events"] += [
+            {"event": "spawn", "args": ["--await-initialize"]},
+            {
+                "event": "wire",
+                "type": "response",
+                "data": {
+                    "mcpServerStatus": [{"name": "fixture", "status": "connected"}],
+                },
+            },
+        ]
+        row = {"sdk_version": "0.3.333", "mcp_delivery": "initialize"}
+        T.assert_case(fixture, row["sdk_version"], "prepared")
+        T.assert_current_prepared(fixture, row)
+        for event in ("spawn", "wire", "turn_ended"):
+            edited = copy.deepcopy(fixture)
+            edited["events"] = [
+                record for record in edited["events"] if record["event"] != event
+            ]
+            with self.subTest(event=event), self.assertRaises(ValueError):
+                T.assert_case(edited, row["sdk_version"], "prepared")
+                T.assert_current_prepared(edited, row)
+        fixture["effectContent"] = "called\ncalled\n"
+        with self.assertRaisesRegex(ValueError, "dispatch count"):
+            T.assert_case(fixture, row["sdk_version"], "prepared")
+
     def fixture(self, driver="shipped-sidecar", name="deny"):
         silent = name == "managed-deny"
         callbacks = (

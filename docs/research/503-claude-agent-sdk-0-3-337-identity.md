@@ -6,10 +6,12 @@ matching Anthropic's GitHub stable tag. npm published it on 2026-12-04 at
 wrapper selects its exact native partner `2.1.323..=2.1.337`.
 
 The entering claims are qualified-only through SDK `0.3.322` and native
-`2.1.322`, with 35 coupled pairs. The [trusted-runner receipt](../knowledge/operations/claude-agent-sdk-trusted-qualification.md)
-owns the earlier qualification. Every new pair requires its own selected
-prepared-route result. The candidate is a compatible extension of v2
-where the prepared route preserves v2 behavior.
+`2.1.322`, with 35 coupled pairs. Each of the 15 new pairs passed its
+selected route cases on both platforms, extending v2 through `0.3.337`/
+`2.1.337`. At 18:20 UTC on 2026-12-07, npm still listed `0.3.337` as
+`latest` with the frozen tarball integrity, and GitHub listed `v0.3.337`
+as the latest stable release. The [trusted-runner receipt](../knowledge/operations/claude-agent-sdk-trusted-qualification.md)
+binds the results to their artifacts and tested checkouts.
 
 ## Subscription authority
 
@@ -58,7 +60,7 @@ selected package, manifest and native version before opening.
 | .336–.337 | Additional directory initialize and permission classifications are unselected. The terminal classification and cancellation cases cover the exact changed native executables. Restore, fork and auto-mode behaviors are outside the prepared fresh/default-mode scenario. |
 
 All native binaries change, so wrapper inspection alone supplies no
-qualification. The proposed evidence uses the already approved disposable
+qualification. The original proof used the approved disposable
 Linux x64 and Darwin arm64 workflow, exact Node 22.23.3, owned model and MCP
 peers and the actual prepared SDK route. The scope is permissions before
 effect, denial continuation, initialization and MCP delivery, usage and

@@ -2734,20 +2734,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "swallowtail-adapter-antigravity"
-version = "0.8.0"
-dependencies = [
- "futures-channel",
- "futures-executor",
- "futures-util",
- "semver",
- "serde_json",
- "swallowtail-core",
- "swallowtail-runtime",
- "swallowtail-testkit",
-]
-
-[[package]]
 name = "swallowtail-adapter-bedrock"
 version = "0.8.0"
 dependencies = [

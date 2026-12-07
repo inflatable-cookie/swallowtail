@@ -19,7 +19,7 @@ Do not treat a frozen currentness table as still-true official latest.
 Re-probe.
 
 Package scope is the adapter crate name, for example
-`swallowtail-adapter-antigravity`. `validate:focused` and
+`swallowtail-adapter-cursor`. `validate:focused` and
 `package:verify-affected` take one to four exact workspace package names.
 Do not infer scope from changed files.
 

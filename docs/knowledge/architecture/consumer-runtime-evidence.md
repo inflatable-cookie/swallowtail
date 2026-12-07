@@ -2,121 +2,90 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-07-26
+Updated: 2026-12-07
 
 ## Purpose
 
-Record the realized runtime shapes in the first two consumers. This is not a
-final Swallowtail trait design.
+Record who depends on Swallowtail today, what each uses, and the realized
+runtime shapes. This is not a final Swallowtail trait design.
+
+## Current Consumers
+
+Verified against sibling checkouts on 2026-12-07.
+
+| Consumer | Pin | Packages | Routes and seams |
+| --- | --- | --- | --- |
+| Soundcheck | tag `v0.7.1` | core, runtime, host-local, adapter-codex | `codex.exec` structured runs through `LocalProcessHost`; `codex.app-server` catalogue for model discovery |
+| Bovine Desktop (`acowtancy/apps/bovine-desktop/src-tauri`) | tag `v0.7.0` | core, runtime, host-local, adapter-codex, adapter-claude-agent | `codex.app-server` catalogue and read-only or bounded-workspace sessions with resume; `claude-agent.sdk` sessions with registered tools (registered-only binding) and the Longhorn `agent-control` MCP carrier over stdio |
+| Longhorn fixture `longhorn/fixtures/agent-tool-dispatch-provider-free` | source SHA `d7e93e55` (pre-`v0.4.4`), path dependencies | core, runtime, host-local, testkit | provider-free registered-tool dispatch bridge; no provider route |
+
+Nucleus and Monkey do not depend on Swallowtail. Nucleus holds the plan and
+tasks; an earlier Nucleus Codex adoption was not retained.
+
+Route tier and retention for each consumer route:
+[Route Dispositions](route-dispositions.md).
 
 ## Usability Audit
 
-The first package candidate proved that Nucleus and Soundcheck compile against
-Swallowtail. It did not prove that their normal Codex setup reaches a valid
-runtime plan.
+The first package candidate proved that Nucleus and Soundcheck compiled
+against Swallowtail. It did not prove that their normal Codex setup reached a
+valid runtime plan. Research 034 records the evidence: missing exact-version
+preparation, installed-discovery diagnostics, ambient harness-configuration
+agreement, and request/plan access-policy drift.
 
-Nucleus exposed missing exact-version preparation, installed-discovery
-diagnostics, explicit ambient harness-configuration agreement, and request/
-plan access-policy drift. Its working repair duplicates adapter-owned setup.
-Soundcheck carries a second low-level setup path that can compile with an
-incomplete plan.
-
-Research 034 records the evidence. Contract 037 now fixes a two-layer response:
-the low-level roles stay public, while adapter-specific prepared profiles bind
-adapter-owned facts, retain honest access provenance, and derive immutable
-plan echoes. The shared layer and Codex prepared facade are now realized.
-Consumer migrations remain separate repository-owned work.
-
-## Nucleus: Interactive Session
-
-Nucleus currently wraps a Codex app-server child in a blocking live-session
-trait. One process remains alive across turns. The adapter starts or resumes a
-provider thread, sends turns, parses message deltas and tool calls, waits for a
-terminal turn event, and kills the child when the session drops.
-
-The server layer resolves project resources, supplies developer instructions
-and tool declarations, executes tool calls under Nucleus policy, stores product
-session mappings and receipts, and decides whether a provider thread may be
-resumed.
-
-Current gaps include active-turn interruption, host-visible progressive event
-delivery, typed diagnostics, and topology-neutral host ports.
-
-The current interactive UI path is narrower and gives adoption a clean seam:
-
-- `nucleus-agent-adapters/src/codex_runtime.rs` owns Codex process launch,
-  JSONL-RPC, model catalog parsing, session/turn transport, and dynamic-tool
-  callback envelopes behind Nucleus's `AgentSessionRuntime` facade.
-- `nucleus-server/src/local_codex_chat/runtime.rs` owns developer instructions,
-  the two Nucleus task portals, tool execution, receipts, stored-session
-  mapping, and reply projection. Those remain Nucleus behavior.
-- `nucleus-server/src/project_resource_target.rs` resolves product resource ids
-  under server authority. Adoption maps that authority to opaque Swallowtail
-  host references; it does not send raw client paths into Swallowtail.
-- the broader `codex_supervision` persistence and admission surfaces are not a
-  wholesale extraction target. They remain Nucleus control-plane evidence and
-  may consume normalized Swallowtail events and provider references later.
-
-Swallowtail now has provider-neutral records for session instructions,
-reasoning selection, dynamic-tool declarations, callback request/response
-correlation, callback wait state, deadline, abandonment, and model reasoning
-metadata. The Codex app-server driver now translates those records into the
-current provider protocol. Its local and remote-authoritative topology proof
-now fixes host identity, resume binding, callback lifecycle, and joined cleanup.
-The bounded downstream handoff is now recorded. It targets the existing live
-registry and keeps Nucleus records unchanged. The first slice is explicitly
-embedded-host only; remote-authoritative resources wait for a real Nucleus
-host-invocation route. Stored tool-enabled chats open a fresh provider session
-with transcript context because current provider schema evidence cannot safely
-redeclare tools on resume.
+Contract 037 fixed a two-layer response: the low-level roles stay public,
+while adapter-specific prepared profiles bind adapter-owned facts, retain
+honest access provenance, and derive immutable plan echoes. Current consumers
+use the prepared facades.
 
 ## Soundcheck: Structured Run
 
-Soundcheck now routes each bounded Codex operation through Swallowtail. It
+Soundcheck routes each bounded Codex operation through Swallowtail. It
 supplies a host-approved executable, environment, temporary working directory,
 schema, optional screenshot, model, reasoning effort, search policy, and
-deadline. Swallowtail owns app-server and exec process/protocol mechanics,
+deadline. Swallowtail owns exec and catalogue process/protocol mechanics,
 normalized progress, cancellation, timeout, and cleanup.
 
 Soundcheck then decodes and validates the result, performs one bounded repair,
 runs optional product-specific comparison calls, and applies the proposal only
 through separate product commands.
 
-The connector mechanics are reusable. Evidence collection, taxonomy schemas,
-validation, repair, ranking, and application are not.
+Adoption seam:
 
-The realized adoption seam is:
-
-- `src-tauri/src/swallowtail_codex.rs` maps Soundcheck operations onto public
-  Swallowtail model-catalogue and structured-run roles.
-- focused host and preflight modules construct capability-scoped local services
-  and immutable plans without importing product types into Swallowtail.
-- `src-tauri/src/assistant_tagging.rs` still owns product evidence, prompts, taxonomy validation,
-  one repair, peer ranking, companion selection, and proposal application.
-  Those remain Soundcheck behavior.
+- `src-tauri/src/swallowtail_codex.rs` and its `host`, `preparation` and `run`
+  modules map Soundcheck operations onto the prepared Codex catalogue
+  (`CodexPreparedDriver::AppServer`) and exec (`CodexExecProfileInput`) roles
+  over `LocalProcessHost`.
+- `src-tauri/src/assistant_tagging.rs` owns product evidence, prompts,
+  taxonomy validation, one repair, peer ranking, companion selection, and
+  proposal application.
 - `src-tauri/src/app_settings.rs` keeps selected model and reasoning settings
   while projecting Swallowtail catalogue records into existing DTOs.
 
-Swallowtail now covers that shared transport seam: schema and image leases,
-exact reasoning and search policy, host deadlines, ordered progress, terminal
-output, cancellation, cleanup, and catalog display/default/reasoning metadata.
-The direct model RPC and `codex exec` implementations are removed. Automated
-consumer tests, authenticated local catalogue discovery, and native operator
-acceptance pass.
+## Bovine Desktop: Interactive Sessions
 
-## Adoption Order
+Bovine Desktop opens interactive agent sessions on two routes:
 
-| Consumer | First replaceable mechanism | Shared gaps before handoff | Consumer-owned remainder |
-| --- | --- | --- | --- |
-| Soundcheck | Codex model discovery and bounded exec transport | adopted and natively accepted | evidence, prompts, validation, repair, ranking, proposal review/application |
-| Nucleus | `AgentSessionRuntime` Codex implementation behind the existing facade | adopted; automated parity and authenticated catalogue pass, native callback acceptance remains | projects/resources, tools and authority, receipts, persistence, tasks/goals/memory, UI |
+- `codex.app-server` through the prepared Codex facade: model catalogue,
+  read-only and bounded-workspace sessions, and provider-thread resume. Codex
+  has no registered-tool editing in Bovine.
+- `claude-agent.sdk` through the prepared SDK facade, with a managed SDK and
+  Node runtime. A registered-edits permission mode binds Bovine's mediated
+  editing tools through `ClaudeAgentSdkRegisteredOnlyBinding` and a
+  host-approved courier. With the `agent-control` feature, the session
+  declares Longhorn's stdio carrier as a required consumer MCP server.
 
-Soundcheck went first because its one-shot boundary does not require callback
-exchange or durable multi-turn continuity. Swallowtail covers the shared
-Nucleus callback, session-option, and host-topology boundary. Nucleus now uses
-the sibling Swallowtail workspace for local development; version pinning waits
-for versioned distribution. Both adoptions require a second pass through the
-prepared facade before replacement release-candidate evidence.
+Adoption seam: `src-tauri/src/agent/` (`route.rs`, `host.rs`,
+`registered_editing.rs`, `agent_control_carrier.rs`). Bovine owns prompts,
+tool schemas and policy, permission UX, persistence, and projection.
+
+## Longhorn: Provider-Free Fixture
+
+Longhorn's provider-free fixture proves the registered-tool operation bridge
+(Contract 063) against `LocalProcessHost` and testkit's
+`RegisteredToolHarness` without a provider. Longhorn's
+`scripts/verify-agent-tool-dispatch-source-consumer.ts` stages it against an
+exact clean Swallowtail source SHA.
 
 ## Layered Application Evidence
 
@@ -139,10 +108,10 @@ default load harness. Repeated native operations are justified only when app
 restart, product persistence, or another native lifecycle is itself the
 claim.
 
-Nucleus supplied the accepted first vertical and sustained evidence because it
-combines long-lived harness sessions, callbacks, app persistence, read-only
-chat, interruption, and recovery. Soundcheck supplies a materially different
-bounded structured-run integration and deterministic backend evidence. Its
+Bovine Desktop supplies long-lived harness sessions, registered tools, MCP
+carriage, app persistence, and interruption. Soundcheck supplies a materially
+different bounded structured-run integration and deterministic backend
+evidence. Its
 fixed agent-review workflow does not need repeated native provider calls to
 re-prove Swallowtail lifecycle mechanisms already covered below the UI.
 
@@ -167,7 +136,7 @@ consumer intent and authority
   -> consumer persistence, validation, receipts, and consequences
 ```
 
-Both consumers need discovery, readiness, model catalogs, execution context,
+Both consumer shapes need discovery, readiness, model catalogs, execution context,
 process or connection lifecycle, deadlines, cancellation, correlated events,
 safe diagnostics, and cleanup. Only interactive sessions require durable
 multi-turn continuity and callback exchange. Only structured runs require a
@@ -175,9 +144,9 @@ bounded result contract with optional schema and attachments.
 
 ## Topology Evidence
 
-Nucleus explicitly supports embedded, sidecar, remote authoritative, and remote
-worker host forms. Soundcheck currently runs blocking connector work in the
-Tauri host rather than the renderer. The shared conclusion is host placement,
+Bovine Desktop and Soundcheck both run connector work in the Tauri host rather
+than the renderer. Earlier Nucleus evidence covered embedded, sidecar, remote
+authoritative, and remote worker host forms. The shared conclusion is host placement,
 not server placement: provider work executes where binary, credential,
 filesystem, and network authority exists.
 

@@ -3,13 +3,16 @@
 Swallowtail is a Rust workspace of provider-neutral agent-runtime crates: one
 core vocabulary, a runtime, host support, and opt-in adapters that expose each
 provider or harness through explicit capabilities and typed prepared paths.
-Consumers such as Nucleus select an exact route; Swallowtail never flattens
-providers into a generic router. Compatibility is claimed per exact
+Consumers (Bovine Desktop, Soundcheck, the Longhorn provider-free fixture)
+select an exact route; Swallowtail never flattens providers into a generic
+router. Compatibility is claimed per exact
 interface version from frozen artifacts, never from `latest`. Releases are
 source-only annotated tags.
 
-Swallowtail is standalone. Nucleus, Soundcheck, Monkey, Longhorn and future
-consumers may provide evidence; they do not own Swallowtail decisions.
+Swallowtail is standalone. Consumers provide evidence; they do not own
+Swallowtail decisions. Nucleus holds the plan but does not depend on
+Swallowtail; neither does Monkey. Who uses what:
+[consumer runtime evidence](docs/knowledge/architecture/consumer-runtime-evidence.md).
 
 ## Where things live
 

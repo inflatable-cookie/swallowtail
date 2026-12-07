@@ -52,7 +52,11 @@ fn read_request(stream: &mut TcpStream) -> Option<(String, String)> {
 }
 
 fn respond_json(stream: &mut TcpStream, status: u16, body: &str) {
-    let reason = if status == 200 { "OK" } else { "Not Found" };
+    let reason = match status {
+        200 => "OK",
+        400 => "Bad Request",
+        _ => "Not Found",
+    };
     write_fixture_fmt(
         stream,
         &format!(
@@ -199,7 +203,7 @@ fn respond_sse(
                 thread::sleep(Duration::from_millis(5));
             }
         }
-        StreamFixture::PanicOnEvent => {
+        StreamFixture::OpenCodeV2 | StreamFixture::PanicOnEvent => {
             panic!("unexpected fixture failure");
         }
     }

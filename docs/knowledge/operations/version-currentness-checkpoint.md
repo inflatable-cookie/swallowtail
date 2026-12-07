@@ -1,7 +1,9 @@
 # Version Currentness Checkpoint
 
-Revalidate every production Swallowtail route against official stable points
-without turning `latest` into a compatibility claim. Contract 029 owns the
+Revalidate every supported Swallowtail route against official stable points
+without turning `latest` into a compatibility claim. Scope follows the route's
+tier ([Contract 029 Currentness By Tier](../contracts/029-interface-version-qualification-and-compatibility.md#currentness-by-tier--2026-12-07),
+[route dispositions](../architecture/route-dispositions.md)). Contract 029 owns the
 rules. Research 091 and 127 are the method specimens.
 
 This guide does not override contracts. It is the operator and agent runbook
@@ -23,7 +25,18 @@ session.
 
 ## Scope
 
-Every production route family:
+Every supported route family, by tier:
+
+- tier 1: full method below, exact-version claims, No Terminal Stop
+- generic ACP descriptor: record the official point per descriptor; qualify
+  by the one repeatable scenario (launch and access, session open, prompt
+  and events, cancel, joined teardown) on that exact artifact; a failure
+  gets an adaptation owner
+- cut routes (slated for cutting in the register): record only; brief no new
+  adaptation tasks; open items retire with the route under
+  `lane:reframe-0-8`
+
+Surfaces covered:
 
 - installed harnesses
 - attached harnesses and local runtimes
@@ -84,8 +97,8 @@ or publication.
 
 ## After The Record
 
-A checkpoint row of `visible unverified-newer` is research, not permission
-to skip the family. Keep a current point unqualified only while its proof or
+A checkpoint row of `visible unverified-newer` on a tier-1 route or generic
+descriptor is research, not permission to skip the family. Keep a current point unqualified only while its proof or
 adaptation has an owner under [Contract 029's No Terminal Stop
 rule](../contracts/029-interface-version-qualification-and-compatibility.md#no-terminal-stop--2026-09-24);
 the classification itself is not an endpoint. g03.068 provisional-newer is

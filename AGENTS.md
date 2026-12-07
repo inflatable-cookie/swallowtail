@@ -94,9 +94,13 @@ admission query (Tom approved this preflight replacement, 2026-10-07).
   checkpoint ([procedure](docs/knowledge/operations/version-currentness-checkpoint.md),
   repo skill `.cursor/skills/version-currentness/`). A checkpoint writes
   research; it does not change claims. Extend one family at a time; never
-  bulk-bump from `latest`. A named incompatible reason is never an endpoint:
-  it gets an adaptation task that qualifies the current release (Contract 029,
-  No Terminal Stop).
+  bulk-bump from `latest`. Scope follows the route's tier
+  ([route dispositions](docs/knowledge/architecture/route-dispositions.md)).
+  On a tier-1 route a named incompatible reason is never an endpoint: it gets
+  an adaptation task that qualifies the current release (No Terminal Stop). A
+  generic ACP descriptor qualifies by one repeatable scenario on the exact
+  official artifact; a failure gets an adaptation owner. Cut routes get no
+  new adaptation tasks (Contract 029, Currentness By Tier).
 - **Feature matrix.** An unavailable cell is exactly one of: a provider
   limitation citing frozen evidence; a producer gap naming the Nucleus lane
   that builds it (`lane:<key>`); or evidence pending, naming an open

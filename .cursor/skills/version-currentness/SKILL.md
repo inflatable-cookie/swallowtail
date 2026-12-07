@@ -72,6 +72,10 @@ rediscover them.
   Contract 029's compatible-adaptation path when guarantees and authority
   remain intact; leave an unresolved point unqualified with a proof owner or
   adaptation. A guarantee, authority, or scope change needs its ruling.
+- **Scope by tier.** No Terminal Stop covers tier-1 routes. Generic ACP
+  descriptors qualify by one per-descriptor scenario; cut routes get no new
+  adaptation tasks (Contract 029 Currentness By Tier,
+  `docs/knowledge/architecture/route-dispositions.md`).
 - **Recheck official latest before final push.** Follow Contract 029's
   In-Run Latest Movement rule: extend and re-prove hops found before the
   identity commit; leave a later point found after it `UnverifiedNewer`.

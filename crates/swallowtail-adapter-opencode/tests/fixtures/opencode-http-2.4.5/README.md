@@ -19,6 +19,10 @@ records the wire mapping and the structured-output gap.
   read operations and their transitive local references from the same
   SHA-256-matched document. Each path and component is serialized as one
   compact JSON value with sorted keys; records are sorted by name.
+- [Interactive OpenAPI](interactive-openapi.json) retains the nine event,
+  model-switch, interrupt, inbox, permission and form operations and their
+  transitive local references from the same SHA-256-matched document, using the
+  same sorted compact serialization.
 
 The raw OpenAPI document comes from `GET /openapi.json` on the exact
 executable in an isolated home with loopback-only access and a synthetic

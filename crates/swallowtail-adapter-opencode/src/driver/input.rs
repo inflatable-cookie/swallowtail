@@ -13,9 +13,9 @@ pub(crate) struct FilePart {
 }
 
 /// The materialized attachment's lease, released once after the turn.
-pub(super) type SharedAttachment = SharedAttachmentMaterialization;
+pub(crate) type SharedAttachment = SharedAttachmentMaterialization;
 
-pub(super) async fn prepare(
+pub(crate) async fn prepare(
     descriptor: Option<AttachmentDescriptor>,
     services: &HostServices,
     scope: ScopeId,

@@ -13,7 +13,7 @@ use swallowtail_runtime::*;
     dead_code,
     reason = "the crate integration target exercises the v1 fixture modes"
 )]
-mod http_support;
+pub(super) mod http_support;
 
 use http_support::{FixtureServer, ReadFixture, StreamFixture, ThreadServices};
 

@@ -200,23 +200,34 @@ impl Attachment {
 
 #[derive(Deserialize)]
 pub(super) struct Session {
-    id: String,
+    pub(super) id: String,
     title: Option<String>,
     #[serde(rename = "parentID")]
     parent_id: Option<String>,
-    time: SessionTime,
-    location: Location,
+    pub(super) outcome: Option<SessionOutcome>,
+    pub(super) time: SessionTime,
+    pub(super) location: Location,
 }
 
-#[derive(Deserialize)]
-struct SessionTime {
-    updated: u64,
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum SessionOutcome {
+    Succeeded,
+    Failed,
+    Interrupted,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+pub(super) struct SessionTime {
+    pub(super) updated: u64,
+    pub(super) busy: Option<u64>,
+    pub(super) idle: Option<u64>,
     archived: Option<u64>,
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
-enum Active {
+pub(super) enum Active {
     Running,
 }
 
@@ -258,7 +269,7 @@ impl Read<'_> {
         Ok(data)
     }
 
-    async fn active(&self) -> Result<BTreeMap<String, Active>, RuntimeFailure> {
+    pub(super) async fn active(&self) -> Result<BTreeMap<String, Active>, RuntimeFailure> {
         let (Data { data }, _) = self
             .get::<Data<BTreeMap<String, Active>>>(get("/api/session/active"))
             .await?;

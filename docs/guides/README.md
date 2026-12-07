@@ -22,6 +22,7 @@ contracts or architecture.
 - [Deep Agents ACP Prepared Integration](deepagents-acp-prepared-integration.md)
 - [Gemini CLI Prepared Integration](gemini-cli-prepared-integration.md)
 - [Generation Controls And Input Authority](generation-controls-and-input-authority.md)
+- [Generic ACP Prepared Integration](generic-acp-prepared-integration.md)
 - [Goose ACP Prepared Integration](goose-acp-prepared-integration.md)
 - [Grok Build Prepared Integration](grok-build-prepared-integration.md)
 - [Kimi Code Prepared Integration](kimi-prepared-integration.md)

@@ -1,6 +1,7 @@
 [workspace]
 members = [
   "crates/swallowtail-acp-client",
+  "crates/swallowtail-adapter-acp",
   "crates/swallowtail-adapter-claude-agent",
   "crates/swallowtail-adapter-cline",
   "crates/swallowtail-adapter-codex",
@@ -8,10 +9,8 @@ members = [
   "crates/swallowtail-adapter-cursor",
   "crates/swallowtail-adapter-deepagents",
   "crates/swallowtail-adapter-gemini",
-  "crates/swallowtail-adapter-goose",
   "crates/swallowtail-adapter-grok",
   "crates/swallowtail-adapter-kimi",
-  "crates/swallowtail-adapter-kiro",
   "crates/swallowtail-adapter-openai-compatible",
   "crates/swallowtail-adapter-opencode",
   "crates/swallowtail-adapter-pi",

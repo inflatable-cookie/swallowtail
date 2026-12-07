@@ -28,7 +28,7 @@ route exclusions.
 The official GitHub release and tag endpoints were checked before artifact
 selection. The exact release publication, source commit, root tree, Darwin
 ARM64 release asset, asset byte count, and SHA-256 are recorded for each point
-in `crates/swallowtail-adapter-goose/tests/fixtures/goose-acp-1.53.0/identity.json`.
+in `crates/swallowtail-adapter-acp/tests/goose/fixtures/goose-acp-1.53.0/identity.json`.
 The release binaries were not executed. The source evidence uses complete
 recursive tag-tree inventories with sorted path, mode, and Git blob SHA rows.
 The canonical manifest digest and complete per-hop path classification are
@@ -104,7 +104,7 @@ was narrowed.
 - [Goose v1.52.0 release](https://github.com/aaif-goose/goose/releases/tag/v1.52.0)
 - [Goose v1.53.0 release](https://github.com/aaif-goose/goose/releases/tag/v1.53.0)
 - Official GitHub stable tag refs and recursive source trees for all four
-  points, frozen under `crates/swallowtail-adapter-goose/tests/fixtures/goose-acp-1.53.0/`.
+  points, frozen under `crates/swallowtail-adapter-acp/tests/goose/fixtures/goose-acp-1.53.0/`.
 
 No provider prompt, authenticated catalogue, live ACP session, MCP server,
 credential, Goose installation, host update, or host permission change was

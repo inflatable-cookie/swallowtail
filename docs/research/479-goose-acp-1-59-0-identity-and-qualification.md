@@ -14,7 +14,7 @@ and `1.59.0`; the matching stable tag refs point to each release's recorded
 source commit. The old `block/goose` repository identity resolves to
 `aaif-goose/goose`. Exact release, source tree, and Darwin ARM64 asset
 identities are frozen in the
-[`goose-acp-1.59.0` fixture](../../crates/swallowtail-adapter-goose/tests/fixtures/goose-acp-1.59.0/README.md).
+[`goose-acp-1.59.0` fixture](../../crates/swallowtail-adapter-acp/tests/goose/fixtures/goose-acp-1.59.0/README.md).
 
 These points are a compatible extension of the selected ACP route. The
 `1.58.0` state-machine service rehome preserves the selected method boundary.

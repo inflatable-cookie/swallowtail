@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-11-21
+Updated: 2026-12-07
 Realization: roadmap g02.001; g03.043; g03.059; g04.003; g05.021
 
 ## Boundary
@@ -22,7 +22,7 @@ route; task 257 removed that package from the current source. Immutable
 routes, `pi.sdk-sidecar` and `claude-agent.sdk`, for a 49-route inventory.
 `v0.5.4` tags 40 packages and 50 routes, and `v0.6.0` tags 40 packages and 51
 routes by adding the additive `opencode.acp` route. The current source holds
-24 packages and 28 routes after the reviewed removals recorded in
+23 packages and 28 routes after the reviewed removals recorded in
 [Contract 036](../contracts/036-crate-release-and-compatibility-boundary.md#public-package-set).
 Historical inventories stay immutable.
 The immutable `v0.1.x` source tags contain 27 packages; `v0.2.0` and later tags
@@ -56,6 +56,7 @@ Protocols and transport:
 
 Adapters:
 
+- `swallowtail-adapter-acp`
 - `swallowtail-adapter-claude-agent`
 - `swallowtail-adapter-cline`
 - `swallowtail-adapter-codex`
@@ -63,10 +64,8 @@ Adapters:
 - `swallowtail-adapter-cursor`
 - `swallowtail-adapter-deepagents`
 - `swallowtail-adapter-gemini`
-- `swallowtail-adapter-goose`
 - `swallowtail-adapter-grok`
 - `swallowtail-adapter-kimi`
-- `swallowtail-adapter-kiro`
 - `swallowtail-adapter-openai-compatible`
 - `swallowtail-adapter-opencode`
 - `swallowtail-adapter-pi`
@@ -108,7 +107,7 @@ and the host composition, not the adapter, owns the concrete local behavior.
 a real local host.
 
 Release metadata, dependency topology, and semantic API checks distinguish the
-41-package current source and its 51-route inventory from the immutable
+23-package current source and its 28-route inventory from the immutable
 40-package, 51-route `v0.6.0` tag, the 40-package, 50-route `v0.5.4` tag, the
 47-route `v0.3.3` tag, and the
 30-package `v0.3.2` source.

@@ -41,6 +41,7 @@ release_stage_4=(
   swallowtail-transport-acp-remote
   swallowtail-transport-http
   swallowtail-acp-client
+  swallowtail-adapter-acp
   swallowtail-adapter-claude-agent
   swallowtail-adapter-cline
   swallowtail-adapter-codex
@@ -48,10 +49,8 @@ release_stage_4=(
   swallowtail-adapter-cursor
   swallowtail-adapter-deepagents
   swallowtail-adapter-gemini
-  swallowtail-adapter-goose
   swallowtail-adapter-grok
   swallowtail-adapter-kimi
-  swallowtail-adapter-kiro
   swallowtail-adapter-openai-compatible
   swallowtail-adapter-opencode
   swallowtail-adapter-pi

@@ -53,8 +53,8 @@ conflicts or when you are qualifying a new claim.
 | `kimi-code.headless` | [Kimi Code](kimi-prepared-integration.md) | [prepared headless](../../crates/swallowtail-adapter-kimi/examples/prepared_headless.rs) | complete |
 | `cline.acp` | [Cline ACP](cline-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-cline/examples/prepared_cline_acp.rs) | complete |
 | `cline.headless` | [Cline Headless](cline-headless-prepared-integration.md) | [prepared headless](../../crates/swallowtail-adapter-cline/examples/prepared_cline_headless.rs) | complete |
-| `goose.acp` | [Goose ACP](goose-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-goose/examples/prepared_goose_acp.rs) | complete |
-| `kiro.acp` | [Kiro ACP](kiro-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-kiro/examples/prepared_kiro_acp.rs) | complete |
+| `goose.acp` | [Goose generic ACP (M1)](goose-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_goose_acp.rs) | complete |
+| `kiro.acp` | [Kiro generic ACP (M1)](kiro-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_kiro_acp.rs) | complete |
 | `deepagents.acp` | [Deep Agents ACP](deepagents-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-deepagents/examples/prepared_deepagents_acp.rs) | complete |
 | `copilot-cli.acp` | [Copilot CLI ACP](copilot-cli-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-copilot-cli/examples/prepared_copilot_cli_acp.rs) | complete |
 | `pi.rpc` | [Pi RPC](pi-rpc-prepared-integration.md) | [prepared RPC](../../crates/swallowtail-adapter-pi/examples/prepared_pi_rpc.rs) | complete |

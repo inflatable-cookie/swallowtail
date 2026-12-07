@@ -331,7 +331,8 @@ Dispositions](../architecture/route-dispositions.md).
   exact official artifact. The scenario covers launch and access, session
   open, prompt and events, cancel, and joined teardown. Results are kept per
   descriptor and exact artifact. A failure gets an adaptation owner; a
-  failing point stays unqualified until that work resolves it.
+  failing point stays unqualified until that work resolves it. See the
+  [generic ACP qualification scenario](../../guides/generic-acp-prepared-integration.md#per-descriptor-qualification).
 - **Omitted capabilities**: what the generic implementation doesn't carry
   stays a producer gap wherever the feature matrix tracks it.
 - **Negotiation**: ACP initialize and session negotiation may narrow a

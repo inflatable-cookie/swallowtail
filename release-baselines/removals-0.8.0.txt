@@ -44,3 +44,5 @@ package	swallowtail-adapter-alibaba-model-studio	2026-12-07	Consolidate attached
 package	swallowtail-adapter-kimi-platform	2026-12-07	Consolidate attached text Chat Completions in swallowtail-adapter-openai-compatible
 package	swallowtail-adapter-llama-cpp	2026-12-07	Consolidate attached text Chat Completions in swallowtail-adapter-openai-compatible
 package	swallowtail-adapter-ollama	2026-12-07	Consolidate attached text Chat Completions in swallowtail-adapter-openai-compatible
+package	swallowtail-adapter-goose	2026-12-07	Operator ruling: generic ACP (M1) replaces the dedicated package
+package	swallowtail-adapter-kiro	2026-12-07	Operator ruling: generic ACP (M1) replaces the dedicated package

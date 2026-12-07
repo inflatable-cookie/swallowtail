@@ -129,6 +129,11 @@ fn v2_reads_emit_an_exact_binding_and_load_bounded_chronological_replay() {
             .models(&attachment)
             .await
             .expect("consistent model snapshot");
+        assert_eq!(
+            models.entries().len(),
+            1,
+            "only enabled chat models are offered"
+        );
         let model = models.entries().next().expect("fixture model");
         assert!(model.metadata().is_default());
         let provider = ProviderId::new("fixture").unwrap();
@@ -344,6 +349,122 @@ fn v2_reads_reject_cross_directory_rows_and_changed_imports() {
             "swallowtail.opencode.v2.candidate_changed"
         );
         active.server.shutdown();
+    });
+}
+
+#[test]
+fn v2_import_rejects_an_updated_candidate_with_the_same_title() {
+    block_on(async {
+        let mut fixture = Fixture::new(ReadFixture::ChangedUpdateTime);
+        let attachment = fixture.probe().await;
+        let listed = fixture.first_page(&attachment).await.unwrap();
+        let error = fixture.import(&attachment, &listed).await.unwrap_err();
+        assert_eq!(
+            error.diagnostic().code(),
+            "swallowtail.opencode.v2.candidate_changed"
+        );
+        fixture.server.shutdown();
+    });
+}
+
+#[test]
+fn v2_load_and_resume_reject_lookup_drift() {
+    block_on(async {
+        for (mode, expected_message_reads) in [
+            (ReadFixture::ChangedSessionId, 0),
+            (ReadFixture::SessionMovedAfterReplay, 3),
+        ] {
+            let mut fixture = Fixture::new(mode);
+            let attachment = fixture.probe().await;
+            let listed = fixture.first_page(&attachment).await.unwrap();
+            let imported = fixture.import(&attachment, &listed).await.unwrap();
+            let start = fixture.server.requests().len();
+
+            let error = attachment
+                .load(fixture.replay(&imported), &fixture.services)
+                .await
+                .unwrap_err();
+            assert_eq!(
+                error.diagnostic().code(),
+                "swallowtail.opencode.v2.binding_mismatch"
+            );
+            let requests = fixture.server.requests();
+            assert_eq!(
+                requests.len() - start,
+                if expected_message_reads == 0 { 2 } else { 6 }
+            );
+            assert_eq!(
+                requests[start..]
+                    .iter()
+                    .filter(|line| line.contains("/message?"))
+                    .count(),
+                expected_message_reads,
+            );
+            assert_eq!(
+                requests.last().unwrap(),
+                "GET /api/session/ses_fixture HTTP/1.1"
+            );
+
+            let error = attachment
+                .resume(fixture.replay(&imported), &fixture.services)
+                .await
+                .unwrap_err();
+            assert_eq!(
+                error.diagnostic().code(),
+                "swallowtail.opencode.v2.binding_mismatch"
+            );
+            assert_eq!(
+                &fixture.server.requests()[requests.len()..],
+                [
+                    "GET /api/info HTTP/1.1",
+                    "GET /api/session/ses_fixture HTTP/1.1",
+                ]
+            );
+            fixture.server.shutdown();
+        }
+    });
+}
+
+#[test]
+fn v2_replay_rejects_foreign_locations_and_empty_pages_with_cursors() {
+    block_on(async {
+        for (mode, code, pages) in [
+            (
+                ReadFixture::ForeignReplayLocation,
+                "swallowtail.opencode.v2.binding_mismatch",
+                1,
+            ),
+            (
+                ReadFixture::ForeignPreviousReplayLocation,
+                "swallowtail.opencode.v2.binding_mismatch",
+                1,
+            ),
+            (
+                ReadFixture::EmptyMessagePageWithCursor,
+                "swallowtail.opencode.v2.malformed",
+                3,
+            ),
+        ] {
+            let mut fixture = Fixture::new(mode);
+            let attachment = fixture.probe().await;
+            let listed = fixture.first_page(&attachment).await.unwrap();
+            let imported = fixture.import(&attachment, &listed).await.unwrap();
+            let error = attachment
+                .load(fixture.replay(&imported), &fixture.services)
+                .await
+                .unwrap_err();
+            assert_eq!(error.diagnostic().code(), code);
+            assert_eq!(
+                fixture
+                    .server
+                    .requests()
+                    .iter()
+                    .filter(|line| line.contains("/message?"))
+                    .count(),
+                pages
+            );
+            fixture.server.shutdown();
+        }
     });
 }
 
@@ -608,7 +729,7 @@ fn request(name: &str) -> RequestId {
 }
 
 #[test]
-fn v2_basic_auth_stays_in_the_host_gateway() {
+fn v2_delegate_sends_no_auth_header_to_the_fixture_gateway() {
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpListener;
     use std::sync::atomic::AtomicBool;
@@ -648,6 +769,7 @@ fn v2_basic_auth_stays_in_the_host_gateway() {
                 Err(error) => panic!("gateway did not accept the delegated probe: {error}"),
             }
         };
+        client.set_nonblocking(false).unwrap();
         client
             .set_read_timeout(Some(Duration::from_secs(2)))
             .unwrap();
@@ -663,6 +785,7 @@ fn v2_basic_auth_stays_in_the_host_gateway() {
             }
             assert!(!line.to_ascii_lowercase().starts_with("authorization:"));
         }
+        // The fixture gateway supplies its own synthetic upstream credential.
         let response = HttpTransport::new()
             .execute_blocking(
                 &upstream,

@@ -5,11 +5,13 @@ use std::sync::OnceLock;
 
 const SCHEMA: &str = include_str!("../fixtures/opencode-http-2.4.5/selected-openapi.json");
 
-pub(super) fn respond(stream: &mut TcpStream, target: &str, body: &str) {
+fn selected_schema() -> &'static Value {
     static OPENAPI: OnceLock<Value> = OnceLock::new();
-    let schema =
-        OPENAPI.get_or_init(|| serde_json::from_str(SCHEMA).expect("frozen schema parses"));
-    let paths = &schema["paths"];
+    OPENAPI.get_or_init(|| serde_json::from_str(SCHEMA).expect("frozen schema parses"))
+}
+
+pub(super) fn respond(stream: &mut TcpStream, target: &str, body: &str) {
+    let paths = &selected_schema()["paths"];
     let (route, _) = target
         .rsplit_once(' ')
         .expect("request has an HTTP version");
@@ -102,8 +104,14 @@ pub(crate) enum ReadFixture {
     VersionDrift,
     WrongLocation,
     ChangedTitle,
+    ChangedUpdateTime,
+    ChangedSessionId,
+    SessionMovedAfterReplay,
+    ForeignReplayLocation,
+    ForeignPreviousReplayLocation,
     ActiveImport,
     RepeatMessageCursor,
+    EmptyMessagePageWithCursor,
     ReplayItemLimit,
     ModelSnapshotDrift,
     RequireBasic,
@@ -114,6 +122,7 @@ pub(super) fn respond_read(
     target: &str,
     mode: ReadFixture,
     probes: usize,
+    history_traversed: bool,
     authorization: Option<&str>,
 ) {
     static OPENAPI: OnceLock<Value> = OnceLock::new();
@@ -149,8 +158,7 @@ pub(super) fn respond_read(
                 "version":version, "pid":1, "urls":["https://unused.invalid/"],
                 "paths":{"tmp":"/not/the/resource"}, "capabilities":{"persistentPty":true}
             });
-            respond_json(stream, 200, &response.to_string());
-            return;
+            ("/api/info", response)
         }
         "/api/model" | "/api/model/default" => {
             assert_eq!(query.get("location[directory]").unwrap(), directory);
@@ -163,7 +171,16 @@ pub(super) fn respond_read(
             });
             if url.path() == "/api/model" {
                 assert_eq!(query.get("types").unwrap(), "chat");
-                ("/api/model", json!({"location":location,"data":[model]}))
+                let mut disabled = model.clone();
+                disabled["id"] = json!("disabled-model");
+                disabled["enabled"] = json!(false);
+                let mut other_type = model.clone();
+                other_type["id"] = json!("image-model");
+                other_type["type"] = json!("image");
+                (
+                    "/api/model",
+                    json!({"location":location,"data":[model,disabled,other_type]}),
+                )
             } else {
                 if mode == ReadFixture::ModelSnapshotDrift {
                     model["variants"] = json!([{"id":"new-mode"}]);
@@ -200,10 +217,19 @@ pub(super) fn respond_read(
                 json!({})
             }}),
         ),
-        "/api/session/ses_fixture" => (
-            "/api/session/{sessionID}",
-            json!({"data":session(location, if mode == ReadFixture::ChangedTitle { "Changed title" } else { "Fixture title" })}),
-        ),
+        "/api/session/ses_fixture" => {
+            let mut row = session(location, "Fixture title");
+            match mode {
+                ReadFixture::ChangedTitle => row["title"] = json!("Changed title"),
+                ReadFixture::ChangedUpdateTime => row["time"]["updated"] = json!(3),
+                ReadFixture::ChangedSessionId if probes > 3 => row["id"] = json!("ses_other"),
+                ReadFixture::SessionMovedAfterReplay if history_traversed => {
+                    row["location"]["directory"] = json!("/other/private/workspace");
+                }
+                _ => {}
+            }
+            ("/api/session/{sessionID}", json!({"data":row}))
+        }
         "/api/session/ses_fixture/message" => {
             assert!(
                 !query.contains_key("type"),
@@ -238,16 +264,44 @@ pub(super) fn respond_read(
                         "last-message"
                     }}
                 }),
-                Some("last-message") => json!({"data":[],"cursor":{}}),
+                Some("last-message") if mode == ReadFixture::EmptyMessagePageWithCursor => {
+                    json!({"data":[],"cursor":{"next":"invalid-empty-continuation"}})
+                }
+                Some("last-message" | "invalid-empty-continuation") => {
+                    json!({"data":[],"cursor":{}})
+                }
                 _ => panic!("unexpected message cursor"),
             };
             if cursor.is_none() && mode == ReadFixture::ReplayItemLimit {
                 data["data"][1]["content"] =
                     json!(vec![json!({"type":"text","text":"bounded"}); 4097]);
             }
+            if cursor.is_none() {
+                let locations = match mode {
+                    ReadFixture::ForeignReplayLocation => {
+                        Some(("/other/private/workspace", directory))
+                    }
+                    ReadFixture::ForeignPreviousReplayLocation => {
+                        Some((directory, "/other/private/workspace"))
+                    }
+                    _ => None,
+                };
+                if let Some((current, previous)) = locations {
+                    data["data"][0] = json!({
+                        "id":"msg_3","type":"location-switched","time":{"created":3},
+                        "location":{"directory":current},
+                        "previous":{"location":{"directory":previous}}
+                    });
+                }
+            }
             ("/api/session/{sessionID}/message", data)
         }
         _ => panic!("unexpected v2 read fixture route"),
+    };
+    let schema = if path == "/api/info" {
+        selected_schema()
+    } else {
+        schema
     };
     let operation = &schema["paths"][path]["get"];
     for key in query.keys() {

@@ -20,7 +20,7 @@ fn message_page(messages: &[(&str, &str)]) -> serde_json::Value {
     )
 }
 
-fn read_request(stream: &mut TcpStream) -> Option<(String, String)> {
+fn read_request(stream: &mut TcpStream) -> Option<(String, String, Option<String>)> {
     let mut bytes = Vec::new();
     let mut chunk = [0_u8; 4096];
     loop {
@@ -47,7 +47,11 @@ fn read_request(stream: &mut TcpStream) -> Option<(String, String)> {
         let target = headers.lines().next()?.to_owned();
         let body_start = header_end + 4;
         let body = String::from_utf8_lossy(&bytes[body_start..body_start + length]).into_owned();
-        return Some((target, body));
+        let authorization = headers.lines().skip(1).find_map(|line| {
+            let (name, value) = line.split_once(':')?;
+            name.eq_ignore_ascii_case("authorization").then(|| value.trim().to_owned())
+        });
+        return Some((target, body, authorization));
     }
 }
 
@@ -203,7 +207,7 @@ fn respond_sse(
                 thread::sleep(Duration::from_millis(5));
             }
         }
-        StreamFixture::OpenCodeV2 | StreamFixture::PanicOnEvent => {
+        StreamFixture::OpenCodeV2 | StreamFixture::OpenCodeV2Read(_) | StreamFixture::PanicOnEvent => {
             panic!("unexpected fixture failure");
         }
     }

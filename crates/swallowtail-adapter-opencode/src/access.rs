@@ -1,28 +1,35 @@
-struct AccessLeases {
-    endpoint: String,
-    credential: Option<CredentialLease>,
-    resource: Option<ResourceLease>,
-    directory: Option<String>,
+use crate::failure::failure;
+use swallowtail_core::{
+    CredentialRef, EndpointAudience, PreflightPlan, ResourceRepresentation, SafeDiagnostic,
+    SessionAccessPolicy,
+};
+use swallowtail_runtime::{
+    CleanupOutcome, CredentialLease, EndpointRef, HostServices, ResourceLease, RuntimeFailure,
+    ScopeId, WorkingResourceRef, validate_session_resource_lease,
+};
+
+pub(crate) struct AccessLeases {
+    pub(crate) endpoint: String,
+    pub(crate) credential: Option<CredentialLease>,
+    pub(crate) resource: Option<ResourceLease>,
+    pub(crate) directory: Option<String>,
 }
 
 /// The plan-derived inputs one OpenCode access acquisition needs.
 struct AccessBinding<'a> {
     scope: ScopeId,
     endpoint: EndpointRef,
-    audience: swallowtail_core::EndpointAudience,
-    credential: swallowtail_core::CredentialRef,
-    resource: Option<(&'a swallowtail_runtime::WorkingResourceRef, &'a SessionAccessPolicy)>,
+    audience: EndpointAudience,
+    credential: CredentialRef,
+    resource: Option<(&'a WorkingResourceRef, &'a SessionAccessPolicy)>,
 }
 
 impl AccessLeases {
-    async fn acquire(
+    pub(crate) async fn acquire(
         plan: &PreflightPlan,
         scope: ScopeId,
         services: &HostServices,
-        resource: Option<(
-            &swallowtail_runtime::WorkingResourceRef,
-            &SessionAccessPolicy,
-        )>,
+        resource: Option<(&WorkingResourceRef, &SessionAccessPolicy)>,
     ) -> Result<Self, RuntimeFailure> {
         Self::acquire_binding(
             AccessBinding {
@@ -63,7 +70,9 @@ impl AccessLeases {
         let grant = network
             .authorize(scope.clone(), endpoint_ref.clone(), audience.clone())
             .await?;
-        if grant.scope() != &scope || grant.endpoint() != &endpoint_ref || grant.audience() != &audience
+        if grant.scope() != &scope
+            || grant.endpoint() != &endpoint_ref
+            || grant.audience() != &audience
         {
             return Err(failure(
                 "swallowtail.opencode.network_grant_mismatch",
@@ -144,7 +153,7 @@ impl AccessLeases {
         Ok(())
     }
 
-    async fn release(&mut self, services: &HostServices) -> CleanupOutcome {
+    pub(crate) async fn release(&mut self, services: &HostServices) -> CleanupOutcome {
         let resource = match self.resource.take() {
             Some(lease) => match services.working_resource() {
                 Some(service) => service.release(lease).await,
@@ -173,8 +182,8 @@ impl AccessLeases {
 mod access_lease_tests {
     use super::{AccessBinding, AccessLeases};
     use futures_executor::block_on;
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use swallowtail_core::{
         CredentialRef, EndpointAudience, ExecutionHostId, InstanceTargetRef, ResourceAccess,
         SessionAccessPolicy,

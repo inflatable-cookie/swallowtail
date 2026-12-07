@@ -89,3 +89,251 @@ fn accepts_object_keys(schema: &Value, body: &Value) -> bool {
         && (schema["additionalProperties"] != false
             || object.keys().all(|key| properties.contains_key(key)))
 }
+
+const READ_SCHEMA: &str = include_str!("../fixtures/opencode-http-2.4.5/read-openapi.json");
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+#[allow(
+    dead_code,
+    reason = "the private client test target drives these scenarios"
+)]
+pub(crate) enum ReadFixture {
+    Normal,
+    VersionDrift,
+    WrongLocation,
+    ChangedTitle,
+    ActiveImport,
+    RepeatMessageCursor,
+    ReplayItemLimit,
+    ModelSnapshotDrift,
+    RequireBasic,
+}
+
+pub(super) fn respond_read(
+    stream: &mut TcpStream,
+    target: &str,
+    mode: ReadFixture,
+    probes: usize,
+    authorization: Option<&str>,
+) {
+    static OPENAPI: OnceLock<Value> = OnceLock::new();
+    let schema =
+        OPENAPI.get_or_init(|| serde_json::from_str(READ_SCHEMA).expect("read schema parses"));
+    let url = target
+        .strip_prefix("GET ")
+        .and_then(|target| target.strip_suffix(" HTTP/1.1"))
+        .expect("v2 reads only issue GETs");
+    if mode == ReadFixture::RequireBasic && authorization != Some("Basic b3BlbmNvZGU6Zml4dHVyZQ==")
+    {
+        respond_json(
+            stream,
+            401,
+            r#"{"_tag":"UnauthorizedError","message":"fixture authentication required"}"#,
+        );
+        return;
+    }
+    let url = url::Url::parse(&format!("http://fixture{url}")).expect("valid read target");
+    let query = url
+        .query_pairs()
+        .collect::<std::collections::BTreeMap<_, _>>();
+    let directory = "/fixture/workspace";
+    let location = json!({"directory": directory});
+    let (path, data) = match url.path() {
+        "/api/info" => {
+            let version = if mode == ReadFixture::VersionDrift && probes > 1 {
+                "2.4.5+other"
+            } else {
+                "2.4.5"
+            };
+            let response = json!({
+                "version":version, "pid":1, "urls":["https://unused.invalid/"],
+                "paths":{"tmp":"/not/the/resource"}, "capabilities":{"persistentPty":true}
+            });
+            respond_json(stream, 200, &response.to_string());
+            return;
+        }
+        "/api/model" | "/api/model/default" => {
+            assert_eq!(query.get("location[directory]").unwrap(), directory);
+            let mut model = json!({
+                "id":"fixture-model","modelID":"upstream-model","providerID":"fixture","name":"Fixture",
+                "type":"chat","enabled":true,"capabilities":{"tools":true,"input":["text"],"output":["text"]},
+                "limit":{"context":1000,"input":900,"output":100},
+                "time":{"released":1},"cost":[{"input":0,"output":0,"cache":{"read":0,"write":0}}],
+                "status":"active","variants":[{"id":"deep-review"}]
+            });
+            if url.path() == "/api/model" {
+                assert_eq!(query.get("types").unwrap(), "chat");
+                ("/api/model", json!({"location":location,"data":[model]}))
+            } else {
+                if mode == ReadFixture::ModelSnapshotDrift {
+                    model["variants"] = json!([{"id":"new-mode"}]);
+                }
+                (
+                    "/api/model/default",
+                    json!({"location":location,"data":model}),
+                )
+            }
+        }
+        "/api/session" => {
+            if let Some(cursor) = query.get("cursor") {
+                assert_eq!(cursor, "catalogue+opaque/=");
+                assert!(!query.contains_key("directory") && !query.contains_key("order"));
+                ("/api/session", json!({"data":[],"cursor":{}}))
+            } else {
+                assert_eq!(query.get("directory").unwrap(), directory);
+                assert_eq!(query.get("order").unwrap(), "desc");
+                let mut row = session(location, "Fixture title");
+                if mode == ReadFixture::WrongLocation {
+                    row["location"]["directory"] = json!("/other/private/workspace");
+                }
+                (
+                    "/api/session",
+                    json!({"data":[row],"cursor":{"next":"catalogue+opaque/="}}),
+                )
+            }
+        }
+        "/api/session/active" => (
+            "/api/session/active",
+            json!({"data":if mode == ReadFixture::ActiveImport && probes >= 3 {
+                json!({"ses_fixture":{"type":"running"}})
+            } else {
+                json!({})
+            }}),
+        ),
+        "/api/session/ses_fixture" => (
+            "/api/session/{sessionID}",
+            json!({"data":session(location, if mode == ReadFixture::ChangedTitle { "Changed title" } else { "Fixture title" })}),
+        ),
+        "/api/session/ses_fixture/message" => {
+            assert!(
+                !query.contains_key("type"),
+                "all message types must stay in scope"
+            );
+            let cursor = query.get("cursor").map(std::borrow::Cow::as_ref);
+            if cursor.is_some() {
+                assert!(!query.contains_key("order"));
+            } else {
+                assert_eq!(query.get("order").unwrap(), "desc");
+            }
+            let mut data = match cursor {
+                None => json!({
+                    "data":[
+                        {"type":"idle","id":"msg_3","time":{"created":3},"outcome":"succeeded"},
+                        {"type":"assistant","id":"msg_2","time":{"created":2},"agent":"build",
+                         "model":{"id":"fixture-model","providerID":"fixture","variant":"deep-review"},
+                         "content":[{"type":"reasoning","text":"Consider options"},
+                            {"type":"text","text":"Answer"},
+                            {"type":"tool","id":"call","name":"fixture","time":{"created":2},
+                             "state":{"status":"completed","input":{},
+                                      "content":[{"type":"file","mime":"image/png","uri":"fixture:private-tool-file"}]}}]}
+                    ],
+                    "cursor":{"next":"message+opaque/="}
+                }),
+                Some("message+opaque/=") => json!({
+                    "data":[{"type":"user","id":"msg_1","time":{"created":1},"text":"Question",
+                        "files":[{"source":{"type":"inline"},"mime":"image/png","data":"cHJpdmF0ZQ=="}]}],
+                    "cursor":{"next":if mode == ReadFixture::RepeatMessageCursor {
+                        "message+opaque/="
+                    } else {
+                        "last-message"
+                    }}
+                }),
+                Some("last-message") => json!({"data":[],"cursor":{}}),
+                _ => panic!("unexpected message cursor"),
+            };
+            if cursor.is_none() && mode == ReadFixture::ReplayItemLimit {
+                data["data"][1]["content"] =
+                    json!(vec![json!({"type":"text","text":"bounded"}); 4097]);
+            }
+            ("/api/session/{sessionID}/message", data)
+        }
+        _ => panic!("unexpected v2 read fixture route"),
+    };
+    let operation = &schema["paths"][path]["get"];
+    for key in query.keys() {
+        let name = if key == "location[directory]" {
+            "location"
+        } else {
+            key.as_ref()
+        };
+        assert!(
+            operation["parameters"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|param| param["name"] == name)
+        );
+    }
+    let response = &operation["responses"]["200"]["content"]["application/json"]["schema"];
+    assert!(
+        matches_schema(schema, response, &data),
+        "v2 fixture response for {path} matches frozen schema"
+    );
+    respond_json(stream, 200, &data.to_string());
+}
+
+fn session(location: Value, title: &str) -> Value {
+    json!({
+        "id":"ses_fixture","projectID":"fixture","location":location,"title":title,
+        "time":{"created":1,"updated":2},"cost":0,
+        "tokens":{"input":0,"output":0,"reasoning":0,"cache":{"read":0,"write":0}}
+    })
+}
+
+// The fake checks the object structure and tagged unions used by its authored
+// responses. The pinned document remains the authority for other constraints.
+fn matches_schema(document: &Value, schema: &Value, data: &Value) -> bool {
+    if let Some(reference) = schema["$ref"].as_str() {
+        return matches_schema(
+            document,
+            document
+                .pointer(&reference[1..])
+                .expect("local reference resolves"),
+            data,
+        );
+    }
+    if let Some(alternatives) = schema["anyOf"].as_array() {
+        return alternatives
+            .iter()
+            .any(|alternative| matches_schema(document, alternative, data));
+    }
+    if let Some(variants) = schema["enum"].as_array()
+        && !variants.contains(data)
+    {
+        return false;
+    }
+    match schema["type"].as_str() {
+        Some("object") => data.as_object().is_some_and(|object| {
+            if let Some(required) = schema["required"].as_array()
+                && required
+                    .iter()
+                    .any(|key| !object.contains_key(key.as_str().unwrap()))
+            {
+                return false;
+            }
+            object.iter().all(|(key, value)| {
+                if let Some(field) = schema["properties"].get(key) {
+                    matches_schema(document, field, value)
+                } else if let Some(constrained) = schema["patternProperties"]["^ses"]
+                    .as_object()
+                    .filter(|_| key.starts_with("ses"))
+                {
+                    matches_schema(document, &Value::Object(constrained.clone()), value)
+                } else {
+                    schema["additionalProperties"] != false
+                }
+            })
+        }),
+        Some("array") => data.as_array().is_some_and(|items| {
+            items
+                .iter()
+                .all(|item| matches_schema(document, &schema["items"], item))
+        }),
+        Some("string") => data.is_string(),
+        Some("number" | "integer") => data.is_number(),
+        Some("boolean") => data.is_boolean(),
+        Some("null") => data.is_null(),
+        None => true,
+        Some(_) => false,
+    }
+}

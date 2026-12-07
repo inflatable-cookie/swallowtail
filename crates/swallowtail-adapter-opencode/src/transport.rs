@@ -185,7 +185,7 @@ fn pagination_cursor(headers: &BTreeMap<String, String>) -> Result<Option<String
     Ok(Some(value.clone()))
 }
 
-fn transport_failure(error: TransportError) -> RuntimeFailure {
+pub(crate) fn transport_failure(error: TransportError) -> RuntimeFailure {
     match error {
         TransportError::BlockingServiceMissing => failure(
             "swallowtail.opencode.blocking_service_missing",

@@ -6,11 +6,18 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+mod access;
 mod acp;
 mod activity;
 mod consumer_route_projection;
 mod driver;
 mod failure;
+// Slice 4 will wire this client to the prepared facades.
+#[allow(
+    dead_code,
+    reason = "the private v2 path has no production binding until cutover"
+)]
+mod http_v2;
 mod prepared;
 mod prepared_profile;
 mod protocol;

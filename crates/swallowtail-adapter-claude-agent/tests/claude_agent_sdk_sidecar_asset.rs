@@ -135,11 +135,29 @@ fn all_maintained_pairs_flow_from_prepared_plan_into_the_shipped_sidecar() {
 }
 
 #[test]
+fn retained_v1_pairs_bind_through_the_prepared_facade_and_sidecar() {
+    assert_pair_bindings("0.3.296", "0.3.318");
+}
+
+#[test]
+fn retained_v2_pairs_bind_through_the_prepared_facade_and_sidecar() {
+    assert_pair_bindings("0.3.319", "0.3.322");
+}
+
+#[test]
 fn new_qualified_pairs_bind_through_the_prepared_facade_and_sidecar() {
-    // Exercise every published pair after 0.3.295 through the current ceiling.
-    for pair in ClaudeAgentSdkPackageNativePair::MAINTAINED[12..]
-        .iter()
-        .copied()
+    assert_pair_bindings("0.3.323", "0.3.337");
+}
+
+fn assert_pair_bindings(first: &str, last: &str) {
+    let pairs = ClaudeAgentSdkPackageNativePair::MAINTAINED;
+    let first = ClaudeAgentSdkPackageNativePair::from_package_version(first)
+        .expect("first retained pair is maintained");
+    let last = ClaudeAgentSdkPackageNativePair::from_package_version(last)
+        .expect("last retained pair is maintained");
+    for pair in pairs
+        .into_iter()
+        .filter(|pair| (first..=last).contains(pair))
     {
         let host_id = swallowtail_core::ExecutionHostId::new(format!(
             "claude-agent-sdk.fixture.new-pair-{}",

@@ -123,6 +123,7 @@ SCRIPT_CLASSES = {
     "scripts/verify-affected-packages.sh": "foreign-workspace",
     "scripts/verify-lease-api-fixture.sh": "foreign-workspace",
     "scripts/verify-source-consumer.sh": "foreign-workspace",
+    "scripts/verify-consumers.sh": "foreign-workspace",
     "scripts/tests/format-selectors.sh": "genuine",
     "scripts/tests/oxide-rust-routing.sh": "fake-proof",
     "scripts/tests/validation-selectors.sh": "switched",

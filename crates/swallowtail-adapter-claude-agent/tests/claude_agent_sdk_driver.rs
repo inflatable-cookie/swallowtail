@@ -8,10 +8,12 @@ mod sdk_support;
 
 mod claude_agent_sdk_driver {
     pub mod cancellation;
+    pub mod consumer_call_shapes;
     pub mod effort;
     pub mod framing;
     pub mod guardian;
     pub mod lifecycle;
+    pub mod mcp;
     pub mod model;
     pub mod open_receipt;
     pub mod permission;

@@ -10,7 +10,8 @@ leave implementation-critical rules here.
 
 ## Research Records
 
-- [502 Claude Agent SDK 0.3.337 identity](./502-claude-agent-sdk-0-3-337-identity.md) — freezes all 15 official wrapper/native hops above 0.3.322, including the external MCP initialize default from 0.3.333.
+- [503 Claude Agent SDK 0.3.337 identity](./503-claude-agent-sdk-0-3-337-identity.md) — freezes all 15 official wrapper/native hops above 0.3.322, including the external MCP initialize default from 0.3.333.
+- [502 Codex Exec and App-Server 0.174.0 Identity and Currentness Qualification](./502-codex-exec-app-server-0-174-0-identity.md) — reuses the `0.171.0` Codex artifact and Sigstore `bwrap` ledger, walks the three published hops `0.172.0`–`0.174.0`, verifies every new bundle, classifies every changed selected `codex.exec` and `codex.app-server` feeding file, extends both routes to `0.174.0`, keeps the `0.166.0..=0.174.0` best-effort descendant restore behavior, and records the `0.174.0` external-attached-child delete preflight without widening the root-only refusal or `ProviderDefinedDescendants` scope.
 - [501 OpenCode 2.4.5 HTTP feasibility](./501-opencode-http-2-4-5-feasibility.md) — freezes the Darwin arm64 server and maps the existing route guarantees, including the missing inline-schema path.
 - [500 OpenCode ACP native recovery producer](./500-opencode-acp-native-recovery-producer.md) — checks prompt-wide GitLab resend and overflow limits against exact shipped ACP behavior.
 

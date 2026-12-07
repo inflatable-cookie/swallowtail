@@ -1,4 +1,4 @@
-# Research 502: Claude Agent SDK 0.3.337 identity
+# Research 503: Claude Agent SDK 0.3.337 identity
 
 On 2026-12-07 npm `latest` and `next` both identified SDK `0.3.337`,
 matching Anthropic's GitHub stable tag. npm published it on 2026-12-04 at
@@ -10,6 +10,15 @@ The entering claims are qualified-only through SDK `0.3.322` and native
 owns the earlier qualification. Every new pair requires its own selected
 prepared-route result. The candidate is a compatible extension of v2
 where the prepared route preserves v2 behavior.
+
+## Subscription authority
+
+Rechecked on `2026-12-07` at 17:18 UTC. Anthropic's October 30 Help Center
+article retains the June update on subscription-backed use: “Claude Agent
+SDK, `claude -p`, and third-party app usage still draw from your subscription
+limits.” Its October update also describes linked Console API credits.
+The route still uses the first-party Claude plan and delegated reference.
+[Anthropic Help Center](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan)
 
 ## Artifact identity
 

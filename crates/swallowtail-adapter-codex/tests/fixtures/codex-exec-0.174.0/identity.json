@@ -1,0 +1,330 @@
+{
+  "axis": "codex.cli",
+  "package": "@openai/codex",
+  "routes": [
+    "codex.exec"
+  ],
+  "siblingRoutesQualifiedInSameFamilyRun": [
+    "codex.app-server"
+  ],
+  "previousCeiling": "0.171.0",
+  "officialLatest": "0.174.0",
+  "channelsAgree": true,
+  "prereleaseIgnored": "0.176.0-alpha.35",
+  "observedDate": "2026-12-07",
+  "downloadedArtifactsExecuted": false,
+  "platformBinariesDownloaded": true,
+  "syntheticUnverifiedNewer": "0.174.1",
+  "hostObservation": {
+    "version": "0.174.0",
+    "cliOutput": "codex-cli 0.174.0",
+    "platform": "darwin-arm64",
+    "sha256": "5a636cfee64f3f39399a37ba9808fdeb737c6d90c5534dfa90deab7b8b9126c7",
+    "matchesOfficialDarwinArm64Cli": true,
+    "codesignAuthority": "Developer ID Application: OpenAI OpCo, LLC (2DC432GLL2)",
+    "codesignTeamId": "2DC432GLL2"
+  },
+  "sourceFileCounts": {
+    "0.171.0": 10460,
+    "0.172.0": 10473,
+    "0.173.0": 10512,
+    "0.174.0": 10656
+  },
+  "claimAtObservation": {
+    "exec": {
+      "claimId": "codex.exec.cli-window-2",
+      "baseline": "0.80.0",
+      "latest": "0.171.0",
+      "posture": "AllowUnverified",
+      "behavior": "codex.exec.jsonl-v1"
+    },
+    "appServer": {
+      "claimId": "codex.app-server.cli-window-2",
+      "baseline": "0.80.0",
+      "latest": "0.171.0",
+      "posture": "AllowUnverified",
+      "behavior": "codex.app-server.v2.protected-aws-workspace-roots"
+    }
+  },
+  "identityDecision": {
+    "shape": "compatible-extension",
+    "raiseLatestQualifiedTo": "0.174.0",
+    "execSegment": "0.156.0..=0.174.0",
+    "execBehavior": "codex.exec.jsonl-v1",
+    "appServerSegment": "0.159.0..=0.174.0",
+    "appServerBehavior": "codex.app-server.v2.protected-aws-workspace-roots",
+    "lifecycleSegment": "0.166.0..=0.174.0",
+    "lifecycleBehavior": "codex.app-server.lifecycle.v1.best-effort-descendant-restore",
+    "flattenClaims": false,
+    "newMilestone": false,
+    "newPublicOperation": false,
+    "keepClaimIds": true,
+    "consumerVisibleNarrowing": false,
+    "retainedExclusions": [
+      "0.82.0",
+      "0.83.0",
+      "0.108.0",
+      "0.109.0",
+      "0.149.2",
+      "0.150.2",
+      "0.151.1",
+      "0.152.2",
+      "0.154.1",
+      "0.155.2"
+    ]
+  },
+  "sigstoreTrustAnchor": {
+    "source": "gh attestation trusted-root (Sigstore Public Good TUF trusted_root.json)",
+    "observedDate": "2026-12-07",
+    "trustedRootSha256": "b751601b8a079b8cbacff365715fa4f4dd769f90aed105cf517debc3903fcd91",
+    "rekorBaseUrl": "https://rekor.sigstore.dev",
+    "rekorLogIds": [
+      "c0d23d6ad406973f9559f3ba2d1ca01f84147d8ffc5b8445c224f98b9591801d",
+      "cf1199155bddd051268d1f16ac5c0c75c009f6fb5a63f4177f8e18d7051e3fa0"
+    ],
+    "fulcioRootDerSha256s": [
+      "03a38ffb1f450100c2596d1d10b900ac4d504058006dda58199576bbeb9c73d0",
+      "3ba7b6cc4e95469d4d334b49cb257ad8537076fa84b0ca87ff4ecfe6a54680c1"
+    ]
+  },
+  "bwrapProvenance": {
+    "0.171.0": {
+      "sha256": "91a245ea678a7ae642f383a22576c3c476d0d6d3e2321a553f3ed8d4d487ed74",
+      "size": 492984,
+      "sigstoreAsset": "bwrap-x86_64-unknown-linux-musl.sigstore",
+      "rekorHashMatches": true,
+      "rekorLogIndex": 4009668327,
+      "opensslSignatureVerified": true,
+      "fulcioWorkflowRef": "https://github.com/openai/codex/.github/workflows/rust-release.yml@refs/tags/rust-v0.171.0",
+      "fulcioCommitMatchesTag": true,
+      "embeddedInLinuxCodexBinary": true,
+      "rustcComment": "rustc version 1.99.1 (58cf8f9c3 2026-10-13)",
+      "sigstoreBundleUrl": "https://github.com/openai/codex/releases/download/rust-v0.171.0/bwrap-x86_64-unknown-linux-musl.sigstore",
+      "sigstoreBundleSha256": "77787c674164773a4ae6b433b701762adaf99c8380a7201e229b2fe4b46de3f1",
+      "leafCertDerSha256": "195321c6ca234d7daf93f2a1198ed9ec5d671615cac66d030f9f4c7f4d9e9cd4",
+      "rekorLogId": "c0d23d6ad406973f9559f3ba2d1ca01f84147d8ffc5b8445c224f98b9591801d",
+      "rekorIntegratedTime": 1795130715,
+      "rekorSetVerifiedAgainstTrustedRoot": true,
+      "fulcioChainVerifiedAtIntegratedTime": true,
+      "blobSignatureVerifiedAgainstLeafCert": true,
+      "oidcIssuer": "https://token.actions.githubusercontent.com",
+      "sourceRepositoryDigest": "ccf9be8cc458bd6b8336fe84d68d8893f2691a5e",
+      "buildConfigDigest": "ccf9be8cc458bd6b8336fe84d68d8893f2691a5e"
+    },
+    "0.172.0": {
+      "sha256": "512b7d47b27de10e13e86525a03d43c1a85422021b013bb15dc6384ae51f6425",
+      "size": 492984,
+      "sigstoreAsset": "bwrap-x86_64-unknown-linux-musl.sigstore",
+      "sigstoreBundleUrl": "https://github.com/openai/codex/releases/download/rust-v0.172.0/bwrap-x86_64-unknown-linux-musl.sigstore",
+      "sigstoreBundleSha256": "31a023901378d4824372b6b6f15b581ebba9cee5e06821924e4ca0deed2bc8d1",
+      "leafCertDerSha256": "8be51b63c7716d3251f5499144e19f37e7c991e85784783113f6dc6050111128",
+      "rekorLogId": "c0d23d6ad406973f9559f3ba2d1ca01f84147d8ffc5b8445c224f98b9591801d",
+      "rekorLogIndex": 4059623125,
+      "rekorIntegratedTime": 1795475104,
+      "rekorHashMatches": true,
+      "rekorSetVerifiedAgainstTrustedRoot": true,
+      "fulcioChainVerifiedAtIntegratedTime": true,
+      "blobSignatureVerifiedAgainstLeafCert": true,
+      "embeddedInLinuxCodexBinary": true,
+      "rustcComment": "rustc version 1.99.1 (58cf8f9c3 2026-10-13)",
+      "oidcIssuer": "https://token.actions.githubusercontent.com",
+      "fulcioWorkflowRef": "https://github.com/openai/codex/.github/workflows/rust-release.yml@refs/tags/rust-v0.172.0",
+      "fulcioCommitMatchesTag": true,
+      "sourceRepositoryDigest": "3d86e43b075adeba2193ec5c22ac92f55afd82e6",
+      "buildConfigDigest": "3d86e43b075adeba2193ec5c22ac92f55afd82e6",
+      "trustedRootSha256": "b751601b8a079b8cbacff365715fa4f4dd769f90aed105cf517debc3903fcd91",
+      "fulcioRootDerSha256s": [
+        "03a38ffb1f450100c2596d1d10b900ac4d504058006dda58199576bbeb9c73d0",
+        "3ba7b6cc4e95469d4d334b49cb257ad8537076fa84b0ca87ff4ecfe6a54680c1"
+      ]
+    },
+    "0.173.0": {
+      "sha256": "da9054d94cd60449bc998be430706ccd9d3fb8a1fcde0df86cbf134150e2848a",
+      "size": 492984,
+      "sigstoreAsset": "bwrap-x86_64-unknown-linux-musl.sigstore",
+      "sigstoreBundleUrl": "https://github.com/openai/codex/releases/download/rust-v0.173.0/bwrap-x86_64-unknown-linux-musl.sigstore",
+      "sigstoreBundleSha256": "df1dbc0a5b56c96aeba9d8f7a1777de20d207583c09e93b9b61930bcd029c003",
+      "leafCertDerSha256": "8fb51b6212a641382497fc0ea9ec46180fd13243304c07d65962b1aef6a9b420",
+      "rekorLogId": "c0d23d6ad406973f9559f3ba2d1ca01f84147d8ffc5b8445c224f98b9591801d",
+      "rekorLogIndex": 4204903371,
+      "rekorIntegratedTime": 1796175000,
+      "rekorHashMatches": true,
+      "rekorSetVerifiedAgainstTrustedRoot": true,
+      "fulcioChainVerifiedAtIntegratedTime": true,
+      "blobSignatureVerifiedAgainstLeafCert": true,
+      "embeddedInLinuxCodexBinary": true,
+      "rustcComment": "rustc version 1.99.1 (58cf8f9c3 2026-10-13)",
+      "oidcIssuer": "https://token.actions.githubusercontent.com",
+      "fulcioWorkflowRef": "https://github.com/openai/codex/.github/workflows/rust-release.yml@refs/tags/rust-v0.173.0",
+      "fulcioCommitMatchesTag": true,
+      "sourceRepositoryDigest": "fcff6f6317b59220fa4a928b10c8f75cc706960d",
+      "buildConfigDigest": "fcff6f6317b59220fa4a928b10c8f75cc706960d",
+      "trustedRootSha256": "b751601b8a079b8cbacff365715fa4f4dd769f90aed105cf517debc3903fcd91",
+      "fulcioRootDerSha256s": [
+        "03a38ffb1f450100c2596d1d10b900ac4d504058006dda58199576bbeb9c73d0",
+        "3ba7b6cc4e95469d4d334b49cb257ad8537076fa84b0ca87ff4ecfe6a54680c1"
+      ]
+    },
+    "0.174.0": {
+      "sha256": "512b7d47b27de10e13e86525a03d43c1a85422021b013bb15dc6384ae51f6425",
+      "size": 492984,
+      "sigstoreAsset": "bwrap-x86_64-unknown-linux-musl.sigstore",
+      "sigstoreBundleUrl": "https://github.com/openai/codex/releases/download/rust-v0.174.0/bwrap-x86_64-unknown-linux-musl.sigstore",
+      "sigstoreBundleSha256": "1162e775faf4596561c4785746584586b2463b378d74c0b2bf1839820fff1a9f",
+      "leafCertDerSha256": "90d76686fa15084497de272f92e16ce327931e2047a55904f3f4cfea07515884",
+      "rekorLogId": "c0d23d6ad406973f9559f3ba2d1ca01f84147d8ffc5b8445c224f98b9591801d",
+      "rekorLogIndex": 4239751286,
+      "rekorIntegratedTime": 1796344798,
+      "rekorHashMatches": true,
+      "rekorSetVerifiedAgainstTrustedRoot": true,
+      "fulcioChainVerifiedAtIntegratedTime": true,
+      "blobSignatureVerifiedAgainstLeafCert": true,
+      "embeddedInLinuxCodexBinary": true,
+      "rustcComment": "rustc version 1.99.1 (58cf8f9c3 2026-10-13)",
+      "oidcIssuer": "https://token.actions.githubusercontent.com",
+      "fulcioWorkflowRef": "https://github.com/openai/codex/.github/workflows/rust-release.yml@refs/tags/rust-v0.174.0",
+      "fulcioCommitMatchesTag": true,
+      "sourceRepositoryDigest": "2d42293d1d32079068f1e4ed8aa70fdbf146ec01",
+      "buildConfigDigest": "2d42293d1d32079068f1e4ed8aa70fdbf146ec01",
+      "trustedRootSha256": "b751601b8a079b8cbacff365715fa4f4dd769f90aed105cf517debc3903fcd91",
+      "fulcioRootDerSha256s": [
+        "03a38ffb1f450100c2596d1d10b900ac4d504058006dda58199576bbeb9c73d0",
+        "3ba7b6cc4e95469d4d334b49cb257ad8537076fa84b0ca87ff4ecfe6a54680c1"
+      ]
+    }
+  },
+  "hops": [
+    {
+      "version": "0.171.0",
+      "role": "previous-ceiling",
+      "githubTag": "rust-v0.171.0",
+      "tagObject": "295eca93394bb83a6ec8e0841033f3997f97fcbd",
+      "commit": "ccf9be8cc458bd6b8336fe84d68d8893f2691a5e",
+      "npmPublishedAt": "2026-11-20T00:51:29.762Z",
+      "githubPublishedAt": "2026-11-20T00:44:47Z",
+      "wrapper": {
+        "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.171.0.tgz",
+        "integrity": "sha512-1IOFzL2Xg86tLdw6kDo3GoKbkQENgQi7TI6rlEvN132R7ngSw7SNOIQoTcnKzSZZ8kf9N9GynCweSoaFbqk2Eg==",
+        "sha256": "5cbb7da9a9b628fb560ee9249f33a5149c983da6aa05e5aaf1155b2c56b4f0ea",
+        "files": 3,
+        "binCodexJsSha256": "0e0c66f50074965a40cbd12f625b0a35963baf41bbd8c201a93e32fddbe2e073"
+      },
+      "darwinArm64": {
+        "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.171.0-darwin-arm64.tgz",
+        "integrity": "sha512-hIYTkRUpuYpkVfTq4cpby0PXqhAVcIgE7f6FoyY1lt2RyARj3GXS1Can/dIYUBItVhXzhb98HYHZNzCX74QRlQ==",
+        "sha256": "185e1c789e5fd528390c1a89a6968dca791e9aa3138db830d53afffdc9079ae3",
+        "files": 43,
+        "cliSha256": "fc8d77cf7585aded2b9bc487dad29c4ee2f066123e4e76dd3b17653a8322ce42",
+        "provenance": "hashed-unexecuted-tarball"
+      },
+      "linuxX64": {
+        "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.171.0-linux-x64.tgz",
+        "integrity": "sha512-l66NZkQgdk2C3pbcfULDz42yEUB581MVA6I+Y43Wp4OIqEy73HCdmZ0GTjeAHY2ycuH4N00d9VsLrwT1jxshTw==",
+        "sha256": "e13d67afb0533cc6160b5f4140e4ad07e2acd87adbaa081bbf69b82e90cf4e55",
+        "files": 45,
+        "cliSha256": "b76a027d6b210f9a8da7aaf321dd235c700f0ef7a794d4a5314b9af6c134f0f0",
+        "bwrapSha256": "91a245ea678a7ae642f383a22576c3c476d0d6d3e2321a553f3ed8d4d487ed74",
+        "provenance": "hashed-unexecuted-tarball-with-sigstore-bwrap"
+      }
+    },
+    {
+      "version": "0.172.0",
+      "role": "intermediate-stable",
+      "githubTag": "rust-v0.172.0",
+      "tagObject": "fc3036dba44468096953f0e832f3fecd3adc0228",
+      "commit": "3d86e43b075adeba2193ec5c22ac92f55afd82e6",
+      "npmPublishedAt": "2026-11-24T00:09:39.503Z",
+      "githubPublishedAt": "2026-11-24T00:03:55Z",
+      "wrapper": {
+        "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.172.0.tgz",
+        "integrity": "sha512-yHf/6wbw4Zvha2M2ylDhDrU9FgfKLYgV6xSzSjlz3gxQNsiVLkXo+fPGwBqvP0A5geLtZs9wAbq+1v7+ZVWJ0g==",
+        "sha256": "40777b4155e19f2625bc39a74a94d7d24f84efe006dbdcc4a83fab25de8d7e79",
+        "files": 3,
+        "binCodexJsSha256": "0e0c66f50074965a40cbd12f625b0a35963baf41bbd8c201a93e32fddbe2e073"
+      },
+      "darwinArm64": {
+        "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.172.0-darwin-arm64.tgz",
+        "integrity": "sha512-B239wE7pGeOmjylfqLymDIwuL4QgQR7pQZc5phHpZ3t8UVkno9AS3dNPEprm7AzZHw3kf2I6Uf+uOFfjGegELQ==",
+        "sha256": "49db4f169ecb69222b4bc20748e3b71eb8d8310dc497560b4ee3262cb076de51",
+        "files": 43,
+        "cliSha256": "f30a99714dc984876864239ef60563949b1e21421a7c9180422f51fd39186bc6",
+        "provenance": "hashed-unexecuted-tarball"
+      },
+      "linuxX64": {
+        "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.172.0-linux-x64.tgz",
+        "integrity": "sha512-YJq6Wz3PFXV5LZ0OQc3/o+gpM3pLmQ/8n8uM2zF/m0O/8zED+uSPT8Ln1KGRrqR8Q6eon9YdWlhueAunVTZ+eg==",
+        "sha256": "48a5ee5dba98c7745a48b8d72af84f91880fec5856269627328fd564f60d41a7",
+        "files": 45,
+        "cliSha256": "ad83b94c093f0cdd8176a6bc8005a461bdf23a759863e157d40f562b8a9d664d",
+        "bwrapSha256": "512b7d47b27de10e13e86525a03d43c1a85422021b013bb15dc6384ae51f6425",
+        "provenance": "hashed-unexecuted-tarball-with-sigstore-bwrap"
+      }
+    },
+    {
+      "version": "0.173.0",
+      "role": "intermediate-stable",
+      "githubTag": "rust-v0.173.0",
+      "tagObject": "1920a2494b8717bb64337a9b49a3fac4af586109",
+      "commit": "fcff6f6317b59220fa4a928b10c8f75cc706960d",
+      "npmPublishedAt": "2026-12-02T02:23:00.683Z",
+      "githubPublishedAt": "2026-12-02T02:16:28Z",
+      "wrapper": {
+        "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.173.0.tgz",
+        "integrity": "sha512-DmeLXq5gNEktKqi4k3/VolB8oS5g36gtGbd5Oovuwj7wk5pRbtRb90KOvtUz4+2nZPh2GKC0apNxkVyYz/OD1A==",
+        "sha256": "809591d8442a22b173ddc90576c69bb2c3961ead21f3317c06e0f9ca648467c4",
+        "files": 3,
+        "binCodexJsSha256": "0e0c66f50074965a40cbd12f625b0a35963baf41bbd8c201a93e32fddbe2e073"
+      },
+      "darwinArm64": {
+        "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.173.0-darwin-arm64.tgz",
+        "integrity": "sha512-9Xiqrm1bVDOBQUfJudKTVQZDVZeCtiDUuShI0donyHGffi6aGMZZsf/FnSkvLyg6sL5SoVCBXpQ4dKremESHPw==",
+        "sha256": "43c3ae2fe6a79054c6f89588653abe3c132d33ba688ac81d129d30dfbdbef9ff",
+        "files": 43,
+        "cliSha256": "c1b28ffe0db1902e6b4e0c8c7df8c028cd0f4509e248ed13e0008bd3923df6f2",
+        "provenance": "hashed-unexecuted-tarball"
+      },
+      "linuxX64": {
+        "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.173.0-linux-x64.tgz",
+        "integrity": "sha512-1iXZmfXdp3fWRIAeqrExaXVubw695SpJS/HEMM7dfwTVkUdbGK1fVLkQIFT68HNwOAUkHZpvjEDargiRzNfBAg==",
+        "sha256": "5e39afd7defd0a5b685fa2f44768a9d6df2ea758eb5e77a28acdf8e2cc465137",
+        "files": 45,
+        "cliSha256": "fd23df981d9e8453e0ce40dd40017ea0d171bc46d78e47dde3ce793ee31d9d63",
+        "bwrapSha256": "da9054d94cd60449bc998be430706ccd9d3fb8a1fcde0df86cbf134150e2848a",
+        "provenance": "hashed-unexecuted-tarball-with-sigstore-bwrap"
+      }
+    },
+    {
+      "version": "0.174.0",
+      "role": "official-latest",
+      "githubTag": "rust-v0.174.0",
+      "tagObject": "1aa9d8b4d3737552402b954ea6cd8a83e8307605",
+      "commit": "2d42293d1d32079068f1e4ed8aa70fdbf146ec01",
+      "npmPublishedAt": "2026-12-04T02:12:08.941Z",
+      "githubPublishedAt": "2026-12-04T02:05:06Z",
+      "wrapper": {
+        "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.174.0.tgz",
+        "integrity": "sha512-lPOTUPn9688OtXstkfYbllzTrvOjdQQO5n6Z9k6+H6R4G8Yn6ZIJULBlDoDCEmZkQkRhJB0eohT2i7PjjYjxTQ==",
+        "sha256": "6ec6a949060e1557864dd698883a06b3ac1a000d656a775ece7b66569508c14f",
+        "files": 3,
+        "binCodexJsSha256": "2df5872e22d0da48d1a4bcc4791ce30ae7e00f9b9214b2dd261ba6d9baae590b"
+      },
+      "darwinArm64": {
+        "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.174.0-darwin-arm64.tgz",
+        "integrity": "sha512-ie0JZzv1LN9jfbD8qNHYFSFNKdcaupfzHyxlXEyIpmyImAOq3Hf5Gj0FvQybgPIj7whAbypDM7Ym8ykf2AVANA==",
+        "sha256": "e5a1b67b210b12e19e9c4b2e6d4718900bf11c2807e893f50e18c7fec930c543",
+        "files": 43,
+        "cliSha256": "5a636cfee64f3f39399a37ba9808fdeb737c6d90c5534dfa90deab7b8b9126c7",
+        "provenance": "hashed-unexecuted-tarball"
+      },
+      "linuxX64": {
+        "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.174.0-linux-x64.tgz",
+        "integrity": "sha512-QLkH+KleMFfkEZpVojdhbJkjSKpVi01CHu43KM8aeQ/prbp+6q1184cs061kFRdpSVI94xnKG85+iVfXAj0L8Q==",
+        "sha256": "8e5c8e15326c377a93e4fc713120dfe3c3bb0f29582ec89d053ac8c36fb29052",
+        "files": 45,
+        "cliSha256": "3ad531ae35b6619a9a6545d8d337aefb6efe9a63c7595da813a2c1e837944c1f",
+        "bwrapSha256": "512b7d47b27de10e13e86525a03d43c1a85422021b013bb15dc6384ae51f6425",
+        "provenance": "hashed-unexecuted-tarball-with-sigstore-bwrap"
+      }
+    }
+  ]
+}

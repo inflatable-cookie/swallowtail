@@ -732,7 +732,7 @@ const MCP_STATUS_DECLARED_KEYS = new Set([
 
 // The newer native mcp_status rows carry these fields even though the SDK
 // declaration still describes the earlier shape. The scoped stdio projection
-// uses only the connection status. Research 502 records the artifact binding.
+// uses only the connection status. The 0.3.337 fixture binds the exact artifacts.
 const MCP_STATUS_NATIVE_STDIO_KEYS = new Set(["transport", "error_code", "capabilities"]);
 
 function projectMcpStatuses(reported, servers, sdkVersion) {

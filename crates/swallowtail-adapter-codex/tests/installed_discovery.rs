@@ -200,8 +200,14 @@ fn local_and_remote_authoritative_hosts_execute_their_own_probe() {
         (ExecutionTopologyFixture::remote_authoritative(), "0.165.0"),
         (ExecutionTopologyFixture::local(), "0.171.0"),
         (ExecutionTopologyFixture::remote_authoritative(), "0.171.0"),
-        (ExecutionTopologyFixture::local(), "0.171.1"),
-        (ExecutionTopologyFixture::remote_authoritative(), "0.171.1"),
+        (ExecutionTopologyFixture::local(), "0.172.0"),
+        (ExecutionTopologyFixture::remote_authoritative(), "0.172.0"),
+        (ExecutionTopologyFixture::local(), "0.173.0"),
+        (ExecutionTopologyFixture::remote_authoritative(), "0.173.0"),
+        (ExecutionTopologyFixture::local(), "0.174.0"),
+        (ExecutionTopologyFixture::remote_authoritative(), "0.174.0"),
+        (ExecutionTopologyFixture::local(), "0.174.1"),
+        (ExecutionTopologyFixture::remote_authoritative(), "0.174.1"),
     ] {
         let (process, state) = FakeProcessService::completed(&format!("codex-cli {version}\n"));
         let services = host_services_for(topology.execution_host_id().clone(), process)
@@ -225,14 +231,14 @@ fn local_and_remote_authoritative_hosts_execute_their_own_probe() {
             topology.execution_host_id()
         );
         let observation = outcome.installed_executable_observation().unwrap();
-        if version == "0.171.1" {
+        if version == "0.174.1" {
             let InstalledExecutableCompatibility::UnverifiedNewer(unverified) =
                 observation.compatibility()
             else {
                 panic!("newer version must remain unverified");
             };
             assert_eq!(unverified.version().as_str(), version);
-            assert_eq!(unverified.latest_qualified().as_str(), "0.171.0");
+            assert_eq!(unverified.latest_qualified().as_str(), "0.174.0");
         } else {
             assert!(observation.is_qualified());
         }

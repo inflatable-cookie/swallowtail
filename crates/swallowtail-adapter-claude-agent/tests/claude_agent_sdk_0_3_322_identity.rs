@@ -21,6 +21,7 @@ const DIST_INVENTORY_SHA256: &str =
     "f6ac4709ad5cc0ef00b0a03356f68f17663eb610e13d45ea61bcc3918517b470";
 
 const HOP_VERSIONS: [&str; 5] = ["0.3.317", "0.3.318", "0.3.319", "0.3.321", "0.3.322"];
+const UNPUBLISHED_AT_OBSERVATION: [&str; 2] = ["0.3.320", "0.3.323"];
 
 fn json(bytes: &[u8]) -> Value {
     serde_json::from_slice(bytes).expect("frozen SDK hop evidence is valid JSON")
@@ -62,7 +63,7 @@ fn published_hops_bind_wrapper_manifest_and_optional_native_identity() {
         .map(|hop| hop["sdk_version"].as_str().expect("version is a string"))
         .collect();
     assert_eq!(versions, HOP_VERSIONS);
-    for version in UNPUBLISHED_ABOVE_ACCEPTED {
+    for version in UNPUBLISHED_AT_OBSERVATION {
         assert!(!versions.contains(&version));
     }
 

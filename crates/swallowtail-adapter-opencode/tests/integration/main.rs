@@ -29,6 +29,9 @@ mod opencode_http_1_19_5_delta_ledger;
 #[path = "../opencode_http_1_19_6_evidence.rs"]
 mod opencode_http_1_19_6_evidence;
 
+#[path = "../opencode_http_v2_selected_path.rs"]
+mod opencode_http_v2_selected_path;
+
 #[path = "../acp_suite.rs"]
 mod acp_suite;
 

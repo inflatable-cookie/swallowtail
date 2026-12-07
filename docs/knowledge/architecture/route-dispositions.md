@@ -33,6 +33,12 @@ Tom confirmed every row on 2026-12-07, including cutting
 `deepseek.continuation` and `llama-cpp.owned` and moving
 `alibaba.conversations` to Chat.
 
+Tom ruled on 2026-12-07 that the OpenCode 2 `opencode.http` route ships
+without structured runs. OpenCode 2.4.5 exposes no inline JSON Schema input,
+so the harness-validated, zero-retry structured run becomes a provider
+limitation citing Research 501. It returns once an official release ships that
+input. Swallowtail-side validation is not a substitute.
+
 ## Register
 
 | Route | Tier | Consumer | Reason | What's lost | Status |
@@ -41,7 +47,7 @@ Tom confirmed every row on 2026-12-07, including cutting
 | `codex.exec` | 1 | Soundcheck | consumer route | nothing | retained |
 | `claude-agent.sdk` | 1 | Bovine | consumer route; registered tools and Longhorn MCP carrier | nothing | retained |
 | `pi.sdk-sidecar` | 1 | none | core route choice; only Pi route with qualified load/resume | nothing | retained |
-| `opencode.http` | 1 | none | core route choice | 1.x qualification line (`1.14.48`–`1.19.5`); rebuilt against the OpenCode 2 server API | rebuild pending; v0.8.0 held until it qualifies |
+| `opencode.http` | 1 | none | core route choice | 1.x qualification line (`1.14.48`–`1.19.5`); rebuilt against the OpenCode 2 server API; operation-private structured runs drop to a provider limitation (no inline schema input, [Research 501](../../research/501-opencode-http-2-4-5-feasibility.md)) | rebuild pending; v0.8.0 held until it qualifies |
 | `goose.acp` | ACP | none | thin ACP harness | typed provider-auth failures on `session/new` and `session/prompt`; route-owned MCP entry | pending M1 proof |
 | `kiro.acp` | ACP | none | thin ACP harness | route-owned MCP entry; Kiro owner-state ruling carries into the descriptor | pending M1 proof |
 | `cline.acp` | ACP | none | thin ACP harness | confirmed `mode=plan` before first prompt | pending M2 proof |

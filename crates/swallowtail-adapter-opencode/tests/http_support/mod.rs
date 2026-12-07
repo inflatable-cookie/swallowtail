@@ -25,12 +25,14 @@ const MISSING_USAGE: &str = include_str!("../fixtures/opencode-1.14.48/missing-u
 const COMPACTION: &str = include_str!("../fixtures/opencode-v1.14.48-v1.18.10/compaction.sse");
 
 mod delete_gate;
+mod v2;
 use delete_gate::DeleteResponseGate;
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 #[allow(dead_code)]
 pub enum StreamFixture {
     Success,
+    OpenCodeV2,
     ProviderError,
     OverflowRecovery,
     Unknown,

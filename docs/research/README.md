@@ -11,6 +11,7 @@ leave implementation-critical rules here.
 ## Research Records
 
 - [502 Claude Agent SDK 0.3.337 identity](./502-claude-agent-sdk-0-3-337-identity.md) — freezes all 15 official wrapper/native hops above 0.3.322, including the external MCP initialize default from 0.3.333.
+- [501 OpenCode 2.4.5 HTTP feasibility](./501-opencode-http-2-4-5-feasibility.md) — freezes the Darwin arm64 server and maps the existing route guarantees, including the missing inline-schema path.
 - [500 OpenCode ACP native recovery producer](./500-opencode-acp-native-recovery-producer.md) — checks prompt-wide GitLab resend and overflow limits against exact shipped ACP behavior.
 
 - [499 OpenCode ACP 1.19 selected-path proof](./499-opencode-acp-1-19-selected-proof.md) — records confined ACP GitLab, MCP, image history, and recovery observations through 1.19.6.

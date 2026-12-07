@@ -151,12 +151,5 @@ full-matrix observations are not relabelled as current-head evidence.
 
 ## Q-010 — How is the generic OpenAI-compatible chat route kept current?
 
-Status: open
-Gate owner: Tom
-Asked: 2026-12-07
-
-The tier-2 chat route (attached, caller-selected Chat Completions against an
-approved endpoint) claims protocol conformance only. Contract 029 Currentness
-By Tier rules on tier 1, generic ACP descriptors and cut routes, not on this
-route. Decide before reframe M3 lands: per-endpoint scenario like ACP
-descriptors, or a dated facade revision per approved endpoint.
+Answered 2026-12-07 (Tom): per-endpoint scenario, like ACP descriptors. See
+[Contract 029, Currentness By Tier](contracts/029-interface-version-qualification-and-compatibility.md#currentness-by-tier--2026-12-07).

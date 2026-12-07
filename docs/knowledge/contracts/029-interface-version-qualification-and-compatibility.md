@@ -338,8 +338,12 @@ Dispositions](../architecture/route-dispositions.md).
   descriptor's claims or stop an attempt. They never promote unverified
   evidence to qualified support (Preflight And Discovery). A stable ACP wire
   version doesn't qualify a harness release (Separate Version Axes).
-- **Generic chat route**: qualification rule open
-  ([Q-010](../questions.md#q-010--how-is-the-generic-openai-compatible-chat-route-kept-current)).
+- **Generic chat route** (Tom, 2026-12-07, answering Q-010): qualified like
+  a generic ACP descriptor. One repeatable scenario per approved endpoint, on
+  that endpoint's exact official release, covering endpoint and credential
+  audience, model selection and returned-model agreement, a streamed turn,
+  cancel, and bounded teardown. Results are kept per endpoint and exact
+  release. A failure gets an adaptation owner.
 - **Cut routes** (slated for cutting in the register): no new adaptation
   tasks. Existing claims stay as released until removal. Their open
   currentness items retire with the route under `lane:reframe-0-8`.

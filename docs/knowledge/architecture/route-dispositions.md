@@ -29,6 +29,10 @@ Currentness by tier: [Contract 029](../contracts/029-interface-version-qualifica
 "pending Mn proof" means the move is unproven until that reframe milestone
 lands: M1 generic ACP pilot, M2 thin ACP migration, M3 generic chat.
 
+Tom confirmed every row on 2026-12-07, including cutting
+`deepseek.continuation` and `llama-cpp.owned` and moving
+`alibaba.conversations` to Chat.
+
 ## Register
 
 | Route | Tier | Consumer | Reason | What's lost | Status |

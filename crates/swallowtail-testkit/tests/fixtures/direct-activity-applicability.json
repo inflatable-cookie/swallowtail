@@ -220,12 +220,7 @@
   ],
   "selected_text_mapping_order": [
     "alibaba.conversations",
-    "anthropic.messages",
-    "deepseek.continuation",
     "kimi-platform.chat",
-    "openai.background",
-    "xai.responses-websocket",
-    "bedrock.runtime",
     "ollama.attached",
     "llama-cpp.attached"
   ]

@@ -47,7 +47,8 @@ and 36 production routes.
 `deepseek-harness.jsonrpc` and `deepseek-harness.local-server` routes, plus
 the reviewed additive `swallowtail-adapter-zcode`,
 `swallowtail-adapter-cline`, `swallowtail-adapter-goose`,
-`swallowtail-adapter-copilot-cli`,
+`swallowtail-adapter-copilot-cli`, `swallowtail-adapter-mistral-vibe`,
+`swallowtail-adapter-qoder`,
 `swallowtail-adapter-openhands`, `swallowtail-adapter-kiro`, and
 `swallowtail-adapter-deepagents`. The tag is 40 packages and 47
 production routes. OpenHands Agent Server never reached a production route;
@@ -104,6 +105,21 @@ The [route disposition register](../architecture/route-dispositions.md)
 records the rulings behind the cuts. Tags through `v0.7.1` retain their
 original inventories. The reviewed removals list checks each dropped route
 and package against that tag.
+
+An ACP route to Google's `agy` CLI may follow later as a separately scoped
+reference implementation. That possibility carries no compatibility claim or
+implementation commitment.
+
+There is no umbrella crate or intentionally private implementation crate.
+Every package remains separately selectable. Selecting one grants no authority
+to use another, install a harness, acquire a model, start a server,
+authenticate, select billing, or claim provider support.
+
+A package addition, removal, merge, or private role requires architecture and
+contract review before manifest work. Additive candidates receive explicit
+source inventory and semantic API evidence before their first tag. Historical
+tag package, dependency, API, route, and release-note inventories remain
+immutable.
 
 ## Windows Compatibility Qualification
 

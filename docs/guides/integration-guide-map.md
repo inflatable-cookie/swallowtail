@@ -12,7 +12,7 @@ Coverage states:
 - **missing** — no canonical task-oriented guide exists
 - **complete** — guide, example, and coverage validation meet Contract 052
 
-All 51 production route rows and every portable feature family have completed
+All 49 production route rows and every portable feature family have completed
 the checklist. Coverage state describes documentation evidence, not the
 underlying production capability.
 
@@ -36,8 +36,6 @@ conflicts or when you are qualifying a new claim.
 
 | Route | Canonical guide | Normal-path example | Coverage |
 | --- | --- | --- | --- |
-| `antigravity.catalogue` | [Antigravity](antigravity-prepared-integration.md) | [prepared catalogue](../../crates/swallowtail-adapter-antigravity/examples/prepared_antigravity_catalogue.rs) | complete |
-| `antigravity.headless` | [Antigravity](antigravity-prepared-integration.md) | [prepared headless and continuation](../../crates/swallowtail-adapter-antigravity/examples/prepared_antigravity_headless.rs) | complete |
 | `codex.exec` | [Codex](codex-prepared-integration.md) | [prepared discovery](../../crates/swallowtail-adapter-codex/examples/prepared_discovery.rs) | complete |
 | `codex.app-server` | [Codex](codex-prepared-integration.md) | [prepared discovery](../../crates/swallowtail-adapter-codex/examples/prepared_discovery.rs) | complete |
 | `claude-agent.acp` | [Claude Agent](claude-agent-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-claude-agent/examples/prepared_claude_agent_acp.rs) | complete |

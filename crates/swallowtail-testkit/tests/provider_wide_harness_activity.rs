@@ -11,7 +11,7 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
         "044-observable-agent-activity-and-disclosure"
     );
     let routes = inventory["routes"].as_array().expect("routes are an array");
-    assert_eq!(routes.len(), 38);
+    assert_eq!(routes.len(), 36);
 
     let ids = routes
         .iter()
@@ -20,8 +20,6 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
     assert_eq!(
         ids,
         BTreeSet::from([
-            "antigravity.catalogue",
-            "antigravity.headless",
             "anthropic.managed-agent",
             "claude-agent.acp",
             "claude-agent.sdk",
@@ -115,10 +113,8 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
         }
     }
 
-    assert_eq!(profiles.len(), 44);
+    assert_eq!(profiles.len(), 42);
     for expected in [
-        ("antigravity.headless", "structured-run"),
-        ("antigravity.headless", "interactive-session"),
         ("claude-agent.acp", "structured-run"),
         ("claude-agent.acp", "interactive-session"),
         ("command-code.headless", "structured-run"),
@@ -166,7 +162,6 @@ fn catalogue_and_management_roles_are_not_misreported_as_ordinary_activity() {
     assert_eq!(
         classified,
         BTreeSet::from([
-            ("antigravity.catalogue", "model-catalogue"),
             ("claude-agent.acp", "provider-session-management"),
             ("codex.app-server", "model-catalogue"),
             ("codex.app-server", "provider-session-management"),

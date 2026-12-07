@@ -1,8 +1,6 @@
 alibaba.conversations
 anthropic.managed-agent
 anthropic.messages
-antigravity.catalogue
-antigravity.headless
 bedrock.catalogue
 bedrock.runtime
 claude-agent.acp

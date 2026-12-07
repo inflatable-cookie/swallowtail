@@ -78,7 +78,6 @@ generation_control_classifications = {
     ("structured_output", "deepseek-harness.local-server"): "selected_surface_absence",
     ("output_token_limit", "oh-my-pi.rpc"): "selected_surface_absence",
     ("structured_output", "oh-my-pi.rpc"): "selected_surface_absence",
-    ("output_token_limit", "antigravity.catalogue + antigravity.headless"): "upstream_unsupported",
     ("output_token_limit", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "upstream_unsupported",
     ("structured_output", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "upstream_unsupported",
     ("output_token_limit", "qwen.headless"): "contract_or_corpus_required",
@@ -202,11 +201,6 @@ input_callback_classifications = {
     ("consumer_tool_exchange", "oh-my-pi.rpc"): "selected_surface_absence",
     ("permission_exchange", "oh-my-pi.rpc"): "selected_surface_absence",
     ("external_search", "oh-my-pi.rpc"): "selected_surface_absence",
-    ("attachments", "antigravity.catalogue + antigravity.headless"): "upstream_unsupported",
-    ("consumer_tool_exchange", "antigravity.catalogue + antigravity.headless"): "upstream_unsupported",
-    ("permission_exchange", "antigravity.catalogue + antigravity.headless"): "upstream_unsupported",
-    ("question_exchange", "antigravity.catalogue + antigravity.headless"): "upstream_unsupported",
-    ("external_search", "antigravity.catalogue + antigravity.headless"): "upstream_unsupported",
     ("attachments", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "contract_or_corpus_required",
     ("consumer_tool_exchange", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "upstream_unsupported",
     ("permission_exchange", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "contract_or_corpus_required",
@@ -347,9 +341,6 @@ session_continuity_classifications = {
     ("load_session", "oh-my-pi.rpc"): "operation_shape_not_applicable",
     ("resume_session", "oh-my-pi.rpc"): "operation_shape_not_applicable",
     ("native_session_close", "oh-my-pi.rpc"): "operation_shape_not_applicable",
-    ("load_session", "antigravity.catalogue + antigravity.headless"): "operation_shape_not_applicable",
-    ("resume_session", "antigravity.catalogue + antigravity.headless"): "operation_shape_not_applicable",
-    ("native_session_close", "antigravity.catalogue + antigravity.headless"): "upstream_unsupported",
     ("load_session", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "contract_or_corpus_required",
     ("resume_session", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "contract_or_corpus_required",
     ("native_session_close", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "upstream_unsupported",
@@ -445,7 +436,6 @@ owned_cleanup_not_applicable = (
     provider_retention_not_applicable
     - {"alibaba.conversations", "anthropic.managed-agent"}
 ) | {
-    "antigravity.catalogue + antigravity.headless",
     "codex.app-server; codex.exec",
     "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless",
 }
@@ -456,7 +446,6 @@ for feature in ["provider_session_archive", "provider_session_restore"]:
             "operation_shape_not_applicable"
         )
     for route in [
-        "antigravity.catalogue + antigravity.headless",
         "alibaba.conversations",
         "claude-agent.acp",
         "gemini-cli.acp + gemini-cli.headless",
@@ -477,7 +466,6 @@ for route in provider_session_not_applicable:
         "operation_shape_not_applicable"
     )
 for route in [
-    "antigravity.catalogue + antigravity.headless",
     "grok-build.catalogue + grok-build.acp",
     "cline.acp",
     "copilot-cli.acp",

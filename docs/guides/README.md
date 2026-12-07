@@ -12,7 +12,6 @@ contracts or architecture.
 - [Debug Observation](debug-observation.md) — opt-in host debug sink for
   restricted wire and lifecycle context
 - [Alibaba Model Studio Prepared Integration](alibaba-model-studio-prepared-integration.md)
-- [Antigravity Prepared Integration](antigravity-prepared-integration.md)
 - [Anthropic Direct Prepared Integration](anthropic-direct-prepared-integration.md)
 - [Anthropic Managed Agent Prepared Integration](anthropic-managed-agent-prepared-integration.md)
 - [Bedrock SDK Prepared Integration](bedrock-sdk-prepared-integration.md)

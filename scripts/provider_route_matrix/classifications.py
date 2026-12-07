@@ -37,18 +37,6 @@ retained_execution_classifications = {
     ("stream_reattachment", "oh-my-pi.rpc"): "operation_shape_not_applicable",
     ("provider_managed_recovery", "oh-my-pi.rpc"): "upstream_unsupported",
     (
-        "retained_background_execution",
-        "antigravity.catalogue + antigravity.headless",
-    ): "operation_shape_not_applicable",
-    (
-        "stream_reattachment",
-        "antigravity.catalogue + antigravity.headless",
-    ): "operation_shape_not_applicable",
-    (
-        "provider_managed_recovery",
-        "antigravity.catalogue + antigravity.headless",
-    ): "upstream_unsupported",
-    (
         "provider_managed_recovery",
         "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless",
     ): "upstream_unsupported",
@@ -391,7 +379,6 @@ owned_runtime_not_applicable = {
     "deepagents.acp",
     "command-code.headless",
     "oh-my-pi.rpc",
-    "antigravity.catalogue + antigravity.headless",
     "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless",
     "qwen.headless",
     "alibaba.conversations",
@@ -432,7 +419,6 @@ rollover_not_applicable = {
     "deepseek-harness.local-server",
     "zcode.app-server",
     "oh-my-pi.rpc",
-    "antigravity.catalogue + antigravity.headless",
     "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless",
     "qwen.headless",
     "alibaba.conversations",
@@ -524,7 +510,6 @@ residual_operation_not_applicable = {
 } | {
     ("realtime_media_session", route)
     for route in {
-        "antigravity.catalogue + antigravity.headless",
         "qwen.headless",
         "claude-agent.acp",
         "claude-code.headless; claude-code.response-only",
@@ -591,7 +576,6 @@ residual_no_provider_billing = {
 residual_selected_surface_absence = {
     ("billed_cost_evidence", route)
     for route in {
-        "antigravity.catalogue + antigravity.headless",
         "qwen.headless",
         "alibaba.conversations",
         "bedrock.catalogue; bedrock.runtime",

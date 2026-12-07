@@ -15,6 +15,10 @@ records the wire mapping and the structured-output gap.
   `#/components/schemas/` references, and keep the top-level `openapi` and
   `info` values. Serialize as UTF-8 JSON with sorted keys, two-space
   indentation and a trailing newline.
+- [Read OpenAPI](read-openapi.json) retains the six model, session and message
+  read operations and their transitive local references from the same
+  SHA-256-matched document. Each path and component is serialized as one
+  compact JSON value with sorted keys; records are sorted by name.
 
 The raw OpenAPI document comes from `GET /openapi.json` on the exact
 executable in an isolated home with loopback-only access and a synthetic
@@ -23,3 +27,7 @@ the server after capture. The Rust proof uses a separate fake, synthetic
 requests and responses, and the shared bounded HTTP transport. Its request
 shape checks cover required and extra top-level keys. Fake error and session
 payloads are authored fixtures.
+
+The read-path fake checks its authored responses against the retained read
+schemas. The delegated-access test keeps synthetic Basic auth in a host
+gateway and exercises the private client through the shared HTTP transport.

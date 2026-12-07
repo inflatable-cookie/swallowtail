@@ -1,3 +1,4 @@
+use crate::access::AccessLeases;
 use crate::failure::{failure, unsupported};
 use crate::protocol::{
     Event, EventProtocol, OpenCodeSessionObservation, OpenCodeSessionStatus, PromptPayload,
@@ -27,34 +28,34 @@ use swallowtail_core::{
 };
 use swallowtail_runtime::{
     BoxEventStream, BoxFuture, CancellationAcknowledgement, CancellationControl, CleanupOutcome,
-    CredentialLease, Deadline, DeadlineObservation, DebugObservationKind, EndpointRef,
-    HostServices, InteractiveSessionDriver, InteractiveSessionHandle, JoinedTask,
-    LoadSessionRequest, LoadedSession, ModelCatalogDriver, ModelCatalogRequest, OpenSessionRequest,
-    OperationDetachmentAcknowledgement, OperationDetachmentControl, ProviderExecutionPolicy,
-    ProviderRecoveryPolicy, ProviderRetentionPolicy, ProviderSessionCandidate,
-    ProviderSessionCandidateId, ProviderSessionCatalogueDriver, ProviderSessionCatalogueOutcome,
-    ProviderSessionCataloguePlan, ProviderSessionCatalogueRequest, ProviderSessionHistoryDriver,
-    ProviderSessionHistoryPage, ProviderSessionHistoryPlan, ProviderSessionHistoryRequest,
-    ProviderSessionHistoryTotal, ProviderSessionImportDriver, ProviderSessionImportOutcome,
-    ProviderSessionImportPlan, ProviderSessionImportRequest, ProviderSessionImportRevalidation,
+    Deadline, DeadlineObservation, DebugObservationKind, HostServices, InteractiveSessionDriver,
+    InteractiveSessionHandle, JoinedTask, LoadSessionRequest, LoadedSession, ModelCatalogDriver,
+    ModelCatalogRequest, OpenSessionRequest, OperationDetachmentAcknowledgement,
+    OperationDetachmentControl, ProviderExecutionPolicy, ProviderRecoveryPolicy,
+    ProviderRetentionPolicy, ProviderSessionCandidate, ProviderSessionCandidateId,
+    ProviderSessionCatalogueDriver, ProviderSessionCatalogueOutcome, ProviderSessionCataloguePlan,
+    ProviderSessionCatalogueRequest, ProviderSessionHistoryDriver, ProviderSessionHistoryPage,
+    ProviderSessionHistoryPlan, ProviderSessionHistoryRequest, ProviderSessionHistoryTotal,
+    ProviderSessionImportDriver, ProviderSessionImportOutcome, ProviderSessionImportPlan,
+    ProviderSessionImportRequest, ProviderSessionImportRevalidation,
     ProviderSessionOperationFailure, ProviderSessionOperationFailureStage,
     ProviderSessionReconciliationDriver, ProviderSessionReconciliationOutcome,
     ProviderSessionReconciliationPlan, ProviderSessionReconciliationRequest,
-    RemoteResourceDeletionOutcome, RequestId, ResourceLease, ResumeSessionRequest, RunHandle,
-    RuntimeEvent, RuntimeEventKind, RuntimeFailure, RuntimeRunId, RuntimeSessionId, RuntimeTurnId,
-    ScopeId, SessionResumeBinding, StreamReattachmentPolicy, StructuredOutputDescriptor,
+    RemoteResourceDeletionOutcome, RequestId, ResumeSessionRequest, RunHandle, RuntimeEvent,
+    RuntimeEventKind, RuntimeFailure, RuntimeRunId, RuntimeSessionId, RuntimeTurnId, ScopeId,
+    SessionResumeBinding, StreamReattachmentPolicy, StructuredOutputDescriptor,
     StructuredRunDriver, StructuredRunRequest, TerminalOutcome, TerminalStatus, TurnHandle,
     TurnRequest, page_provider_session_history_window, runtime_event_channel,
     terminal_outcome_channel, validate_provider_session_catalogue_execution,
     validate_provider_session_history_execution, validate_provider_session_import_execution,
-    validate_provider_session_reconciliation_execution, validate_session_resource_lease,
+    validate_provider_session_reconciliation_execution,
 };
 
 const DRIVER_ID: &str = "swallowtail.opencode.http";
 const ROUTE: &str = "opencode.http";
 const EVENT_CAPACITY: usize = 64;
-const CONTINUITY_PAGE_LIMIT: usize = 100;
-const CONTINUITY_MAXIMUM_PAGES: usize = 64;
+pub(crate) const CONTINUITY_PAGE_LIMIT: usize = 100;
+pub(crate) const CONTINUITY_MAXIMUM_PAGES: usize = 64;
 pub(crate) const CONTINUITY_MAXIMUM_ITEMS: usize = 4096;
 pub(crate) const CONTINUITY_MAXIMUM_BYTES: usize = 4 * 1024 * 1024;
 
@@ -236,7 +237,6 @@ pub fn opencode_http_descriptor() -> DriverDescriptor {
 }
 
 include!("driver/roles.rs");
-include!("driver/access.rs");
 include!("driver/session_state.rs");
 include!("driver/cancellation.rs");
 include!("driver/session.rs");

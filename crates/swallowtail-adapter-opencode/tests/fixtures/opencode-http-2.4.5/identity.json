@@ -83,6 +83,7 @@
     "paths": 166,
     "operations": 205,
     "component_schemas": 593,
-    "selected_sha256": "7a4b9b719418e1da5633de13a3145142a86b46c6956ed69f4a08fb482bb85b02"
+    "selected_sha256": "7a4b9b719418e1da5633de13a3145142a86b46c6956ed69f4a08fb482bb85b02",
+    "read_sha256": "e8c4b254a603feb943cb70985916aa44b9aca264708d333dbd9b09c947c24209"
   }
 }

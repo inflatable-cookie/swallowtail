@@ -63,6 +63,12 @@ impl Attachment {
                 "OpenCode v2 active-turn detachment requires callback-free posture",
             ));
         }
+        if config.resume_binding.is_some() && config.private_session_id.is_some() {
+            return Err(failure(
+                "swallowtail.opencode.v2.private_session_resume_conflict",
+                "OpenCode v2 private session ID cannot be combined with a resume binding",
+            ));
+        }
         self.check_binding(&config.plan, &services)?;
         let policy = config
             .plan
@@ -267,12 +273,20 @@ impl V2SessionHandle {
     /// confirming HTTP 204 cleanup while leaving the attached server intact.
     pub(crate) async fn close_private(mut self) -> Result<CleanupOutcome, RuntimeFailure> {
         let Some(private_id) = self.owned_private_session_id.clone() else {
+            let _ = self.stop_active_turn().await;
+            if let Some(mut access) = self.access.take() {
+                let _ = access.release(&self.services).await;
+            }
             return Err(failure(
                 "swallowtail.opencode.v2.not_private_session",
                 "OpenCode v2 session is not an owned private session",
             ));
         };
         if private_id != self.provider_session_id {
+            let _ = self.stop_active_turn().await;
+            if let Some(mut access) = self.access.take() {
+                let _ = access.release(&self.services).await;
+            }
             return Err(failure(
                 "swallowtail.opencode.v2.private_session_ownership_mismatch",
                 "OpenCode v2 private session ownership did not match the bound session ID",

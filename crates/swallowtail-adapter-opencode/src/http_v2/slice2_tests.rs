@@ -421,6 +421,13 @@ fn v2_interactive_turn_settlement_streams_deltas_tools_and_exact_per_step_usage(
                 "session.tool.success",
                 json!({"sessionID":sid,"assistantMessageID":"msg_a1","id":"call_1","content":[{"type":"text","text":"ok"}],"executed":true}),
             ),
+            // Declared server-wide events (object and non-object `data`) must be ignored, not abort the turn.
+            v2_event(
+                "filesystem.changed",
+                json!({"event":"change","file":"/fixture/workspace/lib.rs"}),
+            ),
+            v2_event("model.updated", json!(true)),
+            v2_event("rpc.ping", json!({})),
             v2_event(
                 "session.step.ended",
                 json!({
@@ -767,7 +774,7 @@ fn v2_permission_and_form_callbacks_enforce_one_shot_ordered_answers_and_expiry(
                 }
             }),
         )]);
-        // After frm_2 cancel -> ask frm_3 and immediately cancel it out-of-band, then finish
+        // After frm_2 cancel -> ask frm_3 and cancel it out-of-band while the turn stays active.
         initial.reply_events.push_back(vec![
             v2_event(
                 "form.created",
@@ -784,10 +791,9 @@ fn v2_permission_and_form_callbacks_enforce_one_shot_ordered_answers_and_expiry(
             ),
             v2_event("form.cancelled", json!({"id":"frm_3","sessionID":sid})),
             v2_event(
-                "session.step.ended",
-                json!({"sessionID":sid,"assistantMessageID":"msg_cb_a1","finish":"stop","cost":0.01,"tokens":{"input":8,"output":4,"reasoning":0,"cache":{"read":0,"write":0}}}),
+                "session.text.delta",
+                json!({"sessionID":sid,"assistantMessageID":"msg_cb_a1","ordinal":0,"delta":"after-cancel"}),
             ),
-            v2_event("session.execution.succeeded", json!({"sessionID":sid})),
         ]);
 
         let mut server = V2TestServer::start(initial);
@@ -808,6 +814,7 @@ fn v2_permission_and_form_callbacks_enforce_one_shot_ordered_answers_and_expiry(
             )
             .await
             .unwrap();
+        let mut events = turn.take_events().unwrap();
         let mut exchange = turn.take_callbacks().expect("callback exchange present");
         let mut requests = exchange.take_requests().unwrap();
         let responder = exchange.responder();
@@ -897,7 +904,56 @@ fn v2_permission_and_form_callbacks_enforce_one_shot_ordered_answers_and_expiry(
             .await
             .unwrap();
 
-        // 5. Turn settles after frm_3 is cancelled out-of-band; late reply fails cleanly.
+        // 5. Take frm_3, wait until form.cancelled has been processed (signaled by
+        //    the subsequent text delta), and verify a late reply fails cleanly via
+        //    expire_provider_request without hitting the server.
+        let req5 = requests.next().await.unwrap().unwrap();
+        assert_eq!(
+            req5.provider_request_ref(),
+            Some(&ProviderRequestRef::new("frm_3").unwrap())
+        );
+        loop {
+            let ev = events.next().await.unwrap().unwrap();
+            if matches!(ev.kind(), RuntimeEventKind::OutputDelta) {
+                break;
+            }
+        }
+        let expired_user_input = match req5.kind() {
+            CallbackRequestKind::HarnessUserInput(user_input) => user_input,
+            other => panic!("expected HarnessUserInput for frm_3, got {other:?}"),
+        };
+        let expired_q = expired_user_input.questions().next().unwrap().id().clone();
+        let expired_answer = HarnessUserInputResponse::new(
+            vec![HarnessUserInputAnswer::selected(
+                expired_q,
+                Vec::new(),
+                Some(OperationContent::new("late answer").unwrap()),
+            )],
+            32,
+            64 * 1024,
+        )
+        .unwrap();
+        let expired_err = responder
+            .respond(CallbackResponse::new(
+                req5.callback_id().clone(),
+                req5.turn_id().unwrap().clone(),
+                CallbackResult::UserInput(expired_answer),
+            ))
+            .await
+            .expect_err("reply to out-of-band cancelled form must fail cleanly");
+        assert_eq!(
+            expired_err.diagnostic().code(),
+            "swallowtail.opencode.v2.callback_unknown_or_duplicate"
+        );
+
+        server.push_event(v2_event(
+            "session.step.ended",
+            json!({"sessionID":sid,"assistantMessageID":"msg_cb_a1","finish":"stop","cost":0.01,"tokens":{"input":8,"output":4,"reasoning":0,"cache":{"read":0,"write":0}}}),
+        ));
+        server.push_event(v2_event(
+            "session.execution.succeeded",
+            json!({"sessionID":sid}),
+        ));
         let outcome = terminal.await;
         assert_eq!(outcome.status(), &TerminalStatus::Completed);
         assert_eq!(turn.close().await, CleanupOutcome::Clean);
@@ -1318,12 +1374,16 @@ fn v2_reconciliation_fails_closed_on_waiting_restart_newer_activity_and_snapshot
         )
         .unwrap();
 
-        // 1. Active + pending permission -> WaitingForProviderInput
+        // 1. Active + pending permission (matching turn msg_t1) -> WaitingForProviderInput
         server.with_state(|s| {
             s.active.insert(sid.to_owned());
             s.permissions.insert(
                 sid.to_owned(),
                 vec![json!({"id":"per_wait","sessionID":sid,"action":"bash","resources":["ls"]})],
+            );
+            s.messages.insert(
+                sid.to_owned(),
+                vec![json!({"type":"user","id":"msg_t1","time":{"created":10},"text":"orig turn"})],
             );
         });
         let req =
@@ -1334,6 +1394,37 @@ fn v2_reconciliation_fails_closed_on_waiting_restart_newer_activity_and_snapshot
             .await
             .unwrap();
         assert_eq!(out.state(), InterruptedTurnState::WaitingForProviderInput);
+
+        // 1b. Active newer turn (latest user message msg_t2 != msg_t1) -> Unknown!
+        server.with_state(|s| {
+            s.messages.insert(
+                sid.to_owned(),
+                vec![
+                    json!({"type":"user","id":"msg_t2","time":{"created":20},"text":"newer active turn"}),
+                    json!({"type":"user","id":"msg_t1","time":{"created":10},"text":"orig turn"}),
+                ],
+            );
+        });
+        let req =
+            ProviderSessionReconciliationRequest::from_plan(test_request_id("r1b"), &exact_plan)
+                .unwrap();
+        let out = attachment
+            .reconcile_session(&exact_plan, &req, &env.services)
+            .await
+            .unwrap();
+        assert_eq!(out.state(), InterruptedTurnState::Unknown);
+        // Even without pending permissions, active newer turn still fails closed as Unknown.
+        server.with_state(|s| {
+            s.permissions.clear();
+        });
+        let req =
+            ProviderSessionReconciliationRequest::from_plan(test_request_id("r1c"), &exact_plan)
+                .unwrap();
+        let out = attachment
+            .reconcile_session(&exact_plan, &req, &env.services)
+            .await
+            .unwrap();
+        assert_eq!(out.state(), InterruptedTurnState::Unknown);
 
         // 2. Restart ambiguity: absent from active, but time.busy > time.idle -> Unknown!
         server.with_state(|s| {
@@ -1514,6 +1605,28 @@ fn v2_inactive_deletion_removes_descendants_guards_active_and_enforces_private_o
                 .requests()
                 .iter()
                 .any(|(r, _)| r == "DELETE /api/session/ses_foreign")
+        );
+
+        // 3b. Combining resume_binding with private_session_id is rejected up front.
+        let mut conflicting = env.session_config("priv_conflict", false, false, false);
+        conflicting.private_session_id = Some("ses_priv_conflict".to_owned());
+        conflicting.resume_binding = Some(SessionResumeBinding::without_model(
+            SessionRef::new("ses_other").unwrap(),
+            env.interactive.instance_id().clone(),
+            env.interactive.execution_host_id().clone(),
+            env.resource.clone(),
+            SessionAccessPolicy::ambient_harness(ResourceAccess::Read),
+        ));
+        let conflict_err = match attachment
+            .open_session(conflicting, env.services.clone())
+            .await
+        {
+            Ok(_) => panic!("resume_binding + private_session_id must be rejected"),
+            Err(error) => error,
+        };
+        assert_eq!(
+            conflict_err.diagnostic().code(),
+            "swallowtail.opencode.v2.private_session_resume_conflict"
         );
 
         // 4. Owned private session cleans up with confirmed HTTP 204 and preserves server!

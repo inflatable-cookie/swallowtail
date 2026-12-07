@@ -142,13 +142,18 @@ pub(super) fn parse_event(data: &[u8], session_id: &str) -> Result<V2Event, Runt
         .get("type")
         .and_then(Value::as_str)
         .ok_or_else(event_invalid)?;
-    let payload = envelope
-        .get("data")
-        .and_then(Value::as_object)
-        .ok_or_else(event_invalid)?;
+    let raw_data = envelope.get("data").ok_or_else(event_invalid)?;
     if kind == "server.connected" {
+        let _ = raw_data.as_object().ok_or_else(event_invalid)?;
         return Ok(V2Event::Connected);
     }
+    if is_server_wide_event(kind) {
+        if raw_data.is_null() {
+            return Err(event_invalid());
+        }
+        return Ok(V2Event::Foreign);
+    }
+    let payload = raw_data.as_object().ok_or_else(event_invalid)?;
 
     let observed_session = if kind == "form.created" {
         payload
@@ -164,8 +169,6 @@ pub(super) fn parse_event(data: &[u8], session_id: &str) -> Result<V2Event, Runt
         if observed != session_id {
             return Ok(V2Event::Foreign);
         }
-    } else if is_server_wide_event(kind) {
-        return Ok(V2Event::Foreign);
     } else {
         return Err(failure(
             "swallowtail.opencode.v2.event_unknown",
@@ -432,6 +435,12 @@ fn is_server_wide_event(kind: &str) -> bool {
             | "provider.updated"
             | "model.updated"
             | "agent.updated"
+            | "filesystem.changed"
+            | "reference.updated"
+            | "plugin.updated"
+            | "project.updated"
+            | "worktree.updated"
+            | "worktree.resolved"
             | "command.updated"
             | "config.updated"
             | "skill.updated"
@@ -447,6 +456,7 @@ fn is_server_wide_event(kind: &str) -> bool {
         || kind.starts_with("shell.")
         || kind.starts_with("tui.")
         || kind.starts_with("experimental.")
+        || kind.starts_with("rpc.")
 }
 
 fn is_benign_session_event(kind: &str) -> bool {

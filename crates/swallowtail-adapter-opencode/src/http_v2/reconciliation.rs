@@ -66,7 +66,16 @@ impl Attachment {
                     }
 
                     let state = if is_active {
-                        if waiting_for_input {
+                        if expected_turn.is_some_and(|turn| {
+                            summary
+                                .latest_user_message_id
+                                .as_deref()
+                                .is_some_and(|latest| latest != turn.as_provider_value())
+                        }) {
+                            // A newer user turn is already active on this session; do not
+                            // attribute it to the earlier interrupted turn.
+                            InterruptedTurnState::Unknown
+                        } else if waiting_for_input {
                             InterruptedTurnState::WaitingForProviderInput
                         } else {
                             InterruptedTurnState::Active

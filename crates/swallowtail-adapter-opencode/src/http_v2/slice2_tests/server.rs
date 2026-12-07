@@ -773,6 +773,12 @@ pub(super) fn v2_event(kind: &str, data: Value) -> Value {
             }),
         );
     }
+    if kind.starts_with("rpc.") {
+        obj.insert(
+            "location".to_owned(),
+            json!({"directory": "/fixture/workspace"}),
+        );
+    }
     obj.insert("data".to_owned(), data);
     Value::Object(obj)
 }
@@ -823,6 +829,11 @@ fn matches_schema(document: &Value, schema: &Value, data: &Value) -> bool {
         && !requirements
             .iter()
             .all(|requirement| matches_schema(document, requirement, data))
+    {
+        return false;
+    }
+    if let Some(forbidden) = schema.get("not")
+        && matches_schema(document, forbidden, data)
     {
         return false;
     }

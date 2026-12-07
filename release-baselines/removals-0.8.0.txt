@@ -35,3 +35,12 @@ package	swallowtail-adapter-qoder	2026-12-07	Cut per docs/knowledge/architecture
 package	swallowtail-adapter-qwen	2026-12-07	Cut per docs/knowledge/architecture/route-dispositions.md (operator ruling)
 package	swallowtail-adapter-xai	2026-12-07	Cut per docs/knowledge/architecture/route-dispositions.md (operator ruling)
 package	swallowtail-adapter-zcode	2026-12-07	Cut per docs/knowledge/architecture/route-dispositions.md (operator ruling)
+route	alibaba.conversations	2026-12-07	Replace with the selected endpoint on openai-compatible.chat
+route	kimi-platform.chat	2026-12-07	Replace with the selected endpoint on openai-compatible.chat
+route	llama-cpp.attached	2026-12-07	Replace with the selected endpoint on openai-compatible.chat
+route	llama-cpp.owned	2026-12-07	Remove owned ephemeral serving
+route	ollama.attached	2026-12-07	Replace with the selected endpoint on openai-compatible.chat
+package	swallowtail-adapter-alibaba-model-studio	2026-12-07	Consolidate attached text Chat Completions in swallowtail-adapter-openai-compatible
+package	swallowtail-adapter-kimi-platform	2026-12-07	Consolidate attached text Chat Completions in swallowtail-adapter-openai-compatible
+package	swallowtail-adapter-llama-cpp	2026-12-07	Consolidate attached text Chat Completions in swallowtail-adapter-openai-compatible
+package	swallowtail-adapter-ollama	2026-12-07	Consolidate attached text Chat Completions in swallowtail-adapter-openai-compatible

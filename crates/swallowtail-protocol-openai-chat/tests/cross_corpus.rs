@@ -4,7 +4,7 @@ use swallowtail_protocol_openai_chat::{
 
 const LLAMA_SUCCESS: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../swallowtail-adapter-llama-cpp/tests/fixtures/llama-cpp-b9910-openai-chat/success.sse"
+    "/tests/fixtures/llama-cpp-b9910-openai-chat/success.sse"
 ));
 const KIMI_SUCCESS: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),

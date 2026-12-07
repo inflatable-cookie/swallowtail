@@ -62,12 +62,8 @@ conflicts or when you are qualifying a new claim.
 | `kimi-code.local-server` | [Kimi Local Server](kimi-local-server-prepared-integration.md) | [prepared attached](../../crates/swallowtail-adapter-kimi/examples/prepared_local_server_attached.rs) | complete |
 | `opencode.acp` | [OpenCode ACP](opencode-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-opencode/examples/prepared_opencode_acp.rs) | complete |
 | `opencode.http` | [OpenCode](opencode-attached-prepared-integration.md) | [prepared attached](../../crates/swallowtail-adapter-opencode/examples/prepared_opencode_attached.rs) | complete |
-| `kimi-platform.chat` | [Kimi Platform](kimi-platform-prepared-integration.md) | [prepared direct](../../crates/swallowtail-adapter-kimi-platform/examples/prepared_kimi_platform_direct.rs) | complete |
-| `alibaba.conversations` | [Alibaba Model Studio](alibaba-model-studio-prepared-integration.md) | [prepared conversation](../../crates/swallowtail-adapter-alibaba-model-studio/examples/prepared_provider_conversation.rs) | complete |
+| `openai-compatible.chat` | [OpenAI-Compatible Chat](openai-compatible-prepared-integration.md) | [prepared chat](../../crates/swallowtail-adapter-openai-compatible/examples/prepared_chat.rs) | complete |
 | `gemini.live` | [Realtime routes](realtime-prepared-integration.md) | [prepared live](../../crates/swallowtail-adapter-gemini/examples/prepared_live_session.rs) | complete |
-| `ollama.attached` | [Ollama](ollama-attached-prepared-integration.md) | [prepared attached](../../crates/swallowtail-adapter-ollama/examples/prepared_attached.rs) | complete |
-| `llama-cpp.attached` | [llama.cpp](llama-cpp-prepared-integration.md) | [prepared attached](../../crates/swallowtail-adapter-llama-cpp/examples/prepared_llama_cpp_attached.rs) | complete |
-| `llama-cpp.owned` | [llama.cpp](llama-cpp-prepared-integration.md) | [prepared owned](../../crates/swallowtail-adapter-llama-cpp/examples/prepared_llama_cpp_owned.rs) | complete |
 
 ## Feature Guide Families
 

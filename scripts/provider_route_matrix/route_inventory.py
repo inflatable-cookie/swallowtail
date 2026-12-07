@@ -16,14 +16,13 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 FEATURE_MATRIX = REPO / "docs" / "guides" / "provider-solution-feature-matrix.csv"
-EXPECTED_ROUTE_COUNT = 32
+EXPECTED_ROUTE_COUNT = 28
 
 # Provider-session lifecycle posture per route:
 # (persistent-session posture, management binding, archive, restore, delete,
 # deletion strength). Data, not inventory: a new route must gain an explicit
 # entry here or the check fails.
 LIFECYCLE_POSTURES: dict[str, tuple[str, str, str, str, str, str]] = {
-    "alibaba.conversations": ("supported", "yes", "unsupported", "unsupported", "supported", "ProviderDataDeleted"),
     "claude-agent.acp": ("supported", "yes", "unsupported", "unsupported", "supported", "ProviderDataDeleted"),
     "claude-agent.sdk": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "claude-code.headless": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
@@ -47,10 +46,7 @@ LIFECYCLE_POSTURES: dict[str, tuple[str, str, str, str, str, str]] = {
     "kimi-code.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "kimi-code.headless": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "kimi-code.local-server": ("supported", "yes", "supported", "supported", "unsupported", "unsupported"),
-    "kimi-platform.chat": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
-    "llama-cpp.attached": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
-    "llama-cpp.owned": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
-    "ollama.attached": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
+    "openai-compatible.chat": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
     "opencode.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "opencode.http": ("supported", "yes", "unsupported", "unsupported", "supported", "ProviderDataDeleted"),
     "pi.rpc": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),

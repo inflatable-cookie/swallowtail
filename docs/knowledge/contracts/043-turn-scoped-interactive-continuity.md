@@ -136,9 +136,9 @@ Harness-retained sessions fail closed after uncertain turn state. Consumer-
 owned replay sessions may remain reusable after a failed turn only when the
 transcript is unchanged and all request-scoped work joined cleanly.
 
-## First Ollama Mapping
+## Historical Ollama Mapping
 
-The first consumer-replay proof binds:
+The native Ollama adapter was removed in v0.8. The first consumer-replay proof bound:
 
 - `ollama.attached`
 - native Ollama API `0.14.0..=0.32.14` through the existing four qualification

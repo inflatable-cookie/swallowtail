@@ -166,7 +166,7 @@ another provider, or weaker enforcement.
 
 The first implementation covers:
 
-- Ollama attached reasoning and provider-native structured output
+- Native Ollama attached reasoning and structured output, retired in v0.8
 - OpenCode HTTP reasoning and harness-validated structured output
 
 ## Conformance

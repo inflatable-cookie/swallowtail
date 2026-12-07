@@ -2,86 +2,10 @@
   "fixture_schema": 1,
   "evidence_checked": "2026-07-29",
   "contract": "044-observable-agent-activity-and-disclosure",
-  "route_count": 6,
-  "ordinary_text_profile_count": 6,
-  "not_applicable_operation_count": 7,
+  "route_count": 2,
+  "ordinary_text_profile_count": 1,
+  "not_applicable_operation_count": 3,
   "routes": [
-    {
-      "id": "kimi-platform.chat",
-      "driver": "swallowtail.kimi-platform.direct-chat",
-      "transport": "https-sse",
-      "qualified": "kimi-platform-chat-2026-07-21",
-      "ordinary_profiles": [
-        {
-          "operation": "structured-run",
-          "applicability": "available",
-          "assistant_message": "available",
-          "reasoning_summary": "available",
-          "provider_tool": "unavailable",
-          "consumer_tool": "unavailable",
-          "lifecycle": "operation-local reasoning and assistant deltas followed by completion",
-          "correlation": "operation-local stream identity",
-          "ownership": "no tool route is qualified",
-          "disclosure": "provider-returned K3 thought updates map as bounded reasoning-summary display, never complete reasoning"
-        }
-      ],
-      "non_activity_operations": [
-        {
-          "operation": "model-catalogue",
-          "applicability": "not-applicable",
-          "reason": "catalogue observations are not agent activity"
-        }
-      ],
-      "reasoning_boundary": "reasoning_content is provider-returned client-visible progress; it is not private replay state",
-      "fixtures": {
-        "positive": "swallowtail-protocol-openai-chat/tests/fixtures/kimi-platform-k3-2026-07-21/success.sse",
-        "unavailable": "swallowtail-protocol-openai-chat/tests/fixtures/kimi-platform-k3-2026-07-21/protocol.json",
-        "unknown": "swallowtail-protocol-openai-chat/tests/fixtures/kimi-platform-k3-2026-07-21/unknown.sse",
-        "malformed": "swallowtail-protocol-openai-chat/tests/fixtures/kimi-platform-k3-2026-07-21/disconnect.sse",
-        "failure": "swallowtail-protocol-openai-chat/tests/fixtures/kimi-platform-k3-2026-07-21/errors.json"
-      }
-    },
-    {
-      "id": "alibaba.conversations",
-      "driver": "swallowtail.alibaba-model-studio.conversations-responses",
-      "transport": "https-sse",
-      "qualified": "model-studio-2026-07-22",
-      "ordinary_profiles": [
-        {
-          "operation": "structured-run",
-          "applicability": "available",
-          "assistant_message": "available",
-          "reasoning_summary": "unavailable",
-          "provider_tool": "unavailable",
-          "consumer_tool": "unavailable",
-          "lifecycle": "response, output-item, content-part, and text start-delta-done",
-          "correlation": "response id, output item id, output and content indexes",
-          "ownership": "qualified request disables every tool",
-          "disclosure": "assistant text only"
-        },
-        {
-          "operation": "interactive-session",
-          "applicability": "available",
-          "assistant_message": "available",
-          "reasoning_summary": "unavailable",
-          "provider_tool": "unavailable",
-          "consumer_tool": "unavailable",
-          "lifecycle": "one native assistant item lifecycle per provider-conversation turn",
-          "correlation": "conversation id, response id, output item id, turn",
-          "ownership": "qualified request disables every tool",
-          "disclosure": "assistant text only"
-        }
-      ],
-      "non_activity_operations": [],
-      "reasoning_boundary": "qualified request fixes reasoning.effort=none; current richer Responses events do not widen it",
-      "fixtures": {
-        "positive": "swallowtail-adapter-alibaba-model-studio/tests/fixtures/model-studio-2026-07-22/success.sse",
-        "unavailable": "swallowtail-adapter-alibaba-model-studio/tests/fixtures/model-studio-2026-07-22/reasoning.sse",
-        "unknown": "swallowtail-adapter-alibaba-model-studio/tests/fixtures/model-studio-2026-07-22/unknown.sse",
-        "malformed": "swallowtail-adapter-alibaba-model-studio/tests/fixtures/model-studio-2026-07-22/sequence-drift.sse",
-        "failure": "swallowtail-adapter-alibaba-model-studio/tests/fixtures/model-studio-2026-07-22/provider-error.json"
-      }
-    },
     {
       "id": "gemini.live",
       "driver": "swallowtail.gemini.live",
@@ -104,114 +28,37 @@
       }
     },
     {
-      "id": "ollama.attached",
-      "driver": "swallowtail.ollama.native-attached",
-      "transport": "http-ndjson",
-      "qualified": "ollama 0.14.0..=0.32.1 native-text-v1",
-      "ordinary_profiles": [
-        {
-          "operation": "structured-run",
-          "applicability": "available",
-          "assistant_message": "available",
-          "reasoning_summary": "unavailable",
-          "provider_tool": "unavailable",
-          "consumer_tool": "unavailable",
-          "lifecycle": "operation-local assistant deltas followed by terminal chat record",
-          "correlation": "operation-local stream identity",
-          "ownership": "qualified behavior segment excludes tools",
-          "disclosure": "assistant text only"
-        },
-        {
-          "operation": "interactive-session",
-          "applicability": "available",
-          "assistant_message": "available",
-          "reasoning_summary": "unavailable",
-          "provider_tool": "unavailable",
-          "consumer_tool": "unavailable",
-          "lifecycle": "one operation-local assistant lifecycle per committed transcript-replay turn",
-          "correlation": "session turn plus operation-local stream identity",
-          "ownership": "qualified behavior segment excludes tools",
-          "disclosure": "assistant text only"
-        }
-      ],
-      "non_activity_operations": [
-        {
-          "operation": "model-inventory",
-          "applicability": "not-applicable",
-          "reason": "installed and resident model observations are not agent activity"
-        }
-      ],
-      "reasoning_boundary": "current native API can emit thinking, but native-text-v1 rejects it across the guaranteed range",
-      "fixtures": {
-        "positive": "swallowtail-adapter-ollama/tests/fixtures/ollama-native-v0.14.0-v0.32.1/chat-success.ndjson",
-        "unavailable": "swallowtail-adapter-ollama/tests/fixtures/ollama-native-v0.14.0-v0.32.1/chat-unsupported.ndjson",
-        "unknown": "swallowtail-adapter-ollama/tests/fixtures/ollama-native-v0.14.0-v0.32.1/chat-unsupported.ndjson",
-        "malformed": "swallowtail-adapter-ollama/tests/fixtures/ollama-native-v0.14.0-v0.32.1/chat-malformed.ndjson",
-        "failure": "swallowtail-adapter-ollama/tests/fixtures/ollama-native-v0.14.0-v0.32.1/chat-error.ndjson"
-      }
-    },
-    {
-      "id": "llama-cpp.attached",
-      "driver": "swallowtail.llama-cpp.attached-openai-chat",
+      "id": "openai-compatible.chat",
+      "driver": "swallowtail.openai-compatible.chat",
       "transport": "http-sse",
-      "qualified": "llama.cpp b9910 openai-chat",
       "ordinary_profiles": [
         {
           "operation": "structured-run",
-          "applicability": "available",
-          "assistant_message": "available",
+          "applicability": "unavailable",
+          "assistant_message": "unavailable",
           "reasoning_summary": "unavailable",
           "provider_tool": "unavailable",
           "consumer_tool": "unavailable",
-          "lifecycle": "operation-local assistant deltas followed by terminal usage",
-          "correlation": "operation-local stream identity",
-          "ownership": "qualified deployment disables parsed reasoning and exposes no tools",
-          "disclosure": "assistant text only"
+          "lifecycle": "structured run with ordered text events only",
+          "correlation": "operation-local stream",
+          "ownership": "external attached server",
+          "disclosure": "normalized text output outside the activity profile"
         }
       ],
       "non_activity_operations": [
         {
           "operation": "model-catalogue",
           "applicability": "not-applicable",
-          "reason": "catalogue observations are not agent activity"
+          "reason": "model observations carry no agent activity"
         }
       ],
-      "reasoning_boundary": "current server supports reasoning and tools, but the exact b9910 deployment fixes reasoning-format none and text-only semantics",
+      "reasoning_boundary": "recognized endpoint reasoning extensions remain private",
       "fixtures": {
-        "positive": "swallowtail-adapter-llama-cpp/tests/fixtures/llama-cpp-b9910-openai-chat/success.sse",
-        "unavailable": "swallowtail-adapter-llama-cpp/tests/fixtures/llama-cpp-b9910-openai-chat/unsupported-semantics.sse",
-        "unknown": "swallowtail-adapter-llama-cpp/tests/fixtures/llama-cpp-b9910-openai-chat/unsupported-semantics.sse",
-        "malformed": "swallowtail-adapter-llama-cpp/tests/fixtures/llama-cpp-b9910-openai-chat/disconnect.sse",
-        "failure": "swallowtail-adapter-llama-cpp/tests/fixtures/llama-cpp-b9910-openai-chat/midstream-error.sse"
-      }
-    },
-    {
-      "id": "llama-cpp.owned",
-      "driver": "swallowtail.llama-cpp.owned-b10069-openai-chat",
-      "transport": "process-plus-http",
-      "qualified": "llama.cpp b10069 owned serving",
-      "ordinary_profiles": [],
-      "non_activity_operations": [
-        {
-          "operation": "serving-lifecycle",
-          "applicability": "not-applicable",
-          "reason": "server readiness and stop evidence are not agent activity"
-        }
-      ],
-      "reasoning_boundary": "serving lifecycle performs no inference",
-      "fixtures": {
-        "positive": "swallowtail-adapter-llama-cpp/tests/fixtures/llama-cpp-b10069-owned/startup-success.stderr",
-        "malformed": "swallowtail-adapter-llama-cpp/tests/fixtures/llama-cpp-b10069-owned/startup-malformed.stderr",
-        "failure": "swallowtail-adapter-llama-cpp/tests/fixtures/llama-cpp-b10069-owned/startup-duplicate.stderr"
+        "positive": "crates/swallowtail-adapter-openai-compatible/tests/qualification.rs"
       }
     }
   ],
   "auxiliary_catalogues": [
-    {
-      "id": "alibaba.deployable-models",
-      "applicability": "not-applicable",
-      "reason": "catalogue observations are not agent activity"
-    },
     {
       "id": "gemini.models",
       "applicability": "not-applicable",
@@ -219,9 +66,6 @@
     }
   ],
   "selected_text_mapping_order": [
-    "alibaba.conversations",
-    "kimi-platform.chat",
-    "ollama.attached",
-    "llama-cpp.attached"
+    "openai-compatible.chat"
   ]
 }

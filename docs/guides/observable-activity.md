@@ -254,30 +254,24 @@ table or provider event parsing in a consumer, is the runtime source of truth.
 
 ## Text Direct Route Profiles
 
-All 14 selected ordinary text-inference profiles expose `Available` activity
-through their prepared operation evidence. They report provider-visible model
-output, not a harness work log.
+Prepared direct text profiles report provider-visible model output where the
+selected surface exposes activity.
 
 | Route | Ordinary prepared profiles | Exact activity |
 | --- | --- | --- |
-| `kimi-platform.chat-completions` | structured run | complete assistant lifecycle and update-plus-completion readable reasoning summary |
-| `alibaba-model-studio.chat-completions` | structured run, interactive session | complete assistant lifecycle |
-| `ollama.attached` | structured run, interactive session | assistant updates and completion |
-| `llama-cpp.attached` | structured run | complete assistant lifecycle without server ownership |
+| `openai-compatible.chat` | structured run | ordered text events, observable activity unavailable |
 
 Streamed final-answer deltas use `FinalAnswerText`. The final
 `OutputAvailable` event remains separate.
 
-Kimi Platform exposes only the K3 client-visible thought channel selected by
-its qualified route. Billed cost, usage, request correlation, rate,
+The generic Chat route keeps endpoint reasoning extensions private. Billed cost, usage, request correlation, rate,
 quota, cache, retention, cancellation, recovery, cleanup, and model residency
 remain separate evidence.
 
 The machine-checked applicability inventory lives in
 `direct-activity-applicability.json`. Adapter conformance checks the positive
 profiles against decoded runtime traces. Adapter prepared-facade conformance
-also checks all seven catalogue, inventory, realtime-media, and serving-only
-operations as `NotApplicable`. Realtime media events remain on their dedicated
+also checks the catalogue and realtime-media operations as `NotApplicable`. Realtime media events remain on their dedicated
 session surfaces.
 
 ## Unknown And Newer Events

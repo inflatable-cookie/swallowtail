@@ -28,6 +28,8 @@ no_classification_overrides = {
     ("provider_session_import", "pi.sdk-sidecar"): "selected_surface_absence",
 }
 generation_control_classifications = {
+    ("reasoning_selection", "openai-compatible.chat"): "selected_surface_absence",
+    ("structured_output", "openai-compatible.chat"): "selected_surface_absence",
     ("output_token_limit", "cline.acp"): "selected_surface_absence",
     ("reasoning_selection", "cline.acp"): "selected_surface_absence",
     ("structured_output", "cline.acp"): "selected_surface_absence",
@@ -51,9 +53,6 @@ generation_control_classifications = {
     ("structured_output", "deepagents.acp"): "selected_surface_absence",
     ("output_token_limit", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "upstream_unsupported",
     ("structured_output", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "upstream_unsupported",
-    ("output_token_limit", "alibaba.conversations"): "upstream_unsupported",
-    ("reasoning_selection", "alibaba.conversations"): "contract_or_corpus_required",
-    ("structured_output", "alibaba.conversations"): "upstream_unsupported",
     ("output_token_limit", "claude-agent.sdk"): "selected_surface_absence",
     ("reasoning_selection", "claude-agent.sdk"): "selected_surface_absence",
     ("structured_output", "claude-agent.sdk"): "selected_surface_absence",
@@ -70,20 +69,21 @@ generation_control_classifications = {
     ("reasoning_selection", "gemini-cli.acp + gemini-cli.headless"): "contract_or_corpus_required",
     ("structured_output", "gemini-cli.acp + gemini-cli.headless"): "upstream_unsupported",
     ("structured_output", "gemini.live"): "upstream_unsupported",
-    ("reasoning_selection", "llama-cpp.attached"): "contract_or_corpus_required",
-    ("structured_output", "llama-cpp.attached"): "contract_or_corpus_required",
     ("output_token_limit", "kimi-code.acp + kimi-code.headless"): "upstream_unsupported",
     ("structured_output", "kimi-code.acp + kimi-code.headless"): "upstream_unsupported",
     ("output_token_limit", "kimi-code.local-server"): "upstream_unsupported",
     ("structured_output", "kimi-code.local-server"): "upstream_unsupported",
-    ("structured_output", "kimi-platform.chat"): "upstream_unsupported",
     ("output_token_limit", "codex.app-server; codex.exec"): "upstream_unsupported",
     ("output_token_limit", "opencode.http"): "upstream_unsupported",
     ("output_token_limit", "grok-build.catalogue + grok-build.acp"): "upstream_unsupported",
     ("reasoning_selection", "grok-build.catalogue + grok-build.acp"): "contract_or_corpus_required",
     ("structured_output", "grok-build.catalogue + grok-build.acp"): "upstream_unsupported",
 }
+
 input_callback_classifications = {
+    ("attachments", "openai-compatible.chat"): "selected_surface_absence",
+    ("consumer_tool_exchange", "openai-compatible.chat"): "selected_surface_absence",
+    ("external_search", "openai-compatible.chat"): "selected_surface_absence",
     ("attachments", "claude-agent.sdk"): "selected_surface_absence",
     ("consumer_tool_exchange", "claude-agent.sdk"): "selected_surface_absence",
     ("question_exchange", "claude-agent.sdk"): "selected_surface_absence",
@@ -128,10 +128,6 @@ input_callback_classifications = {
     ("permission_exchange", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "contract_or_corpus_required",
     ("external_search", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "contract_or_corpus_required",
     ("question_exchange", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "contract_or_corpus_required",
-    ("attachments", "alibaba.conversations"): "contract_or_corpus_required",
-    ("consumer_tool_exchange", "alibaba.conversations"): "contract_or_corpus_required",
-    ("permission_exchange", "alibaba.conversations"): "upstream_unsupported",
-    ("external_search", "alibaba.conversations"): "contract_or_corpus_required",
     ("attachments", "claude-agent.acp"): "contract_or_corpus_required",
     ("consumer_tool_exchange", "claude-agent.acp"): "contract_or_corpus_required",
     ("external_search", "claude-agent.acp"): "contract_or_corpus_required",
@@ -154,10 +150,6 @@ input_callback_classifications = {
     ("consumer_tool_exchange", "gemini.live"): "contract_or_corpus_required",
     ("permission_exchange", "gemini.live"): "upstream_unsupported",
     ("external_search", "gemini.live"): "contract_or_corpus_required",
-    ("attachments", "llama-cpp.attached"): "contract_or_corpus_required",
-    ("consumer_tool_exchange", "llama-cpp.attached"): "contract_or_corpus_required",
-    ("permission_exchange", "llama-cpp.attached"): "upstream_unsupported",
-    ("external_search", "llama-cpp.attached"): "upstream_unsupported",
     ("attachments", "kimi-code.acp + kimi-code.headless"): "composite_partial_only",
     ("consumer_tool_exchange", "kimi-code.acp + kimi-code.headless"): "composite_partial_only",
     ("permission_exchange", "kimi-code.acp + kimi-code.headless"): "composite_partial_only",
@@ -165,30 +157,19 @@ input_callback_classifications = {
     ("attachments", "kimi-code.local-server"): "ready_existing_contract",
     ("consumer_tool_exchange", "kimi-code.local-server"): "upstream_unsupported",
     ("external_search", "kimi-code.local-server"): "contract_or_corpus_required",
-    ("attachments", "kimi-platform.chat"): "contract_or_corpus_required",
-    ("consumer_tool_exchange", "kimi-platform.chat"): "contract_or_corpus_required",
-    ("permission_exchange", "kimi-platform.chat"): "upstream_unsupported",
-    ("external_search", "kimi-platform.chat"): "contract_or_corpus_required",
-    ("attachments", "ollama.attached"): "contract_or_corpus_required",
-    ("consumer_tool_exchange", "ollama.attached"): "contract_or_corpus_required",
-    ("permission_exchange", "ollama.attached"): "upstream_unsupported",
-    ("external_search", "ollama.attached"): "upstream_unsupported",
     ("permission_exchange", "codex.app-server; codex.exec"): "contract_or_corpus_required",
     ("consumer_tool_exchange", "opencode.http"): "contract_or_corpus_required",
     ("external_search", "opencode.http"): "contract_or_corpus_required",
     ("attachments", "grok-build.catalogue + grok-build.acp"): "contract_or_corpus_required",
     ("permission_exchange", "grok-build.catalogue + grok-build.acp"): "upstream_unsupported",
     ("external_search", "grok-build.catalogue + grok-build.acp"): "contract_or_corpus_required",
-    ("question_exchange", "alibaba.conversations"): "upstream_unsupported",
     ("question_exchange", "claude-code.headless; claude-code.response-only"): "contract_or_corpus_required",
     ("question_exchange", "gemini-cli.acp + gemini-cli.headless"): "contract_or_corpus_required",
     ("question_exchange", "gemini.live"): "upstream_unsupported",
-    ("question_exchange", "llama-cpp.attached"): "upstream_unsupported",
     ("question_exchange", "kimi-code.acp + kimi-code.headless"): "composite_partial_only",
-    ("question_exchange", "kimi-platform.chat"): "upstream_unsupported",
-    ("question_exchange", "ollama.attached"): "upstream_unsupported",
     ("question_exchange", "grok-build.catalogue + grok-build.acp"): "upstream_unsupported",
 }
+
 session_continuity_classifications = {
     ("load_session", "claude-agent.sdk"): "selected_surface_absence",
     ("resume_session", "claude-agent.sdk"): "selected_surface_absence",
@@ -216,8 +197,6 @@ session_continuity_classifications = {
     ("load_session", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "contract_or_corpus_required",
     ("resume_session", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "contract_or_corpus_required",
     ("native_session_close", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "upstream_unsupported",
-    ("resume_session", "alibaba.conversations"): "selected_surface_absence",
-    ("native_session_close", "alibaba.conversations"): "upstream_unsupported",
     ("load_session", "claude-code.headless; claude-code.response-only"): "operation_shape_not_applicable",
     ("resume_session", "claude-code.headless; claude-code.response-only"): "operation_shape_not_applicable",
     ("native_session_close", "claude-code.headless; claude-code.response-only"): "operation_shape_not_applicable",
@@ -231,18 +210,9 @@ session_continuity_classifications = {
     ("load_session", "gemini.live"): "operation_shape_not_applicable",
     ("resume_session", "gemini.live"): "operation_shape_not_applicable",
     ("native_session_close", "gemini.live"): "operation_shape_not_applicable",
-    ("load_session", "llama-cpp.attached"): "operation_shape_not_applicable",
-    ("resume_session", "llama-cpp.attached"): "operation_shape_not_applicable",
-    ("native_session_close", "llama-cpp.attached"): "operation_shape_not_applicable",
     ("native_session_close", "kimi-code.acp + kimi-code.headless"): "upstream_unsupported",
     ("load_session", "kimi-code.local-server"): "upstream_unsupported",
     ("native_session_close", "kimi-code.local-server"): "upstream_unsupported",
-    ("load_session", "kimi-platform.chat"): "operation_shape_not_applicable",
-    ("resume_session", "kimi-platform.chat"): "operation_shape_not_applicable",
-    ("native_session_close", "kimi-platform.chat"): "operation_shape_not_applicable",
-    ("load_session", "ollama.attached"): "operation_shape_not_applicable",
-    ("resume_session", "ollama.attached"): "operation_shape_not_applicable",
-    ("native_session_close", "ollama.attached"): "operation_shape_not_applicable",
     ("native_session_close", "codex.app-server; codex.exec"): "upstream_unsupported",
     ("native_session_close", "opencode.http"): "upstream_unsupported",
     ("load_session", "grok-build.catalogue + grok-build.acp"): "contract_or_corpus_required",
@@ -250,15 +220,13 @@ session_continuity_classifications = {
     ("native_session_close", "grok-build.catalogue + grok-build.acp"): "upstream_unsupported",
 }
 provider_retention_not_applicable = {
+    "openai-compatible.chat",
     "cline.headless",
     "claude-code.headless; claude-code.response-only",
     "pi.rpc",
     "pi.sdk-sidecar",
     "claude-agent.sdk",
     "gemini.live",
-    "llama-cpp.attached",
-    "kimi-platform.chat",
-    "ollama.attached",
 }
 owned_cleanup_not_applicable = provider_retention_not_applicable | {
     "codex.app-server; codex.exec",
@@ -271,7 +239,6 @@ for feature in ["provider_session_archive", "provider_session_restore"]:
             "operation_shape_not_applicable"
         )
     for route in [
-        "alibaba.conversations",
         "claude-agent.acp",
         "gemini-cli.acp + gemini-cli.headless",
         "grok-build.catalogue + grok-build.acp",
@@ -308,9 +275,6 @@ for route in [
 provider_retention_classifications[
     ("provider_session_delete", "gemini-cli.acp + gemini-cli.headless")
 ] = "selected_surface_absence"
-provider_retention_classifications[
-    ("provider_session_delete", "alibaba.conversations")
-] = "shared_contract_and_corpus_required"
 for route in owned_cleanup_not_applicable:
     provider_retention_classifications[("owned_remote_resource_cleanup", route)] = (
         "operation_shape_not_applicable"

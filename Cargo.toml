@@ -1,7 +1,6 @@
 [workspace]
 members = [
   "crates/swallowtail-acp-client",
-  "crates/swallowtail-adapter-alibaba-model-studio",
   "crates/swallowtail-adapter-claude-agent",
   "crates/swallowtail-adapter-cline",
   "crates/swallowtail-adapter-codex",
@@ -12,11 +11,9 @@ members = [
   "crates/swallowtail-adapter-goose",
   "crates/swallowtail-adapter-grok",
   "crates/swallowtail-adapter-kimi",
-  "crates/swallowtail-adapter-kimi-platform",
   "crates/swallowtail-adapter-kiro",
-  "crates/swallowtail-adapter-llama-cpp",
+  "crates/swallowtail-adapter-openai-compatible",
   "crates/swallowtail-adapter-opencode",
-  "crates/swallowtail-adapter-ollama",
   "crates/swallowtail-adapter-pi",
   "crates/swallowtail-core",
   "crates/swallowtail-host-local",

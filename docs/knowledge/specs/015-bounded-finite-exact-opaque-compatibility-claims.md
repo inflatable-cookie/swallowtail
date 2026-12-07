@@ -140,9 +140,9 @@ support_status}`. Adapter crates construct claims with `new` + `exact` and
 read `scheme`, `baseline`, `latest_qualified`, `milestones`, `assess`, and
 `permits`.
 
-### Production Opaque claims
+### Opaque claims at the v0.5.1 baseline
 
-Every production Opaque claim is one exact maintained member,
+At that baseline, every production Opaque claim was one exact maintained member,
 `QualifiedOnly`, empty exclusions. Axes stay separate. Hosted facades
 (OpenAI background, Gemini Live, Bedrock service APIs, Kimi Platform, xAI,
 Alibaba, DeepSeek, Anthropic) keep superseded facade strings as historical

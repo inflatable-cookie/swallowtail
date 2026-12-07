@@ -46,8 +46,8 @@ fn every_non_harness_production_route_and_operation_is_classified() {
         "044-observable-agent-activity-and-disclosure"
     );
     let routes = inventory["routes"].as_array().expect("routes are an array");
-    assert_eq!(routes.len(), 6);
-    assert_eq!(inventory["route_count"], 6);
+    assert_eq!(routes.len(), 2);
+    assert_eq!(inventory["route_count"], 2);
 
     let ids: BTreeSet<_> = routes
         .iter()
@@ -55,14 +55,7 @@ fn every_non_harness_production_route_and_operation_is_classified() {
         .collect();
     assert_eq!(
         ids,
-        BTreeSet::from([
-            "alibaba.conversations",
-            "gemini.live",
-            "kimi-platform.chat",
-            "llama-cpp.attached",
-            "llama-cpp.owned",
-            "ollama.attached",
-        ])
+        BTreeSet::from(["gemini.live", "openai-compatible.chat"])
     );
 
     let ordinary_count: usize = routes
@@ -74,8 +67,8 @@ fn every_non_harness_production_route_and_operation_is_classified() {
                 .len()
         })
         .sum();
-    assert_eq!(ordinary_count, 6);
-    assert_eq!(inventory["ordinary_text_profile_count"], 6);
+    assert_eq!(ordinary_count, 1);
+    assert_eq!(inventory["ordinary_text_profile_count"], 1);
 
     let not_applicable_count: usize = routes
         .iter()
@@ -90,8 +83,8 @@ fn every_non_harness_production_route_and_operation_is_classified() {
             .as_array()
             .expect("auxiliary catalogues are an array")
             .len();
-    assert_eq!(not_applicable_count, 7);
-    assert_eq!(inventory["not_applicable_operation_count"], 7);
+    assert_eq!(not_applicable_count, 3);
+    assert_eq!(inventory["not_applicable_operation_count"], 3);
 }
 
 #[test]
@@ -102,8 +95,13 @@ fn text_profiles_keep_available_unavailable_and_separate_evidence_exact() {
             .as_array()
             .expect("ordinary profiles")
         {
-            assert_eq!(profile["applicability"], "available");
-            assert_eq!(profile["assistant_message"], "available");
+            let availability = if route["id"] == "openai-compatible.chat" {
+                "unavailable"
+            } else {
+                "available"
+            };
+            assert_eq!(profile["applicability"], availability);
+            assert_eq!(profile["assistant_message"], availability);
             for field in ["lifecycle", "correlation", "ownership", "disclosure"] {
                 assert!(
                     profile[field]
@@ -140,25 +138,23 @@ fn text_profiles_keep_available_unavailable_and_separate_evidence_exact() {
 }
 
 #[test]
-fn kimi_text_profile_bounds_reasoning_disclosure() {
+fn chat_text_profile_keeps_reasoning_private() {
     let inventory = json(INVENTORY);
     let routes = inventory["routes"].as_array().expect("route array");
 
-    let kimi = route(routes, "kimi-platform.chat");
+    let chat = route(routes, "openai-compatible.chat");
     assert_eq!(
-        profile(kimi, "structured-run")["reasoning_summary"],
-        "available"
+        profile(chat, "structured-run")["reasoning_summary"],
+        "unavailable"
     );
-    assert!(
-        profile(kimi, "structured-run")["disclosure"]
-            .as_str()
-            .expect("disclosure")
-            .contains("never complete reasoning")
+    assert_eq!(
+        chat["reasoning_boundary"],
+        "recognized endpoint reasoning extensions remain private"
     );
 }
 
 #[test]
-fn realtime_catalogue_inventory_and_serving_stay_not_applicable() {
+fn realtime_and_catalogue_inventory_stay_not_applicable() {
     let inventory = json(INVENTORY);
     let routes = inventory["routes"].as_array().expect("route array");
     let live = route(routes, "gemini.live");
@@ -174,16 +170,6 @@ fn realtime_catalogue_inventory_and_serving_stay_not_applicable() {
     );
     assert_eq!(
         live["non_activity_operations"][0]["applicability"],
-        "not-applicable"
-    );
-
-    let serving = route(routes, "llama-cpp.owned");
-    assert_eq!(
-        serving["non_activity_operations"][0]["operation"],
-        "serving-lifecycle"
-    );
-    assert_eq!(
-        serving["non_activity_operations"][0]["applicability"],
         "not-applicable"
     );
 

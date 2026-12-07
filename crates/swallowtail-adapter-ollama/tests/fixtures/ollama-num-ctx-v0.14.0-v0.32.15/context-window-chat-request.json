@@ -1,1 +1,0 @@
-{"messages":[{"content":"Fixture prompt","role":"user"}],"model":"fixture-model:8b","options":{"num_ctx":8192,"num_predict":8},"stream":true}

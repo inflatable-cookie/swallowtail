@@ -77,15 +77,10 @@ references, access, and working resources are exact route evidence.
 - A prepared Claude Agent ACP or Kimi ACP session accepts request id, exact
   resume binding, and interrupted consumer turn id through
   `prepare_working_state_restoration`.
-- A prepared Alibaba retained conversation accepts the same identities through
-  `prepare_working_state_restoration`; its binding is resource-free and its
-  loaded session preserves provider state.
 - A prepared Cursor or Grok ACP session accepts the same exact attachment
   dimensions and returns a live attachment without claiming complete replay.
 - Prepared Gemini ACP and Pi RPC sessions accept the interrupted consumer
   turn id and return a fresh session.
-- Attached Ollama sessions and ordinary Alibaba conversations accept the
-  interrupted turn id and return a fresh session with context loss.
 - Gemini Live sessions accept the interrupted turn id and return a fresh
   realtime media session with connection-state loss.
 
@@ -119,25 +114,10 @@ terminal evidence. Replacement is not recovery of provider state.
 | Claude Agent ACP, Kimi ACP | complete continuation recovery |
 | Cursor ACP, Grok ACP | exact attachment; replay discarded |
 | Gemini ACP, Pi RPC | fresh replacement; context lost |
-| Ollama attached, ordinary Alibaba conversations | fresh replacement; context lost |
 | Gemini Live | fresh realtime replacement; connection context lost |
 
 This table covers prepared interactive harness routes. Catalogue-only and
 one-prompt headless routes do not automatically retry a prompt after restart.
-
-## Hosted Retained Conversation
-
-The separate `alibaba.conversations` retained profile also maps to
-`ProviderSessionContinuationRecovery`. It retrieves exact conversation
-metadata and complete bounded ordered items before returning one live loaded
-session. The interrupted consumer turn remains unresolved. Ordinary close
-preserves the conversation; deletion requires the separately prepared
-management operation.
-
-This hosted-direct mapping does not change the connected-harness route count.
-The ordinary Alibaba delete-on-close profile maps to fresh replacement. Its
-new remote conversation is still deleted on ordinary close. It does not
-inherit retained replay, preservation, or management authority.
 
 ## Failure
 

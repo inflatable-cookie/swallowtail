@@ -27,7 +27,8 @@ provider identity authority.
 
 ## Provider Adapter Authority
 
-Every provider adapter remains separately registered and owns:
+Each selected endpoint descriptor binds its provider semantics. The generic
+Chat adapter owns:
 
 - configured instance, endpoint path, audience, headers, credential mechanism,
   entitlement, billing posture, and support authority
@@ -84,7 +85,19 @@ surface proves storage. A compatible codec owns no response retention,
 continuation, conversation, background execution, polling, or deletion
 authority.
 
-## First Kimi Platform Subset
+## Generic Chat Route
+
+The v0.8 route `openai-compatible.chat` serves explicitly selected endpoint
+descriptors. It binds an approved API base and credential audience before
+exchange, validates each supplied returned model, and runs one attached
+bounded stream. It joins transport work before releasing the credential and
+publishes local cancellation truth. Qualification is per endpoint and exact
+release under [Contract 029](029-interface-version-qualification-and-compatibility.md#currentness-by-tier--2026-12-07).
+
+The original provider corpora below support structural codec reuse. Their
+provider-specific guarantees belong to the retired routes.
+
+## Historical Kimi Platform Subset
 
 The first provider proof binds:
 
@@ -111,7 +124,7 @@ reconnection, and retry are excluded.
 Catalogue presence remains source-scoped evidence under Contract 020. It does
 not prove top-up, entitlement, route readiness, or invocation success.
 
-## Reuse Proof
+## Historical Reuse Proof
 
 The first common package must pass both:
 
@@ -123,7 +136,7 @@ The first common package must pass both:
 Migration cannot change llama.cpp endpoint, deployment, request, cancellation,
 terminal, catalogue, or serving-ownership behavior.
 
-## Conformance
+## Historical Conformance
 
 Deterministic fixtures must prove:
 
@@ -143,7 +156,7 @@ Deterministic fixtures must prove:
 
 Live catalogue and authentication checks remain separately gated.
 
-## Acceptance
+## Historical Acceptance
 
 - reuse stops at structural protocol truth
 - provider differences remain visible and testable

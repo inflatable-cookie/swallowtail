@@ -1,0 +1,339 @@
+{
+  "compared": [
+    "0.171.0",
+    "0.172.0",
+    "0.173.0",
+    "0.174.0"
+  ],
+  "inventoryDigests": {
+    "0.171.0": {
+      "fileCount": 10460,
+      "digest": "7e77e00b941d589c7b1b20e054641fbf317cc385487e82c6c9b6b698697459ae"
+    },
+    "0.172.0": {
+      "fileCount": 10473,
+      "digest": "8b882a44c2f03d65816b13afd608d19fba1260baf5015d7bfaa448f5362d5870"
+    },
+    "0.173.0": {
+      "fileCount": 10512,
+      "digest": "96f97b8a8a52b238a807f5e656bc75416612c65c798d9e1fc1dfea1537860c41"
+    },
+    "0.174.0": {
+      "fileCount": 10656,
+      "digest": "7cce36b32adf773d81f641a0566ba0b50793fe754adffd1548ba9ce5c9bf3e2a"
+    }
+  },
+  "selectedFeedingFiles": [
+    "codex-rs/app-server/src/main.rs",
+    "codex-rs/app-server/src/transport.rs",
+    "codex-rs/app-server/src/startup_config.rs",
+    "codex-rs/app-server/src/in_process_bootstrap.rs",
+    "codex-rs/app-server/src/application_network.rs",
+    "codex-rs/app-server/src/config_manager.rs",
+    "codex-rs/app-server/src/message_processor.rs",
+    "codex-rs/app-server/src/outgoing_message.rs",
+    "codex-rs/app-server/src/bespoke_event_handling.rs",
+    "codex-rs/app-server-protocol/src/protocol/v1.rs",
+    "codex-rs/app-server-protocol/src/protocol/v2/model.rs",
+    "codex-rs/app-server-protocol/src/protocol/v2/thread.rs",
+    "codex-rs/app-server-protocol/src/protocol/v2/thread_data.rs",
+    "codex-rs/app-server-protocol/src/protocol/v2/turn.rs",
+    "codex-rs/app-server-protocol/src/protocol/v2/item.rs",
+    "codex-rs/app-server-protocol/src/protocol/v2/shared.rs",
+    "codex-rs/app-server-protocol/src/protocol/v2/hook.rs",
+    "codex-rs/app-server/src/request_processors/initialize_processor.rs",
+    "codex-rs/app-server/src/request_processors/catalog_processor.rs",
+    "codex-rs/app-server/src/request_processors/thread_processor.rs",
+    "codex-rs/app-server/src/request_processors/thread_delete.rs",
+    "codex-rs/app-server/src/request_processors/thread_lifecycle.rs",
+    "codex-rs/app-server/src/request_processors/thread_resume_account.rs",
+    "codex-rs/app-server/src/request_processors/turn_processor.rs",
+    "codex-rs/thread-store/src/local/delete_thread.rs",
+    "codex-rs/thread-store/src/local/unarchive_thread.rs",
+    "codex-rs/thread-store/src/local/list_threads.rs",
+    "codex-rs/thread-store/src/local/live_writer.rs",
+    "codex-rs/thread-store/src/local/history_revision.rs",
+    "codex-rs/rollout/src/rollout_reference_index.rs",
+    "codex-rs/state/src/runtime/threads.rs",
+    "codex-rs/state/migrations/0062_threads_attached_parent.sql",
+    "codex-rs/protocol/src/permissions.rs",
+    "codex-rs/linux-sandbox/src/bundled_bwrap.rs",
+    "codex-rs/linux-sandbox/src/bwrap.rs",
+    "codex-rs/sandboxing/src/bwrap.rs",
+    "codex-rs/sandboxing/src/seatbelt.rs"
+  ],
+  "selectedFeedingFileSha256": {
+    "codex-rs/app-server/src/main.rs": {
+      "0.171.0": "ceb27814e739072e54f0ff242f6c4dc7cc6864ef95c0c997134369c8460bf04d",
+      "0.172.0": "ceb27814e739072e54f0ff242f6c4dc7cc6864ef95c0c997134369c8460bf04d",
+      "0.173.0": "ceb27814e739072e54f0ff242f6c4dc7cc6864ef95c0c997134369c8460bf04d",
+      "0.174.0": "ceb27814e739072e54f0ff242f6c4dc7cc6864ef95c0c997134369c8460bf04d"
+    },
+    "codex-rs/app-server/src/transport.rs": {
+      "0.171.0": "6d256e79e55587b38f727d31de38f53056a138cf09d75492e8306fe1eb65be13",
+      "0.172.0": "6d256e79e55587b38f727d31de38f53056a138cf09d75492e8306fe1eb65be13",
+      "0.173.0": "6d256e79e55587b38f727d31de38f53056a138cf09d75492e8306fe1eb65be13",
+      "0.174.0": "6d256e79e55587b38f727d31de38f53056a138cf09d75492e8306fe1eb65be13"
+    },
+    "codex-rs/app-server/src/startup_config.rs": {
+      "0.171.0": "fda9fa408bc2870ea1519f025cf37220a6e15f62767866da107da5b04385790a",
+      "0.172.0": "3f53cfac68aee2e33d5d3e790c085aa0c5112a4e905951d64a30e357645ad052",
+      "0.173.0": "3f53cfac68aee2e33d5d3e790c085aa0c5112a4e905951d64a30e357645ad052",
+      "0.174.0": "788eb1ef40c996b52438a4f512722e392f08af99efb8bd647dca024dbd5b5069"
+    },
+    "codex-rs/app-server/src/in_process_bootstrap.rs": {
+      "0.171.0": "ac55bf9996090f0d7ef425bbc4308f3791e257167ec141f8542e80d51483d4bb",
+      "0.172.0": "be25bf4335f1ef4a706d8415ee8cf021ebd0ae3e7de1d54cb99f2e6d9a33bacb",
+      "0.173.0": "be25bf4335f1ef4a706d8415ee8cf021ebd0ae3e7de1d54cb99f2e6d9a33bacb",
+      "0.174.0": "be25bf4335f1ef4a706d8415ee8cf021ebd0ae3e7de1d54cb99f2e6d9a33bacb"
+    },
+    "codex-rs/app-server/src/application_network.rs": {
+      "0.171.0": "c712033949fa73f753c7145710b20025ade26531ef74089e623c92d6162bb5e0",
+      "0.172.0": "c712033949fa73f753c7145710b20025ade26531ef74089e623c92d6162bb5e0",
+      "0.173.0": "c712033949fa73f753c7145710b20025ade26531ef74089e623c92d6162bb5e0",
+      "0.174.0": "c712033949fa73f753c7145710b20025ade26531ef74089e623c92d6162bb5e0"
+    },
+    "codex-rs/app-server/src/config_manager.rs": {
+      "0.171.0": "c6c7a7aeb3b6e73dac21d334ca92c93f59e87de01f96e160ff03445424073232",
+      "0.172.0": "7b797c830f2367139197a714d6f9ce6aeea4961726151d98e16204c0a9209586",
+      "0.173.0": "40376b0fc95b3c3943173b574afeed8e0102cbda140e49e52bf067544e77cf89",
+      "0.174.0": "e46be1b92deecf6db3a33ad80c301c847e0745bfe5cbfb2dc0bb11a93ca28f9f"
+    },
+    "codex-rs/app-server/src/message_processor.rs": {
+      "0.171.0": "a8d9267f139d3be656575b8ff6542e193d4823ce56d253055ad742a7cab5236c",
+      "0.172.0": "6fa8cfaa1c15bc636329b097f5bdf081a1e1b256cb9c527cc428e7ec03266515",
+      "0.173.0": "0b7edd29f10fc1767faf3ab6586efc1ff85b6dc383fc0fe5ec729bfaf2088860",
+      "0.174.0": "c6b62b990ab933df33ecbb1e2463cf06a0a105f8ee27d87b4b1d26fd8029ab6e"
+    },
+    "codex-rs/app-server/src/outgoing_message.rs": {
+      "0.171.0": "e03b15bcb62aeff67795f52e5d2bf649877d4d44671a7016e8a8077ab4a64519",
+      "0.172.0": "e03b15bcb62aeff67795f52e5d2bf649877d4d44671a7016e8a8077ab4a64519",
+      "0.173.0": "3d975045606a3857d6230932bb14ca0c66ede086650095fce555d905a7f4535d",
+      "0.174.0": "474a739a7a54df13089c6dc9659ecbc13306275c4b82b3375dc38670224dfa17"
+    },
+    "codex-rs/app-server/src/bespoke_event_handling.rs": {
+      "0.171.0": "a4f93d8c810f253782d3c155010eda00810d1de526ae7416dd1ec35f1965ed4e",
+      "0.172.0": "79ef188d96ddce28ab13904bb2f849f51f1c4731a43c9a0a7c61c7117ba9e582",
+      "0.173.0": "79ef188d96ddce28ab13904bb2f849f51f1c4731a43c9a0a7c61c7117ba9e582",
+      "0.174.0": "83061f2e96dd923f3e2e3452a5269f65fd4e5d00ff77c2927ee3bd1b10ab4ce1"
+    },
+    "codex-rs/app-server-protocol/src/protocol/v1.rs": {
+      "0.171.0": "6e767472256756ec8262097f32a2b88330a469de4a4879255835c9f99f178139",
+      "0.172.0": "6e767472256756ec8262097f32a2b88330a469de4a4879255835c9f99f178139",
+      "0.173.0": "6e767472256756ec8262097f32a2b88330a469de4a4879255835c9f99f178139",
+      "0.174.0": "6e767472256756ec8262097f32a2b88330a469de4a4879255835c9f99f178139"
+    },
+    "codex-rs/app-server-protocol/src/protocol/v2/model.rs": {
+      "0.171.0": "a9236971c5251f0043e39390dfb009ec42aa6ad45024a599587528153891c250",
+      "0.172.0": "ee2cc49da8dc6bc664cc6833e4352487bf2e5e01d6240116a7d797163a806e91",
+      "0.173.0": "ee2cc49da8dc6bc664cc6833e4352487bf2e5e01d6240116a7d797163a806e91",
+      "0.174.0": "fd63ecbcabf0a1c4bc8c8185f9079bd0614aade4a6efcbc470daa14e57686fa0"
+    },
+    "codex-rs/app-server-protocol/src/protocol/v2/thread.rs": {
+      "0.171.0": "0bc23c0e111721d6f93f175d245999e393e2436eb8d72737b1277d3fe92132ff",
+      "0.172.0": "b7de8cf6525820d85b474d80ae1db427783705d4f9e66a8d5677560cc2d136e8",
+      "0.173.0": "fdbf8384186b3b92216fb7431ba6a1b43d78edeb4dfe606b61bb596e07ec47de",
+      "0.174.0": "92ccc0afa4bdfab6882791ee19cd4e724a60991b44a39648178550c077ab7dea"
+    },
+    "codex-rs/app-server-protocol/src/protocol/v2/thread_data.rs": {
+      "0.171.0": "eb0ea4eb3387bf0232cb9437b21b11ffa64ebb07894cb258f573b6ec23900a71",
+      "0.172.0": "bc53e353033a75bc1042422a23f3526b129543438c2f62c9cb7b8a32099dcc02",
+      "0.173.0": "bc53e353033a75bc1042422a23f3526b129543438c2f62c9cb7b8a32099dcc02",
+      "0.174.0": "bc53e353033a75bc1042422a23f3526b129543438c2f62c9cb7b8a32099dcc02"
+    },
+    "codex-rs/app-server-protocol/src/protocol/v2/turn.rs": {
+      "0.171.0": "195eff58eda0638696f12a9d09b47bb8b8f7686010215cd1df9090c984a70bdb",
+      "0.172.0": "195eff58eda0638696f12a9d09b47bb8b8f7686010215cd1df9090c984a70bdb",
+      "0.173.0": "01415a8fe75f9c3c6de7bf2c9cc2bf05aa2f247050d6d8c4ee403563fe75e17a",
+      "0.174.0": "01415a8fe75f9c3c6de7bf2c9cc2bf05aa2f247050d6d8c4ee403563fe75e17a"
+    },
+    "codex-rs/app-server-protocol/src/protocol/v2/item.rs": {
+      "0.171.0": "a969f3e0fa9290d73a9ffb91d149b81019b2f0e94266c513011b7eac218acd51",
+      "0.172.0": "a969f3e0fa9290d73a9ffb91d149b81019b2f0e94266c513011b7eac218acd51",
+      "0.173.0": "a969f3e0fa9290d73a9ffb91d149b81019b2f0e94266c513011b7eac218acd51",
+      "0.174.0": "befb1ae471ff5a84029c282c92ed3b5416bd3e44ebf1b57e1ff67249a54e0fa5"
+    },
+    "codex-rs/app-server-protocol/src/protocol/v2/shared.rs": {
+      "0.171.0": "eb37ad5b3e16eaf8a258f6b567a9595e923d27f9cff920fe2507e4df558a08c4",
+      "0.172.0": "c524623a5cd3fd62a5498b58b9f90c33ce148643cb956061e155784641d3f620",
+      "0.173.0": "c524623a5cd3fd62a5498b58b9f90c33ce148643cb956061e155784641d3f620",
+      "0.174.0": "c524623a5cd3fd62a5498b58b9f90c33ce148643cb956061e155784641d3f620"
+    },
+    "codex-rs/app-server-protocol/src/protocol/v2/hook.rs": {
+      "0.171.0": "1bfb46297cc1574805df9a0afd73f787691066a989e6ab431d8723045d79b3b6",
+      "0.172.0": "1bfb46297cc1574805df9a0afd73f787691066a989e6ab431d8723045d79b3b6",
+      "0.173.0": "1bfb46297cc1574805df9a0afd73f787691066a989e6ab431d8723045d79b3b6",
+      "0.174.0": "1bfb46297cc1574805df9a0afd73f787691066a989e6ab431d8723045d79b3b6"
+    },
+    "codex-rs/app-server/src/request_processors/initialize_processor.rs": {
+      "0.171.0": "3074d588d6dd18067b4b0b380e4903f1176b4bc3f5d1c650d87694b437b541fd",
+      "0.172.0": "3074d588d6dd18067b4b0b380e4903f1176b4bc3f5d1c650d87694b437b541fd",
+      "0.173.0": "3074d588d6dd18067b4b0b380e4903f1176b4bc3f5d1c650d87694b437b541fd",
+      "0.174.0": "3074d588d6dd18067b4b0b380e4903f1176b4bc3f5d1c650d87694b437b541fd"
+    },
+    "codex-rs/app-server/src/request_processors/catalog_processor.rs": {
+      "0.171.0": "182fac09d0de7a27bfe36af9b959c1a9260e1973a27a69f54443b3308e64621e",
+      "0.172.0": "182fac09d0de7a27bfe36af9b959c1a9260e1973a27a69f54443b3308e64621e",
+      "0.173.0": "182fac09d0de7a27bfe36af9b959c1a9260e1973a27a69f54443b3308e64621e",
+      "0.174.0": "182fac09d0de7a27bfe36af9b959c1a9260e1973a27a69f54443b3308e64621e"
+    },
+    "codex-rs/app-server/src/request_processors/thread_processor.rs": {
+      "0.171.0": "69c5efb8c3e70678f9a645f2bf1448c328a6282909bf46eca1b818bbdd583fe7",
+      "0.172.0": "70b7cee0458b93e0e7c3048d5116f4594674d355eefc788ed220fb86e8fb4d56",
+      "0.173.0": "c098441b33d97718477151073f189f2815be2b00cc2161846ac55b1a000bca5b",
+      "0.174.0": "c82784a9a183cd41c0d4c43af9a5397a04c3b335ba59f8803f5685c09059eb2c"
+    },
+    "codex-rs/app-server/src/request_processors/thread_delete.rs": {
+      "0.171.0": "5090073a863a47189dba2ff697b3a0cfd39de9d1797cd3a6e1b84039753b1275",
+      "0.172.0": "5090073a863a47189dba2ff697b3a0cfd39de9d1797cd3a6e1b84039753b1275",
+      "0.173.0": "5090073a863a47189dba2ff697b3a0cfd39de9d1797cd3a6e1b84039753b1275",
+      "0.174.0": "e3d06ae35735e6c6bd48ffddd941c0a236cf5c36572aa81bf3afb4d35f2b0d64"
+    },
+    "codex-rs/app-server/src/request_processors/thread_lifecycle.rs": {
+      "0.171.0": "35bb5f92b960d17f78e0d8ccfcb3d51e9e507e684af9c86a0a7f533ef768a8b6",
+      "0.172.0": "20af46cec30640ab7221c75bcf6d279dec48d29e3536e3d67259fd0fb5532cfb",
+      "0.173.0": "8840efc2a245e49eeb33b5977d6cce006681cc09487b440859e3418ee97f4cdb",
+      "0.174.0": "1fed285e5fa500bb6b325899ad8bb75192a976236effbe1d2a2d0486698694ac"
+    },
+    "codex-rs/app-server/src/request_processors/thread_resume_account.rs": {
+      "0.171.0": "1e30189b7a03486247935863bdc8c9740bb020ef2375596c39ebc3436b0cfea2",
+      "0.172.0": "1e30189b7a03486247935863bdc8c9740bb020ef2375596c39ebc3436b0cfea2",
+      "0.173.0": "1e30189b7a03486247935863bdc8c9740bb020ef2375596c39ebc3436b0cfea2",
+      "0.174.0": "1e30189b7a03486247935863bdc8c9740bb020ef2375596c39ebc3436b0cfea2"
+    },
+    "codex-rs/app-server/src/request_processors/turn_processor.rs": {
+      "0.171.0": "637aad29344de4e809a9ebf98286ffac814c2bc9d12fd21b7202e759404919fd",
+      "0.172.0": "995270ce9cfafe503f5a447a519f3e7c01b2b474226b16c2b499e08fa7425ab9",
+      "0.173.0": "010767511a37b96b39fe1e11a61819506459743dc054b129bd301b22eb94eb6a",
+      "0.174.0": "d7c951f3822eb2ee5f608482fce50b52d36c9fbe6560a69d4655076685959caa"
+    },
+    "codex-rs/thread-store/src/local/delete_thread.rs": {
+      "0.171.0": "763330b62f573389a10a54fb727e0de1a2295298d3b4b2c7744dd16d12ca2f0c",
+      "0.172.0": "763330b62f573389a10a54fb727e0de1a2295298d3b4b2c7744dd16d12ca2f0c",
+      "0.173.0": "763330b62f573389a10a54fb727e0de1a2295298d3b4b2c7744dd16d12ca2f0c",
+      "0.174.0": "5761a0af3cfa58b38b4602b76be4a0083318da16dca74668eb5e5270afd94864"
+    },
+    "codex-rs/thread-store/src/local/unarchive_thread.rs": {
+      "0.171.0": "492c21f7b15029b6dae6164404446ce70d6ea8fc1eb73f37fde561ed18617150",
+      "0.172.0": "492c21f7b15029b6dae6164404446ce70d6ea8fc1eb73f37fde561ed18617150",
+      "0.173.0": "492c21f7b15029b6dae6164404446ce70d6ea8fc1eb73f37fde561ed18617150",
+      "0.174.0": "492c21f7b15029b6dae6164404446ce70d6ea8fc1eb73f37fde561ed18617150"
+    },
+    "codex-rs/thread-store/src/local/list_threads.rs": {
+      "0.171.0": "a748dc35c4376c700f7636045bf8ea117e6a72350e2dc26f03293500cf2dfb8b",
+      "0.172.0": "a748dc35c4376c700f7636045bf8ea117e6a72350e2dc26f03293500cf2dfb8b",
+      "0.173.0": "a748dc35c4376c700f7636045bf8ea117e6a72350e2dc26f03293500cf2dfb8b",
+      "0.174.0": "a748dc35c4376c700f7636045bf8ea117e6a72350e2dc26f03293500cf2dfb8b"
+    },
+    "codex-rs/thread-store/src/local/live_writer.rs": {
+      "0.171.0": "23d503815ec96cf1b61771e84eaefeac29b9432c70ee6936dd15be307947e9b3",
+      "0.172.0": "8ddeb51be60e1c906f65351a1b88263ca9c55fbd373125ffa7b197ad68857755",
+      "0.173.0": "b674b921419ec4c95354ec1fdc79d08f33ea8420b92be3f2896c1a596a3d5091",
+      "0.174.0": "99e6a6e1e8fbefe8e83eab8da351fa971e647a7051d58e61df3597462d7b89e3"
+    },
+    "codex-rs/thread-store/src/local/history_revision.rs": {
+      "0.171.0": "78bcb769bc390342580d27f01a2e557468f43ed94fa0f26f39ddbd873e01be00",
+      "0.172.0": "78bcb769bc390342580d27f01a2e557468f43ed94fa0f26f39ddbd873e01be00",
+      "0.173.0": "78bcb769bc390342580d27f01a2e557468f43ed94fa0f26f39ddbd873e01be00",
+      "0.174.0": "78bcb769bc390342580d27f01a2e557468f43ed94fa0f26f39ddbd873e01be00"
+    },
+    "codex-rs/rollout/src/rollout_reference_index.rs": {
+      "0.171.0": "0400f418a8a472cfbda3f65308fb18924582a8a497f917413ff84cdbe5b3a45f",
+      "0.172.0": "0400f418a8a472cfbda3f65308fb18924582a8a497f917413ff84cdbe5b3a45f",
+      "0.173.0": "0400f418a8a472cfbda3f65308fb18924582a8a497f917413ff84cdbe5b3a45f",
+      "0.174.0": "64f34c2de20bec69bddf8ebec2e10f0cdef9242938a5e8cc4da267611d22d0ff"
+    },
+    "codex-rs/state/src/runtime/threads.rs": {
+      "0.171.0": "9012beb4d7ad631dea83e1d19a77480622107159682d559cf48f7aa80c9da937",
+      "0.172.0": "9012beb4d7ad631dea83e1d19a77480622107159682d559cf48f7aa80c9da937",
+      "0.173.0": "9012beb4d7ad631dea83e1d19a77480622107159682d559cf48f7aa80c9da937",
+      "0.174.0": "f96538ec56546ae7b427d5ee6156fc9e5ba49514f52f45b44696d31a211c67ae"
+    },
+    "codex-rs/state/migrations/0062_threads_attached_parent.sql": {
+      "0.171.0": "d0ea9bbff023692fb2076bd9b3ba9f750f6382161a01a4b51a19bd84b65358bd",
+      "0.172.0": "d0ea9bbff023692fb2076bd9b3ba9f750f6382161a01a4b51a19bd84b65358bd",
+      "0.173.0": "d0ea9bbff023692fb2076bd9b3ba9f750f6382161a01a4b51a19bd84b65358bd",
+      "0.174.0": "d0ea9bbff023692fb2076bd9b3ba9f750f6382161a01a4b51a19bd84b65358bd"
+    },
+    "codex-rs/protocol/src/permissions.rs": {
+      "0.171.0": "27bcbe107a4559ebf21070c382beab9468fa12b9c644b4cb8dcf75bed18606f8",
+      "0.172.0": "27bcbe107a4559ebf21070c382beab9468fa12b9c644b4cb8dcf75bed18606f8",
+      "0.173.0": "27bcbe107a4559ebf21070c382beab9468fa12b9c644b4cb8dcf75bed18606f8",
+      "0.174.0": "7d1f8861ee18698ec9e05702b4199d48b802e341b7e878cd79881cf811d08560"
+    },
+    "codex-rs/linux-sandbox/src/bundled_bwrap.rs": {
+      "0.171.0": "f2825debef7272c72ae039d94d8bec7ca9e84e3ab534c3d59a9c26ae02a2ed80",
+      "0.172.0": "f2825debef7272c72ae039d94d8bec7ca9e84e3ab534c3d59a9c26ae02a2ed80",
+      "0.173.0": "f2825debef7272c72ae039d94d8bec7ca9e84e3ab534c3d59a9c26ae02a2ed80",
+      "0.174.0": "f2825debef7272c72ae039d94d8bec7ca9e84e3ab534c3d59a9c26ae02a2ed80"
+    },
+    "codex-rs/linux-sandbox/src/bwrap.rs": {
+      "0.171.0": "2bca377d0b6eba7cb86dcf362bfaf2b35c0d61d74f97c79e04bfa8d1330bd608",
+      "0.172.0": "2bca377d0b6eba7cb86dcf362bfaf2b35c0d61d74f97c79e04bfa8d1330bd608",
+      "0.173.0": "2bca377d0b6eba7cb86dcf362bfaf2b35c0d61d74f97c79e04bfa8d1330bd608",
+      "0.174.0": "fc3835ee04e0d3549566916f5c365f5692d9de16b1b3c119201cdc37e6494e28"
+    },
+    "codex-rs/sandboxing/src/bwrap.rs": {
+      "0.171.0": "0957831ecfaf6ff162570982243d1af0931024be63ea89af55f7c07e0fbd234e",
+      "0.172.0": "0957831ecfaf6ff162570982243d1af0931024be63ea89af55f7c07e0fbd234e",
+      "0.173.0": "0957831ecfaf6ff162570982243d1af0931024be63ea89af55f7c07e0fbd234e",
+      "0.174.0": "9f9373fb0a26bc9111e6188f56ad8051315ffb5b2ce02acab7995fecf88a5007"
+    },
+    "codex-rs/sandboxing/src/seatbelt.rs": {
+      "0.171.0": "9482cfbb53d624f1421b6e05b231ee567b18ed0973c0547b54196dac351ffcf4",
+      "0.172.0": "f9f3ea86088ff3787ad7fdd5a746e79243851fb17fd38ef386388e849d171625",
+      "0.173.0": "f9f3ea86088ff3787ad7fdd5a746e79243851fb17fd38ef386388e849d171625",
+      "0.174.0": "f9f3ea86088ff3787ad7fdd5a746e79243851fb17fd38ef386388e849d171625"
+    }
+  },
+  "perHopSelectedFeedingChanges": {
+    "0.171.0->0.172.0": [
+      "codex-rs/app-server-protocol/src/protocol/v2/model.rs",
+      "codex-rs/app-server-protocol/src/protocol/v2/shared.rs",
+      "codex-rs/app-server-protocol/src/protocol/v2/thread.rs",
+      "codex-rs/app-server-protocol/src/protocol/v2/thread_data.rs",
+      "codex-rs/app-server/src/bespoke_event_handling.rs",
+      "codex-rs/app-server/src/config_manager.rs",
+      "codex-rs/app-server/src/in_process_bootstrap.rs",
+      "codex-rs/app-server/src/message_processor.rs",
+      "codex-rs/app-server/src/request_processors/thread_lifecycle.rs",
+      "codex-rs/app-server/src/request_processors/thread_processor.rs",
+      "codex-rs/app-server/src/request_processors/turn_processor.rs",
+      "codex-rs/app-server/src/startup_config.rs",
+      "codex-rs/sandboxing/src/seatbelt.rs",
+      "codex-rs/thread-store/src/local/live_writer.rs"
+    ],
+    "0.172.0->0.173.0": [
+      "codex-rs/app-server-protocol/src/protocol/v2/thread.rs",
+      "codex-rs/app-server-protocol/src/protocol/v2/turn.rs",
+      "codex-rs/app-server/src/config_manager.rs",
+      "codex-rs/app-server/src/message_processor.rs",
+      "codex-rs/app-server/src/outgoing_message.rs",
+      "codex-rs/app-server/src/request_processors/thread_lifecycle.rs",
+      "codex-rs/app-server/src/request_processors/thread_processor.rs",
+      "codex-rs/app-server/src/request_processors/turn_processor.rs",
+      "codex-rs/thread-store/src/local/live_writer.rs"
+    ],
+    "0.173.0->0.174.0": [
+      "codex-rs/app-server-protocol/src/protocol/v2/item.rs",
+      "codex-rs/app-server-protocol/src/protocol/v2/model.rs",
+      "codex-rs/app-server-protocol/src/protocol/v2/thread.rs",
+      "codex-rs/app-server/src/bespoke_event_handling.rs",
+      "codex-rs/app-server/src/config_manager.rs",
+      "codex-rs/app-server/src/message_processor.rs",
+      "codex-rs/app-server/src/outgoing_message.rs",
+      "codex-rs/app-server/src/request_processors/thread_delete.rs",
+      "codex-rs/app-server/src/request_processors/thread_lifecycle.rs",
+      "codex-rs/app-server/src/request_processors/thread_processor.rs",
+      "codex-rs/app-server/src/request_processors/turn_processor.rs",
+      "codex-rs/app-server/src/startup_config.rs",
+      "codex-rs/linux-sandbox/src/bwrap.rs",
+      "codex-rs/protocol/src/permissions.rs",
+      "codex-rs/rollout/src/rollout_reference_index.rs",
+      "codex-rs/sandboxing/src/bwrap.rs",
+      "codex-rs/state/src/runtime/threads.rs",
+      "codex-rs/thread-store/src/local/delete_thread.rs",
+      "codex-rs/thread-store/src/local/live_writer.rs"
+    ]
+  }
+}

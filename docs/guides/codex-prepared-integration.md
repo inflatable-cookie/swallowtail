@@ -65,19 +65,19 @@ profiles.
 Swallowtail does not install Codex, search `PATH`, log in, choose a model,
 select billing, read an auth store, or infer a writable workspace. Exec admits
 `0.80.0..=0.81.0`, `0.84.0..=0.107.0`, `0.110.0..=0.155.1`, and
-`0.156.0..=0.171.0`; support is deprecated through `0.121.0` and maintained
+`0.156.0..=0.174.0`; support is deprecated through `0.121.0` and maintained
 from `0.122.0`. App-server admits
 `0.80.0..=0.81.0`, `0.84.0..=0.107.0`, `0.110.0..=0.130.0`,
 `0.131.0..=0.155.1`, `0.156.0..=0.156.1`, `0.157.0..=0.157.1`, `0.158.0`,
-and `0.159.0..=0.171.0`; `0.131.0..=0.155.1` retains its maintained status,
-`0.156.0..=0.158.0` is deprecated, and `0.159.0..=0.171.0` is maintained.
+and `0.159.0..=0.174.0`; `0.131.0..=0.155.1` retains its maintained status,
+`0.156.0..=0.158.0` is deprecated, and `0.159.0..=0.174.0` is maintained.
 Earlier supported statuses remain unchanged. Exact feature milestones remain
 narrower.
 Unpublished `0.149.2`, `0.150.2`, `0.151.1`, `0.152.2`, `0.154.1`, and
 `0.155.2` stay incompatible. Later stable versions may remain visible
 `UnverifiedNewer` without gaining capabilities.
 
-Exec is qualified through `0.171.0` on the existing
+Exec is qualified through `0.174.0` on the existing
 `codex.exec.jsonl-v1` behavior revision. The projectless trust change is
 accepted: upstream may skip automatic persisted project trust, and Swallowtail
 does not recreate it. System and macOS MDM `application.network` allowlists
@@ -92,21 +92,26 @@ chain, trusted Rekor SET key, OIDC extensions) and embedded
 only, identity-matched startup cache, endpoint-restricted bootstrap policy,
 non-interactive OAuth, embedded-server retention across auth updates,
 `0.166.0`–`0.167.2` first-turn effective-config provider revalidation reverted
-to managed-only from `0.168.0`, fail-closed startup/turn refusal), walks all
-ten published hops `0.165.0`–`0.171.0`, and keeps the exec and app-server claims
-separate (`0.171.1` is `UnverifiedNewer`). Research 452 and Research 410 remain
-the earlier `0.164.0` and `0.161.0` records.
+to managed-only from `0.168.0`, fail-closed startup/turn refusal), keeps the
+`0.165.0`–`0.171.0` ledger, and extends it through `0.172.0`–`0.174.0`
+(Research 502). The extension keeps the selected one-shot path unchanged while
+rechecking every bwrap bundle, deferring failed config-server discovery to later
+reads, and accepting only host/MDM `gateway` shorthand. The exec and
+app-server claims stay separate (`0.174.1` is `UnverifiedNewer`). Research 452
+and Research 410 remain the earlier `0.164.0` and `0.161.0` records.
 
-The app-server claim independently qualifies `0.171.0` on
-`codex.app-server.v2.protected-aws-workspace-roots` (Research 488), reusing
-Research 487's trusted Sigstore Linux `bwrap` provenance and classifying all
-ten hops (`0.165.0`–`0.171.0`). The lifecycle claim keeps `0.140.0..=0.165.0`
+The app-server claim independently qualifies `0.174.0` on
+`codex.app-server.v2.protected-aws-workspace-roots` (Research 488, Research 502), reusing
+Research 487's trusted Sigstore Linux `bwrap` provenance and classifying the
+`0.165.0`–`0.174.0` hops. The lifecycle claim keeps `0.140.0..=0.165.0`
 on `codex.app-server.lifecycle.v1.strict-descendant-hard-delete` and adds
-`0.166.0..=0.171.0` on
+`0.166.0..=0.174.0` on
 `codex.app-server.lifecycle.v1.best-effort-descendant-restore` (`Restore`
 remains `TargetOnly`). Research 388 remains the `0.161.0` inventory. The claim
 ID, older behavior revisions, feature bounds, and exclusions stay independent
-of the exec qualification (`0.171.1` is `UnverifiedNewer`).
+of the exec qualification (`0.174.1` is `UnverifiedNewer`). The `0.174.0`
+external-attached-child delete preflight still refuses a root-only delete before
+effect and keeps `ProviderDefinedDescendants` as the affected scope.
 
 The app-server sends one host-approved writable root, keeps read-only defaults,
 and sends no trust, config, permission, proxy, Windows sandbox, or

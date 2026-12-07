@@ -101,11 +101,11 @@ fn app_server_and_lifecycle_claims_qualify_through_0_171_0_with_0_166_0_restore_
     }
 
     let InterfaceCompatibilityAssessment::UnverifiedNewer(app_newer) =
-        app_claim.assess(&version("0.171.1"))
+        app_claim.assess(&version("0.174.1"))
     else {
-        panic!("0.171.1 must remain unverified newer for codex.app-server");
+        panic!("0.174.1 must remain unverified newer for codex.app-server");
     };
-    assert_eq!(app_newer.latest_qualified().as_str(), "0.171.0");
+    assert_eq!(app_newer.latest_qualified().as_str(), "0.174.0");
     assert_eq!(
         app_newer.behavior_revision().as_str(),
         "codex.app-server.v2.protected-aws-workspace-roots"
@@ -141,11 +141,11 @@ fn app_server_and_lifecycle_claims_qualify_through_0_171_0_with_0_166_0_restore_
     }
 
     let InterfaceCompatibilityAssessment::UnverifiedNewer(lifecycle_newer) =
-        lifecycle_claim.assess(&version("0.171.1"))
+        lifecycle_claim.assess(&version("0.174.1"))
     else {
-        panic!("0.171.1 must remain unverified newer for codex.app-server lifecycle");
+        panic!("0.174.1 must remain unverified newer for codex.app-server lifecycle");
     };
-    assert_eq!(lifecycle_newer.latest_qualified().as_str(), "0.171.0");
+    assert_eq!(lifecycle_newer.latest_qualified().as_str(), "0.174.0");
     assert_eq!(
         lifecycle_newer.behavior_revision().as_str(),
         "codex.app-server.lifecycle.v1.best-effort-descendant-restore"

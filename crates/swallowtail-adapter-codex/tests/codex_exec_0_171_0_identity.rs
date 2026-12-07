@@ -150,7 +150,7 @@ fn bwrap_trusted_sigstore_provenance_and_embedded_digests_close_research_463_gat
 
 #[test]
 fn exec_claim_extends_to_0_171_0_while_app_server_stays_at_0_164_0() {
-    assert_eq!(CODEX_LATEST_QUALIFIED_VERSION, "0.171.0");
+    assert_eq!(CODEX_LATEST_QUALIFIED_VERSION, "0.174.0");
 
     let exec_claim = codex_exec_claim();
     for v in EXPECTED_VERSIONS {
@@ -162,12 +162,12 @@ fn exec_claim_extends_to_0_171_0_while_app_server_stays_at_0_164_0() {
         assert_eq!(matched.support_status(), InterfaceSupportStatus::Maintained);
     }
 
-    let InterfaceCompatibilityAssessment::UnverifiedNewer(newer) =
+    let InterfaceCompatibilityAssessment::Qualified(interior) =
         exec_claim.assess(&version("0.171.1"))
     else {
-        panic!("0.171.1 must remain unverified newer for codex.exec");
+        panic!("0.171.1 is inside the maintained window after the 0.174.0 extension");
     };
-    assert_eq!(newer.latest_qualified().as_str(), "0.171.0");
+    assert_eq!(interior.behavior_revision().as_str(), "codex.exec.jsonl-v1");
 
     for gap in [
         "0.82.0", "0.83.0", "0.108.0", "0.109.0", "0.149.2", "0.150.2", "0.151.1", "0.152.2",
@@ -181,18 +181,18 @@ fn exec_claim_extends_to_0_171_0_while_app_server_stays_at_0_164_0() {
     }
 
     let InterfaceCompatibilityAssessment::UnverifiedNewer(app_newer) =
-        codex_app_server_claim().assess(&version("0.171.1"))
+        codex_app_server_claim().assess(&version("0.174.1"))
     else {
-        panic!("codex.app-server 0.171.1 must remain unverified newer");
+        panic!("codex.app-server 0.174.1 must remain unverified newer");
     };
-    assert_eq!(app_newer.latest_qualified().as_str(), "0.171.0");
+    assert_eq!(app_newer.latest_qualified().as_str(), "0.174.0");
 
     let InterfaceCompatibilityAssessment::UnverifiedNewer(lifecycle_newer) =
-        codex_app_server_lifecycle_claim().assess(&version("0.171.1"))
+        codex_app_server_lifecycle_claim().assess(&version("0.174.1"))
     else {
-        panic!("codex.app-server lifecycle 0.171.1 must remain unverified newer");
+        panic!("codex.app-server lifecycle 0.174.1 must remain unverified newer");
     };
-    assert_eq!(lifecycle_newer.latest_qualified().as_str(), "0.171.0");
+    assert_eq!(lifecycle_newer.latest_qualified().as_str(), "0.174.0");
 }
 
 #[test]

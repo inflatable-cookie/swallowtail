@@ -1,0 +1,210 @@
+{
+  "compared": [
+    "0.171.0",
+    "0.172.0",
+    "0.173.0",
+    "0.174.0"
+  ],
+  "inventoryDigests": {
+    "0.171.0": {
+      "fileCount": 10460,
+      "digest": "7e77e00b941d589c7b1b20e054641fbf317cc385487e82c6c9b6b698697459ae"
+    },
+    "0.172.0": {
+      "fileCount": 10473,
+      "digest": "8b882a44c2f03d65816b13afd608d19fba1260baf5015d7bfaa448f5362d5870"
+    },
+    "0.173.0": {
+      "fileCount": 10512,
+      "digest": "96f97b8a8a52b238a807f5e656bc75416612c65c798d9e1fc1dfea1537860c41"
+    },
+    "0.174.0": {
+      "fileCount": 10656,
+      "digest": "7cce36b32adf773d81f641a0566ba0b50793fe754adffd1548ba9ce5c9bf3e2a"
+    }
+  },
+  "hopCounts": {
+    "0.171.0->0.172.0": {
+      "added": 43,
+      "removed": 30,
+      "changed": 749,
+      "identical": 9681
+    },
+    "0.172.0->0.173.0": {
+      "added": 56,
+      "removed": 17,
+      "changed": 679,
+      "identical": 9777
+    },
+    "0.173.0->0.174.0": {
+      "added": 229,
+      "removed": 85,
+      "changed": 1989,
+      "identical": 8438
+    }
+  },
+  "selectedFeedingFiles": [
+    "codex-rs/exec/src/cli.rs",
+    "codex-rs/exec/src/lib.rs",
+    "codex-rs/exec/src/exec_events.rs",
+    "codex-rs/exec/src/event_processor.rs",
+    "codex-rs/exec/src/event_processor_with_jsonl_output.rs",
+    "codex-rs/cloud-config/src/bundle_loader.rs",
+    "codex-rs/cloud-config/src/config_server.rs",
+    "codex-rs/cloud-config/src/service.rs",
+    "codex-rs/cloud-config/src/validation.rs",
+    "codex-rs/config/src/config_server.rs",
+    "codex-rs/config/src/config_requirements.rs",
+    "codex-rs/login/src/outbound_proxy.rs",
+    "codex-rs/http-client/src/network_policy.rs",
+    "codex-rs/app-server/src/in_process_bootstrap.rs",
+    "codex-rs/app-server/src/application_network.rs",
+    "codex-rs/app-server/src/config_manager.rs",
+    "codex-rs/app-server/src/request_processors/turn_processor.rs",
+    "codex-rs/linux-sandbox/src/bwrap.rs",
+    "codex-rs/linux-sandbox/src/linux_run_main.rs",
+    "codex-rs/linux-sandbox/src/launcher.rs",
+    "codex-rs/linux-sandbox/src/bundled_bwrap.rs",
+    "codex-rs/sandboxing/src/bwrap.rs",
+    "codex-rs/sandboxing/src/seatbelt.rs"
+  ],
+  "selectedFeedingFileSha256": {
+    "0.171.0": {
+      "codex-rs/exec/src/cli.rs": "dc36955d295470e542e9677dddf8b757f8d3bbcd6530a601dbb908aeec2d1668",
+      "codex-rs/exec/src/lib.rs": "773a416d227f0ddaf1c121c04b3843e8d4434b1fd7ffd644ec5532dc09eed189",
+      "codex-rs/exec/src/exec_events.rs": "dafa872d7e86a099e56e28a329dcb9c03db90ed768c3b88cca8c91d46dc1d0e5",
+      "codex-rs/exec/src/event_processor.rs": "201b1f180798c3a66654407d65747907a11ada09efc7e0cec4d8f0db2150d4e6",
+      "codex-rs/exec/src/event_processor_with_jsonl_output.rs": "cf0e909f26194bb9515ba0e1f5c92202176b367e1dd154af59f4fcc7b9e8ccb4",
+      "codex-rs/cloud-config/src/bundle_loader.rs": "774bfece602598f1fbf050fba3a586726e46be8d9599c3b1d49c2dd1ddb60007",
+      "codex-rs/cloud-config/src/config_server.rs": "ae1591fe97772467054cf590eab5e265c50a678983733f78f29977e2e6d94aa5",
+      "codex-rs/cloud-config/src/service.rs": "626d7e02024181839358f329441c7c61b767bf6437a5cf3b249a488a5cc022a9",
+      "codex-rs/cloud-config/src/validation.rs": "0a5d9d815ec104927652e63aeb3bbbc650d95b38f1291d556f3cb8700af21d34",
+      "codex-rs/config/src/config_server.rs": "fc5f7ca687f13d8618e6110712c73b6823284e7460e8b20efaec3299f81ef074",
+      "codex-rs/config/src/config_requirements.rs": "b74882b2725bf50de29b5300d6a37aa491a5b3048d4e0cbc0ab1e71845040e4f",
+      "codex-rs/login/src/outbound_proxy.rs": "a7dfa3bfce5cb4effff2788a8a9f7afe08d4b38835308844f2f3a6fb93de70ab",
+      "codex-rs/http-client/src/network_policy.rs": "c03b5523fdc4ee6d030fb361e57bc61d93dc97503871254a4e1401138fddab05",
+      "codex-rs/app-server/src/in_process_bootstrap.rs": "ac55bf9996090f0d7ef425bbc4308f3791e257167ec141f8542e80d51483d4bb",
+      "codex-rs/app-server/src/application_network.rs": "c712033949fa73f753c7145710b20025ade26531ef74089e623c92d6162bb5e0",
+      "codex-rs/app-server/src/config_manager.rs": "c6c7a7aeb3b6e73dac21d334ca92c93f59e87de01f96e160ff03445424073232",
+      "codex-rs/app-server/src/request_processors/turn_processor.rs": "637aad29344de4e809a9ebf98286ffac814c2bc9d12fd21b7202e759404919fd",
+      "codex-rs/linux-sandbox/src/bwrap.rs": "2bca377d0b6eba7cb86dcf362bfaf2b35c0d61d74f97c79e04bfa8d1330bd608",
+      "codex-rs/linux-sandbox/src/linux_run_main.rs": "d7cf0bf204b3bdacc5c390de10d259e3a34c873c237b0b8a7816b246fce77f3a",
+      "codex-rs/linux-sandbox/src/launcher.rs": "2d7f08f288141f015447ab6201ccbdf4a65469168fc02ddc8254eddcd9e4598f",
+      "codex-rs/linux-sandbox/src/bundled_bwrap.rs": "f2825debef7272c72ae039d94d8bec7ca9e84e3ab534c3d59a9c26ae02a2ed80",
+      "codex-rs/sandboxing/src/bwrap.rs": "0957831ecfaf6ff162570982243d1af0931024be63ea89af55f7c07e0fbd234e",
+      "codex-rs/sandboxing/src/seatbelt.rs": "9482cfbb53d624f1421b6e05b231ee567b18ed0973c0547b54196dac351ffcf4"
+    },
+    "0.172.0": {
+      "codex-rs/exec/src/cli.rs": "dc36955d295470e542e9677dddf8b757f8d3bbcd6530a601dbb908aeec2d1668",
+      "codex-rs/exec/src/lib.rs": "21fe100ac2496fdf8ace5b8dcccd265f120a73230a5e160863632f992b4dff1a",
+      "codex-rs/exec/src/exec_events.rs": "dafa872d7e86a099e56e28a329dcb9c03db90ed768c3b88cca8c91d46dc1d0e5",
+      "codex-rs/exec/src/event_processor.rs": "1e16363f3dbeec83cbfd5f1b00155a0974ba05e381d46babb95e38cd956b86c3",
+      "codex-rs/exec/src/event_processor_with_jsonl_output.rs": "8a79d940775cafb01c28f325f474bddb494661425bec1fd46d2fe157214e2f82",
+      "codex-rs/cloud-config/src/bundle_loader.rs": "4cc8988bd92fc54f11417c33690b2f689a79b9034e1262823e1f37841bdfd899",
+      "codex-rs/cloud-config/src/config_server.rs": "d23c2e0ffdba8ae514dc179648f184a527572a6de8dd7327ae38c896907202d7",
+      "codex-rs/cloud-config/src/service.rs": "626d7e02024181839358f329441c7c61b767bf6437a5cf3b249a488a5cc022a9",
+      "codex-rs/cloud-config/src/validation.rs": "0a5d9d815ec104927652e63aeb3bbbc650d95b38f1291d556f3cb8700af21d34",
+      "codex-rs/config/src/config_server.rs": "fc5f7ca687f13d8618e6110712c73b6823284e7460e8b20efaec3299f81ef074",
+      "codex-rs/config/src/config_requirements.rs": "32df06ac12bb496cc7ff4a5175a746084f7c831610e2c54aa7e699d65bd44ac6",
+      "codex-rs/login/src/outbound_proxy.rs": "d9979f369733dea66fb01bc78e01a8841b820f9413039f41427f89b2a0f6a5b0",
+      "codex-rs/http-client/src/network_policy.rs": "c03b5523fdc4ee6d030fb361e57bc61d93dc97503871254a4e1401138fddab05",
+      "codex-rs/app-server/src/in_process_bootstrap.rs": "be25bf4335f1ef4a706d8415ee8cf021ebd0ae3e7de1d54cb99f2e6d9a33bacb",
+      "codex-rs/app-server/src/application_network.rs": "c712033949fa73f753c7145710b20025ade26531ef74089e623c92d6162bb5e0",
+      "codex-rs/app-server/src/config_manager.rs": "7b797c830f2367139197a714d6f9ce6aeea4961726151d98e16204c0a9209586",
+      "codex-rs/app-server/src/request_processors/turn_processor.rs": "995270ce9cfafe503f5a447a519f3e7c01b2b474226b16c2b499e08fa7425ab9",
+      "codex-rs/linux-sandbox/src/bwrap.rs": "2bca377d0b6eba7cb86dcf362bfaf2b35c0d61d74f97c79e04bfa8d1330bd608",
+      "codex-rs/linux-sandbox/src/linux_run_main.rs": "572a27954f70e9eefabdccd256ad1359435c30bb3f12d02daa8928c95a49896d",
+      "codex-rs/linux-sandbox/src/launcher.rs": "2d7f08f288141f015447ab6201ccbdf4a65469168fc02ddc8254eddcd9e4598f",
+      "codex-rs/linux-sandbox/src/bundled_bwrap.rs": "f2825debef7272c72ae039d94d8bec7ca9e84e3ab534c3d59a9c26ae02a2ed80",
+      "codex-rs/sandboxing/src/bwrap.rs": "0957831ecfaf6ff162570982243d1af0931024be63ea89af55f7c07e0fbd234e",
+      "codex-rs/sandboxing/src/seatbelt.rs": "f9f3ea86088ff3787ad7fdd5a746e79243851fb17fd38ef386388e849d171625"
+    },
+    "0.173.0": {
+      "codex-rs/exec/src/cli.rs": "dc36955d295470e542e9677dddf8b757f8d3bbcd6530a601dbb908aeec2d1668",
+      "codex-rs/exec/src/lib.rs": "b8ee8e64d583eeacb400438ecd34ae67be96214bbaed9c74cd53a3e90072cc96",
+      "codex-rs/exec/src/exec_events.rs": "dafa872d7e86a099e56e28a329dcb9c03db90ed768c3b88cca8c91d46dc1d0e5",
+      "codex-rs/exec/src/event_processor.rs": "1e16363f3dbeec83cbfd5f1b00155a0974ba05e381d46babb95e38cd956b86c3",
+      "codex-rs/exec/src/event_processor_with_jsonl_output.rs": "8a79d940775cafb01c28f325f474bddb494661425bec1fd46d2fe157214e2f82",
+      "codex-rs/cloud-config/src/bundle_loader.rs": "01690a44afcae7cb310ff265f667c34ce620fda4f92331e11f47a0a7fdc1c23e",
+      "codex-rs/cloud-config/src/config_server.rs": "63e6b128f7c42aa4da3407f6dadbec25e121271d9c3b30ddc57664fc057e3ca5",
+      "codex-rs/cloud-config/src/service.rs": "626d7e02024181839358f329441c7c61b767bf6437a5cf3b249a488a5cc022a9",
+      "codex-rs/cloud-config/src/validation.rs": "0a5d9d815ec104927652e63aeb3bbbc650d95b38f1291d556f3cb8700af21d34",
+      "codex-rs/config/src/config_server.rs": "fc5f7ca687f13d8618e6110712c73b6823284e7460e8b20efaec3299f81ef074",
+      "codex-rs/config/src/config_requirements.rs": "4c7c5679690f8d777c04d917f5fbbfb15ed6c5272d939d5accc4ddad02b8a0e8",
+      "codex-rs/login/src/outbound_proxy.rs": "d9979f369733dea66fb01bc78e01a8841b820f9413039f41427f89b2a0f6a5b0",
+      "codex-rs/http-client/src/network_policy.rs": "c03b5523fdc4ee6d030fb361e57bc61d93dc97503871254a4e1401138fddab05",
+      "codex-rs/app-server/src/in_process_bootstrap.rs": "be25bf4335f1ef4a706d8415ee8cf021ebd0ae3e7de1d54cb99f2e6d9a33bacb",
+      "codex-rs/app-server/src/application_network.rs": "c712033949fa73f753c7145710b20025ade26531ef74089e623c92d6162bb5e0",
+      "codex-rs/app-server/src/config_manager.rs": "40376b0fc95b3c3943173b574afeed8e0102cbda140e49e52bf067544e77cf89",
+      "codex-rs/app-server/src/request_processors/turn_processor.rs": "010767511a37b96b39fe1e11a61819506459743dc054b129bd301b22eb94eb6a",
+      "codex-rs/linux-sandbox/src/bwrap.rs": "2bca377d0b6eba7cb86dcf362bfaf2b35c0d61d74f97c79e04bfa8d1330bd608",
+      "codex-rs/linux-sandbox/src/linux_run_main.rs": "572a27954f70e9eefabdccd256ad1359435c30bb3f12d02daa8928c95a49896d",
+      "codex-rs/linux-sandbox/src/launcher.rs": "2d7f08f288141f015447ab6201ccbdf4a65469168fc02ddc8254eddcd9e4598f",
+      "codex-rs/linux-sandbox/src/bundled_bwrap.rs": "f2825debef7272c72ae039d94d8bec7ca9e84e3ab534c3d59a9c26ae02a2ed80",
+      "codex-rs/sandboxing/src/bwrap.rs": "0957831ecfaf6ff162570982243d1af0931024be63ea89af55f7c07e0fbd234e",
+      "codex-rs/sandboxing/src/seatbelt.rs": "f9f3ea86088ff3787ad7fdd5a746e79243851fb17fd38ef386388e849d171625"
+    },
+    "0.174.0": {
+      "codex-rs/exec/src/cli.rs": "d9974ce4aa96bbabadf28d7e79cfecd473f8fc210e4414854d6cd49ae3230fbd",
+      "codex-rs/exec/src/lib.rs": "d13ad24010c38052acda46d3b75eef4009367e3d8477ac4a82d46707bda4f292",
+      "codex-rs/exec/src/exec_events.rs": "dafa872d7e86a099e56e28a329dcb9c03db90ed768c3b88cca8c91d46dc1d0e5",
+      "codex-rs/exec/src/event_processor.rs": "1e16363f3dbeec83cbfd5f1b00155a0974ba05e381d46babb95e38cd956b86c3",
+      "codex-rs/exec/src/event_processor_with_jsonl_output.rs": "8a79d940775cafb01c28f325f474bddb494661425bec1fd46d2fe157214e2f82",
+      "codex-rs/cloud-config/src/bundle_loader.rs": "fe0cdd0096850efb76a022a17897438db9a16ebe8533c03d0c10c465ad5981ca",
+      "codex-rs/cloud-config/src/config_server.rs": "53dc693029b761e0e546378e6282527da777e499794f850470783310c28b4566",
+      "codex-rs/cloud-config/src/service.rs": "626d7e02024181839358f329441c7c61b767bf6437a5cf3b249a488a5cc022a9",
+      "codex-rs/cloud-config/src/validation.rs": "0a5d9d815ec104927652e63aeb3bbbc650d95b38f1291d556f3cb8700af21d34",
+      "codex-rs/config/src/config_server.rs": "7c3fd98c15226b1a1ae241f0e9911307634f51db391674b32bfb1cd115b14e0a",
+      "codex-rs/config/src/config_requirements.rs": "56fc1e30cb3454b6cfc4c14a1f3c673fb2f862e6720f023832c1d12857d80698",
+      "codex-rs/login/src/outbound_proxy.rs": "d9979f369733dea66fb01bc78e01a8841b820f9413039f41427f89b2a0f6a5b0",
+      "codex-rs/http-client/src/network_policy.rs": "c03b5523fdc4ee6d030fb361e57bc61d93dc97503871254a4e1401138fddab05",
+      "codex-rs/app-server/src/in_process_bootstrap.rs": "be25bf4335f1ef4a706d8415ee8cf021ebd0ae3e7de1d54cb99f2e6d9a33bacb",
+      "codex-rs/app-server/src/application_network.rs": "c712033949fa73f753c7145710b20025ade26531ef74089e623c92d6162bb5e0",
+      "codex-rs/app-server/src/config_manager.rs": "e46be1b92deecf6db3a33ad80c301c847e0745bfe5cbfb2dc0bb11a93ca28f9f",
+      "codex-rs/app-server/src/request_processors/turn_processor.rs": "d7c951f3822eb2ee5f608482fce50b52d36c9fbe6560a69d4655076685959caa",
+      "codex-rs/linux-sandbox/src/bwrap.rs": "fc3835ee04e0d3549566916f5c365f5692d9de16b1b3c119201cdc37e6494e28",
+      "codex-rs/linux-sandbox/src/linux_run_main.rs": "4bbafbaccb513da542f25dd4ca5ecbd38afbf977d1f18a7e5969654e446e6efa",
+      "codex-rs/linux-sandbox/src/launcher.rs": "2d7f08f288141f015447ab6201ccbdf4a65469168fc02ddc8254eddcd9e4598f",
+      "codex-rs/linux-sandbox/src/bundled_bwrap.rs": "f2825debef7272c72ae039d94d8bec7ca9e84e3ab534c3d59a9c26ae02a2ed80",
+      "codex-rs/sandboxing/src/bwrap.rs": "9f9373fb0a26bc9111e6188f56ad8051315ffb5b2ce02acab7995fecf88a5007",
+      "codex-rs/sandboxing/src/seatbelt.rs": "f9f3ea86088ff3787ad7fdd5a746e79243851fb17fd38ef386388e849d171625"
+    }
+  },
+  "perHopSelectedFeedingChanges": {
+    "0.171.0->0.172.0": [
+      "codex-rs/app-server/src/config_manager.rs",
+      "codex-rs/app-server/src/in_process_bootstrap.rs",
+      "codex-rs/app-server/src/request_processors/turn_processor.rs",
+      "codex-rs/cloud-config/src/bundle_loader.rs",
+      "codex-rs/cloud-config/src/config_server.rs",
+      "codex-rs/config/src/config_requirements.rs",
+      "codex-rs/exec/src/event_processor.rs",
+      "codex-rs/exec/src/event_processor_with_jsonl_output.rs",
+      "codex-rs/exec/src/lib.rs",
+      "codex-rs/linux-sandbox/src/linux_run_main.rs",
+      "codex-rs/login/src/outbound_proxy.rs",
+      "codex-rs/sandboxing/src/seatbelt.rs"
+    ],
+    "0.172.0->0.173.0": [
+      "codex-rs/app-server/src/config_manager.rs",
+      "codex-rs/app-server/src/request_processors/turn_processor.rs",
+      "codex-rs/cloud-config/src/bundle_loader.rs",
+      "codex-rs/cloud-config/src/config_server.rs",
+      "codex-rs/config/src/config_requirements.rs",
+      "codex-rs/exec/src/lib.rs"
+    ],
+    "0.173.0->0.174.0": [
+      "codex-rs/app-server/src/config_manager.rs",
+      "codex-rs/app-server/src/request_processors/turn_processor.rs",
+      "codex-rs/cloud-config/src/bundle_loader.rs",
+      "codex-rs/cloud-config/src/config_server.rs",
+      "codex-rs/config/src/config_requirements.rs",
+      "codex-rs/config/src/config_server.rs",
+      "codex-rs/exec/src/cli.rs",
+      "codex-rs/exec/src/lib.rs",
+      "codex-rs/linux-sandbox/src/bwrap.rs",
+      "codex-rs/linux-sandbox/src/linux_run_main.rs",
+      "codex-rs/sandboxing/src/bwrap.rs"
+    ]
+  }
+}

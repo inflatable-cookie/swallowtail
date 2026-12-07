@@ -1,4 +1,4 @@
-use crate::access::{Access, missing};
+use crate::access::{Access, AccessFailure, missing};
 use crate::{EndpointDescriptor, failure};
 use serde::Deserialize;
 use std::collections::BTreeSet;
@@ -51,15 +51,16 @@ pub(crate) async fn list(
     {
         return Err(timed_out());
     }
-    let access = Access::acquire(endpoint, plan, &scope, services)
+    let access = Access::acquire(endpoint, plan, &scope, services, request.deadline(), None)
         .await
         .map_err(|failure| {
-            failure
-                .cleanup
+            let (error, cleanup) = match failure {
+                AccessFailure::Host(error, cleanup) => (error, cleanup),
+                AccessFailure::Stopped(_, cleanup) => (timed_out(), cleanup),
+            };
+            cleanup
                 .diagnostic()
-                .map_or(failure.error, |diagnostic| {
-                    RuntimeFailure::new(diagnostic.clone())
-                })
+                .map_or(error, |diagnostic| RuntimeFailure::new(diagnostic.clone()))
         })?;
     let result = async {
         let request_http = access.request(HttpRequest::new(Method::Get, "models"))?;

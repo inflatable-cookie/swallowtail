@@ -10,11 +10,17 @@ HTTP and SSE path against independent loopback facades.
 | --- | --- | --- |
 | Ollama-style | List entry with the exact tagged model ID | Inline assistant role, separate whitespace delta, fingerprint, terminal usage details and `[DONE]` |
 | llama.cpp-style | Build-9910 model envelope with private metadata | Text deltas, explicit length finish, separate usage and `[DONE]` |
+| Kimi Platform-style | Compatible models list with authenticated access | `max_completion_tokens`, private reasoning metadata, inline cached usage and `[DONE]` |
+| Model Studio-style | Caller-selected model ID | Workspace path, bearer key, private reasoning metadata, terminal usage and `[DONE]` |
 
-Both runs verify the selected model on the wire, the returned model, ordered
+All four runs verify the selected model on the wire, the returned model, ordered
 text, local cancellation after a delta, connection teardown, and joined task
-cleanup. Companion cases cover model substitution, disconnect, deadline,
-grant drift, and rejected hosted credential audiences with awaited release.
+cleanup. Each run rejects returned-model substitution. The hosted cases
+assert the exact approved endpoint and credential audience, bearer header,
+and lease release after success, mismatch and cancellation. A test-only
+socket override retains the preset path and uses loopback HTTP with synthetic
+keys. Companion cases cover disconnect, stalled access, deadline and lease
+settlement races, grant drift, and rejected credential audiences.
 
 The Ollama mock shape comes from the [compatibility guide](https://docs.ollama.com/api/openai-compatibility)
 and [wire structs](https://github.com/ollama/ollama/blob/main/openai/openai.go).

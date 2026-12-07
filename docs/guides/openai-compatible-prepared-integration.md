@@ -47,14 +47,18 @@ explicitly even when the list contains only one ID.
    the local stream and awaits credential release. Provider-side settlement
    remains unconfirmed.
 
-The transport bounds connect time and transfer time. The caller owns any
-conversation context included in the text and the server's lifecycle.
+Endpoint authorization and credential acquisition share a ten-second limit
+that a caller deadline can shorten. A run can cancel during either stage.
+After dispatch, the transport bounds connect time and transfer time. The
+caller owns any conversation context included in the text and the server's
+lifecycle.
 See the [prepared example](../../crates/swallowtail-adapter-openai-compatible/examples/prepared_chat.rs).
 
 ## Qualify an exact endpoint release
 
 Run `effigy validate:chat-qualification` to exercise the scenario against
-independent Ollama-style and llama.cpp-style fakes. The same scenario needs
+fakes for all four presets. The hosted cases validate the real preset
+authority and use a loopback socket with fixture credentials. The live scenario needs
 the exact official artifact or the dated hosted facade and the exact
 approved endpoint before it can qualify a live release under
 [Contract 029](../knowledge/contracts/029-interface-version-qualification-and-compatibility.md#currentness-by-tier--2026-12-07).

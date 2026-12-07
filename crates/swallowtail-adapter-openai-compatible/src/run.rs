@@ -1,4 +1,4 @@
-use crate::access::{Access, missing};
+use crate::access::{Access, AccessFailure, AccessStop, missing};
 use crate::wire::{Decoder, StreamState, Update, stream_failure};
 use crate::{EndpointDescriptor, failure};
 use std::future::poll_fn;
@@ -107,26 +107,32 @@ impl Exchange {
         events: &RuntimeEventSender,
         cancellation: &ImmediateCancellation,
     ) -> TerminalOutcome {
-        if cancellation.is_requested() {
-            return cancelled(CleanupOutcome::NotApplicable);
-        }
         let time = self.services.time().expect("time checked before spawn");
-        if self
-            .deadline
-            .is_some_and(|deadline| time.now() >= deadline.instant())
+        let access = match Access::acquire(
+            &self.endpoint,
+            &self.plan,
+            &self.scope,
+            &self.services,
+            self.deadline,
+            Some(cancellation),
+        )
+        .await
         {
-            return TerminalOutcome::new(TerminalStatus::TimedOut, CleanupOutcome::NotApplicable);
-        }
-        let access =
-            match Access::acquire(&self.endpoint, &self.plan, &self.scope, &self.services).await {
-                Ok(access) => access,
-                Err(failure) => {
-                    return TerminalOutcome::new(
-                        TerminalStatus::HostFailed(failure.error.diagnostic().clone()),
-                        failure.cleanup,
-                    );
-                }
-            };
+            Ok(access) => access,
+            Err(AccessFailure::Host(error, cleanup)) => {
+                return TerminalOutcome::new(
+                    TerminalStatus::HostFailed(error.diagnostic().clone()),
+                    cleanup,
+                );
+            }
+            Err(AccessFailure::Stopped(stop, cleanup)) => {
+                let status = match stop {
+                    AccessStop::Cancelled => TerminalStatus::Cancelled,
+                    AccessStop::TimedOut => TerminalStatus::TimedOut,
+                };
+                return TerminalOutcome::new(status, cleanup);
+            }
+        };
         let (result, stream_cleanup) = if cancellation.is_requested() {
             (RunResult::Cancelled, CleanupOutcome::NotApplicable)
         } else if self

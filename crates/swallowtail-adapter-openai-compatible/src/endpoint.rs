@@ -49,6 +49,8 @@ pub enum ModelListing {
 #[derive(Clone, Eq, PartialEq)]
 pub struct EndpointDescriptor {
     base: Url,
+    #[cfg(test)]
+    fixture_base: Option<Url>,
     audience: EndpointAudience,
     authentication: EndpointAuthentication,
     model_listing: ModelListing,
@@ -104,6 +106,8 @@ impl EndpointDescriptor {
         let audience = EndpointAudience::new(audience).map_err(|_| endpoint_invalid())?;
         Ok(Self {
             base,
+            #[cfg(test)]
+            fixture_base: None,
             audience,
             authentication,
             model_listing: listing,
@@ -131,6 +135,8 @@ impl EndpointDescriptor {
         }
         Ok(Self {
             base,
+            #[cfg(test)]
+            fixture_base: None,
             audience,
             authentication,
             model_listing,
@@ -160,6 +166,23 @@ impl EndpointDescriptor {
     #[must_use]
     pub const fn model_listing(&self) -> ModelListing {
         self.model_listing
+    }
+
+    pub(crate) fn transport_base(&self) -> &str {
+        #[cfg(test)]
+        if let Some(base) = &self.fixture_base {
+            return base.as_str();
+        }
+        self.base_url()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_fixture_socket(mut self, address: std::net::SocketAddr) -> Self {
+        assert!(address.ip().is_loopback());
+        let mut base = Url::parse(&format!("http://{address}")).expect("valid loopback socket");
+        base.set_path(self.base.path());
+        self.fixture_base = Some(base);
+        self
     }
 
     pub(crate) fn verify_grant(&self, base_url: &str) -> Result<(), RuntimeFailure> {

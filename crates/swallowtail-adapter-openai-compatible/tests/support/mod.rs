@@ -1,25 +1,25 @@
+use crate::{EndpointDescriptor, EndpointPreset, PreparationInput, PreparedChat, PreparedRun};
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::num::NonZeroU64;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
-use swallowtail_adapter_openai_compatible::{
-    EndpointDescriptor, EndpointPreset, PreparationInput, PreparedChat, PreparedRun,
-};
 use swallowtail_core::{
     AccessProfile, AccessProfileId, AccessStatus, ConfiguredInstanceId, CredentialMechanism,
-    CredentialState, EndpointAuthorization, EntitlementMetering, EntitlementState, ExecutionHostId,
-    InstanceRevision, InstanceTargetRef, ModelId, ModelRoute, ModelRouteId, ModelRouteRevision,
-    RuntimeReadiness, SafeDiagnostic, SupportAuthority,
+    CredentialState, EndpointAudience, EndpointAuthorization, EntitlementMetering,
+    EntitlementState, ExecutionHostId, InstanceRevision, InstanceTargetRef, ModelId, ModelRoute,
+    ModelRouteId, ModelRouteRevision, RuntimeReadiness, SafeDiagnostic, SupportAuthority,
 };
 use swallowtail_host_local::{LocalProcessHost, LocalProcessLimits};
 use swallowtail_runtime::{
-    BlockingJob, BlockingWorkService, BoxFuture, CredentialRef, CredentialService, Deadline,
-    EndpointRef, HostServices, OperationContent, OperationPolicy, PreparedAccessEvidence,
-    RequestId, RuntimeFailure, ScopeId, StructuredRunRequest,
+    BlockingJob, BlockingWorkService, BoxFuture, CleanupOutcome, CredentialLease, CredentialRef,
+    CredentialService, Deadline, EndpointRef, HostServices, OperationContent, OperationPolicy,
+    PreparedAccessEvidence, RequestId, RuntimeFailure, ScopeId, SecretLease, StructuredRunRequest,
 };
 
+const FIXTURE_KEY: &str = "fixture-only-bearer-key";
 const SOCKET_BOUND: Duration = Duration::from_secs(7);
 
 #[derive(Clone, Copy)]
@@ -27,8 +27,17 @@ pub struct Facade {
     pub preset: EndpointPreset,
     pub model: &'static str,
     pub output: &'static str,
-    catalogue: &'static str,
+    pub catalogue: Option<&'static str>,
+    pub hosted: Option<HostedFacade>,
+    api_path: &'static str,
+    output_limit_field: &'static str,
     stream: &'static str,
+}
+
+#[derive(Clone, Copy)]
+pub struct HostedFacade {
+    pub base: &'static str,
+    pub audience: &'static str,
 }
 
 impl Facade {
@@ -36,7 +45,10 @@ impl Facade {
         preset: EndpointPreset::Ollama,
         model: "fixture-ollama:latest",
         output: "Ollama fixture",
-        catalogue: include_str!("../fixtures/ollama-models.json"),
+        catalogue: Some(include_str!("../fixtures/ollama-models.json")),
+        hosted: None,
+        api_path: "/v1",
+        output_limit_field: "max_tokens",
         stream: include_str!("../fixtures/ollama-chat.sse"),
     };
 
@@ -44,8 +56,39 @@ impl Facade {
         preset: EndpointPreset::LlamaCpp,
         model: "swallowtail-fixture-stories260k",
         output: "Fixture output",
-        catalogue: include_str!("../fixtures/llama-models.json"),
+        catalogue: Some(include_str!("../fixtures/llama-models.json")),
+        hosted: None,
+        api_path: "/v1",
+        output_limit_field: "max_tokens",
         stream: include_str!("../fixtures/llama-chat.sse"),
+    };
+
+    pub const KIMI: Self = Self {
+        preset: EndpointPreset::KimiPlatform,
+        model: "kimi-k3",
+        output: "Kimi fixture",
+        catalogue: Some(include_str!("../fixtures/kimi-models.json")),
+        hosted: Some(HostedFacade {
+            base: "https://api.moonshot.ai/v1",
+            audience: "api.moonshot.ai",
+        }),
+        api_path: "/v1",
+        output_limit_field: "max_completion_tokens",
+        stream: include_str!("../fixtures/kimi-chat.sse"),
+    };
+
+    pub const ALIBABA: Self = Self {
+        preset: EndpointPreset::AlibabaModelStudio,
+        model: "qwen-fixture",
+        output: "Alibaba fixture",
+        catalogue: None,
+        hosted: Some(HostedFacade {
+            base: "https://llm-fixture.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1",
+            audience: "llm-fixture.ap-southeast-1.maas.aliyuncs.com",
+        }),
+        api_path: "/compatible-mode/v1",
+        output_limit_field: "max_tokens",
+        stream: include_str!("../fixtures/alibaba-chat.sse"),
     };
 }
 
@@ -59,13 +102,15 @@ pub enum Reply {
 
 pub struct FakeServer {
     pub base: String,
+    pub address: SocketAddr,
     worker: Option<JoinHandle<()>>,
 }
 
 impl FakeServer {
     pub fn start(facade: Facade, replies: Vec<Reply>) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let base = format!("http://{}/v1", listener.local_addr().unwrap());
+        let address = listener.local_addr().unwrap();
+        let base = format!("http://{address}{}", facade.api_path);
         listener.set_nonblocking(true).unwrap();
         let worker = thread::spawn(move || {
             for reply in replies {
@@ -79,6 +124,7 @@ impl FakeServer {
         });
         Self {
             base,
+            address,
             worker: Some(worker),
         }
     }
@@ -120,11 +166,18 @@ fn verify_request(stream: &mut TcpStream, facade: Facade, reply: &Reply) {
     let mut line = String::new();
     wire.read_line(&mut line).unwrap();
     if matches!(reply, Reply::Catalogue) {
-        assert_eq!(line.trim_end(), "GET /v1/models HTTP/1.1");
+        assert_eq!(
+            line.trim_end(),
+            format!("GET {}/models HTTP/1.1", facade.api_path)
+        );
     } else {
-        assert_eq!(line.trim_end(), "POST /v1/chat/completions HTTP/1.1");
+        assert_eq!(
+            line.trim_end(),
+            format!("POST {}/chat/completions HTTP/1.1", facade.api_path)
+        );
     }
     let mut size = 0;
+    let mut authorization = None;
     loop {
         line.clear();
         assert_ne!(wire.read_line(&mut line).unwrap(), 0);
@@ -132,13 +185,18 @@ fn verify_request(stream: &mut TcpStream, facade: Facade, reply: &Reply) {
             break;
         }
         let lower = line.to_ascii_lowercase();
-        assert!(
-            !lower.starts_with("authorization:"),
-            "local facades are unauthenticated"
-        );
+        if lower.starts_with("authorization:") {
+            let value = line.split_once(':').unwrap().1.trim();
+            assert!(authorization.replace(value.to_owned()).is_none());
+        }
         if let Some(length) = lower.strip_prefix("content-length:") {
             size = length.trim().parse().unwrap();
         }
+    }
+    if facade.hosted.is_some() {
+        assert!(authorization.as_deref() == Some(&format!("Bearer {FIXTURE_KEY}")));
+    } else {
+        assert!(authorization.is_none());
     }
     if !matches!(reply, Reply::Catalogue) {
         let mut body = vec![0; size];
@@ -147,7 +205,13 @@ fn verify_request(stream: &mut TcpStream, facade: Facade, reply: &Reply) {
         assert_eq!(body["model"], facade.model);
         assert_eq!(body["stream"], true);
         assert_eq!(body["stream_options"]["include_usage"], true);
-        assert_eq!(body["max_tokens"], 32);
+        assert_eq!(body[facade.output_limit_field], 32);
+        let other_limit = if facade.output_limit_field == "max_tokens" {
+            "max_completion_tokens"
+        } else {
+            "max_tokens"
+        };
+        assert!(body.get(other_limit).is_none());
         assert_eq!(
             body["messages"],
             serde_json::json!([{"role":"user","content":"fixture prompt"}])
@@ -157,7 +221,8 @@ fn verify_request(stream: &mut TcpStream, facade: Facade, reply: &Reply) {
 
 fn send(stream: &mut TcpStream, facade: Facade, reply: Reply) {
     if matches!(reply, Reply::Catalogue) {
-        write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", facade.catalogue.len(), facade.catalogue).unwrap();
+        let catalogue = facade.catalogue.expect("selected facade exposes a listing");
+        write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{catalogue}", catalogue.len()).unwrap();
         return;
     }
     stream
@@ -272,7 +337,7 @@ pub fn prepare_with_credentials(
         RuntimeReadiness::Ready,
         authority,
     ));
-    let chat = swallowtail_adapter_openai_compatible::prepare(
+    let chat = crate::prepare(
         endpoint,
         PreparationInput {
             instance_id: ConfiguredInstanceId::new("fixture.instance").unwrap(),
@@ -306,6 +371,58 @@ impl Fixture {
             request = request.with_deadline(deadline);
         }
         self.chat.prepare_run(&model, &request).unwrap()
+    }
+}
+
+pub struct FixtureCredentials {
+    audience: EndpointAudience,
+    acquired: AtomicUsize,
+    released: AtomicUsize,
+}
+
+impl FixtureCredentials {
+    pub fn new(audience: &str) -> Self {
+        Self {
+            audience: EndpointAudience::new(audience).unwrap(),
+            acquired: AtomicUsize::new(0),
+            released: AtomicUsize::new(0),
+        }
+    }
+
+    pub fn assert_settled(&self, exchanges: usize) {
+        assert_eq!(self.acquired.load(Ordering::SeqCst), exchanges);
+        assert_eq!(self.released.load(Ordering::SeqCst), exchanges);
+    }
+}
+
+impl CredentialService for FixtureCredentials {
+    fn acquire(
+        &self,
+        scope: ScopeId,
+        reference: CredentialRef,
+        audience: EndpointAudience,
+    ) -> BoxFuture<'static, Result<CredentialLease, RuntimeFailure>> {
+        assert_eq!(audience, self.audience);
+        assert_eq!(reference.as_host_value(), "fixture.credential");
+        self.acquired.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            Ok(CredentialLease::Secret(SecretLease::new(
+                scope,
+                reference,
+                FIXTURE_KEY.as_bytes().to_vec(),
+                audience,
+            )))
+        })
+    }
+
+    fn release(&self, lease: CredentialLease) -> BoxFuture<'static, CleanupOutcome> {
+        assert_eq!(lease.audience(), &self.audience);
+        assert_eq!(lease.reference().as_host_value(), "fixture.credential");
+        self.released.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            drop(lease);
+            CleanupOutcome::Clean
+        })
     }
 }
 

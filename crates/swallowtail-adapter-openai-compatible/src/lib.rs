@@ -24,3 +24,7 @@ pub const ROUTE_ID: &str = "openai-compatible.chat";
 fn failure(code: &'static str, message: &'static str) -> RuntimeFailure {
     RuntimeFailure::new(SafeDiagnostic::new(code, message))
 }
+
+#[cfg(test)]
+#[path = "../tests/qualification.rs"]
+mod qualification;

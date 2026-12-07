@@ -1,10 +1,14 @@
+#[path = "support/pending_access.rs"]
+mod pending_access;
+#[path = "support/mod.rs"]
 mod support;
 
+use crate::{EndpointDescriptor, EndpointPreset, ModelListing};
 use futures_executor::block_on;
 use futures_util::StreamExt;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
-use support::{Facade, FakeServer, Reply};
-use swallowtail_adapter_openai_compatible::{EndpointDescriptor, EndpointPreset, ModelListing};
+use support::{Facade, FakeServer, FixtureCredentials, Reply};
 use swallowtail_runtime::{
     CleanupOutcome, Deadline, ModelCatalogRequest, ProviderCancellationOutcome, RequestId,
     RuntimeEventKind, TerminalStatus,
@@ -22,27 +26,67 @@ fn qualifies_llama_cpp_style_facade() {
     qualification(Facade::LLAMA);
 }
 
+#[test]
+fn qualifies_kimi_platform_facade() {
+    qualification(Facade::KIMI);
+}
+
+#[test]
+fn qualifies_alibaba_model_studio_facade() {
+    qualification(Facade::ALIBABA);
+}
+
 fn qualification(facade: Facade) {
     block_on(async {
-        let server = FakeServer::start(
-            facade,
-            vec![Reply::Catalogue, Reply::Complete, Reply::WaitForCancel],
-        );
-        let fixture = support::prepare(facade.preset, &server.base, &server.base);
+        let mut replies = vec![
+            Reply::Complete,
+            Reply::MismatchedModel,
+            Reply::WaitForCancel,
+        ];
+        if facade.catalogue.is_some() {
+            replies.insert(0, Reply::Catalogue);
+        }
+        let server = FakeServer::start(facade, replies);
+        let (fixture, credentials) = if let Some(hosted) = facade.hosted {
+            let credentials = Arc::new(FixtureCredentials::new(hosted.audience));
+            let endpoint = EndpointDescriptor::new(facade.preset, hosted.base)
+                .unwrap()
+                .with_fixture_socket(server.address);
+            assert_eq!(endpoint.base_url(), hosted.base);
+            assert_eq!(endpoint.audience().as_str(), hosted.audience);
+            (
+                support::prepare_with_credentials(endpoint, hosted.base, Some(credentials.clone())),
+                Some(credentials),
+            )
+        } else {
+            (
+                support::prepare(facade.preset, &server.base, &server.base),
+                None,
+            )
+        };
         let catalogue = fixture
             .chat
-            .prepare_catalogue(ModelCatalogRequest::new(RequestId::new("list").unwrap()))
-            .expect("compatible catalogue prepares");
-        let models = catalogue
-            .list_models(fixture.services.clone())
-            .await
-            .expect("models observed");
-        assert_eq!(models.len(), 1);
-        assert_eq!(models[0].id().as_str(), facade.model);
-        assert_eq!(
-            catalogue.evidence().plan().endpoint_audience(),
-            fixture.chat.endpoint().audience()
-        );
+            .prepare_catalogue(ModelCatalogRequest::new(RequestId::new("list").unwrap()));
+        let mut exchanges = 0;
+        if facade.catalogue.is_some() {
+            let catalogue = catalogue.expect("compatible catalogue prepares");
+            assert_eq!(
+                catalogue.evidence().plan().endpoint_audience(),
+                fixture.chat.endpoint().audience()
+            );
+            let models = catalogue
+                .list_models(fixture.services.clone())
+                .await
+                .expect("models observed");
+            assert_eq!(models.len(), 1);
+            assert_eq!(models[0].id().as_str(), facade.model);
+            exchanges += 1;
+        } else {
+            assert!(
+                catalogue.is_err(),
+                "the caller selects the Alibaba model out of band"
+            );
+        }
 
         let run = fixture.run(facade.model, "successful", None);
         let mut handle = run.start_run(fixture.services.clone()).await.unwrap();
@@ -68,6 +112,23 @@ fn qualification(facade: Facade) {
         assert!(saw_usage);
         assert_eq!(handle.close().await, CleanupOutcome::Clean);
 
+        exchanges += 1;
+        if let Some(credentials) = &credentials {
+            credentials.assert_settled(exchanges);
+        }
+        let run = fixture.run(facade.model, "mismatch", None);
+        let mut handle = run.start_run(fixture.services.clone()).await.unwrap();
+        let terminal = handle.take_terminal_outcome().unwrap().await;
+        assert!(
+            matches!(terminal.status(), TerminalStatus::ProviderFailed(error) if error.code().ends_with("model_mismatch"))
+        );
+        assert!(terminal.output().is_none());
+        assert_eq!(handle.close().await, CleanupOutcome::Clean);
+        exchanges += 1;
+        if let Some(credentials) = &credentials {
+            credentials.assert_settled(exchanges);
+        }
+
         let run = fixture.run(facade.model, "cancelled", None);
         let mut handle = run.start_run(fixture.services.clone()).await.unwrap();
         let mut events = handle.take_events().unwrap();
@@ -90,29 +151,27 @@ fn qualification(facade: Facade) {
         assert_eq!(terminal.cleanup(), &CleanupOutcome::Clean);
         assert_eq!(handle.close().await, CleanupOutcome::Clean);
         assert!(now.elapsed() < TEARDOWN_BOUND);
+        if let Some(credentials) = &credentials {
+            credentials.assert_settled(exchanges + 1);
+        }
         server.finish();
     });
 }
 
 #[test]
-fn model_mismatch_and_disconnect_fail_closed() {
+fn disconnect_fails_closed() {
     block_on(async {
         let facade = Facade::LLAMA;
-        let server = FakeServer::start(facade, vec![Reply::MismatchedModel, Reply::Disconnect]);
+        let server = FakeServer::start(facade, vec![Reply::Disconnect]);
         let fixture = support::prepare(facade.preset, &server.base, &server.base);
-        for (id, code) in [
-            ("mismatch", "model_mismatch"),
-            ("disconnect", "stream_disconnected"),
-        ] {
-            let run = fixture.run(facade.model, id, None);
-            let mut handle = run.start_run(fixture.services.clone()).await.unwrap();
-            let terminal = handle.take_terminal_outcome().unwrap().await;
-            assert!(
-                matches!(terminal.status(), TerminalStatus::ProviderFailed(error) if error.code().ends_with(code))
-            );
-            assert!(terminal.output().is_none());
-            assert_eq!(handle.close().await, CleanupOutcome::Clean);
-        }
+        let run = fixture.run(facade.model, "disconnect", None);
+        let mut handle = run.start_run(fixture.services.clone()).await.unwrap();
+        let terminal = handle.take_terminal_outcome().unwrap().await;
+        assert!(
+            matches!(terminal.status(), TerminalStatus::ProviderFailed(error) if error.code().ends_with("stream_disconnected"))
+        );
+        assert!(terminal.output().is_none());
+        assert_eq!(handle.close().await, CleanupOutcome::Clean);
         server.finish();
     });
 }

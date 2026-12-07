@@ -90,8 +90,12 @@ authority.
 The v0.8 route `openai-compatible.chat` serves explicitly selected endpoint
 descriptors. It binds an approved API base and credential audience before
 exchange, validates each supplied returned model, and runs one attached
-bounded stream. It joins transport work before releasing the credential and
-publishes local cancellation truth. Qualification is per endpoint and exact
+bounded stream. Network authorization and credential acquisition share a
+ten-second budget clipped to the caller deadline. Cancellation interrupts
+either pending access stage. The host settles abandoned pending work, and the
+adapter awaits release of every lease it receives, including one returned
+as a stop signal arrives. Once dispatched, the adapter joins transport work
+before releasing the credential. Qualification is per endpoint and exact
 release under [Contract 029](029-interface-version-qualification-and-compatibility.md#currentness-by-tier--2026-12-07).
 
 The original provider corpora below support structural codec reuse. Their

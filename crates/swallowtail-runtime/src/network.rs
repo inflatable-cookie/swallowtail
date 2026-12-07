@@ -87,6 +87,9 @@ impl NetworkGrant {
 /// A network grant does not enable provider-side tools or external search.
 pub trait NetworkPolicyService: Send + Sync {
     /// Authorizes one opaque endpoint reference for an exact scope and audience.
+    ///
+    /// The host must settle provisional authorization if the caller drops the
+    /// pending future.
     fn authorize(
         &self,
         scope: ScopeId,

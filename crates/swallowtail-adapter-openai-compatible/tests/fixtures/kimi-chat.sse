@@ -1,0 +1,8 @@
+data: {"id":"kimi-fixture","model":"kimi-k3","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":"private chain"},"finish_reason":null}]}
+
+data: {"id":"kimi-fixture","model":"kimi-k3","choices":[{"index":0,"delta":{"content":"Kimi fixture"},"finish_reason":null}]}
+
+data: {"id":"kimi-fixture","model":"kimi-k3","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":6,"completion_tokens":2,"total_tokens":8,"cached_tokens":1}}
+
+data: [DONE]
+

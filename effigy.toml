@@ -727,7 +727,7 @@ group = "Validate"
 description = "Run the Claude Agent unsolicited-close tests (ci and process profiles)."
 
 [tasks."validate:chat-qualification"]
-run = "bash scripts/oxide-rust.sh nextest run --locked -p swallowtail-adapter-openai-compatible --test qualification"
+run = "bash scripts/oxide-rust.sh nextest run --locked -p swallowtail-adapter-openai-compatible --lib -E 'test(/^qualification::/)'"
 group = "Validation"
 description = "Run the compatible chat endpoint qualification scenario against independent fake facades."
 

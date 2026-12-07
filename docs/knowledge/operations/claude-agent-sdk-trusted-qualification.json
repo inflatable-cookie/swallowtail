@@ -269,5 +269,132 @@
     "delivery": "Required raw archives, checkout versus synthetic-merge bindings, inputs and bounded logs are supplied through current-run proofFiles; copying is recorded by the report bridge, not inferred from forge availability.",
     "proofCheckoutHead": "86e2f90d4de2f20e91baf45ca51e5949a7599b00",
     "markerOrdering": "Commit records responsibility only; existing bounded command retains public deadline/closed failure ordering. No post-send error restores the unsent rollback state."
+  },
+  "currentnessThrough337": {
+    "runId": 47853490197,
+    "implementationHead": "90bea3e4b54c3a4fc64bf4bb4ca019a3543f81e1",
+    "identitySha256": "0482a258aa5e9caab8ccb82c3031de6846f4da9b380cc8259a9d48d35d0285eb",
+    "packageNativePairs": [
+      [
+        "0.3.323",
+        "2.1.323"
+      ],
+      [
+        "0.3.324",
+        "2.1.324"
+      ],
+      [
+        "0.3.325",
+        "2.1.325"
+      ],
+      [
+        "0.3.326",
+        "2.1.326"
+      ],
+      [
+        "0.3.327",
+        "2.1.327"
+      ],
+      [
+        "0.3.328",
+        "2.1.328"
+      ],
+      [
+        "0.3.329",
+        "2.1.329"
+      ],
+      [
+        "0.3.330",
+        "2.1.330"
+      ],
+      [
+        "0.3.331",
+        "2.1.331"
+      ],
+      [
+        "0.3.332",
+        "2.1.332"
+      ],
+      [
+        "0.3.333",
+        "2.1.333"
+      ],
+      [
+        "0.3.334",
+        "2.1.334"
+      ],
+      [
+        "0.3.335",
+        "2.1.335"
+      ],
+      [
+        "0.3.336",
+        "2.1.336"
+      ],
+      [
+        "0.3.337",
+        "2.1.337"
+      ]
+    ],
+    "platforms": [
+      {
+        "platform": "linux-x64",
+        "os": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.41",
+        "runnerImage": {
+          "imageOS": "ubuntu26",
+          "imageVersion": "20261129.15.1"
+        },
+        "workflowSha": "c8f83f982e3c3d6e3a78bd8f3ea4b62a99441099",
+        "artifactId": 16076220420,
+        "artifactSha256": "434983afaef8a6ab4ff3011ea31c0a2da8e36b9df369aaca82b668069a22d995",
+        "resultSha256": "c7219b7212ea6379c151d19770cc92f9fb5175ed35da0249502a880e9e5ed3c8",
+        "node": {
+          "archiveSha256": "df450af89261115ef9f9e3830c3eeb2cc9213b63c720b1af623cb5dcbe2e02de",
+          "binarySha256": "fde6a4bf8d0562f7751d1a2d6cb9b417c4cfe107bbcb0aa3e9a24e125e348f48",
+          "version": "22.23.3"
+        },
+        "cases": 30,
+        "preparedFirstOutcomes": {
+          "Completed": 30
+        },
+        "preparedCleanup": {
+          "RootCompleted": 30
+        },
+        "stdioMcpCasesByDelivery": {
+          "argv": 20,
+          "initialize": 10
+        },
+        "nativeMcpRowKeySets": [
+          {
+            "keys": [
+              "config",
+              "name",
+              "scope",
+              "serverInfo",
+              "source",
+              "status",
+              "tools",
+              "transport"
+            ],
+            "observations": 30
+          }
+        ],
+        "failures": 0
+      }
+    ],
+    "retainedLinuxCoreCases": {
+      "runId": 47849203293,
+      "jobId": 146733068795,
+      "implementationHead": "8724e865fb94cb0cbe4be930d206f194b5a560e6",
+      "workflowSha": "17a08aaee33e0e85c9c86593e28196676ffed947",
+      "artifactId": 16073737670,
+      "artifactSha256": "ff5336145c11497af2cecb869c2cd1e51d7244e0d8775cf57493a18c48d8e82a",
+      "resultSha256": "0355a6c2f45009deb290aeeac2c2a1dc3733e268585bd88e681865f83e0c6be5",
+      "passedCases": 135,
+      "failedCases": {
+        "mcp-allow": 15,
+        "mcp-deny": 15
+      }
+    }
   }
 }

@@ -140,3 +140,20 @@ arm64; macos-15 replaced macos-latest after macos-latest repeatedly failed
 acquisition before checkout. Test commands, selected coverage, Node 22.23.2 and
 execution bound of 20 minutes remain unchanged. This is test routing,
 not a public OS/runtime qualification or permission-policy change.
+
+## SDK 0.3.337 originals
+
+[Research 502](../../research/502-claude-agent-sdk-0-3-337-identity.md) binds
+all 15 published pairs after 0.3.322 to their exact artifacts. The receipt
+records the executed checkout and the GitHub workflow SHA separately.
+
+The first Linux run passed the nine cases per pair outside declared MCP.
+Its 30 MCP cases refused the native status row before a turn.
+[Run 47853490197](https://github.com/inflatable-cookie/swallowtail/actions/runs/47853490197)
+passed those 30 Linux x64 original cases at `90bea3e4b54c3a4fc64bf4bb4ca019a3543f81e1`.
+Twenty used argv and ten used initialize. Every row reported the stdio
+transport. Each allowed tool dispatched once and each denied tool
+dispatched zero times. The prepared cases kept the root-only degraded
+cleanup receipt and observed native and driver waits.
+
+Darwin arm64 requires its own original receipt for this extension.

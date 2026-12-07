@@ -86,6 +86,7 @@ fn respond_sse(
     fixture: StreamFixture,
     aborted: &AtomicBool,
     callback_replies: &AtomicUsize,
+    delete_gate: &DeleteResponseGate,
     stop: &AtomicBool,
 ) {
     write_fixture(
@@ -157,6 +158,23 @@ fn respond_sse(
                     SUCCESS
                 };
                 write_fixture(stream, response.as_bytes());
+            }
+        }
+        StreamFixture::GatedCallbackCompletion | StreamFixture::GatedCallbackDisconnect => {
+            write_fixture_fmt(
+                stream,
+                "data: {\"id\":\"evt_permission_1\",\"type\":\"permission.asked\",\"properties\":{\"id\":\"per_fixture\",\"sessionID\":\"ses_fixture\",\"permission\":\"edit\",\"patterns\":[\"src/approved.rs\"],\"metadata\":{},\"always\":[\"src/**\"]}}\n\n",
+            );
+            flush_fixture(stream);
+            delete_gate.wait_for_dispatch_or_release();
+            if !aborted.load(Ordering::SeqCst) && !stop.load(Ordering::SeqCst) {
+                let body = if fixture == StreamFixture::GatedCallbackCompletion {
+                    SUCCESS
+                } else {
+                    DISCONNECT
+                };
+                write_fixture(stream, body.as_bytes());
+                flush_fixture(stream);
             }
         }
         StreamFixture::WaitForAbort

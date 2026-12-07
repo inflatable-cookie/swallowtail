@@ -52,6 +52,20 @@ impl DeleteResponseGate {
         );
     }
 
+    pub(crate) fn wait_for_dispatch_or_release(&self) {
+        let (state, changed) = &*self.state;
+        let state = lock(state);
+        let (_state, wait) = changed
+            .wait_timeout_while(state, HANG_GUARD, |state| {
+                !state.dispatched && !state.released
+            })
+            .unwrap_or_else(PoisonError::into_inner);
+        assert!(
+            !wait.timed_out(),
+            "fixture hang guard: callback dispatch was never observed within {HANG_GUARD:?}"
+        );
+    }
+
     pub(crate) fn release(&self) {
         let (state, changed) = &*self.state;
         lock(state).released = true;

@@ -470,6 +470,224 @@ fn finalize_turn_events_preserves_authentic_status_on_dropped_stream_and_surface
     );
 }
 
+#[test]
+fn stalled_callback_cleanup_tracks_dropped_future_and_uses_nanosecond_durations() {
+    use futures_util::FutureExt;
+    use std::task::{Context, Poll, Waker};
+    use swallowtail_core::ExecutionHostId;
+    use swallowtail_runtime::{
+        BlockingJob, BlockingWorkService, CallbackAbandonment, CallbackOperationId,
+        CallbackPayload, CallbackResponse, CallbackResult, Deadline, DeadlineObservation,
+        MonotonicInstant, ScopeId, TimeService,
+    };
+
+    struct ManualNanoClock {
+        now_ns: Arc<Mutex<u64>>,
+        deadlines: Mutex<Vec<Deadline>>,
+        waiters: Arc<Mutex<Vec<(Deadline, Waker)>>>,
+    }
+
+    impl ManualNanoClock {
+        fn new(now_ns: u64) -> Self {
+            Self {
+                now_ns: Arc::new(Mutex::new(now_ns)),
+                deadlines: Mutex::new(Vec::new()),
+                waiters: Arc::new(Mutex::new(Vec::new())),
+            }
+        }
+
+        fn advance(&self, delta: std::time::Duration) {
+            let new_now = {
+                let mut now = self.now_ns.lock().expect("clock lock poisoned");
+                *now = MonotonicInstant::from_ticks(*now)
+                    .saturating_add_duration(delta)
+                    .ticks();
+                *now
+            };
+            let mut waiters = self.waiters.lock().expect("waiters lock poisoned");
+            let mut remaining = Vec::new();
+            for (deadline, waker) in waiters.drain(..) {
+                if new_now >= deadline.instant().ticks() {
+                    waker.wake();
+                } else {
+                    remaining.push((deadline, waker));
+                }
+            }
+            *waiters = remaining;
+        }
+    }
+
+    impl TimeService for ManualNanoClock {
+        fn now(&self) -> MonotonicInstant {
+            MonotonicInstant::from_ticks(*self.now_ns.lock().expect("clock lock poisoned"))
+        }
+
+        fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
+            self.deadlines
+                .lock()
+                .expect("deadline log poisoned")
+                .push(deadline);
+            let now_ns = Arc::clone(&self.now_ns);
+            let waiters = Arc::clone(&self.waiters);
+            Box::pin(std::future::poll_fn(move |context| {
+                let current = MonotonicInstant::from_ticks(*now_ns.lock().expect("clock lock"));
+                if current >= deadline.instant() {
+                    Poll::Ready(DeadlineObservation::new(deadline, current))
+                } else {
+                    waiters
+                        .lock()
+                        .expect("waiters lock")
+                        .push((deadline, context.waker().clone()));
+                    Poll::Pending
+                }
+            }))
+        }
+    }
+
+    #[derive(Default)]
+    struct CapturedBlocking {
+        jobs: Mutex<Vec<BlockingJob>>,
+    }
+
+    impl BlockingWorkService for CapturedBlocking {
+        fn run(
+            &self,
+            _scope: ScopeId,
+            job: BlockingJob,
+        ) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
+            self.jobs.lock().expect("job slot poisoned").push(job);
+            Box::pin(std::future::pending())
+        }
+    }
+
+    // 1. Conforming nanosecond clock receives a Duration::from_millis(500) grace
+    // deadline (500_000_000 ticks, not 500 ticks) and completes Clean without
+    // tripping cancellation when the worker exits before grace expires.
+    let origin_ns = 1_000_000_000_u64;
+    let clock = Arc::new(ManualNanoClock::new(origin_ns));
+    let blocking = Arc::new(CapturedBlocking::default());
+    let services = HostServices::new(ExecutionHostId::new("opencode.callback.nano").expect("host"))
+        .with_time(Arc::clone(&clock) as Arc<dyn TimeService>)
+        .with_blocking_work(Arc::clone(&blocking) as Arc<dyn BlockingWorkService>);
+    let (hub, exchange) = callback::CallbackHub::new(
+        ScopeId::new("opencode.test.callback-nano").expect("scope"),
+        "/workspace".to_owned(),
+        "http://127.0.0.1:4096".to_owned(),
+        services.clone(),
+        CurlTransport,
+    );
+    let turn_id = RuntimeTurnId::new("turn-nano-callback").expect("turn id");
+    let callback_id = hub
+        .enqueue(
+            CallbackOperationId::Turn(turn_id.clone()),
+            2,
+            None,
+            crate::protocol::PendingProviderRequest {
+                id: "per-nano".to_owned(),
+                kind: crate::protocol::ProviderRequestKind::Permission,
+                payload: br#"{"permission":"edit"}"#.to_vec(),
+            },
+        )
+        .expect("callback enqueues");
+    let responder = exchange.responder();
+    let mut in_flight = responder.respond(CallbackResponse::new(
+        callback_id,
+        turn_id.clone(),
+        CallbackResult::Success(
+            CallbackPayload::new(br#"{"reply":"once"}"#, 256).expect("reply is bounded"),
+        ),
+    ));
+    let mut context = Context::from_waker(Waker::noop());
+    assert!(in_flight.as_mut().poll(&mut context).is_pending());
+    assert!(hub.has_in_flight());
+
+    let mut drain = Box::pin(hub.abandon_and_join(CallbackAbandonment::TurnTerminated, &services));
+    assert!(drain.as_mut().poll(&mut context).is_pending());
+    assert_eq!(
+        clock.deadlines.lock().expect("deadline log").as_slice(),
+        [Deadline::at(MonotonicInstant::from_ticks(
+            origin_ns + 500_000_000
+        ))]
+    );
+    // Advance well past 500 ns (1 ms) but within the 500 ms grace window.
+    clock.advance(std::time::Duration::from_millis(1));
+    assert!(!hub.is_cancelled());
+
+    // Finish the blocking worker before grace expires.
+    blocking.jobs.lock().expect("job slot").clear();
+    assert!(!hub.has_in_flight());
+    assert_eq!(
+        drain.as_mut().poll(&mut context),
+        Poll::Ready(CleanupOutcome::Clean)
+    );
+    assert!(!hub.is_cancelled());
+    drop(in_flight);
+    drop(exchange);
+
+    // 2. Dropping a polled respond future leaves the blocking worker tracked
+    // until the worker itself finishes; a stalled worker triggers bounded
+    // cleanup failure rather than reporting NotApplicable.
+    let expired_clock = Arc::new(ManualNanoClock::new(10));
+    let stalled_blocking = Arc::new(CapturedBlocking::default());
+    let stalled_services =
+        HostServices::new(ExecutionHostId::new("opencode.callback.dropped").expect("host"))
+            .with_time(Arc::clone(&expired_clock) as Arc<dyn TimeService>)
+            .with_blocking_work(Arc::clone(&stalled_blocking) as Arc<dyn BlockingWorkService>);
+    let (hub, exchange) = callback::CallbackHub::new(
+        ScopeId::new("opencode.test.callback-dropped").expect("scope"),
+        "/workspace".to_owned(),
+        "http://127.0.0.1:4096".to_owned(),
+        stalled_services.clone(),
+        CurlTransport,
+    );
+    let callback_id = hub
+        .enqueue(
+            CallbackOperationId::Turn(turn_id.clone()),
+            2,
+            None,
+            crate::protocol::PendingProviderRequest {
+                id: "per-drop".to_owned(),
+                kind: crate::protocol::ProviderRequestKind::Permission,
+                payload: br#"{"permission":"edit"}"#.to_vec(),
+            },
+        )
+        .expect("callback enqueues");
+    let responder = exchange.responder();
+    let mut dropped_future = responder.respond(CallbackResponse::new(
+        callback_id,
+        turn_id,
+        CallbackResult::Success(
+            CallbackPayload::new(br#"{"reply":"once"}"#, 256).expect("reply is bounded"),
+        ),
+    ));
+    assert!(dropped_future.as_mut().poll(&mut context).is_pending());
+    drop(dropped_future);
+    assert!(
+        hub.has_in_flight(),
+        "dropping the response future must keep tracking the spawned blocking worker"
+    );
+
+    let mut drain = Box::pin(hub.abandon_and_join(CallbackAbandonment::TurnTerminated, &stalled_services));
+    assert!(drain.as_mut().poll(&mut context).is_pending());
+    assert_eq!(
+        expired_clock.deadlines.lock().expect("deadline log").as_slice(),
+        [Deadline::at(MonotonicInstant::from_ticks(10 + 2_000_000_000))]
+    );
+
+    // Advance past the 2s cancel-drain deadline so the stalled worker times out cleanly.
+    expired_clock.advance(std::time::Duration::from_secs(2));
+    let cleanup = drain
+        .now_or_never()
+        .expect("stalled dropped-future cleanup is bounded");
+    assert_eq!(
+        cleanup.diagnostic().map(SafeDiagnostic::code),
+        Some("swallowtail.opencode.callback_cleanup_timed_out")
+    );
+    stalled_blocking.jobs.lock().expect("job slot").clear();
+    assert!(!hub.has_in_flight());
+    drop(exchange);
+}
+
 #[cfg(test)]
 mod session_cleanup_tests {
     include!("tests/session_cleanup.rs");

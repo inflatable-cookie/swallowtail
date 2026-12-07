@@ -36,6 +36,45 @@ impl CurlTransport {
         })
     }
 
+    pub(crate) async fn request_tracked<G: Send + 'static>(
+        &self,
+        scope: ScopeId,
+        endpoint: String,
+        request: Request,
+        services: &HostServices,
+        cancelled: Arc<AtomicBool>,
+        worker_guard: G,
+    ) -> Result<Response, RuntimeFailure> {
+        let blocking = services
+            .blocking_work()
+            .cloned()
+            .ok_or_else(|| transport_failure(TransportError::BlockingServiceMissing))?;
+        let shared = shared_request(&request)?;
+        let (sender, receiver) = futures_channel::oneshot::channel();
+        blocking
+            .run(
+                scope,
+                Box::new(move || {
+                    let _guard = worker_guard;
+                    let result =
+                        HttpTransport::new().execute_blocking(&endpoint, shared, &cancelled);
+                    let _ = sender.send(result);
+                    Ok(())
+                }),
+            )
+            .await
+            .map_err(|_| transport_failure(TransportError::Transport))?;
+        let response = receiver
+            .await
+            .map_err(|_| transport_failure(TransportError::BlockingResultMissing))?
+            .map_err(transport_failure)?;
+        Ok(Response {
+            status: response.status,
+            body: response.body,
+            next_cursor: pagination_cursor(&response.headers)?,
+        })
+    }
+
     pub(crate) async fn subscribe(
         &self,
         scope: ScopeId,

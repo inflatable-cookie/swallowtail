@@ -41,6 +41,8 @@ pub enum StreamFixture {
     InputCallbacks,
     MessageLifecycleCallbacks,
     GatedCallbackReply,
+    GatedCallbackCompletion,
+    GatedCallbackDisconnect,
     WaitForAbort,
     DeleteMissing,
     DeleteUnauthorized,
@@ -110,6 +112,8 @@ impl FixtureServer {
                                 | StreamFixture::InputCallbacks
                                 | StreamFixture::MessageLifecycleCallbacks
                                 | StreamFixture::GatedCallbackReply
+                                | StreamFixture::GatedCallbackCompletion
+                                | StreamFixture::GatedCallbackDisconnect
                                 | StreamFixture::HoldPromptAndAbort
                                 | StreamFixture::HoldPromptAbortAndMalformedSse
                                 | StreamFixture::HoldHistoryPage

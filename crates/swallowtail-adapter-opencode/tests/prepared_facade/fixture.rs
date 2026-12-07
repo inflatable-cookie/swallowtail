@@ -3,7 +3,7 @@ use futures_channel::oneshot;
 use futures_executor::block_on;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 use swallowtail_adapter_opencode::{
@@ -172,6 +172,14 @@ impl PreparedFixture {
         self.services_with_release_failure(false)
     }
 
+    /// Services backed by `LocalProcessHost`'s nanosecond `TimeService` so
+    /// tests exercise the production runtime clock contract instead of
+    /// `TestClock`'s millisecond ticks.
+    pub(super) fn services_with_host_clock(&self) -> HostServices {
+        self.services()
+            .with_time(Arc::new(self.host.clone()) as Arc<dyn TimeService>)
+    }
+
     pub(super) fn close_session(
         &self,
         session: Box<dyn InteractiveSessionHandle>,
@@ -252,6 +260,10 @@ impl PreparedFixture {
 
     pub(super) fn attachment(&self) -> AttachmentDescriptor {
         self.attachment.clone()
+    }
+
+    pub(super) fn completed_blocking_jobs(&self) -> usize {
+        self.thread.completed_blocking_jobs()
     }
 }
 
@@ -388,13 +400,27 @@ impl TimeService for TestClock {
             .ticks()
             .saturating_sub(self.now().ticks());
         let (sender, receiver) = oneshot::channel();
+        let wake = Arc::new((Mutex::new(false), Condvar::new()));
+        let worker_wake = Arc::clone(&wake);
         thread::spawn(move || {
             if wait != 0 {
-                thread::sleep(Duration::from_millis(wait));
+                let (done, changed) = &*worker_wake;
+                let guard = done.lock().unwrap_or_else(PoisonError::into_inner);
+                let _ =
+                    changed.wait_timeout_while(guard, Duration::from_millis(wait), |done| !*done);
             }
             let _ = sender.send(DeadlineObservation::new(deadline, deadline.instant()));
         });
+        struct CancelTimerOnDrop(Arc<(Mutex<bool>, Condvar)>);
+        impl Drop for CancelTimerOnDrop {
+            fn drop(&mut self) {
+                let (done, changed) = &*self.0;
+                *done.lock().unwrap_or_else(PoisonError::into_inner) = true;
+                changed.notify_all();
+            }
+        }
         Box::pin(async move {
+            let _cancel = CancelTimerOnDrop(wake);
             receiver
                 .await
                 .unwrap_or_else(|_| DeadlineObservation::new(deadline, deadline.instant()))

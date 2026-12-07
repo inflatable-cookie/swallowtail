@@ -57,7 +57,7 @@ fn prepared_session_dispatches_one_image_and_correlated_permission_and_question_
         vec!["opencode/permission", "opencode/question"]
     );
 
-    let services = fixture.services();
+    let services = fixture.services_with_host_clock();
     let mut session = block_on(profile.open_session(services.clone())).expect("session opens");
     let turn_id = RuntimeTurnId::new("opencode-input-callback-turn").unwrap();
     let mut turn = block_on(
@@ -314,7 +314,7 @@ fn cancellation_stops_in_flight_callbacks_before_attachment_cleanup() {
             .with_provider_callbacks(),
         )
         .expect("session prepares");
-    let services = fixture.services();
+    let services = fixture.services_with_host_clock();
     let mut session = block_on(profile.open_session(services.clone())).expect("session opens");
     let turn_id = RuntimeTurnId::new("opencode-input-callback-cancel-turn").unwrap();
     let mut turn = block_on(
@@ -389,6 +389,189 @@ fn cancellation_stops_in_flight_callbacks_before_attachment_cleanup() {
         1,
         "late reply must not dispatch again"
     );
+    fixture.server.shutdown();
+}
+
+#[test]
+fn terminal_completion_and_failure_cancel_and_join_stalled_in_flight_callbacks() {
+    for (host_id, stream_fixture, expected_disconnect) in [
+        (
+            "opencode.input-callback.stalled-complete",
+            StreamFixture::GatedCallbackCompletion,
+            false,
+        ),
+        (
+            "opencode.input-callback.stalled-disconnect",
+            StreamFixture::GatedCallbackDisconnect,
+            true,
+        ),
+    ] {
+        assert_stalled_in_flight_callback_joins_before_cleanup(
+            host_id,
+            stream_fixture,
+            expected_disconnect,
+        );
+    }
+}
+
+fn assert_stalled_in_flight_callback_joins_before_cleanup(
+    host_id: &str,
+    stream_fixture: StreamFixture,
+    expected_disconnect: bool,
+) {
+    let mut fixture = PreparedFixture::new_with_fixture(host_id, "1.18.10", stream_fixture);
+    let prepared = fixture.prepared();
+    let profile = prepared
+        .prepare_session(
+            OpenCodeSessionProfileInput::new(
+                RequestId::new(format!("{host_id}-session")).unwrap(),
+                fixture.model(),
+                fixture.resource.clone(),
+            )
+            .with_image_attachments()
+            .with_provider_callbacks(),
+        )
+        .expect("session prepares");
+    let services = fixture.services_with_host_clock();
+    let mut session = block_on(profile.open_session(services.clone())).expect("session opens");
+    let turn_id = RuntimeTurnId::new(format!("{host_id}-turn")).unwrap();
+    let mut turn = block_on(
+        session.start_turn(
+            TurnRequest::new(
+                turn_id.clone(),
+                OperationContent::new("wait on stalled callback reply").unwrap(),
+            )
+            .with_attachments([fixture.attachment()]),
+            services,
+        ),
+    )
+    .expect("turn starts");
+    let mut callbacks = turn.take_callbacks().expect("callback exchange exists");
+    let mut requests = callbacks.take_requests().expect("callback stream exists");
+    let pending = next_callback(&mut requests);
+    let responder = callbacks.responder();
+    let completed_before_reply = fixture.completed_blocking_jobs();
+    let reply = CallbackResponse::new(
+        pending.callback_id().clone(),
+        turn_id,
+        CallbackResult::Success(
+            CallbackPayload::new(br#"{"reply":"once"}"#, 256).expect("reply is bounded"),
+        ),
+    );
+    let in_flight = std::thread::spawn(move || block_on(responder.respond(reply)));
+
+    // Wait for the gated reply to arrive, then let the SSE stream complete or
+    // disconnect without releasing the gate so terminal cleanup must cancel
+    // and join the stalled callback worker before returning.
+    let gate = fixture.server.callback_response_gate();
+    gate.wait_for_dispatch();
+    let outcome = block_on(
+        turn.take_terminal_outcome()
+            .expect("terminal outcome exists"),
+    );
+    if expected_disconnect {
+        let TerminalStatus::RuntimeFailed(diagnostic) = outcome.status() else {
+            panic!("expected runtime failure, got {:?}", outcome.status());
+        };
+        assert_eq!(diagnostic.code(), "swallowtail.opencode.sse_disconnected");
+    } else {
+        assert_eq!(outcome.status(), &TerminalStatus::Completed);
+    }
+    assert_eq!(outcome.cleanup(), &CleanupOutcome::Clean);
+    let reply_error = in_flight
+        .join()
+        .expect("stalled callback worker joins")
+        .expect_err("terminal cleanup cancels stalled in-flight callback");
+    assert_eq!(
+        reply_error.diagnostic().code(),
+        "swallowtail.opencode.request_cancelled"
+    );
+    assert!(
+        fixture.completed_blocking_jobs() > completed_before_reply,
+        "callback blocking worker must finish before terminal cleanup returns"
+    );
+    assert_eq!(fixture.attachment_releases.load(Ordering::SeqCst), 0);
+    assert_eq!(block_on(turn.close()), CleanupOutcome::Clean);
+    assert_eq!(
+        block_on(fixture.close_session(session)),
+        CleanupOutcome::Clean
+    );
+    assert_eq!(fixture.attachment_releases.load(Ordering::SeqCst), 1);
+    fixture.server.shutdown();
+}
+
+#[test]
+fn dropped_in_flight_callback_future_cancels_and_joins_before_cleanup() {
+    use std::task::{Context, Waker};
+
+    let mut fixture = PreparedFixture::new_with_fixture(
+        "opencode.input-callback.dropped-future",
+        "1.18.10",
+        StreamFixture::GatedCallbackCompletion,
+    );
+    let prepared = fixture.prepared();
+    let profile = prepared
+        .prepare_session(
+            OpenCodeSessionProfileInput::new(
+                RequestId::new("opencode-input-callback-dropped-future").unwrap(),
+                fixture.model(),
+                fixture.resource.clone(),
+            )
+            .with_image_attachments()
+            .with_provider_callbacks(),
+        )
+        .expect("session prepares");
+    let services = fixture.services_with_host_clock();
+    let mut session = block_on(profile.open_session(services.clone())).expect("session opens");
+    let turn_id = RuntimeTurnId::new("opencode-input-callback-dropped-future-turn").unwrap();
+    let mut turn = block_on(
+        session.start_turn(
+            TurnRequest::new(
+                turn_id.clone(),
+                OperationContent::new("drop in-flight callback future").unwrap(),
+            )
+            .with_attachments([fixture.attachment()]),
+            services,
+        ),
+    )
+    .expect("turn starts");
+    let mut callbacks = turn.take_callbacks().expect("callback exchange exists");
+    let mut requests = callbacks.take_requests().expect("callback stream exists");
+    let pending = next_callback(&mut requests);
+    let responder = callbacks.responder();
+    let mut reply_future = responder.respond(CallbackResponse::new(
+        pending.callback_id().clone(),
+        turn_id,
+        CallbackResult::Success(
+            CallbackPayload::new(br#"{"reply":"once"}"#, 256).expect("reply is bounded"),
+        ),
+    ));
+    let mut context = Context::from_waker(Waker::noop());
+    assert!(
+        reply_future.as_mut().poll(&mut context).is_pending(),
+        "callback HTTP worker starts on first poll"
+    );
+
+    // Wait until the blocking worker reaches the gated server, then drop the
+    // future without releasing the gate; terminal cleanup must still cancel
+    // and drain the worker cleanly rather than returning while it is active.
+    let gate = fixture.server.callback_response_gate();
+    gate.wait_for_dispatch();
+    drop(reply_future);
+
+    let outcome = block_on(
+        turn.take_terminal_outcome()
+            .expect("terminal outcome exists"),
+    );
+    assert_eq!(outcome.status(), &TerminalStatus::Completed);
+    assert_eq!(outcome.cleanup(), &CleanupOutcome::Clean);
+    assert_eq!(fixture.attachment_releases.load(Ordering::SeqCst), 0);
+    assert_eq!(block_on(turn.close()), CleanupOutcome::Clean);
+    assert_eq!(
+        block_on(fixture.close_session(session)),
+        CleanupOutcome::Clean
+    );
+    assert_eq!(fixture.attachment_releases.load(Ordering::SeqCst), 1);
     fixture.server.shutdown();
 }
 

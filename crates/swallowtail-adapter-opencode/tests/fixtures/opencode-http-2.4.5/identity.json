@@ -1,0 +1,88 @@
+{
+  "axis": "opencode.server",
+  "version": "2.4.5",
+  "observed_utc_date": "2026-12-07",
+  "platform": "darwin-arm64",
+  "npm_artifacts": {
+    "@opencode/cli": {
+      "url": "https://registry.npmjs.org/@opencode/cli/-/cli-2.4.5.tgz",
+      "published_utc": "2026-12-04T23:52:25.985Z",
+      "bytes": 2940,
+      "sha256": "94f24f5d090627f83c40dd104588d707328a4e55b35ee383ad1980596e1e745f",
+      "npm_integrity": "sha512-d0nMv6t2MkMUrY4nu/bRw3xizU17+ftkoZf6opt7ze+4DtoK5QIe/UWEkk6zfsUA8NZPbGk+GDhpD8ZSEACknQ==",
+      "npm_provenance_url": "https://registry.npmjs.org/-/npm/v1/attestations/@opencode%2fcli@2.4.5",
+      "npm_provenance_dependency": {
+        "uri": "git+https://github.com/anomalyco/opencode@refs/heads/dev",
+        "digest": {
+          "gitCommit": "6e474f60d61ae1fd2863b4bd00a7a0c5bf783d37"
+        }
+      },
+      "entries": 3
+    },
+    "@opencode/cli-darwin-arm64": {
+      "url": "https://registry.npmjs.org/@opencode/cli-darwin-arm64/-/cli-darwin-arm64-2.4.5.tgz",
+      "published_utc": "2026-12-04T23:36:30.749Z",
+      "bytes": 117366346,
+      "sha256": "6d3574347b05616daca69153ea3b0e571893466582be60c29f50e7a651bc079a",
+      "npm_integrity": "sha512-cmA4auFTAzS6XkN5An08OChETyUbUN9GJsPoEbWczwvMWCyykkJkWyZMxH0OAlWdMie8Ct51ZDn6Z5sn0xSNIA==",
+      "npm_provenance_url": "https://registry.npmjs.org/-/npm/v1/attestations/@opencode%2fcli-darwin-arm64@2.4.5",
+      "npm_provenance_dependency": {
+        "uri": "git+https://github.com/anomalyco/opencode@refs/heads/dev",
+        "digest": {
+          "gitCommit": "6e474f60d61ae1fd2863b4bd00a7a0c5bf783d37"
+        }
+      },
+      "entries": 4
+    },
+    "@opencode/client": {
+      "url": "https://registry.npmjs.org/@opencode/client/-/client-2.4.5.tgz",
+      "published_utc": "2026-12-04T23:38:55.475Z",
+      "bytes": 142743,
+      "sha256": "4933d960d906d88ea3709c75f533a6c64b16bac31c967dfae1a7e2933b153f51",
+      "npm_integrity": "sha512-RSWFOP5I2EvG2FkIUp8n4Qu2sjG1pt8kb6HaAMU/KgWVWrsxjP/Xx6tzrdxKx5oGJG9go087ug4LwxdWuoXqEw==",
+      "npm_provenance_url": "https://registry.npmjs.org/-/npm/v1/attestations/@opencode%2fclient@2.4.5",
+      "npm_provenance_dependency": {
+        "uri": "git+https://github.com/anomalyco/opencode@refs/heads/dev",
+        "digest": {
+          "gitCommit": "6e474f60d61ae1fd2863b4bd00a7a0c5bf783d37"
+        }
+      },
+      "entries": 100
+    },
+    "@opencode/sdk": {
+      "url": "https://registry.npmjs.org/@opencode/sdk/-/sdk-2.4.5.tgz",
+      "published_utc": "2026-12-04T23:39:03.136Z",
+      "bytes": 16406,
+      "sha256": "38dfaacafde86f8717a8fae53ccd3cf584abfeaed883d999c6d7668bf1b95eb5",
+      "npm_integrity": "sha512-I16t1T5D5mb01Of7oFbz1MfTRQrz4ANk670eiRCyfiJOgP1zIljX5cR7um9liRCqy04av02ioBE7WvQc1To8ZA==",
+      "npm_provenance_url": "https://registry.npmjs.org/-/npm/v1/attestations/@opencode%2fsdk@2.4.5",
+      "npm_provenance_dependency": {
+        "uri": "git+https://github.com/anomalyco/opencode@refs/heads/dev",
+        "digest": {
+          "gitCommit": "6e474f60d61ae1fd2863b4bd00a7a0c5bf783d37"
+        }
+      },
+      "entries": 47
+    }
+  },
+  "github_release": {
+    "tag": "v2.4.5",
+    "tag_commit": "891bb1ba27226896e237752663fa4d9e5067ed1d",
+    "published_utc": "2026-12-04T23:55:08Z",
+    "asset_url": "https://github.com/anomalyco/opencode/releases/download/v2.4.5/opencode-darwin-arm64.zip",
+    "bytes": 117406524,
+    "sha256": "97077ee772f5ec5f6a5ab9c8365b1022c3fe83368f4aec83d38eb544dfb3400e",
+    "executable_bytes": 235846720,
+    "executable_sha256": "946d56e33f6887931a8b4a77169084ac9efe8da5865d3f4f5b71cfb9f38d726d"
+  },
+  "archive_tree_sha256": "9e12f6514401b24f20228d5699d3555ed05019e0710d5f5c2d60d27628f80eda",
+  "openapi": {
+    "endpoint": "/openapi.json",
+    "bytes": 544431,
+    "sha256": "98d5910adef63bb23b3337b0d00248cd33d045d48958bf436c1838ed6a77a46d",
+    "paths": 166,
+    "operations": 205,
+    "component_schemas": 593,
+    "selected_sha256": "7a4b9b719418e1da5633de13a3145142a86b46c6956ed69f4a08fb482bb85b02"
+  }
+}

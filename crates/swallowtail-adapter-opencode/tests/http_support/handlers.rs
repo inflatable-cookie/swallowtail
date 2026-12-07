@@ -25,6 +25,10 @@ fn handle(mut stream: TcpStream, fixture: StreamFixture, state: HandleState, ser
         .lock()
         .expect("fixture request lock poisoned")
         .push(recorded);
+    if fixture == StreamFixture::OpenCodeV2 {
+        v2::respond(&mut stream, &target, &body);
+        return;
+    }
     let path = target
         .split_once(' ')
         .map_or(target.as_str(), |(_, target)| target);

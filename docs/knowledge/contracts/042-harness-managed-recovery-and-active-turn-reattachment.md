@@ -83,11 +83,14 @@ on this exact version stop before endpoint, credential, resource, or
 prompt effects. The attached endpoint and credential audience stay
 bound to the configured server. [Shipped evidence](../../research/498-opencode-http-1-19-6-schema-fidelity.md).
 
-The next qualification target is the first official stable OpenCode 1.x
-artifact that fixes these failures. Before claiming support, prove schema
-validation, zero schema retries, recovery with the schema preserved, and
-replay on the selected shipped HTTP path and its prepared projection.
-A separate text-only profile requires an operator ruling.
+On 2026-12-07 Tom ended 1.x qualification work and chose OpenCode 2 for the
+[tier-1 HTTP route](../architecture/route-dispositions.md#register).
+For v2, any managed-recovery qualification still requires bounded recovery,
+schema validation, zero schema retries, schema preservation and replay on
+the shipped HTTP path and its prepared projection.
+[Research 501](../../research/501-opencode-http-2-4-5-feasibility.md) maps the
+successor API and its missing inline schema path. A separate text-only
+profile requires an operator ruling.
 
 ### OpenCode ACP recovery design
 

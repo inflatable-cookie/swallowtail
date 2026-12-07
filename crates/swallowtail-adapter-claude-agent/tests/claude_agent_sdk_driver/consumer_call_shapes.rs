@@ -9,9 +9,7 @@
 //! Keep a case in step with Bovine; config/consumer-proof.json pins the
 //! revision.
 
-use crate::claude_agent_sdk_driver::registered_tool_route::{
-    OPEN_DEADLINE_TICKS, courier_binary, preparation_for,
-};
+use crate::claude_agent_sdk_driver::registered_tool_route::{courier_binary, preparation_for};
 use crate::host_id;
 use crate::sdk_support::{
     SdkFixtureHost, SdkScenario, cleanup_request, preparation, preparation_with_deadline,
@@ -40,6 +38,7 @@ use swallowtail_testkit::{ScriptedAdmissionPort, fixture_admission};
 /// `CONTROL_TOOL_NAMES`.
 const CARRIER_SERVER: &str = "bovine-agent-control";
 const CARRIER_TOOLS: [&str; 3] = ["snapshot", "click", "screenshot"];
+const BOVINE_REGISTERED_OPEN_DEADLINE_TICKS: u64 = 30_000_000_000;
 
 struct DesktopDispatcher;
 
@@ -102,12 +101,19 @@ fn bovine_registered_edit_session_binds_its_lease_and_effort_and_opens() {
     .expect("registered-only binding qualifies")
     .with_host(local)
     .with_effort(ClaudeAgentSdkEffort::parse("high").expect("effort parses"));
-    // The real courier negotiates on a wall-clock bound measured in nanos.
-    let deadline = Deadline::at(MonotonicInstant::from_ticks(OPEN_DEADLINE_TICKS));
     let prepared = prepare_claude_agent_sdk_session(
-        preparation_with_deadline(host, deadline)
-            .with_registered_only_binding(binding)
-            .expect("registered-only binding attaches"),
+        // This path spawns a real courier. The shared fixture's 10,000-tick
+        // deadline leaves only 9 microseconds after its clock starts at tick
+        // 1,000, so the handshake could succeed only when it raced ahead of
+        // the readiness wait.
+        preparation_with_deadline(
+            host,
+            Deadline::at(MonotonicInstant::from_ticks(
+                BOVINE_REGISTERED_OPEN_DEADLINE_TICKS,
+            )),
+        )
+        .with_registered_only_binding(binding)
+        .expect("registered-only binding attaches"),
         SessionOptions::default(),
     )
     .expect("registered-only session prepares");
@@ -118,7 +124,14 @@ fn bovine_registered_edit_session_binds_its_lease_and_effort_and_opens() {
     );
 
     let cleanup_services = services.clone();
-    let session = block_on(prepared.open_route_session(services)).expect("registered-only opens");
+    let session = block_on(prepared.open_route_session(services)).unwrap_or_else(|error| {
+        panic!(
+            "registered-only open failed: {}: {}\nCourier process evidence:\n{}",
+            error.diagnostic().code(),
+            error.diagnostic().message(),
+            fixture.courier_evidence(),
+        )
+    });
     assert_eq!(
         session.effort(),
         ClaudeAgentSdkEffortOutcome::RequestedOnly(ClaudeAgentSdkEffort::High)

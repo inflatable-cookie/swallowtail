@@ -252,6 +252,8 @@ this project's shared slot, and the run removes only the directory it created:
   and compiles the extracted subset in a temporary root;
 - `verify-source-consumer.sh` (`package:source-consumer`) generates a consumer
   workspace and lock outside this checkout;
+- `verify-consumers.sh` (`proof:consumers`) clones the real consumers at their
+  pinned revisions into a temporary root and patches them onto this tree;
 - `verify-lease-api-fixture.sh` (`check:lease-api-fixture`) compiles the
   released lease API from a temporary external consumer;
 

@@ -1,0 +1,60 @@
+{
+  "schema": "swallowtail.consumer-proof.v1",
+  "swallowtail_git_source": "https://github.com/inflatable-cookie/swallowtail",
+  "consumers": [
+    {
+      "id": "soundcheck",
+      "checkout": "soundcheck",
+      "revision": "c68ed3bc69ee0aace1d845f3b649cc4e6474c955",
+      "swallowtail_pin": "v0.7.1",
+      "kind": "cargo-workspace",
+      "workspace": ".",
+      "siblings": [
+        { "checkout": "soundcheck-library", "revision": "fef2dbe416ba591ced6f0bdc8a352709f3af2b78" }
+      ],
+      "link_untracked": ["node_modules"],
+      "commands": [
+        ["test", "-p", "soundcheck-app", "--lib", "--", "swallowtail_codex", "assistant_tagging", "app_settings"]
+      ]
+    },
+    {
+      "id": "bovine-desktop",
+      "checkout": "acowtancy",
+      "revision": "9827bca4f2661b769616bf139c689305639f3aef",
+      "swallowtail_pin": "v0.7.0",
+      "kind": "cargo-workspace",
+      "workspace": "apps/bovine-desktop/src-tauri",
+      "registered_courier": "apps/bovine-desktop/src-tauri/binaries",
+      "copy_untracked": [
+        "apps/bovine-desktop/src-tauri/binaries/longhorn-agent-control-client-{host}",
+        "apps/bovine-desktop/src-tauri/binaries/longhorn-agent-control-client-{host}.sha256"
+      ],
+      "skipped": {
+        "agent::agent_control_carrier::tests::resolution_finds_the_repo_local_install_root_without_path": "resolves the installed Longhorn carrier relative to the test binary; no Swallowtail path",
+        "agent::agent_control_carrier::tests::exit_two_is_a_startup_failure_with_the_reason_on_stderr_not_a_hang": "starts the installed Longhorn carrier found the same way; no Swallowtail path"
+      },
+      "commands": [
+        ["test", "-p", "bovine-accelerator-desktop", "--lib", "--", "agent::", "managed_tools::"],
+        ["test", "-p", "bovine-accelerator-desktop", "--features", "agent-control", "--lib", "--", "agent::", "managed_tools::", "--skip", "agent::agent_control_carrier::tests::resolution_finds_the_repo_local_install_root_without_path", "--skip", "agent::agent_control_carrier::tests::exit_two_is_a_startup_failure_with_the_reason_on_stderr_not_a_hang"]
+      ]
+    },
+    {
+      "id": "longhorn-tool-dispatch",
+      "checkout": "longhorn",
+      "revision": "2d0a0d295f97d86211677ff8f4804e459633b6b0",
+      "swallowtail_pin": "path",
+      "kind": "staged-fixture",
+      "fixture": "fixtures/agent-tool-dispatch-provider-free/main.rs",
+      "path_dependencies": {
+        "longhorn-agent-tool-dispatch": "crates/longhorn-agent-tool-dispatch"
+      },
+      "swallowtail_crates": [
+        "swallowtail-core",
+        "swallowtail-host-local",
+        "swallowtail-runtime",
+        "swallowtail-testkit"
+      ],
+      "expect_stdout": "provider-free-fixture:pass readiness=ready callbacks=once results=once cancellation=once replay=none redaction=safe"
+    }
+  ]
+}

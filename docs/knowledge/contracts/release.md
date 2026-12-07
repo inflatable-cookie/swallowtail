@@ -88,6 +88,9 @@ approval names both.
   `git rev-parse vX.Y.Z^{commit}` equals the authorized SHA.
 - `effigy package:source-consumer` resolves the new tag from an isolated
   external Cargo consumer.
+- `effigy proof:consumers` passes on the tagged SHA: local-only behaviour
+  proof against Soundcheck, Bovine Desktop and the Longhorn fixture
+  ([consumer proof](../architecture/consumer-runtime-evidence.md#consumer-proof)).
 - The release note in `docs/releases/` names the tag, tag object and qualifying
   run, and `docs/releases/README.md` lists it as current.
 

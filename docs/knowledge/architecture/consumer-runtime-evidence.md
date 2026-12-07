@@ -125,6 +125,57 @@ Each layer records exact versions, repetitions, process/session turnover,
 allowed concurrency, state and cost bounds, failure cases, and stop
 conditions. Live calls and writes remain separately authorized.
 
+## Consumer Proof
+
+`effigy proof:consumers` checks real consumers against the current tree at
+behaviour level, not only compile. Run it on the baseline, after every
+reframe cut, and on a release candidate SHA.
+
+Local-only. Bovine Desktop is a private repository, so the proof reads
+sibling checkouts and refuses to run on hosted CI. Pinned revisions live in
+[`config/consumer-proof.json`](../../../config/consumer-proof.json); bump one
+deliberately, never to a moving branch.
+
+How it runs:
+
+- clones each consumer at its pinned revision into a scratch root (shared
+  objects; the checkout is only read)
+- adds a `[patch]` for every Swallowtail git package the consumer locks,
+  pointing at this tree, and drops those lock entries
+- fails if any Swallowtail package still resolves from git
+- runs the consumer's own provider-free tests over its Swallowtail paths
+- first runs Swallowtail-side `consumer_call_shapes` tests that mirror
+  consumer call sequences the consumers do not test themselves
+
+| Consumer | Pin | Proof |
+| --- | --- | --- |
+| Soundcheck | v0.7.1 | `soundcheck-app` lib tests for `swallowtail_codex`, `assistant_tagging`, `app_settings`: exact-version exec and catalogue preparation, schema and attachment binding, progress projection, cancellation registry |
+| Bovine Desktop | v0.7.0 | `bovine-accelerator-desktop` lib tests for `agent::` and `managed_tools::`, default features and the packaged `agent-control` feature; registered-tool courier built from this tree |
+| Longhorn fixture | path | `agent-tool-dispatch-provider-free` fixture over the Contract 063 registered-tool bridge; exact safe outcome line |
+| Swallowtail mirror, codex | — | Soundcheck schema exec to completion and cancel; Bovine persisted binding export, restore, drift refusal and `thread/resume` |
+| Swallowtail mirror, Claude SDK | — | Bovine registered-only edit session (ReadWrite lease, effort, courier) and native profiles with the required Longhorn carrier, prepared and opened |
+
+Cannot prove:
+
+- live provider behaviour, protocol acceptance of a current CLI or SDK, model
+  output, or spend
+- authenticated app smoke, signed or packaged bundles, installed target
+  selection, or UI projection
+- Nucleus, which follows the sibling tree and is not pinned here
+- consumer paths that need installed tools: Bovine's carrier binary and
+  Soundcheck's `node_modules` come from the checkout, so a checkout without
+  them fails setup, not Swallowtail; the two Bovine carrier-resolution tests
+  are skipped (named in the data file) because they look for the installed
+  Longhorn carrier beside the test binary
+- mirror cases drift from their consumer unless kept in step at each pin bump
+
+Longhorn pin: the fixture at Longhorn `main` fails on any Swallowtail
+release, including v0.7.1. Since Longhorn `7f8d9cf4` (2026-11-22) its
+dispatcher enforces the fixture's deadline, and the fixture passes an
+absolute Swallowtail tick as a remaining duration. The proof pins the parent
+revision, where the dispatcher and fixture match the accepted g02.036 shape.
+Repairing the fixture is Longhorn's work.
+
 ## Common Boundary
 
 ```text

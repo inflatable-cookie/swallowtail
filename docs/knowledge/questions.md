@@ -43,33 +43,6 @@ Candidate: `effigy qa:docs && effigy qa:routes && effigy format:check`, with
 package-scoped `effigy validate:focused` named per brief. Full `effigy qa`
 runs the whole workspace test suite and is likely too slow per task.
 
-## Q-003 — How should `antigravity.headless` qualify past the `1.1.22` retry stop?
-
-Status: answered 2026-09-26
-Answer: the recommendation below (Tom): option 2 evidence first, option 1 as
-the fallback. Lane `version-currentness`.
-Asked: 2026-09-26
-
-From `1.1.22` through official `1.2.11`, Antigravity retries failed model
-requests itself with no published attempt bound or off switch (Research 353,
-"Ruling request"). The claim stays `1.1.9..=1.1.17`. Options:
-
-1. Accept provider-managed retry as a Contract 023 exception on a new
-   milestone. Consumer-visible: only the host deadline bounds a turn.
-2. Pin a finite or disabling retry control. `1.2.11` contains an
-   undocumented `AGY_CLI_MODEL_API_MAX_RETRIES`; its semantics need evidence
-   first, and pinning it changes the route's approved environment.
-3. Keep the ceiling with a successor task.
-
-Recommendation: option 2 first, as a bounded evidence task on the frozen
-artifact against a fake model endpoint (no provider); fall back to option 1
-if the control doesn't hold.
-
-Evidence: Research 359. The control bounds every listed retryable class
-and `0` disables retry, so exact `1.2.11` headless qualifies on a
-retry-disabled revision with `AGY_CLI_MODEL_API_MAX_RETRIES=0` pinned
-(swallowtail#069). `1.1.18..=1.2.10` still need per-point pin backfill.
-
 ## Q-004 — How should `kimi-code.local-server` qualify past `0.39.1`?
 
 Status: answered 2026-09-26
@@ -90,23 +63,6 @@ Recommendation: B. Document the change in the guide, and point consumers who
 want no shell at the existing `disabled_tools` control. `2.0.0` is a
 same-package major-line reset with an otherwise unchanged local-server
 surface; B qualifies it as the same axis.
-
-## Q-005 — Does "release notes are behavioural authority" govern future Antigravity qualification?
-
-Status: answered 2026-09-28
-Answer: no (Tom). The ruling stays scoped to the five hops through `1.2.2`;
-Contract 029 "Artifact Authority Without Public Source" governs.
-Asked: 2026-09-28
-
-On 2026-09-15 Tom ruled that official release notes were the behavioural
-authority for the five Antigravity hops through `1.2.2` (Research 323; the source log is in Git history at `49b0d308`). The source
-scopes it to that task. Contract 029 "Artifact Authority Without Public
-Source" makes the shipped artifact the authority and a changelog discovery
-evidence only.
-
-Recommendation: keep the ruling scoped to those hops. Future Antigravity
-qualification follows Contract 029: artifact evidence decides, release notes
-only find candidates, as Research 353 and 359 did.
 
 ## Q-006 — Should Cline ACP expose its advertised `session/load` operation?
 

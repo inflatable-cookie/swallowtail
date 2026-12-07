@@ -51,10 +51,9 @@ Preserve released consumer contracts and existing qualified points. A
 consumer-visible narrowing, public API or lifecycle change, missing artifact
 identity, or need for live proof returns for a separate ruling. Muse and ZCode
 source gaps permit metadata discovery only until an exact target is established.
-Node sidecar work stays on the Node 22 patch line. Antigravity's deferred
-interior-point backfill stays out of scope. This ruling authorizes no live
-provider work, credentials, installation, host mutation, workflow change, tag
-or publication.
+Node sidecar work stays on the Node 22 patch line. This ruling authorizes no
+live provider work, credentials, installation, host mutation, workflow change,
+tag or publication.
 
 ## Method
 
@@ -124,8 +123,8 @@ deferred until the operator lifts that gate.
 Use the family's documented official channel. The 127 checkpoint used:
 
 - npm `latest` for published CLIs
-- GitHub releases or tags for Antigravity, Ollama, llama.cpp, Claude Agent
-  ACP, and ACP schema
+- GitHub releases or tags for Ollama, llama.cpp, Claude Agent ACP, and ACP
+  schema
 - `https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json`
   as discovery metadata, not as a Swallowtail claim
 - crates.io max stable for Bedrock SDK pins

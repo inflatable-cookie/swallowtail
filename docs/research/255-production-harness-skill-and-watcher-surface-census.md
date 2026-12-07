@@ -160,7 +160,7 @@ paths, hashes, and route-specific qualification notes.
 
 | Bundle | Exact fixture or source roots | Prior evidence |
 | --- | --- | --- |
-| AG | crates/swallowtail-adapter-antigravity/tests/fixtures/antigravity-cli-1.1.9 and antigravity-cli-1.1.17 | [205](205-antigravity-headless-agent-profile-evidence.md), 078, 079, 177 |
+| AG | crates/swallowtail-adapter-antigravity/tests/fixtures/antigravity-cli-1.1.9 and antigravity-cli-1.1.17 | 205, 078, 079, 177 |
 | CX | crates/swallowtail-adapter-codex/tests/fixtures/codex-cli-0.149.1 | [201](201-codex-0-149-1-identity.md), 064, 213, 229, 234, 242, 246 |
 | CL | crates/swallowtail-adapter-claude-agent/tests/fixtures/claude-agent-acp-0.70.0 and claude-code-2.1.241 | [202](202-claude-code-2-1-241-identity.md), 161, 212, 226, 249 |
 | CU | crates/swallowtail-adapter-cursor/tests/fixtures/cursor-agent-2026.08.04-2026.08.11 and protocol ACP fixtures | 135, 183, 223, 224, 243 |

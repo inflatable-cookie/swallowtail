@@ -51,6 +51,13 @@ pub fn prepared_session_with_mcp(
 }
 
 pub fn preparation(host: ExecutionHostId) -> ClaudeAgentSdkSessionPreparation {
+    preparation_with_deadline(host, Deadline::at(MonotonicInstant::from_ticks(10_000)))
+}
+
+pub fn preparation_with_deadline(
+    host: ExecutionHostId,
+    deadline: Deadline,
+) -> ClaudeAgentSdkSessionPreparation {
     ClaudeAgentSdkSessionPreparation::new(
         ConfiguredInstanceId::new("claude-agent-sdk.fixture").expect("valid instance"),
         InstanceRevision::new("fixture-revision").expect("valid revision"),
@@ -65,7 +72,7 @@ pub fn preparation(host: ExecutionHostId) -> ClaudeAgentSdkSessionPreparation {
         ModelId::new("claude-sonnet-5").expect("valid model"),
         WorkingResourceRef::new("claude-agent-sdk.fixture.workspace").expect("valid resource"),
         RequestId::new("request-1").expect("valid request"),
-        Deadline::at(MonotonicInstant::from_ticks(10_000)),
+        deadline,
     )
 }
 

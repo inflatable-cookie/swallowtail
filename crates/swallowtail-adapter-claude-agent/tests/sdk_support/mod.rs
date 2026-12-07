@@ -20,6 +20,7 @@ pub use capture::{
 pub use host::{CleanupEvent, SdkFixtureHost, SdkScenario, Stall};
 #[allow(unused_imports)]
 pub use selection::{
-    cleanup_request, expired_cleanup_request, preparation, prepared_session, prepared_session_for,
-    prepared_session_with, prepared_session_with_mcp, turn_request,
+    cleanup_request, expired_cleanup_request, preparation, preparation_with_deadline,
+    prepared_session, prepared_session_for, prepared_session_with, prepared_session_with_mcp,
+    turn_request,
 };

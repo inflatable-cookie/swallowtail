@@ -9,9 +9,13 @@
 //! Keep a case in step with Bovine; config/consumer-proof.json pins the
 //! revision.
 
-use crate::claude_agent_sdk_driver::registered_tool_route::{courier_binary, preparation_for};
+use crate::claude_agent_sdk_driver::registered_tool_route::{
+    OPEN_DEADLINE_TICKS, courier_binary, preparation_for,
+};
 use crate::host_id;
-use crate::sdk_support::{SdkFixtureHost, SdkScenario, cleanup_request, preparation};
+use crate::sdk_support::{
+    SdkFixtureHost, SdkScenario, cleanup_request, preparation, preparation_with_deadline,
+};
 use futures_executor::block_on;
 use std::sync::Arc;
 use swallowtail_adapter_claude_agent::sdk::registered_tool::{
@@ -25,9 +29,9 @@ use swallowtail_adapter_claude_agent::sdk::{
 use swallowtail_core::ResourceAccess;
 use swallowtail_host_local::{LocalProcessHost, LocalProcessLimits};
 use swallowtail_runtime::{
-    BoxFuture, EnvironmentRef, ExecutableRef, InteractiveSessionHandle, RegisteredToolCall,
-    RegisteredToolDispatchContext, RegisteredToolDispatcher, RegisteredToolOutcome,
-    RegisteredToolPayload, RegisteredToolResult, RegisteredToolSchemaDigest,
+    BoxFuture, Deadline, EnvironmentRef, ExecutableRef, InteractiveSessionHandle, MonotonicInstant,
+    RegisteredToolCall, RegisteredToolDispatchContext, RegisteredToolDispatcher,
+    RegisteredToolOutcome, RegisteredToolPayload, RegisteredToolResult, RegisteredToolSchemaDigest,
     RegisteredToolSchemaMediaType, RuntimeFailure, SessionOptions,
 };
 use swallowtail_testkit::{ScriptedAdmissionPort, fixture_admission};
@@ -98,8 +102,10 @@ fn bovine_registered_edit_session_binds_its_lease_and_effort_and_opens() {
     .expect("registered-only binding qualifies")
     .with_host(local)
     .with_effort(ClaudeAgentSdkEffort::parse("high").expect("effort parses"));
+    // The real courier negotiates on a wall-clock bound measured in nanos.
+    let deadline = Deadline::at(MonotonicInstant::from_ticks(OPEN_DEADLINE_TICKS));
     let prepared = prepare_claude_agent_sdk_session(
-        preparation(host)
+        preparation_with_deadline(host, deadline)
             .with_registered_only_binding(binding)
             .expect("registered-only binding attaches"),
         SessionOptions::default(),

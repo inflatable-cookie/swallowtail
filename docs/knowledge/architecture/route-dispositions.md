@@ -1,0 +1,86 @@
+# Route Dispositions
+
+Status: active
+Owner: Tom
+Updated: 2026-12-07
+
+## Purpose
+
+Retained-surface register for the v0.8 reframe ([vision](../vision.md#integration-ecosystem)).
+One row per production route in `release-baselines/production-routes-0.7.0.txt`.
+This records direction; no route is removed by this file. Removals land per
+cut under `lane:reframe-0-8`, each with API, matrix, docs and behaviour proof.
+Cut routes stay recoverable from tag `v0.7.1`.
+
+Consumers: [consumer runtime evidence](consumer-runtime-evidence.md#current-consumers).
+Currentness by tier: [Contract 029](../contracts/029-interface-version-qualification-and-compatibility.md#currentness-by-tier--2026-12-07).
+
+## Tiers
+
+- **1** — specialised route; exact-version qualification and No Terminal Stop.
+- **ACP** — descriptor on the one generic ACP adapter; claims only what ACP
+  initialize and session negotiation report.
+- **Chat** — the one generic OpenAI-compatible route: attached,
+  caller-selected Chat Completions against an approved endpoint.
+- **Cut** — retired; no new adaptation tasks.
+
+"What's lost" comes from the route's row in the
+[provider route matrix](../../guides/provider-route-matrix.md). Status
+"pending Mn proof" means the move is unproven until that reframe milestone
+lands: M1 generic ACP pilot, M2 thin ACP migration, M3 generic chat.
+
+## Register
+
+| Route | Tier | Consumer | Reason | What's lost | Status |
+| --- | --- | --- | --- | --- | --- |
+| `codex.app-server` | 1 | Bovine, Soundcheck | consumer route | nothing | retained |
+| `codex.exec` | 1 | Soundcheck | consumer route | nothing | retained |
+| `claude-agent.sdk` | 1 | Bovine | consumer route; registered tools and Longhorn MCP carrier | nothing | retained |
+| `pi.sdk-sidecar` | 1 | none | core route choice; only Pi route with qualified load/resume | nothing | retained |
+| `opencode.http` | 1 | none | core route choice | 1.x qualification line (`1.14.48`–`1.19.5`); rebuilt against the OpenCode 2 server API | rebuild pending; v0.8.0 held until it qualifies |
+| `goose.acp` | ACP | none | thin ACP harness | typed provider-auth failures on `session/new` and `session/prompt`; route-owned MCP entry | pending M1 proof |
+| `kiro.acp` | ACP | none | thin ACP harness | route-owned MCP entry; Kiro owner-state ruling carries into the descriptor | pending M1 proof |
+| `cline.acp` | ACP | none | thin ACP harness | confirmed `mode=plan` before first prompt | pending M2 proof |
+| `deepagents.acp` | ACP | none | thin ACP harness | nothing route-specific beyond one bounded session | pending M2 proof |
+| `copilot-cli.acp` | ACP | none | thin ACP harness | route-specific reasoning-selection refusal evidence | pending M2 proof |
+| `cursor-agent.acp` | ACP | none | thin ACP harness | durable-session claim beyond negotiation | pending M2 proof |
+| `grok-build.acp` | ACP | none | thin ACP harness | operation-private structured run; consumer-mediated one-shot permissions | pending M2 proof |
+| `kimi-code.acp` | ACP | none | thin ACP harness | resource-scoped session catalogue/import; owned-process mediation ruling | pending M2 proof |
+| `gemini-cli.acp` | ACP | none | thin ACP harness | exact plan-mode on read-only profile; host text read/write callbacks; MCP honouring on exact `0.61.0` | pending M2 proof |
+| `opencode.acp` | ACP | none | OpenCode 2 native ACP | stdio or HTTP MCP entry and honouring on `1.18.18`; recovery-admission work; explicit retirement first | pending M2 proof |
+| `claude-agent.acp` | ACP | none | thin ACP bridge | guarded permission-inheritance launch; one-shot permissions; plan-mode and reasoning selection; session delete; MCP honouring on exact points; explicit retirement first | pending M2 proof |
+| `ollama.attached` | Chat | none | OpenAI-compatible facade | native inventory; NDJSON; `options.num_ctx`; native JSON Schema; transcript replay | pending M3 proof |
+| `llama-cpp.attached` | Chat | none | OpenAI-compatible facade | route-specific catalogue | pending M3 proof |
+| `kimi-platform.chat` | Chat | none | OpenAI-compatible facade | route-specific catalogue | pending M3 proof |
+| `alibaba.conversations` | Chat | none | OpenAI-compatible facade | provider conversations; load; newest-first history pages | pending M3 proof |
+| `llama-cpp.owned` | Cut | none | owned serving dropped | owned ephemeral serving lifecycle; `--ctx-size`, `--reasoning off` | cut |
+| `deepseek.continuation` | Cut | none | endpoint reachable through Chat | exact reasoning `low/high/max` and disabled thinking; direct continuation | cut |
+| `openai.background` | Cut | none | no consumer | background Responses; native JSON Schema; service tier; detachment and reconciliation | cut |
+| `openai.realtime` | Cut | none | no consumer | realtime media session | cut |
+| `xai.responses-websocket` | Cut | none | no consumer | Responses WebSocket run and connection-scoped session | cut |
+| `gemini.live` | Cut | none | no consumer | realtime media session; reasoning, token and compression controls | cut |
+| `anthropic.messages` | Cut | none | no consumer | catalogue; web search; consumer-tool continuation; effort and adaptive thinking | cut |
+| `anthropic.managed-agent` | Cut | none | no consumer | provider-hosted harness runs; reconciliation; recovered-resource cleanup | cut |
+| `bedrock.runtime` | Cut | none | no consumer | Rust SDK EventStream structured run | cut |
+| `bedrock.catalogue` | Cut | none | no consumer | Rust SDK model catalogue | cut |
+| `claude-code.headless` | Cut | none | superseded by `claude-agent.sdk` | read-only plan-mode run; agentic-turn bound | cut |
+| `claude-code.response-only` | Cut | none | superseded by `claude-agent.sdk` | tool-free bounded text response | cut |
+| `pi.rpc` | Cut | none | superseded by `pi.sdk-sidecar` | RPC catalogue, run and session | cut |
+| `oh-my-pi.rpc` | Cut | none | not tier 1 | RPC v2 catalogue, run, session; typed questions; model and reasoning selection | cut; `omp acp` descriptor pending M2 proof |
+| `cursor-agent.catalogue` | Cut | none | not tier 1 | authenticated model catalogue | cut |
+| `cursor-agent.headless` | Cut | none | not tier 1 | typed bracket model parameters; qualified high effort | cut |
+| `cline.headless` | Cut | none | not tier 1 | canonical `--plan` run | cut |
+| `gemini-cli.headless` | Cut | none | not tier 1 | one-prompt run with usage | cut |
+| `kimi-code.headless` | Cut | none | not tier 1 | one-prompt run | cut |
+| `kimi-code.local-server` | Cut | none | not tier 1 | REST/WebSocket session; turn reconciliation; replay-free resume; detachment; archive/restore | cut |
+| `grok-build.catalogue` | Cut | none | not tier 1 | non-inference model catalogue | cut |
+| `qwen.headless` | Cut | none | not tier 1 | catalogue; turn-scoped continuation; `--approval-mode plan` | cut; ACP descriptor only if Qwen ACP is proven |
+| `mistral-vibe.headless` | Cut | none | not tier 1 | bounded max-turns run | cut; ACP descriptor only if Vibe ACP is proven |
+| `command-code.headless` | Cut | none | not tier 1 | read-only run and Contract 043 turns | cut |
+| `muse-code.headless` | Cut | none | not tier 1 | exact-model read-only run | cut |
+| `qoder.headless` | Cut | none | not tier 1 | fixed max-turns run | cut |
+| `zcode.app-server` | Cut | none | not tier 1 | explicit-model run over `zcode.cjs` | cut |
+| `deepseek-harness.jsonrpc` | Cut | none | not tier 1 | JSON-RPC structured run | cut |
+| `deepseek-harness.local-server` | Cut | none | not tier 1 | session catalogue/search; history; native fork, cancel, archive | cut |
+| `antigravity.catalogue` | Cut | none | operator direction | model catalogue | removed (separate PR) |
+| `antigravity.headless` | Cut | none | operator direction | structured run; turn-scoped continuation | removed (separate PR) |

@@ -3,13 +3,16 @@
 Swallowtail is a Rust workspace of provider-neutral agent-runtime crates: one
 core vocabulary, a runtime, host support, and opt-in adapters that expose each
 provider or harness through explicit capabilities and typed prepared paths.
-Consumers such as Nucleus select an exact route; Swallowtail never flattens
-providers into a generic router. Compatibility is claimed per exact
+Consumers (Bovine Desktop, Soundcheck, the Longhorn provider-free fixture)
+select an exact route; Swallowtail never flattens providers into a generic
+router. Compatibility is claimed per exact
 interface version from frozen artifacts, never from `latest`. Releases are
 source-only annotated tags.
 
-Swallowtail is standalone. Nucleus, Soundcheck, Monkey, Longhorn and future
-consumers may provide evidence; they do not own Swallowtail decisions.
+Swallowtail is standalone. Consumers provide evidence; they do not own
+Swallowtail decisions. Nucleus holds the plan but does not depend on
+Swallowtail; neither does Monkey. Who uses what:
+[consumer runtime evidence](docs/knowledge/architecture/consumer-runtime-evidence.md).
 
 ## Where things live
 
@@ -91,9 +94,13 @@ admission query (Tom approved this preflight replacement, 2026-10-07).
   checkpoint ([procedure](docs/knowledge/operations/version-currentness-checkpoint.md),
   repo skill `.cursor/skills/version-currentness/`). A checkpoint writes
   research; it does not change claims. Extend one family at a time; never
-  bulk-bump from `latest`. A named incompatible reason is never an endpoint:
-  it gets an adaptation task that qualifies the current release (Contract 029,
-  No Terminal Stop).
+  bulk-bump from `latest`. Scope follows the route's tier
+  ([route dispositions](docs/knowledge/architecture/route-dispositions.md)).
+  On a tier-1 route a named incompatible reason is never an endpoint: it gets
+  an adaptation task that qualifies the current release (No Terminal Stop). A
+  generic ACP descriptor qualifies by one repeatable scenario on the exact
+  official artifact; a failure gets an adaptation owner. Cut routes get no
+  new adaptation tasks (Contract 029, Currentness By Tier).
 - **Feature matrix.** An unavailable cell is exactly one of: a provider
   limitation citing frozen evidence; a producer gap naming the Nucleus lane
   that builds it (`lane:<key>`); or evidence pending, naming an open

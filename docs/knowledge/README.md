@@ -11,6 +11,8 @@ vision. Specs and research stay provisional until promoted.
 | Vision and non-goals | [vision.md](vision.md) |
 | System shape and dependency direction | [architecture/](architecture/README.md) |
 | Durable rules and interfaces | [contracts/](contracts/README.md) |
+| Current consumers and their routes | [architecture/consumer-runtime-evidence.md](architecture/consumer-runtime-evidence.md) |
+| Route tiers and retained surface | [architecture/route-dispositions.md](architecture/route-dispositions.md) |
 | Working rules | [contracts/001-working-rules.md](contracts/001-working-rules.md) |
 | Repository authority and consumer boundaries | [contracts/002-repository-authority.md](contracts/002-repository-authority.md), [architecture/repository-authority-map.md](architecture/repository-authority-map.md) |
 | How we release | [contracts/release.md](contracts/release.md) (rules: [Contract 036](contracts/036-crate-release-and-compatibility-boundary.md)) |

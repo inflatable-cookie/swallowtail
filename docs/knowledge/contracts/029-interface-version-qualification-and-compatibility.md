@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-12-04
+Updated: 2026-12-07
 
 ## Purpose
 
@@ -285,6 +285,8 @@ or approved scope still requires its applicable ruling.
   guarantee needs its applicable ruling under Contract 061.
 - `UnverifiedNewer` under `AllowUnverified` remains the posture while the
   adaptation task is open. A stop with no owning task is a defect.
+- This rule applies to tier-1 routes. Generic descriptors and cut routes
+  follow [Currentness By Tier](#currentness-by-tier--2026-12-07).
 
 Shared native artifact identity can support multiple routes, but each route
 still needs its own selected-path proof. Examples remain route-specific. Pi
@@ -317,10 +319,35 @@ requirement to recheck the official point immediately before a support claim.
 An initial claim may therefore stay on one exact qualified point until another
 artifact has its own evidence.
 
+## Currentness By Tier — 2026-12-07
+
+Operator ruling (Tom, 2026-12-07): "If a route is supported, we keep it up to
+date." Currentness stays, scoped by the route's tier in [Route
+Dispositions](../architecture/route-dispositions.md).
+
+- **Tier 1** (specialised routes): this whole contract applies. Exact-version
+  qualification, maintained windows, and No Terminal Stop.
+- **Generic ACP descriptor**: qualified by one repeatable scenario on the
+  exact official artifact. The scenario covers launch and access, session
+  open, prompt and events, cancel, and joined teardown. Results are kept per
+  descriptor and exact artifact. A failure gets an adaptation owner; a
+  failing point stays unqualified until that work resolves it.
+- **Omitted capabilities**: what the generic implementation doesn't carry
+  stays a producer gap wherever the feature matrix tracks it.
+- **Negotiation**: ACP initialize and session negotiation may narrow a
+  descriptor's claims or stop an attempt. They never promote unverified
+  evidence to qualified support (Preflight And Discovery). A stable ACP wire
+  version doesn't qualify a harness release (Separate Version Axes).
+- **Generic chat route**: qualification rule open
+  ([Q-010](../questions.md#q-010--how-is-the-generic-openai-compatible-chat-route-kept-current)).
+- **Cut routes** (slated for cutting in the register): no new adaptation
+  tasks. Existing claims stay as released until removal. Their open
+  currentness items retire with the route under `lane:reframe-0-8`.
+
 ## Recurring Currentness Checkpoint
 
-Swallowtail revalidates every production route family against official stable
-points through a named currentness checkpoint, not through calendar CI or
+Swallowtail revalidates every supported route family, scoped by tier, against
+official stable points through a named currentness checkpoint, not through calendar CI or
 registry `latest`. The checkpoint is a standing item in
 Queue lane (`version-currentness`), never finished.
 

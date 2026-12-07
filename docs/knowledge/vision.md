@@ -2,12 +2,14 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-08-31
+Updated: 2026-12-07
 
 ## Intent
 
 Swallowtail is the reusable Rust substrate between applications and AI model or
-agent harness providers.
+agent harness providers. It is the harness and route engine for Tom's apps
+(Bovine Desktop, Soundcheck, the Longhorn provider-free fixture) and possibly
+a future ADE.
 
 It should let a host application discover provider readiness, inspect models,
 open interactive sessions, run bounded structured work, exchange events and
@@ -53,22 +55,34 @@ Four continuing product tracks make that goal concrete:
   skills while keeping discovery distinct from model-effective visibility
 - one lifecycle-aware feature facade reports route truth at session start,
   turn start, during a turn, and after exact provider acknowledgement
-- recurring one-family version qualification keeps production routes useful as
-  official harness and agent releases move
+- recurring version qualification, scoped by tier, keeps every supported route
+  current as official harness and agent releases move
 
 ## Integration Ecosystem
 
 Swallowtail is not a Codex abstraction. It is an ecosystem of provider- and
 transport-specific adapters behind a small shared runtime vocabulary.
 
-Coverage should extend across available agent harnesses and direct model routes
-through every useful supported surface: CLI, structured CLI, app-server/RPC,
-ACP, SDK, HTTP API, WebSocket, local runtime, remote service, and future
-provider-specific protocols.
+Operator direction (Tom, 2026-12-07): one suite in three tiers. Broad route
+choice matters wherever an app selects a route. Deliver it as specialised
+support for a core set plus simpler generic support for the rest.
 
-Each surface may require its own implementation. Swallowtail shares lifecycle
-mechanisms and records without pretending that Codex, Claude Code, OpenCode,
-Cursor, Pi, Kimi, xAI/Grok, local runtimes, or later integrations behave alike.
+1. **Specialised (tier 1)** — `codex.app-server`, `codex.exec`,
+   `claude-agent.sdk`, `pi.sdk-sidecar`, and `opencode.http` rebuilt for
+   OpenCode 2.
+2. **Generic ACP** — one descriptor-driven ACP adapter for other harnesses.
+   Claims only what ACP negotiation reports.
+3. **Generic chat** — one OpenAI-compatible route: attached, caller-selected
+   Chat Completions against an approved endpoint.
+
+Everything else is cut, recoverable from tag `v0.7.1`. If a route is
+supported, it is kept current (Contract 029, scoped by tier). v0.8.0 is held
+until the OpenCode 2 HTTP route qualifies. Per-route register:
+[Route Dispositions](architecture/route-dispositions.md).
+
+Each tier-1 surface may need its own implementation. Swallowtail shares
+lifecycle mechanisms and records without pretending that Codex, Claude, Pi,
+OpenCode, ACP harnesses, or chat endpoints behave alike.
 
 Integration family, adapter driver, transport family, configured instance, and
 model route remain distinct identities. One family may expose several drivers;
@@ -120,8 +134,8 @@ actually live.
 
 ## Success
 
-- Nucleus and Soundcheck share real connector infrastructure without sharing
-  product policy.
+- Bovine Desktop and Soundcheck share real connector infrastructure without
+  sharing product policy.
 - several materially different harness, API, SDK, CLI, and local-runtime shapes
   fit through capabilities and extensions without breaking core vocabulary.
 - adding a new driver does not require weakening native lifecycle features of
@@ -129,4 +143,4 @@ actually live.
 - consumers can test failure, cancellation, and event handling using fixtures
   rather than real accounts.
 - provider payloads and secrets do not leak into stable public diagnostics.
-- the crate graph remains usable without Tauri, Nucleus, or Soundcheck.
+- the crate graph remains usable without Tauri or any consumer crate.

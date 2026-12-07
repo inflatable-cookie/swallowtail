@@ -2,30 +2,32 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-07-20
+Updated: 2026-12-07
 
 ## Ownership
 
 | Repository | Owns | Does not own |
 | --- | --- | --- |
 | Swallowtail | Portable adapter contracts, runtime mechanisms, provider integrations, conformance fixtures | Consumer prompts, tools, workflows, product persistence |
-| Nucleus | Projects, tasks, goals, memory, operator authority, agent workflow, UI and server state | Shared provider contracts after adoption |
-| Soundcheck | Plugin taxonomy, tagging prompts and schemas, review workflow, product state | Shared Codex/process connector mechanics after adoption |
-| Monkey | Local model execution and model-serving behavior | Swallowtail's cross-provider contract vocabulary |
+| Bovine Desktop (acowtancy) | Agent prompts, tool schemas and policy, permission UX, sessions, product state | Shared Codex and Claude Agent SDK connector mechanics |
+| Soundcheck | Plugin taxonomy, tagging prompts and schemas, review workflow, product state | Shared Codex/process connector mechanics |
+| Longhorn | `agent-control` MCP server, tool dispatch and validation | Swallowtail's registered-tool operation bridge |
+| Nucleus | Swallowtail's plan, lanes and tasks | Nothing in Swallowtail's runtime; no dependency |
+| Monkey | Local model execution and model-serving behavior | Swallowtail's cross-provider contract vocabulary; no dependency |
 
 ## Evidence Flow
 
-Existing Nucleus and Soundcheck code is source evidence. Findings must be
+Consumer code is source evidence ([current
+consumers](consumer-runtime-evidence.md#current-consumers)). Findings must be
 promoted into Swallowtail specs, contracts, architecture, or logs before they
 become Swallowtail decisions.
 
 ## Dependency Direction
 
-- Nucleus and Soundcheck may depend on released or pinned Swallowtail crates.
+- Consumers depend on released or pinned Swallowtail crates.
 - Swallowtail must not import consumer crates or use consumer repositories as
   runtime configuration.
-- Monkey may later implement or back a Swallowtail provider route; neither
-  project becomes a submodule of the other by default.
+- No sibling project becomes a submodule of Swallowtail by default.
 
 Consumer migration plans remain in each consumer. Shared API and adapter plans
 remain here.
@@ -36,7 +38,7 @@ Swallowtail owns the provider-neutral interactive access-policy vocabulary,
 preflight enforcement, host-resource resolution contract, Codex sandbox and
 callback translation, deadlines, terminal outcomes, and joined cleanup.
 
-Nucleus owns task and Goal admission, the execution host and resource choice,
+The consumer owns task and goal admission, the execution host and resource choice,
 the selected exact policy, prompts, mandates, task/work-item identities,
 provider-reference persistence, waiting/recovery projection, checkpoints,
 diffs, review, receipts, and UI.

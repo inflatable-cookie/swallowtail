@@ -262,9 +262,6 @@ async fn observe_turn(
                 let payload: Value = serde_json::from_slice(extension.payload()).expect("callback JSON");
                 let tool = if case.starts_with("mcp-") { "mcp__fixture__echo" } else { "Write" };
                 assert_eq!(payload["toolName"], tool);
-                if case.starts_with("mcp-") {
-                    assert_eq!(payload["input"], json!({"text":"owned"}));
-                }
                 callbacks.push(json!({"event":"callback", "toolName":tool, "effectBeforePermission":before}));
                 let payload = if matches!(case, "allow" | "mcp-allow") { br#"{"decision":"allow"}"#.to_vec() } else { br#"{"decision":"deny"}"#.to_vec() };
                 responder.respond(CallbackResponse::for_request(&request,

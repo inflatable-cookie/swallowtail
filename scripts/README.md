@@ -22,7 +22,8 @@ Normal validation scripts:
   release package and route inventories, and support-policy presence behind
   `effigy qa:consumer-docs`. Current tag and inventories come from
   `workspace.package.version` and the matching baseline directories; prepare
-  does not repoint this script.
+  does not repoint this script. Before release prepare writes the current
+  release note, the README pins the previous tag.
 - `check-research-number-collision.py` — unique numbered research records
   in the working tree, after fetching the advertised canonical
   `https://github.com/inflatable-cookie/swallowtail.git` `main` commit into an
@@ -76,6 +77,11 @@ Release-preparation scripts:
   directory strictly older than current. Sourced or executed by the four gate
   scripts and the consumer front door. Prepare does not repoint those scripts.
   Hermetic fixtures: `bash scripts/tests/release-version-identity.sh`
+- `release_removals.py` — reviewed removal list
+  (`release-baselines/removals-<current>.txt`) shared by the route matrix,
+  consumer front door, and public-API gates: a patch drops nothing; a new minor
+  drops exactly the listed routes and packages.
+  Hermetic tests: `python3 scripts/tests/release-removals.py`
 - `check-package-metadata.sh` — Contract 036 metadata, package set, MSRV, and
   dependency topology against `public-api-<current>` and
   `internal-dependencies-<current>.tsv`

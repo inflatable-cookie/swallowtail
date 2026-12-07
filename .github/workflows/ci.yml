@@ -166,6 +166,7 @@ jobs:
           python3 scripts/tests/oxide-selector-routing.py
           bash scripts/tests/oxide-rust-routing.sh
           bash scripts/tests/release-version-identity.sh
+          python3 scripts/tests/release-removals.py
           bash scripts/tests/validation-selectors.sh
           bash scripts/tests/format-selectors.sh
 

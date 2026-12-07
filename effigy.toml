@@ -92,6 +92,12 @@ group = "Docs"
 description = "Self-test the release-version identity script; helper behind qa:docs."
 visibility = "internal"
 
+[tasks."qa:docs:release-removals:test"]
+run = "python3 scripts/tests/release-removals.py"
+group = "Docs"
+description = "Self-test the reviewed release removal list; helper behind qa:docs."
+visibility = "internal"
+
 [tasks."qa:docs:agent-defaults"]
 run = "effigy docs check forbidden AGENTS.md README.md docs/README.md --forbid '--repo .'"
 group = "Docs"
@@ -132,6 +138,7 @@ run = [
   { task = "qa:docs:research:numbers" },
   { task = "qa:docs:research:numbers:test" },
   { task = "qa:docs:release-version:test" },
+  { task = "qa:docs:release-removals:test" },
   { task = "qa:docs:agent-defaults" },
   { task = "qa:docs:spine" },
   { task = "qa:docs:agent-contract" },

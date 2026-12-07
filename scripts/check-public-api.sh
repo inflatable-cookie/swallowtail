@@ -60,6 +60,13 @@ else
   release_removal_policy=reviewed
 fi
 
+# Package drops follow the reviewed removal list shared with the route gates:
+# none on a patch line, and exactly the listed packages on a new minor line.
+PYTHONDONTWRITEBYTECODE=1 python3 scripts/release_removals.py package \
+  "$release_immutable_baseline_dir/packages.txt" \
+  "$release_expected_packages" \
+  "$release_previous_version" "$release_current_version"
+
 release_check_packages="$release_actual_dir/union-packages.txt"
 LC_ALL=C sort -u \
   "$release_expected_packages" \

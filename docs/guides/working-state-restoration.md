@@ -84,8 +84,8 @@ references, access, and working resources are exact route evidence.
   loaded session preserves provider state.
 - A prepared Cursor or Grok ACP session accepts the same exact attachment
   dimensions and returns a live attachment without claiming complete replay.
-- Prepared Antigravity continuation, Gemini ACP, Pi RPC, and Qwen continuation
-  sessions accept the interrupted consumer turn id and return a fresh session.
+- Prepared Gemini ACP, Pi RPC, and Qwen continuation sessions accept the
+  interrupted consumer turn id and return a fresh session.
 - Prepared Anthropic and DeepSeek direct-continuation sessions, Ollama attached
   sessions, xAI WebSocket sessions, and ordinary Alibaba conversations accept
   the interrupted turn id and return a fresh session with context loss.
@@ -121,7 +121,7 @@ terminal evidence. Replacement is not recovery of provider state.
 | Kimi local server | exact-turn reconciliation; optional settled reconcile then replay-free resume |
 | Claude Agent ACP, Kimi ACP | complete continuation recovery |
 | Cursor ACP, Grok ACP | exact attachment; replay discarded |
-| Antigravity continuation, Command Code interactive, Gemini ACP, Oh My Pi RPC, Pi RPC, Qwen continuation | fresh replacement; context lost |
+| Command Code interactive, Gemini ACP, Oh My Pi RPC, Pi RPC, Qwen continuation | fresh replacement; context lost |
 | Anthropic Messages, DeepSeek continuation, Ollama attached, xAI Responses WebSocket | fresh replacement; context lost |
 | OpenAI Realtime, Gemini Live | fresh realtime replacement; connection context lost |
 

@@ -183,20 +183,6 @@ PROFILE_COLUMNS = (
 )
 
 POSITIVE_TOPOLOGY = {
-    ("antigravity.headless", "interactive-session"): {
-        "subagent_observation": "identity-lifecycle",
-        "subagent_parentage": "operation",
-        "child_activity_attribution": "unavailable",
-        "provider_collaboration_actions": "unavailable",
-        "operator_control": "unavailable",
-    },
-    ("antigravity.headless", "structured-run"): {
-        "subagent_observation": "identity-lifecycle",
-        "subagent_parentage": "operation",
-        "child_activity_attribution": "unavailable",
-        "provider_collaboration_actions": "unavailable",
-        "operator_control": "unavailable",
-    },
     ("codex.app-server", "interactive-session"): {
         "subagent_observation": "profile-dependent",
         "subagent_parentage": "profile-dependent",
@@ -307,10 +293,10 @@ def main() -> None:
             f"missing={missing}, extra={extra}, changed={changed}"
         )
 
-    if len(rows) != 89:
-        raise SystemExit("provider activity matrix must contain exactly 89 rows")
+    if len(rows) != 86:
+        raise SystemExit("provider activity matrix must contain exactly 86 rows")
     counts = Counter(row["activity_profile"] for row in rows)
-    if counts != Counter({"available": 58, "not-applicable": 31}):
+    if counts != Counter({"available": 56, "not-applicable": 30}):
         raise SystemExit(
             f"provider activity dispositions changed: {dict(counts)}"
         )
@@ -412,9 +398,9 @@ def main() -> None:
 
     print(
         "provider activity matrix passed: "
-        "89 operations, 58 available, 31 not-applicable, "
-        "51 production routes, 4 auxiliary catalogues, "
-        "6 topology-capable operations, 0 operator-control operations"
+        "86 operations, 56 available, 30 not-applicable, "
+        "49 production routes, 4 auxiliary catalogues, "
+        "4 topology-capable operations, 0 operator-control operations"
     )
 
 

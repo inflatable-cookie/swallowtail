@@ -172,7 +172,6 @@ Attachment recovery:
 
 Fresh-session replacement:
 
-- `antigravity.headless`
 - `anthropic.messages` direct-continuation profile
 - `deepseek.continuation` interactive profile
 - `gemini-cli.acp`

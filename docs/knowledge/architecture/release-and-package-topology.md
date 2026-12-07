@@ -21,8 +21,10 @@ route; task 257 removed that package from the current source. Immutable
 30 packages and 36 routes. `v0.4.0` kept those 40 packages and added two
 routes, `pi.sdk-sidecar` and `claude-agent.sdk`, for a 49-route inventory.
 `v0.5.4` tags 40 packages and 50 routes, and `v0.6.0` tags 40 packages and 51
-routes by adding the additive `opencode.acp` route; the current source holds
-41 packages and 51 routes. Historical inventories stay immutable.
+routes by adding the additive `opencode.acp` route. The current source holds
+40 packages and 49 routes after the adapter removal recorded in
+[Contract 036](../contracts/036-crate-release-and-compatibility-boundary.md#public-package-set).
+Historical inventories stay immutable.
 The immutable `v0.1.x` source tags contain 27 packages; `v0.2.0` and later tags
 contain 28 after adding `swallowtail-adapter-muse`. `swallowtail-adapter-command-code`
 and `swallowtail-idioms` first appear in `v0.3.2`. No crate is published to
@@ -56,7 +58,6 @@ Adapters:
 
 - `swallowtail-adapter-alibaba-model-studio`
 - `swallowtail-adapter-anthropic`
-- `swallowtail-adapter-antigravity`
 - `swallowtail-adapter-bedrock`
 - `swallowtail-adapter-claude-agent`
 - `swallowtail-adapter-cline`

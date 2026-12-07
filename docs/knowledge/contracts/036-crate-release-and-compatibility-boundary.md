@@ -78,7 +78,6 @@ Opt-in adapters:
 
 - `swallowtail-adapter-alibaba-model-studio`
 - `swallowtail-adapter-anthropic`
-- `swallowtail-adapter-antigravity`
 - `swallowtail-adapter-bedrock`
 - `swallowtail-adapter-claude-agent`
 - `swallowtail-adapter-cline`
@@ -112,6 +111,15 @@ The `0.7.0` candidate contains 41 packages and preserves the 51 production
 routes from `v0.6.0`. The immutable `v0.6.0` tag contains 40 packages,
 including the unwired `swallowtail-adapter-openhands` package.
 
+Tom ruled on 2026-12-07: “remove any existing Antigravity implementation”.
+Current source drops `swallowtail-adapter-antigravity` and its
+`antigravity.catalogue` and `antigravity.headless` routes, leaving 40
+packages and 49 production routes. Tags through `v0.7.1` keep both in their
+inventories. The removal is breaking, so it lands on the 0.8 line and
+`release-baselines/removals-0.8.0.txt` lists all three. An ACP route to
+Google's `agy` CLI may follow later as a separately scoped reference
+implementation; nothing here claims or plans it.
+
 There is no umbrella crate or intentionally private implementation crate.
 Every package remains separately selectable. Selecting one grants no authority
 to use another, install a harness, acquire a model, start a server,
@@ -125,10 +133,10 @@ immutable.
 
 ## Windows Compatibility Qualification
 
-Tom ruled on 2026-10-09: “We ultimately haven't claimed _any_ windows
-compatibility at all yet.. rather than letting Antigravity dictate it, I would
-rather choose a time to do a full sweep across the whole codebase and do it
-properly!” (decision `bf37c540-9f41-4e8c-bbd7-b19f0b6db096`).
+Tom ruled on 2026-10-09 that Swallowtail has claimed no Windows compatibility
+and that Windows is qualified in one deliberate sweep across the whole
+codebase, not route by route (decision
+`bf37c540-9f41-4e8c-bbd7-b19f0b6db096`).
 
 There is no general Windows compatibility guarantee for the source release.
 Windows qualification is a separate whole-codebase effort, scheduled by Tom.
@@ -137,23 +145,6 @@ do not establish Swallowtail support. The sweep must assess core/runtime, host
 process ownership and cleanup, transports, adapters, paths and environment,
 packaging and consumer preparation, with architecture-specific evidence and
 explicitly documented route limits before any Windows claim.
-
-Tom subsequently ruled on 2026-10-09: “Can we complete the antigravity work
-without the windows component of it? Remove windows from the requirements so
-we can return to it later? I'll look into copilot” (decision
-`560bf22e-10b5-4fbf-96ab-c3154b1ec20f`). This lifts the whole Antigravity task
-deferral: its non-Windows work may continue, while Windows proof remains in the
-later whole-codebase sweep and is not a requirement for that task's completion.
-
-Preserve existing exact qualified points, exclusions, retry settings and
-retained evidence. This scope change adds no Windows claim and waives no
-non-Windows proof: resource, retry, authentication and platform-specific
-control-flow gaps must be settled before corresponding qualification. An
-independently reviewed finite evidence result may identify the next exact proof
-without increasing an unproved claim. Keep that follow-up explicit; task
-completion is not qualification. Future execution still requires the approved
-environment and authority. No VM action or provider execution follows from this
-scheduling ruling.
 
 ## Dependency Topology
 

@@ -69,23 +69,6 @@ run = "python3 scripts/tests/research-number-freshness.py"
 group = "Docs"
 description = "Run the research-number freshness self-test."
 
-[tasks."check:antigravity-headless-static-boundary"]
-run = [
-  "python3 -c 'from pathlib import Path; file = Path(\"scripts/analyze-antigravity-headless-static-boundary.py\"); compile(file.read_bytes(), str(file), \"exec\")'",
-  "python3 scripts/analyze-antigravity-headless-static-boundary.py --self-test",
-]
-group = "Check"
-description = "Compile and self-test the Antigravity headless static-boundary analyzer; helper behind validate:antigravity-headless-static-boundary."
-visibility = "internal"
-
-[tasks."validate:antigravity-headless-static-boundary"]
-run = [
-  { task = "check:antigravity-headless-static-boundary" },
-  "python3 scripts/analyze-antigravity-headless-static-boundary.py {args}",
-]
-group = "Validate"
-description = "Run the Antigravity headless static-boundary analyzer and its self-test."
-
 [tasks."qa:docs:release-version:test"]
 run = "bash scripts/tests/release-version-identity.sh"
 group = "Docs"
@@ -551,22 +534,6 @@ description = "Check the Pi adapter crate for the replay cleanup route."
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered --no-fail-fast -p swallowtail-adapter-pi --lib --test sidecar_driver -E 'test(/persistent_replay::/) | test(/sidecar::connection::connection_tests::/) | test(/sidecar::replay::tests::/)'"
 group = "Validate"
 description = "Run the Pi replay-cleanup and sidecar replay tests."
-
-[tasks."format:current-antigravity-catalogue"]
-run = [
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-antigravity",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-antigravity -- --check",
-]
-group = "Currentness"
-description = "Format the Antigravity catalogue currentness crate through Oxide."
-
-[tasks."format:current-antigravity-headless"]
-run = [
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-antigravity",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-antigravity -- --check",
-]
-group = "Currentness"
-description = "Format the Antigravity headless currentness crate through Oxide."
 
 [tasks."format:current-cursor-agent-catalogue"]
 run = [
@@ -1124,18 +1091,6 @@ platform = "any"
 group = "Check"
 description = "Check the Gemini adapter crate for the headless authority adaptation."
 
-[tasks."check:current-antigravity-catalogue"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-antigravity"
-platform = "any"
-group = "Currentness"
-description = "Check the Antigravity catalogue currentness crates through Oxide (locked, all targets)."
-
-[tasks."check:current-antigravity-headless"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-antigravity"
-platform = "any"
-group = "Currentness"
-description = "Check the Antigravity headless currentness crates through Oxide (locked, all targets)."
-
 [tasks."check:current-bedrock-catalogue"]
 run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-bedrock"
 platform = "any"
@@ -1408,18 +1363,6 @@ run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowta
 platform = "any"
 group = "Validate"
 description = "Run the Cline ACP 3.0.74 ledger tests."
-
-[tasks."validate:current-antigravity-catalogue"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-antigravity --lib --test integration -E 'test(identity_freezes_each_stable_hop_and_complete_published_asset_manifest) | test(every_published_hop_classifies_the_exact_changed_file_set_per_route) | test(catalogue_identity_freezes_1_4_7_and_keeps_claim_at_1_3_1) | test(catalogue_claim_extends_while_preserving_baseline_behavior_and_holes) | test(headless_claim_and_its_interior_hole_are_unchanged) | test(exact_installed_release_is_qualified_and_newer_is_visible) | test(catalogue_and_headless_keep_distinct_behavior_claims) | test(exact_plain_text_catalogue_preserves_only_model_identity) | test(malformed_duplicate_and_unbounded_catalogues_fail_closed) | test(exact_and_newer_releases_probe_only_the_host_approved_target) | test(authenticated_catalogue_is_bounded_identity_only_and_topology_neutral) | test(catalogue_failure_is_safe_and_host_mismatch_has_no_effect) | test(facade_keeps_catalogue_run_and_continuation_explicit) | test(per_claim_segments_split_catalogue_from_the_headless_stop) | test(headless_claim_pins_exact_1_2_11_on_the_retry_disabled_revision)'"
-platform = "any"
-group = "Currentness"
-description = "Run the Antigravity catalogue currentness nextest suites through Oxide."
-
-[tasks."validate:current-antigravity-headless"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-antigravity --test integration -E 'test(headless_currentness_record_freezes_all_hops_and_gates) | test(headless_claim_pins_exact_1_2_11_on_the_retry_disabled_revision) | test(ambient_read_run_projects_steps_subagents_and_exact_usage) | test(documented_tool_error_field_projects_failed_activity_without_permission_bypass)'"
-platform = "any"
-group = "Currentness"
-description = "Run the Antigravity headless currentness nextest suites through Oxide."
 
 [tasks."validate:current-bedrock-catalogue"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-bedrock --lib --test integration -E 'test(/^bedrock_catalogue_1_161_0_identity::/) | test(/^bedrock_catalogue_1_166_0_identity::/) | test(/^catalogue_sdk_fixtures::/) | test(/catalogue::driver::tests::|catalogue::projection::tests::|catalogue_claim_preserves_old_point_gaps_and_yanked_hole|composite_facade_prepares_separate_sdk_operations_on_both_hosts|access_profiles_and_descriptors_cannot_cross_runtime_and_catalogue/)'"

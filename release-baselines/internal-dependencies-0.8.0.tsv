@@ -8,8 +8,6 @@ swallowtail-adapter-alibaba-model-studio	swallowtail-transport-http	^0.8.0
 swallowtail-adapter-anthropic	swallowtail-core	^0.8.0
 swallowtail-adapter-anthropic	swallowtail-runtime	^0.8.0
 swallowtail-adapter-anthropic	swallowtail-transport-http	^0.8.0
-swallowtail-adapter-antigravity	swallowtail-core	^0.8.0
-swallowtail-adapter-antigravity	swallowtail-runtime	^0.8.0
 swallowtail-adapter-bedrock	swallowtail-core	^0.8.0
 swallowtail-adapter-bedrock	swallowtail-runtime	^0.8.0
 swallowtail-adapter-claude-agent	swallowtail-acp-client	^0.8.0

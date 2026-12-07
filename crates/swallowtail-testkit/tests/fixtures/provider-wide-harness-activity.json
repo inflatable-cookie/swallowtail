@@ -33,45 +33,6 @@
    ]
   },
   {
-   "id": "antigravity.catalogue",
-   "driver": "swallowtail.antigravity.catalogue",
-   "transport": "antigravity-cli-models-stdio",
-   "qualified": "1.1.9",
-   "prepared_profiles": [],
-   "unavailable_operations": [],
-   "not_applicable_operations": [
-    "model-catalogue"
-   ],
-   "unknown_posture": "preserve-namespaced",
-   "exact_absences": [
-    "ordinary agent activity"
-   ]
-  },
-  {
-   "id": "antigravity.headless",
-   "driver": "swallowtail.antigravity.headless",
-   "transport": "antigravity-stream-json-stdio",
-   "qualified": "1.1.9",
-   "prepared_profiles": [
-    {
-     "operation": "structured-run",
-     "availability": "available"
-    },
-    {
-     "operation": "interactive-session",
-     "availability": "available"
-    }
-   ],
-   "unavailable_operations": [],
-   "not_applicable_operations": [],
-   "unknown_posture": "preserve-namespaced",
-   "exact_absences": [
-    "raw tool input",
-    "raw tool output",
-    "subagent workspace and log URIs"
-   ]
-  },
-  {
    "id": "claude-agent.acp",
    "driver": "swallowtail.claude-agent.acp",
    "transport": "acp-v1-stdio",

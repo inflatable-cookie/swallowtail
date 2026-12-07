@@ -2,3 +2,6 @@
 # One tab-separated row per dropped route or package:
 # <route|package>	<name>	<ruling date YYYY-MM-DD>	<reason>
 # The gates fail on an unlisted drop and on a stale row.
+route	antigravity.catalogue	2026-12-07	Operator ruling: remove any existing Antigravity implementation
+route	antigravity.headless	2026-12-07	Operator ruling: remove any existing Antigravity implementation
+package	swallowtail-adapter-antigravity	2026-12-07	Operator ruling: remove any existing Antigravity implementation

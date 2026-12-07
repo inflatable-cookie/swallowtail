@@ -382,7 +382,7 @@ rm -rf "$validation_driver_fixture"
 validation_debt_root=$(mktemp -d "${validation_scratch_base}/validation-debt.XXXXXXXX")
 validation_cleanup_paths+=("$validation_debt_root")
 validation_debt_file=scripts/validation/host-path-debt.tsv
-validation_debt_path=swallowtail-adapter-antigravity/src/discovery/probe.rs
+validation_debt_path=swallowtail-adapter-codex/src/discovery/outcome.rs
 validation_debt_line=$(grep -F -- "$validation_debt_path"$'\t' "$validation_debt_file" | head -1 | cut -f2-)
 if [[ -z $validation_debt_line ]]; then
   printf 'host-path debt file lacks a row for %s\n' "$validation_debt_path" >&2

@@ -43,7 +43,6 @@ release_stage_4=(
   swallowtail-acp-client
   swallowtail-adapter-alibaba-model-studio
   swallowtail-adapter-anthropic
-  swallowtail-adapter-antigravity
   swallowtail-adapter-bedrock
   swallowtail-adapter-claude-agent
   swallowtail-adapter-cline

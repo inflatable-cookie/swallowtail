@@ -66,11 +66,9 @@ parts exist. The low-level API stays public.
 
 ### Recorded Surface Omissions
 
-Antigravity, cursor, and muse are the permitted omissions from the full
-`into_parts` and `low_level_driver` surface:
+Cursor and muse are the permitted omissions from the full `into_parts`
+surface:
 
-- antigravity exposes neither `into_parts` nor `low_level_driver`: its routes
-  expose no prepared operation value that owns separable parts
 - cursor and muse omit `into_parts` while exposing `low_level_driver` on
   their prepared routes; the routes own no separable ownership surface today
 

@@ -109,7 +109,6 @@ Failure-path emissions only. Happy-path wire spam is not enabled.
 | `qwen.headless` | Decode/process failures |
 | `muse-code.headless` | Decode/process failures |
 | `command-code.headless` | Decode/process failures |
-| `antigravity.headless` | Decode/process failures |
 | `cursor-agent.headless` | Decode/process failures |
 | `claude-code.headless` | Decode/process failures |
 | `gemini-cli.headless` | Decode/process failures |
@@ -138,7 +137,7 @@ Failure-path emissions only. Happy-path wire spam is not enabled.
 | `acp.remote` (transport) | Connect and worker failures |
 
 Catalogue-only installed harnesses that only fail in discovery/prep
-(`antigravity.catalogue`, `cursor-agent.catalogue`, and similar) are covered by
+(`cursor-agent.catalogue`, `grok-build.catalogue`, and similar) are covered by
 the shared installed-discovery and plan-family emitters above.
 
 ## Example

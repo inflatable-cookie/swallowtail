@@ -76,12 +76,20 @@ current_routes = {
 }
 if not current_routes:
     fail("current route inventory is empty")
-if not immutable_routes <= current_routes:
-    fail(
-        "current source route inventory must extend immutable "
-        f"v{previous_version}: rewritten history "
-        f"{sorted(immutable_routes - current_routes)} collapses the split"
+sys.path.insert(0, str(root / "scripts"))
+from release_removals import RemovalError, check_drops, load_removals  # noqa: E402
+
+try:
+    check_drops(
+        "route",
+        immutable_routes,
+        current_routes,
+        load_removals(root, current_version)["route"],
+        previous_version,
+        current_version,
     )
+except RemovalError as error:
+    fail(f"current source route inventory against immutable v{previous_version}: {error}")
 
 candidate_routes = {
     line.strip()
@@ -94,11 +102,6 @@ if candidate_routes != current_routes:
         f"{len(current_routes)}-route set: "
         f"added={sorted(candidate_routes - current_routes)}, "
         f"missing={sorted(current_routes - candidate_routes)}"
-    )
-if candidate_routes > immutable_routes and not (immutable_routes < current_routes):
-    fail(
-        "current source route inventory must strictly extend immutable "
-        f"v{previous_version} when candidate routes grew"
     )
 
 with ledger_file.open(newline="") as stream:

@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-11-20
+Updated: 2026-12-07
 
 ## Purpose
 
@@ -210,6 +210,21 @@ access, isolation, or evidence truth.
 
 An urgent security exception must be operator-approved and record affected
 packages, compatibility loss, rollback, and upgrade path.
+
+### Reviewed Removal List
+
+A patch line keeps every route and package the previous tag released. A new
+pre-1.0 minor line may drop a tagged route or package only when
+`release-baselines/removals-<current>.txt` lists it with its ruling date and
+reason. The list must match the actual drops from the previous tag exactly:
+an unlisted drop fails and so does a stale row. The route matrix, consumer
+front door and public-API gates share this rule. Public items inside a kept
+package stay reviewed through the exact `public-api-<current>` diff.
+
+Tom opened the 0.8 line on 2026-12-07 (reframe lane `reframe-0-8`). The
+workspace version is `0.8.0` before release prepare. Until prepare writes the
+`0.8.0` release note, the README keeps pinning `v0.7.1` and the front door
+skips release-note inventory checks. The `0.7.1` baselines stay as tagged.
 
 ## Rust And Target Support
 

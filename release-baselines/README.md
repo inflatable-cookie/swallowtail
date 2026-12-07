@@ -31,3 +31,9 @@ are not the working or immutable public-API roles.
 The four gate scripts and `scripts/check-consumer-front-door.py` derive current
 and previous from `Cargo.toml` and these directories. Release prepare does not
 repoint them.
+
+`removals-<version>.txt` is the reviewed removal list for a new minor line.
+It names each tagged route or package the line drops, with the ruling date and
+reason. The route matrix, consumer front door and public-API gates require it
+to match the actual drops exactly. A patch line drops nothing and lists
+nothing.

@@ -24,8 +24,9 @@ Currentness by tier: [Contract 029](../contracts/029-interface-version-qualifica
   caller-selected Chat Completions against an approved endpoint.
 - **Cut** — retired; no new adaptation tasks.
 
-"What's lost" comes from the route's row in the
-[provider route matrix](../../guides/provider-route-matrix.md). Status
+"What's lost" records the qualified surface carried by each route before the
+reframe. The [provider route matrix](../../guides/provider-route-matrix.md)
+tracks current source. Status
 "pending Mn proof" means the move is unproven until that reframe milestone
 lands: M1 generic ACP pilot, M2 thin ACP migration, M3 generic chat.
 
@@ -64,19 +65,19 @@ input. Swallowtail-side validation is not a substitute.
 | `kimi-platform.chat` | Chat | none | OpenAI-compatible facade | route-specific catalogue | pending M3 proof |
 | `alibaba.conversations` | Chat | none | OpenAI-compatible facade | provider conversations; load; newest-first history pages | pending M3 proof |
 | `llama-cpp.owned` | Cut | none | owned serving dropped | owned ephemeral serving lifecycle; `--ctx-size`, `--reasoning off` | cut |
-| `deepseek.continuation` | Cut | none | endpoint reachable through Chat | exact reasoning `low/high/max` and disabled thinking; direct continuation | cut |
-| `openai.background` | Cut | none | no consumer | background Responses; native JSON Schema; service tier; detachment and reconciliation | cut |
-| `openai.realtime` | Cut | none | no consumer | realtime media session | cut |
-| `xai.responses-websocket` | Cut | none | no consumer | Responses WebSocket run and connection-scoped session | cut |
+| `deepseek.continuation` | Cut | none | endpoint reachable through Chat | exact reasoning `low/high/max` and disabled thinking; direct continuation | removed |
+| `openai.background` | Cut | none | no consumer | background Responses; native JSON Schema; service tier; detachment and reconciliation | removed |
+| `openai.realtime` | Cut | none | no consumer | realtime media session | removed |
+| `xai.responses-websocket` | Cut | none | no consumer | Responses WebSocket run and connection-scoped session | removed |
 | `gemini.live` | Cut | none | no consumer | realtime media session; reasoning, token and compression controls | cut |
-| `anthropic.messages` | Cut | none | no consumer | catalogue; web search; consumer-tool continuation; effort and adaptive thinking | cut |
-| `anthropic.managed-agent` | Cut | none | no consumer | provider-hosted harness runs; reconciliation; recovered-resource cleanup | cut |
-| `bedrock.runtime` | Cut | none | no consumer | Rust SDK EventStream structured run | cut |
-| `bedrock.catalogue` | Cut | none | no consumer | Rust SDK model catalogue | cut |
+| `anthropic.messages` | Cut | none | no consumer | catalogue; web search; consumer-tool continuation; effort and adaptive thinking | removed |
+| `anthropic.managed-agent` | Cut | none | no consumer | provider-hosted harness runs; reconciliation; recovered-resource cleanup | removed |
+| `bedrock.runtime` | Cut | none | no consumer | Rust SDK EventStream structured run | removed |
+| `bedrock.catalogue` | Cut | none | no consumer | Rust SDK model catalogue | removed |
 | `claude-code.headless` | Cut | none | superseded by `claude-agent.sdk` | read-only plan-mode run; agentic-turn bound | cut |
 | `claude-code.response-only` | Cut | none | superseded by `claude-agent.sdk` | tool-free bounded text response | cut |
 | `pi.rpc` | Cut | none | superseded by `pi.sdk-sidecar` | RPC catalogue, run and session | cut |
-| `oh-my-pi.rpc` | Cut | none | not tier 1 | RPC v2 catalogue, run, session; typed questions; model and reasoning selection | cut; `omp acp` descriptor pending M2 proof |
+| `oh-my-pi.rpc` | Cut | none | not tier 1 | RPC v2 catalogue, run, session; typed questions; model and reasoning selection | removed; `omp acp` descriptor pending M2 proof |
 | `cursor-agent.catalogue` | Cut | none | not tier 1 | authenticated model catalogue | cut |
 | `cursor-agent.headless` | Cut | none | not tier 1 | typed bracket model parameters; qualified high effort | cut |
 | `cline.headless` | Cut | none | not tier 1 | canonical `--plan` run | cut |
@@ -84,13 +85,13 @@ input. Swallowtail-side validation is not a substitute.
 | `kimi-code.headless` | Cut | none | not tier 1 | one-prompt run | cut |
 | `kimi-code.local-server` | Cut | none | not tier 1 | REST/WebSocket session; turn reconciliation; replay-free resume; detachment; archive/restore | cut |
 | `grok-build.catalogue` | Cut | none | not tier 1 | non-inference model catalogue | cut |
-| `qwen.headless` | Cut | none | not tier 1 | catalogue; turn-scoped continuation; `--approval-mode plan` | cut; ACP descriptor only if Qwen ACP is proven |
-| `mistral-vibe.headless` | Cut | none | not tier 1 | bounded max-turns run | cut; ACP descriptor only if Vibe ACP is proven |
-| `command-code.headless` | Cut | none | not tier 1 | read-only run and Contract 043 turns | cut |
-| `muse-code.headless` | Cut | none | not tier 1 | exact-model read-only run | cut |
-| `qoder.headless` | Cut | none | not tier 1 | fixed max-turns run | cut |
-| `zcode.app-server` | Cut | none | not tier 1 | explicit-model run over `zcode.cjs` | cut |
-| `deepseek-harness.jsonrpc` | Cut | none | not tier 1 | JSON-RPC structured run | cut |
-| `deepseek-harness.local-server` | Cut | none | not tier 1 | session catalogue/search; history; native fork, cancel, archive | cut |
+| `qwen.headless` | Cut | none | not tier 1 | catalogue; turn-scoped continuation; `--approval-mode plan` | removed; ACP descriptor only if Qwen ACP is proven |
+| `mistral-vibe.headless` | Cut | none | not tier 1 | bounded max-turns run | removed; ACP descriptor only if Vibe ACP is proven |
+| `command-code.headless` | Cut | none | not tier 1 | read-only run and Contract 043 turns | removed |
+| `muse-code.headless` | Cut | none | not tier 1 | exact-model read-only run | removed |
+| `qoder.headless` | Cut | none | not tier 1 | fixed max-turns run | removed |
+| `zcode.app-server` | Cut | none | not tier 1 | explicit-model run over `zcode.cjs` | removed |
+| `deepseek-harness.jsonrpc` | Cut | none | not tier 1 | JSON-RPC structured run | removed |
+| `deepseek-harness.local-server` | Cut | none | not tier 1 | session catalogue/search; history; native fork, cancel, archive | removed |
 | `antigravity.catalogue` | Cut | none | operator direction | model catalogue | removed (separate PR) |
 | `antigravity.headless` | Cut | none | operator direction | structured run; turn-scoped continuation | removed (separate PR) |

@@ -22,7 +22,7 @@ route; task 257 removed that package from the current source. Immutable
 routes, `pi.sdk-sidecar` and `claude-agent.sdk`, for a 49-route inventory.
 `v0.5.4` tags 40 packages and 50 routes, and `v0.6.0` tags 40 packages and 51
 routes by adding the additive `opencode.acp` route. The current source holds
-40 packages and 49 routes after the adapter removal recorded in
+27 packages and 32 routes after the reviewed removals recorded in
 [Contract 036](../contracts/036-crate-release-and-compatibility-boundary.md#public-package-set).
 Historical inventories stay immutable.
 The immutable `v0.1.x` source tags contain 27 packages; `v0.2.0` and later tags
@@ -57,17 +57,12 @@ Protocols and transport:
 Adapters:
 
 - `swallowtail-adapter-alibaba-model-studio`
-- `swallowtail-adapter-anthropic`
-- `swallowtail-adapter-bedrock`
 - `swallowtail-adapter-claude-agent`
 - `swallowtail-adapter-cline`
 - `swallowtail-adapter-codex`
-- `swallowtail-adapter-command-code`
 - `swallowtail-adapter-copilot-cli`
 - `swallowtail-adapter-cursor`
 - `swallowtail-adapter-deepagents`
-- `swallowtail-adapter-deepseek`
-- `swallowtail-adapter-deepseek-harness`
 - `swallowtail-adapter-gemini`
 - `swallowtail-adapter-goose`
 - `swallowtail-adapter-grok`
@@ -75,17 +70,9 @@ Adapters:
 - `swallowtail-adapter-kimi-platform`
 - `swallowtail-adapter-kiro`
 - `swallowtail-adapter-llama-cpp`
-- `swallowtail-adapter-mistral-vibe`
-- `swallowtail-adapter-muse`
 - `swallowtail-adapter-opencode`
 - `swallowtail-adapter-ollama`
-- `swallowtail-adapter-oh-my-pi`
-- `swallowtail-adapter-openai`
 - `swallowtail-adapter-pi`
-- `swallowtail-adapter-qoder`
-- `swallowtail-adapter-qwen`
-- `swallowtail-adapter-xai`
-- `swallowtail-adapter-zcode`
 
 Adapters remain opt-in. Selecting one does not install its provider harness,
 grant credentials, select a model, or widen route support.

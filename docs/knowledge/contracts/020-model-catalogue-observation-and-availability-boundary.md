@@ -172,42 +172,6 @@ invoke a model, accept a third-party agreement, initiate a subscription, call
 a marketplace, modify account access, or perform provider onboarding as a
 side effect of discovery.
 
-## First Bedrock Control-Plane Subset
-
-The first proof binds:
-
-- official `aws-sdk-bedrock = 1.148.0`
-- native `ListFoundationModels`
-- one exact host-approved regional Bedrock control-plane endpoint and AWS
-  region
-- one separately configured catalogue access profile
-- one host-authorized delegated AWS credential provider
-- no provider, modality, inference-type, or customization filter
-- one non-paginated service request and one SDK attempt
-- bounded projection of model id, model name, provider name, modalities,
-  response-streaming evidence, inference types, customization types, and model
-  lifecycle
-
-The model ARN remains adapter-private provider evidence in this first subset.
-The native control-plane result does not become a configured Bedrock Runtime
-route.
-
-The separately documented `bedrock-mantle` OpenAI-compatible `/models` surface
-is excluded. It has a different endpoint and protocol boundary and requires a
-separate driver decision.
-
-## Bedrock Access Evidence
-
-The first driver requires the exact `bedrock:ListFoundationModels` control-
-plane permission posture. It calls no runtime inference, AWS Marketplace,
-model agreement, or provider onboarding operation.
-
-AWS credential validity, IAM authorization, account eligibility, Marketplace
-subscription, third-party provider prerequisites, runtime permission, regional
-invocation availability, quota, rate, billing, and request acceptance remain
-independent evidence. The catalogue driver claims none of them from a returned
-model summary.
-
 ## Conformance
 
 Deterministic generated-type fixtures must prove:

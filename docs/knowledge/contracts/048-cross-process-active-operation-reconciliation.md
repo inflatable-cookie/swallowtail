@@ -185,35 +185,6 @@ foreign turns, stale cursors, and attachment drift fail closed. No prompt,
 abort, callback response, session resume, import, or management action is
 dispatched.
 
-`openai.background` implements exact-run reconciliation for the exact prepared
-public Responses route. One `GET /v1/responses/{response_id}` request maps
-queued or in-progress to active, completed to completed with bounded output and
-usage, incomplete or failed to failed, and cancelled to cancelled. It sends no
-create, prompt, retry, stream attachment, cancel, delete, callback, or session
-operation. The restored response/cursor checkpoint must match the current
-route binding exactly.
-
-`anthropic.managed-agent` implements exact-run reconciliation through its
-opt-in recoverable prepared profile. One restored checkpoint binds the exact
-prepared route, runtime run, provider session, environment, and adapter-private
-resource cursor. Observation uses only bounded `GET` session and paginated
-persisted-event requests for that session, with at most eight pages and 2,048
-events. It sends no message, interrupt, callback result, stream attachment,
-update, archive, or delete request.
-
-Running or rescheduling maps `Active`. Idle `requires_action` maps
-`WaitingForProviderInput`. Exact retries-exhausted evidence maps `Failed`. A
-persisted user-interrupt followed by the corresponding idle end-turn maps
-`Cancelled`. Natural idle end-turn maps `Completed` only when the ordered
-events attribute it to the exact operation-private submitted message. A bare
-terminated session or incomplete history maps `Unknown` unless stronger exact
-event evidence proves a terminal state. Missing pages, event gaps, foreign
-sessions, route drift, and resource drift fail closed.
-
-The checkpoint does not grant cleanup authority. Contract 022 defines a
-separate exact owned-resource cleanup binding for a recovered driver-owned
-session and environment.
-
 ACP `session/load` is not a reconciliation operation. Stable ACP defines load
 as restoring resumable session context, connecting requested MCP servers, and
 returning a ready session after replay. A route cannot make that operation
@@ -241,5 +212,3 @@ Portable and route tests must cover:
 - joined cleanup and provider-session preservation
 - exact run binding, bounded recovered output, and no state-changing request
 - waiting-for-provider-input run state and exact callback non-authority
-- Anthropic exact session/event attribution, pagination bounds, interrupt
-  ordering, ambiguous termination, and checkpoint-before-loss behavior

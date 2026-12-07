@@ -47,7 +47,7 @@ and 36 production routes.
 `deepseek-harness.jsonrpc` and `deepseek-harness.local-server` routes, plus
 the reviewed additive `swallowtail-adapter-zcode`,
 `swallowtail-adapter-cline`, `swallowtail-adapter-goose`,
-`swallowtail-adapter-copilot-cli`, `swallowtail-adapter-mistral-vibe`, `swallowtail-adapter-qoder`,
+`swallowtail-adapter-copilot-cli`,
 `swallowtail-adapter-openhands`, `swallowtail-adapter-kiro`, and
 `swallowtail-adapter-deepagents`. The tag is 40 packages and 47
 production routes. OpenHands Agent Server never reached a production route;
@@ -77,17 +77,12 @@ Protocols and transport:
 Opt-in adapters:
 
 - `swallowtail-adapter-alibaba-model-studio`
-- `swallowtail-adapter-anthropic`
-- `swallowtail-adapter-bedrock`
 - `swallowtail-adapter-claude-agent`
 - `swallowtail-adapter-cline`
 - `swallowtail-adapter-codex`
-- `swallowtail-adapter-command-code`
 - `swallowtail-adapter-copilot-cli`
 - `swallowtail-adapter-cursor`
 - `swallowtail-adapter-deepagents`
-- `swallowtail-adapter-deepseek`
-- `swallowtail-adapter-deepseek-harness`
 - `swallowtail-adapter-gemini`
 - `swallowtail-adapter-goose`
 - `swallowtail-adapter-grok`
@@ -95,41 +90,20 @@ Opt-in adapters:
 - `swallowtail-adapter-kimi-platform`
 - `swallowtail-adapter-kiro`
 - `swallowtail-adapter-llama-cpp`
-- `swallowtail-adapter-mistral-vibe`
-- `swallowtail-adapter-muse`
 - `swallowtail-adapter-opencode`
 - `swallowtail-adapter-ollama`
-- `swallowtail-adapter-oh-my-pi`
-- `swallowtail-adapter-openai`
 - `swallowtail-adapter-pi`
-- `swallowtail-adapter-qoder`
-- `swallowtail-adapter-qwen`
-- `swallowtail-adapter-xai`
-- `swallowtail-adapter-zcode`
 
 The `0.7.0` candidate contains 41 packages and preserves the 51 production
 routes from `v0.6.0`. The immutable `v0.6.0` tag contains 40 packages,
 including the unwired `swallowtail-adapter-openhands` package.
 
 Tom ruled on 2026-12-07: “remove any existing Antigravity implementation”.
-Current source drops `swallowtail-adapter-antigravity` and its
-`antigravity.catalogue` and `antigravity.headless` routes, leaving 40
-packages and 49 production routes. Tags through `v0.7.1` keep both in their
-inventories. The removal is breaking, so it lands on the 0.8 line and
-`release-baselines/removals-0.8.0.txt` lists all three. An ACP route to
-Google's `agy` CLI may follow later as a separately scoped reference
-implementation; nothing here claims or plans it.
-
-There is no umbrella crate or intentionally private implementation crate.
-Every package remains separately selectable. Selecting one grants no authority
-to use another, install a harness, acquire a model, start a server,
-authenticate, select billing, or claim provider support.
-
-A package addition, removal, merge, or private role requires architecture and
-contract review before manifest work. Additive candidates receive explicit
-source inventory and semantic API evidence before their first tag. Historical
-tag package, dependency, API, route, and release-note inventories remain
-immutable.
+The 0.8 source inventory contains 27 packages and 32 production routes.
+The [route disposition register](../architecture/route-dispositions.md)
+records the rulings behind the cuts. Tags through `v0.7.1` retain their
+original inventories. The reviewed removals list checks each dropped route
+and package against that tag.
 
 ## Windows Compatibility Qualification
 
@@ -185,14 +159,9 @@ This behavior narrowing means the overall change is not universally
 patch-compatible. Classify the implementation as a pre-1.0 minor change;
 Contract 029 route claims and qualifications remain separate.
 
-Immutable `v0.3.3` was the prior tagged release. Source after that tag removed
-the previously guaranteed but unqualified `minimal` reasoning value from exact
-GPT-5.6 `openai.background` preparation. That guaranteed-behavior shrink is
-breaking under this contract: the next source release from current `main` must
-advance the coordinated pre-1.0 minor rather than use `0.3.4`. This
-classification does not select, tag, or authorize a release; the eventual
-release notes must name the removed value, the corrected opaque facade point,
-and the fail-before-effects upgrade behavior.
+The transition from immutable `v0.3.3` to `v0.4.0` classified removal of the
+previously guaranteed GPT-5.6 `minimal` reasoning value as breaking.
+See the [v0.4.0 release notes](../../releases/0.4.0.md).
 
 Breaking changes include removing or incompatibly changing public items,
 raising MSRV, shrinking a guaranteed provider range, removing a capability or

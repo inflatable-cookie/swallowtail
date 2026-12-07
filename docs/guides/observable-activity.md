@@ -236,10 +236,8 @@ missing kinds remain `Unavailable` inside that exact route profile.
 | `gemini-cli.acp` | interactive session | assistant and provider-tool lifecycle; operational thought-channel warnings do not become reasoning summaries |
 | `kimi-code.acp` | interactive session | assistant, readable thought, plan, and provider-tool lifecycle |
 | `pi.rpc` | structured run, interactive session | native message, readable-thinking, provider-tool, compaction, retry, warning, and unknown lifecycle |
-| `qwen.headless` | structured run, interactive session | qualified partial-message lifecycle for assistant, readable-thinking, and provider-tool records |
 | `kimi-code.local-server` | structured run, interactive session | cursor-admitted turn, step, assistant, thought, tool, shell, subagent, task, compaction, retry, warning, and unknown lifecycle |
 | `opencode.http` | structured run, interactive session | range-segmented SSE message, reasoning, tool, step, warning, and unknown lifecycle; exact `1.14.51` remains thinner |
-| `anthropic.managed-agent` | structured run | authoritative persisted completions only; provider and MCP tools are provider-owned, custom tools remain callbacks |
 | `claude-code.headless` | structured run | completion-only assistant and provider-tool records; no selected partial or readable-reasoning channel |
 | `claude-code.response-only` | structured run | one completion-only final assistant record; tools and unknown stream events fail closed |
 | `gemini-cli.headless` | structured run | assistant updates plus completion-only correlated tool records; tool parameters and output excluded |
@@ -262,31 +260,23 @@ output, not a harness work log.
 
 | Route | Ordinary prepared profiles | Exact activity |
 | --- | --- | --- |
-| `anthropic.messages` | structured run, interactive session | complete assistant lifecycle; optional structured provider web-search lifecycle; session consumer-tool lifecycle correlated with the direct-tool exchange |
 | `kimi-platform.chat-completions` | structured run | complete assistant lifecycle and update-plus-completion readable reasoning summary |
-| `deepseek.chat-completions` | structured run, interactive session | assistant updates and completion; session consumer-tool completion correlated with the direct-tool exchange |
 | `alibaba-model-studio.chat-completions` | structured run, interactive session | complete assistant lifecycle |
-| `openai.background-responses` | structured run | complete assistant lifecycle |
-| `xai.responses` | structured run, interactive session | complete assistant lifecycle |
-| `amazon-bedrock.runtime` | structured run | complete assistant lifecycle |
 | `ollama.attached` | structured run, interactive session | assistant updates and completion |
 | `llama-cpp.attached` | structured run | complete assistant lifecycle without server ownership |
 
 Streamed final-answer deltas use `FinalAnswerText`. The final
-`OutputAvailable` event remains separate. Anthropic provider search and
-consumer tools disclose identity and lifecycle only; their arguments, results,
-and exchange bodies remain on existing typed surfaces.
+`OutputAvailable` event remains separate.
 
 Kimi Platform exposes only the K3 client-visible thought channel selected by
-its qualified route. DeepSeek reasoning continuation and xAI encrypted
-thinking remain private. Billed cost, usage, request correlation, rate,
+its qualified route. Billed cost, usage, request correlation, rate,
 quota, cache, retention, cancellation, recovery, cleanup, and model residency
 remain separate evidence.
 
 The machine-checked applicability inventory lives in
 `direct-activity-applicability.json`. Adapter conformance checks the positive
 profiles against decoded runtime traces. Adapter prepared-facade conformance
-also checks all 13 catalogue, inventory, realtime-media, and serving-only
+also checks all seven catalogue, inventory, realtime-media, and serving-only
 operations as `NotApplicable`. Realtime media events remain on their dedicated
 session surfaces.
 

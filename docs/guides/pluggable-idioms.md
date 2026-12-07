@@ -1,7 +1,7 @@
 # Pluggable Idioms
 
 Use `swallowtail-idioms` to learn, store, select, and deliver behavioral
-preferences ("idioms") — the substrate Command Code's taste exposes — as a
+preferences ("idioms") as a
 provider-neutral consumer mechanism. Idioms are typed constraints with
 confidence and provenance, scoped to user, project, or package. New to the
 shared vocabulary? Read [Key Concepts](key-concepts.md).

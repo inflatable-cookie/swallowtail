@@ -38,8 +38,7 @@ The pre-session path that admits a configured instance before the prepared
 facade. See [connection lifecycle](connection-lifecycle.md).
 
 - **Addable route** — one adapter-local `AddableRouteDescriptor` a consumer
-  may offer to add. Only `anthropic.messages`, `deepseek.continuation`,
-  `codex.app-server`, `claude-agent.acp`, `ollama.attached`, and
+  may offer to add. `codex.app-server`, `claude-agent.acp`, `ollama.attached`, and
   `llama-cpp.attached` currently export one. Remaining production routes,
   including `codex.exec` and `llama-cpp.owned`, stay on the prepared-facade
   path. Topology is hosted, installed, or local-runtime; it is not

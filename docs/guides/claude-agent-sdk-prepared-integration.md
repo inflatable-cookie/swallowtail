@@ -684,14 +684,13 @@ declared optional field, including `source` added at `0.3.274`, and discards
 it, so a required connected server stays admitted
 however much declared metadata its row carries, and `failed`, `needs-auth`,
 and `disabled` rows reach their bounded failure codes instead of collapsing
-into `mcp_status_invalid`. Raw error text, configuration, URLs, headers,
-paths, and tool descriptions never cross into open evidence, and any row key
-the declaration does not permit — or a row count, name, or status outside the
-declared set — still fails the open. The pre-repair contradiction is frozen
-with the full Card 145 Desktop diagnostic tuple and the row-shape corpus in
-the adapter's bounded regression fixtures; the only shape the frozen
-artifacts cannot settle is whether a real native row ever carries an
-undeclared top-level field, which stays fail-closed.
+into `mcp_status_invalid`. The 0.3.323 through 0.3.337 originals add
+`transport: "stdio"` as the sole undeclared field the sidecar admits and
+discards for those pairs. Other undeclared keys and invalid row counts,
+names, or statuses fail the open. Raw error text, configuration, URLs,
+headers, paths, and tool descriptions stay inside the sidecar. The Card 145
+Desktop diagnostic and the adapter's bounded regression fixtures retain
+the original row-shape contradiction.
 
 Every admitted MCP call goes through `canUseTool` exactly like `Edit` or
 `Bash`. `Options.allowedTools` is never set, including under `acceptEdits`.

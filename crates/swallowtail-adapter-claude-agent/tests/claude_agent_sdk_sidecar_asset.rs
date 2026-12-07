@@ -2398,6 +2398,8 @@ fn native_stdio_mcp_status_metadata_preserves_the_bounded_projection() {
         ),
         ("mcp-native-stdio", "0.3.322", "2.1.322", None),
         ("mcp-native-http", "0.3.337", "2.1.337", None),
+        ("mcp-native-error-code", "0.3.337", "2.1.337", None),
+        ("mcp-native-capabilities", "0.3.337", "2.1.337", None),
         ("mcp-native-unknown", "0.3.337", "2.1.337", None),
     ] {
         let mut sidecar = SidecarProcess::start_scenario_with_pair(scenario, sdk, native);

@@ -73,15 +73,14 @@ The first [Linux original run](https://github.com/inflatable-cookie/swallowtail/
 completed all 165 cases. The 135 cases without declared MCP passed. The
 30 stdio MCP cases stopped before a turn with `mcp_status_invalid`.
 
-The exact `2.1.337` Linux x64 executable emits `transport` on native
-`mcp_status` rows and can attach `error_code` and `capabilities` to
-local stdio rows. The root SDK entry returns those rows directly. The
-SDK declaration still describes the earlier shape. For the new pairs,
-the sidecar accepts the explicit `stdio` transport and discards these
-metadata fields. Required server readiness, exact names, the callback
-boundary and the projected row shape stay strict. The added parser
-branch runs only when there are declared MCP servers, so the Linux
-follow-up can reuse the 135 passing cases.
+All 60 passing MCP cases on Linux x64 and Darwin arm64 observed
+`transport: "stdio"` as the sole field outside the SDK declaration. The
+root SDK entry returns those native `mcp_status` rows directly. For the
+new pairs, the sidecar accepts and discards the exact stdio transport
+field. The fake-only `error_code` and `capabilities` specimens cause open
+to fail with `mcp_status_invalid`, as do other undeclared fields and
+non-stdio transport values. The 60 recorded rows meet the narrower gate.
+The 135 earlier Linux cases exercised paths without declared MCP servers.
 
 The v1 package/native boundary, unpublished gaps, default
 `0.3.293`/`2.1.293`, independent Node/wire/source axes and registered-tool

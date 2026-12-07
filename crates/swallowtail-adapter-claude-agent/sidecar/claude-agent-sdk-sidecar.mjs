@@ -730,16 +730,13 @@ const MCP_STATUS_DECLARED_KEYS = new Set([
   "tools",
 ]);
 
-// The newer native mcp_status rows carry these fields even though the SDK
-// declaration still describes the earlier shape. The scoped stdio projection
-// uses only the connection status. The 0.3.337 fixture binds the exact artifacts.
-const MCP_STATUS_NATIVE_STDIO_KEYS = new Set(["transport", "error_code", "capabilities"]);
-
 function projectMcpStatuses(reported, servers, sdkVersion) {
   if (!Array.isArray(reported) || reported.length !== servers.length) {
     throw new SidecarFailure("mcp_status_invalid");
   }
-  const nativeStdioMetadata = Number(sdkVersion.split(".")[2]) >= 323;
+  // The frozen 0.3.323–0.3.337 originals add only transport: "stdio" to
+  // the SDK-declared row keys for the selected MCP cases.
+  const supportsNativeStdioTransport = Number(sdkVersion.split(".")[2]) >= 323;
   const projected = [];
   for (const server of servers) {
     const row = reported.find((entry) => entry && entry.name === server.name);
@@ -749,13 +746,10 @@ function projectMcpStatuses(reported, servers, sdkVersion) {
     for (const key of Object.keys(row)) {
       if (
         !MCP_STATUS_DECLARED_KEYS.has(key) &&
-        !(nativeStdioMetadata && MCP_STATUS_NATIVE_STDIO_KEYS.has(key))
+        !(supportsNativeStdioTransport && key === "transport" && row.transport === "stdio")
       ) {
         throw new SidecarFailure("mcp_status_invalid");
       }
-    }
-    if (Object.hasOwn(row, "transport") && row.transport !== "stdio") {
-      throw new SidecarFailure("mcp_status_invalid");
     }
     const status = row.status;
     let kind;

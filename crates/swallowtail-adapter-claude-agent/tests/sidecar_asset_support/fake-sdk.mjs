@@ -763,7 +763,7 @@ function editingSession(prompt, options, child) {
 // (package/sdk.d.ts:1226) permits optional `serverInfo`, `error`, `config`,
 // `scope`, `source`, and `tools` on every row, and the shipped
 // `mcpServerStatus` query passes native `mcp_status` rows through unchanged.
-// The fake therefore emits all six declared optional fields on every row —
+// The fake therefore emits the declared optional fields on the legacy rows —
 // with fixture-only marker values the sidecar must never project — instead of
 // only `{name, status}`. The remaining scenarios keep the bounded axis
 // honest: each distinct status drives the same declared metadata, and the
@@ -803,9 +803,12 @@ function mcpStatusRows(options) {
   }));
   if (SCENARIO.startsWith("mcp-native-")) {
     rows.forEach((row) => {
+      // Match the key set retained from the currentness originals before
+      // applying the fixture's individual invalid-field controls.
+      delete row.error;
       row.transport = SCENARIO === "mcp-native-http" ? "http" : "stdio";
-      row.capabilities = { experimental: { "fixture-only": true } };
-      if (status === "failed") row.error_code = "fixture-only-native-error";
+      if (SCENARIO === "mcp-native-capabilities") row.capabilities = { experimental: {} };
+      if (SCENARIO === "mcp-native-error-code") row.error_code = "fixture-only-native-error";
       if (SCENARIO === "mcp-native-unknown") row.unknown = "fixture-only-unknown";
     });
   } else if (SCENARIO === "mcp-undeclared-url") {

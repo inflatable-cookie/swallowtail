@@ -1,0 +1,4 @@
+# Reviewed removals from tagged v0.7.1 on the 0.8 line (Contract 036).
+# One tab-separated row per dropped route or package:
+# <route|package>	<name>	<ruling date YYYY-MM-DD>	<reason>
+# The gates fail on an unlisted drop and on a stale row.

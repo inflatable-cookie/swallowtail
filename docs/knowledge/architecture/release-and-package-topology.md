@@ -134,7 +134,8 @@ tag contents, or evidence.
 
 ## Version And Toolchains
 
-All packages in the current source candidate share coordinated version `0.7.1`.
+All packages in current source share coordinated version `0.8.0`, the open 0.8
+line ahead of release prepare.
 
 - unified MSRV: Rust `1.97.1` for the source after `v0.6.0` (the next
   pre-1.0 minor, `0.7.0`); `v0.2.0` through `v0.6.0` keep Rust `1.95.0`

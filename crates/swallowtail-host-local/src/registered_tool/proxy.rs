@@ -46,6 +46,7 @@ struct ProxyState {
     rendezvous_claimed: AtomicBool,
     rendezvous: Mutex<Option<Arc<RendezvousState>>>,
     closed: AtomicBool,
+    authenticated_initialize_received: AtomicBool,
     ready: Mutex<bool>,
     ready_changed: Condvar,
 }
@@ -74,6 +75,7 @@ impl RegisteredToolProxyServer {
             rendezvous_claimed: AtomicBool::new(false),
             rendezvous: Mutex::new(None),
             closed: AtomicBool::new(false),
+            authenticated_initialize_received: AtomicBool::new(false),
             ready: Mutex::new(false),
             ready_changed: Condvar::new(),
         });
@@ -119,9 +121,10 @@ impl RegisteredToolProxyServer {
         );
         let wait_bound = remaining.min(READY_WAIT);
         if wait_bound.is_zero() {
-            return Err(failure(
+            return Err(readiness_failure(
+                &self.state,
                 "swallowtail.registered_tool.proxy_not_ready",
-                "Registered tool proxy did not reach its ready barrier",
+                "the open deadline expired before the ready wait began",
             ));
         }
         let deadline = Instant::now() + wait_bound;
@@ -129,9 +132,10 @@ impl RegisteredToolProxyServer {
         while !*ready && !self.state.closed.load(Ordering::Acquire) {
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
-                return Err(failure(
+                return Err(readiness_failure(
+                    &self.state,
                     "swallowtail.registered_tool.proxy_not_ready",
-                    "Registered tool proxy did not reach its ready barrier",
+                    &format!("the ready wait elapsed after {wait_bound:?}"),
                 ));
             }
             let (next, timeout) = self
@@ -141,9 +145,10 @@ impl RegisteredToolProxyServer {
                 .expect("proxy ready wait lock poisoned");
             ready = next;
             if timeout.timed_out() {
-                return Err(failure(
+                return Err(readiness_failure(
+                    &self.state,
                     "swallowtail.registered_tool.proxy_not_ready",
-                    "Registered tool proxy did not reach its ready barrier",
+                    &format!("the ready wait elapsed after {wait_bound:?}"),
                 ));
             }
         }
@@ -151,9 +156,10 @@ impl RegisteredToolProxyServer {
             self.expire_rendezvous();
             Ok(())
         } else {
-            Err(failure(
+            Err(readiness_failure(
+                &self.state,
                 "swallowtail.registered_tool.proxy_closed",
-                "Registered tool proxy closed before its ready barrier",
+                "the proxy closed before the ready handshake completed",
             ))
         }
     }
@@ -384,6 +390,9 @@ fn dispatch_request(state: &Arc<ProxyState>, body: &[u8]) -> (u16, Vec<u8>) {
                     error(Some(id), -32602, "Unsupported MCP protocol version"),
                 );
             }
+            state
+                .authenticated_initialize_received
+                .store(true, Ordering::Release);
             if state.kernel.mark_ready().is_err() {
                 return (
                     200,
@@ -439,6 +448,24 @@ fn dispatch_request(state: &Arc<ProxyState>, body: &[u8]) -> (u16, Vec<u8>) {
 
 fn is_ready(state: &ProxyState) -> bool {
     *state.ready.lock().expect("proxy ready lock poisoned")
+}
+
+fn readiness_failure(state: &ProxyState, code: &'static str, reason: &str) -> RuntimeFailure {
+    let connection_observed = state.connection_claimed.load(Ordering::Acquire) != 0;
+    let initialize_received = state
+        .authenticated_initialize_received
+        .load(Ordering::Acquire);
+    let handshake = if initialize_received {
+        "a valid authenticated initialize was received, but readiness was not confirmed"
+    } else if connection_observed {
+        "an authenticated courier connection was observed, but no valid initialize was received"
+    } else {
+        "no authenticated courier connection was observed"
+    };
+    RuntimeFailure::new(swallowtail_core::SafeDiagnostic::new(
+        code,
+        format!("Registered tool proxy {reason}; {handshake}"),
+    ))
 }
 
 fn tools_list(state: &ProxyState) -> Value {

@@ -3,10 +3,15 @@
 import cp from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";
 import { PassThrough } from "node:stream";
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 const config = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const events = [], children = [];
+function saveObservation(value) {
+  const next = config.observation + ".next";
+  writeFileSync(next, JSON.stringify(value));
+  renameSync(next, config.observation);
+}
 function observeMcpStatus(stream) {
   let pending = "";
   const push = stream.push;
@@ -29,7 +34,7 @@ function observeMcpStatus(stream) {
       }));
       events.push({event:"native_mcp_status", rows:shape});
       // A rejected open can stop the sidecar before its exit observer runs.
-      writeFileSync(config.observation, JSON.stringify({events}));
+      saveObservation({events});
     }
     if (pending.length > 1048576) pending = "";
     return push.call(this, chunk, encoding);
@@ -59,18 +64,27 @@ cp.spawn = (command, args, options) => {
 syncBuiltinESMExports();
 if (process.argv[3] === "--prepared") {
   const output = process.stdout.write.bind(process.stdout);
+  const savePrepared = () => saveObservation({
+    events, children: children.length, allWaited: children.every((child) => child.exited),
+  });
+  let closed = false;
   let pending = "";
   process.stdout.write = (chunk, ...args) => {
     pending += chunk.toString();
     while (pending.includes("\n")) {
       const end = pending.indexOf("\n");
-      events.push({ event: "wire", ...JSON.parse(pending.slice(0,end)) });
+      const record = JSON.parse(pending.slice(0, end));
       pending = pending.slice(end+1);
+      events.push({ event: "wire", ...record });
+      // The host can reap the sidecar as soon as it reads the close receipt.
+      if (record.type === "response" && record.command === "close") {
+        savePrepared();
+        closed = true;
+      }
     }
     return output(chunk, ...args);
   };
-  process.on("exit", () => writeFileSync(config.observation, JSON.stringify({events,
-    children:children.length, allWaited:children.every(c=>c.exited)})));
+  process.on("exit", () => { if (!closed) savePrepared(); });
   await import(pathToFileURL(config.sidecar).href);
 } else {
 const input = new PassThrough();

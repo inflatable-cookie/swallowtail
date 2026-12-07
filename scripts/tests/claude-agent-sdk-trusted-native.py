@@ -1,7 +1,6 @@
 """Owned fake/self-test for the narrow trusted-original runner; no vendor runs."""
 
 import copy
-import hashlib
 import importlib.util
 import io
 import json
@@ -50,26 +49,66 @@ class TrustedTests(unittest.TestCase):
             inventory["versions"],
             ["0.3.322"] + [row["sdk_version"] for row in artifacts],
         )
+        remaining_cases = [
+            ("prepared", "allow", False),
+            ("prepared", "deny", False),
+            ("prepared", "user-deny", False),
+            ("prepared", "managed-deny", False),
+            ("prepared", "error", False),
+            ("prepared", "mcp-allow", False),
+            ("prepared", "mcp-deny", False),
+            ("prepared", "deadline", True),
+            ("prepared", "cancel", True),
+            ("prepared", "next-turn", True),
+            ("sdk-options", "selected-user-deny", False),
+        ]
+        for version in ("0.3.323", "0.3.324"):
+            self.assertEqual(
+                T.qualification_cases(T.CURRENT_SCOPE, "darwin-arm64", version), []
+            )
         self.assertEqual(
-            T.qualification_cases(T.CURRENT_SCOPE, "darwin-arm64"),
-            [
-                ("prepared", "allow", False),
-                ("prepared", "deny", False),
-                ("prepared", "user-deny", False),
-                ("prepared", "managed-deny", False),
-                ("prepared", "error", False),
-                ("prepared", "mcp-allow", False),
-                ("prepared", "mcp-deny", False),
-                ("prepared", "deadline", True),
-                ("prepared", "cancel", True),
-                ("prepared", "next-turn", True),
-                ("sdk-options", "selected-user-deny", False),
-            ],
+            T.qualification_cases(T.CURRENT_SCOPE, "darwin-arm64", "0.3.325"),
+            remaining_cases[1:],
         )
         self.assertEqual(
-            T.qualification_cases(T.CURRENT_SCOPE, "linux-x64"),
+            T.qualification_cases(T.CURRENT_SCOPE, "darwin-arm64", "0.3.326"),
+            remaining_cases,
+        )
+        self.assertEqual(
+            T.qualification_cases(T.CURRENT_SCOPE, "linux-x64", "0.3.323"),
             [("prepared", "mcp-allow", False), ("prepared", "mcp-deny", False)],
         )
+
+    def test_prepared_observation_survives_sidecar_kill_after_close_receipt(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            sidecar = root / "owned.mjs"
+            sidecar.write_text("""
+                process.stdout.write(JSON.stringify({
+                  type: "response", command: "close", success: true
+                }) + "\\n");
+                process.kill(process.pid, "SIGKILL");
+            """)
+            observation = root / "observation.json"
+            config = root / "config.json"
+            config.write_text(
+                json.dumps({"sidecar": str(sidecar), "observation": str(observation)})
+            )
+            result = subprocess.run(
+                [
+                    "node",
+                    str(ROOT / "scripts/claude-agent-sdk-trusted-sidecar.mjs"),
+                    str(config),
+                    "--prepared",
+                ],
+                capture_output=True,
+                timeout=5,
+            )
+            self.assertEqual(result.returncode, -9, result.stderr)
+            saved = json.loads(observation.read_text())
+            self.assertEqual(
+                saved["events"], [{"event": "wire", **json.loads(result.stdout)}]
+            )
 
     def test_owned_mcp_peer_dispatches_and_returns_the_exact_result(self):
         with tempfile.TemporaryDirectory() as temporary:

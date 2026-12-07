@@ -13,7 +13,7 @@ fn version(value: &serde_json::Value, field: &str) -> Version {
 fn continuity_segments_freeze_the_exact_maintained_window() {
     let corpus: serde_json::Value = serde_json::from_str(CORPUS).expect("corpus parses");
     assert_eq!(corpus["qualified_range"]["baseline"], "0.80.0");
-    assert_eq!(corpus["qualified_range"]["latest"], "0.171.0");
+    assert_eq!(corpus["qualified_range"]["latest"], "0.174.0");
     assert_eq!(corpus["selected_method"], "thread/resume");
 
     let segments = corpus["segments"].as_array().expect("segments");
@@ -26,6 +26,7 @@ fn continuity_segments_freeze_the_exact_maintained_window() {
         "0.157.0", "0.157.1", "0.158.0", "0.159.0", "0.159.1", "0.159.2", "0.159.3", "0.160.0",
         "0.160.1", "0.161.0", "0.162.0", "0.162.1", "0.163.0", "0.164.0", "0.165.0", "0.166.0",
         "0.167.0", "0.167.1", "0.167.2", "0.168.0", "0.169.0", "0.169.1", "0.170.0", "0.171.0",
+        "0.172.0", "0.173.0", "0.174.0",
     ] {
         let checkpoint = Version::parse(checkpoint).expect("checkpoint");
         assert_eq!(

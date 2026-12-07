@@ -1,0 +1,136 @@
+{
+  "route": "codex.app-server",
+  "selectedInvocation": [
+    "app-server",
+    "--listen",
+    "stdio://"
+  ],
+  "selectedMappedWireShapeUnchanged": true,
+  "selectedMethods": [
+    "initialize",
+    "initialized",
+    "model/list",
+    "thread/start",
+    "thread/resume",
+    "thread/list",
+    "thread/read",
+    "thread/archive",
+    "thread/unarchive",
+    "thread/delete",
+    "turn/start",
+    "turn/interrupt",
+    "item/tool/call",
+    "item/*/requestApproval",
+    "item/tool/requestUserInput"
+  ],
+  "byteIdenticalAcrossAllFourPoints": {
+    "codex-rs/app-server/src/request_processors/initialize_processor.rs": "3074d588d6dd18067b4b0b380e4903f1176b4bc3f5d1c650d87694b437b541fd",
+    "codex-rs/app-server/src/request_processors/catalog_processor.rs": "182fac09d0de7a27bfe36af9b959c1a9260e1973a27a69f54443b3308e64621e",
+    "codex-rs/app-server/src/request_processors/thread_resume_account.rs": "1e30189b7a03486247935863bdc8c9740bb020ef2375596c39ebc3436b0cfea2",
+    "codex-rs/thread-store/src/local/history_revision.rs": "78bcb769bc390342580d27f01a2e557468f43ed94fa0f26f39ddbd873e01be00",
+    "codex-rs/state/migrations/0062_threads_attached_parent.sql": "d0ea9bbff023692fb2076bd9b3ba9f750f6382161a01a4b51a19bd84b65358bd"
+  },
+  "classifiedDeltas": {
+    "codex-rs/app-server-protocol/src/protocol/v2/model.rs": "adds Daybreak availability to ModelAccessPrograms and folds CoreMultiAgentVersion::V3 onto wire V2; mapped model/list pagination and existing fields are unchanged",
+    "codex-rs/app-server-protocol/src/protocol/v2/shared.rs": "adds API-key, project, and organization spend-limit CodexErrorInfo variants; existing error variants and codes are unchanged",
+    "codex-rs/app-server-protocol/src/protocol/v2/thread.rs": "switches cwd and runtimeWorkspaceRoots to LegacyAppPathString while preserving their JSON string wire shape, adds optional daybreakProgramPropagationEnrolled, and adds optional thread/delete savedSideChatIds behind an experimental capability; the selected requests omit every new field",
+    "codex-rs/app-server-protocol/src/protocol/v2/thread_data.rs": "keeps Thread.cwd as a JSON string while adding an optional daybreakProgramPropagationEnrolled field; selected thread/list, thread/read, thread/resume, and catalogue projections are unchanged",
+    "codex-rs/app-server-protocol/src/protocol/v2/turn.rs": "documents additionalContext replacement semantics; the adapter does not send additionalContext, and turn/start and turn/interrupt wire fields are unchanged",
+    "codex-rs/app-server-protocol/src/protocol/v2/item.rs": "adds optional promptWellbeingResults and imageMetadata, and widens dynamic tool replies to an untagged union that still accepts the adapter's existing {success, contentItems} reply; selected item notifications and registered-tool replies remain valid",
+    "codex-rs/app-server/src/bespoke_event_handling.rs": "adds supportedResultFormat to dynamic tool call params, moves approval completion into core, and publishes additively extended item payloads; the adapter ignores the new request field and its contentItems reply is accepted unchanged",
+    "codex-rs/app-server/src/config_manager.rs": "adds async managed-config resolution and Guardian policy loading; a host/MDM [config_server] remains authoritative and fail-closed for selected app-server startup",
+    "codex-rs/app-server/src/in_process_bootstrap.rs": "awaits managed-config loader updates so an administrator-enrolled config_server survives auth changes",
+    "codex-rs/app-server/src/message_processor.rs": "wires parent MCP bindings, connection replay state, deferred fsReadFile encoding, and voice settings RPCs; none of those surfaces is selected by the adapter",
+    "codex-rs/app-server/src/outgoing_message.rs": "tracks per-connection replay receipts and serializes resume replays; pending server requests still replay to the selected connection in order",
+    "codex-rs/app-server/src/request_processors/thread_delete.rs": "adds optional savedSideChatIds handling and calls preflight_delete_threads; the adapter sends only threadId, so an attached child of the target still refuses before effect",
+    "codex-rs/app-server/src/request_processors/thread_lifecycle.rs": "retires prior resume replays, restores evicted MCP results, and bounds resume replay tasks; selected resume responses, turn pages, and item payloads keep their shape and ordering guarantees",
+    "codex-rs/app-server/src/request_processors/thread_processor.rs": "converts legacy path strings back to absolute path roots, reads live thread metadata from the loaded snapshot, and returns JSON-RPC errors from stored-thread projection; selected thread/start, thread/resume, thread/list, and thread/read fields are unchanged",
+    "codex-rs/app-server/src/request_processors/turn_processor.rs": "validates sandboxPolicy conversion, passes optional additionalContext through, and admits native agent-mail injection for child threads; the selected root turn path keeps its input, approval, and failure mapping",
+    "codex-rs/app-server/src/startup_config.rs": "adds startup OAuth serving and config-server login errors; the selected app-server invocation does not use startup config or startup OAuth",
+    "codex-rs/cloud-config/src/bundle_loader.rs": "defers config-server discovery and keeps the active loader across auth updates; absent [config_server] still follows the ChatGPT managed-config path",
+    "codex-rs/cloud-config/src/config_server.rs": "retries failed discovery on later reads while retaining a successful loader's refresh worker; login-required failures stay non-interactive and fatal",
+    "codex-rs/config/src/config_requirements.rs": "adds gateway shorthand, credential permission validation, and network pattern validation to host/MDM requirements only",
+    "codex-rs/config/src/config_server.rs": "adds ConfigServerResolution as a runtime value; administrator requirements stay separate",
+    "codex-rs/linux-sandbox/src/bwrap.rs": "0.174.0 rewrites writable-alias and unreadable-root mounts; selected app-server workspace roots keep their exact writable root set and protected metadata names",
+    "codex-rs/protocol/src/permissions.rs": "adds the PreSandboxExecutable projection used to locate a sandbox executable; selected read-only and workspace-write projections are unchanged",
+    "codex-rs/rollout/src/rollout_reference_index.rs": "replaces attached_child with external_attached_child so a child included in the same deletion set is not treated as external; a root-only selected delete is unchanged",
+    "codex-rs/sandboxing/src/bwrap.rs": "uses the PreSandboxExecutable projection only for executable lookup; selected app-server sandbox enforcement is unchanged",
+    "codex-rs/state/src/runtime/threads.rs": "removes unused spawn-path lookup helpers; ordinary listing still applies EXCLUDE_ATTACHED_THREADS",
+    "codex-rs/thread-store/src/local/delete_thread.rs": "preflight_delete_threads keeps the attached-child refusal and adds fork-reference checks only when saved side chats are included; the adapter includes none",
+    "codex-rs/thread-store/src/local/live_writer.rs": "adds realtime sealing, rejects model-context-only inherited history, and skips SQLite projection when a rollback journal is preferred; the selected resume still reuses only an unchanged rollout revision and the canonical rollout remains authoritative"
+  },
+  "attachedChildLifecycleResolution": {
+    "research467Baseline": "0.165.0",
+    "externalAttachedChildCheckIntroduced": "0.174.0",
+    "rootOnlyDeleteStillRefusesExternalAttachedChild": true,
+    "adapterSendsNoSavedSideChatIds": true,
+    "ordinaryListKeepsExcludeAttachedThreads": true,
+    "adapterSendsNoAttachedRelationFilter": true,
+    "refusalMapsToFailedBeforeEffect": true,
+    "deleteAffectedScopeRemainsProviderDefinedDescendants": true
+  },
+  "bestEffortDescendantRestoreMilestone": {
+    "introducedIn": "0.166.0",
+    "behaviorRevision": "codex.app-server.lifecycle.v1.best-effort-descendant-restore",
+    "maintainedThrough": "0.174.0",
+    "restoreAffectedScopeRemainsTargetOnly": true,
+    "wireRequestAndResponseUnchanged": true,
+    "emitsThreadUnarchivedPerRestoredId": true
+  },
+  "paginatedResumeAndAccountCheck": {
+    "historyRevisionByteIdenticalThrough0_174_0": true,
+    "resumeModelContextReuseEquivalentOnSelectedPath": true,
+    "cliResumeAccountCheckClients": [
+      "codex-tui",
+      "codex_exec"
+    ],
+    "swallowtailClientNameExempt": true
+  },
+  "managedConfigServerClassification": {
+    "introducedInCloudConfig": "0.165.0",
+    "wiredIntoEmbeddedBootstrap": "0.166.0",
+    "subsequentChanges": [
+      "0.171.0",
+      "0.172.0",
+      "0.173.0",
+      "0.174.0"
+    ],
+    "nonInteractiveAuth": true,
+    "requiresOperatorRuling": false,
+    "embeddedBootstrapRetainsConfigServer": "0.166.0..=0.174.0",
+    "applicationNetworkConsumesManagedLoader": "0.166.0..=0.174.0",
+    "configServerDiscovery": "startup discovery failure surfaces once and later reads retry; a successful loader keeps its refresh worker",
+    "gatewayShorthand": "local managed requirements expand gateway before merge; administrator requirements remain authoritative"
+  },
+  "bwrapGateResolution": {
+    "research463GateClosed": true,
+    "reusedFromResearch487": true,
+    "allFourPointsTrustedSigstoreVerified": true,
+    "trustedRootVerified": true,
+    "fulcioChainVerifiedAtIntegratedTime": true,
+    "rekorSetVerifiedAgainstTrustedKey": true,
+    "allFourHopsEmbeddedInLinuxCodex": true,
+    "bwrapSourceAndVendorCByteIdentical": true,
+    "protectedMetadataPathNames": [
+      ".git",
+      ".agents",
+      ".codex",
+      ".aws"
+    ]
+  },
+  "boundedUnmappedAdditions": [
+    "thread/delete savedSideChatIds",
+    "thread/guardianReview toolCall and rootEvidence",
+    "dynamic-tool structuredContent replies",
+    "thread/start daybreakProgramPropagationEnrolled and Daybreak access metadata",
+    "account voice settings RPCs",
+    "config-server startup OAuth and login recovery",
+    "native agent-mail injection",
+    "realtime sealing",
+    "plugins default enablement"
+  ],
+  "noPrompt": true,
+  "noLiveSession": true,
+  "noHostMutation": true,
+  "downloadedBinariesExecuted": false
+}

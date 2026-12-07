@@ -1,11 +1,15 @@
 use crate::{
     AcpHarness, AcpPreparationInput, AcpPreparationProbe, AcpPreparedIntegration,
-    AcpSessionProfileInput, access::AmbientAccess, descriptor::AgentInfo, prepare_acp,
+    AcpSessionProfileInput,
+    access::{AccessPolicy, ready_access},
+    descriptor::AgentInfo,
+    prepare_acp,
     selection::VersionProbe,
 };
 use futures_executor::block_on;
 use swallowtail_core::{
-    AccessProfileId, AccessStatus, ConfiguredInstanceId, CredentialState, EndpointAuthorization,
+    AccessProfile, AccessProfileId, AccessStatus, ConfiguredInstanceId, CredentialMechanism,
+    CredentialRef, CredentialState, EndpointAudience, EndpointAuthorization, EntitlementMetering,
     EntitlementState, ExecutionHostId, InstanceRevision, InterfaceBehaviorRevision,
     InterfaceCompatibilityClaim, InterfaceCompatibilityClaimId, InterfaceNewerVersionPosture,
     InterfaceSupportStatus, InterfaceVersion, InterfaceVersionAxis, InterfaceVersionBinding,
@@ -14,9 +18,9 @@ use swallowtail_core::{
 };
 use swallowtail_runtime::{
     CleanupOutcome, Deadline, DiscoveryCancellation, EnvironmentRef, ExecutableRef,
-    InstalledExecutableTarget, MonotonicInstant, PreparationFailure, PreparationStage,
-    PreparedAccessEvidence, RequestId, RuntimeFailure, ScopeId, WorkingResourceRef,
-    installed_probe_codes,
+    InstalledExecutableTarget, InteractiveSessionDriver, MonotonicInstant, PreparationFailure,
+    PreparationStage, PreparedAccessEvidence, RequestId, RuntimeFailure, ScopeId,
+    WorkingResourceRef, installed_probe_codes,
 };
 
 #[path = "../../../tests/support/mod.rs"]
@@ -36,6 +40,9 @@ const RELEASE_AXIS: &str = "fixture-dated.release";
 const RELEASE_DATE: &str = "2026-07-01";
 const QUALIFIED_BUILD: &str = "2026.07.01-41b2de7";
 const OTHER_BUILD: &str = "2026.07.01-deadbee";
+const SUBSCRIPTION_PROFILE: &str = "fixture-dated.subscription";
+const SUBSCRIPTION_AUDIENCE: &str = "fixture-dated.oauth";
+const AUTHORITY: SupportAuthority = SupportAuthority::IntegrationMaintainerSupported;
 
 static DATED: AcpHarness = AcpHarness {
     route: "fixture-dated.acp",
@@ -45,10 +52,16 @@ static DATED: AcpHarness = AcpHarness {
     scope_prefix: "fixture-dated-acp",
     arguments: &["acp"],
     agent_info: AgentInfo::Required,
-    access: AmbientAccess {
-        audience: "fixture-dated.local",
-        profile_label: "local",
+    access: AccessPolicy {
+        audience: SUBSCRIPTION_AUDIENCE,
+        profile_label: "subscription OAuth",
         policy_id: "fixture-dated-ambient-acp",
+        fixed_profile_id: Some(SUBSCRIPTION_PROFILE),
+        mechanism: CredentialMechanism::InteractiveOauth,
+        metering: EntitlementMetering::SubscriptionAllowance,
+        authority: AUTHORITY,
+        requires_credential_reference: true,
+        session_requirements: |id, authority| ready_access(id, CredentialState::Ready, authority),
     },
     version: VersionProbe {
         executable: "fixture-dated",
@@ -108,7 +121,7 @@ fn dated_build(raw: &str) -> Option<InterfaceVersionBinding> {
 }
 
 #[test]
-fn dated_build_qualifies_and_opens_a_session() {
+fn dated_build_with_subscription_access_qualifies_and_opens_a_session() {
     let agent = FixtureHost::with_version(&DATED, Scenario::Success, QUALIFIED_BUILD);
     let host = ExecutionHostId::new("fixture-dated.host").expect("host");
     let prepared = prepare(&agent, &host, QUALIFIED_BUILD).expect("qualified dated build");
@@ -116,9 +129,26 @@ fn dated_build_qualifies_and_opens_a_session() {
     assert!(observation.is_qualified());
     assert_eq!(observation.version().axis().as_str(), RELEASE_AXIS);
     assert_eq!(observation.version().version().as_str(), RELEASE_DATE);
+    assert_eq!(prepared.access_profile(), &subscription_profile());
+    assert_eq!(prepared.instance().support_authority(), AUTHORITY);
     let session = prepared
         .prepare_session(session_input())
         .expect("preflight");
+    assert_eq!(
+        session.plan().credential_reference(),
+        Some(&credential_reference())
+    );
+    assert_eq!(
+        session.plan().access_status().credential(),
+        CredentialState::Ready
+    );
+    assert!(
+        !session
+            .plan()
+            .requirements()
+            .access()
+            .accepts_credential(CredentialState::NotRequired)
+    );
     let services = agent.services(host);
     let handle = block_on(session.open_session(services.clone())).expect("dated session opens");
     assert!(
@@ -133,6 +163,7 @@ fn dated_build_qualifies_and_opens_a_session() {
     );
     assert_eq!(agent.releases(), 1);
     assert_eq!(agent.process_waits(), 1);
+    assert!(!format!("{:?}", agent.writes()).contains("fixture-dated.opaque-credential"));
 }
 
 #[test]
@@ -164,12 +195,179 @@ fn a_different_build_on_the_qualified_date_fails_discovery_and_initialize() {
     assert_eq!(agent.process_waits(), 1);
 }
 
+#[test]
+fn subscription_profile_mismatch_fails_before_the_version_probe() {
+    let agent = FixtureHost::with_version(&DATED, Scenario::Success, QUALIFIED_BUILD);
+    let host = ExecutionHostId::new("fixture-dated.host").expect("host");
+    let approved = subscription_profile();
+    for (id, mechanism, metering, audience, authority, reference) in [
+        (
+            "fixture-dated.other-profile",
+            CredentialMechanism::InteractiveOauth,
+            EntitlementMetering::SubscriptionAllowance,
+            SUBSCRIPTION_AUDIENCE,
+            AUTHORITY,
+            Some(credential_reference()),
+        ),
+        (
+            SUBSCRIPTION_PROFILE,
+            CredentialMechanism::LocalUnauthenticated,
+            EntitlementMetering::SubscriptionAllowance,
+            SUBSCRIPTION_AUDIENCE,
+            AUTHORITY,
+            Some(credential_reference()),
+        ),
+        (
+            SUBSCRIPTION_PROFILE,
+            CredentialMechanism::InteractiveOauth,
+            EntitlementMetering::Unknown,
+            SUBSCRIPTION_AUDIENCE,
+            AUTHORITY,
+            Some(credential_reference()),
+        ),
+        (
+            SUBSCRIPTION_PROFILE,
+            CredentialMechanism::InteractiveOauth,
+            EntitlementMetering::SubscriptionAllowance,
+            "fixture-dated.foreign-audience",
+            AUTHORITY,
+            Some(credential_reference()),
+        ),
+        (
+            SUBSCRIPTION_PROFILE,
+            CredentialMechanism::InteractiveOauth,
+            EntitlementMetering::SubscriptionAllowance,
+            SUBSCRIPTION_AUDIENCE,
+            SupportAuthority::ProviderSupported,
+            Some(credential_reference()),
+        ),
+        (
+            SUBSCRIPTION_PROFILE,
+            CredentialMechanism::InteractiveOauth,
+            EntitlementMetering::SubscriptionAllowance,
+            SUBSCRIPTION_AUDIENCE,
+            AUTHORITY,
+            None,
+        ),
+    ] {
+        let profile = AccessProfile::new(
+            AccessProfileId::new(id).expect("profile id"),
+            mechanism,
+            metering,
+            EndpointAudience::new(audience).expect("audience"),
+            authority,
+        );
+        let profile = match reference {
+            Some(reference) => profile.with_credential_reference(reference),
+            None => profile,
+        };
+        assert_ne!(approved, profile);
+        let discovery = DiscoveryHost::new(QUALIFIED_BUILD);
+        let error = prepare_with_access(&agent, &host, &discovery, profile, CredentialState::Ready)
+            .expect_err("descriptor rejects profile drift");
+        assert_eq!(error.stage(), PreparationStage::AccessEvidence);
+        assert_eq!(
+            error.diagnostic().safe().code(),
+            "swallowtail.fixture-dated.acp.preparation.access_profile_rejected"
+        );
+        assert!(discovery.observed_process().is_none());
+    }
+}
+
+#[test]
+fn subscription_preflight_requires_ready_credential_evidence() {
+    let agent = FixtureHost::with_version(&DATED, Scenario::Success, QUALIFIED_BUILD);
+    let host = ExecutionHostId::new("fixture-dated.host").expect("host");
+    for credential in [CredentialState::NotRequired, CredentialState::Expired] {
+        let prepared = prepare_with_access(
+            &agent,
+            &host,
+            &DiscoveryHost::new(QUALIFIED_BUILD),
+            subscription_profile(),
+            credential,
+        )
+        .expect("valid profile and artifact");
+        let error = prepared
+            .prepare_session(session_input())
+            .expect_err("credential is not ready");
+        assert_eq!(error.stage(), PreparationStage::Preflight);
+        assert!(!agent.process_started());
+    }
+}
+
+#[test]
+fn driver_rejects_a_plan_bound_to_a_different_credential_reference() {
+    let agent = FixtureHost::with_version(&DATED, Scenario::Success, QUALIFIED_BUILD);
+    let host = ExecutionHostId::new("fixture-dated.host").expect("host");
+    let approved = prepare(&agent, &host, QUALIFIED_BUILD).expect("approved integration");
+    let other = prepare_with_access(
+        &agent,
+        &host,
+        &DiscoveryHost::new(QUALIFIED_BUILD),
+        subscription_profile().with_credential_reference(
+            CredentialRef::new("fixture-dated.other").expect("credential"),
+        ),
+        CredentialState::Ready,
+    )
+    .expect("second integration");
+    let session = other.prepare_session(session_input()).expect("preflight");
+    let error = block_on(approved.low_level_driver().open_session(
+        session.plan().clone(),
+        session.request().clone(),
+        agent.services(host),
+    ))
+    .err()
+    .expect("foreign credential reference");
+    assert_eq!(
+        error.diagnostic().code(),
+        "swallowtail.fixture-dated.acp.access_profile_rejected"
+    );
+    assert!(!agent.process_started());
+}
+
+fn credential_reference() -> CredentialRef {
+    CredentialRef::new("fixture-dated.opaque-credential").expect("credential reference")
+}
+
+fn subscription_profile() -> AccessProfile {
+    let profile = DATED
+        .access_profile(AccessProfileId::new("fixture-dated.host-profile").expect("profile"))
+        .with_credential_reference(credential_reference());
+    assert_eq!(profile.id().as_str(), SUBSCRIPTION_PROFILE);
+    assert_eq!(
+        profile.credential_mechanism(),
+        &CredentialMechanism::InteractiveOauth
+    );
+    assert_eq!(
+        profile.entitlement_metering(),
+        &EntitlementMetering::SubscriptionAllowance
+    );
+    assert_eq!(profile.endpoint_audience().as_str(), SUBSCRIPTION_AUDIENCE);
+    assert_eq!(profile.support_authority(), AUTHORITY);
+    profile
+}
+
 fn prepare(
     agent: &FixtureHost,
     host: &ExecutionHostId,
     version: &str,
 ) -> Result<AcpPreparedIntegration, PreparationFailure> {
-    let discovery = DiscoveryHost::new(version);
+    prepare_with_access(
+        agent,
+        host,
+        &DiscoveryHost::new(version),
+        subscription_profile(),
+        CredentialState::Ready,
+    )
+}
+
+fn prepare_with_access(
+    agent: &FixtureHost,
+    host: &ExecutionHostId,
+    discovery: &DiscoveryHost,
+    profile: AccessProfile,
+    credential: CredentialState,
+) -> Result<AcpPreparedIntegration, PreparationFailure> {
     let services = agent.services(host.clone()).with_process(
         discovery
             .services(host.clone())
@@ -177,7 +375,8 @@ fn prepare(
             .expect("probe service")
             .clone(),
     );
-    let access = AccessProfileId::new("fixture-dated.access").expect("profile");
+    let access_id = profile.id().clone();
+    let authority = profile.support_authority();
     block_on(prepare_acp(
         &DATED,
         AcpPreparationInput::new(
@@ -189,14 +388,14 @@ fn prepare(
                 InterfaceVersionAxis::new(RELEASE_AXIS).expect("axis"),
             ),
             EnvironmentRef::new("fixture-dated.env").expect("environment"),
-            DATED.access_profile(access.clone()),
+            profile,
             PreparedAccessEvidence::caller_asserted(AccessStatus::new(
-                access,
-                CredentialState::NotRequired,
+                access_id,
+                credential,
                 EntitlementState::Available,
                 EndpointAuthorization::Allowed,
                 RuntimeReadiness::Ready,
-                SupportAuthority::ProviderSupported,
+                authority,
             )),
         ),
         AcpPreparationProbe::new(

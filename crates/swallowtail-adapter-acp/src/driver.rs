@@ -3,8 +3,8 @@ use serde_json::json;
 use std::sync::Arc;
 use swallowtail_acp_client::{AcpSessionOpenContext, AcpTransport, open_acp_session};
 use swallowtail_core::{
-    HarnessConfigurationPosture, HarnessIsolation, InterfaceVersionBinding, PreflightPlan,
-    ResourceRepresentation,
+    CredentialRef, HarnessConfigurationPosture, HarnessIsolation, InterfaceVersionBinding,
+    PreflightPlan, ResourceRepresentation,
 };
 use swallowtail_protocol_acp::{DEFAULT_MAX_BUFFER_BYTES, DEFAULT_MAX_FRAME_BYTES, FramingLimits};
 use swallowtail_runtime::{
@@ -22,6 +22,7 @@ const RECEIVE_FRAMING_LIMITS: FramingLimits =
 pub struct AcpDriver {
     pub(crate) harness: &'static AcpHarness,
     isolated_environment: EnvironmentRef,
+    credential_reference: Option<CredentialRef>,
     http_mcp: Option<AcpMcpPlacement>,
 }
 
@@ -32,8 +33,14 @@ impl AcpDriver {
         Self {
             harness,
             isolated_environment,
+            credential_reference: None,
             http_mcp: None,
         }
+    }
+
+    pub(crate) fn with_credential_reference(mut self, reference: Option<CredentialRef>) -> Self {
+        self.credential_reference = reference;
+        self
     }
 
     /// Admits one route-owned streamable-HTTP MCP declaration onto production `session/new`.
@@ -57,7 +64,9 @@ impl AcpDriver {
                 "Preflight plan is bound to a different driver",
             ));
         }
-        if !self.harness.access.admits_plan(plan) {
+        if !self.harness.access.admits_plan(plan)
+            || plan.credential_reference() != self.credential_reference.as_ref()
+        {
             return Err(self.harness.failure(
                 RouteFailure::AccessProfileRejected,
                 format!(

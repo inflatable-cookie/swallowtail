@@ -1,12 +1,10 @@
 use super::AcpPreparedIntegration;
 use crate::{AcpDriver, AcpHarness, AcpMcpPlacement};
 use swallowtail_core::{
-    AccessRequirement, CancellationScope, Capability, CapabilityConstraint, CapabilityProfile,
-    CapabilityRequirement, ConfiguredInstance, CredentialState, DriverRole, EndpointAuthorization,
-    EntitlementState, ExecutionLayer, HarnessConfigurationPosture, HarnessIsolation,
+    CancellationScope, Capability, CapabilityConstraint, CapabilityProfile, CapabilityRequirement,
+    ConfiguredInstance, DriverRole, ExecutionLayer, HarnessConfigurationPosture, HarnessIsolation,
     HostServiceKind, OperationRequirements, OperationShape, PreflightContext, PreflightPlan,
-    ResourceAccess, ResourceRepresentation, RuntimeReadiness, SessionProviderStatePolicy,
-    SupportAuthority, preflight,
+    ResourceAccess, ResourceRepresentation, SessionProviderStatePolicy, preflight,
 };
 use swallowtail_runtime::{
     BoxFuture, HostServices, InteractiveSessionDriver, InteractiveSessionHandle,
@@ -66,7 +64,9 @@ impl AcpPreparedIntegration {
             OperationShape::InteractiveSession,
             DriverRole::InteractiveSession,
             self.instance().execution_host_id().clone(),
-            access_requirement(self),
+            self.harness()
+                .access
+                .requirement(self.access_profile().id()),
         )
         .with_ownership_modes([self.instance().ownership()])
         .with_host_services([
@@ -148,7 +148,7 @@ impl AcpPreparedSession {
         &self,
         services: HostServices,
     ) -> BoxFuture<'static, Result<Box<dyn InteractiveSessionHandle>, RuntimeFailure>> {
-        let mut driver = AcpDriver::new(self.harness, self.environment.clone());
+        let mut driver = self.bound_driver();
         if let Some(server) = self.http_mcp.clone() {
             driver = match driver.with_http_mcp_placement(server) {
                 Ok(driver) => driver,
@@ -168,11 +168,15 @@ impl AcpPreparedSession {
     ) -> PreparedWorkingStateRestoration {
         PreparedWorkingStateRestoration::fresh_session_replacement(
             interrupted_turn_id,
-            AcpDriver::new(self.harness, self.environment.clone())
+            self.bound_driver()
                 .with_prepared_http_mcp(self.http_mcp.clone()),
             self.plan().clone(),
             self.request.clone(),
         )
+    }
+    fn bound_driver(&self) -> AcpDriver {
+        AcpDriver::new(self.harness, self.environment.clone())
+            .with_credential_reference(self.plan().credential_reference().cloned())
     }
 }
 
@@ -194,15 +198,6 @@ pub(super) fn advertised_capabilities() -> CapabilityProfile {
             ],
         ),
     ])
-}
-
-fn access_requirement(integration: &AcpPreparedIntegration) -> AccessRequirement {
-    AccessRequirement::new(integration.access_profile().id().clone())
-        .with_credential_states([CredentialState::NotRequired])
-        .with_entitlement_states([EntitlementState::Available])
-        .with_endpoint_authorizations([EndpointAuthorization::Allowed])
-        .with_runtime_readiness([RuntimeReadiness::Ready])
-        .with_support_authorities([SupportAuthority::ProviderSupported])
 }
 
 fn instance_with_capabilities(

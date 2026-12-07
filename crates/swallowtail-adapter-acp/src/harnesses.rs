@@ -1,6 +1,6 @@
 use crate::{
     AcpHarness,
-    access::AmbientAccess,
+    access::AccessPolicy,
     descriptor::{AgentInfo, HttpMcp},
     mcp::AcpMcpGate,
     selection::VersionProbe,
@@ -301,11 +301,11 @@ pub static GOOSE: AcpHarness = AcpHarness {
     scope_prefix: "goose-acp",
     arguments: &["acp"],
     agent_info: AgentInfo::Required,
-    access: AmbientAccess {
-        audience: "goose.local-config",
-        profile_label: "local-config",
-        policy_id: "goose-prepared-ambient-acp",
-    },
+    access: AccessPolicy::local(
+        "goose.local-config",
+        "local-config",
+        "goose-prepared-ambient-acp",
+    ),
     version: VersionProbe {
         executable: GOOSE_RELEASES.executable,
         axis: GOOSE_RELEASES.axis,
@@ -381,11 +381,11 @@ pub static KIRO: AcpHarness = AcpHarness {
     arguments: &["acp"],
     // Frozen evidence does not establish that Kiro supplies agentInfo.
     agent_info: AgentInfo::MatchWhenPresent,
-    access: AmbientAccess {
-        audience: "kiro.local-account",
-        profile_label: "local-account",
-        policy_id: "kiro-prepared-ambient-acp",
-    },
+    access: AccessPolicy::local(
+        "kiro.local-account",
+        "local-account",
+        "kiro-prepared-ambient-acp",
+    ),
     version: VersionProbe {
         executable: KIRO_RELEASES.executable,
         axis: KIRO_RELEASES.axis,

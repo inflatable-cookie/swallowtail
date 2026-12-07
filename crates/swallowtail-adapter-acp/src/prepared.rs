@@ -13,7 +13,6 @@ use swallowtail_core::{
     AccessProfile, ConfiguredInstance, ConfiguredInstanceId, DiscoveryOutcome, DiscoveryStatus,
     ExecutionHostId, HarnessConfigurationPosture, HostServiceKind, InstalledExecutableObservation,
     InstanceOwnership, InstancePolicyId, InstanceRevision, InstanceTargetRef, ProtocolFacadeId,
-    SupportAuthority,
 };
 use swallowtail_runtime::{
     Deadline, DiscoveryCancellation, DiscoveryDriver, EnvironmentRef, HostServices,
@@ -152,6 +151,7 @@ impl AcpPreparedIntegration {
     /// Creates the low-level ACP driver as an explicit escape hatch.
     pub fn low_level_driver(&self) -> AcpDriver {
         AcpDriver::new(self.harness, self.environment.clone())
+            .with_credential_reference(self.access_profile.credential_reference().cloned())
     }
 
     /// Rejects host or executable drift from the prepared target.
@@ -221,7 +221,7 @@ fn validate_input(
             PreparationStage::AccessEvidence,
             RouteFailure::PreparationAccessProfileRejected,
             format!(
-                "{} ACP requires its provider-supported {} profile",
+                "{} ACP requires its configured {} profile",
                 harness.label, harness.access.profile_label
             ),
         ));
@@ -306,7 +306,7 @@ fn configured_instance(
         target,
         InstanceOwnership::HostOwnedEphemeral,
         input.access_profile.id().clone(),
-        SupportAuthority::ProviderSupported,
+        input.access_profile.support_authority(),
         ProtocolFacadeId::new(PROTOCOL_FACADE_ID).expect("static ACP facade is valid"),
         InstancePolicyId::new(harness.access.policy_id).expect("static ACP policy is valid"),
         session::advertised_capabilities(),

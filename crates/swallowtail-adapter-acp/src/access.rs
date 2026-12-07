@@ -1,61 +1,132 @@
 use crate::AcpHarness;
 use swallowtail_core::{
-    AccessProfile, AccessProfileId, CredentialMechanism, EndpointAudience, EntitlementMetering,
-    PreflightPlan, SupportAuthority,
+    AccessProfile, AccessProfileId, AccessRequirement, CredentialMechanism, CredentialRef,
+    CredentialState, EndpointAudience, EndpointAuthorization, EntitlementMetering,
+    EntitlementState, PreflightPlan, RuntimeReadiness, SupportAuthority,
 };
 
-pub(crate) struct AmbientAccess {
+pub(crate) struct AccessPolicy {
     pub audience: &'static str,
     pub profile_label: &'static str,
     pub policy_id: &'static str,
+    pub fixed_profile_id: Option<&'static str>,
+    pub mechanism: CredentialMechanism,
+    pub metering: EntitlementMetering,
+    pub authority: SupportAuthority,
+    pub requires_credential_reference: bool,
+    pub session_requirements: fn(AccessProfileId, SupportAuthority) -> AccessRequirement,
 }
 
-impl AmbientAccess {
-    fn matches(
+impl AccessPolicy {
+    pub const fn local(
+        audience: &'static str,
+        profile_label: &'static str,
+        policy_id: &'static str,
+    ) -> Self {
+        Self {
+            audience,
+            profile_label,
+            policy_id,
+            fixed_profile_id: None,
+            mechanism: CredentialMechanism::LocalUnauthenticated,
+            metering: EntitlementMetering::Unknown,
+            authority: SupportAuthority::ProviderSupported,
+            requires_credential_reference: false,
+            session_requirements: |id, authority| {
+                ready_access(id, CredentialState::NotRequired, authority)
+            },
+        }
+    }
+
+    fn profile(&self, id: AccessProfileId) -> AccessProfile {
+        let id = match self.fixed_profile_id {
+            Some(id) => AccessProfileId::new(id).expect("static access profile id is valid"),
+            None => id,
+        };
+        AccessProfile::new(
+            id,
+            self.mechanism.clone(),
+            self.metering.clone(),
+            EndpointAudience::new(self.audience).expect("static audience is valid"),
+            self.authority,
+        )
+    }
+
+    fn matches_identity(
         &self,
+        id: &AccessProfileId,
         mechanism: &CredentialMechanism,
-        has_credential_reference: bool,
+        reference: Option<&CredentialRef>,
         audience: &EndpointAudience,
     ) -> bool {
-        mechanism == &CredentialMechanism::LocalUnauthenticated
-            && !has_credential_reference
+        self.fixed_profile_id
+            .is_none_or(|expected| expected == id.as_str())
+            && mechanism == &self.mechanism
+            && reference.is_some() == self.requires_credential_reference
             && audience.as_str() == self.audience
     }
 
     pub fn admits_profile(&self, profile: &AccessProfile) -> bool {
-        self.matches(
+        self.matches_identity(
+            profile.id(),
             profile.credential_mechanism(),
-            profile.credential_reference().is_some(),
+            profile.credential_reference(),
             profile.endpoint_audience(),
-        ) && profile.entitlement_metering() == &EntitlementMetering::Unknown
-            && profile.support_authority() == SupportAuthority::ProviderSupported
+        ) && profile.entitlement_metering() == &self.metering
+            && profile.support_authority() == self.authority
+    }
+
+    pub fn requirement(&self, profile_id: &AccessProfileId) -> AccessRequirement {
+        (self.session_requirements)(profile_id.clone(), self.authority)
     }
 
     pub fn admits_plan(&self, plan: &PreflightPlan) -> bool {
-        self.matches(
+        if !self.matches_identity(
+            plan.access_profile_id(),
             plan.credential_mechanism(),
-            plan.credential_reference().is_some(),
+            plan.credential_reference(),
             plan.endpoint_audience(),
-        )
+        ) {
+            return false;
+        }
+        let required = self.requirement(plan.access_profile_id());
+        let status = plan.access_status();
+        status.profile_id() == required.profile_id()
+            && status.support_authority() == self.authority
+            && required.accepts_support_authority(status.support_authority())
+            && required.accepts_credential(status.credential())
+            && required.accepts_entitlement(status.entitlement())
+            && required.accepts_endpoint_authorization(status.endpoint_authorization())
+            && required.accepts_runtime_readiness(status.runtime_readiness())
     }
 }
 
+pub(crate) fn ready_access(
+    id: AccessProfileId,
+    credential: CredentialState,
+    authority: SupportAuthority,
+) -> AccessRequirement {
+    AccessRequirement::new(id)
+        .with_credential_states([credential])
+        .with_entitlement_states([EntitlementState::Available])
+        .with_endpoint_authorizations([EndpointAuthorization::Allowed])
+        .with_runtime_readiness([RuntimeReadiness::Ready])
+        .with_support_authorities([authority])
+}
+
 impl AcpHarness {
-    /// Returns the provider-owned local-state audience.
+    /// Returns the endpoint audience admitted by the descriptor.
     #[must_use]
     pub const fn access_audience(&self) -> &'static str {
         self.access.audience
     }
 
-    /// Builds the harness's local-state profile. Credentials stay host-owned.
+    /// Builds the descriptor's profile using its fixed identity or the supplied id.
+    ///
+    /// If the descriptor requires credentials, bind the opaque host reference to
+    /// the returned profile before preparation.
     #[must_use]
     pub fn access_profile(&self, id: AccessProfileId) -> AccessProfile {
-        AccessProfile::new(
-            id,
-            CredentialMechanism::LocalUnauthenticated,
-            EntitlementMetering::Unknown,
-            EndpointAudience::new(self.access.audience).expect("static audience is valid"),
-            SupportAuthority::ProviderSupported,
-        )
+        self.access.profile(id)
     }
 }

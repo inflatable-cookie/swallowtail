@@ -1,4 +1,4 @@
-use crate::access::AmbientAccess;
+use crate::access::AccessPolicy;
 use crate::failure::RouteFailure;
 use crate::mcp::AcpMcpGate;
 use crate::selection::VersionProbe;
@@ -34,7 +34,7 @@ pub struct AcpHarness {
     pub(crate) scope_prefix: &'static str,
     pub(crate) arguments: &'static [&'static str],
     pub(crate) agent_info: AgentInfo,
-    pub(crate) access: AmbientAccess,
+    pub(crate) access: AccessPolicy,
     pub(crate) version: VersionProbe,
     pub(crate) probe_codes: InstalledProbeCodes,
     pub(crate) http_mcp: Option<HttpMcp>,

@@ -10,7 +10,10 @@ driver identity, version axis, qualified releases, and access profile.
 1. Resolve one host-approved executable and an explicit environment. Use the
    descriptor's `executable_name()`, `release_axis()`, and `access_profile()`
    when building `AcpPreparationInput`. The host keeps control of local
-   authentication and configuration.
+   authentication and configuration. The descriptor sets the access profile
+   and the readiness required for preflight. For a credential-bearing
+   descriptor, the host supplies the opaque reference before preparation.
+   The prepared driver checks that reference against its session plan.
 2. Call `prepare_acp(&GOOSE, input, probe, services)` or use `&KIRO`. The
    bounded probe runs `--version` on the supplied target. Preparation requires
    a qualified release. Each descriptor defines the version format, installed

@@ -34,9 +34,6 @@ pub(super) struct LedgerEntry {
 }
 
 /// Deterministic disposition of exactly the nine `kiro.acp` census rows.
-///
-/// The ledger claims nothing about `deepagents.acp`, `qoder.headless`,
-/// `zcode.app-server`, or any other route.
 pub(super) const KIRO_ACP_TRANCHE: [LedgerEntry; 9] = [
     LedgerEntry {
         route_id: KIRO_ROUTE,
@@ -105,8 +102,7 @@ pub(super) const KIRO_ACP_TRANCHE: [LedgerEntry; 9] = [
 
 /// Identities with no `kiro.acp` census row at all.
 ///
-/// A shared ACP or headless shape is not evidence: no `deepagents.acp`,
-/// `qoder.headless`, or `zcode.app-server` identity may be constructed here.
+/// Only exact `kiro.acp` census evidence can establish one of these identities.
 pub(super) const WITHHELD_OFF_ROUTE: [&str; 6] = [
     "feature.structured-run",
     "feature.usage-evidence",

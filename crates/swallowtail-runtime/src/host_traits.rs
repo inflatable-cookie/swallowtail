@@ -230,6 +230,10 @@ fn checked_process_unavailable() -> RuntimeFailure {
 /// Host boundary for acquiring and releasing credential leases.
 pub trait CredentialService: Send + Sync {
     /// Acquires an opaque credential for the exact reference and audience.
+    ///
+    /// The host owns acquisition until the future yields the lease. If a
+    /// pending future is dropped, the host must settle its provisional work.
+    /// The caller releases every lease returned to it.
     fn acquire(
         &self,
         scope: ScopeId,

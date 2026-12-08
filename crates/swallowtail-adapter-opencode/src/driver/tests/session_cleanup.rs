@@ -1,3 +1,4 @@
+use swallowtail_runtime::{CredentialLease, ResourceLease};
 use super::*;
 use futures_channel::oneshot;
 use futures_util::FutureExt;

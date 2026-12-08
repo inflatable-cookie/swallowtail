@@ -31,9 +31,9 @@ Observed 2026-09-14 on the `ollama.runtime` axis:
 Tagged sources were retrieved as official tag tarballs into `/tmp` and
 never executed. Full commits, trees, file hashes, and the per-hop ledger
 are frozen in the
-[0.34.0 identity](../../crates/swallowtail-adapter-ollama/tests/fixtures/ollama-0.34.0/identity.json)
+[0.34.0 identity](https://github.com/inflatable-cookie/swallowtail/blob/1eb26b3ede6fe00f0ab700f6fe18232977575a5e/crates/swallowtail-adapter-ollama/tests/fixtures/ollama-0.34.0/identity.json)
 and
-[protocol](../../crates/swallowtail-adapter-ollama/tests/fixtures/ollama-0.34.0/protocol.json)
+[protocol](https://github.com/inflatable-cookie/swallowtail/blob/1eb26b3ede6fe00f0ab700f6fe18232977575a5e/crates/swallowtail-adapter-ollama/tests/fixtures/ollama-0.34.0/protocol.json)
 fixtures.
 
 ## Selected-surface classification

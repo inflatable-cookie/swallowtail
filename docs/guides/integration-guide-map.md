@@ -12,7 +12,7 @@ Coverage states:
 - **missing** — no canonical task-oriented guide exists
 - **complete** — guide, example, and coverage validation meet Contract 052
 
-All 49 production route rows and every portable feature family have completed
+All 32 production route rows and every portable feature family have completed
 the checklist. Coverage state describes documentation evidence, not the
 underlying production capability.
 
@@ -51,40 +51,19 @@ conflicts or when you are qualifying a new claim.
 | `grok-build.catalogue` | [Grok Build](grok-build-prepared-integration.md) | [prepared catalogue](../../crates/swallowtail-adapter-grok/examples/prepared_grok_build_catalogue.rs) | complete |
 | `kimi-code.acp` | [Kimi Code](kimi-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-kimi/examples/prepared_acp.rs) | complete |
 | `kimi-code.headless` | [Kimi Code](kimi-prepared-integration.md) | [prepared headless](../../crates/swallowtail-adapter-kimi/examples/prepared_headless.rs) | complete |
-| `muse-code.headless` | [Muse Code](muse-code-prepared-integration.md) | [prepared headless](../../crates/swallowtail-adapter-muse/examples/prepared_muse_headless.rs) | complete |
-| `command-code.headless` | [Command Code](command-code-prepared-integration.md) | [prepared headless](../../crates/swallowtail-adapter-command-code/examples/prepared_command_code_headless.rs) | complete |
 | `cline.acp` | [Cline ACP](cline-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-cline/examples/prepared_cline_acp.rs) | complete |
 | `cline.headless` | [Cline Headless](cline-headless-prepared-integration.md) | [prepared headless](../../crates/swallowtail-adapter-cline/examples/prepared_cline_headless.rs) | complete |
 | `goose.acp` | [Goose ACP](goose-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-goose/examples/prepared_goose_acp.rs) | complete |
 | `kiro.acp` | [Kiro ACP](kiro-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-kiro/examples/prepared_kiro_acp.rs) | complete |
 | `deepagents.acp` | [Deep Agents ACP](deepagents-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-deepagents/examples/prepared_deepagents_acp.rs) | complete |
 | `copilot-cli.acp` | [Copilot CLI ACP](copilot-cli-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-copilot-cli/examples/prepared_copilot_cli_acp.rs) | complete |
-| `mistral-vibe.headless` | [Mistral Vibe Headless](mistral-vibe-headless-prepared-integration.md) | [prepared headless](../../crates/swallowtail-adapter-mistral-vibe/examples/prepared_mistral_vibe_headless.rs) | complete |
-| `qoder.headless` | [Qoder Headless](qoder-headless-prepared-integration.md) | [prepared headless](../../crates/swallowtail-adapter-qoder/examples/prepared_qoder_headless.rs) | complete |
-| `oh-my-pi.rpc` | [Oh My Pi](oh-my-pi-prepared-integration.md) | [prepared RPC](../../crates/swallowtail-adapter-oh-my-pi/examples/prepared_oh_my_pi_rpc.rs) | complete |
 | `pi.rpc` | [Pi RPC](pi-rpc-prepared-integration.md) | [prepared RPC](../../crates/swallowtail-adapter-pi/examples/prepared_pi_rpc.rs) | complete |
 | `pi.sdk-sidecar` | [Pi SDK sidecar](pi-sdk-sidecar-prepared-integration.md) | [prepared SDK sidecar](../../crates/swallowtail-adapter-pi/examples/prepared_pi_sdk_sidecar.rs) | complete |
-| `qwen.headless` | [Qwen](qwen-headless-prepared-integration.md) | [prepared headless](../../crates/swallowtail-adapter-qwen/examples/prepared_qwen_headless.rs) | complete |
 | `kimi-code.local-server` | [Kimi Local Server](kimi-local-server-prepared-integration.md) | [prepared attached](../../crates/swallowtail-adapter-kimi/examples/prepared_local_server_attached.rs) | complete |
 | `opencode.acp` | [OpenCode ACP](opencode-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-opencode/examples/prepared_opencode_acp.rs) | complete |
 | `opencode.http` | [OpenCode](opencode-attached-prepared-integration.md) | [prepared attached](../../crates/swallowtail-adapter-opencode/examples/prepared_opencode_attached.rs) | complete |
-| `anthropic.messages` | [Anthropic Direct](anthropic-direct-prepared-integration.md) | [prepared direct](../../crates/swallowtail-adapter-anthropic/examples/prepared_direct.rs) | complete |
-| `kimi-platform.chat` | [Kimi Platform](kimi-platform-prepared-integration.md) | [prepared direct](../../crates/swallowtail-adapter-kimi-platform/examples/prepared_kimi_platform_direct.rs) | complete |
-| `deepseek.continuation` | [DeepSeek](deepseek-prepared-integration.md) | [prepared continuation](../../crates/swallowtail-adapter-deepseek/examples/prepared_direct_continuation.rs) | complete |
-| `deepseek-harness.jsonrpc` | [DeepSeek Harness JSON-RPC](deepseek-harness-prepared-integration.md) | [prepared JSON-RPC](../../crates/swallowtail-adapter-deepseek-harness/examples/prepared_deepseek_harness_jsonrpc.rs) | complete |
-| `deepseek-harness.local-server` | [DeepSeek Harness Web](deepseek-harness-web-prepared-integration.md) | [prepared Web](../../crates/swallowtail-adapter-deepseek-harness/examples/prepared_deepseek_harness_web.rs) | complete |
-| `zcode.app-server` | [ZCode App-Server](zcode-app-server-prepared-integration.md) | [prepared app-server](../../crates/swallowtail-adapter-zcode/examples/prepared_zcode_app_server.rs) | complete |
-| `alibaba.conversations` | [Alibaba Model Studio](alibaba-model-studio-prepared-integration.md) | [prepared conversation](../../crates/swallowtail-adapter-alibaba-model-studio/examples/prepared_provider_conversation.rs) | complete |
-| `openai.background` | [OpenAI Background](openai-background-prepared-integration.md) | [prepared response](../../crates/swallowtail-adapter-openai/examples/prepared_background_response.rs) | complete |
-| `anthropic.managed-agent` | [Anthropic Managed Agent](anthropic-managed-agent-prepared-integration.md) | [prepared managed agent](../../crates/swallowtail-adapter-anthropic/examples/prepared_managed_agent.rs) | complete |
-| `xai.responses-websocket` | [Realtime routes](realtime-prepared-integration.md) | [prepared WebSocket](../../crates/swallowtail-adapter-xai/examples/prepared_responses_websocket.rs) | complete |
-| `openai.realtime` | [Realtime routes](realtime-prepared-integration.md) | [prepared realtime](../../crates/swallowtail-adapter-openai/examples/prepared_realtime_session.rs) | complete |
+| `openai-compatible.chat` | [OpenAI-Compatible Chat](openai-compatible-prepared-integration.md) | [prepared chat](../../crates/swallowtail-adapter-openai-compatible/examples/prepared_chat.rs) | complete |
 | `gemini.live` | [Realtime routes](realtime-prepared-integration.md) | [prepared live](../../crates/swallowtail-adapter-gemini/examples/prepared_live_session.rs) | complete |
-| `bedrock.runtime` | [Bedrock SDK](bedrock-sdk-prepared-integration.md) | [prepared runtime](../../crates/swallowtail-adapter-bedrock/examples/prepared_runtime.rs) | complete |
-| `bedrock.catalogue` | [Bedrock SDK](bedrock-sdk-prepared-integration.md) | [prepared catalogue](../../crates/swallowtail-adapter-bedrock/examples/prepared_catalogue.rs) | complete |
-| `ollama.attached` | [Ollama](ollama-attached-prepared-integration.md) | [prepared attached](../../crates/swallowtail-adapter-ollama/examples/prepared_attached.rs) | complete |
-| `llama-cpp.attached` | [llama.cpp](llama-cpp-prepared-integration.md) | [prepared attached](../../crates/swallowtail-adapter-llama-cpp/examples/prepared_llama_cpp_attached.rs) | complete |
-| `llama-cpp.owned` | [llama.cpp](llama-cpp-prepared-integration.md) | [prepared owned](../../crates/swallowtail-adapter-llama-cpp/examples/prepared_llama_cpp_owned.rs) | complete |
 
 ## Feature Guide Families
 

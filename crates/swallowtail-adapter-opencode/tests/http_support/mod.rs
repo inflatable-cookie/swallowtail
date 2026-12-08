@@ -27,12 +27,14 @@ const COMPACTION: &str = include_str!("../fixtures/opencode-v1.14.48-v1.18.10/co
 mod delete_gate;
 mod v2;
 use delete_gate::DeleteResponseGate;
+pub(crate) use v2::ReadFixture;
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 #[allow(dead_code)]
 pub enum StreamFixture {
     Success,
     OpenCodeV2,
+    OpenCodeV2Read(ReadFixture),
     ProviderError,
     OverflowRecovery,
     Unknown,

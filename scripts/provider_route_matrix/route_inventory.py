@@ -16,25 +16,18 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 FEATURE_MATRIX = REPO / "docs" / "guides" / "provider-solution-feature-matrix.csv"
-EXPECTED_ROUTE_COUNT = 49
+EXPECTED_ROUTE_COUNT = 28
 
 # Provider-session lifecycle posture per route:
 # (persistent-session posture, management binding, archive, restore, delete,
 # deletion strength). Data, not inventory: a new route must gain an explicit
 # entry here or the check fails.
 LIFECYCLE_POSTURES: dict[str, tuple[str, str, str, str, str, str]] = {
-    "alibaba.conversations": ("supported", "yes", "unsupported", "unsupported", "supported", "ProviderDataDeleted"),
-    "anthropic.managed-agent": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
-    "anthropic.messages": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
-    "bedrock.catalogue": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
-    "bedrock.runtime": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
     "claude-agent.acp": ("supported", "yes", "unsupported", "unsupported", "supported", "ProviderDataDeleted"),
     "claude-agent.sdk": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "claude-code.headless": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
     "cline.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "cline.headless": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
-    "mistral-vibe.headless": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
-    "qoder.headless": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
     "copilot-cli.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "goose.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "kiro.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
@@ -45,10 +38,6 @@ LIFECYCLE_POSTURES: dict[str, tuple[str, str, str, str, str, str]] = {
     "cursor-agent.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "cursor-agent.catalogue": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
     "cursor-agent.headless": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
-    "deepseek.continuation": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
-    "deepseek-harness.jsonrpc": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
-    "zcode.app-server": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
-    "deepseek-harness.local-server": ("supported", "yes", "supported", "unsupported", "unsupported", "unsupported"),
     "gemini-cli.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "gemini-cli.headless": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "gemini.live": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
@@ -57,21 +46,11 @@ LIFECYCLE_POSTURES: dict[str, tuple[str, str, str, str, str, str]] = {
     "kimi-code.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "kimi-code.headless": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "kimi-code.local-server": ("supported", "yes", "supported", "supported", "unsupported", "unsupported"),
-    "kimi-platform.chat": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
-    "llama-cpp.attached": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
-    "llama-cpp.owned": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
-    "muse-code.headless": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
-    "command-code.headless": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
-    "ollama.attached": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
-    "openai.background": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
-    "openai.realtime": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
+    "openai-compatible.chat": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
     "opencode.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "opencode.http": ("supported", "yes", "unsupported", "unsupported", "supported", "ProviderDataDeleted"),
-    "oh-my-pi.rpc": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
     "pi.rpc": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
     "pi.sdk-sidecar": ("supported", "yes", "unsupported", "unsupported", "unsupported", "unsupported"),
-    "qwen.headless": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
-    "xai.responses-websocket": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
 }
 
 

@@ -42,19 +42,10 @@ remains the escape hatch and construction substrate.
 
 ## Production Route Coverage
 
-Prepared coverage is measured per production driver, not per provider name or
-crate. The current route set is:
-
-- installed harnesses: Codex exec, Codex app-server, Claude Agent ACP, Gemini
-  CLI ACP, Kimi Code ACP, Pi RPC, Oh My Pi RPC, and Qwen headless
-- attached harness network: OpenCode HTTP/SSE
-- hosted direct and provider-owned state: Anthropic Messages, Kimi Platform,
-  DeepSeek, Alibaba Model Studio conversations, OpenAI background Responses,
-  and Anthropic Managed Agents
-- realtime connections: xAI WebSocket, OpenAI Realtime, and Gemini Live
-- embedded SDK: Bedrock Runtime and Bedrock catalogue
-- local model runtimes: Ollama attached, llama.cpp attached, and llama.cpp
-  owned ephemeral serving
+Prepared coverage is measured per production driver. The
+[provider route matrix](../../guides/provider-route-matrix.md) names each
+route's prepared path and low-level driver. The generic Chat Completions
+route shares one prepared entry across explicitly selected endpoint descriptors.
 
 Remote ACP is a transport composed by compatible ACP adapters. It does not
 become another provider driver, select an integration family, or hide endpoint
@@ -86,12 +77,6 @@ Preparation never implicitly selects or falls back across:
 
 Failure remains failure for the selected route. It does not authorize another
 preparation attempt.
-
-Oh My Pi preparation binds an approved `omp` executable and environment with
-`CredentialMechanism::LocalUnauthenticated`. OMP resolves its local auth state.
-Swallowtail acquires no credential lease, does not inspect that store, and does
-not fall back to an API key. Catalogue, run, and session profiles remain
-separate; model and optional reasoning selections are exact inputs.
 
 ## Preparation Result
 

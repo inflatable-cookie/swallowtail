@@ -79,14 +79,7 @@ release_assert "feature sets" \
        .name == "swallowtail-adapter-grok" or
        .name == "swallowtail-adapter-kimi" or
        .name == "swallowtail-adapter-opencode" or
-       .name == "swallowtail-adapter-ollama" or
-       .name == "swallowtail-adapter-oh-my-pi" or
-       .name == "swallowtail-adapter-muse" or
-       .name == "swallowtail-adapter-command-code" or
-       .name == "swallowtail-adapter-deepseek-harness" or
-       .name == "swallowtail-adapter-zcode" or
-       .name == "swallowtail-adapter-pi" or
-       .name == "swallowtail-adapter-qwen") and
+       .name == "swallowtail-adapter-pi") and
       .features == {"live-probes":[]} or
       (.name == "swallowtail-host-local" and
        .features == {"mediated-stdio-proxy":[]}) or

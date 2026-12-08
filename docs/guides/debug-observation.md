@@ -100,15 +100,11 @@ Failure-path emissions only. Happy-path wire spam is not enabled.
 | `grok-build.acp` | Pump transport/parse failures |
 | `kimi-code.acp` | Pump transport/parse failures |
 | `pi.rpc` | Pump transport/parse failures |
-| `oh-my-pi.rpc` | Pump transport/parse failures |
 
 ### Headless stream-json
 
 | Route | When |
 | --- | --- |
-| `qwen.headless` | Decode/process failures |
-| `muse-code.headless` | Decode/process failures |
-| `command-code.headless` | Decode/process failures |
 | `cursor-agent.headless` | Decode/process failures |
 | `claude-code.headless` | Decode/process failures |
 | `gemini-cli.headless` | Decode/process failures |
@@ -119,21 +115,8 @@ Failure-path emissions only. Happy-path wire spam is not enabled.
 | Route | When |
 | --- | --- |
 | `opencode.http` | HTTP transport/decode/map failures |
-| `anthropic.messages` | HTTP/SSE transport/decode/map failures |
-| `anthropic.managed-agent` | Managed HTTPS/SSE transport/decode/map failures |
-| `openai.background` | HTTP transport/decode failures |
-| `openai.realtime` | WebSocket transport/decode failures |
-| `deepseek.continuation` | HTTP transport/decode/map failures |
-| `alibaba.conversations` | HTTP transport/decode failures |
-| `kimi-platform.chat` | HTTP transport/decode/map failures |
 | `kimi-code.local-server` | WebSocket transport/decode failures |
-| `bedrock.runtime` | HTTP transport/map failures |
-| `bedrock.catalogue` | SDK catalogue transport/projection failures |
-| `ollama.attached` | Native HTTP/NDJSON transport/map failures |
-| `llama-cpp.attached` | HTTP/SSE transport/decode/map failures |
-| `llama-cpp.owned` | Owned process startup failures; run pump uses the owned route label |
 | `gemini.live` | WebSocket transport/decode failures |
-| `xai.responses-websocket` | WebSocket transport/map failures |
 | `acp.remote` (transport) | Connect and worker failures |
 
 Catalogue-only installed harnesses that only fail in discovery/prep

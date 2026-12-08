@@ -1,3 +1,0 @@
-data: {"id":"chatcmpl-fixture","object":"chat.completion.chunk","created":0,"model":"swallowtail-fixture-stories260k","choices":[{"index":0,"delta":{"content":"complete"},"finish_reason":null}]}
-
-data: {"id":"chatcmpl-fixture","choices":[{"index":0,"delta":{"content":"partial

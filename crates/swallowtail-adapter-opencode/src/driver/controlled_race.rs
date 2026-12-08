@@ -1,13 +1,13 @@
 /// The control signal that interrupted a provider request.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Interrupt {
+pub(crate) enum Interrupt {
     Cancelled,
     Deadline,
 }
 
 /// What a race does once a control signal fires.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum OnInterrupt {
+pub(crate) enum OnInterrupt {
     /// Return at once. The caller reports the interrupt and drops the work,
     /// after the abort flag has told the transport to stop.
     Abandon,
@@ -17,12 +17,12 @@ enum OnInterrupt {
 }
 
 /// The outcome of one request raced against its controls.
-struct Race<T> {
+pub(crate) struct Race<T> {
     /// The work's value, or `None` when an [`OnInterrupt::Abandon`] race
     /// was interrupted before the work completed.
-    value: Option<T>,
+    pub(crate) value: Option<T>,
     /// The first control signal that fired, if any.
-    interrupt: Option<Interrupt>,
+    pub(crate) interrupt: Option<Interrupt>,
 }
 
 /// Polls `work` until it completes or a control signal fires.
@@ -31,7 +31,7 @@ struct Race<T> {
 /// fast response is never reported as cancelled or timed out. Cancellation is
 /// optional because some operations have only a deadline. The first interrupt
 /// sets `abort`, which the transport reads to stop the request.
-async fn race_controls<T, F>(
+pub(crate) async fn race_controls<T, F>(
     work: F,
     cancellation: Option<&swallowtail_runtime::ImmediateCancellation>,
     deadline: Option<swallowtail_runtime::BoxFuture<'static, swallowtail_runtime::DeadlineObservation>>,

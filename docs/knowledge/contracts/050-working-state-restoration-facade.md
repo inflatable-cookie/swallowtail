@@ -123,12 +123,6 @@ Fresh realtime replacement follows the same rule through an already prepared
 `OpenRealtimeMediaSessionRequest`. It opens one new connection and grants no
 continuity with the lost media session.
 
-Anthropic Messages and DeepSeek direct continuation hold provider-private
-continuation material only in bounded process memory under Contract 030. That
-material is non-serializable and destroyed on close. Visible transcript replay
-cannot recreate it, so these routes may replace a session but cannot claim
-continuation recovery after process loss.
-
 ## Authority
 
 Restoration grants only the authority of its selected method.
@@ -154,16 +148,10 @@ Session reconciliation:
 - `opencode.http`
 - `kimi-code.local-server`
 
-Run reconciliation:
-
-- `openai.background`
-- `anthropic.managed-agent`
-
 Continuation recovery:
 
 - `claude-agent.acp`
 - `kimi-code.acp`
-- `alibaba.conversations` retained profile
 
 Attachment recovery:
 
@@ -172,23 +160,13 @@ Attachment recovery:
 
 Fresh-session replacement:
 
-- `anthropic.messages` direct-continuation profile
-- `deepseek.continuation` interactive profile
 - `gemini-cli.acp`
-- `ollama.attached` interactive profile
-- `oh-my-pi.rpc`
 - `pi.rpc`
-- `qwen.headless`
-- `xai.responses-websocket` interactive profile
-- `alibaba.conversations` delete-on-close profile
 
 Fresh realtime replacement:
 
-- `openai.realtime`
 - `gemini.live`
 
-Alibaba's retained profile remains the stronger continuation-recovery mapping;
-its delete-on-close profile independently maps to context-losing replacement.
 All other production routes remain unsupported until separately qualified.
 
 ## Settled Observe Then Attach

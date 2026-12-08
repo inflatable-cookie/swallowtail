@@ -145,14 +145,8 @@ tool, filesystem, network, prompt, process, or permission authority.
 
 ## First Proof Disposition
 
-Qoder headless `1.1.25` is the first evidence candidate because its selected
-run init schema carries explicit `skills` and `plugins` collections alongside
-model and session identity. Current fixtures prove only empty collections on a
-prompt-bearing run. They do not prove a prompt-free operation, positive global
-or project membership, completeness, provenance, or pre-prompt visibility.
-
-No production route advertises this contract until that evidence closes. An
-honest empty qualification leaves the contract active without a proof route.
+Production routes need exact selected-context evidence before advertising
+this capability.
 
 ## Conformance
 

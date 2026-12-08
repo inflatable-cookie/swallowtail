@@ -1,0 +1,47 @@
+pub mod swallowtail_adapter_openai_compatible
+pub enum swallowtail_adapter_openai_compatible::EndpointAuthentication
+pub swallowtail_adapter_openai_compatible::EndpointAuthentication::BearerApiKey
+pub swallowtail_adapter_openai_compatible::EndpointAuthentication::Unauthenticated
+#[non_exhaustive] pub enum swallowtail_adapter_openai_compatible::EndpointPreset
+pub swallowtail_adapter_openai_compatible::EndpointPreset::AlibabaModelStudio
+pub swallowtail_adapter_openai_compatible::EndpointPreset::KimiPlatform
+pub swallowtail_adapter_openai_compatible::EndpointPreset::LlamaCpp
+pub swallowtail_adapter_openai_compatible::EndpointPreset::Ollama
+pub enum swallowtail_adapter_openai_compatible::ModelListing
+pub swallowtail_adapter_openai_compatible::ModelListing::Compatible
+pub swallowtail_adapter_openai_compatible::ModelListing::Unavailable
+pub struct swallowtail_adapter_openai_compatible::EndpointDescriptor
+impl swallowtail_adapter_openai_compatible::EndpointDescriptor
+pub const fn swallowtail_adapter_openai_compatible::EndpointDescriptor::audience(&self) -> &swallowtail_core::runtime_identity::EndpointAudience
+pub const fn swallowtail_adapter_openai_compatible::EndpointDescriptor::authentication(&self) -> swallowtail_adapter_openai_compatible::EndpointAuthentication
+pub fn swallowtail_adapter_openai_compatible::EndpointDescriptor::base_url(&self) -> &str
+pub fn swallowtail_adapter_openai_compatible::EndpointDescriptor::custom(&str, swallowtail_core::runtime_identity::EndpointAudience, swallowtail_adapter_openai_compatible::EndpointAuthentication, swallowtail_adapter_openai_compatible::ModelListing) -> core::result::Result<Self, swallowtail_runtime::failure::RuntimeFailure>
+pub const fn swallowtail_adapter_openai_compatible::EndpointDescriptor::model_listing(&self) -> swallowtail_adapter_openai_compatible::ModelListing
+pub fn swallowtail_adapter_openai_compatible::EndpointDescriptor::new(swallowtail_adapter_openai_compatible::EndpointPreset, &str) -> core::result::Result<Self, swallowtail_runtime::failure::RuntimeFailure>
+impl core::fmt::Debug for swallowtail_adapter_openai_compatible::EndpointDescriptor
+pub fn swallowtail_adapter_openai_compatible::EndpointDescriptor::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct swallowtail_adapter_openai_compatible::PreparationInput
+pub swallowtail_adapter_openai_compatible::PreparationInput::access: swallowtail_core::access::AccessProfile
+pub swallowtail_adapter_openai_compatible::PreparationInput::evidence: swallowtail_runtime::prepared_access::PreparedAccessEvidence
+pub swallowtail_adapter_openai_compatible::PreparationInput::instance_id: swallowtail_core::runtime_identity::ConfiguredInstanceId
+pub swallowtail_adapter_openai_compatible::PreparationInput::revision: swallowtail_core::runtime_identity::InstanceRevision
+pub swallowtail_adapter_openai_compatible::PreparationInput::target: swallowtail_core::runtime_identity::InstanceTargetRef
+pub struct swallowtail_adapter_openai_compatible::PreparedCatalogue
+impl swallowtail_adapter_openai_compatible::PreparedCatalogue
+pub const fn swallowtail_adapter_openai_compatible::PreparedCatalogue::evidence(&self) -> &swallowtail_runtime::prepared_operation::PreparedOperationEvidence
+pub async fn swallowtail_adapter_openai_compatible::PreparedCatalogue::list_models(&self, swallowtail_runtime::host_registry::HostServices) -> core::result::Result<alloc::vec::Vec<swallowtail_core::model::ModelCatalogEntry>, swallowtail_runtime::failure::RuntimeFailure>
+pub struct swallowtail_adapter_openai_compatible::PreparedChat
+impl swallowtail_adapter_openai_compatible::PreparedChat
+pub const fn swallowtail_adapter_openai_compatible::PreparedChat::endpoint(&self) -> &swallowtail_adapter_openai_compatible::EndpointDescriptor
+pub const fn swallowtail_adapter_openai_compatible::PreparedChat::instance(&self) -> &swallowtail_core::instance::ConfiguredInstance
+pub fn swallowtail_adapter_openai_compatible::PreparedChat::prepare_catalogue(&self, swallowtail_runtime::roles::ModelCatalogRequest) -> core::result::Result<swallowtail_adapter_openai_compatible::PreparedCatalogue, swallowtail_runtime::preparation::PreparationFailure>
+pub fn swallowtail_adapter_openai_compatible::PreparedChat::prepare_run(&self, &swallowtail_core::instance::ModelRoute, &swallowtail_runtime::roles::StructuredRunRequest) -> core::result::Result<swallowtail_adapter_openai_compatible::PreparedRun, swallowtail_runtime::preparation::PreparationFailure>
+pub struct swallowtail_adapter_openai_compatible::PreparedRun
+impl swallowtail_adapter_openai_compatible::PreparedRun
+pub const fn swallowtail_adapter_openai_compatible::PreparedRun::evidence(&self) -> &swallowtail_runtime::prepared_operation::PreparedOperationEvidence
+pub async fn swallowtail_adapter_openai_compatible::PreparedRun::start_run(&self, swallowtail_runtime::host_registry::HostServices) -> core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::handles::RunHandle>, swallowtail_runtime::failure::RuntimeFailure>
+impl core::fmt::Debug for swallowtail_adapter_openai_compatible::PreparedRun
+pub fn swallowtail_adapter_openai_compatible::PreparedRun::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const swallowtail_adapter_openai_compatible::ROUTE_ID: &str
+pub fn swallowtail_adapter_openai_compatible::driver_descriptor() -> swallowtail_core::registration::DriverDescriptor
+pub fn swallowtail_adapter_openai_compatible::prepare(swallowtail_adapter_openai_compatible::EndpointDescriptor, swallowtail_adapter_openai_compatible::PreparationInput, &swallowtail_runtime::host_registry::HostServices) -> core::result::Result<swallowtail_adapter_openai_compatible::PreparedChat, swallowtail_runtime::preparation::PreparationFailure>

@@ -124,31 +124,6 @@ Ordinary response completion keeps the connection available for the bounded
 next serial turn. Provider failure, protocol failure, output-format drift,
 unexpected disconnect, or connection lifetime end invalidates the session.
 
-## First OpenAI Realtime Subset
-
-The first provider proof binds:
-
-- provider-supported GA Realtime WebSocket at `api.openai.com/v1/realtime`
-- public OpenAI API-key access, API usage billing, and public-API audience
-- exact model `gpt-realtime-2.1`
-- server-to-server WebSocket only
-- resource-free direct interactive execution
-- exact mono PCM input and output formats
-- manual input append and commit
-- maximum two successful serial responses and one active response
-- output audio, transcript, final usage, rate, and request evidence
-- native response cancellation followed by session close
-
-It excludes ChatGPT, Codex, WebRTC, SIP, ephemeral client secrets, workload
-identity, automatic voice activity detection, simultaneous barge-in input,
-playback truncation, images, text turns, tools, MCP, stored prompts, safety-id
-policy, browser media, retry, reconnect, resume, storage, aliases, and model or
-route fallback.
-
-Omitting the optional provider safety identifier creates no identifier. A
-later consumer-supplied privacy-preserving identifier needs an explicit input
-boundary; Swallowtail does not derive it from runtime or account identity.
-
 ## Conformance
 
 Deterministic fixtures must prove:

@@ -62,8 +62,7 @@ official target and proves exact artifact identity before changing a claim.
 
 Preserve released consumer contracts and existing qualified points. A
 consumer-visible narrowing, public API or lifecycle change, missing artifact
-identity, or need for live proof returns for a separate ruling. Muse and ZCode
-source gaps permit metadata discovery only until an exact target is established.
+identity, or need for live proof returns for a separate ruling.
 Node sidecar work stays on the Node 22 patch line. This ruling authorizes no
 live provider work, credentials, installation, host mutation, workflow change,
 tag or publication.
@@ -140,7 +139,6 @@ Use the family's documented official channel. The 127 checkpoint used:
   schema
 - `https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json`
   as discovery metadata, not as a Swallowtail claim
-- crates.io max stable for Bedrock SDK pins
 - local `--version` only as observation
 
 When a package has no trustworthy public-source correlation, bind evidence to

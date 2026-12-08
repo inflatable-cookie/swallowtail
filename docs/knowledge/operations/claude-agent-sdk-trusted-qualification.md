@@ -145,7 +145,7 @@ not a public OS/runtime qualification or permission-policy change.
 
 ## SDK 0.3.337 originals
 
-[Research 503](../../research/503-claude-agent-sdk-0-3-337-identity.md) binds
+[Research 504](../../research/504-claude-agent-sdk-0-3-337-identity.md) binds
 all 15 published pairs after 0.3.322 to their exact artifacts. The receipt
 records the executed checkout and the GitHub workflow SHA separately.
 

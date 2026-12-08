@@ -30,7 +30,7 @@ Pass one to four exact workspace package names:
 ```sh
 effigy validate:focused \
   swallowtail-adapter-pi \
-  swallowtail-adapter-xai
+  swallowtail-adapter-gemini
 ```
 
 This runs:
@@ -49,7 +49,7 @@ When a card requires package evidence:
 ```sh
 effigy package:verify-affected \
   swallowtail-adapter-pi \
-  swallowtail-adapter-xai
+  swallowtail-adapter-gemini
 ```
 
 Each archive is assembled and inspected independently. Selected extracted

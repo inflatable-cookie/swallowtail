@@ -13,7 +13,7 @@ The selected channel is official GitHub non-prerelease releases for
 returned release `v0.40.0` with `draft=false` and `prerelease=false`. Published
 stable tags after the previous ceiling are `v0.35.0`, `v0.35.1`, and
 `v0.40.0`. The exact current tag, commit, tree, and source archive digest are
-frozen below and in the complete [distribution inventory](../../crates/swallowtail-adapter-ollama/tests/fixtures/ollama-0.40.0/dist-inventory.json).
+frozen below and in the complete [distribution inventory](https://github.com/inflatable-cookie/swallowtail/blob/1eb26b3ede6fe00f0ab700f6fe18232977575a5e/crates/swallowtail-adapter-ollama/tests/fixtures/ollama-0.40.0/dist-inventory.json).
 
 | Tag | GitHub release ID | Published at | Commit | Tree | Source archive SHA-256 |
 | --- | ---: | --- | --- | --- | --- |

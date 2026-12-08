@@ -9,6 +9,9 @@ use swallowtail_transport_http::{HttpRequest, HttpResponse, HttpTransport, Metho
 const IDENTITY: &str = include_str!("fixtures/opencode-http-2.4.5/identity.json");
 const INVENTORY: &[u8] = include_bytes!("fixtures/opencode-http-2.4.5/shipped-tree.tsv");
 const SCHEMA: &[u8] = include_bytes!("fixtures/opencode-http-2.4.5/selected-openapi.json");
+const READ_SCHEMA: &[u8] = include_bytes!("fixtures/opencode-http-2.4.5/read-openapi.json");
+const INTERACTIVE_SCHEMA: &[u8] =
+    include_bytes!("fixtures/opencode-http-2.4.5/interactive-openapi.json");
 
 #[test]
 fn opencode_v2_frozen_inputs_match_artifact_identity() {
@@ -21,6 +24,14 @@ fn opencode_v2_frozen_inputs_match_artifact_identity() {
     assert_eq!(
         hex::encode(Sha256::digest(SCHEMA)),
         identity["openapi"]["selected_sha256"].as_str().unwrap()
+    );
+    assert_eq!(
+        hex::encode(Sha256::digest(READ_SCHEMA)),
+        identity["openapi"]["read_sha256"].as_str().unwrap()
+    );
+    assert_eq!(
+        hex::encode(Sha256::digest(INTERACTIVE_SCHEMA)),
+        identity["openapi"]["interactive_sha256"].as_str().unwrap()
     );
 }
 

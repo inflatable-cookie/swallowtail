@@ -44,7 +44,7 @@ never transfers back.
 
 Usage draws from the user's own Claude subscription limits. Anthropic's
 Help Center article explicitly includes third-party applications and still
-pauses its earlier proposal. [Research 503](../research/503-claude-agent-sdk-0-3-337-identity.md#subscription-authority)
+pauses its earlier proposal. [Research 504](../research/504-claude-agent-sdk-0-3-337-identity.md#subscription-authority)
 records the `2026-12-07` check. Re-read and freeze the statement before
 publishing a support claim, before a release that first ships this route,
 and before any Agent SDK Contract 029 checkpoint. Stop qualification if
@@ -148,10 +148,10 @@ for a newer Node runtime that passes the sidecar floor:
 
 - `claude-agent.sdk.package`: `@anthropic-ai/claude-agent-sdk`
   `0.3.284..=0.3.337`, excluding the unpublished `0.3.297`, `0.3.298`,
-  `0.3.313`, and `0.3.320` points (Research 503)
+  `0.3.313`, and `0.3.320` points (Research 504)
 - `claude-agent.sdk.native`: `2.1.284..=2.1.337`, coupled point-for-point to
   the package version by each shipped `manifest.json` and excluding the
-  unpublished `2.1.297`, `2.1.298`, `2.1.313`, and `2.1.320` points (Research 503)
+  unpublished `2.1.297`, `2.1.298`, `2.1.313`, and `2.1.320` points (Research 504)
 - `claude-agent.sdk.node`: maintained Node `22.23.2..=22.23.3` (satisfying the
   upstream Node requirement; Research 387)
 - `claude-agent.sdk.wire`: exact `swallowtail-claude-agent-sdk-jsonl-v1`
@@ -178,7 +178,7 @@ Research480 freezes SDK0.3.318/.319/.321/.322 and their matching native binaries
 [Original qualification on trusted disposable Linux x64 and Darwin arm64](../knowledge/operations/claude-agent-sdk-trusted-qualification.md)
 executes every frozen pair and the0.3.317 control through the selected SDK options
 and shipped sidecar. The maintained map includes those four exact pairs.
-[Research 503](../research/503-claude-agent-sdk-0-3-337-identity.md) binds
+[Research 504](../research/504-claude-agent-sdk-0-3-337-identity.md) binds
 the fifteen later pairs through `0.3.337`/`2.1.337` to their official artifacts.
 Package/native v1 extends through `0.3.318`/`2.1.318`. The later published
 pairs use v2. The default pair is `0.3.293`/`2.1.293`.

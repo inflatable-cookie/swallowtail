@@ -13,7 +13,7 @@ fn handle(mut stream: TcpStream, fixture: StreamFixture, state: HandleState, ser
     stream
         .set_read_timeout(Some(Duration::from_secs(2)))
         .expect("read timeout sets");
-    let Some((target, body)) = read_request(&mut stream) else {
+    let Some((target, body, authorization)) = read_request(&mut stream) else {
         return;
     };
     let recorded = if body.is_empty() {
@@ -21,12 +21,29 @@ fn handle(mut stream: TcpStream, fixture: StreamFixture, state: HandleState, ser
     } else {
         format!("{target}\n{body}")
     };
-    requests
-        .lock()
-        .expect("fixture request lock poisoned")
-        .push(recorded);
+    let history_traversed = {
+        let mut requests = requests.lock().expect("fixture request lock poisoned");
+        let history_traversed = fixture == StreamFixture::OpenCodeV2Read(v2::ReadFixture::SessionMovedAfterReplay)
+            && requests.iter().any(|request| {
+                request.starts_with("GET /api/session/ses_fixture/message?")
+                    && request.contains("cursor=last-message")
+            });
+        requests.push(recorded);
+        history_traversed
+    };
     if fixture == StreamFixture::OpenCodeV2 {
         v2::respond(&mut stream, &target, &body);
+        return;
+    }
+    if let StreamFixture::OpenCodeV2Read(mode) = fixture {
+        let probes = if target == "GET /api/info HTTP/1.1" {
+            health_requests.fetch_add(1, Ordering::SeqCst) + 1
+        } else {
+            health_requests.load(Ordering::SeqCst)
+        };
+        v2::respond_read(
+            &mut stream, &target, mode, probes, history_traversed, authorization.as_deref(),
+        );
         return;
     }
     let path = target

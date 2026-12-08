@@ -61,25 +61,6 @@
       "implementation_batch": 2
     },
     {
-      "id": "anthropic.managed-agents",
-      "integration_family": "anthropic",
-      "driver": "swallowtail.anthropic.managed-agents",
-      "transport": "https-sse",
-      "operation": "interactive-session",
-      "qualified": "managed-agents-2026-04-01 beta",
-      "current": "managed-agents-2026-04-01 beta",
-      "current_classification": "qualified",
-      "profile": "authoritative-persisted-completion-events",
-      "activity_kinds": ["assistant-message", "tool", "task", "warning", "namespaced-unknown"],
-      "lifecycle": "persisted events are completion records; session and span status are separate milestones",
-      "disclosure": "persisted assistant text and typed tool labels only; thinking identity has no readable content",
-      "correlation": "event id, session id, thread id, tool use id, parent tool use id",
-      "tool_ownership": "built-in and MCP tools are provider-owned; custom tool use is consumer-owned callback exchange",
-      "unknown_posture": "selected persisted semantic events may become bounded namespaced activity; preview, schema drift, and malformed events fail closed",
-      "exact_absences": ["selected route excludes best-effort preview deltas", "agent.thinking exposes identity but no readable thought", "custom tool callbacks are not harness-owned tool execution"],
-      "implementation_batch": 4
-    },
-    {
       "id": "claude-code.headless",
       "integration_family": "claude-code",
       "driver": "swallowtail.claude-code.headless",
@@ -135,33 +116,13 @@
       "unknown_posture": "safe machine-readable records become bounded namespaced activity; malformed records fail closed",
       "exact_absences": ["no init record", "no assistant or tool started/update phase", "resume hint is metadata not activity", "no readable reasoning channel"],
       "implementation_batch": 8
-    },
-    {
-      "id": "qwen-code.headless",
-      "integration_family": "qwen-code",
-      "driver": "swallowtail.qwen.headless",
-      "transport": "strict-lf-jsonl-stdio",
-      "operation": "interactive-session-and-structured-run",
-      "qualified": "0.19.11",
-      "current": "0.21.1",
-      "current_classification": "permitted-unverified-newer",
-      "profile": "partial-message-lifecycle-enabled",
-      "activity_kinds": ["assistant-message", "reasoning-summary", "tool", "namespaced-unknown"],
-      "lifecycle": "message and content-block start-delta-stop plus completed assistant and result records",
-      "disclosure": "client-display text and thinking deltas plus typed tool identity; raw tool input and result excluded",
-      "correlation": "session_id, message id, uuid, content index, tool use id, parent_tool_use_id",
-      "tool_ownership": "tool content blocks and completed tool records are harness-owned",
-      "unknown_posture": "correlated semantic records become bounded namespaced activity; malformed records fail closed",
-      "exact_absences": ["no durable provider session management authority", "no hidden reasoning claim", "result remains operation terminal truth"],
-      "implementation_batch": 5
     }
   ],
   "fixture_classes": {
     "positive_native_lifecycle": ["opencode.http-sse", "pi.rpc", "kimi.local-server"],
-    "completion_only": ["anthropic.managed-agents", "claude-code.headless", "gemini-cli.headless", "kimi-code.headless"],
-    "partial_message_lifecycle": ["qwen-code.headless"],
-    "unknown": ["opencode.http-sse", "pi.rpc", "kimi.local-server", "anthropic.managed-agents", "claude-code.headless", "gemini-cli.headless", "kimi-code.headless", "qwen-code.headless"],
-    "malformed": ["opencode.http-sse", "pi.rpc", "kimi.local-server", "anthropic.managed-agents", "claude-code.headless", "gemini-cli.headless", "kimi-code.headless", "qwen-code.headless"],
-    "failure": ["opencode.http-sse", "pi.rpc", "kimi.local-server", "anthropic.managed-agents", "claude-code.headless", "gemini-cli.headless", "kimi-code.headless", "qwen-code.headless"]
+    "completion_only": ["claude-code.headless", "gemini-cli.headless", "kimi-code.headless"],
+    "unknown": ["opencode.http-sse", "pi.rpc", "kimi.local-server", "claude-code.headless", "gemini-cli.headless", "kimi-code.headless"],
+    "malformed": ["opencode.http-sse", "pi.rpc", "kimi.local-server", "claude-code.headless", "gemini-cli.headless", "kimi-code.headless"],
+    "failure": ["opencode.http-sse", "pi.rpc", "kimi.local-server", "claude-code.headless", "gemini-cli.headless", "kimi-code.headless"]
   }
 }

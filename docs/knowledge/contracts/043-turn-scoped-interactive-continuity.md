@@ -136,31 +136,9 @@ Harness-retained sessions fail closed after uncertain turn state. Consumer-
 owned replay sessions may remain reusable after a failed turn only when the
 transcript is unchanged and all request-scoped work joined cleanly.
 
-## First Qwen Mapping
+## Historical Ollama Mapping
 
-The first restarted-harness proof binds:
-
-- `qwen.headless`
-- Qwen Code `0.19.11`
-- harness interaction over text stdin and line-delimited stream-JSON stdout
-- one ambient read-intent working resource
-- durable project-scoped provider transcript acceptance
-- one owned child per turn
-- no resume selector on the first turn
-- exact private `--resume <provider-session-id>` on later turns
-- explicit prohibition of `--continue`, `--fork-session`, and consumer-
-  supplied `--session-id`
-- a 24-turn session maximum, 4,096 stream records per turn, and 1 MiB line
-  bound
-- no public load, resume, archive, restore, delete, native close, consumer
-  tools, write, search, sandbox, or containment claim
-
-`--safe-mode` and the read-only tool registry reduce ambient harness behavior.
-They do not prove process isolation.
-
-## First Ollama Mapping
-
-The first consumer-replay proof binds:
+The native Ollama adapter was removed in v0.8. The first consumer-replay proof bound:
 
 - `ollama.attached`
 - native Ollama API `0.14.0..=0.32.14` through the existing four qualification
@@ -186,19 +164,13 @@ effect from Contract 031.
 Deterministic adapter-local scenarios prove:
 
 - exact mode, route, version, host, model, access, state, and bound admission
-- first and continued Qwen invocation differ only by the exact private resume
-  argument
-- Qwen rejects ambient latest, arbitrary id, session mismatch, failed child,
-  cancellation, timeout, and cleanup uncertainty without another turn
-- every Qwen child joins before the next starts
 - every Ollama request repeats the exact committed ordered transcript
 - Ollama commits only a complete successful user/assistant pair
 - Ollama failure, malformed output, disconnect, cancellation, and timeout do
   not mutate transcript history
 - transcript and provider references remain redacted
 - usage stays per attempt and never becomes billed cost
-- close clears private history, preserves durable Qwen state, and never stops
-  the attached Ollama runtime
+- close clears private history and leaves the attached Ollama runtime running
 - local and remote-authoritative host identities exercise the same public
   role seam where the selected transport supports them
 

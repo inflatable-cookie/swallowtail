@@ -143,43 +143,6 @@ evidence revision. Model-route revisions remain separate. An alias,
 provider-side model mapping, ignored model, alternate facade, proxy, gateway,
 or compatible third-party endpoint cannot substitute for the bound route.
 
-## First DeepSeek V4 Subset
-
-The first proof binds:
-
-- official evidence observed 2026-07-22
-- facade revision `deepseek-openai-chat-2026-07-22`
-- exact OpenAI-format endpoint `https://api.deepseek.com` and
-  `POST /chat/completions`; no appended `/v1`
-- one public Open Platform bearer API-key lease, usage-billed balance, and
-  provider support authority
-- authenticated `GET /models` observation and exact
-  `deepseek-v4-pro` model route
-- explicit thinking enabled, reasoning effort `high`, provider-automatic tool
-  selection, and a positive maximum-output-token bound
-- maximum two user turns, three attempts, eight declared function tools, one
-  returned tool call, and one correlated result
-- maximum 8,192 output tokens, 64 KiB arguments, 64 KiB result, 256 KiB one
-  private continuation field, 1 MiB private session history or encoded record,
-  and 4,096 SSE records per attempt
-- one non-streaming tool-bearing attempt and streaming final attempts
-- one active turn, one active attempt, one turn deadline, no retry, and joined
-  credential-last cleanup
-- explicit acceptance of provider-managed best-effort disk context caching
-  without read or deletion authority
-
-The driver omits `tool_choice` on the wire for thinking mode while the public
-request explicitly selects provider-automatic behavior. It rejects
-temperature, top-p, penalties, developer role, logprobs, JSON mode, beta
-strict tools, prefix completion, FIM, multiple tool calls, a fourth attempt,
-and a third user turn before effects.
-
-The mutable `deepseek-chat` and `deepseek-reasoner` aliases, V4 Flash,
-Anthropic facade, `/v1`, beta endpoint, third-party compatible endpoints,
-DeepSeek app credentials, OAuth, account or balance management, streamed tool-
-call assembly, provider tools, automatic execution, retry, resume, durable
-history, and live access in default QA are excluded.
-
 ## Failure And Cleanup
 
 The adapter preserves authentication rejection, insufficient balance, account
@@ -212,16 +175,16 @@ fixtures must prove:
 - fixed non-streaming tool attempt plus streaming final attempts
 - ordered assistant text, tool call, final output, finish, per-attempt usage,
   cache-hit/miss usage, rate, and request evidence
-- alias, Anthropic mapping, ignored fields, beta fields, `/v1`, second tool
-  call, fourth attempt, third turn, and incompatible version rejection
+- rejection of unsupported model aliases, fields, endpoints, versions, tool
+  calls, attempts, and turns
 - provider failure, continuation 400, insufficient balance, rate limit,
   overload, disconnect, malformed data, unknown semantic field, cancellation,
   deadline, and cleanup failure
 - local and remote-authoritative hosts, bounded buffers, joined work, endpoint
   and credential release, and safe diagnostics
 
-Default QA uses no DeepSeek account, credential, external request, balance,
-cache entry, or paid inference. Live authentication remains separately gated.
+Default QA uses deterministic fixtures. Live authentication and inference
+require separate authority.
 
 ## Acceptance
 

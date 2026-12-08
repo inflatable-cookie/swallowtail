@@ -76,6 +76,17 @@ and stream reattachment are outside the qualified v2 claim.
 [Research 501](../../research/501-opencode-http-2-4-5-feasibility.md) records
 the missing structured-output input and the boundaries of volatile SSE.
 
+The OpenCode 2.4.5 server retries provider requests internally through its
+session retry queue (`session.retry.scheduled`). Swallowtail#326 observed 11
+sends of one model step over about 84 seconds against a failing loopback
+provider. No config, environment, or session option disables it before
+effects. Tom ruled on 2026-12-07 that `opencode.http` refuses
+`ProviderRecoveryPolicy::Prohibited` before any effects, as this contract
+requires. Admission returns only through a `ManagedAllowed` qualification
+with a bounded attempt maximum proved before the send, exact retry evidence,
+and no prompt, callback or session replay. v0.8.0 stays held until that
+qualification lands.
+
 ### OpenCode ACP recovery design
 
 Tom approved design and bounded fake proof under Nucleus decision

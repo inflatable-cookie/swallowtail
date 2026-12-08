@@ -59,6 +59,14 @@ impl AcpPreparedIntegration {
         let activity = super::activity::profile(self.harness(), self.observation())?;
         let capabilities = super::activity::with_activity(advertised_capabilities(), &activity);
         let instance = instance_with_capabilities(self.instance(), capabilities.clone());
+        let mut host_services = vec![
+            HostServiceKind::Task,
+            HostServiceKind::Process,
+            HostServiceKind::WorkingResource,
+        ];
+        if self.harness().access.requires_credential_reference {
+            host_services.push(HostServiceKind::Credential);
+        }
         let requirements = OperationRequirements::new(
             ExecutionLayer::HarnessInteraction,
             OperationShape::InteractiveSession,
@@ -69,11 +77,7 @@ impl AcpPreparedIntegration {
                 .requirement(self.access_profile().id()),
         )
         .with_ownership_modes([self.instance().ownership()])
-        .with_host_services([
-            HostServiceKind::Task,
-            HostServiceKind::Process,
-            HostServiceKind::WorkingResource,
-        ])
+        .with_host_services(host_services)
         .with_capabilities(capabilities.iter().map(|(capability, constraints)| {
             CapabilityRequirement::new(capability, constraints.iter().cloned())
         }))

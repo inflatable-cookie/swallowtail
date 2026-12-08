@@ -42,7 +42,7 @@ and no other hop's literal. The recomputed `2026.08.11` digests match
 Research 135 exactly.
 
 The per-hop complete-tree inventory is frozen in the
-[2026.09.10 dist inventory](../../crates/swallowtail-adapter-cursor/tests/fixtures/cursor-agent-2026.09.10/dist-inventory.json).
+[2026.09.10 dist inventory](../../crates/swallowtail-adapter-acp/tests/cursor/fixtures/cursor-agent-2026.09.10/dist-inventory.json).
 Per-hop tree deltas are `+61/-91/~76`, `+97/-58/~90`, and `+59/-59/~78`.
 `package.json` is byte-identical across all four hops; the launcher changes
 once for a `HOME` guard around `NODE_COMPILE_CACHE` and is then stable.

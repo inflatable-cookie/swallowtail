@@ -6,7 +6,7 @@ published points from `1.0.71` to `1.0.92` are contiguous. `1.0.93` was
 
 ## Artifact identity
 
-The [frozen corpus](../../crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.92-catalogue/README.md)
+The [frozen corpus](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.92-catalogue/README.md)
 records each wrapper and Darwin ARM64 tarball's publication time, npm SHA-1
 and SHA-512 SRI, computed SHA-256, complete file inventory, and decompressed
 executable identity. The wrapper and platform artifacts at `1.0.70`

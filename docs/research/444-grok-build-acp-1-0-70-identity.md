@@ -13,7 +13,7 @@ contiguous, with no gaps. `1.0.71` is absent from the registry. The checkpoint
 main tip is `f3f72db8b9abd8e8b4c21fada42a5e3414678c8d`.
 
 The hop ledger in
-[the identity fixture](../../crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.70-acp/identity.json)
+[the identity fixture](../../crates/swallowtail-adapter-acp/tests/grok/fixtures/grok-1.0.70-acp/identity.json)
 freezes npm publication time, `gitHead` where present, wrapper and platform
 integrity and shasum, tarball SHA-256, compressed payload digest, decompressed
 runtime digest and size, and the runtime version banner. Linux x64 and Darwin
@@ -32,7 +32,7 @@ of official artifacts. This ACP identity freeze does not adopt the catalogue
 formatter mapping, and it does not move `grok-build.catalogue`.
 
 The complete package-tree ledger is in
-[dist-inventory.json](../../crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.70-acp/dist-inventory.json).
+[dist-inventory.json](../../crates/swallowtail-adapter-acp/tests/grok/fixtures/grok-1.0.70-acp/dist-inventory.json).
 Each wrapper contains five files. Each Linux x64 and Darwin arm64 package
 contains four. The hop ledger records added, removed, changed, and identical
 paths plus `package_file_counts` for every side. No file names were added or
@@ -45,7 +45,7 @@ The README change is a platform table. It is not an ACP wire change.
 
 ## Mapped behavior
 
-[protocol.json](../../crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.70-acp/protocol.json)
+[protocol.json](../../crates/swallowtail-adapter-acp/tests/grok/fixtures/grok-1.0.70-acp/protocol.json)
 compares the selected 92-key literal map with the frozen Research 385 corpus.
 Each hop stores the measured Linux and Darwin presence digests, not a
 self-authored equality boolean. Linux x64 presence and Darwin arm64 presence
@@ -117,7 +117,7 @@ claim or any other family.
 
 ## Selected control flow
 
-[control-flow.json](../../crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.70-acp/control-flow.json)
+[control-flow.json](../../crates/swallowtail-adapter-acp/tests/grok/fixtures/grok-1.0.70-acp/control-flow.json)
 is the attributable decode of the selected ACP handlers. Recreate it from
 official decompressed runtimes with
 `scripts/analyze-grok-acp-selected-control-flow.py`. The script hashes each

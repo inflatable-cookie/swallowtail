@@ -133,6 +133,7 @@ pub const fn swallowtail_acp_client::AcpSessionConfig::new(&'static str, swallow
 pub const fn swallowtail_acp_client::AcpSessionConfig::with_turn_config(self, swallowtail_acp_client::ActiveTurnConfig) -> Self
 pub struct swallowtail_acp_client::AcpSessionHandle
 impl swallowtail_acp_client::AcpSessionHandle
+pub fn swallowtail_acp_client::AcpSessionHandle::with_credential_lease(self, core::option::Option<swallowtail_runtime::secret::CredentialLease>) -> Self
 pub fn swallowtail_acp_client::AcpSessionHandle::with_negotiated_model_options(self, core::option::Option<swallowtail_runtime::negotiated_session_options::NegotiatedSessionModelOptions>) -> Self
 impl swallowtail_runtime::handles::InteractiveSessionHandle for swallowtail_acp_client::AcpSessionHandle
 pub fn swallowtail_acp_client::AcpSessionHandle::cancellation(&self) -> &dyn swallowtail_runtime::cancellation::CancellationControl

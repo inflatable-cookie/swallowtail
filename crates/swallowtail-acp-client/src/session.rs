@@ -12,10 +12,10 @@ use std::sync::{
 };
 use swallowtail_core::{CancellationScope, ExecutionHostId, SessionRef};
 use swallowtail_runtime::{
-    BoxFuture, CancellationAcknowledgement, CancellationControl, CleanupOutcome, HostServices,
-    InteractiveSessionHandle, JoinedTask, NegotiatedSessionModelOptions, RequestId, ResourceLease,
-    RuntimeFailure, RuntimeSessionId, ScopeId, SessionCleanupRequest, SessionResumeBinding,
-    TurnHandle, TurnRequest, bound_session_cleanup,
+    BoxFuture, CancellationAcknowledgement, CancellationControl, CleanupOutcome, CredentialLease,
+    HostServices, InteractiveSessionHandle, JoinedTask, NegotiatedSessionModelOptions, RequestId,
+    ResourceLease, RuntimeFailure, RuntimeSessionId, ScopeId, SessionCleanupRequest,
+    SessionResumeBinding, TurnHandle, TurnRequest, bound_session_cleanup,
 };
 
 /// Turn request validation policy for [`AcpSessionHandle`].
@@ -107,6 +107,7 @@ pub struct AcpSessionHandle {
     pump_task: Option<Box<dyn JoinedTask>>,
     services: HostServices,
     resource: Option<ResourceLease>,
+    credential: Option<CredentialLease>,
     active: ActiveSlot,
     negotiated_model_options: Option<NegotiatedSessionModelOptions>,
 }
@@ -119,6 +120,13 @@ impl AcpSessionHandle {
         options: Option<NegotiatedSessionModelOptions>,
     ) -> Self {
         self.negotiated_model_options = options;
+        self
+    }
+
+    /// Attaches a delegated credential lease released when the session closes.
+    #[must_use]
+    pub fn with_credential_lease(mut self, lease: Option<CredentialLease>) -> Self {
+        self.credential = lease;
         self
     }
 }
@@ -246,6 +254,7 @@ where
         pump_task: Some(pump_task),
         services,
         resource: Some(resource),
+        credential: None,
         active: Arc::new(Mutex::new(None)),
         negotiated_model_options: None,
     })
@@ -424,7 +433,16 @@ impl InteractiveSessionHandle for AcpSessionHandle {
                     },
                     None => CleanupOutcome::NotApplicable,
                 };
-                task_cleanup.merge(resource_cleanup)
+                let credential_cleanup = match self.credential.take() {
+                    Some(credential) => match self.services.credential() {
+                        Some(service) => service.release(credential).await,
+                        None => CleanupOutcome::Failed((diagnostics.resource_release_failed)()),
+                    },
+                    None => CleanupOutcome::NotApplicable,
+                };
+                task_cleanup
+                    .merge(resource_cleanup)
+                    .merge(credential_cleanup)
             }),
         )
     }

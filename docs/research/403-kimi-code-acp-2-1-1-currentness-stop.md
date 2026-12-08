@@ -10,15 +10,15 @@ Official npm `latest` and the latest GitHub release are both
 `0.38.0` ceiling, including the same-package major reset at `2.0.0`. The exact
 published sequence, npm integrity and tarball digests, GitHub tag objects,
 commits, and source trees are frozen in
-[`identity.json`](../../crates/swallowtail-adapter-kimi/tests/fixtures/kimi-code-2.1.1-acp/identity.json).
+[`identity.json`](../../crates/swallowtail-adapter-acp/tests/kimi/fixtures/kimi-code-2.1.1-acp/identity.json).
 The installed CLI remains `0.34.0`; no artifact was installed or executed.
 
 The complete npm package trees from `0.43.0` through `2.1.1` are in
-[`dist-inventory.json`](../../crates/swallowtail-adapter-kimi/tests/fixtures/kimi-code-2.1.1-acp/dist-inventory.json).
+[`dist-inventory.json`](../../crates/swallowtail-adapter-acp/tests/kimi/fixtures/kimi-code-2.1.1-acp/dist-inventory.json).
 Every file has a SHA-256 digest. Adjacent added, removed, and changed file
 sets are recorded with their digests. The selected ACP source-region ledger
 and all changed bundle source regions are in
-[`protocol.json`](../../crates/swallowtail-adapter-kimi/tests/fixtures/kimi-code-2.1.1-acp/protocol.json).
+[`protocol.json`](../../crates/swallowtail-adapter-acp/tests/kimi/fixtures/kimi-code-2.1.1-acp/protocol.json).
 Older hops and the existing authority boundary remain covered by
 [Research 270](./270-kimi-code-0-39-1-identity.md) and
 [Research 325](./325-kimi-code-0-43-0-installed-identity.md).

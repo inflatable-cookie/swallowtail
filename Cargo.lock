@@ -2191,23 +2191,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "swallowtail-adapter-cursor"
-version = "0.8.0"
-dependencies = [
- "futures-channel",
- "futures-executor",
- "futures-util",
- "hex",
- "serde_json",
- "sha2",
- "swallowtail-acp-client",
- "swallowtail-core",
- "swallowtail-protocol-acp",
- "swallowtail-runtime",
- "swallowtail-testkit",
-]
-
-[[package]]
 name = "swallowtail-adapter-deepagents"
 version = "0.8.0"
 dependencies = [
@@ -2247,48 +2230,6 @@ dependencies = [
  "tungstenite 0.30.0",
  "url",
  "zeroize",
-]
-
-[[package]]
-name = "swallowtail-adapter-grok"
-version = "0.8.0"
-dependencies = [
- "futures-channel",
- "futures-core",
- "futures-executor",
- "futures-util",
- "hex",
- "semver",
- "serde_json",
- "sha2",
- "swallowtail-acp-client",
- "swallowtail-core",
- "swallowtail-host-local",
- "swallowtail-protocol-acp",
- "swallowtail-runtime",
- "swallowtail-testkit",
-]
-
-[[package]]
-name = "swallowtail-adapter-kimi"
-version = "0.8.0"
-dependencies = [
- "futures-channel",
- "futures-core",
- "futures-executor",
- "futures-util",
- "hex",
- "semver",
- "serde_json",
- "sha2",
- "swallowtail-acp-client",
- "swallowtail-core",
- "swallowtail-protocol-acp",
- "swallowtail-runtime",
- "swallowtail-testkit",
- "swallowtail-transport-http",
- "tungstenite 0.30.0",
- "url",
 ]
 
 [[package]]

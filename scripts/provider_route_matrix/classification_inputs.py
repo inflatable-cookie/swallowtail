@@ -1,10 +1,9 @@
 no_classification_overrides = {
     (
         "usage_evidence",
-        "kimi-code.acp + kimi-code.headless",
+        "kimi-code.acp",
     ): "upstream_unsupported",
-    ("usage_evidence", "kimi-code.local-server"): "upstream_unsupported",
-    ("usage_evidence", "grok-build.catalogue + grok-build.acp"): "contract_or_corpus_required",
+    ("usage_evidence", "grok-build.acp"): "contract_or_corpus_required",
     ("usage_evidence", "cline.acp"): "selected_surface_absence",
     ("usage_evidence", "cline.headless"): "selected_surface_absence",
     ("usage_evidence", "copilot-cli.acp"): "selected_surface_absence",
@@ -52,8 +51,9 @@ generation_control_classifications = {
     ("structured_output", "goose.acp"): "selected_surface_absence",
     ("structured_output", "kiro.acp"): "selected_surface_absence",
     ("structured_output", "deepagents.acp"): "selected_surface_absence",
-    ("output_token_limit", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "upstream_unsupported",
-    ("structured_output", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "upstream_unsupported",
+    ("output_token_limit", "cursor-agent.acp"): "upstream_unsupported",
+    ("reasoning_selection", "cursor-agent.acp"): "selected_surface_absence",
+    ("structured_output", "cursor-agent.acp"): "upstream_unsupported",
     ("output_token_limit", "claude-agent.sdk"): "selected_surface_absence",
     ("reasoning_selection", "claude-agent.sdk"): "selected_surface_absence",
     ("structured_output", "claude-agent.sdk"): "selected_surface_absence",
@@ -67,17 +67,16 @@ generation_control_classifications = {
     ("reasoning_selection", "gemini-cli.acp + gemini-cli.headless"): "contract_or_corpus_required",
     ("structured_output", "gemini-cli.acp + gemini-cli.headless"): "upstream_unsupported",
     ("structured_output", "gemini.live"): "upstream_unsupported",
-    ("output_token_limit", "kimi-code.acp + kimi-code.headless"): "upstream_unsupported",
-    ("structured_output", "kimi-code.acp + kimi-code.headless"): "upstream_unsupported",
-    ("output_token_limit", "kimi-code.local-server"): "upstream_unsupported",
-    ("structured_output", "kimi-code.local-server"): "upstream_unsupported",
+    ("output_token_limit", "kimi-code.acp"): "upstream_unsupported",
+    ("reasoning_selection", "kimi-code.acp"): "selected_surface_absence",
+    ("structured_output", "kimi-code.acp"): "upstream_unsupported",
     ("output_token_limit", "codex.app-server; codex.exec"): "upstream_unsupported",
     ("output_token_limit", "opencode.http"): "upstream_unsupported",
     ("reasoning_selection", "opencode.http"): "selected_surface_absence",
     ("structured_output", "opencode.http"): "upstream_unsupported",
-    ("output_token_limit", "grok-build.catalogue + grok-build.acp"): "upstream_unsupported",
-    ("reasoning_selection", "grok-build.catalogue + grok-build.acp"): "contract_or_corpus_required",
-    ("structured_output", "grok-build.catalogue + grok-build.acp"): "upstream_unsupported",
+    ("output_token_limit", "grok-build.acp"): "upstream_unsupported",
+    ("reasoning_selection", "grok-build.acp"): "contract_or_corpus_required",
+    ("structured_output", "grok-build.acp"): "upstream_unsupported",
 }
 
 input_callback_classifications = {
@@ -123,11 +122,11 @@ input_callback_classifications = {
     ("external_search", "goose.acp"): "selected_surface_absence",
     ("external_search", "kiro.acp"): "selected_surface_absence",
     ("external_search", "deepagents.acp"): "selected_surface_absence",
-    ("attachments", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "contract_or_corpus_required",
-    ("consumer_tool_exchange", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "upstream_unsupported",
-    ("permission_exchange", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "contract_or_corpus_required",
-    ("external_search", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "contract_or_corpus_required",
-    ("question_exchange", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "contract_or_corpus_required",
+    ("attachments", "cursor-agent.acp"): "contract_or_corpus_required",
+    ("consumer_tool_exchange", "cursor-agent.acp"): "upstream_unsupported",
+    ("permission_exchange", "cursor-agent.acp"): "contract_or_corpus_required",
+    ("external_search", "cursor-agent.acp"): "contract_or_corpus_required",
+    ("question_exchange", "cursor-agent.acp"): "contract_or_corpus_required",
     ("attachments", "claude-agent.acp"): "contract_or_corpus_required",
     ("consumer_tool_exchange", "claude-agent.acp"): "contract_or_corpus_required",
     ("external_search", "claude-agent.acp"): "contract_or_corpus_required",
@@ -147,24 +146,22 @@ input_callback_classifications = {
     ("consumer_tool_exchange", "gemini.live"): "contract_or_corpus_required",
     ("permission_exchange", "gemini.live"): "upstream_unsupported",
     ("external_search", "gemini.live"): "contract_or_corpus_required",
-    ("attachments", "kimi-code.acp + kimi-code.headless"): "composite_partial_only",
-    ("consumer_tool_exchange", "kimi-code.acp + kimi-code.headless"): "composite_partial_only",
-    ("permission_exchange", "kimi-code.acp + kimi-code.headless"): "composite_partial_only",
-    ("external_search", "kimi-code.acp + kimi-code.headless"): "contract_or_corpus_required",
-    ("attachments", "kimi-code.local-server"): "ready_existing_contract",
-    ("consumer_tool_exchange", "kimi-code.local-server"): "upstream_unsupported",
-    ("external_search", "kimi-code.local-server"): "contract_or_corpus_required",
+    ("attachments", "kimi-code.acp"): "composite_partial_only",
+    ("consumer_tool_exchange", "kimi-code.acp"): "composite_partial_only",
+    ("permission_exchange", "kimi-code.acp"): "composite_partial_only",
+    ("external_search", "kimi-code.acp"): "contract_or_corpus_required",
     ("permission_exchange", "codex.app-server; codex.exec"): "contract_or_corpus_required",
     ("consumer_tool_exchange", "opencode.http"): "contract_or_corpus_required",
     ("external_search", "opencode.http"): "contract_or_corpus_required",
-    ("attachments", "grok-build.catalogue + grok-build.acp"): "contract_or_corpus_required",
-    ("permission_exchange", "grok-build.catalogue + grok-build.acp"): "upstream_unsupported",
-    ("external_search", "grok-build.catalogue + grok-build.acp"): "contract_or_corpus_required",
+    ("attachments", "grok-build.acp"): "contract_or_corpus_required",
+    ("consumer_tool_exchange", "grok-build.acp"): "selected_surface_absence",
+    ("permission_exchange", "grok-build.acp"): "upstream_unsupported",
+    ("external_search", "grok-build.acp"): "contract_or_corpus_required",
     ("question_exchange", "claude-code.headless; claude-code.response-only"): "contract_or_corpus_required",
     ("question_exchange", "gemini-cli.acp + gemini-cli.headless"): "contract_or_corpus_required",
     ("question_exchange", "gemini.live"): "upstream_unsupported",
-    ("question_exchange", "kimi-code.acp + kimi-code.headless"): "composite_partial_only",
-    ("question_exchange", "grok-build.catalogue + grok-build.acp"): "upstream_unsupported",
+    ("question_exchange", "kimi-code.acp"): "composite_partial_only",
+    ("question_exchange", "grok-build.acp"): "upstream_unsupported",
 }
 
 session_continuity_classifications = {
@@ -191,9 +188,9 @@ session_continuity_classifications = {
     ("native_session_close", "goose.acp"): "upstream_unsupported",
     ("native_session_close", "kiro.acp"): "upstream_unsupported",
     ("native_session_close", "deepagents.acp"): "upstream_unsupported",
-    ("load_session", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "contract_or_corpus_required",
-    ("resume_session", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "contract_or_corpus_required",
-    ("native_session_close", "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless"): "upstream_unsupported",
+    ("load_session", "cursor-agent.acp"): "contract_or_corpus_required",
+    ("resume_session", "cursor-agent.acp"): "contract_or_corpus_required",
+    ("native_session_close", "cursor-agent.acp"): "upstream_unsupported",
     ("load_session", "claude-code.headless; claude-code.response-only"): "operation_shape_not_applicable",
     ("resume_session", "claude-code.headless; claude-code.response-only"): "operation_shape_not_applicable",
     ("native_session_close", "claude-code.headless; claude-code.response-only"): "operation_shape_not_applicable",
@@ -204,14 +201,14 @@ session_continuity_classifications = {
     ("load_session", "gemini.live"): "operation_shape_not_applicable",
     ("resume_session", "gemini.live"): "operation_shape_not_applicable",
     ("native_session_close", "gemini.live"): "operation_shape_not_applicable",
-    ("native_session_close", "kimi-code.acp + kimi-code.headless"): "upstream_unsupported",
-    ("load_session", "kimi-code.local-server"): "upstream_unsupported",
-    ("native_session_close", "kimi-code.local-server"): "upstream_unsupported",
+    ("load_session", "kimi-code.acp"): "selected_surface_absence",
+    ("resume_session", "kimi-code.acp"): "selected_surface_absence",
+    ("native_session_close", "kimi-code.acp"): "upstream_unsupported",
     ("native_session_close", "codex.app-server; codex.exec"): "upstream_unsupported",
     ("native_session_close", "opencode.http"): "upstream_unsupported",
-    ("load_session", "grok-build.catalogue + grok-build.acp"): "contract_or_corpus_required",
-    ("resume_session", "grok-build.catalogue + grok-build.acp"): "contract_or_corpus_required",
-    ("native_session_close", "grok-build.catalogue + grok-build.acp"): "upstream_unsupported",
+    ("load_session", "grok-build.acp"): "contract_or_corpus_required",
+    ("resume_session", "grok-build.acp"): "contract_or_corpus_required",
+    ("native_session_close", "grok-build.acp"): "upstream_unsupported",
 }
 provider_retention_not_applicable = {
     "openai-compatible.chat",
@@ -223,7 +220,7 @@ provider_retention_not_applicable = {
 }
 owned_cleanup_not_applicable = provider_retention_not_applicable | {
     "codex.app-server; codex.exec",
-    "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless",
+    "cursor-agent.acp",
 }
 provider_retention_classifications = {}
 for feature in ["provider_session_archive", "provider_session_restore"]:
@@ -234,16 +231,16 @@ for feature in ["provider_session_archive", "provider_session_restore"]:
     for route in [
         "claude-agent.acp",
         "gemini-cli.acp + gemini-cli.headless",
-        "grok-build.catalogue + grok-build.acp",
+        "grok-build.acp",
         "cline.acp",
         "copilot-cli.acp",
         "opencode.acp",
         "goose.acp",
         "kiro.acp",
         "deepagents.acp",
-        "kimi-code.acp + kimi-code.headless",
+        "kimi-code.acp",
         "opencode.http",
-        "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless",
+        "cursor-agent.acp",
     ]:
         provider_retention_classifications[(feature, route)] = "upstream_unsupported"
 for route in provider_retention_not_applicable:
@@ -251,16 +248,15 @@ for route in provider_retention_not_applicable:
         "operation_shape_not_applicable"
     )
 for route in [
-    "grok-build.catalogue + grok-build.acp",
+    "grok-build.acp",
     "cline.acp",
     "copilot-cli.acp",
     "opencode.acp",
     "goose.acp",
     "kiro.acp",
     "deepagents.acp",
-    "kimi-code.acp + kimi-code.headless",
-    "kimi-code.local-server",
-    "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless",
+    "kimi-code.acp",
+    "cursor-agent.acp",
 ]:
     provider_retention_classifications[("provider_session_delete", route)] = (
         "upstream_unsupported"
@@ -273,15 +269,14 @@ for route in owned_cleanup_not_applicable:
         "operation_shape_not_applicable"
     )
 for route in [
-    "grok-build.catalogue + grok-build.acp",
+    "grok-build.acp",
     "cline.acp",
     "copilot-cli.acp",
     "opencode.acp",
     "goose.acp",
     "kiro.acp",
     "deepagents.acp",
-    "kimi-code.acp + kimi-code.headless",
-    "kimi-code.local-server",
+    "kimi-code.acp",
 ]:
     provider_retention_classifications[("owned_remote_resource_cleanup", route)] = (
         "upstream_unsupported"

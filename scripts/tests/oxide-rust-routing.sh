@@ -384,28 +384,6 @@ routing_message=$(
   routing_failure "host-tool missing Oxide message: $routing_message"
 routing_expect_absent tool
 
-# 20. The Grok MCP probe (a script that runs Cargo itself) takes one host-tool
-#     lease and keeps its exact argv; the fake Oxide ends the route there.
-routing_reset
-PATH="$routing_fake_bin:$PATH" SWALLOWTAIL_DESKTOP_GROK_ACP_CLIENT_MCP_PROBE=1 \
-  bash "$routing_root/scripts/run-grok-acp-client-mcp-probe.sh" \
-  --version 1.0.5 --grok-executable /bin/false \
-  --output "$routing_scratch/capsule.json" >/dev/null 2>&1
-routing_expect_line oxide \
-  "oxide [exec] [--] [bash] [$routing_root/scripts/run-grok-acp-client-mcp-probe.sh] [--version] [1.0.5] [--grok-executable] [/bin/false] [--output] [$routing_scratch/capsule.json]"
-routing_expect_absent cargo
-
-# 21. Under GITHUB_ACTIONS the same probe runs its Cargo calls directly.
-routing_reset
-PATH="$routing_fake_bin:$PATH" GITHUB_ACTIONS=true \
-  SWALLOWTAIL_DESKTOP_GROK_ACP_CLIENT_MCP_PROBE=1 \
-  bash "$routing_root/scripts/run-grok-acp-client-mcp-probe.sh" \
-  --version 1.0.5 --grok-executable /bin/false \
-  --output "$routing_scratch/capsule.json" >/dev/null 2>&1 || true
-routing_expect_absent oxide
-routing_expect_line cargo \
-  'cargo [build] [--offline] [--locked] [-p] [swallowtail-adapter-grok] [--features] [live-probes] [--example] [grok-acp-echo-mcp]'
-
 # 22. The leased fake really overwrites an inherited target, as `oxide exec`
 #     does: a tool started through the helper's host-tool route sees
 #     `<workspace>/target` and the injected build directory, never the caller's

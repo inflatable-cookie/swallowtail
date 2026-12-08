@@ -20,7 +20,7 @@ mod selection;
 
 pub use descriptor::AcpHarness;
 pub use driver::AcpDriver;
-pub use harnesses::{GOOSE, KIRO};
+pub use harnesses::{CURSOR, GOOSE, GROK, KIMI, KIRO};
 pub use mcp::{AcpMcpEmission, AcpMcpGate, AcpMcpPlacement};
 pub use prepared::{
     AcpPreparationInput, AcpPreparationProbe, AcpPreparedIntegration, AcpPreparedSession,

@@ -45,10 +45,6 @@ Normal validation scripts:
   scripts and the `sdk-v0.5.2` backport runner left `scripts/` in Wave 1B
 - `run-with-isolated-home.sh` — run one command under an isolated `HOME` and
   named provider-home variables, restoring the host environment on exit
-- `run-grok-acp-client-mcp-probe.sh` — Desktop-only Grok ACP client-MCP live
-  runner. Refuses unless `SWALLOWTAIL_DESKTOP_GROK_ACP_CLIENT_MCP_PROBE=1`.
-  Swallowtail crate tests never invoke it. The original run packet is in Git
-  history before the lean Northstar cut (`49b0d308`).
 - `validation/package-scope.sh` — shared exact package argument validation
 - `validation/path.sh` — canonical path resolution for macOS `/var` aliases
 - `validation/archive.sh` — shared archive member, manifest, and content audit

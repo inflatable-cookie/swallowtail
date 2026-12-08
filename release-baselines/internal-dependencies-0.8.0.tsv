@@ -20,10 +20,6 @@ swallowtail-adapter-copilot-cli	swallowtail-acp-client	^0.8.0
 swallowtail-adapter-copilot-cli	swallowtail-core	^0.8.0
 swallowtail-adapter-copilot-cli	swallowtail-protocol-acp	^0.8.0
 swallowtail-adapter-copilot-cli	swallowtail-runtime	^0.8.0
-swallowtail-adapter-cursor	swallowtail-acp-client	^0.8.0
-swallowtail-adapter-cursor	swallowtail-core	^0.8.0
-swallowtail-adapter-cursor	swallowtail-protocol-acp	^0.8.0
-swallowtail-adapter-cursor	swallowtail-runtime	^0.8.0
 swallowtail-adapter-deepagents	swallowtail-acp-client	^0.8.0
 swallowtail-adapter-deepagents	swallowtail-core	^0.8.0
 swallowtail-adapter-deepagents	swallowtail-protocol-acp	^0.8.0
@@ -33,15 +29,6 @@ swallowtail-adapter-gemini	swallowtail-core	^0.8.0
 swallowtail-adapter-gemini	swallowtail-protocol-acp	^0.8.0
 swallowtail-adapter-gemini	swallowtail-runtime	^0.8.0
 swallowtail-adapter-gemini	swallowtail-transport-http	^0.8.0
-swallowtail-adapter-grok	swallowtail-acp-client	^0.8.0
-swallowtail-adapter-grok	swallowtail-core	^0.8.0
-swallowtail-adapter-grok	swallowtail-protocol-acp	^0.8.0
-swallowtail-adapter-grok	swallowtail-runtime	^0.8.0
-swallowtail-adapter-kimi	swallowtail-acp-client	^0.8.0
-swallowtail-adapter-kimi	swallowtail-core	^0.8.0
-swallowtail-adapter-kimi	swallowtail-protocol-acp	^0.8.0
-swallowtail-adapter-kimi	swallowtail-runtime	^0.8.0
-swallowtail-adapter-kimi	swallowtail-transport-http	^0.8.0
 swallowtail-adapter-openai-compatible	swallowtail-core	^0.8.0
 swallowtail-adapter-openai-compatible	swallowtail-protocol-openai-chat	^0.8.0
 swallowtail-adapter-openai-compatible	swallowtail-runtime	^0.8.0

@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-12-07
+Updated: 2026-12-08
 
 ## Purpose
 
@@ -69,9 +69,9 @@ addable-route handoff. Recover the old interfaces and frozen evidence from
 | `cline.acp` | ACP | none | thin ACP harness | confirmed `mode=plan` before first prompt | pending M2 proof |
 | `deepagents.acp` | ACP | none | thin ACP harness | nothing route-specific beyond one bounded session | pending M2 proof |
 | `copilot-cli.acp` | ACP | none | thin ACP harness | route-specific reasoning-selection refusal evidence | pending M2 proof |
-| `cursor-agent.acp` | ACP | none | thin ACP harness | durable-session claim beyond negotiation | pending M2 proof |
-| `grok-build.acp` | ACP | none | thin ACP harness | operation-private structured run; consumer-mediated one-shot permissions | pending M2 proof |
-| `kimi-code.acp` | ACP | none | thin ACP harness | resource-scoped session catalogue/import; owned-process mediation ruling | pending M2 proof |
+| `cursor-agent.acp` | ACP | none | thin ACP harness | durable-session attachment recovery beyond negotiation; host text-read callback | generic ACP (M2) |
+| `grok-build.acp` | ACP | none | thin ACP harness | operation-private structured run; consumer-mediated one-shot permissions; durable-session attachment recovery; host text-read callback | generic ACP (M2) |
+| `kimi-code.acp` | ACP | none | thin ACP harness | resource-scoped session catalogue/import; load/resume; plan mode and reasoning selection; host text-write callback; owned-process mediation ruling (claim held at `0.38.0` under `QualifiedOnly` with `0.39.0`/`0.39.1` excluded and `terminal: false`) | generic ACP (M2) |
 | `gemini-cli.acp` | ACP | none | thin ACP harness | exact plan-mode on read-only profile; host text read/write callbacks; MCP honouring on exact `0.61.0` | pending M2 proof |
 | `opencode.acp` | ACP | none | OpenCode 2 native ACP | stdio or HTTP MCP entry and honouring on `1.18.18`; recovery-admission work; explicit retirement first | pending M2 proof |
 | `claude-agent.acp` | ACP | none | thin ACP bridge | guarded permission-inheritance launch; one-shot permissions; plan-mode and reasoning selection; session delete; MCP honouring on exact points; explicit retirement first | pending M2 proof |
@@ -93,13 +93,13 @@ addable-route handoff. Recover the old interfaces and frozen evidence from
 | `claude-code.response-only` | Cut | none | superseded by `claude-agent.sdk` | tool-free bounded text response | cut |
 | `pi.rpc` | Cut | none | superseded by `pi.sdk-sidecar` | RPC catalogue, run and session | removed |
 | `oh-my-pi.rpc` | Cut | none | not tier 1 | RPC v2 catalogue, run, session; typed questions; model and reasoning selection | removed; `omp acp` descriptor pending M2 proof |
-| `cursor-agent.catalogue` | Cut | none | not tier 1 | authenticated model catalogue | cut |
-| `cursor-agent.headless` | Cut | none | not tier 1 | typed bracket model parameters; qualified high effort | cut |
+| `cursor-agent.catalogue` | Cut | none | not tier 1 | authenticated model catalogue | removed |
+| `cursor-agent.headless` | Cut | none | not tier 1 | typed bracket model parameters; qualified high effort | removed |
 | `cline.headless` | Cut | none | not tier 1 | canonical `--plan` run | cut |
 | `gemini-cli.headless` | Cut | none | not tier 1 | one-prompt run with usage | cut |
-| `kimi-code.headless` | Cut | none | not tier 1 | one-prompt run | cut |
-| `kimi-code.local-server` | Cut | none | not tier 1 | REST/WebSocket session; turn reconciliation; replay-free resume; detachment; archive/restore | cut |
-| `grok-build.catalogue` | Cut | none | not tier 1 | non-inference model catalogue | cut |
+| `kimi-code.headless` | Cut | none | not tier 1 | one-prompt run | removed |
+| `kimi-code.local-server` | Cut | none | not tier 1 | REST/WebSocket session; turn reconciliation; replay-free resume; detachment; archive/restore | removed |
+| `grok-build.catalogue` | Cut | none | not tier 1 | non-inference model catalogue | removed |
 | `qwen.headless` | Cut | none | not tier 1 | catalogue; turn-scoped continuation; `--approval-mode plan` | removed; ACP descriptor only if Qwen ACP is proven |
 | `mistral-vibe.headless` | Cut | none | not tier 1 | bounded max-turns run | removed; ACP descriptor only if Vibe ACP is proven |
 | `command-code.headless` | Cut | none | not tier 1 | read-only run and Contract 043 turns | removed |

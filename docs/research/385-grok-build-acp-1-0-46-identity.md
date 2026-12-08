@@ -13,7 +13,7 @@ and `1.0.46`. Versions `1.0.47`–`1.0.49` are published later but have no
 selected for qualification.
 
 The hop ledger in
-[the identity fixture](../../crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.46/identity.json)
+[the identity fixture](../../crates/swallowtail-adapter-acp/tests/grok/fixtures/grok-1.0.46/identity.json)
 freezes npm publication time, `gitHead` where present, wrapper and platform
 integrity and shasum, tarball SHA-256, compressed payload digest, decompressed
 runtime digest and size, and the runtime version-banner literal. Linux x64 and
@@ -24,7 +24,7 @@ compressed and decompressed runtime digests, and the embedded
 `gitHead` is present and matches the embedded build revision for 1.0.43–1.0.46.
 
 The deterministic complete package-tree ledger is in
-[dist-inventory.json](../../crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.46/dist-inventory.json).
+[dist-inventory.json](../../crates/swallowtail-adapter-acp/tests/grok/fixtures/grok-1.0.46/dist-inventory.json).
 Each compared wrapper contains five files; each Linux x64 and Darwin arm64
 package contains four. There are no file additions or removals. On every hop,
 only wrapper `package.json` changes; the platform package's `package.json` and

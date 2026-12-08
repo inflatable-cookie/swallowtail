@@ -4,7 +4,7 @@ retained_execution_classifications = {
     ("provider_managed_recovery", "openai-compatible.chat"): "operation_shape_not_applicable",
     (
         "provider_managed_recovery",
-        "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless",
+        "cursor-agent.acp",
     ): "upstream_unsupported",
     (
         "retained_background_execution",
@@ -53,27 +53,15 @@ retained_execution_classifications = {
     ("provider_managed_recovery", "gemini.live"): "upstream_unsupported",
     (
         "retained_background_execution",
-        "kimi-code.acp + kimi-code.headless",
+        "kimi-code.acp",
     ): "operation_shape_not_applicable",
     (
         "stream_reattachment",
-        "kimi-code.acp + kimi-code.headless",
+        "kimi-code.acp",
     ): "operation_shape_not_applicable",
     (
         "provider_managed_recovery",
-        "kimi-code.acp + kimi-code.headless",
-    ): "shared_contract_and_corpus_required",
-    (
-        "retained_background_execution",
-        "kimi-code.local-server",
-    ): "operation_shape_not_applicable",
-    (
-        "stream_reattachment",
-        "kimi-code.local-server",
-    ): "shared_contract_and_corpus_required",
-    (
-        "provider_managed_recovery",
-        "kimi-code.local-server",
+        "kimi-code.acp",
     ): "shared_contract_and_corpus_required",
     (
         "retained_background_execution",
@@ -95,15 +83,15 @@ retained_execution_classifications = {
     ("provider_managed_recovery", "opencode.http"): "upstream_unsupported",
     (
         "retained_background_execution",
-        "grok-build.catalogue + grok-build.acp",
+        "grok-build.acp",
     ): "operation_shape_not_applicable",
     (
         "stream_reattachment",
-        "grok-build.catalogue + grok-build.acp",
+        "grok-build.acp",
     ): "operation_shape_not_applicable",
     (
         "provider_managed_recovery",
-        "grok-build.catalogue + grok-build.acp",
+        "grok-build.acp",
     ): "upstream_unsupported",
     ("retained_background_execution", "cline.acp"): "operation_shape_not_applicable",
     ("stream_reattachment", "cline.acp"): "operation_shape_not_applicable",
@@ -160,11 +148,10 @@ working_resource_write_classifications = {
     ): "contract_or_corpus_required",
     ("working_resource", "gemini.live"): "operation_shape_not_applicable",
     ("bounded_workspace_text_write", "gemini.live"): "operation_shape_not_applicable",
-    ("bounded_workspace_text_write", "kimi-code.local-server"): "upstream_unsupported",
     ("bounded_workspace_text_write", "opencode.http"): "upstream_unsupported",
     (
         "bounded_workspace_text_write",
-        "grok-build.catalogue + grok-build.acp",
+        "grok-build.acp",
     ): "upstream_unsupported",
 }
 
@@ -178,14 +165,14 @@ owned_runtime_not_applicable = {
     "goose.acp",
     "kiro.acp",
     "deepagents.acp",
-    "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless",
+    "cursor-agent.acp",
     "claude-agent.acp",
     "claude-code.headless; claude-code.response-only",
     "pi.sdk-sidecar",
     "gemini-cli.acp + gemini-cli.headless",
     "gemini.live",
-    "grok-build.catalogue + grok-build.acp",
-    "kimi-code.acp + kimi-code.headless",
+    "grok-build.acp",
+    "kimi-code.acp",
     "codex.app-server; codex.exec",
     "opencode.http",
 }
@@ -198,14 +185,13 @@ rollover_not_applicable = {
     "goose.acp",
     "kiro.acp",
     "deepagents.acp",
-    "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless",
+    "cursor-agent.acp",
     "claude-agent.acp",
     "claude-code.headless; claude-code.response-only",
     "pi.sdk-sidecar",
     "gemini-cli.acp + gemini-cli.headless",
-    "grok-build.catalogue + grok-build.acp",
-    "kimi-code.acp + kimi-code.headless",
-    "kimi-code.local-server",
+    "grok-build.acp",
+    "kimi-code.acp",
     "codex.app-server; codex.exec",
     "opencode.http",
 }
@@ -253,11 +239,10 @@ residual_operation_not_applicable = {
         "claude-code.headless; claude-code.response-only",
         "pi.sdk-sidecar",
         "gemini-cli.acp + gemini-cli.headless",
-        "kimi-code.acp + kimi-code.headless",
-        "kimi-code.local-server",
+        "kimi-code.acp",
         "codex.app-server; codex.exec",
         "opencode.http",
-        "grok-build.catalogue + grok-build.acp",
+        "grok-build.acp",
         "cline.acp",
         "copilot-cli.acp",
         "opencode.acp",
@@ -272,8 +257,7 @@ residual_no_provider_billing = {
     for route in {
         "claude-agent.sdk",
         "claude-code.headless; claude-code.response-only",
-        "kimi-code.acp + kimi-code.headless",
-        "kimi-code.local-server",
+        "kimi-code.acp",
         "cline.acp",
         "cline.headless",
         "copilot-cli.acp",
@@ -291,7 +275,7 @@ residual_selected_surface_absence = {
         "gemini-cli.acp + gemini-cli.headless",
         "gemini.live",
         "codex.app-server; codex.exec",
-        "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless",
+        "cursor-agent.acp",
         "pi.sdk-sidecar",
     }
 } | {
@@ -302,7 +286,7 @@ residual_non_authoritative_cost = {
     for route in {
         "claude-agent.acp",
         "opencode.http",
-        "grok-build.catalogue + grok-build.acp",
+        "grok-build.acp",
     }
 }
 residual_feature_classifications = {

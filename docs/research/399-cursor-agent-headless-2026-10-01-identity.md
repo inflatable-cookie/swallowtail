@@ -59,9 +59,9 @@ artifact. Archive URLs use Cursor's versioned
 
 The exact archive URLs, full file lists, per-file digests, complete tree
 manifests, and hop ledgers are frozen in
-[`cursor-agent-headless-2026.10.01/identity.json`](../../crates/swallowtail-adapter-cursor/tests/fixtures/cursor-agent-headless-2026.10.01/identity.json)
+[`cursor-agent-headless-2026.10.01/identity.json`](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/crates/swallowtail-adapter-cursor/tests/fixtures/cursor-agent-headless-2026.10.01/identity.json)
 and the referenced
-[`dist-inventory.json`](../../crates/swallowtail-adapter-cursor/tests/fixtures/cursor-agent-2026.10.01/dist-inventory.json).
+[`dist-inventory.json`](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/crates/swallowtail-adapter-cursor/tests/fixtures/cursor-agent-2026.10.01/dist-inventory.json).
 The artifact identity fixture SHA-256 is
 `55a51a3d3192285fe07ff115150a2008aba94f66fe2f705e398b353a902af231`; the
 complete inventory SHA-256 is

@@ -51,7 +51,11 @@ static DATED: AcpHarness = AcpHarness {
     label: "Dated fixture",
     scope_prefix: "fixture-dated-acp",
     arguments: &["acp"],
-    agent_info: AgentInfo::Required,
+    agent_info: AgentInfo::Required {
+        name: "fixture-dated",
+    },
+    post_initialize_auth: None,
+    install_guidance: None,
     access: AccessPolicy {
         audience: SUBSCRIPTION_AUDIENCE,
         profile_label: "subscription OAuth",

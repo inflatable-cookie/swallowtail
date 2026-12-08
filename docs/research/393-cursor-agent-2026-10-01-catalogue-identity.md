@@ -8,7 +8,7 @@ current entry reports `2026.10.01` and publishes Cursor archive `2026.10.01-1492
 for Darwin ARM64 and Linux x64. The official registry main at
 `a1c535174151467335d39083cc2167b210b7e3c1` contains the same current entry.
 The downloaded artifact identities and complete inventories are frozen in
-the [identity fixture](../../crates/swallowtail-adapter-cursor/tests/fixtures/cursor-agent-2026.10.01/README.md).
+the [identity fixture](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/crates/swallowtail-adapter-cursor/tests/fixtures/cursor-agent-2026.10.01/README.md).
 
 ## Official hop ledger
 

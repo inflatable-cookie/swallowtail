@@ -35,7 +35,7 @@ compared trees. AppleDouble `._*` junk from macOS xattrs is excluded from
 counts.
 
 The per-hop complete-tree inventory is frozen in the
-[2026.09.18 dist inventory](../../crates/swallowtail-adapter-cursor/tests/fixtures/cursor-agent-2026.09.18/dist-inventory.json).
+[2026.09.18 dist inventory](../../crates/swallowtail-adapter-acp/tests/cursor/fixtures/cursor-agent-2026.09.18/dist-inventory.json).
 Per-hop tree deltas are `+62/-61/~55` and `+61/-60/~77`. 305 files are
 byte-identical through all three hops. Chunk filenames embed content hashes,
 so renames dominate added/removed sets.

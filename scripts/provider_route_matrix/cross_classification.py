@@ -105,17 +105,18 @@ def evidence_ledger(root: Path, row_route: str, feature: str, ref: str) -> None:
     if len(fields) != 5:
         fail(f"provider_limitation evidence row is malformed: {ref}")
     evidence_route, evidence_feature, evidence_kind, basis, finding = fields
-    if (evidence_route, evidence_feature, evidence_kind) != (
-        row_route,
-        feature,
-        "provider_limitation",
+    evidence_routes = set(ROUTE_SPLIT.split(evidence_route))
+    row_routes = set(ROUTE_SPLIT.split(row_route))
+    if (
+        not row_routes.issubset(evidence_routes)
+        or (evidence_feature, evidence_kind) != (feature, "provider_limitation")
     ):
         fail(f"provider_limitation citation does not match {row_route} {feature}: {ref}")
     if not finding.startswith("qualified route unavailable:"):
         fail(f"provider_limitation evidence lacks an explicit unavailable finding: {ref}")
     _, basis_line, basis_lines = anchored_line(root, basis, "provider_limitation basis")
     basis_fields = basis_lines[basis_line - 1].split("\t")
-    if not basis_fields or basis_fields[0].strip("`") not in ROUTE_SPLIT.split(row_route):
+    if not basis_fields or basis_fields[0].strip("`") not in evidence_routes:
         fail(f"provider_limitation basis does not name {row_route}: {ref}")
 
 

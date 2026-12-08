@@ -16,7 +16,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 FEATURE_MATRIX = REPO / "docs" / "guides" / "provider-solution-feature-matrix.csv"
-EXPECTED_ROUTE_COUNT = 27
+EXPECTED_ROUTE_COUNT = 22
 
 # Provider-session lifecycle posture per route:
 # (persistent-session posture, management binding, archive, restore, delete,
@@ -36,16 +36,11 @@ LIFECYCLE_POSTURES: dict[str, tuple[str, str, str, str, str, str]] = {
     "codex.app-server": ("supported", "yes", "supported", "supported", "supported", "ProviderHardDeleted"),
     "codex.exec": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
     "cursor-agent.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
-    "cursor-agent.catalogue": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
-    "cursor-agent.headless": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "gemini-cli.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "gemini-cli.headless": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "gemini.live": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
     "grok-build.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
-    "grok-build.catalogue": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
     "kimi-code.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
-    "kimi-code.headless": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
-    "kimi-code.local-server": ("supported", "yes", "supported", "supported", "unsupported", "unsupported"),
     "openai-compatible.chat": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
     "opencode.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "opencode.http": ("supported", "yes", "unsupported", "unsupported", "supported", "ProviderDataDeleted"),

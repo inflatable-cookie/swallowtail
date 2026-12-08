@@ -525,14 +525,6 @@ run = "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfilte
 group = "Validate"
 description = "Run the Pi replay-cleanup and sidecar replay tests."
 
-[tasks."format:current-cursor-agent-catalogue"]
-run = [
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-cursor",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-cursor -- --check",
-]
-group = "Currentness"
-description = "Format the Cursor agent catalogue currentness crate through Oxide."
-
 [tasks."format:current-opencode-acp"]
 run = [
   "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-opencode",
@@ -592,22 +584,6 @@ description = "Run the ACP protocol schema currentness nextest suites through Ox
 run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-protocol-acp -p swallowtail-adapter-claude-agent"
 group = "Currentness"
 description = "Check the ACP protocol schema currentness crates through Oxide (locked, all targets)."
-
-[tasks."validate:current-grok-build-acp"]
-run = [
-  "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-grok --lib -E 'test(/selection::tests::segments_cover_0_2_windows_and_1_0_4_through_1_0_46/) | test(/selection::tests::binding_accepts_stable_semver_only/) | test(/discovery::tests::parser_requires_stable_channel_and_every_exact_qualified_build_id/) | test(/driver::tests::exact_initialize_binds_0_2_and_1_0_behavior_segments/)'",
-  "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-grok --test integration -E 'test(/^grok_1_0_70_acp_identity::/) | test(/^grok_1_0_46_identity::/) | test(/production_claim_admits_every_hop_through_1_0_30_as_maintained|production_claim_admits_every_hop_through_1_0_40_as_maintained|production_claim_keeps_the_frozen_1_0_41_hop_maintained|the_registered_tool_courier_stays_on_the_accepted_live_capsules|production_claim_matches_the_frozen_segments|catalogue_claim_stays_independent_of_the_acp_execution_window|catalogue_claim_admits_only_exact_1_0_30|exact_and_unverified_versions_probe_only_the_approved_target_on_both_topologies|qualified_behavior_segments_execute|unverified_newer_executes_without_becoming_guaranteed_support|the_qualified_route_binds_the_accepted_live_capsule_identities|disconnect_and_malformed_protocol_are_distinct_and_cleanup_stays_joined|provider_neutral_acp_projection_assertions_cover_grok_run_invariants|structured_projection_preserves_events_output_and_durable_provider_state|structured_cancellation_deadline_and_provider_request_remain_distinct|exact_structured_projection_runs_on_both_authoritative_host_topologies|exact_attachment_activates_once_runs_activity_and_joins_owned_leases|permission_is_observed_and_cancelled_without_ambient_approval|identity_and_handshake_qualify_1_0_4_as_same_axis_milestone|identity_and_handshake_qualify_1_0_5_as_compatible_extension/)'",
-]
-group = "Currentness"
-description = "Run the Grok Build ACP currentness nextest suites through Oxide."
-
-[tasks."format:current-grok-build-catalogue"]
-run = [
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-grok",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-grok -- --check",
-]
-group = "Currentness"
-description = "Format the Grok Build catalogue currentness crate through Oxide."
 
 [tasks."format:current-gemini-cli-acp"]
 run = [
@@ -770,7 +746,6 @@ run = [
   "bash -n scripts/generate-public-api-baseline.sh",
   "bash -n scripts/oxide-rust.sh",
   "bash -n scripts/run-claude-agent-sdk-trusted-native.sh",
-  "bash -n scripts/run-grok-acp-client-mcp-probe.sh",
   "bash -n scripts/run-with-owned-cargo-target.sh",
   "bash -n scripts/tests/format-selectors.sh",
   "bash -n scripts/tests/oxide-rust-routing.sh",
@@ -793,11 +768,6 @@ run = [
 group = "Routing"
 description = "Run the hermetic Oxide routing tests and the selector routing inventory."
 
-[tasks."validate:grok-mcp-probe-helper-path"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-grok --features live-probes --test integration"
-group = "Validate"
-description = "Run the Grok integration tests that cover the MCP probe helper path (live-probes feature)."
-
 [tasks."check:python-format"]
 run = "bash scripts/check-python-format.sh {args}"
 group = "Format"
@@ -813,16 +783,6 @@ visibility = "public"
 run = "bash scripts/oxide-rust.sh test -p swallowtail-adapter-gemini --features live-probes --test integration -- --ignored --exact live_installed_probe::gemini_cli_is_installed_when_live_probe_is_enabled"
 group = "Probe"
 description = "Live probe confirming the installed Gemini CLI (live authority)."
-
-[tasks."probe:grok-installed"]
-run = "SWALLOWTAIL_LIVE_GROK=1 bash scripts/oxide-rust.sh test -p swallowtail-adapter-grok --features live-probes --test integration -- --ignored --exact live_installed_probe::installed_grok_build_is_exactly_classified"
-group = "Probe"
-description = "Live probe classifying the installed Grok Build binary (live authority)."
-
-[tasks."probe:kimi-installed"]
-run = "bash scripts/oxide-rust.sh test -p swallowtail-adapter-kimi --features live-probes --test integration -- --ignored --exact live_installed_probe::pinned_kimi_code_cli_is_installed_when_live_probe_is_enabled"
-group = "Probe"
-description = "Live probe confirming the pinned Kimi Code CLI is installed (live authority)."
 
 [tasks."probe:pi-installed"]
 run = "SWALLOWTAIL_LIVE_PI=1 bash scripts/oxide-rust.sh test -p swallowtail-adapter-pi --features live-probes --test integration -- --ignored --exact live_installed_probe::installed_pi_is_exactly_classified"
@@ -1002,24 +962,6 @@ platform = "any"
 group = "Currentness"
 description = "Check the Copilot CLI ACP currentness crates through Oxide (locked, all targets)."
 
-[tasks."check:current-cursor-agent-acp"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-cursor"
-platform = "any"
-group = "Currentness"
-description = "Check the Cursor agent ACP currentness crates through Oxide (locked, all targets)."
-
-[tasks."check:current-cursor-agent-catalogue"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-cursor"
-platform = "any"
-group = "Currentness"
-description = "Check the Cursor agent catalogue currentness crates through Oxide (locked, all targets)."
-
-[tasks."check:current-cursor-agent-headless"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-cursor"
-platform = "any"
-group = "Currentness"
-description = "Check the Cursor agent headless currentness crates through Oxide (locked, all targets)."
-
 [tasks."check:current-deepagents-acp"]
 run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-deepagents"
 platform = "any"
@@ -1042,31 +984,7 @@ description = "Check the Gemini CLI headless currentness crates through Oxide (l
 run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-acp"
 platform = "any"
 group = "Currentness"
-description = "Compile the generic ACP adapter, pilot descriptors, examples and tests."
-
-[tasks."check:current-grok-build-acp"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-grok"
-platform = "any"
-group = "Currentness"
-description = "Check the Grok Build ACP currentness crates through Oxide (locked, all targets)."
-
-[tasks."check:current-grok-build-catalogue"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-grok"
-platform = "any"
-group = "Currentness"
-description = "Check the Grok Build catalogue currentness crates through Oxide (locked, all targets)."
-
-[tasks."check:current-kimi-code-acp"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-kimi -p swallowtail-protocol-acp"
-platform = "any"
-group = "Currentness"
-description = "Check the Kimi Code ACP currentness crates through Oxide (locked, all targets)."
-
-[tasks."check:current-kimi-code-headless"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-kimi"
-platform = "any"
-group = "Currentness"
-description = "Check the Kimi Code headless currentness crates through Oxide (locked, all targets)."
+description = "Compile the generic ACP adapter, descriptors, examples and tests."
 
 [tasks."check:current-opencode-acp"]
 run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-opencode"
@@ -1174,24 +1092,6 @@ platform = "any"
 group = "Currentness"
 description = "Run the Cline headless currentness nextest suites through Oxide."
 
-[tasks."validate:current-cursor-agent-acp"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-cursor --lib --test integration -E 'test(/^cursor_agent_release_identity::/) | test(/^cursor_agent_2026_10_01_acp_identity::/) | test(/^cursor_agent_acp_headless_2026_10_22_identity::/) | test(/^acp_suite::/) | test(/selection::tests::(cursor_acp_claim_qualifies_only_published_registry_hops|acp_and_headless_qualify_their_exact_published_hops|acp_and_catalogue_keep_distinct_behavior_claims|binding_validates_build_revision_but_orders_only_the_release_date|exact_releases_are_qualified_without_inferring_the_calendar_gap)/) | test(explicit_routes_prepare_only_their_typed_operations) | test(catalogue_acp_and_headless_qualify_their_exact_published_hops) | test(acp_session_prepares_and_opens_at_every_exact_qualified_release)'"
-platform = "any"
-group = "Currentness"
-description = "Run the Cursor agent ACP currentness nextest suites through Oxide."
-
-[tasks."validate:current-cursor-agent-catalogue"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-cursor --lib --test integration -E 'test(/^cursor_agent_release_identity::/) | test(/^cursor_agent_2026_09_18_identity::/) | test(/^cursor_agent_2026_10_01_identity::/) | test(/^cursor_agent_2026_10_22_identity::/) | test(/(exact_releases_are_qualified_without_inferring_the_calendar_gap|acp_and_headless_qualify_their_exact_published_hops|binding_validates_build_revision_but_orders_only_the_release_date|auth_aware_plain_text_catalogue_preserves_ids_and_safe_presentation|malformed_duplicate_and_unbounded_catalogues_fail_closed|catalogue_acp_and_headless_qualify_their_exact_published_hops|catalogue_operation_runs_at_every_exact_qualified_release|identity_freezes_official_hops_and_the_catalogue_only_claim|selected_catalogue_path_keeps_its_existing_adapter_boundary|inventory_freezes_every_file_and_each_hop_classification|identity_freezes_official_hops_and_preserves_claim_boundary|complete_hop_inventory_has_mutation_sensitive_counts_and_hashes|exact_and_newer_cursor_releases_probe_only_the_host_approved_target)/)'"
-platform = "any"
-group = "Currentness"
-description = "Run the Cursor agent catalogue currentness nextest suites through Oxide."
-
-[tasks."validate:current-cursor-agent-headless"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-cursor --lib --test integration -E 'test(/^cursor_agent_release_identity::/) | test(/^headless_suite::/) | test(/^headless_ask_suite::/) | test(/^cursor_agent_headless_2026_10_01_identity::/) | test(/^cursor_agent_acp_headless_2026_10_22_identity::/) | test(/selection::tests::(exact_releases_are_qualified_without_inferring_the_calendar_gap|acp_and_headless_qualify_their_exact_published_hops|binding_validates_build_revision_but_orders_only_the_release_date)/) | test(/(catalogue_acp_and_headless_qualify_their_exact_published_hops|every_qualified_date_requires_its_exact_build_revision|selected_route_evidence_retains_three_behaviors_and_no_new_authority|ask_selection_rejects_unqualified_releases_at_preparation|ask_selection_rejects_unqualified_releases_before_process_work|headless_preparation_keeps_read_and_write_authority_distinct|prepared_read_mode_is_immutable_and_agrees_with_the_driver_and_argv|ask_selection_rejects_read_write_authority_at_input_construction|headless_model_parameters_reject_raw_grammar_and_unqualified_tuples|ask_selection_preserves_qualified_model_parameter_membership|headless_model_parameters_bind_exact_rendered_model_ids|production_claims_qualify_selected_hops_independently)/)'"
-platform = "any"
-group = "Currentness"
-description = "Run the Cursor agent headless currentness nextest suites through Oxide."
-
 [tasks."validate:current-deepagents-acp"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-deepagents --lib --test integration -E 'test(/^deepagents_acp_identity::/) | test(/^deepagents_acp_0_1_30_delta_ledger::/) | test(/^deepagents_acp_0_1_34_delta_ledger::/) | test(/^activity_corpus::/) | test(/^acp_suite::/) | test(/^prepared_facade::/) | test(/selection::tests::/)'"
 platform = "any"
@@ -1217,34 +1117,13 @@ description = "Run the Gemini CLI headless currentness nextest suites through Ox
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-acp --lib --test integration"
 platform = "any"
 group = "Currentness"
-description = "Exercise the generic ACP fake agent and retained Goose and Kiro evidence."
+description = "Exercise the generic ACP fake agent and retained descriptor evidence."
 
 [tasks."validate:acp-qualification"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-acp --test integration -E 'test(/^qualification::/)'"
 platform = "any"
 group = "Currentness"
 description = "Run the per-descriptor Contract 029 qualification scenario against fakes."
-
-[tasks."validate:current-grok-build-catalogue"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-grok --lib --test integration -E 'test(/^grok_1_0_30_catalogue_identity::/) | test(/^grok_1_0_46_catalogue_identity::/) | test(/^grok_1_0_70_catalogue_identity::/) | test(/catalogue::tests::/) | test(/selection::tests::catalogue_claim_keeps_1_0_30_and_admits_the_note_window/) | test(/catalogue_claim_keeps_1_0_30_and_admits_every_hop_through_1_0_70/) | test(/catalogue_claim_stays_independent_of_the_acp_execution_window/) | test(/catalogue_prepares_on_exact_1_0_30_and_lists_the_accepted_document/) | test(/catalogue_prepares_on_the_deprecated_1_0_45_segment/) | test(/catalogue_maps_the_default_not_in_list_header_on_1_0_70/) | test(/catalogue_preparation_rejects_points_outside_the_claim/) | test(/prepared_facade_admits_every_claimed_point/) | test(/the_catalogue_window_does_not_borrow_the_acp_ceiling/)'"
-platform = "any"
-group = "Currentness"
-description = "Run the Grok Build catalogue currentness nextest suites through Oxide."
-
-[tasks."validate:current-kimi-code-acp"]
-run = [
-  "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-kimi --test integration -E 'test(/^kimi_code_2_1_1_acp_identity::/) | test(/(preparation::exact_newer_points_fail_closed_before_preparation_effects|activity_corpus::every_qualified_kimi_acp_segment_has_exact_activity_provenance|activity_corpus::kimi_corpus_preserves_lazy_tool_lifecycle_plan_and_exclusions|acp_driver::qualified_versions_preserve_prompt_write_and_cleanup_authority|acp_driver::load_replays_history_but_resume_does_not|acp_driver::active_turn_cancellation_uses_acp_and_keeps_cleanup_joined)/)'",
-  "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-protocol-acp --test integration -E 'test(/(authority::initialization_observes_exact_capabilities_without_accepting_login_authority|authority::write_callback_is_correlated_bounded_and_not_tool_approval_or_containment|lifecycle::load_replays_history_in_order_before_its_response|lifecycle::resume_returns_without_history_replay_and_rejects_replayed_history|lifecycle::prompt_and_native_turn_cancel_remain_separate_terminal_flows|reasoning::both_releases_use_one_correlated_selection_and_exact_confirmation)/)'",
-]
-platform = "any"
-group = "Currentness"
-description = "Run the Kimi Code ACP currentness nextest suites through Oxide."
-
-[tasks."validate:current-kimi-code-headless"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-kimi --lib --test integration -E 'test(/^headless_suite::/) | test(/selection::tests::headless_claim_splits_v1_and_v2_at_the_default_engine_boundary/) | test(/kimi_code_2_1_1_identity::/) | test(/kimi_code_0_43_0_identity::headless_v2_extends_to_0_43_0_without_a_new_revision/) | test(/kimi_code_0_43_0_identity::the_headless_selected_surfaces_are_stable_at_every_point/)'"
-platform = "any"
-group = "Currentness"
-description = "Run the Kimi Code headless currentness nextest suites through Oxide."
 
 [tasks."validate:current-opencode-acp"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-opencode --lib --test integration -E 'test(/^acp_suite::/) | test(/^acp_prepared_facade::/) | test(/^opencode_acp_1_18_35_delta_ledger::/) | test(/^opencode_acp_1_19_4_delta_ledger::/) | test(/^opencode_acp_1_19_5_delta_ledger::/) | test(/acp::/)'"

@@ -14,7 +14,7 @@ entry. Later main commits update non-Cursor previews, including
 `61a3cb3f49a35c40ce8ac4222192a7b7c8be5998`. A re-probe immediately before
 this record landed still publishes that archive. Downloaded
 artifact identities and complete inventories are frozen in the
-[identity fixture](../../crates/swallowtail-adapter-cursor/tests/fixtures/cursor-agent-2026.10.22/README.md).
+[identity fixture](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/crates/swallowtail-adapter-cursor/tests/fixtures/cursor-agent-2026.10.22/README.md).
 
 ## Official hop ledger
 

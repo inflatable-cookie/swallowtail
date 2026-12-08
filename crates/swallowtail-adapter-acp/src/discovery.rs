@@ -28,13 +28,20 @@ impl DiscoveryDriver for AcpDriver {
         services: HostServices,
     ) -> BoxFuture<'_, Result<DiscoveryOutcome, RuntimeFailure>> {
         let harness = self.harness;
-        Box::pin(probe_installed_executable_version(
-            request,
-            services,
-            harness.compatibility_claim(),
-            harness.version.parse_stdout,
-            harness.probe_codes,
-            harness.label,
-        ))
+        Box::pin(async move {
+            let outcome = probe_installed_executable_version(
+                request,
+                services,
+                harness.compatibility_claim(),
+                harness.version.parse_stdout,
+                harness.probe_codes,
+                harness.label,
+            )
+            .await?;
+            Ok(match harness.install_guidance {
+                Some(guidance) => outcome.with_install_guidance(guidance),
+                None => outcome,
+            })
+        })
     }
 }

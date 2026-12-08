@@ -26,7 +26,6 @@ contracts or architecture.
 - [Goose ACP Prepared Integration](goose-acp-prepared-integration.md)
 - [Grok Build Prepared Integration](grok-build-prepared-integration.md)
 - [Kimi Code Prepared Integration](kimi-prepared-integration.md)
-- [Kimi Local Server Prepared Integration](kimi-local-server-prepared-integration.md)
 - [Kiro ACP Prepared Integration](kiro-acp-prepared-integration.md)
 - [OpenAI-Compatible Prepared Integration](openai-compatible-prepared-integration.md)
 - [Observable Activity](observable-activity.md)

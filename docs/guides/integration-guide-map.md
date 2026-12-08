@@ -12,7 +12,7 @@ Coverage states:
 - **missing** — no canonical task-oriented guide exists
 - **complete** — guide, example, and coverage validation meet Contract 052
 
-All 32 production route rows and every portable feature family have completed
+All 23 production route rows and every portable feature family have completed
 the checklist. Coverage state describes documentation evidence, not the
 underlying production capability.
 
@@ -42,15 +42,11 @@ conflicts or when you are qualifying a new claim.
 | `claude-agent.sdk` | [Claude Agent SDK sidecar](claude-agent-sdk-prepared-integration.md) | [prepared SDK sidecar](../../crates/swallowtail-adapter-claude-agent/examples/prepared_claude_agent_sdk.rs) | complete |
 | `claude-code.headless` | [Claude Agent](claude-agent-prepared-integration.md) | [prepared headless](../../crates/swallowtail-adapter-claude-agent/examples/prepared_claude_code_headless.rs) | complete |
 | `claude-code.response-only` | [Claude Agent](claude-agent-prepared-integration.md) | [prepared response only](../../crates/swallowtail-adapter-claude-agent/examples/prepared_claude_code_response_only.rs) | complete |
-| `cursor-agent.catalogue` | [Cursor](cursor-prepared-integration.md) | [prepared catalogue](../../crates/swallowtail-adapter-cursor/examples/prepared_cursor_catalogue.rs) | complete |
-| `cursor-agent.acp` | [Cursor](cursor-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-cursor/examples/prepared_cursor_acp.rs) | complete |
-| `cursor-agent.headless` | [Cursor](cursor-prepared-integration.md) | [prepared headless](../../crates/swallowtail-adapter-cursor/examples/prepared_cursor_headless.rs) | complete |
+| `cursor-agent.acp` | [Cursor generic ACP (M2)](cursor-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_cursor_acp.rs) | complete |
 | `gemini-cli.acp` | [Gemini CLI](gemini-cli-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-gemini/examples/prepared_gemini_acp.rs) | complete |
 | `gemini-cli.headless` | [Gemini CLI](gemini-cli-prepared-integration.md) | [prepared headless](../../crates/swallowtail-adapter-gemini/examples/prepared_gemini_headless.rs) | complete |
-| `grok-build.acp` | [Grok Build](grok-build-prepared-integration.md) | [prepared run and session](../../crates/swallowtail-adapter-grok/examples/prepared_grok_build_acp.rs) | complete |
-| `grok-build.catalogue` | [Grok Build](grok-build-prepared-integration.md) | [prepared catalogue](../../crates/swallowtail-adapter-grok/examples/prepared_grok_build_catalogue.rs) | complete |
-| `kimi-code.acp` | [Kimi Code](kimi-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-kimi/examples/prepared_acp.rs) | complete |
-| `kimi-code.headless` | [Kimi Code](kimi-prepared-integration.md) | [prepared headless](../../crates/swallowtail-adapter-kimi/examples/prepared_headless.rs) | complete |
+| `grok-build.acp` | [Grok Build generic ACP (M2)](grok-build-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_grok_build_acp.rs) | complete |
+| `kimi-code.acp` | [Kimi Code generic ACP (M2)](kimi-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_kimi_code_acp.rs) | complete |
 | `cline.acp` | [Cline ACP](cline-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-cline/examples/prepared_cline_acp.rs) | complete |
 | `cline.headless` | [Cline Headless](cline-headless-prepared-integration.md) | [prepared headless](../../crates/swallowtail-adapter-cline/examples/prepared_cline_headless.rs) | complete |
 | `goose.acp` | [Goose generic ACP (M1)](goose-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_goose_acp.rs) | complete |
@@ -58,7 +54,6 @@ conflicts or when you are qualifying a new claim.
 | `deepagents.acp` | [Deep Agents ACP](deepagents-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-deepagents/examples/prepared_deepagents_acp.rs) | complete |
 | `copilot-cli.acp` | [Copilot CLI ACP](copilot-cli-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-copilot-cli/examples/prepared_copilot_cli_acp.rs) | complete |
 | `pi.sdk-sidecar` | [Pi SDK sidecar](pi-sdk-sidecar-prepared-integration.md) | [prepared SDK sidecar](../../crates/swallowtail-adapter-pi/examples/prepared_pi_sdk_sidecar.rs) | complete |
-| `kimi-code.local-server` | [Kimi Local Server](kimi-local-server-prepared-integration.md) | [prepared attached](../../crates/swallowtail-adapter-kimi/examples/prepared_local_server_attached.rs) | complete |
 | `opencode.acp` | [OpenCode ACP](opencode-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-opencode/examples/prepared_opencode_acp.rs) | complete |
 | `opencode.http` | [OpenCode](opencode-attached-prepared-integration.md) | [prepared attached](../../crates/swallowtail-adapter-opencode/examples/prepared_opencode_attached.rs) | complete |
 | `openai-compatible.chat` | [OpenAI-Compatible Chat](openai-compatible-prepared-integration.md) | [prepared chat](../../crates/swallowtail-adapter-openai-compatible/examples/prepared_chat.rs) | complete |

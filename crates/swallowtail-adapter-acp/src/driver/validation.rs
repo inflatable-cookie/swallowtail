@@ -25,6 +25,12 @@ impl AcpDriver {
                 "ACP requires a process service",
             ),
             (
+                !self.harness.access.requires_credential_reference
+                    || services.credential().is_some(),
+                RouteFailure::CredentialServiceMissing,
+                "ACP requires a delegated credential service",
+            ),
+            (
                 services.working_resource().is_some(),
                 RouteFailure::ResourceServiceMissing,
                 "ACP requires a working-resource service",
@@ -85,40 +91,100 @@ impl AcpDriver {
 }
 
 impl AcpHarness {
-    pub(super) fn validate_initialize(
+    pub(crate) fn validate_initialize(
         &self,
         response: &Value,
         selected: &InterfaceVersionBinding,
     ) -> Result<(), RuntimeFailure> {
-        let required = matches!(self.agent_info, AgentInfo::Required);
-        let Some(info) = response.get("agentInfo") else {
-            return if required {
-                Err(self.malformed())
-            } else {
-                Ok(())
-            };
-        };
-        if !required && !info.is_object() {
-            return Err(self.malformed());
+        match self.agent_info {
+            AgentInfo::Required {
+                name: expected_name,
+            } => {
+                let Some(info) = response.get("agentInfo") else {
+                    return Err(self.malformed());
+                };
+                let name_matches = info.get("name").and_then(Value::as_str) == Some(expected_name);
+                let version_matches = info
+                    .get("version")
+                    .and_then(Value::as_str)
+                    .and_then(|reported| self.release_binding(reported))
+                    .as_ref()
+                    == Some(selected);
+                if !name_matches || !version_matches {
+                    return Err(self.failure(
+                        RouteFailure::AgentVersionRejected,
+                        format!(
+                            "{} ACP identity does not match the preflight version",
+                            self.label
+                        ),
+                    ));
+                }
+            }
+            AgentInfo::MatchWhenPresent {
+                name: expected_name,
+            } => {
+                if let Some(info) = response.get("agentInfo") {
+                    if !info.is_object() {
+                        return Err(self.malformed());
+                    }
+                    let name = info.get("name");
+                    let version = info.get("version");
+                    let name_matches =
+                        name.is_none() || name.and_then(Value::as_str) == Some(expected_name);
+                    let version_matches = version.is_none()
+                        || version
+                            .and_then(Value::as_str)
+                            .and_then(|reported| self.release_binding(reported))
+                            .as_ref()
+                            == Some(selected);
+                    if !name_matches || !version_matches {
+                        return Err(self.failure(
+                            RouteFailure::AgentVersionRejected,
+                            format!(
+                                "{} ACP identity does not match the preflight version",
+                                self.label
+                            ),
+                        ));
+                    }
+                }
+            }
+            AgentInfo::MetaAgentVersion => {
+                let metadata = response.get("_meta").ok_or_else(|| self.malformed())?;
+                let matches = metadata
+                    .get("agentVersion")
+                    .and_then(Value::as_str)
+                    .and_then(|reported| self.release_binding(reported))
+                    .as_ref()
+                    == Some(selected);
+                if !matches {
+                    return Err(self.failure(
+                        RouteFailure::AgentVersionRejected,
+                        format!(
+                            "{} ACP identity does not match the preflight version",
+                            self.label
+                        ),
+                    ));
+                }
+            }
         }
-        let name = info.get("name");
-        let version = info.get("version");
-        let name_matches =
-            (!required && name.is_none()) || name.and_then(Value::as_str) == Some(self.family);
-        let version_matches = (!required && version.is_none())
-            || version
-                .and_then(Value::as_str)
-                .and_then(|reported| self.release_binding(reported))
-                .as_ref()
-                == Some(selected);
-        if !name_matches || !version_matches {
-            return Err(self.failure(
-                RouteFailure::AgentVersionRejected,
-                format!(
-                    "{} ACP identity does not match the preflight version",
-                    self.label
-                ),
-            ));
+        if let Some(auth) = self.post_initialize_auth {
+            let advertised = response
+                .get("authMethods")
+                .and_then(Value::as_array)
+                .is_some_and(|methods| {
+                    methods.iter().any(|method| {
+                        method.get("id").and_then(Value::as_str) == Some(auth.method_id)
+                    })
+                });
+            if !advertised {
+                return Err(self.failure(
+                    RouteFailure::AuthMethodUnavailable,
+                    format!(
+                        "{} ACP did not advertise its required authentication method",
+                        self.label
+                    ),
+                ));
+            }
         }
         Ok(())
     }

@@ -76,8 +76,6 @@ release_assert "feature sets" \
     (
       (.name == "swallowtail-adapter-claude-agent" or
        .name == "swallowtail-adapter-gemini" or
-       .name == "swallowtail-adapter-grok" or
-       .name == "swallowtail-adapter-kimi" or
        .name == "swallowtail-adapter-opencode" or
        .name == "swallowtail-adapter-pi") and
       .features == {"live-probes":[]} or

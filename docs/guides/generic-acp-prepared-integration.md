@@ -1,8 +1,11 @@
 # Generic ACP Prepared Integration
 
-Select one descriptor from `swallowtail-adapter-acp`. The generic ACP (M1)
-pilots are [Goose](goose-acp-prepared-integration.md) (`goose.acp`) and
-[Kiro](kiro-acp-prepared-integration.md) (`kiro.acp`). Each keeps its own
+Select one descriptor from `swallowtail-adapter-acp`. The generic ACP
+descriptors are [Goose](goose-acp-prepared-integration.md) (`goose.acp`),
+[Kiro](kiro-acp-prepared-integration.md) (`kiro.acp`),
+[Cursor Agent](cursor-prepared-integration.md) (`cursor-agent.acp`),
+[Grok Build](grok-build-prepared-integration.md) (`grok-build.acp`), and
+[Kimi Code](kimi-prepared-integration.md) (`kimi-code.acp`). Each keeps its own
 driver identity, version axis, qualified releases, and access profile.
 
 ## Prepare and open
@@ -14,7 +17,8 @@ driver identity, version axis, qualified releases, and access profile.
    and the readiness required for preflight. For a credential-bearing
    descriptor, the host supplies the opaque reference before preparation.
    The prepared driver checks that reference against its session plan.
-2. Call `prepare_acp(&GOOSE, input, probe, services)` or use `&KIRO`. The
+2. Call `prepare_acp(&GOOSE, input, probe, services)` or select `&KIRO`,
+   `&CURSOR`, `&GROK`, or `&KIMI`. The
    bounded probe runs `--version` on the supplied target. Preparation requires
    a qualified release. Each descriptor defines the version format, installed
    identity, and compatibility claim. Use `validate_execution_binding` before

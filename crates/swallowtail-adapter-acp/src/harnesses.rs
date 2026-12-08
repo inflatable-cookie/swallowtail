@@ -300,7 +300,9 @@ pub static GOOSE: AcpHarness = AcpHarness {
     label: "Goose",
     scope_prefix: "goose-acp",
     arguments: &["acp"],
-    agent_info: AgentInfo::Required,
+    agent_info: AgentInfo::Required { name: "goose" },
+    post_initialize_auth: None,
+    install_guidance: None,
     access: AccessPolicy::local(
         "goose.local-config",
         "local-config",
@@ -380,7 +382,9 @@ pub static KIRO: AcpHarness = AcpHarness {
     scope_prefix: "kiro-acp",
     arguments: &["acp"],
     // Frozen evidence does not establish that Kiro supplies agentInfo.
-    agent_info: AgentInfo::MatchWhenPresent,
+    agent_info: AgentInfo::MatchWhenPresent { name: "kiro-cli" },
+    post_initialize_auth: None,
+    install_guidance: None,
     access: AccessPolicy::local(
         "kiro.local-account",
         "local-account",
@@ -441,3 +445,11 @@ fn kiro_auth_error(message: &str) -> Option<RuntimeFailure> {
 
 #[cfg(test)]
 mod tests;
+
+mod cursor;
+mod grok;
+mod kimi;
+
+pub use cursor::CURSOR;
+pub use grok::GROK;
+pub use kimi::KIMI;

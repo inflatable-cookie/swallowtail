@@ -57,7 +57,7 @@ See the [prepared example](../../crates/swallowtail-adapter-openai-compatible/ex
 ## Qualify an exact endpoint release
 
 Run `effigy validate:chat-qualification` to exercise the scenario against
-fakes for all four presets. The hosted cases validate the real preset
+fakes for all four presets ([Research 503](../research/503-compatible-chat-facade-evidence.md)). The hosted cases validate the real preset
 authority and use a loopback socket with fixture credentials. The live scenario needs
 the exact official artifact or the dated hosted facade and the exact
 approved endpoint before it can qualify a live release under

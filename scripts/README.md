@@ -84,3 +84,5 @@ Release-preparation scripts:
   reason guards, evidence-pending question guards, and activity matrices against current and
   previous route inventories, behind `effigy qa:routes`
 - `check-msrv.sh` — unified Rust 1.97.1 floor and current stable checks
+- `release-package-set.sh` — release package lists sourced by the package
+  metadata and affected-package gates

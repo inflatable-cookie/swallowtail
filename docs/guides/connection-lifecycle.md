@@ -213,7 +213,7 @@ Realized addable-route sequences:
 
 - [Codex app-server](codex-prepared-integration.md); `codex.exec` is not
   addable
-- [Claude Agent ACP](claude-agent-prepared-integration.md);
+- [Claude Agent ACP](generic-acp-prepared-integration.md#claude-agent-claude-agentacp);
   `claude-code.headless` and `claude-code.response-only` are not addable
 
 Those route guides keep their existing prepared-facade examples as the

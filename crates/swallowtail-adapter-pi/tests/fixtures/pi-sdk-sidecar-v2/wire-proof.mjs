@@ -4,14 +4,13 @@ import { once } from "node:events";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { fileURLToPath } from "node:url";
+import { provisionSdk } from "./provision-sdk.mjs";
 
-const [asset, scratch] = process.argv.slice(2);
+const [v2Asset, scratch, v1Asset] = process.argv.slice(2);
 const corpus = JSON.parse(await readFile(new URL("protocol.json", import.meta.url)));
 const results = (await readFile(new URL("results.jsonl", import.meta.url), "utf8"))
   .trimEnd().split("\n").map((line) => JSON.parse(line));
 const result = (key) => results.find((record) => (record.failure?.code ?? record.id) === key);
-const sdk = fileURLToPath(new URL("fake-sdk.mjs", import.meta.url));
 const identity = { ...corpus.bootstrap_identity, nodeVersion: process.versions.node };
 assert.ok(corpus.node_versions.includes(identity.nodeVersion));
 
@@ -26,11 +25,18 @@ function boundedPrompt(extra = "") {
   return command("prompt", "prompt", { text });
 }
 
-async function withSidecar(run, split = false, sdkVersion = identity.sdkVersion) {
+async function withSidecar(run, {
+  split = false,
+  asset = v2Asset,
+  sdkVersion = identity.sdkVersion,
+  sdkOptions,
+  failure,
+} = {}) {
   const root = await mkdtemp(join(scratch, "pi-framing-"));
   try {
     const cwd = join(root, "workspace");
     await mkdir(cwd);
+    const sdk = await provisionSdk(root, sdkOptions);
     const child = spawn(process.execPath, [asset], {
       cwd,
       env: {
@@ -56,16 +62,22 @@ async function withSidecar(run, split = false, sdkVersion = identity.sdkVersion)
     });
     try {
       await write(command("bootstrap", "bootstrap", {
-        identity: { ...identity, sdkVersion }, cwd, provider: "fixture-provider", model: "fixture-model",
+        cwd, provider: "fixture-provider", model: "fixture-model",
+        ...(asset === v2Asset ? { identity: { ...identity, sdkVersion } } : {}),
       }));
       const boot = await next();
-      if (sdkVersion !== identity.sdkVersion) {
-        await run({ boot, root });
+      if (failure) {
+        assert.equal(boot.success, false);
+        assert.equal(boot.failure.code, failure);
+        await run({ root });
         return;
       }
-      assert.equal(boot.success, true);
-      for (const [key, value] of Object.entries(identity)) {
-        assert.equal(boot.data[key], value, key);
+      assert.equal(boot.success, true, JSON.stringify(boot));
+      assert.equal(boot.data.sdkVersion, sdkVersion);
+      if (asset === v2Asset) {
+        for (const [key, value] of Object.entries({ ...identity, sdkVersion })) {
+          assert.equal(boot.data[key], value, key);
+        }
       }
       await run({ write, next, stdout, stderr, exited, root });
     } finally {
@@ -118,7 +130,7 @@ await withSidecar(async (process) => {
     }
   }
   await closeCleanly(process);
-}, true);
+}, { split: true });
 
 for (const includeLf of [true, false]) {
   await withSidecar(async (process) => {
@@ -127,7 +139,7 @@ for (const includeLf of [true, false]) {
     await writeSplit(process, includeLf ? over : over.subarray(0, -1));
     await terminalOnly(process, "record_too_large");
     assert.equal((await readFile(join(process.root, "effects"), "utf8")).includes("prompt"), false);
-  }, true);
+  }, { split: true });
 }
 
 await withSidecar(async (process) => {
@@ -146,20 +158,15 @@ await withSidecar(async (process) => {
   assert.deepEqual(await process.exited, [1, null]);
 });
 
-for (const [text, code] of [
-  ["replay over limit", "replay_item_too_large"],
-  ["replay too many items", "replay_overflow"],
-]) {
-  await withSidecar(async (process) => {
-    await process.write(command("prompt", "prompt", { text }));
-    while ((await process.next()).id !== "prompt") {
-      // Consume the settled-turn events before the prompt acknowledgement.
-    }
-    await process.write(command("replay", "session_replay", { maxItems: corpus.replay_items }));
-    assert.deepEqual(await process.next(), result(code));
-    await closeCleanly(process);
-  });
-}
+await withSidecar(async (process) => {
+  await process.write(command("prompt", "prompt", { text: "replay over limit" }));
+  while ((await process.next()).id !== "prompt") {
+    // Consume the settled-turn events before the prompt acknowledgement.
+  }
+  await process.write(command("replay", "session_replay", { maxItems: corpus.replay_items }));
+  assert.deepEqual(await process.next(), result("replay_item_too_large"));
+  await closeCleanly(process);
+});
 
 await withSidecar(async (process) => {
   await process.write(command("prompt", "prompt", { text: "reject before preflight" }));
@@ -167,14 +174,51 @@ await withSidecar(async (process) => {
   await closeCleanly(process);
 });
 
-for (const [sdkVersion, importsSdk] of [["1.2.0", true], ["1.8.1", false]]) {
-  await withSidecar(async ({ boot, root }) => {
-    assert.equal(boot.success, false);
-    assert.equal(boot.failure.code, "sdk_version_mismatch");
-    if (importsSdk) {
-      assert.equal(await readFile(join(root, "effects"), "utf8"), "import\n");
-    } else {
+for (const asset of [v1Asset, v2Asset]) {
+  for (const [sdkOptions, sdkVersion] of [
+    [{ coreVersion: "1.8.0", version: "1.2.0" }, "1.2.0"],
+    [{ nestedAiVersion: "1.8.0", version: "1.2.0" }, "1.2.0"],
+  ]) {
+    await withSidecar(async ({ root }) => {
       await assert.rejects(readFile(join(root, "effects")), { code: "ENOENT" });
-    }
-  }, false, sdkVersion);
+    }, { asset, sdkOptions, sdkVersion, failure: "sdk_dependency_mismatch" });
+  }
+
+  for (const [text, count] of [
+    ["replay at item limit", corpus.replay_items],
+    ["replay too many items", 0],
+  ]) {
+    await withSidecar(async (process) => {
+      await process.write(command("prompt", "prompt", { text }));
+      while ((await process.next()).id !== "prompt") {
+        // Drain prompt events before checking the replay.
+      }
+      await process.write(command("replay", "session_replay", { maxItems: corpus.replay_items }));
+      for (let sequence = 0; sequence < count; sequence += 1) {
+        assert.deepEqual(await process.next(), {
+          type: "event", event: "replay_item", sequence, item: { kind: "user", text: "x", images: 0 },
+        });
+      }
+      const response = await process.next();
+      if (count === 0) {
+        assert.deepEqual(response, result("replay_overflow"));
+      } else {
+        assert.deepEqual(response, {
+          type: "response", id: "replay", command: "session_replay", success: true,
+          data: { items: count, complete: true },
+        });
+      }
+      await closeCleanly(process);
+    }, { asset });
+  }
+}
+
+await withSidecar(async ({ root }) => {
+  assert.equal(await readFile(join(root, "effects"), "utf8"), "import\n");
+}, { sdkOptions: { reportedVersion: "1.7.0" }, failure: "sdk_version_mismatch" });
+
+for (const sdkVersion of ["1.2.0", "1.8.1"]) {
+  await withSidecar(async ({ root }) => {
+    await assert.rejects(readFile(join(root, "effects")), { code: "ENOENT" });
+  }, { sdkVersion, failure: "sdk_version_mismatch" });
 }

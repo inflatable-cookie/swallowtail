@@ -104,8 +104,12 @@ export function createAgentSessionFromServices({ model, tools }) {
         if (text === "replay over limit") {
           this.messages = [{ role: "user", content: "é".repeat(512 * 1024) }];
         }
-        if (text === "replay too many items") {
-          this.messages = Array.from({ length: 1025 }, () => ({ role: "user", content: "x" }));
+        if (text === "replay at item limit" || text === "replay too many items") {
+          const count = text === "replay at item limit" ? 1024 : 1025;
+          this.messages = [
+            { role: "system", content: "internal system message" },
+            ...Array.from({ length: count }, () => ({ role: "user", content: "x" })),
+          ];
         }
         emit({ type: "agent_start" });
         emit({ type: "message_start", message: { role: "system" } });

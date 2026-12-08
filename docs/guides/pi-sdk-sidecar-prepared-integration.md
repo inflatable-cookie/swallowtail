@@ -79,6 +79,17 @@ Both wires qualify Node `22.23.2..=22.23.3` on `pi.sdk-sidecar.node`
 When upgrading the adapter, provision its matching sidecar asset and prepare
 a new plan with the updated source binding.
 
+Provision the SDK's published entry point and lock its matching Pi
+dependencies. On both wires, SDK `1.1.0` and later require the verified
+`@earendil-works` dependency pairing before SDK import. Pin Pi Agent Core,
+Pi AI, Pi Codemode, Pi MCP, and Pi TUI to the SDK's exact version. For SDK
+`1.1.0` and `1.2.0`, pin Pi Telemetry to `1.8.0`. SDK `1.1.0` also uses
+Chord and its Pi Schema dependency at `1.8.0`. Later releases use the SDK
+version for the Pi packages they declare. Use the
+[resolved dependency ledger](../../crates/swallowtail-adapter-pi/tests/fixtures/pi-sdk-sidecar-1.8.0/identity.json)
+to provision the exact package set. A mismatched or missing Pi dependency
+rejects bootstrap before any SDK code runs.
+
 Node `22.23.3` carries a version-specific bundled TLS root snapshot (NSS
 3.125): the frozen comparison has 145 roots at `22.23.2` and 119 at
 `22.23.3`, with 26 prior identities removed or changed. The sidecar keeps

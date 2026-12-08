@@ -31,13 +31,14 @@ const CORPUS: &str = concat!(
 );
 
 #[test]
-fn real_node_enforces_the_v2_record_corpus() {
+fn real_node_enforces_wire_limits_and_sdk_dependency_identity() {
     let fixture = NodeFixture::new();
     let proof = Command::new(&fixture.node)
         .args([
             Path::new(CORPUS).join("wire-proof.mjs"),
             Path::new(ASSETS).join(PI_SDK_SIDECAR_V2_ENTRY_FILE),
             fixture.root.clone(),
+            Path::new(ASSETS).join(PI_SDK_SIDECAR_ENTRY_FILE),
         ])
         .env_clear()
         .output()
@@ -321,6 +322,18 @@ impl NodeFixture {
     }
 
     fn services(&self, asset: &str, aggregate_replay: bool) -> HostServices {
+        let provisioned = Command::new(&self.node)
+            .arg(Path::new(CORPUS).join("provision-sdk.mjs"))
+            .arg(&self.root)
+            .env_clear()
+            .output()
+            .expect("owned SDK fixture provisions");
+        assert!(
+            provisioned.status.success(),
+            "{}",
+            String::from_utf8_lossy(&provisioned.stderr)
+        );
+        let sdk_entry = String::from_utf8(provisioned.stdout).unwrap();
         let entry = if asset == "changed-pi-sdk-sidecar-v2.mjs" {
             let changed = self.root.join(asset);
             let source = format!(
@@ -345,7 +358,7 @@ impl NodeFixture {
                     [
                         (
                             "PI_SDK_SIDECAR_SDK_MODULE".into(),
-                            Path::new(CORPUS).join("fake-sdk.mjs").into_os_string(),
+                            OsString::from(sdk_entry.trim_end()),
                         ),
                         (
                             "PI_SDK_SIDECAR_AGENT_DIR".into(),

@@ -5,7 +5,8 @@ owns the decision. The fixture compares every official package point from
 `1.1.0` through `1.8.0`.
 
 - `identity.json` freezes npm URLs, digests and provenance statements, GitHub
-  tag commits, installed package metadata, and each fixture lock digest.
+  tag commits, resolved Pi dependency versions and integrities, and each
+  fixture lock digest.
 - `dist-inventory.json` covers all regular paths in the root SDK, Agent Core
   and AI tarballs. Each path's object maps version indexes to SHA-256 values.
   A missing index carries the previous value forward. A null removes the
@@ -15,14 +16,14 @@ owns the decision. The fixture compares every official package point from
 - `proof.jsonl` records one completed scenario per SDK, Node and wire tuple.
   It contains counts and case names only.
 
-To repeat a tuple, use the exact root npm tarball as a local npm dependency
-in scratch and install with lifecycle scripts disabled. Where the root
-package uses caret ranges, pin the direct Pi sibling packages to the
-corresponding exact release for the fixture. Compare the installed SDK,
-Agent Core and AI paths to the inventory before executing. The recorded
-fixture locks describe the observed resolution. The route qualifies the
-SDK artifact and selected Pi release dependencies, with no assertion about
-other possible resolutions of older caret ranges.
+To repeat a tuple, provision the exact root npm tarball and the Pi dependency
+versions and integrity values under its `resolved_pi_dependencies` entry.
+Keep these versions in the application's lockfile or use exact npm overrides
+for the older caret ranges. Install into fresh scratch with lifecycle scripts
+disabled. Compare the installed SDK, Agent Core and AI paths to the inventory.
+The sidecar resolves each declared `@earendil-works` dependency from the
+package that uses it and checks its manifest name and version before SDK
+import. This also checks nested installs.
 
 On Darwin arm64, use the Node binary from Research 396. Run this command
 from the checkout with absolute fixture, asset, SDK and scratch paths.

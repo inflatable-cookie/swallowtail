@@ -20,8 +20,8 @@ retains the earlier points for v1. Unpublished points such as `1.1.1`,
 
 | Wire | Shipped source identity | SHA-256 |
 | --- | --- | --- |
-| `swallowtail-pi-sdk-jsonl-v1` | `swallowtail-pi-sdk-sidecar@0.8.0` | `83a423f7d1ed23fd1ea82a98db0bd6f630e21502e1efac0dd8757382ae3dcdd6` |
-| `swallowtail-pi-sdk-jsonl-v2` | `swallowtail-pi-sdk-sidecar-v2@0.8.0` | `3de89ab3b407a96a5e62037ccc0220592ec556a8687b81a859ff8ede518f8666` |
+| `swallowtail-pi-sdk-jsonl-v1` | `swallowtail-pi-sdk-sidecar@0.8.0` | `42cbd63fb7f5b6de5051e8388fc7544646b0cdb117ad36b58992728454a8bc8e` |
+| `swallowtail-pi-sdk-jsonl-v2` | `swallowtail-pi-sdk-sidecar-v2@0.8.0` | `a54f7f4319614b68f8ffbf48ec0983330d402cb48249c2bca8479a7b16a8e0af` |
 
 The package claims extend by exact points on the existing wire behavior
 revisions. The prepared default advances to SDK `1.8.0`. The source bindings
@@ -54,6 +54,17 @@ The installed files used by the proof matched the extracted tarballs.
 | `1.6.1` → `1.7.0` | Model diagnostics reach SDK construction. The sidecar retains its bounded diagnostic record. Terminal resume and new image/codemode routes remain outside the selected SDK calls. |
 | `1.7.0` → `1.8.0` | SDK runtime switch preserves the custom session directory and disposal waits for pending credential writes. The fixture uses explicit custom storage. Extension-only usage append, the new MCP protocol and Windows shell transport stay off the selected path. |
 
+Both sidecars verify the installed Pi dependency graph for SDK `1.1.0`
+and later before importing the SDK. They resolve each declared
+`@earendil-works` package from its importer, including nested dependencies.
+The expected sibling versions come from the frozen fixture locks. The
+`1.1.0` and `1.2.0` fixtures use Pi Telemetry `1.8.0`, and `1.1.0` also
+uses Chord and its Pi Schema dependency at `1.8.0`. Other Pi packages
+match the root SDK version. A missing or different dependency is
+`sdk_dependency_mismatch`. Verification reads installed package manifests.
+The approved application still supplies the official files and controls
+the Node launch environment.
+
 The selected authority remains an approved process, input environment,
 delegated credential and read-only working resource. The sidecar constructs
 an offline model runtime and in-memory settings, disables extension and
@@ -72,8 +83,9 @@ acceptance rejects the command.
 
 The real SDK also persists system messages containing prompt sections and
 tool declarations. These messages previously caused `replay_unknown_message`.
-Both sidecars skip system entries during typed replay and keep the sequence
-contiguous. Other unknown replay roles still fail closed. SDK start events
+Both sidecars skip system entries and check the projected item count before
+emitting any replay records. The exact boundary allows 1,024 visible items
+with internal system entries present and rejects a 1,025th visible item. Other unknown replay roles still fail closed. SDK start events
 for non-assistant messages now project as progress, so they cannot open an
 assistant activity before the real assistant message.
 
@@ -84,7 +96,8 @@ a second synthetic turn and joined process teardown. Network access was
 denied by the operating system. The synthetic stream replaced provider
 I/O while the exact shipped SDK still performed prompt preflight, event
 emission, persistence, replay, and abort. The real-Node wire fixture
-separately covers v2's byte limits, SDK version mismatches and image input.
+separately covers the replay item boundary and dependency mismatches on both
+wires, plus v2 framing and image input.
 No live provider work or paid spend occurred.
 
 - [Official npm releases](https://www.npmjs.com/package/@earendil-works/pi-coding-agent?activeTab=versions)

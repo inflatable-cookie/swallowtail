@@ -16,8 +16,8 @@
 // context loading, and no update checks. Unknown semantics fail closed.
 
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { realpath } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
+import { findPackageJSON } from "node:module";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import process from "node:process";
@@ -379,10 +379,49 @@ function requireEnvironment(name) {
   return value;
 }
 
+async function verifySdkDependencies(entry, manifest, sdkVersion, checked = new Set()) {
+  const earlyRelease = sdkVersion === "1.1.0" || sdkVersion === "1.2.0";
+  for (const dependency of Object.keys(manifest.dependencies ?? {})) {
+    if (!dependency.startsWith("@earendil-works/")) {
+      continue;
+    }
+    // The early SDK fixtures resolved telemetry and Chord's Pi packages to 1.8.0.
+    const earlyCompanion = earlyRelease && [
+      "@earendil-works/chord",
+      "@earendil-works/pi-schema",
+      "@earendil-works/pi-telemetry",
+    ].includes(dependency);
+    const expectedVersion = earlyCompanion ? "1.8.0" : sdkVersion;
+    let dependencyPath;
+    let resolved;
+    try {
+      dependencyPath = await realpath(findPackageJSON(dependency, entry));
+      resolved = JSON.parse(await readFile(dependencyPath, "utf8"));
+    } catch {
+      throw new SidecarFailure("sdk_dependency_mismatch");
+    }
+    if (resolved.name !== dependency || resolved.version !== expectedVersion) {
+      throw new SidecarFailure("sdk_dependency_mismatch");
+    }
+    if (!checked.has(dependencyPath)) {
+      checked.add(dependencyPath);
+      await verifySdkDependencies(pathToFileURL(dependencyPath), resolved, sdkVersion, checked);
+    }
+  }
+}
+
 async function importSdk(expectedVersion) {
   let sdk;
+  let version;
   try {
-    sdk = await import(pathToFileURL(requireEnvironment(ENV_SDK_MODULE)).href);
+    const entry = pathToFileURL(await realpath(requireEnvironment(ENV_SDK_MODULE)));
+    const manifest = JSON.parse(await readFile(findPackageJSON(entry), "utf8"));
+    if (manifest.name !== SDK_PACKAGE || manifest.version !== expectedVersion) {
+      throw new SidecarFailure("sdk_version_mismatch");
+    }
+    await verifySdkDependencies(entry, manifest, manifest.version);
+    version = manifest.version;
+    sdk = await import(entry.href);
   } catch (error) {
     if (error instanceof SidecarFailure) {
       throw error;
@@ -401,7 +440,7 @@ async function importSdk(expectedVersion) {
   if (!required.every((name) => sdk[name] !== undefined && sdk[name] !== null)) {
     throw new SidecarFailure("sdk_export_missing");
   }
-  if (sdk.VERSION !== expectedVersion) {
+  if (sdk.VERSION !== version) {
     throw new SidecarFailure("sdk_version_mismatch");
   }
   return sdk;
@@ -705,16 +744,19 @@ async function handleSessionReplay(params) {
   if (!Number.isSafeInteger(maxItems) || maxItems < 1 || maxItems > MAXIMUM_REPLAY_ITEMS) {
     throw new SidecarFailure("invalid_command");
   }
-  const messages = runtime.session.messages;
-  if (messages.length > maxItems) {
-    throw new SidecarFailure("replay_overflow");
-  }
-  let sequence = 0;
-  for (const message of messages) {
+  const messages = [];
+  for (const message of runtime.session.messages) {
     // Pi persists its system prompt and tool declarations alongside visible messages.
     if (message.role === "system") {
       continue;
     }
+    if (messages.length === maxItems) {
+      throw new SidecarFailure("replay_overflow");
+    }
+    messages.push(message);
+  }
+  let sequence = 0;
+  for (const message of messages) {
     const record = { type: "event", event: "replay_item", ...projectReplayItem(message, sequence) };
     const line = JSON.stringify(record);
     if (Buffer.byteLength(line) + 1 > MAXIMUM_OUTPUT_RECORD_BYTES) {

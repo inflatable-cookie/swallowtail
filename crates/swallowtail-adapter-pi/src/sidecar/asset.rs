@@ -24,4 +24,4 @@ pub const PI_SDK_SIDECAR_V2_SOURCE: &str = include_str!("../../sidecar/pi-sdk-si
 pub const PI_SDK_SIDECAR_V2_SOURCE_TAG: &str = "swallowtail-pi-sdk-sidecar-v2@0.8.0";
 
 pub(super) const PI_SDK_SIDECAR_V2_SHA256: &str =
-    "3de89ab3b407a96a5e62037ccc0220592ec556a8687b81a859ff8ede518f8666";
+    "a54f7f4319614b68f8ffbf48ec0983330d402cb48249c2bca8479a7b16a8e0af";

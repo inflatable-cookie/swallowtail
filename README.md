@@ -19,17 +19,18 @@ New here? Two short reads get you from zero to a working run:
 
 ## Release Posture
 
-`v0.7.1` is the current source tag, an immutable tag identifying reviewed
-source `28cce84a85c43e759da310096ed5e5e048a26287`. See the
-[0.7.1 release notes](docs/releases/0.7.1.md). Releases are distributed as
-annotated Git tags from the
+`0.8.0` is the current source candidate. See the
+[0.8.0 release notes](docs/releases/0.8.0.md). The current source tag is
+`v0.7.1` at `28cce84a85c43e759da310096ed5e5e048a26287`. Releases are
+distributed as annotated Git tags from the
 [canonical repository](https://github.com/inflatable-cookie/swallowtail).
 There is no crates.io publication, GitHub Release object, binary bundle, or
 installer in this release line.
 
-The 41 packages share version `0.7.1` and require Rust `1.97.1`.
-They provide the same 51 production routes as `v0.7.0`, including
-`pi.sdk-sidecar`, `claude-agent.sdk`, `grok-build.catalogue`, and `opencode.acp`.
+The 16 candidate packages share version `0.8.0` and require Rust `1.97.1`.
+They provide 18 production routes: five specialised routes, twelve generic ACP
+descriptors and one OpenAI-compatible chat route. Routes cut since `v0.7.1`
+stay available from that tag.
 
 ## Choose A Route First
 
@@ -37,7 +38,7 @@ Swallowtail does not choose a provider, model, credential, endpoint, executable,
 billing arrangement, or fallback.
 
 1. Choose a route from the [production matrix](docs/guides/provider-route-matrix.md)
-   for the working source or the [tagged route matrix](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/guides/provider-route-matrix.md)
+   for the `0.8.0` source, or the [tagged route matrix](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/guides/provider-route-matrix.md)
    for v0.7.1.
 2. Read its canonical guide through the
    [integration guide map](docs/guides/integration-guide-map.md).
@@ -52,15 +53,16 @@ management, and other portable features without hiding route differences.
 ## Install From The Source Tag
 
 Use the same Git URL and exact tag for every direct Swallowtail dependency.
-This example pins every direct dependency to the immutable `v0.7.1` source tag.
+This example shows the pin for use once `v0.8.0` exists. Until then, use
+`v0.7.1` for tagged installs.
 
 <!-- source-install:start -->
 ```toml
 [dependencies]
-swallowtail-core = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.7.1" }
-swallowtail-runtime = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.7.1" }
-swallowtail-host-local = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.7.1" }
-swallowtail-adapter-codex = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.7.1" }
+swallowtail-core = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.8.0" }
+swallowtail-runtime = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.8.0" }
+swallowtail-host-local = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.8.0" }
+swallowtail-adapter-codex = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.8.0" }
 ```
 <!-- source-install:end -->
 
@@ -75,7 +77,7 @@ reviewable.
 
 ## Package Map
 
-Each package in the working 0.8 line is independently selectable.
+Each package is independently selectable.
 
 | Purpose | Packages |
 | --- | --- |
@@ -86,14 +88,11 @@ Each package in the working 0.8 line is independently selectable.
 | Attached Chat Completions | `swallowtail-adapter-openai-compatible` |
 
 Some packages expose several explicitly separate routes. For example, the
-Claude Agent adapter contains ACP, SDK sidecar, headless, and response-only
-routes. Package selection does not make every route or capability in that
-package available.
+Codex adapter contains the exec and app-server routes. Package selection does
+not make every route or capability in that package available.
 
-On the open 0.8 line, `goose.acp`, `kiro.acp`, `cline.acp`, `deepagents.acp`,
-`copilot-cli.acp`, `gemini-cli.acp`, `cursor-agent.acp`, `grok-build.acp`, and
-`kimi-code.acp` use the
-[generic ACP adapter](docs/guides/generic-acp-prepared-integration.md).
+The [generic ACP adapter](docs/guides/generic-acp-prepared-integration.md)
+carries one descriptor per ACP route.
 
 ## Integration Shape
 
@@ -120,7 +119,7 @@ payloads in the consumer. Start with:
 
 ## Runtime Prerequisites
 
-- Rust `1.97.1` or newer for every `0.7.1` package
+- Rust `1.97.1` or newer for every `0.8.0` package
 - Apple Silicon macOS is the verified release target; other targets are
   unverified, not prohibited
 - installed harnesses, attached services, model artifacts, authentication, and
@@ -134,8 +133,7 @@ The Claude Agent ACP route needs the separately pinned
 `@agentclientprotocol/claude-agent-acp` npm sidecar. A Rust source tag does not
 contain `node_modules`; follow the
 [Generic ACP guide](docs/guides/generic-acp-prepared-integration.md#claude-agent-claude-agentacp) for the
-application-local sidecar boundary. The native `claude -p` route is separate
-and does not use that sidecar.
+application-local sidecar boundary and its qualified versions.
 
 ## Compatibility
 
@@ -152,7 +150,7 @@ Before 1.0:
   identity, or weakening lifecycle and authority truth is breaking
 
 See [Contract 036](docs/knowledge/contracts/036-crate-release-and-compatibility-boundary.md)
-and the [0.7.1 release notes](docs/releases/0.7.1.md).
+and the [0.8.0 release notes](docs/releases/0.8.0.md).
 
 ## Development
 

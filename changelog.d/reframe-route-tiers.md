@@ -1,1 +1,0 @@
-Record the v0.8 reframe direction: specialised tier-1 routes, one generic ACP adapter and one generic OpenAI-compatible chat route; everything else is slated for cutting. Contract 029 currentness is now scoped by tier, and the route disposition register records each production route's tier, consumer and what moves or cuts lose. No route or package changes yet.

@@ -4,6 +4,12 @@ Release notes describe candidate or tagged source compatibility. They do not
 authorize registry, tag, push, GitHub Release, workflow, consumer, or provider
 mutations.
 
+## Current Release Candidate
+
+- [Swallowtail 0.8.0](0.8.0.md) — source-only breaking pre-1.0 minor
+  candidate with 16 packages, 18 production routes, and unified Rust `1.97.1`
+  floor; specialised routes, generic ACP and generic chat; not tagged
+
 ## Current Tagged Release
 
 - [Swallowtail 0.7.1](0.7.1.md) — tagged `v0.7.1` at `28cce84a`; tag object

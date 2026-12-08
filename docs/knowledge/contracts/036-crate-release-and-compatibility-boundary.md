@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-12-07
+Updated: 2026-12-08
 
 ## Purpose
 
@@ -89,7 +89,7 @@ routes from `v0.6.0`. The immutable `v0.6.0` tag contains 40 packages,
 including the unwired `swallowtail-adapter-openhands` package.
 
 Tom ruled on 2026-12-07: “remove any existing Antigravity implementation”.
-The 0.8 source inventory contains 20 packages and 23 production routes.
+The 0.8 source inventory contains 16 packages and 18 production routes.
 The [route disposition register](../architecture/route-dispositions.md)
 records the rulings behind the cuts. Tags through `v0.7.1` retain their
 original inventories. The reviewed removals list checks each dropped route
@@ -202,9 +202,9 @@ front door and public-API gates share this rule. Public items inside a kept
 package stay reviewed through the exact `public-api-<current>` diff.
 
 Tom opened the 0.8 line on 2026-12-07 (reframe lane `reframe-0-8`). The
-workspace version is `0.8.0` before release prepare. Until prepare writes the
-`0.8.0` release note, the README keeps pinning `v0.7.1` and the front door
-skips release-note inventory checks. The `0.7.1` baselines stay as tagged.
+[`0.8.0` release note](../../releases/0.8.0.md) now describes the prepared
+candidate, so the front door checks its inventories. `v0.7.1` stays the newest
+tag, and its baselines stay as tagged.
 
 ## Rust And Target Support
 

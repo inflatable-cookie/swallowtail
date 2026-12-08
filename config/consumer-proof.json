@@ -41,7 +41,7 @@
     {
       "id": "longhorn-tool-dispatch",
       "checkout": "longhorn",
-      "revision": "2d0a0d295f97d86211677ff8f4804e459633b6b0",
+      "revision": "54137c05d626e63a31dfca974a72aa57658bb010",
       "swallowtail_pin": "path",
       "kind": "staged-fixture",
       "fixture": "fixtures/agent-tool-dispatch-provider-free/main.rs",

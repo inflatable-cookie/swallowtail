@@ -131,9 +131,9 @@ posture. No range, second exact point, exclusion, or unverified-newer
 posture is added. The frozen `kiro-acp-2.18.1` decoder corpus still covers
 the selected wire because every selected-surface literal is unchanged, so
 the corpus and its fixtures stand unchanged. The new evidence corpus is
-[`kiro-acp-2.21.4`](../../crates/swallowtail-adapter-kiro/tests/fixtures/kiro-acp-2.21.4/)
+[`kiro-acp-2.21.4`](../../crates/swallowtail-adapter-acp/tests/kiro/fixtures/kiro-acp-2.21.4/)
 with the mutation-sensitive assertions in
-[`kiro_2_21_4_delta_ledger.rs`](../../crates/swallowtail-adapter-kiro/tests/kiro_2_21_4_delta_ledger.rs).
+[`kiro_2_21_4_delta_ledger.rs`](../../crates/swallowtail-adapter-acp/tests/kiro/kiro_2_21_4_delta_ledger.rs).
 
 ## Non-goals
 

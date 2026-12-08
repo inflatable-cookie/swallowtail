@@ -2092,6 +2092,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "swallowtail-adapter-acp"
+version = "0.8.0"
+dependencies = [
+ "futures-executor",
+ "futures-util",
+ "hex",
+ "semver",
+ "serde_json",
+ "sha2",
+ "swallowtail-acp-client",
+ "swallowtail-core",
+ "swallowtail-protocol-acp",
+ "swallowtail-runtime",
+ "swallowtail-testkit",
+]
+
+[[package]]
 name = "swallowtail-adapter-claude-agent"
 version = "0.8.0"
 dependencies = [
@@ -2233,23 +2250,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "swallowtail-adapter-goose"
-version = "0.8.0"
-dependencies = [
- "futures-executor",
- "futures-util",
- "hex",
- "semver",
- "serde_json",
- "sha2",
- "swallowtail-acp-client",
- "swallowtail-core",
- "swallowtail-protocol-acp",
- "swallowtail-runtime",
- "swallowtail-testkit",
-]
-
-[[package]]
 name = "swallowtail-adapter-grok"
 version = "0.8.0"
 dependencies = [
@@ -2289,21 +2289,6 @@ dependencies = [
  "swallowtail-transport-http",
  "tungstenite 0.30.0",
  "url",
-]
-
-[[package]]
-name = "swallowtail-adapter-kiro"
-version = "0.8.0"
-dependencies = [
- "futures-executor",
- "futures-util",
- "semver",
- "serde_json",
- "swallowtail-acp-client",
- "swallowtail-core",
- "swallowtail-protocol-acp",
- "swallowtail-runtime",
- "swallowtail-testkit",
 ]
 
 [[package]]

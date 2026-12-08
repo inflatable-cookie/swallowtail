@@ -41,7 +41,7 @@ Gemini CLI
 [0.59.0](../../crates/swallowtail-adapter-gemini/tests/fixtures/gemini-cli-0.59.0/identity.json),
 Goose [Research 328](./328-goose-acp-1-50-1-failure-binding-reopen.md) /
 `1.50.0` fixture, Kiro
-[2.21.4](../../crates/swallowtail-adapter-kiro/tests/fixtures/kiro-acp-2.21.4/identity.json)
+[2.21.4](../../crates/swallowtail-adapter-acp/tests/kiro/fixtures/kiro-acp-2.21.4/identity.json)
 (`kirocli-aarch64-linux.tar.xz`
 `f582eac0e002b4d11bbd061d41fcb49d1d37626a2c1fe230373fcbf97755df6f`;
 `kirocli/bin/kiro-cli-chat`

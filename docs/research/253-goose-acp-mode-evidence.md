@@ -51,7 +51,7 @@ and not changed. No Contract 029 window movement follows.
 | Swallowtail fixtures `goose-acp-1.46.0/` | argv, advertisement shape, auto unselected | 2026-08-28 | existing identity corpus |
 
 Lane-local frozen summary:
-`crates/swallowtail-adapter-goose/tests/fixtures/g04-090a-acp-mode/`.
+`crates/swallowtail-adapter-acp/tests/goose/fixtures/g04-090a-acp-mode/`.
 
 Moving `main` docs and untagged trees do not qualify delivery.
 

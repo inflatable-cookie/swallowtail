@@ -41,13 +41,13 @@ The compared stable points are `1.46.0` through `1.50.0` inclusive. `v2-rc.1`,
 stable authority; a `v2` major-line reset would need its own operator ruling.
 
 The reproducible identity and inventory records are frozen in
-[`goose-acp-1.50.0`](../../crates/swallowtail-adapter-goose/tests/fixtures/goose-acp-1.50.0/):
+[`goose-acp-1.50.0`](../../crates/swallowtail-adapter-acp/tests/goose/fixtures/goose-acp-1.50.0/):
 `identity.json` holds the five-tag publication and digest record,
 `tree-ledger.json` holds the 26-file mapped-module closure with per-version
 hashes and consecutive-hop sets, and `protocol.json` holds the
 selected-surface classification and the stop boundary. The
 mutation-sensitive assertions live in
-[`goose_1_50_0_delta_ledger.rs`](../../crates/swallowtail-adapter-goose/tests/goose_1_50_0_delta_ledger.rs).
+[`goose_1_50_0_delta_ledger.rs`](../../crates/swallowtail-adapter-acp/tests/goose/goose_1_50_0_delta_ledger.rs).
 
 ## Complete mapped-tree result
 

@@ -134,7 +134,7 @@ and wrapping npm/PyPI `kiro-cli`.
 
 Admit `kiro.acp` as a first-party ACP stdio route. Freeze identity and
 named fixtures under
-`crates/swallowtail-adapter-kiro/tests/fixtures/kiro-acp-2.18.1/`.
+`crates/swallowtail-adapter-acp/tests/kiro/fixtures/kiro-acp-2.18.1/`.
 Card 292 may create the package and decoder. No production claim in this
 card. Counts stay 38 packages / 45 production routes.
 

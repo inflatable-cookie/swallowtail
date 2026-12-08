@@ -1053,11 +1053,11 @@ platform = "any"
 group = "Currentness"
 description = "Check the Gemini CLI headless currentness crates through Oxide (locked, all targets)."
 
-[tasks."check:current-goose-acp"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-goose"
+[tasks."check:generic-acp"]
+run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-acp"
 platform = "any"
 group = "Currentness"
-description = "Check the Goose ACP currentness crates through Oxide (locked, all targets)."
+description = "Compile the generic ACP adapter, pilot descriptors, examples and tests."
 
 [tasks."check:current-grok-build-acp"]
 run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-grok"
@@ -1239,11 +1239,17 @@ platform = "any"
 group = "Currentness"
 description = "Run the Gemini CLI headless currentness nextest suites through Oxide."
 
-[tasks."validate:current-goose-acp"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-goose --lib --test integration -E 'test(/selection::tests::|command::tests::/) | test(/^goose_acp_currentness_1_53_0::/) | test(/^goose_acp_currentness_1_56_0::/) | test(/^goose_acp_currentness_1_57_0::/) | test(/^goose_acp_currentness_1_59_0::/) | test(/^goose_acp_identity::/) | test(/^goose_1_50_0_delta_ledger::/) | test(/^acp_suite::/) | test(/^activity_corpus::/) | test(/^prepared_facade::/) | test(/^consumer_route_projection::/)'"
+[tasks."validate:generic-acp"]
+run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-acp --lib --test integration"
 platform = "any"
 group = "Currentness"
-description = "Run the Goose ACP currentness nextest suites through Oxide."
+description = "Exercise the generic ACP fake agent and retained Goose and Kiro evidence."
+
+[tasks."validate:acp-qualification"]
+run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-acp --test integration -E 'test(/^qualification::/)'"
+platform = "any"
+group = "Currentness"
+description = "Run the per-descriptor Contract 029 qualification scenario against fakes."
 
 [tasks."validate:current-grok-build-catalogue"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-grok --lib --test integration -E 'test(/^grok_1_0_30_catalogue_identity::/) | test(/^grok_1_0_46_catalogue_identity::/) | test(/^grok_1_0_70_catalogue_identity::/) | test(/catalogue::tests::/) | test(/selection::tests::catalogue_claim_keeps_1_0_30_and_admits_the_note_window/) | test(/catalogue_claim_keeps_1_0_30_and_admits_every_hop_through_1_0_70/) | test(/catalogue_claim_stays_independent_of_the_acp_execution_window/) | test(/catalogue_prepares_on_exact_1_0_30_and_lists_the_accepted_document/) | test(/catalogue_prepares_on_the_deprecated_1_0_45_segment/) | test(/catalogue_maps_the_default_not_in_list_header_on_1_0_70/) | test(/catalogue_preparation_rejects_points_outside_the_claim/) | test(/prepared_facade_admits_every_claimed_point/) | test(/the_catalogue_window_does_not_borrow_the_acp_ceiling/)'"

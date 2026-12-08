@@ -28,7 +28,7 @@ published points. It preserves baseline `1.50.1`, claim id
 The official GitHub release and tag endpoints were checked before artifact
 selection. The exact release publication, source commit, root tree, Darwin
 ARM64 release asset, asset byte count, and SHA-256 are recorded for each point
-in `crates/swallowtail-adapter-goose/tests/fixtures/goose-acp-1.56.0/identity.json`.
+in `crates/swallowtail-adapter-acp/tests/goose/fixtures/goose-acp-1.56.0/identity.json`.
 The `v1.53.0` commit, tree, asset byte count, and asset digest reproduce
 Research 392. Asset digests are the GitHub release asset digest field. The
 release binaries were not downloaded or executed. The source evidence uses
@@ -132,7 +132,7 @@ was narrowed.
 - [Goose v1.55.0 release](https://github.com/aaif-goose/goose/releases/tag/v1.55.0)
 - [Goose v1.56.0 release](https://github.com/aaif-goose/goose/releases/tag/v1.56.0)
 - Official GitHub stable tag refs and recursive source trees for all four
-  points, frozen under `crates/swallowtail-adapter-goose/tests/fixtures/goose-acp-1.56.0/`.
+  points, frozen under `crates/swallowtail-adapter-acp/tests/goose/fixtures/goose-acp-1.56.0/`.
 
 No provider prompt, authenticated catalogue, live ACP session, MCP server,
 credential, Goose installation, host update, or host permission change was

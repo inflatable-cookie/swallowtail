@@ -77,6 +77,7 @@ Protocols and transport:
 
 Opt-in adapters:
 
+- `swallowtail-adapter-acp`
 - `swallowtail-adapter-claude-agent`
 - `swallowtail-adapter-cline`
 - `swallowtail-adapter-codex`
@@ -84,10 +85,8 @@ Opt-in adapters:
 - `swallowtail-adapter-cursor`
 - `swallowtail-adapter-deepagents`
 - `swallowtail-adapter-gemini`
-- `swallowtail-adapter-goose`
 - `swallowtail-adapter-grok`
 - `swallowtail-adapter-kimi`
-- `swallowtail-adapter-kiro`
 - `swallowtail-adapter-openai-compatible`
 - `swallowtail-adapter-opencode`
 - `swallowtail-adapter-pi`
@@ -97,7 +96,7 @@ routes from `v0.6.0`. The immutable `v0.6.0` tag contains 40 packages,
 including the unwired `swallowtail-adapter-openhands` package.
 
 Tom ruled on 2026-12-07: “remove any existing Antigravity implementation”.
-The 0.8 source inventory contains 24 packages and 28 production routes.
+The 0.8 source inventory contains 23 packages and 28 production routes.
 The [route disposition register](../architecture/route-dispositions.md)
 records the rulings behind the cuts. Tags through `v0.7.1` retain their
 original inventories. The reviewed removals list checks each dropped route
@@ -109,6 +108,11 @@ implementation commitment.
 
 The [Chat consolidation](../architecture/route-dispositions.md#chat-route-identity)
 removes four more adapters and introduces one package and one route.
+
+Generic ACP (M1) replaces `swallowtail-adapter-goose` and
+`swallowtail-adapter-kiro` with `swallowtail-adapter-acp`. The two route IDs
+and their qualified release evidence carry over. The two removed packages are
+listed in `release-baselines/removals-0.8.0.txt`.
 
 There is no umbrella crate or intentionally private implementation crate.
 Every package remains separately selectable. Selecting one grants no authority

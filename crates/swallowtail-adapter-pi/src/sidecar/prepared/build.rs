@@ -4,10 +4,7 @@ use super::super::selection::{
     pi_sdk_sidecar_node_binding, pi_sdk_sidecar_package_binding, pi_sdk_sidecar_sidecar_binding,
     pi_sdk_sidecar_wire_binding,
 };
-use super::super::{
-    PI_SDK_SIDECAR_NODE_RUNTIME, PI_SDK_SIDECAR_SDK_VERSION, PI_SDK_SIDECAR_V2_SDK_VERSION,
-    PiSdkSidecarWire,
-};
+use super::super::{PI_SDK_SIDECAR_NODE_RUNTIME, PI_SDK_SIDECAR_SDK_VERSION, PiSdkSidecarWire};
 use super::{PiSdkSidecarPreparedSession, PiSdkSidecarSessionPreparation};
 use std::num::NonZeroU32;
 use swallowtail_core::{
@@ -77,10 +74,7 @@ pub(super) fn prepare(
     }
     let capabilities = CapabilityProfile::new(capability_requirements.clone());
     let versions = [
-        pi_sdk_sidecar_package_binding(match input.wire {
-            PiSdkSidecarWire::V1 => PI_SDK_SIDECAR_SDK_VERSION,
-            PiSdkSidecarWire::V2 => PI_SDK_SIDECAR_V2_SDK_VERSION,
-        }),
+        pi_sdk_sidecar_package_binding(PI_SDK_SIDECAR_SDK_VERSION),
         pi_sdk_sidecar_node_binding(PI_SDK_SIDECAR_NODE_RUNTIME),
         pi_sdk_sidecar_wire_binding(input.wire.version()),
         pi_sdk_sidecar_sidecar_binding(input.wire.source_tag()),

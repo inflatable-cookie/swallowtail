@@ -42,6 +42,16 @@ const QUALIFIED_SDK_VERSIONS = new Set([
   "1.0.3",
   "1.0.4",
   "1.1.0",
+  "1.2.0",
+  "1.3.0",
+  "1.4.0",
+  "1.5.0",
+  "1.5.1",
+  "1.5.2",
+  "1.6.0",
+  "1.6.1",
+  "1.7.0",
+  "1.8.0",
 ]);
 const NODE_FLOOR = [22, 19, 0];
 
@@ -245,7 +255,9 @@ function projectEvent(event) {
     case "agent_settled":
       return { event: "agent_settled" };
     case "message_start":
-      return { event: "message_start", role: String(event.message?.role ?? "") };
+      return event.message?.role === "assistant"
+        ? { event: "message_start", role: "assistant" }
+        : { event: "progress" };
     case "message_update":
       return projectMessageUpdate(event);
     case "message_end": {
@@ -711,6 +723,10 @@ async function handleSessionReplay(params) {
   }
   let sequence = 0;
   for (const message of messages) {
+    // Pi persists its system prompt and tool declarations alongside visible messages.
+    if (message.role === "system") {
+      continue;
+    }
     const record = { type: "event", event: "replay_item", ...projectReplayItem(message, sequence) };
     const line = JSON.stringify(record);
     if (line.length + 1 > MAXIMUM_RECORD_BYTES) {
@@ -734,16 +750,16 @@ async function handlePrompt(params) {
   // Respond at acceptance so steering, follow-up, abort, and close stay
   // reachable while the run streams; the run's outcome arrives through the
   // subscribed event stream, never through this response.
-  let acceptance;
   const accepted = new Promise((resolve) => {
-    acceptance = resolve;
+    const settleWithoutAcceptance = () => resolve(false);
+    void Promise.resolve()
+      .then(() => session.prompt(text, {
+        images,
+        expandPromptTemplates: false,
+        preflightResult: (result) => resolve(result === true || result === "started"),
+      }))
+      .then(settleWithoutAcceptance, settleWithoutAcceptance);
   });
-  const run = session.prompt(text, {
-    images,
-    expandPromptTemplates: false,
-    preflightResult: (success) => acceptance(success === true),
-  });
-  void run.catch(() => {});
   if (!(await accepted)) {
     throw new SidecarFailure("prompt_rejected");
   }

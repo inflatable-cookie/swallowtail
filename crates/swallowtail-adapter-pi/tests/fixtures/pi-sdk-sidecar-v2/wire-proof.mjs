@@ -26,7 +26,7 @@ function boundedPrompt(extra = "") {
   return command("prompt", "prompt", { text });
 }
 
-async function withSidecar(run, split = false) {
+async function withSidecar(run, split = false, sdkVersion = identity.sdkVersion) {
   const root = await mkdtemp(join(scratch, "pi-framing-"));
   try {
     const cwd = join(root, "workspace");
@@ -56,9 +56,13 @@ async function withSidecar(run, split = false) {
     });
     try {
       await write(command("bootstrap", "bootstrap", {
-        identity, cwd, provider: "fixture-provider", model: "fixture-model",
+        identity: { ...identity, sdkVersion }, cwd, provider: "fixture-provider", model: "fixture-model",
       }));
       const boot = await next();
+      if (sdkVersion !== identity.sdkVersion) {
+        await run({ boot, root });
+        return;
+      }
       assert.equal(boot.success, true);
       for (const [key, value] of Object.entries(identity)) {
         assert.equal(boot.data[key], value, key);
@@ -162,3 +166,15 @@ await withSidecar(async (process) => {
   assert.deepEqual(await process.next(), result("prompt_rejected"));
   await closeCleanly(process);
 });
+
+for (const [sdkVersion, importsSdk] of [["1.2.0", true], ["1.8.1", false]]) {
+  await withSidecar(async ({ boot, root }) => {
+    assert.equal(boot.success, false);
+    assert.equal(boot.failure.code, "sdk_version_mismatch");
+    if (importsSdk) {
+      assert.equal(await readFile(join(root, "effects"), "utf8"), "import\n");
+    } else {
+      await assert.rejects(readFile(join(root, "effects")), { code: "ENOENT" });
+    }
+  }, false, sdkVersion);
+}

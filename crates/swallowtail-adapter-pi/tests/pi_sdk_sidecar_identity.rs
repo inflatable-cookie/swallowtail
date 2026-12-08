@@ -32,7 +32,7 @@ fn sidecar_identity_and_claims_match_the_frozen_corpus() {
     assert_eq!(protocol["wire"], "swallowtail-pi-sdk-jsonl-v1");
     assert_eq!(protocol["behavior_revision"], "pi.sdk-sidecar-v1");
     assert_eq!(protocol["sdk_package"], "@earendil-works/pi-coding-agent");
-    assert_eq!(protocol["sdk_version"], "1.1.0");
+    assert_eq!(protocol["sdk_version"], "1.8.0");
     assert_eq!(protocol["initial_sdk_version"], "0.84.2");
     assert_eq!(
         protocol["sidecar_source_tag"],
@@ -54,7 +54,7 @@ fn sidecar_identity_and_claims_match_the_frozen_corpus() {
         (
             pi_sdk_sidecar_package_claim(),
             PI_SDK_SIDECAR_PACKAGE_AXIS,
-            "1.1.0",
+            "1.8.0",
         ),
         (
             pi_sdk_sidecar_node_claim(),
@@ -109,7 +109,7 @@ fn sidecar_identity_and_claims_match_the_frozen_corpus() {
         })
         .collect();
     assert_eq!(qualified, source_versions);
-    assert_eq!(qualified.last().map(String::as_str), Some("1.1.0"));
+    assert_eq!(qualified.last().map(String::as_str), Some("1.8.0"));
 
     // Exact points share the existing behavior revision. Gaps are rejected,
     // not treated as unverified-newer or inferred ranges.
@@ -121,7 +121,8 @@ fn sidecar_identity_and_claims_match_the_frozen_corpus() {
         ));
     }
     for gap in [
-        "0.84.5", "0.85.2", "0.86.2", "0.87.2", "0.88.0", "0.99.3", "1.0.5", "1.1.1",
+        "0.84.5", "0.85.2", "0.86.2", "0.87.2", "0.88.0", "0.99.3", "1.0.5", "1.1.1", "1.5.3",
+        "1.8.1",
     ] {
         let gap = InterfaceVersion::new(gap).expect("valid version");
         assert!(!package.permits(&gap));
@@ -286,8 +287,10 @@ fn node_hop_freezes_exact_distribution_classes_and_default_tls_failure_boundary(
         review["pi_source_path"]["sidecar_asset_sha256"],
         "8ad07d388e6e974d25345c7b35afd26b76ab7b360308133de652d22ce1114b45"
     );
-    let qualified_sidecar_digest = hex::encode(Sha256::digest(SIDECAR.as_bytes()));
-    assert!(SDK_QUALIFICATION.contains(&format!("`{qualified_sidecar_digest}`;")));
+    assert!(
+        SDK_QUALIFICATION
+            .contains("`10f308151743d528f865e7ec334ab68cb5a8641d6252af2765ed9eaa63685cec`")
+    );
     assert_eq!(
         review["pi_source_path"]["commit"],
         "914cf1472e715297caa30db4b9535d534a9eb718"

@@ -7,8 +7,8 @@
 
 use super::{
     PI_SDK_SIDECAR_BEHAVIOR, PI_SDK_SIDECAR_NODE_RUNTIME, PI_SDK_SIDECAR_SOURCE_TAG,
-    PI_SDK_SIDECAR_V2_BEHAVIOR, PI_SDK_SIDECAR_V2_SDK_VERSION, PI_SDK_SIDECAR_V2_SOURCE_TAG,
-    PI_SDK_SIDECAR_V2_WIRE, PI_SDK_SIDECAR_WIRE,
+    PI_SDK_SIDECAR_V2_BEHAVIOR, PI_SDK_SIDECAR_V2_SOURCE_TAG, PI_SDK_SIDECAR_V2_WIRE,
+    PI_SDK_SIDECAR_WIRE,
 };
 use crate::failure::failure;
 use swallowtail_core::{
@@ -27,9 +27,14 @@ pub const PI_SDK_SIDECAR_WIRE_AXIS: &str = "pi.sdk-sidecar.wire";
 /// Opaque axis for the source-tagged sidecar revision.
 pub const PI_SDK_SIDECAR_SIDECAR_AXIS: &str = "pi.sdk-sidecar.sidecar";
 
-const QUALIFIED_SDK_VERSIONS: [&str; 18] = [
+const V1_ONLY_SDK_VERSIONS: [&str; 17] = [
     "0.84.2", "0.84.3", "0.84.4", "0.85.0", "0.85.1", "0.86.0", "0.86.1", "0.87.0", "0.87.1",
-    "0.99.0", "0.99.1", "0.99.2", "1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.1.0",
+    "0.99.0", "0.99.1", "0.99.2", "1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4",
+];
+
+const BOTH_WIRES_SDK_VERSIONS: [&str; 11] = [
+    "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.5.1", "1.5.2", "1.6.0", "1.6.1", "1.7.0",
+    "1.8.0",
 ];
 
 /// Exact wire selected for a host-approved Pi SDK sidecar asset.
@@ -129,8 +134,9 @@ pub fn pi_sdk_sidecar_package_claim() -> InterfaceCompatibilityClaim {
         InterfaceVersionAxis::new(PI_SDK_SIDECAR_PACKAGE_AXIS)
             .expect("static sidecar axis is valid"),
         InterfaceVersionScheme::Semantic,
-        QUALIFIED_SDK_VERSIONS
+        V1_ONLY_SDK_VERSIONS
             .into_iter()
+            .chain(BOTH_WIRES_SDK_VERSIONS)
             .map(|version| exact_segment(version, PI_SDK_SIDECAR_BEHAVIOR)),
     )
 }
@@ -143,10 +149,9 @@ pub(super) fn package_claim(wire: PiSdkSidecarWire) -> InterfaceCompatibilityCla
             InterfaceVersionAxis::new(PI_SDK_SIDECAR_PACKAGE_AXIS)
                 .expect("static sidecar axis is valid"),
             InterfaceVersionScheme::Semantic,
-            [exact_segment(
-                PI_SDK_SIDECAR_V2_SDK_VERSION,
-                wire.behavior(),
-            )],
+            BOTH_WIRES_SDK_VERSIONS
+                .into_iter()
+                .map(|version| exact_segment(version, wire.behavior())),
         ),
     }
 }
@@ -327,11 +332,11 @@ fn claim_with_segments(
 #[cfg(test)]
 mod tests {
     use super::{
-        PI_SDK_SIDECAR_NODE_AXIS, PI_SDK_SIDECAR_PACKAGE_AXIS, PI_SDK_SIDECAR_SIDECAR_AXIS,
-        PI_SDK_SIDECAR_WIRE_AXIS, QUALIFIED_SDK_VERSIONS, pi_sdk_sidecar_node_binding,
-        pi_sdk_sidecar_node_claim, pi_sdk_sidecar_package_binding, pi_sdk_sidecar_package_claim,
-        pi_sdk_sidecar_sidecar_binding, pi_sdk_sidecar_sidecar_claim, pi_sdk_sidecar_wire_binding,
-        pi_sdk_sidecar_wire_claim,
+        BOTH_WIRES_SDK_VERSIONS, PI_SDK_SIDECAR_NODE_AXIS, PI_SDK_SIDECAR_PACKAGE_AXIS,
+        PI_SDK_SIDECAR_SIDECAR_AXIS, PI_SDK_SIDECAR_WIRE_AXIS, V1_ONLY_SDK_VERSIONS,
+        pi_sdk_sidecar_node_binding, pi_sdk_sidecar_node_claim, pi_sdk_sidecar_package_binding,
+        pi_sdk_sidecar_package_claim, pi_sdk_sidecar_sidecar_binding, pi_sdk_sidecar_sidecar_claim,
+        pi_sdk_sidecar_wire_binding, pi_sdk_sidecar_wire_claim,
     };
     use crate::sidecar::{
         PI_SDK_SIDECAR_BEHAVIOR, PI_SDK_SIDECAR_NODE_RUNTIME, PI_SDK_SIDECAR_SDK_VERSION,
@@ -350,7 +355,10 @@ mod tests {
             assessment.behavior_revision().unwrap().as_str(),
             PI_SDK_SIDECAR_BEHAVIOR
         );
-        for qualified in QUALIFIED_SDK_VERSIONS {
+        for qualified in V1_ONLY_SDK_VERSIONS
+            .into_iter()
+            .chain(BOTH_WIRES_SDK_VERSIONS)
+        {
             let assessment = claim.assess(&version(qualified));
             assert!(assessment.is_permitted(), "published point {qualified}");
             assert_eq!(
@@ -368,6 +376,8 @@ mod tests {
             "0.99.3",
             "1.0.5",
             "1.1.1",
+            "1.5.3",
+            "1.8.1",
             "0.84.2-rc.1",
             "0.80.10",
         ] {
@@ -423,10 +433,10 @@ mod tests {
     }
 
     #[test]
-    fn source_tag_keeps_the_released_v1_identity() {
+    fn source_tag_binds_the_shipped_v1_identity() {
         assert_eq!(
             PI_SDK_SIDECAR_SOURCE_TAG,
-            "swallowtail-pi-sdk-sidecar@0.7.1"
+            "swallowtail-pi-sdk-sidecar@0.8.0"
         );
     }
 

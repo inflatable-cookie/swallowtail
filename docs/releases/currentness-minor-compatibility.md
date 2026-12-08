@@ -187,7 +187,7 @@ on `v0.5.4` keep that tag's pins.
 | `codex.app-server` | through `0.161.0`; maintained `0.159.0..=0.161.0` on `codex.app-server.v2.protected-aws-workspace-roots` | `0.159.0..=0.161.0` `.aws` write narrowing is minor; earlier post-`0.155.1` segments stay their accepted revisions | Research 388; Contract 023 |
 | `cursor-agent.{catalogue,acp,headless}` | through `2026.10.01-14929f9` | additive | Research 393, 395, 399 |
 | `pi.rpc` | through `1.1.0` | additive | Research 383 |
-| `pi.sdk-sidecar` | exact package points through `1.1.0`; Node `22.23.2..=22.23.3` | additive | Research 400, 396 |
+| `pi.sdk-sidecar` | exact package points through `1.8.0` on v1 and v2; Node `22.23.2..=22.23.3` | additive package points; updated source identity | Research 507, 400, 396 |
 | `opencode.http` | through `1.18.35` | additive | Research 376 |
 | `opencode.acp` | through `1.18.35`; extra production route versus tagged 50 | additive new route on `main` | Research 377 |
 | `antigravity.catalogue` | maintained through `1.3.1` except unpublished `1.2.18`; `1.3.2` UnverifiedNewer | additive | Research 380 |

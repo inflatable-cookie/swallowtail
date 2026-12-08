@@ -19,7 +19,7 @@ if (process.env.PI_FIXTURE_SPLIT === "1") {
 // process exit while the Rust fixture clock is still parked.
 setTimeout(() => process.exit(91), 10_000).unref();
 
-export const VERSION = "1.1.0";
+export const VERSION = "1.8.0";
 export const SessionManager = {
   create: () => ({}),
   listAll: () => [{ id: "fixture-session", path: join(root, "session") }],
@@ -93,7 +93,7 @@ export function createAgentSessionFromServices({ model, tools }) {
             "d18808dd6ea25a8585e8d011244afc19e3595861dbd158388262952df32b276f",
           );
         }
-        options.preflightResult(true);
+        options.preflightResult("started");
         if (text === "output over limit") {
           emit({
             type: "message_update",
@@ -108,6 +108,9 @@ export function createAgentSessionFromServices({ model, tools }) {
           this.messages = Array.from({ length: 1025 }, () => ({ role: "user", content: "x" }));
         }
         emit({ type: "agent_start" });
+        emit({ type: "message_start", message: { role: "system" } });
+        emit({ type: "message_start", message: { role: "user" } });
+        emit({ type: "message_start", message: { role: "assistant" } });
         emit({
           type: "message_end",
           message: {

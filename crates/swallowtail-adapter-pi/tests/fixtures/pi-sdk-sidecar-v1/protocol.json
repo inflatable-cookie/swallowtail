@@ -3,9 +3,9 @@
   "behavior_revision": "pi.sdk-sidecar-v1",
   "sidecar_entry_file": "pi-sdk-sidecar.mjs",
   "sidecar_source_tag_prefix": "swallowtail-pi-sdk-sidecar@",
-  "sidecar_source_tag": "swallowtail-pi-sdk-sidecar@0.7.1",
+  "sidecar_source_tag": "swallowtail-pi-sdk-sidecar@0.8.0",
   "sdk_package": "@earendil-works/pi-coding-agent",
-  "sdk_version": "1.1.0",
+  "sdk_version": "1.8.0",
   "sdk_exports_used": [
     "VERSION",
     "createAgentSessionRuntime",
@@ -38,7 +38,17 @@
     "1.0.2",
     "1.0.3",
     "1.0.4",
-    "1.1.0"
+    "1.1.0",
+    "1.2.0",
+    "1.3.0",
+    "1.4.0",
+    "1.5.0",
+    "1.5.1",
+    "1.5.2",
+    "1.6.0",
+    "1.6.1",
+    "1.7.0",
+    "1.8.0"
   ],
   "cache_warming": "off",
   "record_types": [

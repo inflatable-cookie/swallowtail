@@ -11,8 +11,6 @@ const IDENTITY: &str = include_str!("fixtures/pi-sdk-sidecar-1.1.0/identity.json
 const INVENTORY: &str = include_str!("fixtures/pi-sdk-sidecar-1.1.0/dist-inventory.json");
 const PROTOCOL: &str = include_str!("fixtures/pi-sdk-sidecar-1.1.0/protocol.json");
 const DEPENDENCIES: &str = include_str!("fixtures/pi-sdk-sidecar-1.1.0/dependency-surface.json");
-const SIDECAR_SOURCE_SHA256: &str =
-    "10f308151743d528f865e7ec334ab68cb5a8641d6252af2765ed9eaa63685cec";
 
 const QUALIFIED_POINTS: [&str; 18] = [
     "0.84.2", "0.84.3", "0.84.4", "0.85.0", "0.85.1", "0.86.0", "0.86.1", "0.87.0", "0.87.1",
@@ -273,7 +271,7 @@ fn v2_asset_corpus_and_claims_have_exact_identities() {
     for (bytes, expected) in [
         (
             protocol.as_slice(),
-            "9da21ffa6b281f23309f1d8ec844bd220fe27c4794a905fdd6994d838a67b625",
+            "31271c0257baf68ea7be853d7c0e7c991e40ded99e9a04c0c1c76d16d5300446",
         ),
         (
             results.as_slice(),
@@ -281,11 +279,11 @@ fn v2_asset_corpus_and_claims_have_exact_identities() {
         ),
         (
             include_bytes!("fixtures/pi-sdk-sidecar-v2/fake-sdk.mjs").as_slice(),
-            "b176e95ea6fd46495b8b0b12cf999bfdac451e110e14e5b5cff4366ee0bf7f2a",
+            "56263de3c37b3e1585ecf82c28fb8ad40c0b579160a30201d81d3c2fad864b6d",
         ),
         (
             include_bytes!("fixtures/pi-sdk-sidecar-v2/wire-proof.mjs").as_slice(),
-            "26f6a4f5c37733061820f5447f6d69f4499ff4b9d14bf88e2967ddf77b8a53a8",
+            "122bc9f04f9e166f649fbf821bab63ac9c86154f91a03b94b440b5b963c9c36d",
         ),
     ] {
         assert_eq!(sha256(bytes), expected);
@@ -322,7 +320,7 @@ fn v2_asset_corpus_and_claims_have_exact_identities() {
         (
             PI_SDK_SIDECAR_PACKAGE_AXIS,
             "package_claim",
-            "1.1.0",
+            "1.8.0",
             "1.0.4",
         ),
     ] {
@@ -361,10 +359,6 @@ fn key_set(value: &Value) -> BTreeSet<&str> {
 
 #[test]
 fn exact_npm_artifact_identities_and_current_channels_are_frozen() {
-    assert_eq!(
-        sha256(PI_SDK_SIDECAR_SOURCE.as_bytes()),
-        SIDECAR_SOURCE_SHA256
-    );
     assert_eq!(
         sha256(IDENTITY.as_bytes()),
         "9f3d0599902dfb2a802c4a3062d31fa7fcb620016e1a2184526a907ef2a10768"
@@ -647,4 +641,88 @@ fn selected_sdk_files_facade_and_dependency_surface_are_exact() {
             .expect("dependency limitation is recorded")
             .contains("host-resolved transitive tree is not asserted")
     );
+}
+
+#[test]
+fn current_package_claims_match_the_exact_artifact_ledger() {
+    use swallowtail_adapter_pi::PI_SDK_SIDECAR_PACKAGE_AXIS;
+    use swallowtail_core::{InterfaceNewerVersionPosture, InterfaceVersion, InterfaceVersionAxis};
+
+    let current: Value =
+        serde_json::from_str(include_str!("fixtures/pi-sdk-sidecar-1.8.0/identity.json"))
+            .expect("current Pi identity ledger is valid JSON");
+    let candidate_points = current["candidate_points"].as_array().unwrap();
+    let shared_points = std::iter::once(current["previous_ceiling"].as_str().unwrap())
+        .chain(candidate_points.iter().map(|point| point.as_str().unwrap()))
+        .collect::<Vec<_>>();
+    let v1_points = QUALIFIED_POINTS
+        .into_iter()
+        .chain(shared_points.iter().skip(1).copied())
+        .collect::<Vec<_>>();
+    let axis = InterfaceVersionAxis::new(PI_SDK_SIDECAR_PACKAGE_AXIS).unwrap();
+    for (wire, points) in [
+        (PiSdkSidecarWire::V1, v1_points),
+        (PiSdkSidecarWire::V2, shared_points),
+    ] {
+        let descriptor = pi_sdk_sidecar_descriptor_for_wire(wire);
+        let claim = descriptor.interface_compatibility(&axis).unwrap();
+        assert_eq!(
+            claim.newer_version_posture(),
+            InterfaceNewerVersionPosture::QualifiedOnly
+        );
+        let claimed_points = claim
+            .milestones()
+            .map(|segment| {
+                assert_eq!(segment.minimum(), segment.maximum());
+                segment.minimum().as_str()
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(claimed_points, points);
+        for rejected in ["1.1.1", "1.5.3", "1.8.0-rc.1", "1.8.1"] {
+            assert!(!claim.permits(&InterfaceVersion::new(rejected).unwrap()));
+        }
+    }
+
+    assert_eq!(
+        sha256(PI_SDK_SIDECAR_SOURCE.as_bytes()),
+        "83a423f7d1ed23fd1ea82a98db0bd6f630e21502e1efac0dd8757382ae3dcdd6"
+    );
+    for (file, bytes, expected) in [
+        (
+            "proof.jsonl",
+            include_bytes!("fixtures/pi-sdk-sidecar-1.8.0/proof.jsonl").as_slice(),
+            "b99ff0c2af0d390b37f4dea0b490fb71f0d20ce06fcfad0e81edd849f2f8e681",
+        ),
+        (
+            "identity.json",
+            include_bytes!("fixtures/pi-sdk-sidecar-1.8.0/identity.json").as_slice(),
+            "f13235d46cb1264e8ccea094aad963621f343ba63280b0ceb4affb71413d994e",
+        ),
+        (
+            "dist-inventory.json",
+            include_bytes!("fixtures/pi-sdk-sidecar-1.8.0/dist-inventory.json").as_slice(),
+            "953d6088ce29b44b9c2c4b2b6b9179de87f95c9cc7e3b7dc84311d98abe81e1e",
+        ),
+        (
+            "protocol.json",
+            include_bytes!("fixtures/pi-sdk-sidecar-1.8.0/protocol.json").as_slice(),
+            "e8ef02ec3934ca8930789d9c245a8f0bafd01e682cc5a1989de66a68a7430b7b",
+        ),
+        (
+            "artifact-proof.mjs",
+            include_bytes!("fixtures/pi-sdk-sidecar-1.8.0/artifact-proof.mjs").as_slice(),
+            "b03b249f5b2ec0ae968dc4e45a597de5adbe11d4297de92a224956e9746b43d5",
+        ),
+        (
+            "fixture-stream.mjs",
+            include_bytes!("fixtures/pi-sdk-sidecar-1.8.0/fixture-stream.mjs").as_slice(),
+            "a038e5162fb7e9936e4c4ecd407ab4336ac2fc115987333e146b9c77b8f1aa73",
+        ),
+    ] {
+        assert_eq!(
+            sha256(bytes),
+            expected,
+            "frozen qualification artifact {file}"
+        );
+    }
 }

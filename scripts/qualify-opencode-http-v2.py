@@ -39,6 +39,12 @@ QUESTIONS = [
     },
 ]
 USAGE = {"prompt_tokens": 13, "completion_tokens": 5, "total_tokens": 18}
+# The shipped test must run within TEST_TIMEOUT_SECONDS once compiled. Compiling
+# (including waiting on the package-cache lock held by another build) is a
+# separate step with its own budget so lock contention cannot look like a proof
+# failure.
+BUILD_TIMEOUT_SECONDS = 1800
+TEST_TIMEOUT_SECONDS = 240
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -452,7 +458,7 @@ def run_prepared(port, fixture, workspace, model_port, executable, version):
             "SWALLOWTAIL_OPENCODE_FIXTURE_ATTACHED_SESSION": session_id,
             "SWALLOWTAIL_OPENCODE_FIXTURE_ATTACHED_TURN": turn_id,
         }
-        command = [
+        base_command = [
             "bash",
             "scripts/oxide-rust.sh",
             "test",
@@ -461,14 +467,37 @@ def run_prepared(port, fixture, workspace, model_port, executable, version):
             "swallowtail-adapter-opencode",
             "--lib",
             "http_v2::shipped_test::prepared_route_on_exact_binary",
-            "--",
-            "--ignored",
-            "--exact",
-            "--nocapture",
         ]
-        with subprocess.Popen(command, env=env, start_new_session=True) as test:
+        # Compile first under a generous budget: this absorbs cold-cache builds
+        # and waits on the package-cache lock without consuming the proof's
+        # 240-second test window. The test run below then reuses the compiled
+        # binary and only needs a brief lock hold.
+        build_command = [*base_command, "--no-run"]
+        with subprocess.Popen(
+            build_command, env=env, start_new_session=True
+        ) as build:
             try:
-                status = test.wait(timeout=240)
+                try:
+                    status = build.wait(timeout=BUILD_TIMEOUT_SECONDS)
+                except subprocess.TimeoutExpired as error:
+                    raise SystemExit(
+                        f"shipped-test build timed out after {BUILD_TIMEOUT_SECONDS}s"
+                    ) from error
+                if status:
+                    raise SystemExit(status)
+            finally:
+                if build.poll() is None:
+                    os.killpg(build.pid, signal.SIGKILL)
+                    build.wait()
+        test_command = [*base_command, "--", "--ignored", "--exact", "--nocapture"]
+        with subprocess.Popen(test_command, env=env, start_new_session=True) as test:
+            try:
+                try:
+                    status = test.wait(timeout=TEST_TIMEOUT_SECONDS)
+                except subprocess.TimeoutExpired as error:
+                    raise SystemExit(
+                        f"shipped test timed out after {TEST_TIMEOUT_SECONDS}s"
+                    ) from error
                 if status:
                     raise SystemExit(status)
                 assert not gateway.posts, ("Unexpected attached POSTs", gateway.posts)

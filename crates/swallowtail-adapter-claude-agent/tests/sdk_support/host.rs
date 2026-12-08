@@ -82,6 +82,8 @@ pub(super) struct ProcessState {
     pub(super) stopped: bool,
     pub(super) opened: bool,
     pub(super) holding: bool,
+    pub(super) hold_open_rejection: bool,
+    pub(super) held_open_rejection: Option<Value>,
     pub(super) stalling_writes: bool,
     pub(super) pump_released: bool,
     pub(super) holding_pump: bool,
@@ -163,6 +165,65 @@ impl SdkFixtureHost {
             .lock()
             .expect("SDK fixture state lock poisoned")
             .holding = true;
+    }
+
+    /// Holds the `OpenRejected` response until the test releases it.
+    pub fn hold_open_rejection(&self) {
+        assert_eq!(
+            self.scenario,
+            SdkScenario::OpenRejected,
+            "only the OpenRejected scenario has this response"
+        );
+        self.shared
+            .process
+            .lock()
+            .expect("SDK fixture state lock poisoned")
+            .hold_open_rejection = true;
+    }
+
+    /// Waits until the `OpenRejected` response is held by the process fixture.
+    pub fn wait_for_held_open_rejection(&self) {
+        let state = self
+            .shared
+            .process
+            .lock()
+            .expect("SDK fixture state lock poisoned");
+        let (state, wait) = self
+            .shared
+            .changed
+            .wait_timeout_while(state, std::time::Duration::from_secs(10), |state| {
+                state.held_open_rejection.is_none()
+            })
+            .expect("SDK fixture wait lock poisoned");
+        assert!(
+            !wait.timed_out(),
+            "sidecar never held the open rejection response"
+        );
+        assert!(
+            state.held_open_rejection.is_some(),
+            "open rejection must be held before the deadline fires"
+        );
+    }
+
+    /// Releases the held `OpenRejected` response after a deadline has fired.
+    pub fn release_open_rejection_after_deadline(&self) {
+        assert!(
+            self.deadlines_fired(),
+            "the open deadline must fire before releasing its rejection"
+        );
+        let mut state = self
+            .shared
+            .process
+            .lock()
+            .expect("SDK fixture state lock poisoned");
+        let command = state
+            .held_open_rejection
+            .take()
+            .expect("open rejection must be held before it can be released");
+        script::respond(self.scenario, &command, &mut state)
+            .expect("held open rejection must remain a valid fixture response");
+        drop(state);
+        self.shared.changed.notify_all();
     }
 
     /// Fires every host deadline as soon as it is awaited.

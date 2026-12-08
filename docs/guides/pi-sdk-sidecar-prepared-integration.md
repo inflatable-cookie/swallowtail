@@ -181,13 +181,12 @@ binding, bounded fixtures, and route-matrix coverage.
 ## Deterministic Validation
 
 ```sh
-effigy format:current-pi-sdk-sidecar
+effigy format:package swallowtail-adapter-pi
+effigy check:current swallowtail-adapter-pi
+effigy lint:current swallowtail-adapter-pi
 effigy validate:current-pi-sdk-sidecar
 effigy validate:current-pi-sdk-sidecar-node
-effigy check:current-pi-sdk-sidecar
-effigy format:pi-replay-cleanup
 effigy validate:pi-replay-cleanup
-effigy check:pi-replay-cleanup
 ```
 
 The `pi-replay-cleanup` proofs occupy an owned tree on the fake host, reap

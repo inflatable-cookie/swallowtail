@@ -71,11 +71,13 @@ Run only the relevant static truth:
 - `effigy qa:docs` for docs
 - `effigy qa:routes` for route, lifecycle, feature, or activity matrices
 - `effigy format:check` for Rust formatting across the workspace
-- `effigy format:check` for a read-only workspace format check
-  of the Claude Agent adapter package
 - `effigy format:package <pkg>...` for Rust formatting of one to four exact
   workspace packages; runs `cargo fmt` for that scope only. The check-only
   workspace gate is `effigy format:check`, which CI runs too
+- `effigy check:current <pkg>` for locked all-target compile checks on a single
+  currentness crate
+- `effigy lint:current <pkg>` for warnings-denied all-target Clippy on a single
+  currentness crate
 - `effigy check:python-format <file>...` for any other Python file, same rules
 - `effigy package:api` for public Rust declarations
 - `effigy package:metadata` for package topology
@@ -109,9 +111,9 @@ of work, then briefs fixes for what it finds. Release acceptance owns additional
 release gates:
 
 - workspace: `check:rust`, `check:examples`, `lint:rust`, `test:rust`, `qa`
-- package: `package:docs`, `package:msrv`, `package:verify-local`,
-  `package:check`
-- candidate and consumer: `package:candidate:*`
+- package: `package:docs`, `package:msrv`, `package:release-floor`,
+  `package:source-consumer`, `package:check`
+- consumer: `proof:consumers`
 - installed live evidence: `probe:*`
 
 Do not run broad gates per task. Do not weaken or skip release evidence.
@@ -214,8 +216,6 @@ A maintained script that runs Cargo itself re-executes once through the
 helper's `--host-tool` mode, which is one `oxide exec --` lease. Its own
 `cargo` words are the tool's, so no route takes two leases:
 
-- `run-grok-acp-client-mcp-probe.sh` builds and runs its echo example inside the
-  lease; final outputs stay in `<checkout>/target/debug/`.
 - `validate-focused-packages.sh`, the Clippy step of `check-release-floor.sh`,
   `check-msrv.sh`, `check-package-metadata.sh`,
   `generate-public-api-baseline.sh`, `format-packages.sh` and

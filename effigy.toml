@@ -150,47 +150,17 @@ group = "Format"
 description = "Check Rust formatting across the whole workspace without rewriting files."
 visibility = "public"
 
-[tasks."format:opaque-set-claim"]
-run = [
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-core",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-runtime",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-core -- --check",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-runtime -- --check",
-]
-group = "Format"
-description = "Format the core and runtime crates for the opaque-set claim, then verify."
-
-[tasks."check:sdk-usage-projection"]
-run = "bash scripts/oxide-rust.sh check --locked -p swallowtail-adapter-claude-agent --all-targets"
-group = "Check"
-description = "Check the Claude Agent crate's SDK usage projection (all targets)."
-
-[tasks."lint:acp-startup-host"]
-run = "bash scripts/oxide-rust.sh clippy --locked --all-targets -p swallowtail-host-local -- -D warnings"
-group = "Lint"
-description = "Clippy-lint the host-local crate with warnings denied."
-
-[tasks."format:acp-guard-host-environment"]
-run = [
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-host-local",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-host-local -- --check",
-]
-group = "Format"
-description = "Format the host-local crate and verify its formatting."
-
-
-[tasks."format:current-claude-agent-sdk"]
-run = [
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-claude-agent",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-claude-agent -- --check",
-]
+[tasks."check:current"]
+run = "bash scripts/oxide-rust.sh check --locked --all-targets -p {args}"
 group = "Currentness"
-description = "Format the Claude Agent SDK currentness crate through Oxide."
+description = "Check one named currentness crate through Oxide (locked, all targets)."
+visibility = "public"
 
-[tasks."check:current-claude-agent-sdk"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-claude-agent"
+[tasks."lint:current"]
+run = "bash scripts/oxide-rust.sh clippy --locked --all-features --all-targets -p {args} -- -D warnings"
 group = "Currentness"
-description = "Check the Claude Agent SDK currentness crates through Oxide (locked, all targets)."
+description = "Clippy-lint one named currentness crate with warnings denied."
+visibility = "public"
 
 [tasks."validate:current-claude-agent-sdk"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered -p swallowtail-adapter-claude-agent --lib --test integration --test claude_agent_sdk_driver --test claude_agent_sdk_sidecar_asset -E 'test(/^claude_agent_sdk_0_3_322_identity::/) | test(/sdk::selection::selection_tests::/) | test(/sdk::protocol::protocol_tests::historical_v1_corpus_identity_stays_frozen_while_sidecar_map_extends/) | test(/claude_agent_sdk_identity::/) | test(/first_party_without_subscription_evidence_still_opens/) | test(/off_point_identity_resource_and_tool_sets_fail_closed/) | test(/open_streams_one_turn_and_closes_without_claiming_tree_completion/) | test(/usage_snapshots_keep_each_turn_independent_across_failure_and_reset/) | test(/a_session_sends_its_admitted_set_and_selected_mode_on_open/) | test(/the_selected_model_crosses_the_wire_on_open/) | test(/the_projection_publishes_the_unqualified_truth_on_a_newer_compiled_tuple/) | test(/the_newer_compiled_tuple_holds_the_live_evidence_without_inheriting_it/) | test(/matching_sdk_package_identity_is_verified_and_reported_at_open/) | test(/missing_sdk_package_identity_is_typed_before_sdk_construction/) | test(/unrelated_ancestor_identity_is_unverifiable_before_sdk_construction/) | test(/sdk_identity_fields_match_the_shared_boundary_and_control_table/) | test(/usage_projection_keeps_only_bounded_per_turn_counters_and_rejects_invalid_snapshots/) | test(/an_unmapped_message_stays_terminal_without_crossing_its_type_or_error_text/) | test(/every_allowed_invocation_crosses_the_callback_with_its_input_intact/) | test(/a_declared_stdio_mcp_server_connects_and_its_tool_is_mediated/) | test(/an_optional_mcp_server_failure_is_recorded_without_failing_open/) | test(/an_unknown_status_row_stays_invalid_even_with_declared_metadata/) | test(/native_stdio_mcp_status_metadata_preserves_the_bounded_projection/) | test(/close_reports_the_native_exit_it_actually_observed/) | test(/new_qualified_pairs_bind_through_the_prepared_facade_and_sidecar/) | test(/wrong_unsupported_and_unreadable_package_native_identities_fail_before_sdk_construction/) | test(/node_window_extends_the_existing_claim_without_transferring_other_axes/) | test(/native_aborted_streaming_is_cancelled_only_after_a_caller_request/) | test(/timed_out_turn_drains_one_abort_terminal_for_cooperative_close_only/) | test(/timed_out_recipient_blocks_reuse_until_its_exact_terminal_is_drained/) | test(/deadline_recipient_retains_until_drain_and_interrupt_command_settle/) | test(/ordinary_completed_recipient_allows_normal_subsequent_reuse/) | test(/deadline_setup_refusal_rolls_back_before_query_and_allows_recovery/)'"
@@ -211,11 +181,6 @@ run = "python3 scripts/claude-agent-sdk-selected-flow.py --self-test"
 group = "Validate"
 description = "Self-test the Claude Agent SDK selected-flow driver."
 
-[tasks."check:format:current-claude-agent-sdk"]
-run = "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-claude-agent -- --check"
-group = "Currentness"
-description = "Check formatting of the Claude Agent SDK crate without rewriting files."
-
 [tasks."check:claude-agent-sdk-native-proof-harness"]
 run = [
   "python3 scripts/validate-claude-agent-sdk-fixtures.py --self-test",
@@ -234,11 +199,6 @@ description = "Run the Claude Agent SDK native proof-harness tests."
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered -p swallowtail-adapter-claude-agent --test integration -E 'test(/probe/)'"
 group = "Validate"
 description = "Run the Claude Agent SDK probe-admission tests."
-
-[tasks."lint:current-claude-agent-sdk"]
-run = "bash scripts/oxide-rust.sh clippy --locked --all-features -p swallowtail-adapter-claude-agent --all-targets -- -D warnings"
-group = "Currentness"
-description = "Clippy-lint the Claude Agent SDK currentness route with warnings denied."
 
 [tasks."validate:claude-agent-sdk-trusted-native"]
 run = "bash scripts/run-claude-agent-sdk-trusted-native.sh"
@@ -315,62 +275,15 @@ visibility = "internal"
 
 
 
-[tasks."format:current-pi-sdk-sidecar"]
-run = [
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-pi",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-pi -- --check",
-]
-group = "Currentness"
-description = "Format the Pi SDK sidecar currentness crate through Oxide."
-
-[tasks."lint:current-pi-sdk-sidecar"]
-run = [
-  "bash scripts/oxide-rust.sh clippy --locked --all-features -p swallowtail-adapter-pi --test integration -- -D warnings",
-  "RUSTUP_TOOLCHAIN=1.97.1 bash scripts/oxide-rust.sh clippy --locked --all-features -p swallowtail-adapter-pi --test integration -- -D warnings",
-]
-group = "Currentness"
-description = "Clippy-lint the Pi SDK sidecar currentness route with warnings denied."
-
-[tasks."check:current-pi-sdk-sidecar"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-pi"
-group = "Currentness"
-description = "Check the Pi SDK sidecar currentness crates through Oxide (locked, all targets)."
-
 [tasks."validate:current-pi-sdk-sidecar"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered --no-fail-fast -p swallowtail-adapter-pi --lib --test integration --test sidecar_driver -E 'binary(sidecar_driver) | test(/pi_sdk_sidecar_identity::|pi_sdk_sidecar_artifact_identity::|selection::tests::/) | test(/protocol::tests::(qualified_corpora_decode|corpus_identity_matches_the_frozen_sidecar_identity)/) | test(/wire::tests::/)'"
 group = "Currentness"
 description = "Run the Pi SDK sidecar currentness nextest suites through Oxide."
 
-[tasks."format:pi-replay-cleanup"]
-run = [
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-pi",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-pi -- --check",
-]
-group = "Format"
-description = "Format the Pi adapter crate for the replay cleanup route, then verify."
-
-[tasks."check:pi-replay-cleanup"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-pi"
-group = "Check"
-description = "Check the Pi adapter crate for the replay cleanup route."
-
 [tasks."validate:pi-replay-cleanup"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered --no-fail-fast -p swallowtail-adapter-pi --lib --test sidecar_driver -E 'test(/persistent_replay::/) | test(/sidecar::connection::connection_tests::/) | test(/sidecar::replay::tests::/)'"
 group = "Validate"
 description = "Run the Pi replay-cleanup and sidecar replay tests."
-
-[tasks."format:current-opencode-acp"]
-run = [
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-opencode",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-opencode -- --check",
-]
-group = "Currentness"
-description = "Format the OpenCode ACP currentness crate through Oxide."
-
-[tasks."check:adapt-codex-exec-policy"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-codex"
-group = "Check"
-description = "Check the Codex adapter crate for the exec-policy adaptation."
 
 [tasks."test:rust"]
 run = "bash scripts/run-with-owned-cargo-target.sh cargo nextest run --workspace --all-features --locked"
@@ -388,29 +301,10 @@ run = "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfilte
 group = "Currentness"
 description = "Run the Codex app-server currentness nextest suites through Oxide."
 
-[tasks."format:current-codex-app-server"]
-run = "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-codex"
-group = "Currentness"
-description = "Format the Codex app-server currentness crate through Oxide."
-
-[tasks."format:current-acp-schema"]
-run = "bash scripts/oxide-rust.sh fmt -p swallowtail-protocol-acp"
-group = "Currentness"
-description = "Format the ACP protocol schema currentness crate through Oxide."
-
 [tasks."validate:current-acp-schema"]
-run = [
-  "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-protocol-acp --test integration -E 'test(acp_schema_1_24_1_identity::) | test(activity_corpus::) | test(acp_lifecycle_protocol_fixtures::) | test(claude_agent_protocol_fixtures::initialization_keeps_additive_capability_milestones_private) | test(claude_agent_protocol_fixtures::form_elicitation_preserves_typed_choice_and_answer_field_identity) | test(claude_agent_protocol_fixtures::permission_model_access_and_disconnect_fail_closed) | test(protocol_fixtures::manifest_pins_wire_schema_gemini_and_access_authority) | test(protocol_fixtures::initialization_negotiates_version_and_treats_omission_as_unsupported) | test(protocol_fixtures::extensions_and_auth_failure_remain_explicit_and_redacted) | test(kimi_protocol_fixtures::reasoning::exact_release_sources_adapter_sdk_and_wire_are_frozen) | test(kimi_protocol_fixtures::authority::manifest_pins_successor_wire_schema_sdk_agent_and_access_independently)'",
-  "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-claude-agent --test integration -E 'test(prepared_facade::prepared_session_advertises_and_exchanges_form_elicitation_as_typed_user_input) | test(prepared_facade::prepared_session_opt_in_exposes_one_shot_permission_exchange)'",
-]
+run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-protocol-acp --test integration -E 'test(acp_schema_1_24_1_identity::) | test(activity_corpus::) | test(acp_lifecycle_protocol_fixtures::) | test(claude_agent_protocol_fixtures::initialization_keeps_additive_capability_milestones_private) | test(claude_agent_protocol_fixtures::form_elicitation_preserves_typed_choice_and_answer_field_identity) | test(claude_agent_protocol_fixtures::permission_model_access_and_disconnect_fail_closed) | test(protocol_fixtures::manifest_pins_wire_schema_gemini_and_access_authority) | test(protocol_fixtures::initialization_negotiates_version_and_treats_omission_as_unsupported) | test(protocol_fixtures::extensions_and_auth_failure_remain_explicit_and_redacted) | test(kimi_protocol_fixtures::reasoning::exact_release_sources_adapter_sdk_and_wire_are_frozen) | test(kimi_protocol_fixtures::authority::manifest_pins_successor_wire_schema_sdk_agent_and_access_independently)'"
 group = "Currentness"
 description = "Run the ACP protocol schema currentness nextest suites through Oxide."
-
-[tasks."check:current-acp-schema"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-protocol-acp -p swallowtail-adapter-claude-agent"
-group = "Currentness"
-description = "Check the ACP protocol schema currentness crates through Oxide (locked, all targets)."
-
 
 [tasks."validate:adapt-codex-exec-policy"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-codex --lib --test integration -E 'test(/^codex_0_161_0_identity::/) | test(/production_exec_claim_preserves_prior_points_and_qualifies_current_stable/) | test(accepted_policy_changes_and_exact_claim_milestones_are_frozen) | test(/selection::tests::(exec_claim_is_closed_at_the_corpus_boundaries|exec_currentness_hops_reuse_the_maintained_wire_behavior|app_server_claim_dispatches_at_workspace_root_milestone)/) | test(/exec_policy_adaptation::/) | test(/dual_driver::/) | test(/version_range::/) | test(/installed_discovery::/) | test(prepared_compatibility_keeps_deprecated_and_unverified_newer_visible) | test(exec_runs_at_every_qualified_point) | test(parser_ignores_additive_web_search_results_and_keeps_query_progress) | test(/exec_verbosity::unretrieved_version_identities_reject_verbosity_before_process_start/)'"
@@ -422,58 +316,10 @@ run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowta
 group = "Currentness"
 description = "Run the Codex exec currentness nextest suites through Oxide."
 
-[tasks."validate:current-claude-code-headless"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered -p swallowtail-adapter-claude-agent --lib --test integration --test claude_code_structured_run -E 'binary(claude_code_structured_run) | test(/claude_code_headless_identity::/) | test(/claude_code_2_1_252_identity::/) | test(/claude_code_2_1_257_identity::/) | test(/claude_code_2_1_270_identity::/) | test(/claude_code_2_1_278_identity::/) | test(/claude_code_2_1_280_identity::/) | test(/claude_code_2_1_281_identity::/) | test(/claude_code_2_1_293_identity::/) | test(/claude_code_2_1_294_identity::/) | test(/claude_code_2_1_310_identity::/) | test(/claude_code_2_1_312_identity::/) | test(/claude_code_2_1_316_identity::/) | test(/claude_code_2_1_317_identity::/) | test(/claude_code_selection::tests::qualified_segments_cover_published_hops/) | test(/claude_code_maximum_turns::tests::unprobed_and_provisional_versions_do_not_admit_the_feature/) | test(/claude_code_activity::tests::forked_assistant_frame_accepts_null_stop_reason_without_final_activity/) | test(/claude_code_command::tests::omitted_maximum_turns_preserves_the_exact_prior_command/) | test(/claude_agent_sdk_identity::the_route_binds_package_native_segments_and_exact_axes_with_node_window/)'"
-group = "Currentness"
-description = "Run the Claude Code headless currentness nextest suites through Oxide."
-
-[tasks."check:current-claude-code-headless"]
-run = "bash scripts/oxide-rust.sh check --locked -p swallowtail-adapter-claude-agent --all-targets"
-group = "Currentness"
-description = "Check the Claude Code headless currentness crates through Oxide (locked, all targets)."
-
-[tasks."validate:current-claude-code-response-only"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered -p swallowtail-adapter-claude-agent --lib --test integration -E 'test(/claude_code_response_only::/) | test(/claude_code_response_only_identity::/) | test(/claude_code_response_only_project_location::/) | test(/claude_code_response_selection::tests::proven_window_and_provisional_newer_are_distinct/) | test(/claude_code_2_1_252_identity::/) | test(/claude_code_2_1_257_identity::/) | test(/claude_code_2_1_270_identity::/) | test(/claude_code_2_1_278_identity::/) | test(/claude_code_2_1_280_identity::/) | test(/claude_code_2_1_281_identity::/) | test(/claude_code_2_1_310_identity::/) | test(/claude_code_2_1_312_identity::/) | test(/claude_code_2_1_316_identity::/) | test(/claude_code_2_1_317_identity::/) | test(/claude_code_2_1_319_identity::/) | test(/claude_code_2_1_322_identity::/)'"
-group = "Currentness"
-description = "Run the Claude Code response-only currentness nextest suites through Oxide."
-
-[tasks."check:current-claude-code-response-only"]
-run = "bash scripts/oxide-rust.sh check --locked -p swallowtail-adapter-claude-agent --all-targets"
-group = "Currentness"
-description = "Check the Claude Code response-only currentness crates through Oxide (locked, all targets)."
-
-[tasks."check:current-claude-agent-sdk-node"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-claude-agent"
-group = "Currentness"
-description = "Check the Claude Agent SDK Node currentness crates through Oxide (locked, all targets)."
-
 [tasks."validate:current-claude-agent-sdk-node"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered -p swallowtail-adapter-claude-agent --lib --test integration --test claude_agent_sdk_driver --test claude_agent_sdk_sidecar_asset -E 'test(/^claude_agent_sdk_node_22_23_3_identity::/) | binary(claude_agent_sdk_driver) | binary(claude_agent_sdk_sidecar_asset) | test(/claude_agent_sdk_identity::/) | test(/sdk::selection::selection_tests::native_and_node_axes_stay_separate_from_the_wrapper_axis/)'"
 group = "Currentness"
 description = "Run the Claude Agent SDK Node currentness nextest suites through Oxide."
-
-[tasks."format:sdk-registered-lifetime"]
-run = [
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-runtime -p swallowtail-host-local -p swallowtail-adapter-claude-agent",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-runtime -p swallowtail-host-local -p swallowtail-adapter-claude-agent -- --check",
-]
-group = "Format"
-description = "Format the runtime, host-local and Claude Agent crates for registered lifetime, then verify."
-
-[tasks."check:sdk-registered-lifetime"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-runtime -p swallowtail-host-local -p swallowtail-adapter-claude-agent"
-group = "Check"
-description = "Check the runtime, host-local and Claude Agent crates for registered-lifetime work."
-
-[tasks."check:sdk-unsolicited-close"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-claude-agent"
-group = "Check"
-description = "Check the Claude Agent crate for the unsolicited-close route."
-
-[tasks."lint:sdk-unsolicited-close"]
-run = "bash scripts/oxide-rust.sh clippy --locked --all-targets -p swallowtail-adapter-claude-agent -- -D warnings"
-group = "Lint"
-description = "Clippy-lint the Claude Agent crate for the unsolicited-close route with warnings denied."
 
 [tasks."validate:sdk-registered-lifetime"]
 run = "bash scripts/run-with-owned-cargo-target.sh cargo nextest run --profile ci -p swallowtail-runtime --lib -E 'test(an_expired_call_never_reaches_the_dispatcher) | test(the_effective_call_deadline_takes_the_earliest_bound) | test(a_session_lease_ignores_its_elapsed_open_deadline) | test(an_explicit_session_lease_deadline_rejects_late_calls)' --then cargo nextest run --profile ci -p swallowtail-host-local --features mediated-stdio-proxy --test integration -E 'test(mounted_proxy_expired_deadline_rejects_the_callable_frame_before_dispatch)' --then cargo nextest run --profile ci-process -p swallowtail-adapter-claude-agent --test claude_agent_sdk_driver -E 'test(registered_session_lease_survives_open_deadline_and_later_turn_calls) | test(open_declares_the_reserved_courier_and_round_trips_one_mediated_call) | test(cancellation_during_a_registered_call_joins_the_lease) | test(close_joins_the_registered_listener) | test(a_courier_that_cannot_exec_names_its_own_cause) | test(the_card_132_registered_open_request_yields_a_typed_failed_open_receipt)'"
@@ -494,14 +340,6 @@ description = "Run the mediated courier timeout and deadline tests across host, 
 run = "bash scripts/run-with-owned-cargo-target.sh cargo nextest run --locked --profile ci -p swallowtail-host-local --features mediated-stdio-proxy --lib -E 'test(/operation_bridge::listener::tests::/)' --then cargo nextest run --locked --profile ci -p swallowtail-host-local --features mediated-stdio-proxy --test integration -E 'test(real_courier_survives_idle_gaps_longer_than_the_io_timeout) | test(an_explicit_lease_deadline_expiring_during_idle_rejects_late_calls_without_dispatch) | test(cancelling_a_registered_lease_during_idle_joins_the_listener_and_refuses_later_frames) | test(watcher_unauthenticated_idle_is_bounded_on_the_shared_listener) | test(close_joins_an_idle_keep_alive_connection_without_paying_the_read_timeout) | test(mounted_both_profiles_demux_through_one_listener_and_one_resource_owner) | test(mounted_proxy_drops_oversized_and_partial_transport_without_dispatch)' --then cargo nextest run --locked --profile ci-process -p swallowtail-adapter-claude-agent --test claude_agent_sdk_driver -E 'test(registered_session_survives_idle_before_can_use_tool_approval) | test(a_lease_revoked_while_idle_never_reaches_the_dispatcher)'"
 group = "Validate"
 description = "Run the mediated courier idle-gap tests and the Claude Agent SDK driver idle tests."
-
-[tasks."format:sdk-unsolicited-close"]
-run = [
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-claude-agent",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-claude-agent -- --check",
-]
-group = "Format"
-description = "Format the Claude Agent crate for the unsolicited-close route, then verify."
 
 [tasks."validate:sdk-unsolicited-close"]
 run = [
@@ -692,37 +530,11 @@ run = [
 group = "QA"
 description = "Cheap orientation for effigy doctor: hooks, agent-default docs and the format check (not the full board)."
 
-[tasks."check:acp-guard-host-environment"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-host-local"
-platform = "any"
-group = "Check"
-description = "Check the host-local crate for the ACP guard environment route."
-
-[tasks."check:current-codex-app-server"]
-run = "bash scripts/oxide-rust.sh check --locked -p swallowtail-adapter-codex --all-targets"
-platform = "any"
-group = "Currentness"
-description = "Check the Codex app-server currentness crates through Oxide (locked, all targets)."
-
-[tasks."check:current-codex-exec"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-codex"
-platform = "any"
-group = "Currentness"
-description = "Check the Codex exec currentness crates through Oxide (locked, all targets)."
-
-
 [tasks."check:generic-acp"]
 run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-acp"
 platform = "any"
 group = "Currentness"
 description = "Compile the generic ACP adapter, descriptors, examples and tests."
-
-
-[tasks."check:current-pi-sdk-sidecar-node"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-pi"
-platform = "any"
-group = "Currentness"
-description = "Check the Pi SDK sidecar Node currentness crates through Oxide (locked, all targets)."
 
 [tasks."check:examples"]
 run = "bash scripts/oxide-rust.sh check --workspace --examples --locked"
@@ -758,19 +570,6 @@ platform = "any"
 group = "Release"
 description = "Verify the pinned MSRV toolchains are installed for the release floor."
 visibility = "public"
-
-[tasks."validate:acp-checked-process"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-runtime --lib -E 'test(checked_process_default_refuses_preflight_and_start_without_fallback)'"
-platform = "any"
-group = "Validate"
-description = "Run the runtime and Claude Agent checked-process tests."
-
-[tasks."validate:acp-guard-host-environment"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci-process -p swallowtail-host-local --test local_process -E 'test(node_startup_environment_filter_checks_bootstrap_and_approved_bindings_before_spawn) | test(checked_launch_without_host_custody_refuses_before_ordinary_spawn) | test(checked_source_capture_freezes_verified_bytes_and_rejects_aliases)'"
-platform = "any"
-group = "Validate"
-description = "Run the host-local ACP guard environment tests."
-
 
 [tasks."validate:generic-acp"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-acp --lib --test integration"

@@ -176,6 +176,12 @@ admits a socket at the gateway port and refuses a second loopback listener.
 A separate exact-binary redirect probe also reached only the configured
 gateway port.
 
+The selector also seeds a completed turn through the native API of an
+isolated attached server. The adapter browses and imports it, pages its
+history, reconciles the exact completed turn and deletes the inactive
+session with separate management authority. Attached open, load and resume
+refuse, and the attached proxy observes no POSTs from the adapter.
+
 The Rust gateway counts each authorized dispatch before forwarding. It uses
 a fresh HTTP/1.1 connection per dispatch with redirects and automatic
 expectation resends disabled. A transport failure can consume a slot even

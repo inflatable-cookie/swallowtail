@@ -50,12 +50,7 @@ impl PromptBudget {
 
     pub(crate) fn admit(&self) -> Result<RequestPermit<'_>, Refusal> {
         let mut state = self.state.lock().expect("prompt budget lock poisoned");
-        if state.stopped
-            || state.in_flight.is_some()
-            || self
-                .deadline
-                .is_some_and(|deadline| self.clock.now() >= deadline.instant())
-        {
+        if state.stopped || state.in_flight.is_some() || self.deadline_reached() {
             return Err(Refusal::Stopped);
         }
         if state.pending_failure.is_some() {
@@ -73,6 +68,19 @@ impl PromptBudget {
             budget: self,
             cancelled,
         })
+    }
+
+    pub(super) fn is_stopped(&self) -> bool {
+        self.state
+            .lock()
+            .expect("prompt budget lock poisoned")
+            .stopped
+            || self.deadline_reached()
+    }
+
+    fn deadline_reached(&self) -> bool {
+        self.deadline
+            .is_some_and(|deadline| self.clock.now() >= deadline.instant())
     }
 
     pub(crate) fn maximum(&self) -> u32 {

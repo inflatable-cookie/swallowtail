@@ -79,8 +79,8 @@ gateway, stops the owned server and releases local access.
 
 PNG input and permission or form exchanges are explicit session options.
 Owned sessions are ephemeral. Load, resume, detachment and reattachment stay
-unavailable. Attached open, load and resume refuse under the default
-`Prohibited` policy. [Exact retry evidence](../research/506-opencode-http-2-4-5-retry-queue.md).
+unavailable. The attached entry always refuses open, load and resume.
+[Exact retry evidence](../research/506-opencode-http-2-4-5-retry-queue.md).
 
 ## External Session Catalogue And Import
 

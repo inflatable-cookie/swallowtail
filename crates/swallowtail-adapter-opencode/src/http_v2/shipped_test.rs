@@ -1,12 +1,15 @@
 use super::test_services::ThreadServices;
 use crate::{
     OpenCodeCatalogueProfileInput, OpenCodeModelSelection, OpenCodeOwnedTarget,
-    OpenCodePreparationInput, OpenCodePreparationProbe, OpenCodeSessionProfileInput,
+    OpenCodePreparationInput, OpenCodePreparationProbe, OpenCodePreparedIntegration,
+    OpenCodeSessionCatalogueInput, OpenCodeSessionHistoryInput, OpenCodeSessionManagementInput,
+    OpenCodeSessionProfileInput, OpenCodeSessionReconciliationInput, opencode_http_descriptor,
     prepare_opencode_attached, prepare_opencode_owned,
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use futures_executor::block_on;
 use futures_util::StreamExt;
+use std::num::{NonZeroU32, NonZeroU64};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -20,7 +23,7 @@ fn prepared_route_on_exact_binary() {
     block_on(async {
         let fixture = Fixture::new();
         crate::managed::prove_gateway_egress(&fixture.root);
-        fixture.attached_is_read_only().await;
+        fixture.exercise_attached_roles().await;
         fixture.exercise_managed_retry().await;
     });
 }
@@ -94,16 +97,7 @@ impl Fixture {
     }
 
     fn session_input(&self, name: &str, owned: bool) -> OpenCodeSessionProfileInput {
-        OpenCodeSessionProfileInput::new(
-            RequestId::new(name).unwrap(),
-            OpenCodeModelSelection::new(
-                ModelRouteId::new("fixture-route").unwrap(),
-                ModelRouteRevision::new("fixture-route-one").unwrap(),
-                ProviderId::new("fixture").unwrap(),
-                ModelId::new(if owned { "fixture-model" } else { "coder" }).unwrap(),
-            ),
-            self.resource.clone(),
-        )
+        OpenCodeSessionProfileInput::new(id(name), model(owned), self.resource.clone())
     }
 
     fn preparation(&self, owned: bool) -> OpenCodePreparationInput {
@@ -152,7 +146,7 @@ impl Fixture {
         )
     }
 
-    async fn attached_is_read_only(&self) {
+    async fn exercise_attached_roles(&self) {
         let prepared = prepare_opencode_attached(
             self.preparation(false),
             self.probe("shipped-attach"),
@@ -161,20 +155,182 @@ impl Fixture {
         .await
         .unwrap();
         assert_eq!(prepared.server().binding().version().as_str(), "2.4.5");
+        assert!(prepared.server().is_qualified());
         let models = prepared
-            .prepare_catalogue(OpenCodeCatalogueProfileInput::new(
-                RequestId::new("fixture-models").unwrap(),
-            ))
+            .prepare_catalogue(OpenCodeCatalogueProfileInput::new(id("fixture-models")))
             .unwrap()
             .list_models(self.services.clone())
             .await
             .unwrap();
         assert!(models.iter().any(|model| model.id().as_str() == "coder"));
+
+        let binding = self.import_attached_session(&prepared).await;
         let session = prepared
             .prepare_session(self.session_input("fixture-attach", false))
             .unwrap();
-        let result = session.open_session(self.services.clone()).await;
-        assert!(result.is_err());
+        let refused_open = session
+            .open_session(self.services.clone())
+            .await
+            .err()
+            .unwrap();
+        let refused_load = session
+            .load_session(id("attached-load"), binding.clone(), self.services.clone())
+            .unwrap()
+            .await
+            .err()
+            .unwrap();
+        let refused_resume = session
+            .resume_session(
+                id("attached-resume"),
+                binding.clone(),
+                self.services.clone(),
+            )
+            .unwrap()
+            .await
+            .err()
+            .unwrap();
+        for refusal in [refused_open, refused_load, refused_resume] {
+            assert_eq!(
+                refusal.diagnostic().code(),
+                "swallowtail.opencode.unsupported"
+            );
+        }
+
+        self.observe_attached_history_and_settlement(&prepared, &binding)
+            .await;
+        let management = ProviderSessionManagementBinding::from_bound_session(
+            binding.provider_session_ref().clone(),
+            &opencode_http_descriptor(),
+            prepared.instance(),
+            prepared.access_evidence().clone(),
+            Some(self.resource.clone()),
+            binding.origin(),
+        )
+        .unwrap();
+        let deletion = prepared
+            .prepare_delete_session(OpenCodeSessionManagementInput::new(
+                id("delete"),
+                management,
+            ))
+            .unwrap()
+            .execute(self.services.clone())
+            .await
+            .unwrap();
+        assert_eq!(
+            deletion.effect().affected_scope(),
+            Some(ProviderSessionAffectedScope::ProviderDefinedDescendants)
+        );
+    }
+
+    async fn import_attached_session(
+        &self,
+        prepared: &OpenCodePreparedIntegration,
+    ) -> SessionResumeBinding {
+        let expected = SessionRef::new(
+            std::env::var("SWALLOWTAIL_OPENCODE_FIXTURE_ATTACHED_SESSION").unwrap(),
+        )
+        .unwrap();
+        let browse = prepared
+            .prepare_session_catalogue(OpenCodeSessionCatalogueInput::new(
+                id("browse"),
+                ProviderSessionCatalogueId::new("fixture-catalogue").unwrap(),
+                self.resource.clone(),
+                ProviderSessionCatalogueBounds::new(nz(1), nz(5), nz(4096), nz(4096), nz(256))
+                    .unwrap(),
+            ))
+            .unwrap();
+        let first = browse.list_sessions(self.services.clone()).await.unwrap();
+        let candidate = first.candidates().next().unwrap().clone();
+        if let Some(cursor) = first.next_cursor() {
+            let next = browse
+                .next_page_request(id("next"), cursor.clone())
+                .unwrap();
+            let page = browse.list_page(next, self.services.clone()).await.unwrap();
+            assert_eq!(page.candidates().len(), 0);
+        }
+        let imported = prepared
+            .prepare_session_import(&browse, candidate, self.session_input("import", false))
+            .unwrap()
+            .import_session(self.services.clone())
+            .await
+            .unwrap();
+        assert_eq!(imported.binding().provider_session_ref(), &expected);
+        assert_eq!(
+            imported.binding().origin(),
+            ProviderSessionBindingOrigin::ExplicitlyImported
+        );
+        imported.binding().clone()
+    }
+
+    async fn observe_attached_history_and_settlement(
+        &self,
+        prepared: &OpenCodePreparedIntegration,
+        binding: &SessionResumeBinding,
+    ) {
+        let history = prepared
+            .prepare_session_history(OpenCodeSessionHistoryInput::new(
+                id("history"),
+                ProviderSessionHistoryId::new("fixture-history").unwrap(),
+                model(false),
+                binding.clone(),
+                ProviderSessionHistoryBounds::new(
+                    nz(1),
+                    NonZeroU64::new(65536).unwrap(),
+                    nz(4096),
+                    nz(4096),
+                ),
+            ))
+            .unwrap();
+        let page = history.page_history(self.services.clone()).await.unwrap();
+        assert_eq!(page.items().len(), 1);
+        let newest = page.items().next().unwrap();
+        let cursor = page.older_cursor().unwrap().clone();
+        let older = history
+            .page(
+                history.older_page_request(id("older"), cursor).unwrap(),
+                self.services.clone(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(older.items().len(), 1);
+        assert!(
+            older
+                .items()
+                .all(|item| item.sequence() < newest.sequence())
+        );
+
+        let native_turn =
+            TurnRef::new(std::env::var("SWALLOWTAIL_OPENCODE_FIXTURE_ATTACHED_TURN").unwrap())
+                .unwrap();
+        let reconciliation = prepared
+            .prepare_session_reconciliation(
+                OpenCodeSessionReconciliationInput::new(
+                    id("reconcile"),
+                    model(false),
+                    binding.clone(),
+                    RuntimeTurnId::new("attached-completed").unwrap(),
+                    ProviderSessionReconciliationBounds::new(
+                        nz(64),
+                        NonZeroU64::new(65536).unwrap(),
+                    ),
+                )
+                .with_provider_turn_ref(native_turn.clone()),
+            )
+            .unwrap()
+            .reconcile(self.services.clone())
+            .await
+            .unwrap();
+        assert_eq!(reconciliation.state(), InterruptedTurnState::Completed);
+        assert_eq!(
+            reconciliation.attribution(),
+            InterruptedTurnAttribution::ExactProviderTurn
+        );
+        assert_eq!(reconciliation.provider_turn_ref(), Some(&native_turn));
+        assert!(reconciliation.replay_complete());
+        assert!(reconciliation.replay().any(|item| {
+            item.content()
+                .is_some_and(|text| text.as_str().contains("attached fixture history"))
+        }));
     }
 
     async fn exercise_managed_retry(&self) {
@@ -435,6 +591,23 @@ impl Fixture {
 
 fn artifact() -> ExecutableRef {
     ExecutableRef::new("fixture-shipped-opencode").unwrap()
+}
+
+fn id(value: &str) -> RequestId {
+    RequestId::new(value).unwrap()
+}
+
+fn nz(value: u32) -> NonZeroU32 {
+    NonZeroU32::new(value).unwrap()
+}
+
+fn model(owned: bool) -> OpenCodeModelSelection {
+    OpenCodeModelSelection::new(
+        ModelRouteId::new("fixture-route").unwrap(),
+        ModelRouteRevision::new("fixture-route-one").unwrap(),
+        ProviderId::new("fixture").unwrap(),
+        ModelId::new(if owned { "fixture-model" } else { "coder" }).unwrap(),
+    )
 }
 
 fn target(owned: bool) -> InstanceTargetRef {

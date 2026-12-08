@@ -3,6 +3,7 @@ use crate::failure::failure;
 use futures_channel::oneshot;
 use futures_executor::block_on;
 use serde_json::Value;
+use std::fmt::Write as _;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, SocketAddrV4, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -20,6 +21,7 @@ const IO_WAIT: Duration = Duration::from_millis(200);
 const HEADER_LIMIT: usize = 16 * 1024;
 const BODY_LIMIT: usize = 4 * 1024 * 1024;
 const REQUEST_WINDOW: Duration = Duration::from_secs(5);
+const WRITE_WINDOW: Duration = Duration::from_secs(5);
 
 struct Target {
     endpoint: String,
@@ -151,35 +153,95 @@ fn serve_request(
     state: &State,
     target: &Target,
 ) -> io::Result<()> {
+    // Some platforms inherit the listener's nonblocking mode on accept.
+    stream.set_nonblocking(false)?;
     stream.set_read_timeout(Some(IO_WAIT))?;
     stream.set_write_timeout(Some(IO_WAIT))?;
+    let mut client = Client {
+        stream,
+        state,
+        budget: active,
+        read_expiry: Instant::now() + REQUEST_WINDOW,
+    };
     let Some(budget) = active else {
-        return reject(stream, 403, "No submitted prompt");
+        return reject(&mut client, 403, "No submitted prompt");
     };
-    let Some(body) = read_request(stream, state, target)? else {
-        return reject(stream, 400, "Unsupported provider request");
+    let Some(body) = read_request(&mut client, target)? else {
+        return reject(&mut client, 400, "Unsupported provider request");
     };
-    match budget.admit() {
-        Err(Refusal::Stopped) => reject(stream, 403, "Prompt stopped"),
-        Err(Refusal::Exhausted) => reject(stream, 400, "Provider request budget exhausted"),
-        Err(Refusal::RetryUnverified) => {
-            reject(stream, 400, "Provider recovery record unavailable")
+    let (status, message) = match budget.admit() {
+        Err(Refusal::Stopped) => (403, "Prompt stopped"),
+        Err(Refusal::Exhausted) => (400, "Provider request budget exhausted"),
+        Err(Refusal::RetryUnverified) => (400, "Provider recovery record unavailable"),
+        Ok(permit) => return block_on(forward(&mut client, target, permit, body)),
+    };
+    // Let the server deliver an admission refusal even when the prompt is closed.
+    client.budget = None;
+    reject(&mut client, status, message)
+}
+
+struct Client<'a> {
+    stream: &'a mut TcpStream,
+    state: &'a State,
+    budget: Option<&'a PromptBudget>,
+    read_expiry: Instant,
+}
+
+impl Client<'_> {
+    fn wait_for_io<T>(
+        &mut self,
+        expiry: Instant,
+        mut operation: impl FnMut(&mut TcpStream) -> io::Result<T>,
+    ) -> io::Result<T> {
+        loop {
+            if self.state.stopping.load(Ordering::SeqCst)
+                || self.budget.is_some_and(PromptBudget::is_stopped)
+            {
+                return Err(io::ErrorKind::ConnectionAborted.into());
+            }
+            if Instant::now() >= expiry {
+                return Err(io::ErrorKind::TimedOut.into());
+            }
+            match operation(self.stream) {
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        io::ErrorKind::WouldBlock
+                            | io::ErrorKind::TimedOut
+                            | io::ErrorKind::Interrupted
+                    ) => {}
+                result => return result,
+            }
         }
-        Ok(permit) => block_on(forward(stream, target, permit, body)),
+    }
+
+    fn send(&mut self, mut bytes: &[u8]) -> io::Result<()> {
+        // A streaming response can outlast the request read window. Limit each
+        // write and retain the prompt's cancellation and deadline throughout.
+        let expiry = Instant::now() + WRITE_WINDOW;
+        while !bytes.is_empty() {
+            let written = self.wait_for_io(expiry, |stream| stream.write(bytes))?;
+            if written == 0 {
+                return Err(io::ErrorKind::WriteZero.into());
+            }
+            bytes = &bytes[written..];
+        }
+        Ok(())
     }
 }
 
-fn read_request(
-    stream: &mut TcpStream,
-    state: &State,
-    target: &Target,
-) -> io::Result<Option<Vec<u8>>> {
-    let mut reader = BufReader::new(stream);
+impl Read for Client<'_> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        self.wait_for_io(self.read_expiry, |stream| stream.read(buffer))
+    }
+}
+
+fn read_request(client: &mut Client<'_>, target: &Target) -> io::Result<Option<Vec<u8>>> {
+    let mut reader = BufReader::new(client);
     let mut head = Vec::new();
-    let expiry = Instant::now() + REQUEST_WINDOW;
     while !head.ends_with(b"\r\n\r\n") {
         let remaining = HEADER_LIMIT.saturating_sub(head.len());
-        if remaining == 0 || Instant::now() >= expiry || state.stopping.load(Ordering::SeqCst) {
+        if remaining == 0 {
             return Ok(None);
         }
         if reader
@@ -230,15 +292,11 @@ fn read_request(
     }
     let mut body = Vec::with_capacity(length);
     while body.len() < length {
-        if Instant::now() >= expiry || state.stopping.load(Ordering::SeqCst) {
-            return Ok(None);
-        }
-        let amount = (length - body.len()).min(8192);
         let available = reader.fill_buf()?;
         if available.is_empty() {
             return Ok(None);
         }
-        let amount = amount.min(available.len());
+        let amount = (length - body.len()).min(available.len());
         body.extend_from_slice(&available[..amount]);
         reader.consume(amount);
     }
@@ -254,7 +312,7 @@ fn read_request(
 }
 
 async fn forward(
-    stream: &mut TcpStream,
+    client: &mut Client<'_>,
     target: &Target,
     permit: RequestPermit<'_>,
     body: Vec<u8>,
@@ -275,7 +333,7 @@ async fn forward(
     );
     let Ok(mut subscription) = subscription else {
         permit.failed(502);
-        return reject(stream, 502, "Provider transport unavailable");
+        return reject(client, 502, "Provider transport unavailable");
     };
     let mut began = false;
     let write_result = loop {
@@ -284,11 +342,13 @@ async fn forward(
             Some(Ok(StreamItem::Body(bytes))) => {
                 if !began {
                     began = true;
-                    if let Err(error) = start_response(stream, 200, "text/event-stream") {
+                    if let Err(error) =
+                        client.send(response_head(200, "text/event-stream").as_bytes())
+                    {
                         break Err(error);
                     }
                 }
-                if let Err(error) = stream.write_all(&bytes) {
+                if let Err(error) = client.send(&bytes) {
                     break Err(error);
                 }
             }
@@ -300,28 +360,30 @@ async fn forward(
             })) if !began => {
                 if !(400..=599).contains(&status) {
                     permit.failed(502);
-                    break reject(stream, 502, "Provider returned an unsupported status");
+                    break reject(client, 502, "Provider returned an unsupported status");
                 }
                 permit.failed(status);
                 break (|| {
-                    write!(stream, "HTTP/1.1 {status} Gateway\r\nConnection: close\r\n")?;
+                    let mut head = format!("HTTP/1.1 {status} Gateway\r\nConnection: close\r\n");
                     for (name, value) in headers {
                         if value.is_ascii() && !value.bytes().any(|byte| byte.is_ascii_control()) {
-                            write!(stream, "{name}: {value}\r\n")?;
+                            write!(head, "{name}: {value}\r\n")
+                                .expect("writing to a String cannot fail");
                         }
                     }
-                    stream.write_all(b"\r\n")?;
-                    stream.write_all(&body)
+                    head.push_str("\r\n");
+                    client.send(head.as_bytes())?;
+                    client.send(&body)
                 })();
             }
             Some(Err(_)) if !began => {
                 permit.failed(502);
-                break reject(stream, 502, "Provider transport failed");
+                break reject(client, 502, "Provider transport failed");
             }
             Some(Err(_)) => break Err(io::Error::other("provider stream did not finish")),
             None if !began => {
                 permit.failed(502);
-                break reject(stream, 502, "Provider stream was empty");
+                break reject(client, 502, "Provider stream was empty");
             }
             None => break Ok(()),
         }
@@ -330,16 +392,17 @@ async fn forward(
     write_result
 }
 
-fn start_response(stream: &mut TcpStream, status: u32, content_type: &str) -> io::Result<()> {
-    write!(
-        stream,
+fn response_head(status: u32, content_type: &str) -> String {
+    format!(
         "HTTP/1.1 {status} Gateway\r\nContent-Type: {content_type}\r\nConnection: close\r\n\r\n"
     )
 }
 
-fn reject(stream: &mut TcpStream, status: u32, message: &'static str) -> io::Result<()> {
-    start_response(stream, status, "application/json")?;
-    write!(stream, r#"{{"error":{{"message":"{message}"}}}}"#)
+fn reject(client: &mut Client<'_>, status: u32, message: &'static str) -> io::Result<()> {
+    let mut response = response_head(status, "application/json");
+    write!(response, r#"{{"error":{{"message":"{message}"}}}}"#)
+        .expect("writing to a String cannot fail");
+    client.send(response.as_bytes())
 }
 
 struct Chunks;
@@ -362,4 +425,90 @@ fn unavailable() -> RuntimeFailure {
         "swallowtail.opencode.managed.gateway_unavailable",
         "OpenCode model gateway is unavailable",
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::budget::tests::Clock;
+    use super::*;
+    use std::num::NonZeroU32;
+    use swallowtail_core::ExecutionHostId;
+
+    #[test]
+    fn gateway_reads_a_delayed_header_and_piecewise_large_body() {
+        let mut gateway = Gateway::start(
+            "http://127.0.0.1:1".to_owned(),
+            SecretHeader::new("authorization", "Bearer upstream-fixture").unwrap(),
+            "fixture".to_owned(),
+            Zeroizing::new("gateway-fixture".to_owned()),
+            HostServices::new(ExecutionHostId::new("gateway-host").unwrap()),
+            ScopeId::new("gateway-scope").unwrap(),
+        )
+        .unwrap();
+        let budget = Arc::new(PromptBudget::new(
+            NonZeroU32::MIN,
+            None,
+            Arc::new(Clock::default()),
+        ));
+        // Fill the budget so parsing must complete but no upstream can be used.
+        drop(budget.admit().unwrap());
+        gateway.arm(Arc::clone(&budget));
+        let body = format!(
+            r#"{{"model":"fixture","stream":true,"image":"{}"}}"#,
+            "x".repeat(3 * 1024 * 1024)
+        );
+        let mut client = TcpStream::connect((Ipv4Addr::LOCALHOST, gateway.port())).unwrap();
+        client.set_read_timeout(Some(REQUEST_WINDOW)).unwrap();
+        client.set_write_timeout(Some(REQUEST_WINDOW)).unwrap();
+        thread::sleep(IO_WAIT * 3);
+        write!(client, "POST {PATH} HTTP/1.1\r\nAuthorization: Bearer ").unwrap();
+        thread::sleep(IO_WAIT * 2);
+        write!(
+            client,
+            "gateway-fixture\r\nContent-Length: {}\r\n\r\n",
+            body.len()
+        )
+        .unwrap();
+        for (index, chunk) in body.as_bytes().chunks(64 * 1024).enumerate() {
+            client.write_all(chunk).unwrap();
+            if index == 4 {
+                thread::sleep(IO_WAIT * 2);
+            }
+        }
+        let mut response = String::new();
+        client.read_to_string(&mut response).unwrap();
+        block_on(gateway.close()).unwrap();
+        assert!(response.starts_with("HTTP/1.1 400 Gateway\r\n"));
+        assert!(response.contains("Provider request budget exhausted"));
+        assert!(budget.exhausted());
+    }
+
+    #[test]
+    fn socket_writes_preserve_bytes_when_the_reader_pauses() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let mut reader = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        reader.set_read_timeout(Some(WRITE_WINDOW)).unwrap();
+        let (mut writer, _) = listener.accept().unwrap();
+        writer.set_write_timeout(Some(IO_WAIT)).unwrap();
+        let state = State::default();
+        let payload: Vec<_> = (0..=255).cycle().take(4 * 1024 * 1024).collect();
+        thread::scope(|scope| {
+            let transfer = scope.spawn(|| {
+                let mut client = Client {
+                    stream: &mut writer,
+                    state: &state,
+                    budget: None,
+                    read_expiry: Instant::now(),
+                };
+                let result = client.send(&payload);
+                writer.shutdown(std::net::Shutdown::Write).unwrap();
+                result
+            });
+            thread::sleep(IO_WAIT * 3);
+            let mut received = Vec::new();
+            reader.read_to_end(&mut received).unwrap();
+            transfer.join().unwrap().unwrap();
+            assert_eq!(received, payload);
+        });
+    }
 }

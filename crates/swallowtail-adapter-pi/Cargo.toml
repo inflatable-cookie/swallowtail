@@ -7,7 +7,7 @@ repository.workspace = true
 readme.workspace = true
 publish.workspace = true
 rust-version.workspace = true
-description = "Pi RPC adapter for Swallowtail"
+description = "Pi SDK sidecar adapter for Swallowtail"
 autotests = false
 
 [features]

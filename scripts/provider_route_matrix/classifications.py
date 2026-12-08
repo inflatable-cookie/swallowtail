@@ -30,9 +30,6 @@ retained_execution_classifications = {
         "provider_managed_recovery",
         "claude-code.headless; claude-code.response-only",
     ): "upstream_unsupported",
-    ("retained_background_execution", "pi.rpc"): "operation_shape_not_applicable",
-    ("stream_reattachment", "pi.rpc"): "operation_shape_not_applicable",
-    ("provider_managed_recovery", "pi.rpc"): "upstream_unsupported",
     (
         "retained_background_execution",
         "pi.sdk-sidecar",
@@ -156,7 +153,6 @@ working_resource_write_classifications = {
         "bounded_workspace_text_write",
         "claude-code.headless; claude-code.response-only",
     ): "upstream_unsupported",
-    ("bounded_workspace_text_write", "pi.rpc"): "upstream_unsupported",
     ("bounded_workspace_text_write", "pi.sdk-sidecar"): "upstream_unsupported",
     (
         "bounded_workspace_text_write",
@@ -185,7 +181,6 @@ owned_runtime_not_applicable = {
     "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless",
     "claude-agent.acp",
     "claude-code.headless; claude-code.response-only",
-    "pi.rpc",
     "pi.sdk-sidecar",
     "gemini-cli.acp + gemini-cli.headless",
     "gemini.live",
@@ -206,7 +201,6 @@ rollover_not_applicable = {
     "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless",
     "claude-agent.acp",
     "claude-code.headless; claude-code.response-only",
-    "pi.rpc",
     "pi.sdk-sidecar",
     "gemini-cli.acp + gemini-cli.headless",
     "grok-build.catalogue + grok-build.acp",
@@ -257,7 +251,6 @@ residual_operation_not_applicable = {
     for route in {
         "claude-agent.acp",
         "claude-code.headless; claude-code.response-only",
-        "pi.rpc",
         "pi.sdk-sidecar",
         "gemini-cli.acp + gemini-cli.headless",
         "kimi-code.acp + kimi-code.headless",
@@ -308,7 +301,6 @@ residual_non_authoritative_cost = {
     ("billed_cost_evidence", route)
     for route in {
         "claude-agent.acp",
-        "pi.rpc",
         "opencode.http",
         "grok-build.catalogue + grok-build.acp",
     }

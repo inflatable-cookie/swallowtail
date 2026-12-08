@@ -22,12 +22,7 @@ exchange, or provider-session lifecycle management. Optional portable
 `anthropic` / `claude-opus-4-5` with `off`, `minimal`, `low`, `medium`, or
 `high` on the exact SDK points admitted by the selected wire.
 
-Both Pi routes remain production. `pi.rpc` needs only one installed upstream
-executable and speaks an upstream-owned wire, but stays fresh-only: Research
-180's attachment gate still blocks RPC load and resume. `pi.sdk-sidecar`
-realizes continuation through the public SDK but requires the provisioned
-Node/SDK boundary and a Swallowtail-owned private wire. Neither route
-substitutes for the other; pick by operational posture.
+The sidecar requires the provisioned Node/SDK boundary and a Swallowtail-owned private wire.
 
 ## Explicit Inputs
 

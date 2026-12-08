@@ -24,5 +24,4 @@ kiro.acp
 openai-compatible.chat
 opencode.acp
 opencode.http
-pi.rpc
 pi.sdk-sidecar

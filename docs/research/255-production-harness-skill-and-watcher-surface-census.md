@@ -179,7 +179,7 @@ paths, hashes, and route-specific qualification notes.
 | DS | DeepSeek harness runtime-bin and web fixtures for 0.1.0rc6 | 124, [125](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/research/125-deepseek-harness-web-api-route-qualification.md), 197 |
 | ZC | Zcode runtime 0.16.3 fixtures | 126 |
 | OP | oh-my-pi 17.4.0 fixtures | 109, 178, [217](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/research/217-oh-my-pi-18-identity.md) |
-| PI | Pi RPC 0.84.3 and SDK sidecar fixtures | [215](215-pi-rpc-0-84-3-identity.md), [181](181-pi-sdk-sidecar-route-qualification.md), 228 |
+| PI | Pi RPC 0.84.3 and SDK sidecar fixtures | 215, [181](181-pi-sdk-sidecar-route-qualification.md), 228 |
 | QW | Qwen 0.21.15 and 0.22.1 fixtures | [222](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/research/222-qwen-headless-plan-mode-evidence.md), 173, 198, 216 |
 | OC | OpenCode 1.18.20 and published segment fixtures | 039, 066, 136, 176, 214 |
 | MA | Managed Agents 2026-04-01 agent, session, and session-create fixtures | 016, 066, 102, 103 |

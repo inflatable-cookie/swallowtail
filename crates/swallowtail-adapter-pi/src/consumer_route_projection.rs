@@ -1,10 +1,6 @@
-//! Contract 061 contributions for prepared Pi operations.
-//!
-//! The RPC and SDK-sidecar routes keep their projections local to the Pi
-//! adapter. Every emitted row is bound to the immutable prepared plan or
-//! public request; no matrix-only posture is promoted into runtime evidence.
+//! Contract 061 contributions for prepared Pi SDK sidecar sessions.
 
-use crate::{PiPreparedCatalogue, PiPreparedRun, PiPreparedSession, PiSdkSidecarPreparedSession};
+use crate::PiSdkSidecarPreparedSession;
 use swallowtail_core::{
     AccessStatus, Capability, CredentialState, EndpointAuthorization, EntitlementState,
     PreflightPlan, RuntimeReadiness,
@@ -21,7 +17,6 @@ use swallowtail_runtime::{
     ConsumerRouteSupportPosture, ConsumerRouteValueDomain, ConsumerRouteValueKind,
 };
 
-const RPC_ROUTE_ID: &str = "pi.rpc";
 const SIDECAR_ROUTE_ID: &str = "pi.sdk-sidecar";
 
 type Contribution = Result<ConsumerRouteProjectionContribution, ConsumerRouteProjectionFailure>;
@@ -150,67 +145,31 @@ impl<'a> Projection<'a> {
         self
     }
 
-    fn with_question_exchange(mut self) -> Self {
-        self.selection.push(
-            self.row(
-                ConsumerRouteRowIdentity::Feature(ConsumerRouteFeatureId::QuestionExchange),
-                ConsumerRouteSourceClass::AdapterPreparedInput,
-                ConsumerRouteEvidenceStrength::RouteValidation,
-                ConsumerRouteLifecycle::SelectionSummary,
-            )
-            .with_actor_posture(ConsumerRouteActorPosture::Informational),
-        );
-        self
-    }
-
-    fn with_rpc_attachment_control(mut self, per_turn: bool) -> Self {
+    fn with_attachment_control(mut self) -> Self {
         if !has_capability(self.plan, Capability::Attachments) {
             return self;
         }
         let control = namespaced_control(self.route_id, self.plan, "control.attachments");
-        if per_turn {
-            self.session_start.push(
-                self.row(
-                    ConsumerRouteRowIdentity::Control(control),
-                    ConsumerRouteSourceClass::AdapterPreparedInput,
-                    ConsumerRouteEvidenceStrength::RouteValidation,
-                    ConsumerRouteLifecycle::PerTurn,
-                )
-                .with_actor_posture(ConsumerRouteActorPosture::ConsumerSelectable)
-                .with_mutation_authority(per_turn_authority(&self.source))
-                .with_state_support(
-                    ConsumerRouteStateSupport::descriptor_only()
-                        .with_requested()
-                        .with_observed(),
-                )
-                .with_control_value(ConsumerRouteControlValue::new(
-                    ConsumerRouteValueKind::ExchangeCallback,
-                    bounded("consumer-mediated bounded PNG attachment exchange"),
-                    ConsumerRouteOmissionSemantics::SuppliesNothing,
-                )),
-            );
-        } else {
-            self.session_start.push(
-                self.row(
-                    ConsumerRouteRowIdentity::Control(control),
-                    ConsumerRouteSourceClass::AdapterPreparedInput,
-                    ConsumerRouteEvidenceStrength::RouteValidation,
-                    ConsumerRouteLifecycle::SessionStartOnly,
-                )
-                .with_actor_posture(ConsumerRouteActorPosture::ConsumerSelectable)
-                .with_mutation_authority(prepared_authority(&self.source))
-                .with_state_support(
-                    ConsumerRouteStateSupport::descriptor_only()
-                        .with_requested()
-                        .with_prepared(),
-                )
-                .with_control_value(ConsumerRouteControlValue::new(
-                    ConsumerRouteValueKind::StructuredDeclarations,
-                    bounded("bounded PNG attachment media, count, and byte constraints"),
-                    ConsumerRouteOmissionSemantics::SuppliesNothing,
-                )),
-            );
-        }
+        self.session_start.push(
+            self.row(
+                ConsumerRouteRowIdentity::Control(control),
+                ConsumerRouteSourceClass::AdapterPreparedInput,
+                ConsumerRouteEvidenceStrength::RouteValidation,
+                ConsumerRouteLifecycle::PerTurn,
+            )
+            .with_actor_posture(ConsumerRouteActorPosture::ConsumerSelectable)
+            .with_mutation_authority(per_turn_authority(&self.source))
+            .with_state_support(
+                ConsumerRouteStateSupport::descriptor_only()
+                    .with_requested()
+                    .with_observed(),
+            )
+            .with_control_value(ConsumerRouteControlValue::new(
+                ConsumerRouteValueKind::ExchangeCallback,
+                bounded("consumer-mediated bounded PNG attachment exchange"),
+                ConsumerRouteOmissionSemantics::SuppliesNothing,
+            )),
+        );
         self
     }
 
@@ -229,7 +188,7 @@ impl<'a> Projection<'a> {
                 ConsumerRouteOmissionSemantics::PreservesRouteBehavior,
             );
         }
-        self = self.with_rpc_attachment_control(true);
+        self = self.with_attachment_control();
         self.push_session_start_control(
             ConsumerRouteControlId::LoadSession,
             ConsumerRouteValueKind::LifecycleAction,
@@ -281,47 +240,6 @@ impl<'a> Projection<'a> {
             self.session_start,
             self.active_session,
         )
-    }
-}
-
-impl PiPreparedCatalogue {
-    /// Emits the Pi RPC model-catalogue and prepared-facade rows.
-    pub fn consumer_route_projection_contribution(
-        &self,
-        source_id: ConsumerRouteProjectionSourceId,
-    ) -> Contribution {
-        Projection::new(self.plan(), RPC_ROUTE_ID, source_id)
-            .with_prepared_capabilities()
-            .build()
-    }
-}
-
-impl PiPreparedRun {
-    /// Emits the Pi RPC structured-run rows proved by the prepared plan.
-    pub fn consumer_route_projection_contribution(
-        &self,
-        source_id: ConsumerRouteProjectionSourceId,
-    ) -> Contribution {
-        Projection::new(self.plan(), RPC_ROUTE_ID, source_id)
-            .with_prepared_capabilities()
-            .with_model_selection()
-            .with_rpc_attachment_control(false)
-            .build()
-    }
-}
-
-impl PiPreparedSession {
-    /// Emits the Pi RPC interactive-session rows proved by the prepared plan.
-    pub fn consumer_route_projection_contribution(
-        &self,
-        source_id: ConsumerRouteProjectionSourceId,
-    ) -> Contribution {
-        Projection::new(self.plan(), RPC_ROUTE_ID, source_id)
-            .with_prepared_capabilities()
-            .with_model_selection()
-            .with_question_exchange()
-            .with_rpc_attachment_control(true)
-            .build()
     }
 }
 

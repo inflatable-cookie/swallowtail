@@ -57,7 +57,6 @@ conflicts or when you are qualifying a new claim.
 | `kiro.acp` | [Kiro generic ACP (M1)](kiro-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_kiro_acp.rs) | complete |
 | `deepagents.acp` | [Deep Agents ACP](deepagents-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-deepagents/examples/prepared_deepagents_acp.rs) | complete |
 | `copilot-cli.acp` | [Copilot CLI ACP](copilot-cli-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-copilot-cli/examples/prepared_copilot_cli_acp.rs) | complete |
-| `pi.rpc` | [Pi RPC](pi-rpc-prepared-integration.md) | [prepared RPC](../../crates/swallowtail-adapter-pi/examples/prepared_pi_rpc.rs) | complete |
 | `pi.sdk-sidecar` | [Pi SDK sidecar](pi-sdk-sidecar-prepared-integration.md) | [prepared SDK sidecar](../../crates/swallowtail-adapter-pi/examples/prepared_pi_sdk_sidecar.rs) | complete |
 | `kimi-code.local-server` | [Kimi Local Server](kimi-local-server-prepared-integration.md) | [prepared attached](../../crates/swallowtail-adapter-kimi/examples/prepared_local_server_attached.rs) | complete |
 | `opencode.acp` | [OpenCode ACP](opencode-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-opencode/examples/prepared_opencode_acp.rs) | complete |

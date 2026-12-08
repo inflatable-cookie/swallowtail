@@ -1,8 +1,7 @@
-//! Inline image attachment input shared by the Pi RPC and SDK-sidecar drivers.
+//! Inline image attachment input for the Pi SDK sidecar.
 //!
 //! The lease, bounded read, and release mechanics live in the runtime. This
-//! module maps their refusals onto each driver's own diagnostic namespace, so
-//! the two drivers keep distinct codes without two copies of the flow.
+//! module maps their refusals onto the sidecar diagnostic namespace.
 
 use crate::failure::failure;
 use base64::Engine;
@@ -21,12 +20,6 @@ pub(crate) struct AttachmentFailureNamespace {
 }
 
 impl AttachmentFailureNamespace {
-    /// The Pi RPC driver's namespace.
-    pub(crate) const RPC: Self = Self {
-        code: "swallowtail.pi.rpc.attachment_materialization_failed",
-        owner: "Pi RPC",
-    };
-
     /// The Pi SDK sidecar driver's namespace.
     pub(crate) const SDK_SIDECAR: Self = Self {
         code: "swallowtail.pi.sdk-sidecar.attachment_materialization_failed",
@@ -250,19 +243,13 @@ mod tests {
     }
 
     #[test]
-    fn an_oversized_image_is_refused_under_each_driver_namespace_and_released() {
-        for (namespace, code, owner) in [
-            (
-                AttachmentFailureNamespace::RPC,
-                "swallowtail.pi.rpc.attachment_materialization_failed",
-                "Pi RPC",
-            ),
-            (
-                AttachmentFailureNamespace::SDK_SIDECAR,
-                "swallowtail.pi.sdk-sidecar.attachment_materialization_failed",
-                "Pi SDK sidecar",
-            ),
-        ] {
+    fn an_oversized_image_is_refused_and_released() {
+        let (namespace, code, owner) = (
+            AttachmentFailureNamespace::SDK_SIDECAR,
+            "swallowtail.pi.sdk-sidecar.attachment_materialization_failed",
+            "Pi SDK sidecar",
+        );
+        {
             let directory = FixtureDirectory::new(owner);
             let path = directory.file("approved-image.png", &vec![0_u8; OVERSIZED_BYTES]);
             let counts = Arc::new(Counts::default());
@@ -295,7 +282,7 @@ mod tests {
         let counts = Arc::new(Counts::default());
         let services = services(&counts, path);
 
-        let error = refusal(&services, AttachmentFailureNamespace::RPC);
+        let error = refusal(&services, AttachmentFailureNamespace::SDK_SIDECAR);
 
         assert!(
             error
@@ -334,11 +321,11 @@ mod tests {
         let services = services(&counts, "/dev/zero".to_owned())
             .with_blocking_work(Arc::new(InlineBlockingWork));
 
-        let error = refusal(&services, AttachmentFailureNamespace::RPC);
+        let error = refusal(&services, AttachmentFailureNamespace::SDK_SIDECAR);
 
         assert_eq!(
             error.diagnostic().code(),
-            "swallowtail.pi.rpc.attachment_materialization_failed"
+            "swallowtail.pi.sdk-sidecar.attachment_materialization_failed"
         );
         assert_eq!(counts.releases.load(Ordering::SeqCst), 1);
     }
@@ -352,7 +339,7 @@ mod tests {
             None,
             &services,
             scope(),
-            AttachmentFailureNamespace::RPC,
+            AttachmentFailureNamespace::SDK_SIDECAR,
         ))
         .expect("an absent attachment is not an error");
 

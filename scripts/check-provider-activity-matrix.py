@@ -294,10 +294,10 @@ def main() -> None:
             f"missing={missing}, extra={extra}, changed={changed}"
         )
 
-    if len(rows) != 44:
-        raise SystemExit("provider activity matrix must contain exactly 44 rows")
+    if len(rows) != 41:
+        raise SystemExit("provider activity matrix must contain exactly 41 rows")
     counts = Counter(row["activity_profile"] for row in rows)
-    if counts != Counter({"available": 28, "unavailable": 1, "not-applicable": 15}):
+    if counts != Counter({"available": 26, "unavailable": 1, "not-applicable": 14}):
         raise SystemExit(
             f"provider activity dispositions changed: {dict(counts)}"
         )

@@ -244,9 +244,10 @@ fn preparation_fails_closed_on_admission_drift() {
         IntegrationFamilyId::new("pi").expect("valid family"),
         swallowtail_core::AddableRouteId::new(PI_SDK_SIDECAR_ADDABLE_ROUTE_ID)
             .expect("valid route id"),
-        swallowtail_adapter_pi::pi_rpc_descriptor()
-            .identity()
-            .clone(),
+        swallowtail_core::AdapterIdentity::new(
+            swallowtail_core::AdapterId::new("other.driver").expect("valid id"),
+            swallowtail_core::AdapterVersion::new("1").expect("valid version"),
+        ),
         RouteTopology::Installed,
     )
     .with_config_refs(

@@ -30,4 +30,3 @@ Product documentation and evidence that live outside this folder:
 | Release compatibility notes and consumer handoff records | [`docs/releases/`](../releases/README.md) |
 | Retained research evidence, cited by contracts and the feature matrix | [`docs/research/`](../research/README.md) |
 | Public API, route and dependency baselines | `release-baselines/` |
-| Frozen `v0.1.x` registry-candidate machinery | `release-candidates/` |

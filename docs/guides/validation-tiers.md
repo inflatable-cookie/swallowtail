@@ -276,8 +276,8 @@ These stay on plain Cargo, and their reasons are durable:
   their literal recipes. They are evidence, not entry points.
 - **Container/VM guest builds and Tarpaulin with its own target** are named
   exceptions, and this repository has neither.
-- **Historical evidence.** `release-candidates/0.1.0/` scripts and
-  `docs/research/` transcripts are frozen, not maintained entry points.
+- **Historical evidence.** `docs/research/` transcripts are frozen, not
+  maintained entry points.
 
 A route that changes a test result stays on Cargo and is reported as a dogfood
 finding for Oxide, never hidden by changing runtime or test semantics. The

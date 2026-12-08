@@ -84,16 +84,3 @@ Release-preparation scripts:
   reason guards, evidence-pending question guards, and activity matrices against current and
   previous route inventories, behind `effigy qa:routes`
 - `check-msrv.sh` — unified Rust 1.97.1 floor and current stable checks
-
-Archived registry-candidate scripts:
-
-The `v0.1.x` registry-candidate machinery moved to
-`release-candidates/0.1.0/scripts/` as frozen evidence: `verify-packages-local.sh`,
-`verify-release-candidate.sh`, `verify-candidate-consumers.sh`,
-`verify-candidate-provider-facades.sh`, `verify-candidate-provider-lifecycle.sh`,
-`verify-packaged-consumer-runtime.sh`, `verify-packaged-provider-runtime.sh`,
-and `check-muse-code-corpus.py`. They held stale MSRV and route facts and
-re-implemented the shared archive audits; the active source-tag release path
-(`config/release.toml` gates through Effigy) never called them. The archived
-copies are immutable records, not inputs. `release-package-set.sh` stays live
-because `verify-affected-packages.sh` sources its package lists.

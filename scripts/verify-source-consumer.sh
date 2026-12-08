@@ -35,9 +35,6 @@ else
   mkdir -p "$release_source_root"
   release_source_list="$release_tmp/source-files.txt"
   while IFS= read -r -d '' release_source_path; do
-    if [[ "$release_source_path" == release-candidates/* ]]; then
-      continue
-    fi
     if [[ -e "$release_source_path" || -L "$release_source_path" ]]; then
       printf '%s\0' "$release_source_path"
     fi

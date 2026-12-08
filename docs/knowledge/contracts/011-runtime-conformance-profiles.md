@@ -16,7 +16,7 @@ runtime records and later depend on `swallowtail-runtime` when that crate
 exists.
 
 Fixtures use synthetic drivers and host services. They do not require provider
-accounts, network access, installed harnesses, model artifacts, consumer
+accounts, network access, installed harnesses, consumer
 repositories, or real secrets.
 
 The testkit exposes reusable fixture profiles rather than one monolithic test
@@ -56,7 +56,7 @@ claim. A UI is not the default load or lifecycle harness.
 
 Scenario harnesses remain role-specific. They do not create a universal
 operation API or flatten structured runs, interactive sessions, callbacks,
-direct inference, realtime connections, or serving lifecycles.
+and direct inference.
 
 ## Required Profiles
 
@@ -83,7 +83,7 @@ default is not route evidence when the agent may emit larger frames.
 ### Bounded Single-Turn Projection
 
 Proves one independently registered structured run over an exact direct,
-connection, ACP, RPC, or attached-server lifecycle. The operation owns any
+ACP, RPC, or attached-server lifecycle. The operation owns any
 internal process, connection, session, conversation, or provider resource;
 executes one prompt or response; exposes ordered events and qualified
 callbacks; reaches one terminal outcome; and joins cleanup without returning a
@@ -107,23 +107,6 @@ terminal outcome, usage and limit evidence, and absence of process-service
 requirements. Direct inference does not require a placeholder working
 resource.
 
-### Connection-Scoped Direct Session
-
-Proves resource-free interactive direct inference, one connection-bound
-endpoint and credential lease, serial turns, private continuation, exact
-turn-scoped billed cost, cancellation or deadline connection invalidation,
-absence of resume, local and remote-authoritative topology, and joined
-connection cleanup before credential release.
-
-### Locally Continued Direct Session
-
-Proves resource-free interactive direct inference over separate provider
-requests, explicit consumer authorization for every attempt, consumer-executed
-tool exchange, bounded adapter-private continuation, provider-cache posture,
-serial turns, no resume, local and remote-authoritative topology, and joined
-network and private-state cleanup before credential release. Contract 030
-governs the first production proof.
-
 ### Remote ACP Harness
 
 Proves one provider-neutral remote ACP connection over an exact host-approved
@@ -133,18 +116,10 @@ disconnect, explicit close, no implicit recovery or transport fallback, local
 and remote-authoritative topology, and joined network work. Contract 035
 governs the first unauthenticated experimental proof.
 
-### Attached Self-Hosted Runtime
+### Attached Network Harness
 
-Proves route discovery, observed model capabilities, optional local
-credential state, endpoint attachment, and that cleanup never stops the
-external service.
-
-### Owned Self-Hosted Runtime
-
-Proves artifact authority, start, dynamically observed endpoint binding,
-readiness, route availability, resource failure, stop authority, and cleanup.
-Contract 018's first production proof covers ephemeral ownership. Persistent
-ownership remains synthetic until separately contracted.
+Proves use of an existing harness endpoint and joined cleanup of the
+attachment. The external harness remains owned by its host.
 
 ## Common Assertions
 
@@ -187,11 +162,7 @@ Every applicable profile asserts:
 - mixed, ambiguous, malformed, or overflowing usage composition fails closed
   instead of guessing; context occupancy, billed cost, rate, quota, and token
   limits never enter the token-usage aggregate
-- rate, quota, billing, and retry evidence remain separate
 - a provider error inside a successful stream cannot complete successfully
-- each locally continued inference attempt requires explicit authorization
-- provider-private continuation stays redacted, route-bound, ephemeral, and
-  distinct from consumer transcript or provider cache
 
 ## Fixture API Direction
 
@@ -213,7 +184,7 @@ adapter state or duplicate provider wire schemas.
 
 1. pure record and preflight fixtures
 2. runtime role-trait and handle fixtures
-3. synthetic one-shot, RPC, hosted, attached, and owned profiles
+3. synthetic one-shot, RPC, ACP, hosted, and attached harness profiles
 4. real adapters reusing the applicable profiles
 
 No real provider driver is considered ready until its claimed profile and

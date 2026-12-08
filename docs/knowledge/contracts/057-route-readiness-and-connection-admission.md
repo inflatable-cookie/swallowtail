@@ -82,14 +82,13 @@ instance can later be prepared under Contract 037.
 ## Credential-Field Descriptors
 
 When a route collects an API key or similar host-owned secret, this contract
-owns field descriptors: label, secret versus public, and optional environment
-name. Contract 014 still owns credential leases for an already stored secret.
+owns the field label and secret or public visibility. Contract 014 owns
+credential leases for an already stored secret.
 The host stores secret bytes. Portable records carry only opaque
 `CredentialRef` values.
 
-Field descriptors do not authorize reading another audience's secret, mixing
-subscription OAuth into a public API key, or treating an environment name as
-a resolved value.
+The host resolves stored values under the exact audience and credential
+mechanism.
 
 ## Sign-In Loop
 

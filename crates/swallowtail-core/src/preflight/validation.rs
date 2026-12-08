@@ -1,14 +1,10 @@
-use super::attached_runtime::validate_attached_runtime;
 use super::capability::validate_capabilities;
-use super::direct_continuation::validate_direct_continuation;
 use super::harness_configuration::validate_harness_configuration;
-use super::planned_connection_rollover::validate_planned_connection_rollover;
-use super::realtime_media::validate_realtime_media;
 use super::remote_acp::validate_remote_acp;
 use super::session_access::validate_session_access;
 use super::session_provider_state::validate_session_provider_state;
 use super::{PreflightContext, PreflightDimension, PreflightFailure};
-use crate::{ExecutionLayer, HostServiceKind, OperationRequirements, OperationShape};
+use crate::{ExecutionLayer, OperationRequirements, OperationShape};
 
 pub(super) fn validate(
     context: &PreflightContext<'_>,
@@ -62,16 +58,11 @@ pub(super) fn validate(
     validate_harness_configuration(context, requirements)?;
     validate_harness_rpc_policy(context, requirements)?;
     validate_route(context, requirements)?;
-    validate_artifact(context, requirements)?;
     validate_host_services(context, requirements)?;
     validate_harness_isolation(requirements)?;
     validate_session_access(requirements)?;
     validate_session_provider_state(requirements)?;
-    validate_realtime_media(context, requirements)?;
-    validate_planned_connection_rollover(requirements)?;
     validate_remote_acp(requirements)?;
-    validate_direct_continuation(context, requirements)?;
-    validate_attached_runtime(context, requirements)?;
     validate_capabilities(context, requirements)?;
 
     for namespace in requirements.extension_namespaces() {
@@ -168,23 +159,6 @@ fn validate_harness_isolation(
         }
     }
 
-    Ok(())
-}
-
-fn validate_artifact(
-    context: &PreflightContext<'_>,
-    requirements: &OperationRequirements,
-) -> Result<(), PreflightFailure> {
-    if requirements
-        .host_services()
-        .any(|service| service == HostServiceKind::ModelArtifact)
-        && context.model_artifact.is_none()
-    {
-        return Err(failure(
-            PreflightDimension::ModelArtifact,
-            "Operation requires an explicit model artifact",
-        ));
-    }
     Ok(())
 }
 

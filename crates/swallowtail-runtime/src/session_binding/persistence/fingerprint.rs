@@ -141,7 +141,6 @@ fn hash_optional_session_state(digest: &mut Sha256, policy: Option<SessionProvid
         None => 0,
         Some(SessionProviderStatePolicy::Prohibited) => 1,
         Some(SessionProviderStatePolicy::DurableProviderSessionPreserved) => 2,
-        Some(SessionProviderStatePolicy::DurableConversationDeleteOnClose) => 3,
     }]);
 }
 

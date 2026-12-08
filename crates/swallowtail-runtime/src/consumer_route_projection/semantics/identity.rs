@@ -9,8 +9,6 @@ pub enum ConsumerRouteFeatureId {
     StructuredRun,
     /// A multi-turn interactive session.
     InteractiveSession,
-    /// A realtime media session.
-    RealtimeMediaSession,
     /// Incremental operation events.
     StreamingEvents,
     /// Provider usage measurement evidence.
@@ -94,10 +92,6 @@ pub enum ConsumerRouteControlId {
     SessionReconciliation,
     /// Provider output-token maximum.
     MaximumOutputTokens,
-    /// Fixed realtime media configuration.
-    RealtimeMediaConfig,
-    /// Planned connection-rollover policy.
-    PlannedConnectionRollover,
     /// Bounded provider-native control identity.
     Namespaced(ConsumerRouteNamespacedExtension),
 }

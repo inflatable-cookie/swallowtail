@@ -102,7 +102,7 @@ facade. See [connection lifecycle](connection-lifecycle.md).
 ## Restart And Recovery
 
 - **Reconciliation** — a read-only operation that observes what happened to an
-  interrupted turn or run after the process lost its handle. It sends no
+  interrupted turn after the process lost its handle. It sends no
   prompt and grants no control. Its `replay_complete` flag means the
   replacement snapshot fit agreed bounds, not that older history pages exist.
 - **Working-state restoration** — one prepared facade that picks the strongest

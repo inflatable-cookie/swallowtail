@@ -6,19 +6,13 @@ use crate::instance::{ConfiguredInstance, ModelRoute};
 use crate::registration::DriverDescriptor;
 use crate::requirement::OperationRequirements;
 use crate::runtime_identity::HostServiceKind;
-use crate::{AttachedModelObservation, ModelArtifactBinding};
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::fmt;
 
-mod artifact;
-mod attached_runtime;
 mod capability;
-mod direct_continuation;
 mod harness_configuration;
 mod plan;
-mod planned_connection_rollover;
-mod realtime_media;
 mod remote_acp;
 mod session_access;
 mod session_provider_state;
@@ -31,8 +25,6 @@ pub struct PreflightContext<'a> {
     driver: &'a DriverDescriptor,
     instance: &'a ConfiguredInstance,
     model_route: Option<&'a ModelRoute>,
-    model_artifact: Option<&'a ModelArtifactBinding>,
-    attached_model_observation: Option<&'a AttachedModelObservation>,
     access_profile: &'a AccessProfile,
     access_status: &'a AccessStatus,
     available_host_services: BTreeSet<HostServiceKind>,
@@ -52,8 +44,6 @@ impl<'a> PreflightContext<'a> {
             driver,
             instance,
             model_route: None,
-            model_artifact: None,
-            attached_model_observation: None,
             access_profile,
             access_status,
             available_host_services: available_host_services.into_iter().collect(),
@@ -64,16 +54,6 @@ impl<'a> PreflightContext<'a> {
     /// Binds the exact model route selected for the operation.
     pub const fn with_model_route(mut self, model_route: &'a ModelRoute) -> Self {
         self.model_route = Some(model_route);
-        self
-    }
-
-    #[must_use]
-    /// Binds observations from the exact attached model runtime.
-    pub const fn with_attached_model_observation(
-        mut self,
-        observation: &'a AttachedModelObservation,
-    ) -> Self {
-        self.attached_model_observation = Some(observation);
         self
     }
 }
@@ -93,8 +73,6 @@ pub enum PreflightDimension {
     OperationShape,
     /// Model route is absent or mismatched.
     ModelRoute,
-    /// Model artifact is absent or mismatched.
-    ModelArtifact,
     /// Access evidence does not meet the requirement.
     Access,
     /// Support authority does not meet the requirement.
@@ -117,16 +95,8 @@ pub enum PreflightDimension {
     SessionAccess,
     /// Session provider-state policy is incompatible.
     SessionProviderState,
-    /// Realtime-media configuration is incompatible.
-    RealtimeMedia,
-    /// Planned connection rollover is incompatible.
-    PlannedConnectionRollover,
     /// Remote ACP transport requirements are incompatible.
     RemoteAcp,
-    /// Direct tool-continuation requirements are incompatible.
-    DirectContinuation,
-    /// Attached-runtime evidence is incompatible.
-    AttachedRuntime,
     /// Interface version is unsupported or unverified where forbidden.
     InterfaceVersion,
     /// Harness-RPC policy is incompatible.
@@ -176,8 +146,6 @@ struct PlanBinding {
     driver: DriverDescriptor,
     instance: ConfiguredInstance,
     model_route: Option<ModelRoute>,
-    model_artifact: Option<ModelArtifactBinding>,
-    attached_model_observation: Option<AttachedModelObservation>,
     access_profile: AccessProfile,
     access_status: AccessStatus,
 }
@@ -188,8 +156,6 @@ impl PlanBinding {
             driver: context.driver.clone(),
             instance: context.instance.clone(),
             model_route: context.model_route.cloned(),
-            model_artifact: context.model_artifact.cloned(),
-            attached_model_observation: context.attached_model_observation.cloned(),
             access_profile: context.access_profile.clone(),
             access_status: context.access_status.clone(),
         }

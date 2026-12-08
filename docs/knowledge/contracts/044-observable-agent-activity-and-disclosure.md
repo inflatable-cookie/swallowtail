@@ -12,8 +12,8 @@ differences, or moving consumer presentation and persistence into
 Swallowtail.
 
 This contract applies to structured runs and interactive turns. Direct
-inference, harness execution, realtime media, catalogue operations, and model
-serving retain their separate operation shapes.
+inference, harness execution, and catalogue operations retain their separate
+operation shapes.
 
 ## Separate Concepts
 
@@ -26,7 +26,7 @@ The following remain independent:
 - final operation output
 - provider-visible reasoning summary
 - hidden provider reasoning
-- callback or direct-tool exchange
+- callback exchange
 - consumer transcript
 - consumer work-log projection
 - raw provider payload
@@ -59,7 +59,7 @@ Each portable activity has:
 - one activity kind
 - an optional bounded provider-intended display label
 - optional opaque provider item reference
-- optional callback, request, or direct-tool correlation
+- optional callback or provider-request correlation
 
 The same native item maps to the same activity id for its whole observed
 lifecycle. Provider item references are opaque, bounded, redacted in default
@@ -128,7 +128,7 @@ The portable vocabulary covers:
 Provider-specific categories remain visible through exact typed detail or a
 bounded namespace. They are not forced into an unrelated common kind.
 
-Catalogue, discovery, serving lifecycle, access, rate, quota, usage, billed
+Catalogue, discovery, access, rate, quota, usage, billed
 cost, and general provider observations remain their existing typed evidence.
 They do not become agent activity merely to fill a timeline.
 
@@ -231,12 +231,12 @@ from activity-content bounds.
 
 ## Tool And Request Correlation
 
-Consumer callbacks and direct-tool continuations retain their existing
+Consumer callbacks retain their existing
 bounded opaque exchanges.
 
 Observable activity may carry:
 
-- the matching callback, request, or direct-tool id
+- the matching callback or provider-request id
 - documented tool identity and status
 - bounded provider-intended display arguments or result content
 - bounded command output, exit status, and duration when supplied
@@ -354,7 +354,7 @@ Contract 029 applies:
 - new fields may be ignored only when the exact decoder permits additive
   fields without semantic loss
 
-## Direct And Realtime Boundaries
+## Direct Inference
 
 Direct inference may expose assistant, reasoning-summary, consumer-tool, and
 provider-tool activity when the selected API supplies them. It must not invent
@@ -363,12 +363,7 @@ commands, files, subagents, plans, or harness work.
 Attached local runtimes follow the same rule. Local compute does not create a
 harness activity claim.
 
-Realtime-media response events remain under Contract 026. Shared provider
-observations and explicit tool activity may be correlated where qualified,
-but audio, transcript, input commit, interruption, and rollover are not
-flattened into ordinary text activity.
-
-Catalogue and serving-only operations expose no agent-activity profile.
+Catalogue operations expose no agent-activity profile.
 
 ## Consumer Ownership
 

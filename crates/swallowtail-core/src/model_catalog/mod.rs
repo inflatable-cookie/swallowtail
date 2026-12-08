@@ -1,45 +1,61 @@
 #![deny(missing_docs)]
 
-mod lifecycle;
-mod observations;
-mod value;
+use crate::diagnostic::{ValueRequired, required_text};
+use crate::runtime_identity::IntegrationFamilyId;
 
-pub use lifecycle::{
-    CatalogTimestamp, ModelLifecycleObservation, ModelLifecycleStatus, ModelLifecycleTransition,
-};
-pub use observations::ModelCatalogObservations;
-pub use value::{CatalogObservation, InvalidCatalogObservation, ProviderCatalogValue};
-
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-/// Common input or output modality reported by a model catalogue.
-pub enum ModelModality {
-    /// Natural-language or structured text.
-    Text,
-    /// Raster or vector image content.
-    Image,
-    /// Numeric embedding vectors.
-    Embedding,
+/// Mutable observations from one exact catalogue source.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ModelCatalogObservations {
+    source: IntegrationFamilyId,
+    provider_display_name: Option<String>,
+    tool_calling_supported: Option<bool>,
 }
 
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-/// Common provider allocation mode for model inference.
-pub enum ModelInferenceType {
-    /// Capacity allocated when a request is made.
-    OnDemand,
-    /// Pre-allocated provider capacity.
-    Provisioned,
-}
+impl ModelCatalogObservations {
+    /// Starts an observation set tied to one exact integration source.
+    #[must_use]
+    pub fn new(source: IntegrationFamilyId) -> Self {
+        Self {
+            source,
+            provider_display_name: None,
+            tool_calling_supported: None,
+        }
+    }
 
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-/// Common model-customization technique advertised by a catalogue.
-pub enum ModelCustomizationType {
-    /// Fine-tuning from labelled examples.
-    FineTuning,
-    /// Additional pre-training on a selected corpus.
-    ContinuedPreTraining,
-    /// Training a smaller model from a teacher model.
-    Distillation,
-}
+    /// Adds the provider's validated display name for the model.
+    pub fn with_provider_display_name(
+        mut self,
+        provider_display_name: impl Into<String>,
+    ) -> Result<Self, ValueRequired> {
+        self.provider_display_name = Some(required_text(
+            "provider display name",
+            provider_display_name,
+        )?);
+        Ok(self)
+    }
 
-#[cfg(test)]
-mod tests;
+    #[must_use]
+    /// Records whether the catalogue explicitly advertises tool calling.
+    pub const fn with_tool_calling_supported(mut self, supported: bool) -> Self {
+        self.tool_calling_supported = Some(supported);
+        self
+    }
+
+    #[must_use]
+    /// Returns the integration family that supplied these observations.
+    pub const fn source(&self) -> &IntegrationFamilyId {
+        &self.source
+    }
+
+    #[must_use]
+    /// Returns the provider's model display name, when observed.
+    pub fn provider_display_name(&self) -> Option<&str> {
+        self.provider_display_name.as_deref()
+    }
+
+    #[must_use]
+    /// Returns explicit tool-calling support evidence, when supplied.
+    pub const fn tool_calling_supported(&self) -> Option<bool> {
+        self.tool_calling_supported
+    }
+}

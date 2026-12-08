@@ -1,11 +1,9 @@
 #![deny(missing_docs)]
 
 use crate::{
-    DiscoveryDriver, InteractiveSessionDriver, ModelCatalogDriver,
-    ProviderRecoveredResourceCleanupDriver, ProviderRunReconciliationDriver,
-    ProviderSessionCatalogueDriver, ProviderSessionHistoryDriver, ProviderSessionImportDriver,
-    ProviderSessionManagementDriver, ProviderSessionReconciliationDriver,
-    RealtimeMediaSessionDriver, ServingInstanceDriver, StructuredRunDriver,
+    DiscoveryDriver, InteractiveSessionDriver, ModelCatalogDriver, ProviderSessionCatalogueDriver,
+    ProviderSessionHistoryDriver, ProviderSessionImportDriver, ProviderSessionManagementDriver,
+    ProviderSessionReconciliationDriver, StructuredRunDriver,
 };
 use std::error::Error;
 use std::fmt;
@@ -63,15 +61,11 @@ pub struct DriverRegistration {
     model_catalog: Option<Arc<dyn ModelCatalogDriver>>,
     structured_run: Option<Arc<dyn StructuredRunDriver>>,
     interactive_session: Option<Arc<dyn InteractiveSessionDriver>>,
-    realtime_media_session: Option<Arc<dyn RealtimeMediaSessionDriver>>,
-    serving_instance: Option<Arc<dyn ServingInstanceDriver>>,
     provider_session_management: Option<Arc<dyn ProviderSessionManagementDriver>>,
     provider_session_catalogue: Option<Arc<dyn ProviderSessionCatalogueDriver>>,
     provider_session_import: Option<Arc<dyn ProviderSessionImportDriver>>,
     provider_session_reconciliation: Option<Arc<dyn ProviderSessionReconciliationDriver>>,
     provider_session_history: Option<Arc<dyn ProviderSessionHistoryDriver>>,
-    provider_run_reconciliation: Option<Arc<dyn ProviderRunReconciliationDriver>>,
-    provider_recovered_resource_cleanup: Option<Arc<dyn ProviderRecoveredResourceCleanupDriver>>,
 }
 
 impl DriverRegistration {
@@ -84,15 +78,11 @@ impl DriverRegistration {
             model_catalog: None,
             structured_run: None,
             interactive_session: None,
-            realtime_media_session: None,
-            serving_instance: None,
             provider_session_management: None,
             provider_session_catalogue: None,
             provider_session_import: None,
             provider_session_reconciliation: None,
             provider_session_history: None,
-            provider_run_reconciliation: None,
-            provider_recovered_resource_cleanup: None,
         }
     }
 
@@ -133,26 +123,6 @@ impl DriverRegistration {
     ) -> Result<Self, RegistrationFailure> {
         self.require_declared(DriverRole::InteractiveSession)?;
         self.interactive_session = Some(role);
-        Ok(self)
-    }
-
-    /// Registers the declared serving-instance lifecycle role.
-    pub fn with_serving_instance(
-        mut self,
-        role: Arc<dyn ServingInstanceDriver>,
-    ) -> Result<Self, RegistrationFailure> {
-        self.require_declared(DriverRole::ServingInstanceLifecycle)?;
-        self.serving_instance = Some(role);
-        Ok(self)
-    }
-
-    /// Registers the declared realtime-media session role.
-    pub fn with_realtime_media_session(
-        mut self,
-        role: Arc<dyn RealtimeMediaSessionDriver>,
-    ) -> Result<Self, RegistrationFailure> {
-        self.require_declared(DriverRole::RealtimeMediaSession)?;
-        self.realtime_media_session = Some(role);
         Ok(self)
     }
 
@@ -206,26 +176,6 @@ impl DriverRegistration {
         Ok(self)
     }
 
-    /// Registers the declared provider-run reconciliation role.
-    pub fn with_provider_run_reconciliation(
-        mut self,
-        role: Arc<dyn ProviderRunReconciliationDriver>,
-    ) -> Result<Self, RegistrationFailure> {
-        self.require_declared(DriverRole::ProviderRunReconciliation)?;
-        self.provider_run_reconciliation = Some(role);
-        Ok(self)
-    }
-
-    /// Registers the declared recovered-resource cleanup role.
-    pub fn with_provider_recovered_resource_cleanup(
-        mut self,
-        role: Arc<dyn ProviderRecoveredResourceCleanupDriver>,
-    ) -> Result<Self, RegistrationFailure> {
-        self.require_declared(DriverRole::ProviderRecoveredResourceCleanup)?;
-        self.provider_recovered_resource_cleanup = Some(role);
-        Ok(self)
-    }
-
     /// Returns the descriptor whose declarations bound this registration.
     #[must_use]
     pub const fn descriptor(&self) -> &DriverDescriptor {
@@ -254,18 +204,6 @@ impl DriverRegistration {
     #[must_use]
     pub fn interactive_session(&self) -> Option<&Arc<dyn InteractiveSessionDriver>> {
         self.interactive_session.as_ref()
-    }
-
-    /// Returns the serving-instance role when registered.
-    #[must_use]
-    pub fn serving_instance(&self) -> Option<&Arc<dyn ServingInstanceDriver>> {
-        self.serving_instance.as_ref()
-    }
-
-    /// Returns the realtime-media session role when registered.
-    #[must_use]
-    pub fn realtime_media_session(&self) -> Option<&Arc<dyn RealtimeMediaSessionDriver>> {
-        self.realtime_media_session.as_ref()
     }
 
     /// Returns the provider-session management role when registered.
@@ -298,20 +236,6 @@ impl DriverRegistration {
     #[must_use]
     pub fn provider_session_history(&self) -> Option<&Arc<dyn ProviderSessionHistoryDriver>> {
         self.provider_session_history.as_ref()
-    }
-
-    /// Returns the provider-run reconciliation role when registered.
-    #[must_use]
-    pub fn provider_run_reconciliation(&self) -> Option<&Arc<dyn ProviderRunReconciliationDriver>> {
-        self.provider_run_reconciliation.as_ref()
-    }
-
-    /// Returns the recovered-resource cleanup role when registered.
-    #[must_use]
-    pub fn provider_recovered_resource_cleanup(
-        &self,
-    ) -> Option<&Arc<dyn ProviderRecoveredResourceCleanupDriver>> {
-        self.provider_recovered_resource_cleanup.as_ref()
     }
 
     fn require_declared(&self, role: DriverRole) -> Result<(), RegistrationFailure> {

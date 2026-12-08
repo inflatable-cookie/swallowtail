@@ -2,14 +2,14 @@ use super::{
     AddableRouteAvailability, AddableRouteDescriptor, AddableRouteId,
     AddableRouteMissingRequirement, AdmittedInstanceRecord, AuthenticatedSubjectObservation,
     ConfigFieldDescriptor, ConfigFieldId, ConfigFieldKind, CredentialFieldDescriptor,
-    CredentialFieldId, CredentialFieldVisibility, EnvironmentVariableName, FieldLabel,
-    InstanceEnablement, InstanceLabel, OverlayMarker, RouteTopology, SubjectDisclosure,
+    CredentialFieldId, CredentialFieldVisibility, FieldLabel, InstanceEnablement, InstanceLabel,
+    OverlayMarker, RouteTopology, SubjectDisclosure,
 };
 use crate::{
     AccessProfileId, AccessStatus, AdapterId, AdapterIdentity, AdapterVersion, ConfigFieldRef,
     ConfiguredInstanceId, CredentialRef, CredentialState, EndpointAuthorization, EntitlementState,
-    ExecutionLayer, IntegrationFamilyId, ModelId, PlannedConnectionRolloverPolicy, ProviderId,
-    RuntimeReadiness, SignInAction, SupportAuthority,
+    ExecutionLayer, IntegrationFamilyId, ModelId, ProviderId, RuntimeReadiness, SignInAction,
+    SupportAuthority,
 };
 
 fn driver() -> AdapterIdentity {
@@ -39,9 +39,6 @@ fn field_descriptors_carry_no_secret_bytes_or_paths() {
         CredentialFieldId::new("api_key").expect("field id is valid"),
         FieldLabel::new("API key").expect("label is valid"),
         CredentialFieldVisibility::Secret,
-    )
-    .with_environment_name(
-        EnvironmentVariableName::new("ANTHROPIC_API_KEY").expect("environment name is valid"),
     );
     let config = ConfigFieldDescriptor::new(
         ConfigFieldId::new("binary").expect("config id is valid"),
@@ -50,12 +47,6 @@ fn field_descriptors_carry_no_secret_bytes_or_paths() {
     );
 
     assert_eq!(field.visibility(), CredentialFieldVisibility::Secret);
-    assert_eq!(
-        field
-            .environment_name()
-            .map(EnvironmentVariableName::as_str),
-        Some("ANTHROPIC_API_KEY")
-    );
     assert_eq!(config.kind(), ConfigFieldKind::BinaryPath);
     assert!(!format!("{field:?}").contains(secret));
     assert!(!format!("{config:?}").contains("/usr/bin/provider"));
@@ -219,12 +210,4 @@ fn admitted_instance_stores_opaque_refs_and_independent_enablement() {
     assert!(!debug.contains(path));
     assert!(debug.contains("CredentialRef(\"<opaque>\")"));
     assert!(debug.contains("ConfigFieldRef(\"<opaque>\")"));
-}
-
-#[test]
-fn planned_connection_rollover_policy_remains_a_distinct_realtime_record() {
-    assert_eq!(
-        PlannedConnectionRolloverPolicy::default(),
-        PlannedConnectionRolloverPolicy::Disabled
-    );
 }

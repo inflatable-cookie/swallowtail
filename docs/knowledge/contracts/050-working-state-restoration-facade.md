@@ -6,167 +6,27 @@ Updated: 2026-08-05
 
 ## Purpose
 
-Provide portable execution facades for restoring consumer working state after
-a runtime handle is lost without flattening read-only reconciliation,
-stateful continuation recovery, realtime replacement, or a later
-settled-session attachment.
+Provide a prepared facade for read-only session reconciliation and
+fresh-session replacement after a runtime handle is lost.
 
 ## Boundary
 
-Working-state restoration is a prepared convenience operation. It does not
-select a provider, route, model, credential, working resource, or persisted
-identity. The consumer must restore the exact configured facade and supply the
-route-specific preparation input already required by Contracts 017 and 048.
+Consumers prepare the exact route and provide its required input. Preparation
+fixes the method before provider work. The facade reports that method and is
+consumed by a single execution.
 
-The facade wraps exactly one qualified method:
+- `ProviderSessionReconciliation` returns `SessionReconciled` with its
+  original attribution, state, replay, bounds, and cleanup evidence.
+  `codex.app-server` and `opencode.http` implement this method.
+- `FreshSessionReplacement` returns `SessionReplaced` with the interrupted
+  consumer turn id and one newly opened session. The generic ACP adapter
+  prepares this method from its ordinary session plan. A replacement loses
+  provider context and leaves the interrupted turn unresolved.
 
-- `ProviderSessionReconciliation`
-- `ProviderRunReconciliation`
-- `ProviderSessionContinuationRecovery`
-- `ProviderSessionAttachmentRecovery`
-- `FreshSessionReplacement`
-- `FreshRealtimeSessionReplacement`
-
-Preparation selects the strongest supported method for the exact route.
-Execution consumes the prepared facade once.
-
-## Selection
-
-Route-specific preparation must select reconciliation when that route has a
-qualified reconciliation mapping. It may select continuation recovery only
-when reconciliation is unavailable and exact bounded load/replay is qualified.
-It may select attachment recovery only when neither stronger method is
-available and an exact bound session can be reattached without claiming its
-replay. It may select fresh-session replacement only when no provider context
-can be restored and the ordinary new-session path is qualified. It may select
-fresh realtime replacement only when the lost route uses
-`RealtimeMediaSessionDriver`, no provider context can be restored, and the
-ordinary new-media-session path is qualified.
-
-Selection happens before provider work. A reconciliation error must be
-returned unchanged. It must not trigger continuation recovery, retry, import,
-prompt replay, another route, or another credential profile.
-
-Unsupported routes fail during preparation. A provider-family capability or
-another transport cannot authorize restoration.
-
-## Outcomes
-
-`WorkingStateRestorationOutcome` preserves six variants:
-
-- `SessionReconciled(ProviderSessionReconciliationOutcome)`
-- `RunReconciled(ProviderRunReconciliationOutcome)`
-- `SessionRecovered(ProviderSessionContinuationRecoveryOutcome)`
-- `SessionReattached(ProviderSessionAttachmentRecoveryOutcome)`
-- `SessionReplaced(FreshSessionReplacementOutcome)`
-- `RealtimeSessionReplaced(FreshRealtimeSessionReplacementOutcome)`
-
-Reconciled outcomes retain their exact existing attribution, state, replay,
-output, usage, bounds, and cleanup truth.
-
-A recovered session carries:
-
-- the original consumer `RuntimeTurnId`
-- bounded retained replay from the exact restored binding
-- one live `InteractiveSessionHandle`
-
-It carries no interrupted-turn provider state. The consumer must keep the lost
-turn unresolved unless later independent provider evidence settles it. A new
-turn may be sent only through the returned live session under ordinary session
-policy.
-
-A reattached session carries the original consumer `RuntimeTurnId` and one
-live handle for the exact durable provider-session binding. It carries no
-replay and no completeness claim. Provider updates received while attaching
-are bounded, identity-checked, and discarded as non-authoritative.
-
-A replacement carries the original consumer `RuntimeTurnId` and one newly
-created live session. It explicitly means that provider context for the prior
-session was not restored. The consumer may present that loss or later send its
-own reconstruction; Swallowtail does not replay prompts, messages, tools, or
-side effects.
-
-A realtime replacement carries the original consumer `RuntimeTurnId` and one
-new `RealtimeMediaSessionHandle`. It carries no audio, transcript, response,
-buffer, provider continuation, rollover, or terminal truth from the lost
-connection. A provider's in-operation planned rollover remains separate and
-cannot be reclassified as restart recovery.
-
-## Continuation Recovery
-
-Continuation recovery reuses the existing exact `LoadSessionRequest` and
-`InteractiveSessionDriver::load_session` contract. It does not introduce a
-second load vocabulary or claim that load is read-only.
-
-The prepared session plan, resume binding, model route, model, execution host,
-working resource, access policy, version, and configured instance must match.
-Replay remains bounded by the qualified route. Load failure returns a safe
-runtime failure and no live handle.
-
-ACP load may reconnect requested MCP servers and establish live session
-authority. The outcome therefore remains distinct from reconciliation even
-when replay contains a terminal-looking message.
-
-## Attachment Recovery And Replacement
-
-Attachment recovery reuses the exact durable binding and plan agreement but
-has a separate driver operation from load and resume. A provider-native load
-may implement it only through the bounded discard phase defined by Contract
-017. It cannot manufacture `LoadedSession`, weaken replay requirements, or
-surface discarded updates as transcript evidence.
-
-Fresh-session replacement consumes an already prepared ordinary open-session
-operation. It grants authority only for the new session. It does not inspect,
-cancel, mutate, archive, delete, or settle the lost provider session.
-
-Fresh realtime replacement follows the same rule through an already prepared
-`OpenRealtimeMediaSessionRequest`. It opens one new connection and grants no
-continuity with the lost media session.
-
-## Authority
-
-Restoration grants only the authority of its selected method.
-
-- reconciliation grants no prompt, callback, interruption, continuation,
-  import, management, cleanup, or child-control authority
-- continuation recovery grants only the ordinary loaded-session authority
-  already present in its prepared session plan
-- attachment recovery grants only the exact reattached-session authority
-- fresh replacement grants only the ordinary new-session authority and
-  explicitly grants no continuity with the lost session
-- fresh realtime replacement grants only the ordinary new-media-session
-  authority and explicitly grants no continuity with the lost connection
-- the facade never answers a waiting callback or infers terminal state from
-  provider prose or transcript shape
-- recovered-resource cleanup remains a separate exact operation
-
-## Production Mappings
-
-Session reconciliation:
-
-- `codex.app-server`
-- `opencode.http`
-- `kimi-code.local-server`
-
-Continuation recovery:
-
-- `claude-agent.acp`
-- `kimi-code.acp`
-
-Attachment recovery:
-
-- `cursor-agent.acp`
-- `grok-build.acp`
-
-Fresh-session replacement:
-
-- `gemini-cli.acp`
-
-Fresh realtime replacement:
-
-- `gemini.live`
-
-All other production routes remain unsupported until separately qualified.
+Reconciliation grants observation only. Replacement grants the ordinary
+new-session authority. Both leave the lost operation's control and durable
+presentation with the consumer. A failed restoration returns its own failure
+and dispatches no fallback, prompt replay, or callback answer.
 
 ## Settled Observe Then Attach
 
@@ -259,7 +119,6 @@ The first production mappings are:
 
 - Codex app-server reconciliation followed by bounded load/replay
 - OpenCode HTTP reconciliation followed by bounded load/replay
-- Kimi local-server exact-turn reconciliation followed by replay-free resume
 
 ## Conformance
 
@@ -267,16 +126,10 @@ Portable and route tests must prove:
 
 - the facade reports its selected method before execution
 - execution consumes the prepared facade
-- each reconciliation variant preserves its original exact outcome
-- continuation recovery returns the exact interrupted consumer turn, bounded
-  replay, and one live loaded session without a provider-state claim
+- reconciliation preserves its original exact outcome
 - exact binding, plan, attachment, and route drift fail closed
 - reconciliation failure cannot invoke load
-- recovery failure returns no handle
-- attachment updates are bounded and discarded without a replay claim
 - replacement reports provider-context loss and performs no prompt replay
-- realtime replacement reports connection-context loss and performs no audio,
-  transcript, response, buffer, or rollover replay
 - unsupported routes are not silently promoted
 - both settled-sequence operations are fully prepared before provider work
 - eligible state dispatches exactly one attachment after reconciliation

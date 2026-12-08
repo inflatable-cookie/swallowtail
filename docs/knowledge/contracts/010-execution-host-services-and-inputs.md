@@ -104,13 +104,6 @@ exists and selects the duration. The host owns conversion into its monotonic
 tick representation and saturates overflow at the latest representable
 instant. This convenience supplies no default timeout and observes no deadline.
 
-The same host time boundary may expose a UTC catalogue observation clock.
-Drivers use it only to timestamp evidence observed by the current operation.
-It remains distinct from provider-reported lifecycle timestamps and monotonic
-deadline time. A host that cannot supply it fails that catalogue operation;
-the driver does not substitute provider `modified_at`, request time, or an
-ambient process clock.
-
 ## Caller-Bounded Interactive Cleanup
 
 Every public `InteractiveSessionHandle::close` consumes one
@@ -455,14 +448,6 @@ must finish removal before returning `Clean`.
 Count, size, media, representation, and transport limits participate in
 preflight. Temporary materialization and uploads belong to the operation scope
 and clean up after provider/process work.
-
-## Model Artifacts
-
-Model artifacts are not attachments. Contract 018 adds opaque artifact
-references and serving-scope, read-only leases for owned ephemeral servers.
-Artifact resolution stays on the execution host, driver accessors remain
-redacted, and release follows owned-child join without deleting consumer-owned
-model material.
 
 ## Schemas And Results
 

@@ -108,11 +108,7 @@ implemented by its selected driver. Examples include:
 - catalogue observation
 - structured-run start
 - interactive-session open or resume
-- direct-session open
-- realtime-media connect
-- provider-owned background-run create or reattach
-- provider-managed agent run
-- owned-serving start
+- provider-session history and reconciliation
 
 There is no universal `send_prompt`, `run`, `session`, or provider operation.
 Method names, request types, handles, events, callbacks, cancellation, remote
@@ -258,17 +254,15 @@ prepared-integration prerequisite.
 
 Provider-specific lifecycle and capability differences remain separate. A
 prepared integration cannot flatten catalogue, structured run, interactive
-session, realtime, serving, or other role semantics into a generic prompt
+session, or other role semantics into a generic prompt
 method.
 
 Adapters may share provider-neutral family helpers for:
 
 - installed target observation and exact version classification
 - endpoint and credential-lease binding
-- retained provider-resource ownership and deletion posture
-- realtime connection setup and rollover posture
+- provider-session ownership and management
 - explicit SDK client and delegated credential binding
-- attached endpoint or owned-serving lifecycle binding
 
 A family helper cannot register or select a provider, driver, model, target,
 endpoint, credential, topology, or fallback. Provider-private facade

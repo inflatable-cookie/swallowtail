@@ -143,7 +143,6 @@ fn provider_neutral_acp_projection_assertions_cover_kiro_run_invariants() {
         ConformanceAssertion::CancellationAndTimeoutDistinct,
         ConformanceAssertion::CleanupRemainsVisible,
         ConformanceAssertion::DurableRetentionExplicit,
-        ConformanceAssertion::NoTranscriptDeletionClaim,
     ] {
         assert!(
             report.covers(assertion),

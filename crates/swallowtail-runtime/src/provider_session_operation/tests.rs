@@ -6,7 +6,7 @@ use super::{
 };
 use crate::{
     AccessEvidenceSourceId, Deadline, HostServices, MonotonicInstant, PreparedAccessEvidence,
-    ProviderSessionManagementBinding, RateLimitKind, RateLimitObservation, RequestId,
+    ProviderSessionManagementBinding, RequestId,
 };
 use swallowtail_core::{
     AccessProfile, AccessProfileId, AccessRequirement, AccessStatus, AdapterId, AdapterIdentity,
@@ -255,20 +255,13 @@ fn after_dispatch_uncertainty_cannot_become_confirmation() {
     let outcome = ProviderSessionManagementOutcome::new(plan.agreement().binding().clone(), effect)
         .with_provider_request_ref(
             ProviderRequestRef::new("provider/private/request").expect("request ref is valid"),
-        )
-        .with_rate_limits([RateLimitObservation::new(
-            RateLimitKind::Requests,
-            Some(100),
-            Some(99),
-            None,
-        )]);
+        );
 
     assert_eq!(
         outcome.effect().truth(),
         ProviderSessionEffectTruth::UnconfirmedAfterEffect
     );
     assert_eq!(outcome.effect().confirmed_deletion_strength(), None);
-    assert_eq!(outcome.rate_limits().len(), 1);
     let debug = format!("{outcome:?}");
     assert!(!debug.contains("provider/private/session"));
     assert!(!debug.contains("provider/private/request"));

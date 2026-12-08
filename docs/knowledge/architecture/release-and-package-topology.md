@@ -109,8 +109,8 @@ tag contents, or evidence.
 
 ## Version And Toolchains
 
-All packages in current source share coordinated version `0.8.0`, the prepared
-and untagged 0.8 candidate.
+All packages in current source share version `0.9.0`. The latest source tag
+is `v0.8.0`.
 
 - unified MSRV: Rust `1.97.1` for the source after `v0.6.0` (the next
   pre-1.0 minor, `0.7.0`); `v0.2.0` through `v0.6.0` keep Rust `1.95.0`
@@ -151,7 +151,7 @@ in a Rust source tag.
 
 ## Candidate Shape
 
-The `0.8.0` candidate's package order places
+The current package order places
 core and protocols first, idioms before runtime, then host support, testkit,
 transport, and adapters. This keeps the
 runtime-to-idioms dependency resolvable from independently packaged source.
@@ -173,7 +173,7 @@ The candidate is one clean canonical commit plus deterministic evidence:
   the immutable 41-package `v0.7.1` and `v0.7.0`, 40-package `v0.6.0`, `v0.5.4` and `v0.3.3`, 30-package
   `v0.3.2`, 28-package `v0.2.0` / `v0.3.1` and 27-package `v0.1.x` evidence
 - frozen 16-package current-source semantic API inventory and 18-route
-  inventory; semantic changes compare against the tagged `v0.7.1` baseline
+  inventory; semantic changes compare against the tagged `v0.8.0` baseline
   under Contract 036's minor-release and reviewed-removal rules
 - documented public API
 - dependency and security policy

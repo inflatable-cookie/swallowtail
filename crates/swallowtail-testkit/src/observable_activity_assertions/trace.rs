@@ -128,7 +128,6 @@ fn validate_observations(
 fn correlation_kind(correlation: &ActivityCorrelation) -> ActivityCorrelationKind {
     match correlation {
         ActivityCorrelation::Callback(_) => ActivityCorrelationKind::Callback,
-        ActivityCorrelation::DirectToolCall(_) => ActivityCorrelationKind::DirectToolCall,
         ActivityCorrelation::ProviderRequest(_) => ActivityCorrelationKind::ProviderRequest,
     }
 }
@@ -142,12 +141,6 @@ fn validate_exchange_correlation(
             matches!(
                 event.kind(),
                 RuntimeEventKind::CallbackRequested(actual) if actual == expected
-            )
-        }),
-        ActivityCorrelation::DirectToolCall(expected) => events.iter().any(|event| {
-            matches!(
-                event.kind(),
-                RuntimeEventKind::DirectToolCallAvailable(actual) if actual == expected
             )
         }),
         ActivityCorrelation::ProviderRequest(_) => true,

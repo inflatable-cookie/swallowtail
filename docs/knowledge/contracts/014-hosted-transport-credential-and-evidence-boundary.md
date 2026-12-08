@@ -125,20 +125,16 @@ Provider and model ids remain separate where the harness exposes both. A
 combined display label does not collapse configured instance, provider route,
 model route, or model identity.
 
-## Usage, Rate, Quota, And Correlation Evidence
+## Usage And Correlation Evidence
 
 The runtime may expose safe typed observations for:
 
 - input, output, cache-read, and cache-write tokens
 - provider-defined usage dimensions through namespaced extensions
-- request or token rate limit, remaining capacity, and reset evidence
-- quota or entitlement exhaustion
 - opaque provider request correlation
 
-Usage is not cost. Rate limits are not quota. Quota is not entitlement.
-Remaining capacity is mutable evidence, not routing or retry authority. Billing
-and cost calculations remain consumer policy unless a later contract defines a
-provider-authoritative billing record.
+Billing and cost calculations remain consumer policy. Usage observations
+supply no retry authority.
 
 Observations record their source boundary and apply only to the operation,
 route, access profile, and provider response that produced them. Cumulative
@@ -183,7 +179,6 @@ harness profile must prove:
 - ordered stream events and mid-stream error handling
 - catalogue pagination and unknown-limit behavior
 - cumulative usage replacement
-- rate, quota, billing, and retry separation
 - cancellation and deadline behavior without detached work
 
 Live authentication checks are separately gated and never required for default

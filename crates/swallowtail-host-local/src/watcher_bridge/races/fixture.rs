@@ -191,10 +191,9 @@ pub(super) fn fixture(label: &str) -> (LocalWatcherBridgeHostService, Arc<Contro
         swallowtail_runtime::ExecutableRef::new("fixture.bridge.race").expect("executable");
     let operation = WatcherOperationData::new("sleep-operation").expect("operation");
     let request = ProcessRequest::new(executable.clone()).with_arguments(["30".to_owned()]);
-    let mut builder = LocalProcessHost::builder(LocalProcessLimits::default())
+    let builder = LocalProcessHost::builder(LocalProcessLimits::default())
         .approve_executable(executable, "/bin/sleep")
         .approve_watcher_operation(operation, request);
-    builder.execution_host_id = Some(host_id.clone());
     let process = Arc::new(builder.build());
     let inner = Arc::new(LocalWatcherHostService::new(
         process.clone(),

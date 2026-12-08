@@ -14,7 +14,6 @@ pub(super) fn semantic_id(identity: &ConsumerRouteRowIdentity) -> &'static str {
             ConsumerRouteFeatureId::ModelCatalogue => "feature.model-catalogue",
             ConsumerRouteFeatureId::StructuredRun => "feature.structured-run",
             ConsumerRouteFeatureId::InteractiveSession => "feature.interactive-session",
-            ConsumerRouteFeatureId::RealtimeMediaSession => "feature.realtime-media-session",
             ConsumerRouteFeatureId::StreamingEvents => "feature.streaming-events",
             ConsumerRouteFeatureId::UsageEvidence => "feature.usage-evidence",
             ConsumerRouteFeatureId::ActivityObservation => "feature.activity-observation",
@@ -68,10 +67,6 @@ pub(super) fn semantic_id(identity: &ConsumerRouteRowIdentity) -> &'static str {
             ConsumerRouteControlId::SessionHistoryBounds => "control.session-history-bounds",
             ConsumerRouteControlId::SessionReconciliation => "control.session-reconciliation",
             ConsumerRouteControlId::MaximumOutputTokens => "control.maximum-output-tokens",
-            ConsumerRouteControlId::RealtimeMediaConfig => "control.realtime-media-config",
-            ConsumerRouteControlId::PlannedConnectionRollover => {
-                "control.planned-connection-rollover"
-            }
             ConsumerRouteControlId::Namespaced(_) => "control.namespaced-extension",
         },
     }

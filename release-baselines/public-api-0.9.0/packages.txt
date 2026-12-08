@@ -1,0 +1,16 @@
+swallowtail-acp-client
+swallowtail-adapter-acp
+swallowtail-adapter-claude-agent
+swallowtail-adapter-codex
+swallowtail-adapter-openai-compatible
+swallowtail-adapter-opencode
+swallowtail-adapter-pi
+swallowtail-core
+swallowtail-host-local
+swallowtail-idioms
+swallowtail-protocol-acp
+swallowtail-protocol-openai-chat
+swallowtail-runtime
+swallowtail-testkit
+swallowtail-transport-acp-remote
+swallowtail-transport-http

@@ -30,11 +30,11 @@ For a run or turn:
 2. Prepare the exact operation. Preparation must finish before provider work.
 3. Start the run, or open/load/resume the session and start one turn.
 4. Immediately take the event stream once with `take_events`.
-5. If supported, take the callback exchange or direct-tool exchange once.
+5. If supported, take the callback exchange once.
 6. Take the terminal future once with `take_terminal_outcome`.
-7. Drain events, callbacks, direct tools, and terminal concurrently. Never
+7. Drain events, callbacks, and terminal concurrently. Never
    wait for terminal while leaving a bounded semantic event stream unread.
-8. Persist semantic events and checkpoint or cleanup bindings before
+8. Persist semantic events and the exact route's session binding before
    acknowledging them as durable application state.
 9. After terminal, finish callback work, drain remaining events, and call
    `close` on the run or turn. Close the session separately when no further
@@ -56,11 +56,9 @@ Incremental output arrives through event content. The terminal outcome may
 also carry final output. Treat `OutputAvailable` as operation output, not as
 proof of terminal completion.
 
-`RuntimeEventKind::ProviderObservation` carries route-qualified usage, billed
-cost, rate-limit, quota, and finish evidence. Evidence may be absent or
-partial. Token usage is not billed cost; billed ticks are not account balance;
-rate-limit evidence is not retry permission. Keep the route's source and
-semantics intact.
+Provider observations retain their operation and route scope. Token usage is
+cumulative per operation, and opaque request references correlate events
+without exposing provider ids.
 
 Only `TerminalOutcome` settles the operation. Interpret `TerminalStatus`,
 optional provider-cancellation truth, remote-resource deletion truth, and
@@ -130,13 +128,13 @@ tasks still join explicitly or synchronously on drop and cannot be upgraded by
 a late support check.
 
 Closing a session does not generally archive or delete provider state.
-Provider-native close, archive, restore, delete, owned remote cleanup, and
-owned serving lifecycle require separately qualified operations. See
+Provider-native close, archive, restore, and delete require separately
+qualified operations. See
 [Provider State And Resource Lifecycle](provider-state-and-resource-lifecycle.md).
 
 ## Persistence And Restart
 
-Persist only public opaque bindings or checkpoints emitted by the route. A
+Persist only public opaque bindings emitted by the route. A
 provider session reference, turn reference, activity id, model label, or raw
 provider token is not a replacement. If the process loses an active handle,
 do not infer terminal state or replay the prompt. Follow

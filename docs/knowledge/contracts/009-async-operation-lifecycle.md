@@ -7,7 +7,7 @@ Updated: 2026-09-03
 ## Purpose
 
 Define an executor-neutral, dynamically dispatchable lifecycle for structured
-runs, interactive sessions, and serving instances.
+runs and interactive sessions.
 
 ## Async And Dependency Posture
 
@@ -44,7 +44,6 @@ The runtime defines separate object-safe roles for:
 - discovery
 - structured-run start
 - interactive-session open or resume
-- serving-instance attach or start
 
 Role methods consume a successful immutable preflight plan. They do not repeat
 routing or silently alter the selected instance, route, access profile,
@@ -93,7 +92,7 @@ Runtime run and turn ids are consumer-supplied logical-operation identities.
 The consumer must not reuse either id while activity from the earlier logical
 operation remains active or durably projected. Swallowtail validates record
 shape and exact operation correlation but owns no global consumer identity
-registry. Provider run, session, turn, message, item, and tool references
+registry. Provider session, turn, message, item, and tool references
 cannot replace this consumer-owned uniqueness.
 
 A turn request uses the same opaque operation-content boundary. Session
@@ -106,17 +105,10 @@ reference. The provider's resume response must repeat the requested provider
 session reference. Migration requires a declared provider extension and
 separate validation.
 
-### Serving Instance
-
-A serving handle records whether it is external attached,
-host-owned ephemeral, or host-owned persistent. Stop is available only for an
-owned instance under host authority. Closing an attached handle never stops
-the external service.
-
 ## Task Ownership
 
 Every spawned or blocking task belongs to a discovery probe, run, session,
-turn, or owned serving-instance scope. Close joins the scope after child
+or turn scope. Close joins the scope after child
 resource cleanup. No task detaches beyond its owner.
 
 Contract 010's task relinquishment does not create a detached task class. A
@@ -189,9 +181,9 @@ state mutation.
 
 ## Cancellation And Deadlines
 
-Cancellation scopes are run, active turn, whole session, and separately
-authorized owned serving instance. Contract 032 adds a bounded discovery-probe
-scope whose call completes only after its owned process joins.
+Cancellation scopes include run, active turn, and whole session.
+Contract 032 adds a discovery-probe scope whose call completes after the
+owned process joins.
 
 - requests are idempotent
 - acknowledgement is distinct from terminal cancellation

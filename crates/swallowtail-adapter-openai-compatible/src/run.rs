@@ -5,7 +5,7 @@ use std::future::poll_fn;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, OnceLock};
 use std::task::Poll;
-use swallowtail_core::{CancellationScope, ModelId, PreflightPlan, RunRef};
+use swallowtail_core::{CancellationScope, ModelId, PreflightPlan};
 use swallowtail_protocol_openai_chat::{ProtocolError, SseRecord};
 use swallowtail_runtime::{
     BoxEventStream, BoxFuture, CancellationControl, CleanupOutcome, Deadline, HostServices,
@@ -346,9 +346,6 @@ impl RunHandle for ChatHandle {
     }
     fn run_id(&self) -> &RuntimeRunId {
         &self.run_id
-    }
-    fn provider_run_ref(&self) -> Option<&RunRef> {
-        None
     }
     fn take_events(&mut self) -> Option<BoxEventStream> {
         self.events.take()

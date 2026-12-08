@@ -1,6 +1,6 @@
 use swallowtail_core::{
     Capability, CapabilityManifest, Diagnostic, EventEnvelope, EventKind, ExtensionNamespace,
-    ProviderExtension, RunRef, SafeDiagnostic, SessionRef,
+    ProviderExtension, SafeDiagnostic, SessionRef,
 };
 
 const INTERNAL_DETAIL: &str = "fixture-secret-internal-detail";
@@ -13,7 +13,6 @@ pub struct ContractKernelFixture {
     supported_capability: Capability,
     unsupported_capability: Capability,
     session_ref: SessionRef,
-    run_ref: RunRef,
     diagnostic: Diagnostic,
     event_with_extension: EventEnvelope,
 }
@@ -28,8 +27,6 @@ impl ContractKernelFixture {
             unsupported_capability: Capability::Resume,
             session_ref: SessionRef::new("fixture/session/provider-owned")
                 .expect("static session fixture must be valid"),
-            run_ref: RunRef::new("fixture/run/provider-owned")
-                .expect("static run fixture must be valid"),
             diagnostic: Diagnostic::new(SafeDiagnostic::new(
                 "swallowtail.fixture_provider_failure",
                 "Fixture provider failed safely",
@@ -69,12 +66,6 @@ impl ContractKernelFixture {
     #[must_use]
     pub const fn session_ref(&self) -> &SessionRef {
         &self.session_ref
-    }
-
-    /// Returns the opaque provider run reference.
-    #[must_use]
-    pub const fn run_ref(&self) -> &RunRef {
-        &self.run_ref
     }
 
     /// Returns a diagnostic containing private internal detail.

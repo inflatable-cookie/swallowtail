@@ -83,8 +83,6 @@ impl LocalHostServices {
             .with_working_resource(process_host.clone())
             .with_working_resource_io(process_host.clone())
             .with_attachment(process_host.clone())
-            .with_model_artifact(process_host.clone())
-            .with_serving_endpoint(process_host.clone())
             .with_schema(process_host.clone())
             .with_watcher(watcher)
             .with_watcher_bridge(watcher_bridge.clone());
@@ -272,8 +270,7 @@ fn deadline_after(now: MonotonicInstant, duration: Duration) -> Deadline {
 impl LocalProcessHostBuilder {
     /// Binds and composes the local host services under one exact host identity.
     #[must_use]
-    pub fn build_services(mut self, execution_host_id: ExecutionHostId) -> LocalHostServices {
-        self.execution_host_id = Some(execution_host_id.clone());
+    pub fn build_services(self, execution_host_id: ExecutionHostId) -> LocalHostServices {
         LocalHostServices::compose(execution_host_id, self.build())
     }
 }

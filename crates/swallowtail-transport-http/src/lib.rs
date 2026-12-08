@@ -24,7 +24,5 @@ pub use request::{
     SecretHeader,
 };
 pub use response::HttpResponse;
-pub use sse::{
-    DEFAULT_EVENT_LIMIT, SseDecodeError, SseDecodeErrorKind, SseDecoder, SseFrame, SseFramer,
-};
+pub use sse::{DEFAULT_EVENT_LIMIT, SseDecodeError, SseDecodeErrorKind, SseDecoder, SseFrame};
 pub use stream::{BodyDecoder, StreamError, StreamItem, Subscription};

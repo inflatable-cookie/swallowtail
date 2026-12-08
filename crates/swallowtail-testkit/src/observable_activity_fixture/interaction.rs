@@ -9,8 +9,7 @@ use swallowtail_core::{
 };
 use swallowtail_runtime::{
     ActivityAssistantPhase, ActivityCorrelation, ActivityKind, ActivityLifecyclePhase,
-    ActivityNamespace, ActivityStatus, CallbackId, DirectToolCallId, RuntimeEvent,
-    RuntimeEventKind,
+    ActivityNamespace, ActivityStatus, CallbackId, RuntimeEvent, RuntimeEventKind,
 };
 
 pub(super) fn callback() -> ObservableActivityTraceFixture {
@@ -20,16 +19,6 @@ pub(super) fn callback() -> ObservableActivityTraceFixture {
         ActivityCorrelation::Callback(callback_id),
         ActivityCorrelationKind::Callback,
         "fixture.activity.callback",
-    )
-}
-
-pub(super) fn direct_tool() -> ObservableActivityTraceFixture {
-    let tool_id = DirectToolCallId::new("fixture.direct-tool.activity").expect("tool id is valid");
-    correlated_tool_trace(
-        RuntimeEventKind::DirectToolCallAvailable(tool_id.clone()),
-        ActivityCorrelation::DirectToolCall(tool_id),
-        ActivityCorrelationKind::DirectToolCall,
-        "fixture.activity.direct-tool",
     )
 }
 

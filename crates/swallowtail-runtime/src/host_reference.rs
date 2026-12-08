@@ -42,10 +42,6 @@ opaque_host_reference!(AttachmentRef, "attachment reference");
 opaque_host_reference!(SchemaRef, "schema reference");
 opaque_host_reference!(MaterializedFileRef, "materialized file reference");
 opaque_host_reference!(MaterializedResourceRef, "materialized resource reference");
-opaque_host_reference!(
-    MaterializedModelArtifactRef,
-    "materialized model artifact reference"
-);
 opaque_host_reference!(ApprovedUrlRef, "approved URL reference");
 opaque_host_reference!(SelectedContentRef, "selected content reference");
 
@@ -91,14 +87,6 @@ impl MaterializedFileRef {
 
 impl MaterializedResourceRef {
     /// Gives a driver the host-authorized filesystem root while keeping formatting redacted.
-    #[must_use]
-    pub fn as_driver_value(&self) -> &str {
-        self.as_host_value()
-    }
-}
-
-impl MaterializedModelArtifactRef {
-    /// Gives a serving driver the host-authorized artifact value while keeping formatting redacted.
     #[must_use]
     pub fn as_driver_value(&self) -> &str {
         self.as_host_value()

@@ -4,7 +4,7 @@ use super::{
     ActivityContentUpdate, ActivityId, ActivityLabel, ActivityNamespace, InvalidActivityRecord,
     TaskListSnapshot,
 };
-use crate::{CallbackId, DirectToolCallId, RuntimeRunId, RuntimeTurnId};
+use crate::{CallbackId, RuntimeRunId, RuntimeTurnId};
 use std::fmt;
 use swallowtail_core::{
     ActivityDisclosure, ActivityKindClass, ProviderActivityRef, ProviderRequestRef, SafeDiagnostic,
@@ -168,8 +168,6 @@ pub enum ActivityAssistantPhase {
 pub enum ActivityCorrelation {
     /// Consumer callback correlation.
     Callback(CallbackId),
-    /// Direct-continuation tool-call correlation.
-    DirectToolCall(DirectToolCallId),
     /// Representation-aware provider request correlation.
     ProviderRequest(ProviderRequestRef),
 }

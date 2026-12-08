@@ -16,7 +16,7 @@ The first implementation may contain pure records and validation for:
 - adapter identity and version
 - explicit capability manifests
 - model catalog entries and stable model identity
-- opaque provider-owned session and run references
+- opaque provider-owned session and turn references
 - normalized event envelopes with provider extension isolation
 - structured errors with safe operator-facing diagnostics
 

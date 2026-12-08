@@ -26,4 +26,3 @@ text_identity!(CredentialFieldId, "credential field id");
 text_identity!(ConfigFieldId, "config field id");
 text_identity!(InstanceLabel, "instance label");
 text_identity!(FieldLabel, "field label");
-text_identity!(EnvironmentVariableName, "environment variable name");

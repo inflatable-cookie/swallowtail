@@ -2,13 +2,10 @@ use crate::{
     ConformanceAssertion, ConformanceReport, PreflightFixtureCase, RuntimePreflightFixture,
     SyntheticProfile,
 };
-use swallowtail_core::{
-    HarnessIsolation, OwnedRemoteResourceKind, PreflightDimension, SafeDiagnostic,
-};
+use swallowtail_core::{HarnessIsolation, PreflightDimension, SafeDiagnostic};
 use swallowtail_runtime::{
-    CleanupOutcome, OperationPolicy, ProviderExecutionPolicy, ProviderRecoveryPolicy,
-    ProviderRetentionPolicy, RemoteResourceDeletionOutcome, StreamReattachmentPolicy,
-    TerminalOutcome, TerminalStatus, validate_harness_isolation_policy,
+    OperationPolicy, ProviderExecutionPolicy, ProviderRecoveryPolicy, ProviderRetentionPolicy,
+    StreamReattachmentPolicy, TerminalStatus, validate_harness_isolation_policy,
 };
 
 pub(crate) fn run() -> ConformanceReport {
@@ -16,10 +13,8 @@ pub(crate) fn run() -> ConformanceReport {
     assert_isolation_binding();
     report.record(ConformanceAssertion::AmbientHarnessAuthority);
 
-    assert_retention_and_deletion_truth();
+    assert_retention_policy();
     report.record(ConformanceAssertion::DurableRetentionExplicit);
-    report.record(ConformanceAssertion::NoTranscriptDeletionClaim);
-    report.record(ConformanceAssertion::OwnedRemoteDeletionTruth);
 
     assert_native_and_host_causes_are_distinct();
     report.record(ConformanceAssertion::NativeBudgetIndependent);
@@ -54,7 +49,7 @@ fn assert_isolation_binding() {
     assert_eq!(direct.provider_side_effect_count(), 0);
 }
 
-fn assert_retention_and_deletion_truth() {
+fn assert_retention_policy() {
     let durable = OperationPolicy::offline()
         .with_provider_retention(ProviderRetentionPolicy::DurableAllowed)
         .with_harness_isolation(HarnessIsolation::AmbientHost);
@@ -75,34 +70,12 @@ fn assert_retention_and_deletion_truth() {
         StreamReattachmentPolicy::Disabled
     );
 
-    let preserved = TerminalOutcome::new(TerminalStatus::Completed, CleanupOutcome::Clean);
-    assert_eq!(preserved.remote_resource_deletions().count(), 0);
-
     let prohibited = OperationPolicy::offline()
         .with_provider_retention(ProviderRetentionPolicy::Prohibited)
         .with_harness_isolation(HarnessIsolation::AmbientHost);
     assert_eq!(
         prohibited.provider_retention(),
         ProviderRetentionPolicy::Prohibited
-    );
-    let ephemeral = TerminalOutcome::new(TerminalStatus::Completed, CleanupOutcome::Clean);
-    assert_eq!(ephemeral.remote_resource_deletions().count(), 0);
-
-    let temporary = OperationPolicy::offline()
-        .with_provider_retention(ProviderRetentionPolicy::TemporaryAllowed)
-        .with_harness_isolation(HarnessIsolation::AmbientHost);
-    assert_eq!(
-        temporary.provider_retention(),
-        ProviderRetentionPolicy::TemporaryAllowed
-    );
-    let deleted = TerminalOutcome::new(TerminalStatus::Completed, CleanupOutcome::Clean)
-        .with_remote_resource_deletion(
-            OwnedRemoteResourceKind::Session,
-            RemoteResourceDeletionOutcome::Confirmed,
-        );
-    assert_eq!(
-        deleted.remote_resource_deletion(OwnedRemoteResourceKind::Session),
-        Some(RemoteResourceDeletionOutcome::Confirmed)
     );
 }
 

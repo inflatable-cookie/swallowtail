@@ -2,7 +2,7 @@ use swallowtail_core::{
     AdapterIdentity, CapabilityProfile, ConfiguredInstanceId, DriverDescriptor, ExecutionHostId,
     HarnessConfigurationPosture, HarnessRpcPolicy, InstanceLabel, InstanceOwnership,
     InstancePolicyId, InstanceRevision, IntegrationFamilyId, InterfaceVersionBinding,
-    ProtocolFacadeId, ProviderAgentBinding, TransportFamilyId,
+    ProtocolFacadeId, TransportFamilyId,
 };
 
 use super::failure::failure;
@@ -36,7 +36,6 @@ pub struct ConfiguredProviderInstanceRecord {
     instance_policy_id: InstancePolicyId,
     execution_host_id: ExecutionHostId,
     ownership: InstanceOwnership,
-    provider_agent: Option<ProviderAgentBinding>,
     interface_versions: Vec<InterfaceVersionBinding>,
     harness_rpc_policy: Option<HarnessRpcPolicy>,
     harness_configuration_posture: Option<HarnessConfigurationPosture>,
@@ -91,7 +90,6 @@ impl ConfiguredProviderInstanceRecord {
             instance_policy_id: admission.instance.policy_id().clone(),
             execution_host_id: admission.instance.execution_host_id().clone(),
             ownership: admission.instance.ownership(),
-            provider_agent: admission.instance.provider_agent().cloned(),
             interface_versions: admission.instance.interface_versions().cloned().collect(),
             harness_rpc_policy: admission.instance.harness_rpc_policy().cloned(),
             harness_configuration_posture: admission.instance.harness_configuration_posture(),
@@ -168,12 +166,6 @@ impl ConfiguredProviderInstanceRecord {
     /// Returns whether the configured instance is attached or driver-owned.
     pub const fn ownership(&self) -> InstanceOwnership {
         self.ownership
-    }
-
-    #[must_use]
-    /// Returns the exact provider-agent binding, when the route has one.
-    pub const fn provider_agent(&self) -> Option<&ProviderAgentBinding> {
-        self.provider_agent.as_ref()
     }
 
     /// Iterates exact provider-interface version bindings.

@@ -1,30 +1,24 @@
 use std::num::NonZeroU32;
 use swallowtail_core::{
     AccessProfile, AccessProfileId, AccessRequirement, AccessStatus, AdapterId, AdapterIdentity,
-    AdapterVersion, AttachedModelObservation, ConfiguredInstance, ConfiguredInstanceId,
-    DriverDescriptor, EndpointAudience, EndpointAuthorization, EntitlementState, ExecutionHostId,
-    ExtensionNamespace, HarnessConfigurationPosture, HarnessRpcPolicy, HarnessSchedulingBounds,
-    HostServiceKind, InstancePolicyId, InstanceRevision, InstanceTargetRef, IntegrationFamilyId,
-    ModelArtifactBinding, ModelId, ModelRoute, ModelRouteId, ModelRouteRevision,
-    OperationRequirements, PreflightContext, PreflightFailure, PreflightPlan, ProtocolFacadeId,
-    ProviderAgentBinding, ProviderAgentId, ProviderAgentVersion, RuntimeReadiness,
+    AdapterVersion, ConfiguredInstance, ConfiguredInstanceId, DriverDescriptor, EndpointAudience,
+    EndpointAuthorization, EntitlementState, ExecutionHostId, ExtensionNamespace,
+    HarnessConfigurationPosture, HarnessRpcPolicy, HarnessSchedulingBounds, HostServiceKind,
+    InstancePolicyId, InstanceRevision, InstanceTargetRef, IntegrationFamilyId, ModelId,
+    ModelRoute, ModelRouteId, ModelRouteRevision, OperationRequirements, PreflightContext,
+    PreflightFailure, PreflightPlan, ProtocolFacadeId, RuntimeReadiness,
     SessionProviderStatePolicy, SupportAuthority, TransportFamilyId, preflight,
 };
 
 use crate::{SyntheticProfile, profile_shape::ProfileShape};
 
-mod artifact;
-pub(crate) mod attached_runtime;
 mod capabilities;
 mod interface_version;
-mod managed;
 
 pub(crate) struct ProfilePreflightFixture {
     driver: DriverDescriptor,
     instance: ConfiguredInstance,
     route: ModelRoute,
-    artifact: Option<ModelArtifactBinding>,
-    attached_model_observation: Option<AttachedModelObservation>,
     access_profile: AccessProfile,
     access_status: AccessStatus,
     requirements: OperationRequirements,
@@ -73,14 +67,6 @@ impl ProfilePreflightFixture {
             valid(InstancePolicyId::new, "fixture-profile-policy"),
             capabilities.clone(),
         );
-        let instance = if profile == SyntheticProfile::ProviderManagedRemoteHarness {
-            instance.with_provider_agent(ProviderAgentBinding::new(
-                valid(ProviderAgentId::new, "fixture-managed-agent"),
-                valid(ProviderAgentVersion::new, "7"),
-            ))
-        } else {
-            instance
-        };
         let route = ModelRoute::new(
             valid(ModelRouteId::new, shape.route_id),
             valid(ModelRouteRevision::new, "fixture-route-revision-1"),
@@ -109,8 +95,6 @@ impl ProfilePreflightFixture {
             .with_endpoint_authorizations([EndpointAuthorization::Allowed])
             .with_runtime_readiness([RuntimeReadiness::Ready])
             .with_support_authorities([support_authority]);
-        let artifact =
-            (profile == SyntheticProfile::OwnedSelfHosted).then(artifact::fixture_artifact);
         let mut requirements = OperationRequirements::new(
             shape.layer,
             shape.operation_shape,
@@ -128,21 +112,6 @@ impl ProfilePreflightFixture {
                 .with_session_access_policy(crate::profile_session_access::policy(profile))
                 .with_session_provider_state_policy(SessionProviderStatePolicy::Prohibited);
         }
-        if profile == SyntheticProfile::RealtimeMediaDirectSession {
-            requirements =
-                requirements.with_realtime_media(swallowtail_core::RealtimeMediaRequirements::new(
-                    valid(ModelId::new, shape.model_id),
-                    crate::realtime_media_fixture::realtime_media_config(),
-                ));
-        }
-        if profile == SyntheticProfile::LocallyContinuedDirectSession {
-            requirements = requirements.with_direct_continuation(
-                swallowtail_core::DirectContinuationRequirements::new(
-                    valid(ModelId::new, shape.model_id),
-                    crate::direct_continuation_fixture::config(),
-                ),
-            );
-        }
         if profile == SyntheticProfile::RemoteAcpHarness {
             requirements = requirements.with_remote_acp(crate::remote_acp_requirements(
                 swallowtail_core::RemoteAcpTransport::StreamableHttpSse,
@@ -153,8 +122,6 @@ impl ProfilePreflightFixture {
             driver,
             instance,
             route,
-            artifact,
-            attached_model_observation: None,
             access_profile,
             access_status,
             requirements,
@@ -193,36 +160,15 @@ impl ProfilePreflightFixture {
         preflight(&self.context(), &self.requirements)
     }
 
-    pub(crate) fn preflight_without_artifact(&self) -> Result<PreflightPlan, PreflightFailure> {
-        preflight(
-            &PreflightContext::new(
-                &self.driver,
-                &self.instance,
-                &self.access_profile,
-                &self.access_status,
-                self.available_services.iter().copied(),
-            )
-            .with_model_route(&self.route),
-            &self.requirements,
-        )
-    }
-
     pub(crate) fn context(&self) -> PreflightContext<'_> {
-        let mut context = PreflightContext::new(
+        PreflightContext::new(
             &self.driver,
             &self.instance,
             &self.access_profile,
             &self.access_status,
             self.available_services.iter().copied(),
         )
-        .with_model_route(&self.route);
-        if let Some(artifact) = &self.artifact {
-            context = context.with_model_artifact(artifact);
-        }
-        if let Some(observation) = &self.attached_model_observation {
-            context = context.with_attached_model_observation(observation);
-        }
-        context
+        .with_model_route(&self.route)
     }
 
     pub(crate) const fn driver(&self) -> &DriverDescriptor {
@@ -231,10 +177,6 @@ impl ProfilePreflightFixture {
 
     pub(crate) const fn instance(&self) -> &ConfiguredInstance {
         &self.instance
-    }
-
-    pub(crate) const fn artifact(&self) -> Option<&ModelArtifactBinding> {
-        self.artifact.as_ref()
     }
 }
 

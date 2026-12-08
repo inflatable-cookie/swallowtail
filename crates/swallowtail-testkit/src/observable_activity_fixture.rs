@@ -18,8 +18,6 @@ pub enum ObservableActivityFixtureCase {
     Unavailable,
     /// Activity correlated to a provider callback.
     CallbackCorrelation,
-    /// Activity correlated to a consumer-owned direct tool.
-    DirectToolCorrelation,
     /// Non-terminal assistant text.
     IntermediateAssistant,
     /// Terminal assistant answer text.
@@ -49,7 +47,6 @@ impl ObservableActivityTraceFixture {
             ObservableActivityFixtureCase::CompletionOnly => lifecycle::completion_only(),
             ObservableActivityFixtureCase::Unavailable => lifecycle::unavailable(),
             ObservableActivityFixtureCase::CallbackCorrelation => interaction::callback(),
-            ObservableActivityFixtureCase::DirectToolCorrelation => interaction::direct_tool(),
             ObservableActivityFixtureCase::IntermediateAssistant => {
                 interaction::intermediate_assistant()
             }

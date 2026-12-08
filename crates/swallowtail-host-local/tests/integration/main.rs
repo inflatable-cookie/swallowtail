@@ -10,8 +10,6 @@ mod hosted_services;
 mod local_composition;
 #[path = "../local_services.rs"]
 mod local_services;
-#[path = "../owned_serving_services.rs"]
-mod owned_serving_services;
 #[path = "../sign_in_ports.rs"]
 mod sign_in_ports;
 #[path = "../watcher_bridge.rs"]

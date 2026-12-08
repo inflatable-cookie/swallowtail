@@ -6,7 +6,6 @@ use crate::InterfaceVersionBinding;
 use crate::access::SupportAuthority;
 use crate::identity::AdapterId;
 use crate::model::{ModelId, ProviderId};
-use crate::provider_agent::ProviderAgentBinding;
 use crate::requirement::CapabilityProfile;
 use crate::runtime_identity::{
     AccessProfileId, ConfiguredInstanceId, ExecutionHostId, InstanceOwnership, InstancePolicyId,
@@ -28,7 +27,6 @@ pub struct ConfiguredInstance {
     protocol_facade_id: ProtocolFacadeId,
     policy_id: InstancePolicyId,
     capabilities: CapabilityProfile,
-    provider_agent: Option<ProviderAgentBinding>,
     interface_versions: BTreeSet<InterfaceVersionBinding>,
     harness_rpc_policy: Option<HarnessRpcPolicy>,
     harness_configuration_posture: Option<HarnessConfigurationPosture>,
@@ -63,7 +61,6 @@ impl ConfiguredInstance {
             protocol_facade_id,
             policy_id,
             capabilities,
-            provider_agent: None,
             interface_versions: BTreeSet::new(),
             harness_rpc_policy: None,
             harness_configuration_posture: None,
@@ -134,19 +131,6 @@ impl ConfiguredInstance {
     /// Returns capabilities admitted at the instance scope.
     pub const fn capabilities(&self) -> &CapabilityProfile {
         &self.capabilities
-    }
-
-    #[must_use]
-    /// Binds exact provider-agent identity and version evidence.
-    pub fn with_provider_agent(mut self, binding: ProviderAgentBinding) -> Self {
-        self.provider_agent = Some(binding);
-        self
-    }
-
-    #[must_use]
-    /// Returns provider-agent evidence, when the route has one.
-    pub const fn provider_agent(&self) -> Option<&ProviderAgentBinding> {
-        self.provider_agent.as_ref()
     }
 
     #[must_use]

@@ -17,18 +17,6 @@ pub enum SyntheticProfile {
     AttachedNetworkHarness,
     /// Direct hosted model API without a harness process.
     HostedDirectApi,
-    /// Provider-managed remote harness lifecycle.
-    ProviderManagedRemoteHarness,
-    /// Direct session whose continuation state belongs to one connection.
-    ConnectionScopedDirectSession,
-    /// Direct session continued from portable local state.
-    LocallyContinuedDirectSession,
-    /// Duplex realtime media session.
-    RealtimeMediaDirectSession,
-    /// Externally owned self-hosted model server.
-    AttachedSelfHosted,
-    /// Host-owned self-hosted model server.
-    OwnedSelfHosted,
 }
 
 /// Portable invariant proven by a synthetic conformance profile.
@@ -78,6 +66,10 @@ pub enum ConformanceAssertion {
     WorkingResourceWriteCallback,
     /// Ambient harness policy is represented rather than inferred.
     AmbientHarnessAuthority,
+    /// Provider retention is selected explicitly.
+    DurableRetentionExplicit,
+    /// Native harness budget remains distinct from host interruption.
+    NativeBudgetIndependent,
     /// Delegated authentication remains distinct from secret credentials.
     DelegatedAuthentication,
     /// Configured and observed host topology remains exact.
@@ -94,48 +86,6 @@ pub enum ConformanceAssertion {
     DirectRunOutputBound,
     /// Direct interactive sessions may operate without a working resource.
     DirectSessionNoResource,
-    /// Connection-scoped leases end with their owning session.
-    ConnectionScopedLeaseLifecycle,
-    /// Billed cost evidence is scoped to one turn.
-    BilledCostTurnScoped,
-    /// Private continuation state does not imply restart recovery.
-    NoImplicitSessionRecovery,
-    /// Provider-reported evidence remains distinct from host truth.
-    ProviderEvidenceSeparated,
-    /// Attached serving processes are never stopped by Swallowtail.
-    AttachedServiceNeverStopped,
-    /// Host-owned serving processes are stopped during cleanup.
-    OwnedServiceStops,
-    /// Host-owned serving instances hold an explicit artifact lease.
-    OwnedArtifactLease,
-    /// Published serving endpoints remain bound to the prepared instance.
-    OwnedEndpointBinding,
-    /// Owned serving cleanup follows the required release ordering.
-    OwnedCleanupOrdered,
-    /// Provider-managed harness ownership and lifecycle remain explicit.
-    ProviderManagedHarnessLifecycle,
-    /// Durable provider retention is selected rather than assumed.
-    DurableRetentionExplicit,
-    /// Provider-managed recovery requires an explicit operation.
-    ManagedRecoveryExplicit,
-    /// Remote resource deletion reports the provider's exact result.
-    OwnedRemoteDeletionTruth,
-    /// Native harness budget controls remain independent.
-    NativeBudgetIndependent,
-    /// Transcript deletion is not claimed without provider evidence.
-    NoTranscriptDeletionClaim,
-    /// Realtime media input, output, and control stay type-separated.
-    RealtimeMediaBoundary,
-    /// Realtime events preserve provider order.
-    RealtimeMediaOrdering,
-    /// Realtime interruption terminates the owning session.
-    RealtimeMediaInterruptionEndsSession,
-    /// Planned connection rollover is explicit and observable.
-    PlannedConnectionRollover,
-    /// Rollover does not claim unavailable replay.
-    RolloverNoReplay,
-    /// Rollover closes the prior connection before replacement use.
-    RolloverCleanupOrdered,
     /// External interface versions are qualified before use.
     InterfaceVersionQualified,
     /// Harness policy matches the prepared selection exactly.
@@ -146,20 +96,8 @@ pub enum ConformanceAssertion {
     CommandAcknowledgement,
     /// Harness UI requests can be relayed to a consumer.
     HarnessUiRelay,
-    /// Each direct attempt has separate explicit authorization.
-    ExplicitAttemptAuthorization,
-    /// Consumer-owned tools use the portable request/result exchange.
-    ConsumerToolExchange,
-    /// Private continuation state is bounded and non-serializable.
-    PrivateContinuationBounded,
-    /// Provider cache behavior is represented explicitly.
-    ProviderCachePosture,
     /// Request-scoped leases end with their owning request.
     RequestScopedLeaseLifecycle,
-    /// Attached runtime identity matches the prepared binding.
-    AttachedRuntimeBinding,
-    /// Runtime-managed model residency remains explicit.
-    RuntimeManagedResidency,
     /// Versions outside a closed compatibility window are rejected.
     ClosedCompatibilityWindow,
     /// Harness configuration matches the prepared evidence exactly.
@@ -272,57 +210,9 @@ pub fn run_hosted_direct_api_profile() -> ConformanceReport {
 }
 
 #[must_use]
-/// Runs the connection-scoped direct-session profile.
-pub fn run_connection_scoped_direct_session_profile() -> ConformanceReport {
-    crate::profile_direct_session::run()
-}
-
-#[must_use]
-/// Runs the locally continued direct-session profile.
-pub fn run_locally_continued_direct_session_profile() -> ConformanceReport {
-    crate::profile_local_continuation::run()
-}
-
-#[must_use]
-/// Runs the realtime media direct-session profile.
-pub fn run_realtime_media_direct_session_profile() -> ConformanceReport {
-    crate::profile_realtime_media::run()
-}
-
-#[must_use]
-/// Runs planned realtime connection-rollover assertions.
-pub fn run_realtime_rollover_boundary_assertions() -> ConformanceReport {
-    crate::profile_realtime_rollover::run()
-}
-
-#[must_use]
-/// Runs the provider-managed remote harness profile.
-pub fn run_provider_managed_harness_profile() -> ConformanceReport {
-    crate::profile_managed_harness::run()
-}
-
-#[must_use]
 /// Runs the attached network harness profile.
 pub fn run_attached_network_harness_profile() -> ConformanceReport {
     crate::profile_network_harness::run()
-}
-
-#[must_use]
-/// Runs the externally owned self-hosted serving profile.
-pub fn run_attached_self_hosted_profile() -> ConformanceReport {
-    crate::profile_attached::run()
-}
-
-#[must_use]
-/// Runs assertions specific to attached runtime identity and residency.
-pub fn run_attached_runtime_boundary_assertions() -> ConformanceReport {
-    crate::profile_attached_runtime::run()
-}
-
-#[must_use]
-/// Runs the host-owned self-hosted serving profile.
-pub fn run_owned_self_hosted_profile() -> ConformanceReport {
-    crate::profile_owned::run()
 }
 
 #[must_use]
@@ -341,11 +231,5 @@ pub fn run_all_synthetic_profiles() -> Vec<ConformanceReport> {
         crate::profile_remote_acp::run_with_common_contract(&common),
         crate::profile_network_harness::run_with_common_contract(&common),
         crate::profile_hosted::run_with_common_contract(&common),
-        crate::profile_managed_harness::run_with_common_contract(&common),
-        crate::profile_direct_session::run_with_common_contract(&common),
-        crate::profile_local_continuation::run_with_common_contract(&common),
-        crate::profile_realtime_media::run_with_common_contract(&common),
-        crate::profile_attached::run_with_common_contract(&common),
-        crate::profile_owned::run_with_common_contract(&common),
     ]
 }

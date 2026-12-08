@@ -34,28 +34,6 @@ impl ProfileShape {
             SyntheticProfile::RemoteAcpHarness => Self::remote_acp(),
             SyntheticProfile::AttachedNetworkHarness => Self::network_harness(),
             SyntheticProfile::HostedDirectApi => Self::hosted(),
-            SyntheticProfile::ProviderManagedRemoteHarness => {
-                crate::profile_managed_harness_shape::shape()
-            }
-            SyntheticProfile::ConnectionScopedDirectSession => Self::direct_session(),
-            SyntheticProfile::LocallyContinuedDirectSession => Self::local_continuation(),
-            SyntheticProfile::RealtimeMediaDirectSession => {
-                crate::profile_realtime_media_shape::shape()
-            }
-            SyntheticProfile::AttachedSelfHosted => Self::self_hosted(
-                "fixture.driver.attached",
-                "fixture.instance.attached",
-                "fixture.route.attached",
-                "fixture.access.attached",
-                InstanceOwnership::ExternalAttached,
-            ),
-            SyntheticProfile::OwnedSelfHosted => Self::self_hosted(
-                "fixture.driver.owned",
-                "fixture.instance.owned",
-                "fixture.route.owned",
-                "fixture.access.owned",
-                InstanceOwnership::HostOwnedEphemeral,
-            ),
         }
     }
 
@@ -187,60 +165,6 @@ impl ProfileShape {
         }
     }
 
-    fn direct_session() -> Self {
-        Self {
-            adapter_id: "fixture.driver.direct-session",
-            integration_family: "fixture-provider",
-            transport_family: "connection-stream",
-            instance_id: "fixture.instance.direct-session",
-            route_id: "fixture.route.direct-session",
-            model_id: "fixture-model-direct-session",
-            access_profile_id: "fixture.access.direct-session",
-            audience: "fixture-direct-session-api",
-            role: DriverRole::InteractiveSession,
-            layer: ExecutionLayer::DirectModelInference,
-            operation_shape: OperationShape::InteractiveSession,
-            ownership: InstanceOwnership::ExternalAttached,
-            credential: CredentialMechanism::ApiKey,
-            credential_state: CredentialState::Ready,
-            metering: EntitlementMetering::PayAsYouGo,
-            required_services: vec![
-                HostServiceKind::Task,
-                HostServiceKind::BlockingWork,
-                HostServiceKind::Time,
-                HostServiceKind::Network,
-                HostServiceKind::Credential,
-            ],
-        }
-    }
-
-    fn local_continuation() -> Self {
-        Self {
-            adapter_id: "fixture.driver.local-continuation",
-            integration_family: "fixture-provider",
-            transport_family: "http-sse-continuation",
-            instance_id: "fixture.instance.local-continuation",
-            route_id: "fixture.route.local-continuation",
-            model_id: "fixture-model-local-continuation",
-            access_profile_id: "fixture.access.local-continuation",
-            audience: "fixture-local-continuation-api",
-            role: DriverRole::InteractiveSession,
-            layer: ExecutionLayer::DirectModelInference,
-            operation_shape: OperationShape::InteractiveSession,
-            ownership: InstanceOwnership::ExternalAttached,
-            credential: CredentialMechanism::ApiKey,
-            credential_state: CredentialState::Ready,
-            metering: EntitlementMetering::PayAsYouGo,
-            required_services: vec![
-                HostServiceKind::Task,
-                HostServiceKind::BlockingWork,
-                HostServiceKind::Time,
-                HostServiceKind::Network,
-                HostServiceKind::Credential,
-            ],
-        }
-    }
-
     fn network_harness() -> Self {
         Self {
             adapter_id: "fixture.driver.network-harness",
@@ -266,46 +190,6 @@ impl ProfileShape {
                 HostServiceKind::Credential,
                 HostServiceKind::WorkingResource,
             ],
-        }
-    }
-
-    fn self_hosted(
-        adapter_id: &'static str,
-        instance_id: &'static str,
-        route_id: &'static str,
-        access_profile_id: &'static str,
-        ownership: InstanceOwnership,
-    ) -> Self {
-        let required_services = if ownership == InstanceOwnership::HostOwnedEphemeral {
-            vec![
-                HostServiceKind::Task,
-                HostServiceKind::BlockingWork,
-                HostServiceKind::Time,
-                HostServiceKind::Process,
-                HostServiceKind::Network,
-                HostServiceKind::ModelArtifact,
-                HostServiceKind::ServingEndpoint,
-            ]
-        } else {
-            vec![HostServiceKind::Task, HostServiceKind::Time]
-        };
-        Self {
-            adapter_id,
-            integration_family: "fixture-local-runtime",
-            transport_family: "local-service",
-            instance_id,
-            route_id,
-            model_id: "fixture-model-local",
-            access_profile_id,
-            audience: "fixture-local-runtime",
-            role: DriverRole::ServingInstanceLifecycle,
-            layer: ExecutionLayer::DirectModelInference,
-            operation_shape: OperationShape::StructuredRun,
-            ownership,
-            credential: CredentialMechanism::LocalUnauthenticated,
-            credential_state: CredentialState::NotRequired,
-            metering: EntitlementMetering::LocalCompute,
-            required_services,
         }
     }
 }

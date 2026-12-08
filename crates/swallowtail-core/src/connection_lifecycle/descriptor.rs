@@ -1,6 +1,4 @@
-use super::identity::{
-    AddableRouteId, ConfigFieldId, CredentialFieldId, EnvironmentVariableName, FieldLabel,
-};
+use super::identity::{AddableRouteId, ConfigFieldId, CredentialFieldId, FieldLabel};
 use crate::identity::AdapterIdentity;
 use crate::registration::SignInAction;
 use std::collections::{BTreeMap, BTreeSet};
@@ -59,11 +57,10 @@ pub struct CredentialFieldDescriptor {
     id: CredentialFieldId,
     label: FieldLabel,
     visibility: CredentialFieldVisibility,
-    environment_name: Option<EnvironmentVariableName>,
 }
 
 impl CredentialFieldDescriptor {
-    /// Creates a credential-field descriptor without an environment name.
+    /// Creates a credential-field descriptor.
     #[must_use]
     pub const fn new(
         id: CredentialFieldId,
@@ -74,15 +71,7 @@ impl CredentialFieldDescriptor {
             id,
             label,
             visibility,
-            environment_name: None,
         }
-    }
-
-    #[must_use]
-    /// Names an environment variable the host may use. The name is not a value.
-    pub fn with_environment_name(mut self, name: EnvironmentVariableName) -> Self {
-        self.environment_name = Some(name);
-        self
     }
 
     #[must_use]
@@ -101,12 +90,6 @@ impl CredentialFieldDescriptor {
     /// Returns whether the field is secret or public.
     pub const fn visibility(&self) -> CredentialFieldVisibility {
         self.visibility
-    }
-
-    #[must_use]
-    /// Returns the optional environment-variable name, when advertised.
-    pub const fn environment_name(&self) -> Option<&EnvironmentVariableName> {
-        self.environment_name.as_ref()
     }
 }
 

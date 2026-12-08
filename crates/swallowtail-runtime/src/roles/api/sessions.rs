@@ -317,3 +317,58 @@ impl ResumeSessionRequest {
     }
 }
 
+/// Input for one turn on an already open interactive session.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TurnRequest {
+    state: TurnRequestState,
+}
+
+impl TurnRequest {
+    /// Creates a turn request with no deadline, attachments, or output schema.
+    pub fn new(turn_id: RuntimeTurnId, content: OperationContent) -> Self {
+        Self::new_inner(turn_id, content)
+    }
+
+    /// Adds the absolute turn deadline.
+    pub const fn with_deadline(mut self, deadline: Deadline) -> Self {
+        self.with_deadline_inner(deadline)
+    }
+
+    /// Replaces the attachment set with the supplied descriptors.
+    pub fn with_attachments(
+        mut self,
+        attachments: impl IntoIterator<Item = AttachmentDescriptor>,
+    ) -> Self {
+        self.with_attachments_inner(attachments)
+    }
+
+    /// Requests output conforming to the supplied structured descriptor.
+    pub fn with_structured_output(mut self, output: StructuredOutputDescriptor) -> Self {
+        self.with_structured_output_inner(output)
+    }
+
+    /// Returns the caller-assigned runtime turn identity.
+    pub const fn turn_id(&self) -> &RuntimeTurnId {
+        self.turn_id_inner()
+    }
+
+    /// Returns the user content sent on this turn.
+    pub const fn content(&self) -> &OperationContent {
+        self.content_inner()
+    }
+
+    /// Returns the absolute turn deadline when present.
+    pub const fn deadline(&self) -> Option<Deadline> {
+        self.deadline_inner()
+    }
+
+    /// Iterates over attachments in caller order.
+    pub fn attachments(&self) -> impl ExactSizeIterator<Item = &AttachmentDescriptor> {
+        self.attachments_inner()
+    }
+
+    /// Returns the requested structured-output descriptor when present.
+    pub const fn structured_output(&self) -> Option<&StructuredOutputDescriptor> {
+        self.structured_output_inner()
+    }
+}

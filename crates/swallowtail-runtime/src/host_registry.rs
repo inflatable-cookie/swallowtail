@@ -3,10 +3,10 @@
 use crate::debug_observation::{DebugObservation, DebugObservationKind, failure_debug_observation};
 use crate::{
     AttachmentService, BlockingWorkService, CredentialService, DeviceCodeDisplayService,
-    DiagnosticObserver, LoopbackCallbackService, ModelArtifactService, NetworkPolicyService,
-    ProcessService, RegisteredToolBridgeHostService, RuntimeFailure, SchemaService,
-    ScopedTaskService, ServingEndpointService, TimeService, UrlOpenService,
-    WatcherBridgeHostService, WatcherHostService, WorkingResourceIoService, WorkingResourceService,
+    DiagnosticObserver, LoopbackCallbackService, NetworkPolicyService, ProcessService,
+    RegisteredToolBridgeHostService, RuntimeFailure, SchemaService, ScopedTaskService, TimeService,
+    UrlOpenService, WatcherBridgeHostService, WatcherHostService, WorkingResourceIoService,
+    WorkingResourceService,
 };
 use std::collections::BTreeSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -31,8 +31,6 @@ pub struct HostServices {
     working_resource: Option<Arc<dyn WorkingResourceService>>,
     working_resource_io: Option<Arc<dyn WorkingResourceIoService>>,
     attachment: Option<Arc<dyn AttachmentService>>,
-    model_artifact: Option<Arc<dyn ModelArtifactService>>,
-    serving_endpoint: Option<Arc<dyn ServingEndpointService>>,
     schema: Option<Arc<dyn SchemaService>>,
     diagnostic_observer: Option<Arc<dyn DiagnosticObserver>>,
     idiom_source: Option<Arc<dyn IdiomSource>>,
@@ -60,8 +58,6 @@ impl HostServices {
             working_resource: None,
             working_resource_io: None,
             attachment: None,
-            model_artifact: None,
-            serving_endpoint: None,
             schema: None,
             diagnostic_observer: None,
             idiom_source: None,
@@ -153,20 +149,6 @@ impl HostServices {
     #[must_use]
     pub fn with_attachment(mut self, service: Arc<dyn AttachmentService>) -> Self {
         self.attachment = Some(service);
-        self
-    }
-
-    /// Registers the model-artifact materialization service.
-    #[must_use]
-    pub fn with_model_artifact(mut self, service: Arc<dyn ModelArtifactService>) -> Self {
-        self.model_artifact = Some(service);
-        self
-    }
-
-    /// Registers the serving-endpoint service.
-    #[must_use]
-    pub fn with_serving_endpoint(mut self, service: Arc<dyn ServingEndpointService>) -> Self {
-        self.serving_endpoint = Some(service);
         self
     }
 
@@ -299,18 +281,6 @@ impl HostServices {
     #[must_use]
     pub fn attachment(&self) -> Option<&Arc<dyn AttachmentService>> {
         self.attachment.as_ref()
-    }
-
-    /// Returns the model-artifact service when registered.
-    #[must_use]
-    pub fn model_artifact(&self) -> Option<&Arc<dyn ModelArtifactService>> {
-        self.model_artifact.as_ref()
-    }
-
-    /// Returns the serving-endpoint service when registered.
-    #[must_use]
-    pub fn serving_endpoint(&self) -> Option<&Arc<dyn ServingEndpointService>> {
-        self.serving_endpoint.as_ref()
     }
 
     /// Returns the schema service when registered.
@@ -447,12 +417,6 @@ impl HostServices {
         }
         if self.attachment.is_some() {
             kinds.insert(HostServiceKind::Attachment);
-        }
-        if self.model_artifact.is_some() {
-            kinds.insert(HostServiceKind::ModelArtifact);
-        }
-        if self.serving_endpoint.is_some() {
-            kinds.insert(HostServiceKind::ServingEndpoint);
         }
         if self.schema.is_some() {
             kinds.insert(HostServiceKind::Schema);

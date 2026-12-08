@@ -8,9 +8,9 @@ use swallowtail_core::{
 };
 use swallowtail_runtime::{
     BoxFuture, CallbackId, CallbackPayload, CallbackRequest, CallbackResponse, CallbackResult,
-    CancellationAcknowledgement, CancellationControl, CleanupOutcome, OperationContent,
-    OperationPolicy, ProviderRetentionPolicy, RequestId, RuntimeFailure, RuntimeRunId,
-    StructuredRunRequest, TerminalOutcome, TerminalStatus, WorkingResourceRef,
+    CancellationAcknowledgement, CancellationControl, OperationContent, OperationPolicy,
+    ProviderRetentionPolicy, RequestId, RuntimeFailure, RuntimeRunId, StructuredRunRequest,
+    WorkingResourceRef,
 };
 
 pub(crate) fn run() -> ConformanceReport {
@@ -81,13 +81,9 @@ pub(crate) fn run() -> ConformanceReport {
         CancellationAcknowledgement::AlreadyRequested
     );
 
-    let terminal = TerminalOutcome::new(TerminalStatus::Completed, CleanupOutcome::Clean);
-    assert_eq!(terminal.remote_resource_deletions().count(), 0);
-
     report.record(ConformanceAssertion::SessionLifecycle);
     report.record(ConformanceAssertion::CallbackExchange);
     report.record(ConformanceAssertion::DurableRetentionExplicit);
-    report.record(ConformanceAssertion::NoTranscriptDeletionClaim);
     report
 }
 

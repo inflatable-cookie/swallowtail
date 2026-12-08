@@ -3,16 +3,12 @@ use crate::executable_launch::LocalExecutableLaunch;
 use crate::hosted::{LocalCredentialApproval, LocalEndpointApproval};
 use crate::limits::{LocalMaterializationLimits, LocalProcessLimits};
 use crate::materialization::LocalMaterializationState;
-use crate::model_artifact::{LocalModelArtifactApproval, LocalModelArtifactLeaseState};
-use crate::serving_endpoint::LocalServingEndpointState;
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use swallowtail_core::{
-    DEFAULT_MAX_WATCHERS_PER_TURN, ExecutionHostId, ModelArtifactRef, WatcherOperationData,
-};
+use swallowtail_core::{DEFAULT_MAX_WATCHERS_PER_TURN, WatcherOperationData};
 use swallowtail_runtime::{
     AttachmentRef, CheckedProcessRef, CredentialRef, EndpointRef, EnvironmentRef, ExecutableRef,
     ProcessRequest, REGISTERED_TOOL_CLEANUP_BUDGET, RegisteredToolDispatcher, SchemaRef,
@@ -33,7 +29,6 @@ pub(crate) struct LocalApprovals {
     pub(crate) schemas: HashMap<SchemaRef, PathBuf>,
     pub(crate) endpoints: HashMap<EndpointRef, LocalEndpointApproval>,
     pub(crate) credentials: HashMap<CredentialRef, LocalCredentialApproval>,
-    pub(crate) model_artifacts: HashMap<ModelArtifactRef, LocalModelArtifactApproval>,
     pub(crate) watcher_operations: HashMap<WatcherOperationData, ProcessRequest>,
 }
 
@@ -42,7 +37,6 @@ pub struct LocalProcessHostBuilder {
     limits: LocalProcessLimits,
     materialization_limits: LocalMaterializationLimits,
     pub(crate) temporary_root: PathBuf,
-    pub(crate) execution_host_id: Option<ExecutionHostId>,
     pub(crate) approvals: LocalApprovals,
     pub(crate) watcher_capacity: usize,
     pub(crate) task_reap_capacity: usize,
@@ -240,9 +234,6 @@ impl LocalProcessHostBuilder {
             approvals: Arc::new(self.approvals),
             materialization: Arc::new(LocalMaterializationState::new(self.temporary_root)),
             credential_leases: Arc::new(LocalCredentialLeaseState::default()),
-            model_artifact_leases: Arc::new(LocalModelArtifactLeaseState::default()),
-            serving_endpoints: Arc::new(LocalServingEndpointState::default()),
-            execution_host_id: self.execution_host_id,
             watcher_capacity: self.watcher_capacity,
             task_reap_capacity: self.task_reap_capacity,
             registered_tool_dispatcher: self.registered_tool_dispatcher,
@@ -261,9 +252,6 @@ pub struct LocalProcessHost {
     pub(crate) approvals: Arc<LocalApprovals>,
     pub(crate) materialization: Arc<LocalMaterializationState>,
     pub(crate) credential_leases: Arc<LocalCredentialLeaseState>,
-    pub(crate) model_artifact_leases: Arc<LocalModelArtifactLeaseState>,
-    pub(crate) serving_endpoints: Arc<LocalServingEndpointState>,
-    pub(crate) execution_host_id: Option<ExecutionHostId>,
     pub(crate) watcher_capacity: usize,
     pub(crate) task_reap_capacity: usize,
     pub(crate) registered_tool_dispatcher: Option<Arc<dyn RegisteredToolDispatcher>>,
@@ -305,7 +293,6 @@ impl LocalProcessHost {
             limits,
             materialization_limits: LocalMaterializationLimits::default(),
             temporary_root: std::env::temp_dir(),
-            execution_host_id: None,
             approvals: LocalApprovals::default(),
             watcher_capacity: DEFAULT_MAX_WATCHERS_PER_TURN,
             task_reap_capacity: DEFAULT_TASK_REAP_CAPACITY,

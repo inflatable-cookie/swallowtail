@@ -55,6 +55,18 @@ projections. Ollama, llama.cpp attached and Kimi Platform also retire their
 addable-route handoff. Recover the old interfaces and frozen evidence from
 [v0.7.1](https://github.com/inflatable-cookie/swallowtail/tree/v0.7.1).
 
+## Shared Runtime Users
+
+| Surface | Retained user |
+| --- | --- |
+| Session bindings, replay, provider-session history and reconciliation | Codex app-server and OpenCode HTTP use the provider's exact session and turn evidence. Pi SDK and Claude Agent SDK use ordinary continuation under their qualified policies. |
+| Working-state restoration | Codex app-server and OpenCode HTTP reconcile after restart. Generic ACP opens a fresh session with explicit context loss. |
+| Detachment and managed recovery | OpenCode HTTP detaches active turns where qualified and reports bounded gateway recovery with separate request-budget evidence. |
+| Local process, credential and working-resource services | Codex, Claude Agent SDK, Pi and generic ACP use the host boundary to launch and join their operation work. OpenCode uses it for the managed server lifecycle. |
+| Callbacks, registered-tool lease and stdio courier, and provider-free fixtures | Bovine Desktop exercises the Claude Agent SDK path. Longhorn exercises admission, correlated tool calls and cancellation. Soundcheck uses the Codex prepared paths. |
+| `RuntimeEventKind::DirectToolCallAvailable` and its opaque ID | Soundcheck and Bovine Desktop handle this event in exhaustive progress matches. |
+| Model catalogue metadata and HTTP event decoding | OpenCode projects provider display and tool support. Compatible Chat reports the display name, and OpenCode HTTP decodes bounded SSE with the shared transport. |
+
 ## Register
 
 | Route | Tier | Consumer | Reason | What's lost | Status |

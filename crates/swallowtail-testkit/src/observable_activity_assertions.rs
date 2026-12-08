@@ -57,7 +57,6 @@ pub fn assert_observable_activity_contract() {
         ObservableActivityFixtureCase::CompletionOnly,
         ObservableActivityFixtureCase::Unavailable,
         ObservableActivityFixtureCase::CallbackCorrelation,
-        ObservableActivityFixtureCase::DirectToolCorrelation,
         ObservableActivityFixtureCase::IntermediateAssistant,
         ObservableActivityFixtureCase::FinalAssistant,
         ObservableActivityFixtureCase::ReasoningSummary,

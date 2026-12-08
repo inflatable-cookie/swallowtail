@@ -4,9 +4,8 @@ use std::error::Error;
 use std::fmt;
 use std::num::NonZeroU32;
 use swallowtail_core::{
-    AttachedRuntimeResidency, ExternalNetworkPolicy, ExternalSearchPolicy,
-    HarnessConfigurationPosture, HarnessIsolation, HarnessMode, PreflightPlan, ReasoningMode,
-    SafeDiagnostic,
+    ExternalNetworkPolicy, ExternalSearchPolicy, HarnessConfigurationPosture, HarnessIsolation,
+    HarnessMode, PreflightPlan, ReasoningMode, SafeDiagnostic,
 };
 
 mod harness_configuration;
@@ -25,7 +24,6 @@ pub struct OperationPolicy {
     provider_recovery: ProviderRecoveryPolicy,
     stream_reattachment: StreamReattachmentPolicy,
     harness_isolation: Option<HarnessIsolation>,
-    attached_runtime_residency: Option<AttachedRuntimeResidency>,
     harness_configuration_posture: Option<HarnessConfigurationPosture>,
 }
 
@@ -95,7 +93,6 @@ impl OperationPolicy {
             provider_recovery: ProviderRecoveryPolicy::Prohibited,
             stream_reattachment: StreamReattachmentPolicy::Disabled,
             harness_isolation: None,
-            attached_runtime_residency: None,
             harness_configuration_posture: None,
         })
     }
@@ -156,16 +153,6 @@ impl OperationPolicy {
     /// Selects one exact harness-isolation posture.
     pub const fn with_harness_isolation(mut self, isolation: HarnessIsolation) -> Self {
         self.harness_isolation = Some(isolation);
-        self
-    }
-
-    #[must_use]
-    /// Selects the attached-runtime residency posture.
-    pub const fn with_attached_runtime_residency(
-        mut self,
-        residency: AttachedRuntimeResidency,
-    ) -> Self {
-        self.attached_runtime_residency = Some(residency);
         self
     }
 
@@ -234,12 +221,6 @@ impl OperationPolicy {
     }
 
     #[must_use]
-    /// Returns the attached-runtime residency posture, when applicable.
-    pub const fn attached_runtime_residency(&self) -> Option<AttachedRuntimeResidency> {
-        self.attached_runtime_residency
-    }
-
-    #[must_use]
     /// Returns the harness configuration posture, when applicable.
     pub const fn harness_configuration_posture(&self) -> Option<HarnessConfigurationPosture> {
         self.harness_configuration_posture
@@ -255,22 +236,6 @@ pub fn validate_harness_isolation_policy(
         Ok(())
     } else {
         Err(IncompatibleOperationPolicy::harness_isolation_mismatch())
-    }
-}
-
-/// Rejects requests that omit or change the preflight-bound residency posture.
-pub fn validate_attached_runtime_residency_policy(
-    plan: &PreflightPlan,
-    policy: &OperationPolicy,
-) -> Result<(), IncompatibleOperationPolicy> {
-    let required = plan
-        .requirements()
-        .attached_runtime()
-        .map(swallowtail_core::AttachedRuntimeRequirements::residency);
-    if required == policy.attached_runtime_residency() {
-        Ok(())
-    } else {
-        Err(IncompatibleOperationPolicy::attached_runtime_residency_mismatch())
     }
 }
 
@@ -305,15 +270,6 @@ impl IncompatibleOperationPolicy {
             diagnostic: SafeDiagnostic::new(
                 "swallowtail.operation_policy_rejected",
                 "Harness isolation does not match the preflight-bound posture",
-            ),
-        }
-    }
-
-    fn attached_runtime_residency_mismatch() -> Self {
-        Self {
-            diagnostic: SafeDiagnostic::new(
-                "swallowtail.operation_policy_rejected",
-                "Attached-runtime residency does not match the preflight-bound posture",
             ),
         }
     }

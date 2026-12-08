@@ -1,6 +1,6 @@
 use crate::ContractKernelFixture;
 use swallowtail_core::{
-    Capability, CapabilityManifest, Diagnostic, EventEnvelope, ExtensionPolicy, RunRef, SessionRef,
+    Capability, CapabilityManifest, Diagnostic, EventEnvelope, ExtensionPolicy, SessionRef,
 };
 
 const CAPABILITY_RULE: &str = "Contract 003 capability rejection";
@@ -16,7 +16,7 @@ pub fn assert_contract_kernel(fixture: &ContractKernelFixture) {
         fixture.supported_capability(),
         fixture.unsupported_capability(),
     );
-    assert_reference_opacity(fixture.session_ref(), fixture.run_ref());
+    assert_reference_opacity(fixture.session_ref());
     assert_diagnostic_redaction(fixture.diagnostic());
     assert_extension_isolation(fixture.event_with_extension());
     assert_extension_policies(fixture.event_with_extension());
@@ -48,22 +48,16 @@ pub fn assert_capability_rejection(
     );
 }
 
-/// Proves provider session and run references remain opaque in debug output.
-pub fn assert_reference_opacity(session_ref: &SessionRef, run_ref: &RunRef) {
+/// Proves provider session references remain opaque in debug output.
+pub fn assert_reference_opacity(session_ref: &SessionRef) {
     let session_debug = format!("{session_ref:?}");
-    let run_debug = format!("{run_ref:?}");
-
     assert!(
         !session_debug.contains(session_ref.as_provider_value()),
         "{REFERENCE_RULE}: SessionRef debug output exposed its provider value"
     );
     assert!(
-        !run_debug.contains(run_ref.as_provider_value()),
-        "{REFERENCE_RULE}: RunRef debug output exposed its provider value"
-    );
-    assert!(
-        session_debug.contains("<opaque>") && run_debug.contains("<opaque>"),
-        "{REFERENCE_RULE}: default formatting did not mark references opaque"
+        session_debug.contains("<opaque>"),
+        "{REFERENCE_RULE}: default formatting did not mark the reference opaque"
     );
 }
 

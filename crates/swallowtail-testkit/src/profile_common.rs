@@ -231,7 +231,7 @@ fn assert_cleanup_visibility() {
 }
 
 fn assert_external_ownership() {
-    let fixture = ProfilePreflightFixture::new(SyntheticProfile::AttachedSelfHosted);
+    let fixture = ProfilePreflightFixture::new(SyntheticProfile::AttachedNetworkHarness);
     let plan = fixture.preflight().expect("attached preflight succeeds");
     assert_eq!(plan.ownership(), InstanceOwnership::ExternalAttached);
 

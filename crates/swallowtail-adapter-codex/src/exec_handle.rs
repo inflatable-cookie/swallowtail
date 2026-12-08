@@ -2,7 +2,7 @@ use crate::process_close::{AppServerTask, CloseBudget};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
-use swallowtail_core::{CancellationScope, RunRef, SafeDiagnostic};
+use swallowtail_core::{CancellationScope, SafeDiagnostic};
 use swallowtail_runtime::{
     BoxEventStream, BoxFuture, CancellationAcknowledgement, CancellationControl, CleanupOutcome,
     ProcessHandle, RequestId, RunHandle, RuntimeFailure, RuntimeRunId, TerminalOutcome,
@@ -130,10 +130,6 @@ impl RunHandle for CodexExecRunHandle {
 
     fn run_id(&self) -> &RuntimeRunId {
         &self.run_id
-    }
-
-    fn provider_run_ref(&self) -> Option<&RunRef> {
-        None
     }
 
     fn take_events(&mut self) -> Option<BoxEventStream> {

@@ -79,11 +79,6 @@ invocable through an existing inference route. The adapter must name that
 scope explicitly. Catalogue presence cannot imply deployment, entitlement,
 conversation, region, or transport compatibility.
 
-A serving-only lifecycle that returns an endpoint for another inference route
-has no independent catalogue responsibility. Its readiness checks may verify
-the selected served model without relabeling the serving operation as general
-model discovery.
-
 ## Identity Separation
 
 Model id, provider id, model route, provider resource reference, catalogue
@@ -100,38 +95,21 @@ providers without collapsing the gateway family into those providers.
 
 Provider-neutral model metadata may carry source-scoped observations for:
 
-- input and output modalities
-- provider-advertised reasoning support, distinct from named selectable modes
-- provider lifecycle status and timestamps
-- provider-advertised streaming behavior
-- inference or serving types
-- customization types
+- provider display name
+- provider-advertised tool support
 - token limits and other safe availability metadata already allowed by
   Contract 014
 
-Known common values use typed common vocabulary. A provider value newer than
-that vocabulary is retained only as a bounded, namespaced provider observation
-when it is safe and useful. It never becomes a known common value by string
-similarity. Missing fields mean unknown.
+Missing fields mean unknown.
 
-Provider lifecycle status is not universal runtime state. Active, legacy,
-deprecated, extended-access, or end-of-life evidence remains tied to the
-provider source and observation time. It cannot by itself enable or prohibit
-invocation. Optional lifecycle timestamps carry the same source scope and do
-not authorize billing or support assumptions.
-
-Advertised streaming, modality, inference, and customization observations are
-not Swallowtail runtime `Capability` claims. A driver or facade declares its
-implemented capabilities independently. Discovery cannot widen an operation
-request, configured route, or preflight plan.
+Catalogue observations describe evidence from the source. The driver declares
+implemented capabilities independently of discovery or catalogue metadata.
 
 ## Unknowns, Drift, And Bounds
 
-Generated SDK and provider enums are open to drift. Unknown semantic values
-that are safe catalogue metadata are preserved as bounded, namespaced
-observations. Unknown values never imply support. Invalid required identity,
-unsafe data, malformed structure, or exceeded bounds fails the catalogue
-operation rather than producing a misleading entry.
+Catalogue inputs may change with provider releases. Invalid required
+identity, unsafe data, malformed structure, or exceeded bounds fails the
+catalogue operation.
 
 Adapters fix maximum entry counts and maximum lengths for identifiers,
 presentation fields, provider-defined observation codes, and repeated

@@ -1,0 +1,1566 @@
+{
+  "route": "pi.sdk-sidecar",
+  "observation": "2026-12-08",
+  "claim_at_observation": {
+    "v1_ceiling": "1.1.0",
+    "v2_point": "1.1.0",
+    "posture": "qualified-only"
+  },
+  "official_channels": {
+    "npm_dist_tag": "1.8.0",
+    "github_latest_release": "v1.8.0"
+  },
+  "previous_ceiling": "1.1.0",
+  "candidate_points": [
+    "1.2.0",
+    "1.3.0",
+    "1.4.0",
+    "1.5.0",
+    "1.5.1",
+    "1.5.2",
+    "1.6.0",
+    "1.6.1",
+    "1.7.0",
+    "1.8.0"
+  ],
+  "unpublished_successor": "1.8.1",
+  "points": {
+    "1.1.0": {
+      "github_tag": "v1.1.0",
+      "github_commit": "abe508e1b89912adde45528136c3221eb69acdd7",
+      "fixture_lock_sha256": "2a2350f977e901254c5341d92a6e2288f1faec4a2fc220f72e2b81ecdcf64c82",
+      "packages": {
+        "pi-coding-agent": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.1.0.tgz",
+          "published": "2026-10-07T22:16:26.802Z",
+          "integrity": "sha512-SeEi/4hdcHNgA9UWlefZl7ZZpm3dzi2OoxNjDHsBJ9o298LNOtbL4DGKgitlEj6uCTccvtw6f2hlCkTPVJ2RXg==",
+          "tarball_sha256": "09cd8a0a43dbb1d81a67346b09400b439ce71d818caba4e963ea958846a1aed4",
+          "tree_sha256": "4b3fb2db29c80c2efe3e58c1a7fd6c3a3ea1513c214815dc034d2eb229110746",
+          "file_count": 1254,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/chord": "^1.1.0",
+            "@earendil-works/pi-agent-core": "^1.1.0",
+            "@earendil-works/pi-ai": "^1.1.0",
+            "@earendil-works/pi-codemode": "^1.1.0",
+            "@earendil-works/pi-mcp": "^1.1.0",
+            "@earendil-works/pi-tui": "^1.1.0",
+            "@silvia-odwyer/photon-node": "0.3.4",
+            "brace-expansion": "5.0.12",
+            "chalk": "6.0.0",
+            "cross-spawn": "7.0.6",
+            "diff": "8.0.4",
+            "grok-mermaid": "0.2.3",
+            "highlight.js": "10.7.3",
+            "hosted-git-info": "9.0.3",
+            "ignore": "7.0.8",
+            "jiti": "2.7.0",
+            "minimatch": "10.2.6",
+            "proper-lockfile": "4.1.2",
+            "quickjs-wasi": "3.6.2",
+            "semver": "7.8.5",
+            "typebox": "1.3.27",
+            "undici": "8.10.2",
+            "yaml": "2.9.0"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-coding-agent@1.1.0",
+            "response_sha256": "43b231088cdfa5bbb69b36de8f1f4ef633effaa90ea80a48f3d307c3591ac114",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.1.0",
+              "digest": {
+                "gitCommit": "abe508e1b89912adde45528136c3221eb69acdd7"
+              }
+            },
+            "subject_sha512": "49e122ff885d70736003d51695e7d997b659a66dddce2d8ea313630c7b0127da36f7c2cd3ad6cbe0318a822b65123eae09371cbedc3a7f68650a44cf549d915e"
+          }
+        },
+        "pi-agent-core": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-agent-core/-/pi-agent-core-1.1.0.tgz",
+          "published": "2026-10-07T22:09:51.733Z",
+          "integrity": "sha512-aX1KZomNCPmwYnXa3OivF3VYLJ+WPUkIJlEIZTgwdOZdY/+oToWTQ334WYpQeOz9POpiYFNMJLPwIhXQ4e48kg==",
+          "tarball_sha256": "09c9b2865ec592990ceb57bd0d117b1d67d04453530b80973d9d5518f2d18c16",
+          "tree_sha256": "b1467cdbc102efedfdb8bd41f6f0aeb4ba164e37f98b8f58a52aedce5ccdd33f",
+          "file_count": 26,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/pi-ai": "^1.1.0",
+            "typebox": "1.3.27"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-agent-core@1.1.0",
+            "response_sha256": "4ac1f881d923a3df674601432f93442e45754e0e8bcf28824b0f4861ab5fe2e6",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.1.0",
+              "digest": {
+                "gitCommit": "abe508e1b89912adde45528136c3221eb69acdd7"
+              }
+            },
+            "subject_sha512": "697d4a66898d08f9b06275dadce8af1775582c9f963d490826510865383074e65d63ffa84e8593437df8598a5078ecfd3cea6260534c24b3f02215d0e1ee3c92"
+          }
+        },
+        "pi-ai": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-ai/-/pi-ai-1.1.0.tgz",
+          "published": "2026-10-07T22:12:08.670Z",
+          "integrity": "sha512-1T7LAkc/5Bvc0v6w4vAGVdCrli0o/E0pEmYKTnixu95vSFArBjvbhS/G4ZwI0RUePgf0Imcu0VyqlM4EcXxqfw==",
+          "tarball_sha256": "6caab33cec57480ed02c57fe37428a030a77cc2a0662814b435a5cf8932ad829",
+          "tree_sha256": "e86d88cb62b0a5e105f59faf17528b4811d203c0b9f1be257f889ca884af31af",
+          "file_count": 829,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@anthropic-ai/sdk": "0.129.0",
+            "@aws-sdk/client-bedrock-runtime": "3.1127.0",
+            "@earendil-works/pi-telemetry": "^1.1.0",
+            "@google/genai": "2.21.0",
+            "@smithy/node-http-handler": "4.12.1",
+            "http-proxy-agent": "9.1.0",
+            "https-proxy-agent": "9.1.0",
+            "openai": "7.19.0",
+            "partial-json": "0.1.7",
+            "typebox": "1.3.27"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-ai@1.1.0",
+            "response_sha256": "45224808c32d7855e0ad4758009ea14b86ec248efe9188dd75aa37e78d2c1d8a",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.1.0",
+              "digest": {
+                "gitCommit": "abe508e1b89912adde45528136c3221eb69acdd7"
+              }
+            },
+            "subject_sha512": "d53ecb02473fe41bdcd2feb0e2f00655d0ab962d28fc4d2912660a4e78b1bbde6f48502b063bdb852fc6e19c08d1151e3e07f422672ed15caa94ce04717c6a7f"
+          }
+        }
+      },
+      "resolved_pi_dependencies": {
+        "@earendil-works/chord": {
+          "version": "1.8.0",
+          "integrity": "sha512-IcOdWzd51B1IM4muAKMx5uxO7ymTWf5QOqCRe6DDxG4A8laFSltYBepdrMX1fitks6x7bYLhTkbKGUMfxop9dA=="
+        },
+        "@earendil-works/pi-agent-core": {
+          "version": "1.1.0",
+          "integrity": "sha512-aX1KZomNCPmwYnXa3OivF3VYLJ+WPUkIJlEIZTgwdOZdY/+oToWTQ334WYpQeOz9POpiYFNMJLPwIhXQ4e48kg=="
+        },
+        "@earendil-works/pi-ai": {
+          "version": "1.1.0",
+          "integrity": "sha512-1T7LAkc/5Bvc0v6w4vAGVdCrli0o/E0pEmYKTnixu95vSFArBjvbhS/G4ZwI0RUePgf0Imcu0VyqlM4EcXxqfw=="
+        },
+        "@earendil-works/pi-codemode": {
+          "version": "1.1.0",
+          "integrity": "sha512-8Asc2AzhoNaXS1snmRFa96OhcWIlFM5k1Kuiz6p2DvIYgi5QHQccRAmDVY9oO92TzWrizpvQpconZGQ7JhlI7Q=="
+        },
+        "@earendil-works/pi-mcp": {
+          "version": "1.1.0",
+          "integrity": "sha512-xGKwvu3SvVTeoIx8Z7UGoJprB4VK20wKORMhufcWGx61fIauhu3J+UqfB5eeoF1oE/geYBA598K6nh1SdABQkg=="
+        },
+        "@earendil-works/pi-schema": {
+          "version": "1.8.0",
+          "integrity": "sha512-RMqRvlbCUIhTDBd9Jlqpyr2Yn07cDncq0CGGeworZP3Ic/MvEspEnK6zbu+KtCzIO5jfVJ3JJqDFICUXOi7QYg=="
+        },
+        "@earendil-works/pi-telemetry": {
+          "version": "1.8.0",
+          "integrity": "sha512-jqDSA1DXSS7zBdXQGZENjqbs9aG0ph4uqjuCzcYqPmYBUJiAontFUvjTH44MCb4TdHrf4JsjAg+v5Jh6MSDTjA=="
+        },
+        "@earendil-works/pi-tui": {
+          "version": "1.1.0",
+          "integrity": "sha512-v7wkS0y2ErZvZkSfemqd9RrBZJ5x6p8Ujsv7NdJj01IXJyFM0kNL6rMdcKcvTe7EVTd6ugvDB9VPZSoaBF9QxQ=="
+        }
+      }
+    },
+    "1.2.0": {
+      "github_tag": "v1.2.0",
+      "github_commit": "06a466935536f8c9bcacb2d5efc0fc021be1bdff",
+      "fixture_lock_sha256": "ff55f740dd89f211c1590e5c64cbeaeca0d96b3fae4212ad12f7d2d688eb2219",
+      "packages": {
+        "pi-coding-agent": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.2.0.tgz",
+          "published": "2026-10-12T23:03:25.459Z",
+          "integrity": "sha512-h/4WaVWv1VlCaY8x8qEN5U+7jbF/e7+Ck6moPeEOFn5juMTWwNAXjwgYM7gRgbBYh8Zppwt6qWvJDzNTf4GNEQ==",
+          "tarball_sha256": "1dfed308f46a69aec06bf9dc20700ddc6fe2370b1898f01334b7898397541e66",
+          "tree_sha256": "811a61cff64cedd8b0bf0fcf5e718ec5f13c86cc8045d9a93ac40052d2327968",
+          "file_count": 1275,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/pi-agent-core": "^1.2.0",
+            "@earendil-works/pi-ai": "^1.2.0",
+            "@earendil-works/pi-codemode": "^1.2.0",
+            "@earendil-works/pi-mcp": "^1.2.0",
+            "@earendil-works/pi-tui": "^1.2.0",
+            "@silvia-odwyer/photon-node": "0.3.4",
+            "brace-expansion": "5.0.12",
+            "chalk": "6.0.0",
+            "cross-spawn": "7.0.6",
+            "diff": "8.0.4",
+            "grok-mermaid": "0.2.3",
+            "highlight.js": "10.7.3",
+            "hosted-git-info": "9.0.3",
+            "ignore": "7.0.8",
+            "jiti": "2.7.0",
+            "minimatch": "10.2.6",
+            "proper-lockfile": "4.1.2",
+            "quickjs-wasi": "3.6.2",
+            "semver": "7.8.5",
+            "typebox": "1.3.27",
+            "undici": "8.10.2",
+            "yaml": "2.9.0"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-coding-agent@1.2.0",
+            "response_sha256": "703465d90dee949bf9bd15d7d1aa3a5460062b9f00a97db04826c07eb441f1dd",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.2.0",
+              "digest": {
+                "gitCommit": "06a466935536f8c9bcacb2d5efc0fc021be1bdff"
+              }
+            },
+            "subject_sha512": "87fe166955afd55942698f31f2a10de54fbb8db17f7bbf8293a9a83de10e167e63b8c4d6c0d0178f081833b81181b05887c669a70b7aa96bc90f33537f818d11"
+          }
+        },
+        "pi-agent-core": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-agent-core/-/pi-agent-core-1.2.0.tgz",
+          "published": "2026-10-12T22:59:50.884Z",
+          "integrity": "sha512-pUR0vYmGhHkBQGeCeWjwVIA+l1+MrDu6m6VGuysjh6KBzBpovTV/MlcVrEIOaM8jv/slpAyUmuCEQl1jOBqHJQ==",
+          "tarball_sha256": "a0fbbf07736c394933b18483e559ae15dfa07d128dd1983f866df4c770a3ee81",
+          "tree_sha256": "0c220eb89e20f27eb888ec4a88404c152411c0b4ccaf2256b47435d3fa4caa9b",
+          "file_count": 26,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/pi-ai": "^1.2.0",
+            "typebox": "1.3.27"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-agent-core@1.2.0",
+            "response_sha256": "da743a8704833bb596856f061b5024e660ce7501047b25f61f6835705bee1016",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.2.0",
+              "digest": {
+                "gitCommit": "06a466935536f8c9bcacb2d5efc0fc021be1bdff"
+              }
+            },
+            "subject_sha512": "a54474bd89868479014067827968f054803e975f8cac3bba9ba546bb2b2387a281cc1a68bd357f325715ac420e68cf23bffb25a40c949ae084425d63381a8725"
+          }
+        },
+        "pi-ai": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-ai/-/pi-ai-1.2.0.tgz",
+          "published": "2026-10-12T23:01:40.259Z",
+          "integrity": "sha512-U5/1zXqfV1on7/9sbez03tT4Ru49Lvfb4+zXSDK3DBKF5cRk6KxvAOTOY3HJ4jimlZth+rs7vbJqN6iBQAoNuQ==",
+          "tarball_sha256": "c3e69423bcab9712f31a7e5b6d3448ae356af84439ec6bc701f626f6ea164535",
+          "tree_sha256": "2b5a551008401b44ae41ab600c0ce376c5881af69dc66d6348b745d7a92a48b9",
+          "file_count": 841,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@anthropic-ai/sdk": "0.129.0",
+            "@aws-sdk/client-bedrock-runtime": "3.1127.0",
+            "@earendil-works/pi-telemetry": "^1.2.0",
+            "@google/genai": "2.21.0",
+            "@smithy/node-http-handler": "4.12.1",
+            "http-proxy-agent": "9.1.0",
+            "https-proxy-agent": "9.1.0",
+            "openai": "7.19.0",
+            "partial-json": "0.1.7",
+            "typebox": "1.3.27"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-ai@1.2.0",
+            "response_sha256": "bf0d2ea8a3507f5c4915eace4589e7cdf3eb9dfead63d8278569204ff8953faa",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.2.0",
+              "digest": {
+                "gitCommit": "06a466935536f8c9bcacb2d5efc0fc021be1bdff"
+              }
+            },
+            "subject_sha512": "539ff5cd7a9f575a27efff6c6decf4ded4f846ee3d2ef7dbe3ecd74832b70c1285e5c464e8ac6f00e4ce6371c9e238a6959b61fabb3bbdb26a37a881400a0db9"
+          }
+        }
+      },
+      "resolved_pi_dependencies": {
+        "@earendil-works/pi-agent-core": {
+          "version": "1.2.0",
+          "integrity": "sha512-pUR0vYmGhHkBQGeCeWjwVIA+l1+MrDu6m6VGuysjh6KBzBpovTV/MlcVrEIOaM8jv/slpAyUmuCEQl1jOBqHJQ=="
+        },
+        "@earendil-works/pi-ai": {
+          "version": "1.2.0",
+          "integrity": "sha512-U5/1zXqfV1on7/9sbez03tT4Ru49Lvfb4+zXSDK3DBKF5cRk6KxvAOTOY3HJ4jimlZth+rs7vbJqN6iBQAoNuQ=="
+        },
+        "@earendil-works/pi-codemode": {
+          "version": "1.2.0",
+          "integrity": "sha512-UZF7IN0IIrf3bop2wTxrwoAakGctH6d3zdPwhPN+QHMECfoI5E6B6l6I17YGFZPj8cmGex6xX7mLCNJXRf7wsw=="
+        },
+        "@earendil-works/pi-mcp": {
+          "version": "1.2.0",
+          "integrity": "sha512-ertUv40rUBgssTzw2lIPlejjIBdhvdg4uw+whWCDJYKYHU+ldp1ezhbB0BzwpBfnwef6/YN+m6eKLscj+r3p7w=="
+        },
+        "@earendil-works/pi-telemetry": {
+          "version": "1.8.0",
+          "integrity": "sha512-jqDSA1DXSS7zBdXQGZENjqbs9aG0ph4uqjuCzcYqPmYBUJiAontFUvjTH44MCb4TdHrf4JsjAg+v5Jh6MSDTjA=="
+        },
+        "@earendil-works/pi-tui": {
+          "version": "1.2.0",
+          "integrity": "sha512-OdJCiYklkL3TqmdmGKUflHoLy9zw18GBYO0DPASZvGlP4RkDXAZzLLDt7cidJ6wUR7DBrKb13rrekDsXgMF60g=="
+        }
+      }
+    },
+    "1.3.0": {
+      "github_tag": "v1.3.0",
+      "github_commit": "71023aec1546d6d677a65669c5665c0927ce0dd0",
+      "fixture_lock_sha256": "8bc61f121dea11ba43454843e2011d7c96995952d05e5e3f1d1d53d3f863814d",
+      "packages": {
+        "pi-coding-agent": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.3.0.tgz",
+          "published": "2026-10-15T19:13:30.662Z",
+          "integrity": "sha512-V/WoCjA2hQSe3QLWIUB24cTRdtEdeLiIzkDqU5RMXV6VWuD+KGZnzVBMhglwdnQTySkehZsjt8a3g6Jd2g4nnw==",
+          "tarball_sha256": "ae2785e870b81a8c8e1d44510a57b5ee0bfc9e974679ac2faaada4aabee3d3c0",
+          "tree_sha256": "d1796383edada637bc88c5269ee079f11ecffa926feda95f9ac4b2c4115679a6",
+          "file_count": 1276,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/pi-agent-core": "1.3.0",
+            "@earendil-works/pi-ai": "1.3.0",
+            "@earendil-works/pi-codemode": "1.3.0",
+            "@earendil-works/pi-mcp": "1.3.0",
+            "@earendil-works/pi-tui": "1.3.0",
+            "@silvia-odwyer/photon-node": "0.3.4",
+            "brace-expansion": "5.0.12",
+            "chalk": "6.0.0",
+            "cross-spawn": "7.0.6",
+            "diff": "8.0.4",
+            "grok-mermaid": "0.2.3",
+            "highlight.js": "10.7.3",
+            "hosted-git-info": "9.0.3",
+            "ignore": "7.0.8",
+            "jiti": "2.7.0",
+            "minimatch": "10.2.6",
+            "proper-lockfile": "4.1.2",
+            "quickjs-wasi": "3.6.2",
+            "semver": "7.8.5",
+            "typebox": "1.3.27",
+            "undici": "8.10.2",
+            "yaml": "2.9.0"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-coding-agent@1.3.0",
+            "response_sha256": "83d09f52f99098caf091e401747ea6dd05c10a613e5f734cbe58e892f60b94a3",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.3.0",
+              "digest": {
+                "gitCommit": "71023aec1546d6d677a65669c5665c0927ce0dd0"
+              }
+            },
+            "subject_sha512": "57f5a80a303685049edd02d6214076e1c4d176d11d78b888ce40ea53944c5d5e955ae0fe286667cd504c860970767413c9291e859b23b7c6b783a25dda0e279f"
+          }
+        },
+        "pi-agent-core": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-agent-core/-/pi-agent-core-1.3.0.tgz",
+          "published": "2026-10-15T19:09:49.999Z",
+          "integrity": "sha512-2jvpxZs47PFD5mSQb/yK0pGHJ5yO7Nu22u9mFjHbSLRgu62vZ9rupimDSIp4arnqOadyv0AWvYHtCSpFoJV7ag==",
+          "tarball_sha256": "f71b0980f547db437d7c7e66cc7eb024fa6f6fafb6838c356f6de462a0ad041a",
+          "tree_sha256": "2dcda9b93b76c708c8500c7d1b2318603a50eba5a0b69e8c56a9146628671017",
+          "file_count": 26,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/pi-ai": "1.3.0",
+            "typebox": "1.3.27"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-agent-core@1.3.0",
+            "response_sha256": "7ada8c0f91858102f05098b6c9bfd689c5d04651afba21e334458c1696cf4778",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.3.0",
+              "digest": {
+                "gitCommit": "71023aec1546d6d677a65669c5665c0927ce0dd0"
+              }
+            },
+            "subject_sha512": "da3be9c59b38ecf143e664906ffc8ad29187279c8eecdbb6daef661631db48b460bbadaf67daeea62983488a786ab9ea39a772bf4016bd81ed092a45a0957b6a"
+          }
+        },
+        "pi-ai": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-ai/-/pi-ai-1.3.0.tgz",
+          "published": "2026-10-15T19:11:07.796Z",
+          "integrity": "sha512-KaBI8x7q7sPoFUXICNGD9efHzDG+oRNwVvkA9jdIsSQWH1RjFssOlEGsbLtewUPPgCrvmz0l2KTgSLXTyj3acw==",
+          "tarball_sha256": "5343e1639bf343bdc3344df3ad6c31c05a50b68bad07ac6bce10890d4b6b8a61",
+          "tree_sha256": "0fc3110bc37ae095333359e1512f65905bfbb751bf9c0be40e844108f8824f8d",
+          "file_count": 837,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@anthropic-ai/sdk": "0.129.0",
+            "@aws-sdk/client-bedrock-runtime": "3.1127.0",
+            "@earendil-works/pi-telemetry": "1.3.0",
+            "@google/genai": "2.21.0",
+            "@smithy/node-http-handler": "4.12.1",
+            "http-proxy-agent": "9.1.0",
+            "https-proxy-agent": "9.1.0",
+            "openai": "7.19.0",
+            "partial-json": "0.1.7",
+            "typebox": "1.3.27"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-ai@1.3.0",
+            "response_sha256": "a7f7357879f344eb34290390fff005176169ef53c48f8e5084dd721a466ecb1c",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.3.0",
+              "digest": {
+                "gitCommit": "71023aec1546d6d677a65669c5665c0927ce0dd0"
+              }
+            },
+            "subject_sha512": "29a048f31eeaeec3e81545c808d183f5e7c7cc31bea1137056f900f63748b124161f546316cb0e9441ac6cbb5ec143cf802aef9b3d25d8a4e048b5d3ca3dda73"
+          }
+        }
+      },
+      "resolved_pi_dependencies": {
+        "@earendil-works/pi-agent-core": {
+          "version": "1.3.0",
+          "integrity": "sha512-2jvpxZs47PFD5mSQb/yK0pGHJ5yO7Nu22u9mFjHbSLRgu62vZ9rupimDSIp4arnqOadyv0AWvYHtCSpFoJV7ag=="
+        },
+        "@earendil-works/pi-ai": {
+          "version": "1.3.0",
+          "integrity": "sha512-KaBI8x7q7sPoFUXICNGD9efHzDG+oRNwVvkA9jdIsSQWH1RjFssOlEGsbLtewUPPgCrvmz0l2KTgSLXTyj3acw=="
+        },
+        "@earendil-works/pi-codemode": {
+          "version": "1.3.0",
+          "integrity": "sha512-2G9tmbsPhgzwfz7cmzJpbLSLqOx3eu22Gbzm+Wc3HqeZMjLQS4F3KfAabozVhv7uEjq3k2O1dZTHmhhWr2xbfQ=="
+        },
+        "@earendil-works/pi-mcp": {
+          "version": "1.3.0",
+          "integrity": "sha512-lbktLplmdGamM2t460Q0ziNEfpUEHDTVNf79g/AialJ3XZ+SHgNqa/OJXRR+fU+GV/l+gBhRPcyP8XkQlv8Avw=="
+        },
+        "@earendil-works/pi-telemetry": {
+          "version": "1.3.0",
+          "integrity": "sha512-ERGZr+aXjNJzoUbB7ZzHVH3g5otzMHjHLs2Fyizm12By5X+gBEhod9cJXFOk13S7M8a29Am+Mq21zm73mRJFLg=="
+        },
+        "@earendil-works/pi-tui": {
+          "version": "1.3.0",
+          "integrity": "sha512-AlKvEwEWyVtnuw7SVb4N/mUhlfIohyFslUNWarZVdLHHSdt3ca5EhMLwTzblBpDpaofSz+f+tAHie6CfxVrWKA=="
+        }
+      }
+    },
+    "1.4.0": {
+      "github_tag": "v1.4.0",
+      "github_commit": "4a080252f06caf63a525d7873c5d94d3c23887e0",
+      "fixture_lock_sha256": "a400d8403f1e41c3c5a35a116a77528b8db9ce09e02c324ad774178b828cf8a0",
+      "packages": {
+        "pi-coding-agent": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.4.0.tgz",
+          "published": "2026-10-21T22:48:58.431Z",
+          "integrity": "sha512-Z41LpZ3yYHSC/UUps6Mr39UMFPwH8elhJBG9DY1P7kuzsE5qSK/6eMj2EHzO5evJRQWLbKSqUMw+4nCNtIyiQg==",
+          "tarball_sha256": "d155c16ef6fa00960fbf58b2911536e80b05f33700e0b14fbd08967ede0c7428",
+          "tree_sha256": "6bfe3a4e251c27e3680cf187726187379439edc2908c1e0b3e80eba0db6c87ba",
+          "file_count": 1279,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/pi-agent-core": "1.4.0",
+            "@earendil-works/pi-ai": "1.4.0",
+            "@earendil-works/pi-codemode": "1.4.0",
+            "@earendil-works/pi-mcp": "1.4.0",
+            "@earendil-works/pi-tui": "1.4.0",
+            "@silvia-odwyer/photon-node": "0.3.4",
+            "brace-expansion": "5.0.12",
+            "chalk": "6.0.0",
+            "cross-spawn": "7.0.6",
+            "diff": "8.0.4",
+            "grok-mermaid": "0.2.3",
+            "highlight.js": "10.7.3",
+            "hosted-git-info": "9.0.3",
+            "ignore": "7.0.8",
+            "jiti": "2.7.0",
+            "minimatch": "10.2.6",
+            "proper-lockfile": "4.1.2",
+            "quickjs-wasi": "3.6.2",
+            "semver": "7.8.5",
+            "typebox": "1.3.27",
+            "undici": "8.10.2",
+            "yaml": "2.9.0"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-coding-agent@1.4.0",
+            "response_sha256": "c94caeadfea74b5967c67500398a025c11fe64f9a63a735dda6ffa929f5a1ae7",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.4.0",
+              "digest": {
+                "gitCommit": "4a080252f06caf63a525d7873c5d94d3c23887e0"
+              }
+            },
+            "subject_sha512": "678d4ba59df2607482fd4529b3a32bdfd50c14fc07f1e9612411bd0d8d4fee4bb3b04e6a48affa78c8f6107ccee5ebc945058b6ca4aa50cc3ee2708db48ca242"
+          }
+        },
+        "pi-agent-core": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-agent-core/-/pi-agent-core-1.4.0.tgz",
+          "published": "2026-10-21T22:43:00.057Z",
+          "integrity": "sha512-PoKY84SKUwnt7S5QBZaGUqfNO1kjP3KHpHUA9QpFTj4cOjaVWMYIcBPJ6FDRCdE8Zen9OSECQUd0uUfVgtSmgA==",
+          "tarball_sha256": "2de67828f90c5b2aa16ff80288d23069b67c4a82cbcf9cc49ac3d031f2aeacda",
+          "tree_sha256": "3e6107377ab7e7fc68f9a2b6f1927e85f4c6b10aaa71b1b70a226b2608a5932f",
+          "file_count": 26,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/pi-ai": "1.4.0",
+            "typebox": "1.3.27"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-agent-core@1.4.0",
+            "response_sha256": "e94a6dd49994be73b0a77b660e152de3c4bf26a6e1d4a352228ee437196ad235",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.4.0",
+              "digest": {
+                "gitCommit": "4a080252f06caf63a525d7873c5d94d3c23887e0"
+              }
+            },
+            "subject_sha512": "3e8298f3848a5309eded2e5005968652a7cd3b59233f7287a47500f50a454e3e1c3a369558c6087013c9e850d109d13c65e9fd392102414774b947d582d4a680"
+          }
+        },
+        "pi-ai": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-ai/-/pi-ai-1.4.0.tgz",
+          "published": "2026-10-21T22:43:49.497Z",
+          "integrity": "sha512-hQM/C4+1w8rHYACzDDf+0vQMnEnpzIop1tptIERVgR3ZeT/hHSzBNG8PaWPgxWQjqSeKCyBZSyp8uTT6eKK1pQ==",
+          "tarball_sha256": "b40e2ba8bb6fc332908f8b96e837dc2d1fdfb45eb9cd382f5aed111462981e3c",
+          "tree_sha256": "17f79b1b325e4e9b1c475a9d8fc2863cda7d2f935a05e6ef45c23d8eb3d0e999",
+          "file_count": 845,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@anthropic-ai/sdk": "0.129.0",
+            "@aws-sdk/client-bedrock-runtime": "3.1127.0",
+            "@earendil-works/pi-telemetry": "1.4.0",
+            "@google/genai": "2.21.0",
+            "@smithy/node-http-handler": "4.12.1",
+            "http-proxy-agent": "9.1.0",
+            "https-proxy-agent": "9.1.0",
+            "openai": "7.19.0",
+            "partial-json": "0.1.7",
+            "typebox": "1.3.27"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-ai@1.4.0",
+            "response_sha256": "308912183580de3b29ec42da57bbc29a56882b8903c4aa8a695637c16a9facc0",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.4.0",
+              "digest": {
+                "gitCommit": "4a080252f06caf63a525d7873c5d94d3c23887e0"
+              }
+            },
+            "subject_sha512": "85033f0b8fb5c3cac76000b30c37fed2f40c9c49e9cc8a29d6da6d204455811dd9793fe11d2cc1346f0f6963e0c56423a9278a0b20594b2a7cb934fa78a2b5a5"
+          }
+        }
+      },
+      "resolved_pi_dependencies": {
+        "@earendil-works/pi-agent-core": {
+          "version": "1.4.0",
+          "integrity": "sha512-PoKY84SKUwnt7S5QBZaGUqfNO1kjP3KHpHUA9QpFTj4cOjaVWMYIcBPJ6FDRCdE8Zen9OSECQUd0uUfVgtSmgA=="
+        },
+        "@earendil-works/pi-ai": {
+          "version": "1.4.0",
+          "integrity": "sha512-hQM/C4+1w8rHYACzDDf+0vQMnEnpzIop1tptIERVgR3ZeT/hHSzBNG8PaWPgxWQjqSeKCyBZSyp8uTT6eKK1pQ=="
+        },
+        "@earendil-works/pi-codemode": {
+          "version": "1.4.0",
+          "integrity": "sha512-23CNAXpS9DuLzPMyYuvrXVVio46x4YhffCgCqaWmF7F5H8PooqjrQvX4ucF6M0BhUd+x2tV6r1J0dv8cCME4Cg=="
+        },
+        "@earendil-works/pi-mcp": {
+          "version": "1.4.0",
+          "integrity": "sha512-92aZmmGsUpHHknYuKXZHRINQfahntw5hU9If0I0ZM49GojOaFHpkl5/GF3/aatqpt7v7GjZbBfpfSygGKW+pnw=="
+        },
+        "@earendil-works/pi-telemetry": {
+          "version": "1.4.0",
+          "integrity": "sha512-MLIfowwUYIY65jSjMX82paZOrX/NTvLk6D08h+3Jq42a99RzUOewzuCR0zOlPul3D6UBfddat76VT6LvsHEs1w=="
+        },
+        "@earendil-works/pi-tui": {
+          "version": "1.4.0",
+          "integrity": "sha512-4obPOjgOD7g4mGSlngIvxyujC1UPdmyI9zdVthbr8GufacFEX+Ce0+scPgHg++k2xj5+QjESM2d5TxvIuzCVmg=="
+        }
+      }
+    },
+    "1.5.0": {
+      "github_tag": "v1.5.0",
+      "github_commit": "f9a26365568127461c47a07a37dcb42c140a3ac5",
+      "fixture_lock_sha256": "9c3b906141ebd0dff807a17a44208690dcfe375a3249263ed68db7038837b8fe",
+      "packages": {
+        "pi-coding-agent": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.5.0.tgz",
+          "published": "2026-11-02T11:05:09.564Z",
+          "integrity": "sha512-xNDZ5kqowO6Z03FS2gwAkPEGk1ssxVcYKQ6qZId84mFEvwACvvyc2l0vAMOS+c5zvxLRMLBE9r4y44IGYkMJaQ==",
+          "tarball_sha256": "5bfb66848a4c4b81c637ce8d2136be01945b70aac8e8556b091cb02241b385df",
+          "tree_sha256": "6b0610108ebc18c98a09aad3fc18185bfc27033e0ef70606e9ce5120e910adbc",
+          "file_count": 1286,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/pi-agent-core": "1.5.0",
+            "@earendil-works/pi-ai": "1.5.0",
+            "@earendil-works/pi-codemode": "1.5.0",
+            "@earendil-works/pi-mcp": "1.5.0",
+            "@earendil-works/pi-tui": "1.5.0",
+            "@silvia-odwyer/photon-node": "0.3.4",
+            "brace-expansion": "5.0.12",
+            "chalk": "6.0.0",
+            "cross-spawn": "7.0.6",
+            "diff": "8.0.4",
+            "grok-mermaid": "0.2.3",
+            "highlight.js": "10.7.3",
+            "hosted-git-info": "9.0.3",
+            "ignore": "7.0.8",
+            "jiti": "2.7.0",
+            "minimatch": "11.0.3",
+            "proper-lockfile": "4.1.2",
+            "quickjs-wasi": "3.6.2",
+            "semver": "7.8.5",
+            "typebox": "1.3.27",
+            "undici": "8.12.3",
+            "yaml": "2.9.0"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-coding-agent@1.5.0",
+            "response_sha256": "7915ffc48f130bdcea94b753bca5fcdf5d3420e35f63b4610c4cade3c04974f7",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.5.0",
+              "digest": {
+                "gitCommit": "f9a26365568127461c47a07a37dcb42c140a3ac5"
+              }
+            },
+            "subject_sha512": "c4d0d9e64aa8c0ee99d37152da0c0090f106935b2cc55718290eaa64877ce26144bf0002befc9cda5d2f00c392f9ce73bf12d130b044f6be32e3820662430969"
+          }
+        },
+        "pi-agent-core": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-agent-core/-/pi-agent-core-1.5.0.tgz",
+          "published": "2026-11-02T10:57:12.137Z",
+          "integrity": "sha512-FOj+jXj48DbzMycR/ghNa2KcsqWmvOln24e0FnQOVgnd8vn5H79g335WdHaZUVdRo+zCeogb40/qPPlCWFuvmA==",
+          "tarball_sha256": "fc89b4a36ff2cd53bf739265ccc9a82ffecbb587724d1cb34c38c47c1f49716d",
+          "tree_sha256": "eab14005d4951c1d67f7df1e8e5134440cd565a2d1878f4e5eebcb03e066d038",
+          "file_count": 26,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/pi-ai": "1.5.0",
+            "@earendil-works/pi-schema": "1.5.0"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-agent-core@1.5.0",
+            "response_sha256": "f363cca656e2ed84b3c245b74ff037ecbc36b7c39bc9020ecd17d0812d4af672",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.5.0",
+              "digest": {
+                "gitCommit": "f9a26365568127461c47a07a37dcb42c140a3ac5"
+              }
+            },
+            "subject_sha512": "14e8fe8d78f8f036f3332711fe084d6b629cb2a5a6bce967db87b416740e5609ddf2f9f91fbf60df7e56747699515751a3ecc27a881be34fea3cf942585baf98"
+          }
+        },
+        "pi-ai": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-ai/-/pi-ai-1.5.0.tgz",
+          "published": "2026-11-02T10:57:51.240Z",
+          "integrity": "sha512-VeWxNqTHSqRCf8AcY/6kvNwh+neRL6MPxZPePVztIQy6qqK9MR/YoCSN/ZgDnIyCD3pqEXgRyQbzk4KV4uvjbg==",
+          "tarball_sha256": "e320fe7bd2b927782ba9a37d356fe5837f1aa96a46432610e1b3b9ccb748ea5c",
+          "tree_sha256": "323d5655d92c52bf6c663188a3c35a4a0521d32eb91eb8692dc3604cbe5d9301",
+          "file_count": 861,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@anthropic-ai/sdk": "0.129.0",
+            "@aws-sdk/client-bedrock-runtime": "3.1127.0",
+            "@earendil-works/pi-schema": "1.5.0",
+            "@earendil-works/pi-telemetry": "1.5.0",
+            "@google/genai": "2.21.0",
+            "@smithy/node-http-handler": "4.12.1",
+            "http-proxy-agent": "9.1.0",
+            "https-proxy-agent": "9.1.0",
+            "openai": "7.19.0",
+            "partial-json": "0.1.7"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-ai@1.5.0",
+            "response_sha256": "0cdb41e3229f674d2c2694c265c259e67c00bcd3cc57590f7f141d34a9c3dfaa",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.5.0",
+              "digest": {
+                "gitCommit": "f9a26365568127461c47a07a37dcb42c140a3ac5"
+              }
+            },
+            "subject_sha512": "55e5b136a4c74aa4427fc01c63fea4bcdc21fa77912fa30fc593de3d5ced210cbaaaa2bd311fd8a0248dfd98039c8c820f7a6a117811c906f3938295e2ebe36e"
+          }
+        }
+      },
+      "resolved_pi_dependencies": {
+        "@earendil-works/pi-agent-core": {
+          "version": "1.5.0",
+          "integrity": "sha512-FOj+jXj48DbzMycR/ghNa2KcsqWmvOln24e0FnQOVgnd8vn5H79g335WdHaZUVdRo+zCeogb40/qPPlCWFuvmA=="
+        },
+        "@earendil-works/pi-ai": {
+          "version": "1.5.0",
+          "integrity": "sha512-VeWxNqTHSqRCf8AcY/6kvNwh+neRL6MPxZPePVztIQy6qqK9MR/YoCSN/ZgDnIyCD3pqEXgRyQbzk4KV4uvjbg=="
+        },
+        "@earendil-works/pi-codemode": {
+          "version": "1.5.0",
+          "integrity": "sha512-PLBJZ17AEWGzOlAAcFuOkw3PxkOti0JlFuZQyeF2GRTqbpuYo4k9t8YqUV2uOQVzrUnKdxahwaFUqc1eNS1WAg=="
+        },
+        "@earendil-works/pi-mcp": {
+          "version": "1.5.0",
+          "integrity": "sha512-DURw3IwHCTMHV8CzUJWVp9css27NowsCWfXt4xg2r09IZ+P1O/Uq58hp0hb9WJO0dbkaKGXKBIkV4LVXcu2nlg=="
+        },
+        "@earendil-works/pi-schema": {
+          "version": "1.5.0",
+          "integrity": "sha512-RW0MbT2tR65OY6xMsgB/yVBb7m/RTNwA+9hurSN1vVXfHZRVmVnXbruBPrx/PzbrQnW5yLVlMRWxErGDQtF1Hg=="
+        },
+        "@earendil-works/pi-telemetry": {
+          "version": "1.5.0",
+          "integrity": "sha512-VW3tcVdnNfl/Vk8wHPTzZdKkxcsCOM12ppiO4DXnd9wMxUCmOfLt/wvUnWeKWbTVlVSRg0uqKtnnhE2UCsG2Bw=="
+        },
+        "@earendil-works/pi-tui": {
+          "version": "1.5.0",
+          "integrity": "sha512-56KqrDVeLF18k+syppVbT35Ai1opbM44ot+sL7O3K40CaWwXCiwOpqEFugDBAILtAhseZh6uYIuYxPPOJHLFAA=="
+        }
+      }
+    },
+    "1.5.1": {
+      "github_tag": "v1.5.1",
+      "github_commit": "dd30101cfc5b0609411dd80b6f93adbc14db14cf",
+      "fixture_lock_sha256": "14a930cf3941bd92f02bf11ae7d94adb2ee5727511631466332dcd3eade7b6e3",
+      "packages": {
+        "pi-coding-agent": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.5.1.tgz",
+          "published": "2026-11-09T23:45:13.428Z",
+          "integrity": "sha512-rdu4pRvpQba2ep83nqHaN8L1pvY1OQ3i/2FucogA/eyRxwoUXMUXdk1Z9JnZFJR+9ck9Gs1ajuSb9m7Hz7ejYw==",
+          "tarball_sha256": "b213c062307356a5434880ed9d38b26c27bfab0a091fe01571c74e972af532c9",
+          "tree_sha256": "af2f76f5e19d541df5e4c93f2d05a0bd89a6be3623eef985a182fffebb58a181",
+          "file_count": 1324,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/pi-agent-core": "1.5.1",
+            "@earendil-works/pi-ai": "1.5.1",
+            "@earendil-works/pi-codemode": "1.5.1",
+            "@earendil-works/pi-mcp": "1.5.1",
+            "@earendil-works/pi-tui": "1.5.1",
+            "@silvia-odwyer/photon-node": "0.3.4",
+            "brace-expansion": "5.0.12",
+            "chalk": "6.0.0",
+            "cross-spawn": "7.0.6",
+            "diff": "8.0.4",
+            "highlight.js": "10.7.3",
+            "hosted-git-info": "9.0.3",
+            "ignore": "7.0.8",
+            "jiti": "2.7.0",
+            "lovely-mermaid": "0.3.3",
+            "minimatch": "11.0.3",
+            "proper-lockfile": "4.1.2",
+            "quickjs-wasi": "3.6.2",
+            "semver": "7.8.5",
+            "typebox": "1.3.27",
+            "undici": "8.12.3",
+            "yaml": "2.9.0"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-coding-agent@1.5.1",
+            "response_sha256": "1a661caaec38dae940bcfdc3cd23be9398a7d56cc65375a8000f5768a2871e07",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.5.1",
+              "digest": {
+                "gitCommit": "dd30101cfc5b0609411dd80b6f93adbc14db14cf"
+              }
+            },
+            "subject_sha512": "addbb8a51be941b6b67a9f379ea1da37c2f5a6f635390de2ff616e728800fdec91c70a145cc517764d59f499d914947ef5c93d1acd5a8ee49bf66ec7cfb7a363"
+          }
+        },
+        "pi-agent-core": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-agent-core/-/pi-agent-core-1.5.1.tgz",
+          "published": "2026-11-09T23:40:59.925Z",
+          "integrity": "sha512-jD4qinlcwO3AoN/97v0AG3b0Umz/7hIBlEStmz6M3AQNicWOU+UK851fdDvzvCCukpQBSyOraEGRFMTgj+xGpA==",
+          "tarball_sha256": "79e41e31ef576e4cc0150c40110d7e6b393112b1583fa454370842ed8dcb873d",
+          "tree_sha256": "9e1291be988014cfff265d9c860137b2dc5bb8f84cdc94ce89c6de3e8a7c4205",
+          "file_count": 26,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/pi-ai": "1.5.1",
+            "@earendil-works/pi-schema": "1.5.1"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-agent-core@1.5.1",
+            "response_sha256": "c028d8ab05287be9ac11fa3749bb36adbf2cc6d5ac5c4481a557e0883eb67673",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.5.1",
+              "digest": {
+                "gitCommit": "dd30101cfc5b0609411dd80b6f93adbc14db14cf"
+              }
+            },
+            "subject_sha512": "8c3e2a8a795cc0edc0a0dffdeefd001b76f4526cffee12019444ad9b3e8cdc040d89c58e53e50af39d5f743bf3bc20ae9294014b23ab68419114c4e08fec46a4"
+          }
+        },
+        "pi-ai": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-ai/-/pi-ai-1.5.1.tgz",
+          "published": "2026-11-09T23:41:27.390Z",
+          "integrity": "sha512-ukMQ78DE1ypirehoWOrg32dZNEQsY/VXRETPJf5qgdpaw8abq/jlALpQpiEpRDyCkCyX/9FPiQRIazw7FA1FCw==",
+          "tarball_sha256": "86a8e1aba55d55f414faf30472aa839b13f925a235aba5a145f2ffe7c13fcc4e",
+          "tree_sha256": "b73ddad77caaf63abbb1911cd28a7ee8bec832b489ec02126dcd1d46167d978b",
+          "file_count": 886,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@anthropic-ai/sdk": "0.129.0",
+            "@aws-sdk/client-bedrock-runtime": "3.1127.0",
+            "@earendil-works/pi-schema": "1.5.1",
+            "@earendil-works/pi-telemetry": "1.5.1",
+            "@google/genai": "2.21.0",
+            "@smithy/node-http-handler": "4.12.1",
+            "http-proxy-agent": "9.1.0",
+            "https-proxy-agent": "9.1.0",
+            "openai": "7.19.0",
+            "partial-json": "0.1.7"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-ai@1.5.1",
+            "response_sha256": "548c00a62299c09744e648bcf54b7cefcc14a3215bf423d796300e4f8f78c81d",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.5.1",
+              "digest": {
+                "gitCommit": "dd30101cfc5b0609411dd80b6f93adbc14db14cf"
+              }
+            },
+            "subject_sha512": "ba4310efc0c4d72a62ade86858eae0df675934442c63f5574444cf25fe6a81da5ac3c69babf8e500ba50a62129443c82902c97ffd14f8904486b3c3b140d450b"
+          }
+        }
+      },
+      "resolved_pi_dependencies": {
+        "@earendil-works/pi-agent-core": {
+          "version": "1.5.1",
+          "integrity": "sha512-jD4qinlcwO3AoN/97v0AG3b0Umz/7hIBlEStmz6M3AQNicWOU+UK851fdDvzvCCukpQBSyOraEGRFMTgj+xGpA=="
+        },
+        "@earendil-works/pi-ai": {
+          "version": "1.5.1",
+          "integrity": "sha512-ukMQ78DE1ypirehoWOrg32dZNEQsY/VXRETPJf5qgdpaw8abq/jlALpQpiEpRDyCkCyX/9FPiQRIazw7FA1FCw=="
+        },
+        "@earendil-works/pi-codemode": {
+          "version": "1.5.1",
+          "integrity": "sha512-xVuCpni7AuLPhvrN+oCP9Kcq0I2kY8SdtJRNMevQMmC2DcuQcgSWgOH2KOtuG0/Ihe1BZgPCahY4q5oiFMHw4g=="
+        },
+        "@earendil-works/pi-mcp": {
+          "version": "1.5.1",
+          "integrity": "sha512-cUFhLnanLjBf8+NpHU+shJTzvcfLBjjDI02tI7hSmYnYqNfhqXhFPEkqT8G+/e+PX6r46DX1ZU54BTC5+p+MRA=="
+        },
+        "@earendil-works/pi-schema": {
+          "version": "1.5.1",
+          "integrity": "sha512-QmvyJYVTva2ZT6/R2rFL64nmaiRmc6hCHv9ZoVNeyDhvLbRHIQLU8mI140vuX6JOnT7tCEd74GOyui/MIRF7ww=="
+        },
+        "@earendil-works/pi-telemetry": {
+          "version": "1.5.1",
+          "integrity": "sha512-uFi8XzG10gMgz9LggOlQW4CvEe/t1wZ6bwLChx36rmyZE7ogg/jHKTGekG73o6Rkwxi0bqE2AnTk+RZ4GmYQ2w=="
+        },
+        "@earendil-works/pi-tui": {
+          "version": "1.5.1",
+          "integrity": "sha512-UZkaMYLuJrk2anJhZf06dNYdLWL8toqWNL807fhAorc8Lzy5vkxWNq/pC1f0CIM2EVdlctuRibWuIQGKYOgx+A=="
+        }
+      }
+    },
+    "1.5.2": {
+      "github_tag": "v1.5.2",
+      "github_commit": "b4afdddf44e059c67ccf5097e5317d913521b470",
+      "fixture_lock_sha256": "7f1c559c2fb68811b74e7afb7260743123911f5352190cc37202209f5f467a36",
+      "packages": {
+        "pi-coding-agent": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.5.2.tgz",
+          "published": "2026-11-10T12:24:55.226Z",
+          "integrity": "sha512-mUWI04rqF1Vd/m1q+Ps1XeWsTXEVvRUnsmRa83I3Dzua0Tx5bYS93imeqtIfrXf7PkkaR6ERz+AuQhIJlom5yA==",
+          "tarball_sha256": "691bde186273b457d9d1c41d0fd47b57853b5e85ded1add1a1f6b78e66c261f4",
+          "tree_sha256": "08a055831fc99446c13bbc4346d1e09a38d31bc892ad902d448d737881cbb001",
+          "file_count": 1324,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/pi-agent-core": "1.5.2",
+            "@earendil-works/pi-ai": "1.5.2",
+            "@earendil-works/pi-codemode": "1.5.2",
+            "@earendil-works/pi-mcp": "1.5.2",
+            "@earendil-works/pi-tui": "1.5.2",
+            "@silvia-odwyer/photon-node": "0.3.4",
+            "brace-expansion": "5.0.12",
+            "chalk": "6.0.0",
+            "cross-spawn": "7.0.6",
+            "diff": "8.0.4",
+            "highlight.js": "10.7.3",
+            "hosted-git-info": "9.0.3",
+            "ignore": "7.0.8",
+            "jiti": "2.7.0",
+            "lovely-mermaid": "0.3.3",
+            "minimatch": "11.0.3",
+            "proper-lockfile": "4.1.2",
+            "quickjs-wasi": "3.6.2",
+            "semver": "7.8.5",
+            "typebox": "1.3.27",
+            "undici": "8.12.3",
+            "yaml": "2.9.0"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-coding-agent@1.5.2",
+            "response_sha256": "de9be91345260574f4cd19fa52f55840a0afa3800c859bd974ddb83c39511dc0",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.5.2",
+              "digest": {
+                "gitCommit": "b4afdddf44e059c67ccf5097e5317d913521b470"
+              }
+            },
+            "subject_sha512": "994588d38aea17555dfe6d6af8fb355de5ac4d7115bd1527b2645af372370f3b9ad13c796d84bdde299eaad21fad77fb3e491a47a111cfe02e4212099689b9c8"
+          }
+        },
+        "pi-agent-core": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-agent-core/-/pi-agent-core-1.5.2.tgz",
+          "published": "2026-11-10T12:20:34.817Z",
+          "integrity": "sha512-ie5mejS7mGfXt//9As7i3LfxVXdktZvF1JP4EQsUXTp4mU437h23MNGx7wXZ5VYs3YiG/Qnj3e7OZ2HC069OMw==",
+          "tarball_sha256": "ae1ffb2b628f191e708fbbefc6f6639de75d9da46ef23eed5fb7aebcb1a4b66d",
+          "tree_sha256": "c1370c0bef464a703baf6cde4c6abdbce725c2e1ec41c0cfeb8df244475254af",
+          "file_count": 26,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/pi-ai": "1.5.2",
+            "@earendil-works/pi-schema": "1.5.2"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-agent-core@1.5.2",
+            "response_sha256": "4b6f54d14e4c769b456c244f68bedff100ac1206fc932a2f6bce464fb245142b",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.5.2",
+              "digest": {
+                "gitCommit": "b4afdddf44e059c67ccf5097e5317d913521b470"
+              }
+            },
+            "subject_sha512": "89ee667a34bb9867d7b7fffd02cee2dcb7f1557764b59bc5d493f8110b145d3a78994e37ee1db730d1b1ef05d9e5562cdd8886fd09e3ddeece6761c2d3af4e33"
+          }
+        },
+        "pi-ai": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-ai/-/pi-ai-1.5.2.tgz",
+          "published": "2026-11-10T12:20:46.480Z",
+          "integrity": "sha512-2tWPSnV3qzfiDIY3aWluBag3vC++Vs+VsXt/UquSU5onPMohPih72FUhIhaqmDdMYubOgB3Byl9uF4Vk40JLvQ==",
+          "tarball_sha256": "d5715efa834c23bfdf10a042b49df4ee169cc99000bf16d7998fab2d533b45f8",
+          "tree_sha256": "37b734f9b7c047127a1b87cacb80bc6353e448e88c573bd37256cc81b57a3c7f",
+          "file_count": 886,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@anthropic-ai/sdk": "0.129.0",
+            "@aws-sdk/client-bedrock-runtime": "3.1127.0",
+            "@earendil-works/pi-schema": "1.5.2",
+            "@earendil-works/pi-telemetry": "1.5.2",
+            "@google/genai": "2.21.0",
+            "@smithy/node-http-handler": "4.12.1",
+            "http-proxy-agent": "9.1.0",
+            "https-proxy-agent": "9.1.0",
+            "openai": "7.19.0",
+            "partial-json": "0.1.7"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-ai@1.5.2",
+            "response_sha256": "9a18aa82345f990bbfab3c44e9f733ffe4c44c9324e2024a98d988da8049aa81",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.5.2",
+              "digest": {
+                "gitCommit": "b4afdddf44e059c67ccf5097e5317d913521b470"
+              }
+            },
+            "subject_sha512": "dad58f4a7577ab37e20c863769696e05a837bc2fbe56cf95b17b7f52ab92539a273cca213e287bd855212216aa98374c62e6ce801dc1ca5f6e178564e3424bbd"
+          }
+        }
+      },
+      "resolved_pi_dependencies": {
+        "@earendil-works/pi-agent-core": {
+          "version": "1.5.2",
+          "integrity": "sha512-ie5mejS7mGfXt//9As7i3LfxVXdktZvF1JP4EQsUXTp4mU437h23MNGx7wXZ5VYs3YiG/Qnj3e7OZ2HC069OMw=="
+        },
+        "@earendil-works/pi-ai": {
+          "version": "1.5.2",
+          "integrity": "sha512-2tWPSnV3qzfiDIY3aWluBag3vC++Vs+VsXt/UquSU5onPMohPih72FUhIhaqmDdMYubOgB3Byl9uF4Vk40JLvQ=="
+        },
+        "@earendil-works/pi-codemode": {
+          "version": "1.5.2",
+          "integrity": "sha512-HoZQ40a9RgdZ1VgmrX6x8887cNXedaRJT1l+Ie5YRIMK4gY7v0EpsiNqf6dmixrKylZlTgUSyR+vE8xhjfkr+w=="
+        },
+        "@earendil-works/pi-mcp": {
+          "version": "1.5.2",
+          "integrity": "sha512-zU1UgeXDlbixPqGEWD7Ql0brEMIpYr7aEWjoEE5h5enJbM/kQ2jIr7lN8JoR80oUnq1fJSU7SC8kLx2Fx/IZYg=="
+        },
+        "@earendil-works/pi-schema": {
+          "version": "1.5.2",
+          "integrity": "sha512-hJoyCXWUhsSrXY5wJo2Q4kHXUsR51pNhkJHAMkWRwVMLDRtMDPkKNaa+JlVRVqTw1hjdSxcVVaFLSDbKlaTXEQ=="
+        },
+        "@earendil-works/pi-telemetry": {
+          "version": "1.5.2",
+          "integrity": "sha512-m+cumjIqNh1aMISi/9ttcG3ZOwIdriPbz/eMyWmRMJCGa/WcgY1RX4lrb7HvsHhSfI/JUeBESA4nOCr8C3y5ow=="
+        },
+        "@earendil-works/pi-tui": {
+          "version": "1.5.2",
+          "integrity": "sha512-WK8ih+c88GWizaB79y7Pq3PV7ySf5VI1pZ1i/6aBBjDOAiG2EE3ojKjl+pxQqLfyQGnzHYu4VfakOBJgumuoyw=="
+        }
+      }
+    },
+    "1.6.0": {
+      "github_tag": "v1.6.0",
+      "github_commit": "faac585884ae2c013a6b1400f3e9e77f10b34bac",
+      "fixture_lock_sha256": "3f439b8e1c0b899a66870420aabc17d48c2adb7eae6637ac2cc0de7fc70489ba",
+      "packages": {
+        "pi-coding-agent": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.6.0.tgz",
+          "published": "2026-11-20T11:09:15.529Z",
+          "integrity": "sha512-zX1BVEsshx7A2MRuQ6jfr3RJGWw4Wn+vLq5ZfmlvS1RskhRmByaSZVXH/zcwRrWHO7qPgs98pNCbPOEti/t0fQ==",
+          "tarball_sha256": "85d5de404e019e850c90ee9ac6dc6c16240da122fdce0314895608164030336b",
+          "tree_sha256": "f851b7d5c91e28201b5d3cfbbf0e84dc3dd59fe55b38edc4dca0f08a12c16365",
+          "file_count": 1328,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/pi-agent-core": "1.6.0",
+            "@earendil-works/pi-ai": "1.6.0",
+            "@earendil-works/pi-codemode": "1.6.0",
+            "@earendil-works/pi-mcp": "1.6.0",
+            "@earendil-works/pi-tui": "1.6.0",
+            "@silvia-odwyer/photon-node": "0.3.4",
+            "brace-expansion": "5.0.12",
+            "chalk": "6.0.0",
+            "cross-spawn": "7.0.6",
+            "diff": "8.0.4",
+            "highlight.js": "10.7.3",
+            "hosted-git-info": "9.0.3",
+            "ignore": "7.0.8",
+            "jiti": "2.7.0",
+            "lovely-mermaid": "0.3.3",
+            "minimatch": "11.0.3",
+            "proper-lockfile": "4.1.2",
+            "quickjs-wasi": "3.6.2",
+            "semver": "7.8.5",
+            "typebox": "1.3.27",
+            "undici": "8.12.4",
+            "yaml": "2.9.0"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-coding-agent@1.6.0",
+            "response_sha256": "5d5fb3d59a2bca0eb6e0aa5738b30fd8456c2f01fb1815f319497cda59f41c32",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.6.0",
+              "digest": {
+                "gitCommit": "faac585884ae2c013a6b1400f3e9e77f10b34bac"
+              }
+            },
+            "subject_sha512": "cd7d41544b2c871ec0d8c46e43a8dfaf7449196c385a7faf2eae597e696f4b546c9214660726926555c7ff373046b5873bba8f82cf7ca4d09b3ce12d8bfb747d"
+          }
+        },
+        "pi-agent-core": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-agent-core/-/pi-agent-core-1.6.0.tgz",
+          "published": "2026-11-20T11:03:02.118Z",
+          "integrity": "sha512-IU/x+2XtE4KIdIkEndZssdLPbIUR38Btj+Q7vjIIXIK7GSamLtDH5jOw/dzBWAvWFAgZ2dslF5sPc6GcGOnS+w==",
+          "tarball_sha256": "4171743c7304cc5b14e65ffd70cdb93e6f32109d8188c0b864f5259e83c2277b",
+          "tree_sha256": "9c72468314ce716389bbd68e390cda7574a51d9045d09e54668ea561a7506b6b",
+          "file_count": 26,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/pi-ai": "1.6.0",
+            "@earendil-works/pi-schema": "1.6.0"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-agent-core@1.6.0",
+            "response_sha256": "c29e189a22f1fd14f09a7d03d1fb712e5af60ee61323eec11a25f81f8b54bfe9",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.6.0",
+              "digest": {
+                "gitCommit": "faac585884ae2c013a6b1400f3e9e77f10b34bac"
+              }
+            },
+            "subject_sha512": "214ff1fb65ed1382887489049dd66cb1d2cf6c8511dfc06d8fe43bbe32085c82bb1926a62ed0c7e633b0fddcc1580bd6140819d9db25179b0f73a19c18e9d2fb"
+          }
+        },
+        "pi-ai": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-ai/-/pi-ai-1.6.0.tgz",
+          "published": "2026-11-20T11:05:00.915Z",
+          "integrity": "sha512-9hL+eygFDEiFp//cydeUfmFsKmEqpmvsNPb10Y1W8+m5K9O+sx1hMStfu6nukrBD5sl6mP4RykCYBBNEgsVLfw==",
+          "tarball_sha256": "d68312ec574bc959cb7fee26da4f4876d067aed9bbbe76e876359e60d2294747",
+          "tree_sha256": "b28e125dba99e89bb41db55c3f04bc74c348119f511e5e7b66c310bdad91af7b",
+          "file_count": 886,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@anthropic-ai/sdk": "0.129.0",
+            "@aws-sdk/client-bedrock-runtime": "3.1127.0",
+            "@earendil-works/pi-schema": "1.6.0",
+            "@earendil-works/pi-telemetry": "1.6.0",
+            "@google/genai": "2.32.0",
+            "@smithy/node-http-handler": "4.12.1",
+            "http-proxy-agent": "9.1.0",
+            "https-proxy-agent": "9.1.0",
+            "openai": "7.59.0",
+            "partial-json": "0.1.7"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-ai@1.6.0",
+            "response_sha256": "08776991ed093e76a14f962d67d332c484028ed6db2653bedfbb18dbb320d351",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.6.0",
+              "digest": {
+                "gitCommit": "faac585884ae2c013a6b1400f3e9e77f10b34bac"
+              }
+            },
+            "subject_sha512": "f612fe7b28050c4885a7ffdcc9d7947e616c2a612aa66bec34f6f5d18d56f3e9b92bd3beb31d61312b5fbba9ee92b043e6c97a98fe11ca409804134482c54b7f"
+          }
+        }
+      },
+      "resolved_pi_dependencies": {
+        "@earendil-works/pi-agent-core": {
+          "version": "1.6.0",
+          "integrity": "sha512-IU/x+2XtE4KIdIkEndZssdLPbIUR38Btj+Q7vjIIXIK7GSamLtDH5jOw/dzBWAvWFAgZ2dslF5sPc6GcGOnS+w=="
+        },
+        "@earendil-works/pi-ai": {
+          "version": "1.6.0",
+          "integrity": "sha512-9hL+eygFDEiFp//cydeUfmFsKmEqpmvsNPb10Y1W8+m5K9O+sx1hMStfu6nukrBD5sl6mP4RykCYBBNEgsVLfw=="
+        },
+        "@earendil-works/pi-codemode": {
+          "version": "1.6.0",
+          "integrity": "sha512-GAgAy7iJCVbeiuqq2dTIuNj3aXTMUeTF8Nu8LZs72e8ueGGDU5L3/D8VxzTHALIpQ1/q8u1tfmB3iYS2Nopchw=="
+        },
+        "@earendil-works/pi-mcp": {
+          "version": "1.6.0",
+          "integrity": "sha512-dhqAR6MP8Fp3b8LEcBFOyxMZpGSozUAdzF0Dbl7OvojsjZrQsDV3ZKn85WRbwjHb4WjQUCVBsIZXwoyQxXeunw=="
+        },
+        "@earendil-works/pi-schema": {
+          "version": "1.6.0",
+          "integrity": "sha512-jD0VRCUcFzWQ5zN82pOuoHNN42/3pu4E5krtpiKknvPq4g2m+fuO38lj+xnZhuVpYcd2G0qlmr8lE6ZMzkad7Q=="
+        },
+        "@earendil-works/pi-telemetry": {
+          "version": "1.6.0",
+          "integrity": "sha512-MNL0TvtpgoSfX7mBLSVgzxTW6yvT8VLEpHvbWnZsIp92FtqVvx+4q9DxWZdX8KvcQqBs0GseAgVnLdVFinjN9Q=="
+        },
+        "@earendil-works/pi-tui": {
+          "version": "1.6.0",
+          "integrity": "sha512-nVtWZ4rYr3KHDla3skGAWG5XoITEUJCoEx1AsWv1yKxV7+v86ulD2hxVn/P+COI6jsoeQmj3orqHbCHZwAUsUg=="
+        }
+      }
+    },
+    "1.6.1": {
+      "github_tag": "v1.6.1",
+      "github_commit": "ef4a1cfcca62b77ad3558337ff3e1c7f6beeadfe",
+      "fixture_lock_sha256": "066e7e0e019da52a49ca942c5b616523bdb59bd048d562c75b78f8b4014d7238",
+      "packages": {
+        "pi-coding-agent": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.6.1.tgz",
+          "published": "2026-11-25T13:41:09.982Z",
+          "integrity": "sha512-+VSb95N4PB+G7TLceg7wkbJT31BEeIBnUT9500g9a1rOsCx78CUw1YFGtLcRhS6jj8pdfm0fFwrakrMLu6lVAQ==",
+          "tarball_sha256": "e3b0eb54b6e1e95b60ec7c4204959bd69adc51fb1f0da3a59430bbc9a593734f",
+          "tree_sha256": "d138f6ad12c385cf8f75369f50f642ff6297e3b853e01952c4af265a7c0fe20b",
+          "file_count": 1330,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/pi-agent-core": "1.6.1",
+            "@earendil-works/pi-ai": "1.6.1",
+            "@earendil-works/pi-codemode": "1.6.1",
+            "@earendil-works/pi-mcp": "1.6.1",
+            "@earendil-works/pi-tui": "1.6.1",
+            "@silvia-odwyer/photon-node": "0.3.4",
+            "brace-expansion": "5.0.12",
+            "chalk": "6.0.0",
+            "cross-spawn": "7.0.6",
+            "diff": "8.0.4",
+            "highlight.js": "10.7.3",
+            "hosted-git-info": "9.0.3",
+            "ignore": "7.0.8",
+            "jiti": "2.7.0",
+            "lovely-mermaid": "0.3.3",
+            "minimatch": "11.0.3",
+            "proper-lockfile": "4.1.2",
+            "quickjs-wasi": "3.6.2",
+            "semver": "7.8.5",
+            "typebox": "1.3.27",
+            "undici": "8.12.4",
+            "yaml": "2.9.0"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-coding-agent@1.6.1",
+            "response_sha256": "fda4d0d8b9cc4bf9afbe38eb63e9a41136f686ed0cd9b79ebf44f760264aaaaa",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.6.1",
+              "digest": {
+                "gitCommit": "ef4a1cfcca62b77ad3558337ff3e1c7f6beeadfe"
+              }
+            },
+            "subject_sha512": "f9549bf793783c1f86ed32dc7a0ef091b253df5044788067513f79d3483d6b5aceb02c7bf02530d58146b4b711852ea38fca5d7e6d1f170ada92b30bbba95501"
+          }
+        },
+        "pi-agent-core": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-agent-core/-/pi-agent-core-1.6.1.tgz",
+          "published": "2026-11-25T13:34:45.667Z",
+          "integrity": "sha512-1pkZKTaO1sSY0xVw/W45ULLQRg0rOOt6oJdeTG06upAeIq1UGHA0o+MR9UN6efPi7yW48uVinlFId7fwQilxvg==",
+          "tarball_sha256": "cf6fea7baf3526d8ea47d8538cd596be5b49d82e46ce9f7228b815230ffdcfd0",
+          "tree_sha256": "b2730f8ce09b0f4e09b2a9f514516ac7408daea96cd1788aea7772693d970501",
+          "file_count": 26,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/pi-ai": "1.6.1",
+            "@earendil-works/pi-schema": "1.6.1"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-agent-core@1.6.1",
+            "response_sha256": "3bccc2b8ceee40e259c77c1b67605fa34e829d6bcc932477ef24aeb60b3b8f5a",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.6.1",
+              "digest": {
+                "gitCommit": "ef4a1cfcca62b77ad3558337ff3e1c7f6beeadfe"
+              }
+            },
+            "subject_sha512": "d6991929368ed6c498d31570fd6e3950b2d0460d2b38eb7aa0975e4c6d3aba901e22ad54187034a3e311f5437a79f3e2ef25b8f2e5629e514877b7f0422971be"
+          }
+        },
+        "pi-ai": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-ai/-/pi-ai-1.6.1.tgz",
+          "published": "2026-11-25T13:35:52.826Z",
+          "integrity": "sha512-EyorgVyA2s4MxNl7YOapzOpdxrc8HUgxHEIOo8QRMK35P7PCOsSiWzMLf6ixKl3/obkg7I3wGJWHq+FdbUz43g==",
+          "tarball_sha256": "192c407bd69c06358c68519aa6290adc8362b132bee9117480c7604456d5073b",
+          "tree_sha256": "802e2cc65179b9b60fa0fc55a6a1d5c60402d1c57ab39e445e3fe7c6a83404d5",
+          "file_count": 902,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@anthropic-ai/sdk": "0.129.0",
+            "@aws-sdk/client-bedrock-runtime": "3.1127.0",
+            "@aws-sdk/credential-provider-node": "3.972.82",
+            "@earendil-works/pi-schema": "1.6.1",
+            "@earendil-works/pi-telemetry": "1.6.1",
+            "@google/genai": "3.6.1",
+            "@smithy/node-http-handler": "4.12.1",
+            "http-proxy-agent": "9.1.0",
+            "https-proxy-agent": "9.1.0",
+            "openai": "7.59.0",
+            "partial-json": "0.1.7"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-ai@1.6.1",
+            "response_sha256": "328522b251a04890f5d2683acbc1640ef8be560e75dc9ad3e1a33c2c0aa6a1d2",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.6.1",
+              "digest": {
+                "gitCommit": "ef4a1cfcca62b77ad3558337ff3e1c7f6beeadfe"
+              }
+            },
+            "subject_sha512": "132a2b815c80dace0cc4d97b60e6a9ccea5dc6b73c1d48311c420ea3c41130adf93fb3c23ac4a25b330b7fa8b12a5dffa1b920ec8df0189587abe15d6d4cf8de"
+          }
+        }
+      },
+      "resolved_pi_dependencies": {
+        "@earendil-works/pi-agent-core": {
+          "version": "1.6.1",
+          "integrity": "sha512-1pkZKTaO1sSY0xVw/W45ULLQRg0rOOt6oJdeTG06upAeIq1UGHA0o+MR9UN6efPi7yW48uVinlFId7fwQilxvg=="
+        },
+        "@earendil-works/pi-ai": {
+          "version": "1.6.1",
+          "integrity": "sha512-EyorgVyA2s4MxNl7YOapzOpdxrc8HUgxHEIOo8QRMK35P7PCOsSiWzMLf6ixKl3/obkg7I3wGJWHq+FdbUz43g=="
+        },
+        "@earendil-works/pi-codemode": {
+          "version": "1.6.1",
+          "integrity": "sha512-xogcFe38Ek/9cabCz6sP52FjUKtuNDwLmqeM1aQiwOF5rg7jZ//FRpnMeYyhvRyod2UYhhf/ojfg6rRdXi0peQ=="
+        },
+        "@earendil-works/pi-mcp": {
+          "version": "1.6.1",
+          "integrity": "sha512-qGdAuqMsXjvOURevlc5alxPO1tRthTumFiSHU+QtNfCQpFIEMaec3RZC3mdjqLxRTKHjPBkJXzYPBGdB8bf1Zg=="
+        },
+        "@earendil-works/pi-schema": {
+          "version": "1.6.1",
+          "integrity": "sha512-Q/6W4IiDdIQUochCuvXFpglTByNTFTuMYvMqXjcRiOnxOl/3mQYLAZpZTpBSRWiS4WgeV7NyH/8dQp6ipYZeNg=="
+        },
+        "@earendil-works/pi-telemetry": {
+          "version": "1.6.1",
+          "integrity": "sha512-3gyjVQlVrPwEq7ZCea8++prMwUkuNXM3v/mzTJ9knJAhqrYLxSVAjYzA1iC3KLq8ismmSQIcnFp++qTwQwNToA=="
+        },
+        "@earendil-works/pi-tui": {
+          "version": "1.6.1",
+          "integrity": "sha512-6WQPbhuoQKCIiu5Jp4S/cFdeqdm4SbAXlgCytsY/4ycR1sqHY4nB8xPTfGUucn61hVnN7hkOzI1CWNmE8UDQ3A=="
+        }
+      }
+    },
+    "1.7.0": {
+      "github_tag": "v1.7.0",
+      "github_commit": "fb0fe823539f6d04850f6e34748c01f01f212e1f",
+      "fixture_lock_sha256": "0fd9eb33b93550c199e6d162030e79d736a10f438ef9c0757d77b6065c24b731",
+      "packages": {
+        "pi-coding-agent": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.7.0.tgz",
+          "published": "2026-11-27T16:58:41.018Z",
+          "integrity": "sha512-opRelA1oqV/o+cByICMYU87oiHuICeCkghHMqsZsDwDz9F6qo8HFhoH4J/wZkr6tBeFor7ryOSwEmpZsusYrbA==",
+          "tarball_sha256": "cb031ff39b75d042797d748033987dd9c0e567373397172c0b4ed661d0bf4824",
+          "tree_sha256": "d05c5c86380bcf8daa2dbad747548d75386165f8e81f4f8e2ef2bfe7e55e9e30",
+          "file_count": 1337,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/pi-agent-core": "1.7.0",
+            "@earendil-works/pi-ai": "1.7.0",
+            "@earendil-works/pi-codemode": "1.7.0",
+            "@earendil-works/pi-mcp": "1.7.0",
+            "@earendil-works/pi-tui": "1.7.0",
+            "@silvia-odwyer/photon-node": "0.3.4",
+            "brace-expansion": "5.0.12",
+            "chalk": "6.0.0",
+            "cross-spawn": "7.0.6",
+            "diff": "8.0.4",
+            "highlight.js": "10.7.3",
+            "hosted-git-info": "9.0.3",
+            "ignore": "7.0.8",
+            "jiti": "2.7.0",
+            "lovely-mermaid": "0.3.3",
+            "minimatch": "11.0.3",
+            "proper-lockfile": "4.1.2",
+            "quickjs-wasi": "3.6.2",
+            "semver": "7.8.5",
+            "typebox": "1.3.27",
+            "undici": "8.12.4",
+            "yaml": "2.9.0"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-coding-agent@1.7.0",
+            "response_sha256": "7f94b2207c6cc5a0b27e52491091f3d241feeb5bdacc35577c17231d3a201bb6",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.7.0",
+              "digest": {
+                "gitCommit": "fb0fe823539f6d04850f6e34748c01f01f212e1f"
+              }
+            },
+            "subject_sha512": "a2945e940d68a95fe8f9c07220231853cee8887b8809e0a48211ccaac66c0f00f3f45eaaa3c1c58681f827fc1992bead05e168afbaf2392c049a966cbac62b6c"
+          }
+        },
+        "pi-agent-core": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-agent-core/-/pi-agent-core-1.7.0.tgz",
+          "published": "2026-11-27T16:53:50.350Z",
+          "integrity": "sha512-pLs/wTAcrUnKDILPHjnd7RiDZSotAhJ965LwVc8x37TeWF+k+vKPMmAW6Z1T8XMQuICbIYusjkT7K0lmjgQwrg==",
+          "tarball_sha256": "60a49caed275e32f899e14a2555caf15944f01e8505a7bf889e14fa8550b2638",
+          "tree_sha256": "012e9527934cc372f4ed3841266bdfa0e098750ab9bae3776f8578d24aa88be8",
+          "file_count": 26,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/pi-ai": "1.7.0",
+            "@earendil-works/pi-schema": "1.7.0"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-agent-core@1.7.0",
+            "response_sha256": "3269ab8a60ec58225856cd632b7f18e71f7e7e9e1d67dcf7f88d6e74a4d99118",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.7.0",
+              "digest": {
+                "gitCommit": "fb0fe823539f6d04850f6e34748c01f01f212e1f"
+              }
+            },
+            "subject_sha512": "a4bb3fc1301cad49ca0c82cf1e39dded1883652a2d02127deb92f055cf31dfb4de585fa4faf28f326016e99d53f17310b8809b218bac8e44fb2b49668e0430ae"
+          }
+        },
+        "pi-ai": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-ai/-/pi-ai-1.7.0.tgz",
+          "published": "2026-11-27T16:53:24.666Z",
+          "integrity": "sha512-iKryMlUYniwWbU7YU0uS7W0+cGd9c6oJ6PzRLOn8j4+1njG4c+BQq1cNawctx/npDqGeOx8ME7Gkgl6K6arPuw==",
+          "tarball_sha256": "d0dd546e7c7c1dfdab6582be8a177ed1184cc857b6a876d3ef576a1cc8088a12",
+          "tree_sha256": "35597927d58f5e27b41f71120711de431ad6b1208367ad7f94cf0ca38b861f2b",
+          "file_count": 918,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@anthropic-ai/sdk": "0.129.0",
+            "@aws-sdk/client-bedrock-runtime": "3.1127.0",
+            "@aws-sdk/credential-provider-node": "3.972.82",
+            "@earendil-works/pi-schema": "1.7.0",
+            "@earendil-works/pi-telemetry": "1.7.0",
+            "@google/genai": "3.6.1",
+            "@smithy/node-http-handler": "4.12.1",
+            "http-proxy-agent": "9.1.0",
+            "https-proxy-agent": "9.1.0",
+            "openai": "7.59.0",
+            "partial-json": "0.1.7"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-ai@1.7.0",
+            "response_sha256": "8a3f79c5f519bc9d95c221cfb7200a9ca8f43e6c0bc7a967552f097fc00466aa",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.7.0",
+              "digest": {
+                "gitCommit": "fb0fe823539f6d04850f6e34748c01f01f212e1f"
+              }
+            },
+            "subject_sha512": "88aaf23255189e2c166d4ed8534b92ed6d3e70677d73aa09e8fcd12ce9fc8f8fb59e31b873e050ab570d6b072dc7f9e90ea19e3b1f0c13b1a4825e8ae9aacfbb"
+          }
+        }
+      },
+      "resolved_pi_dependencies": {
+        "@earendil-works/pi-agent-core": {
+          "version": "1.7.0",
+          "integrity": "sha512-pLs/wTAcrUnKDILPHjnd7RiDZSotAhJ965LwVc8x37TeWF+k+vKPMmAW6Z1T8XMQuICbIYusjkT7K0lmjgQwrg=="
+        },
+        "@earendil-works/pi-ai": {
+          "version": "1.7.0",
+          "integrity": "sha512-iKryMlUYniwWbU7YU0uS7W0+cGd9c6oJ6PzRLOn8j4+1njG4c+BQq1cNawctx/npDqGeOx8ME7Gkgl6K6arPuw=="
+        },
+        "@earendil-works/pi-codemode": {
+          "version": "1.7.0",
+          "integrity": "sha512-fhCoh8TLxhdRTOWSEplwp39Uv+JTsu9pCqtgu9gorO8zcaw92vsbVI/G89yFs92csTo2+yB7EsJq/+725Vj+eA=="
+        },
+        "@earendil-works/pi-mcp": {
+          "version": "1.7.0",
+          "integrity": "sha512-ScsDjuFXjT9eKioD5oyZqofDXtaWCMhCBa+1aDSh7WmRACLsohfGQJtAX1rv5OmEbaerrRPgyD5jgwJFBjTFNw=="
+        },
+        "@earendil-works/pi-schema": {
+          "version": "1.7.0",
+          "integrity": "sha512-skji4McLg9jum3NFWzFa/4QRGEZhMGnSi3QL8b9VljJkc/QopH2/BFuGKI+VcEwYzKGwsd0I8RzvXGnZGfGltQ=="
+        },
+        "@earendil-works/pi-telemetry": {
+          "version": "1.7.0",
+          "integrity": "sha512-QZkngqktohuFZ2TZuJSXDuUntld4sCMW1tkUPaD4moMEX/z1lwcjycXnd9ChO9HNxm/Jfo+UTiC+N2hkAF9b0w=="
+        },
+        "@earendil-works/pi-tui": {
+          "version": "1.7.0",
+          "integrity": "sha512-C6vkUYGTeDdl/cMIbFOabSEPMRy9HuaUV76PS2BhvSmWifO5y8Rz8/LgFWqGIIFS7RMqu0gdeEpdXfH8jIp05g=="
+        }
+      }
+    },
+    "1.8.0": {
+      "github_tag": "v1.8.0",
+      "github_commit": "867444aa64f64a5dd69efe74a620530fa5fd37ea",
+      "fixture_lock_sha256": "0f964ec6902111535c0d9ffc03a03fff54ea464040b4294cf932cf6ab4f36335",
+      "packages": {
+        "pi-coding-agent": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.8.0.tgz",
+          "published": "2026-12-03T12:40:45.354Z",
+          "integrity": "sha512-0ZsEDc+/Gl/ag6TNpPGecIWfC0DGsaVJonAT/8erGfBbSBwd8y/MQHZ+27uKT6SdWRsNjORQgcOz+dBILLep5g==",
+          "tarball_sha256": "32b0ba6dc151a4ca3ef46384e7a62835df5a785f74f81ba0cf11d7be2a5db6bc",
+          "tree_sha256": "3e51c1ce17a42c3bd3b14dcf1ce916b22fbb37229ceee8107b74ce217925364a",
+          "file_count": 1345,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/pi-agent-core": "1.8.0",
+            "@earendil-works/pi-ai": "1.8.0",
+            "@earendil-works/pi-codemode": "1.8.0",
+            "@earendil-works/pi-mcp": "1.8.0",
+            "@earendil-works/pi-schema": "1.8.0",
+            "@earendil-works/pi-tui": "1.8.0",
+            "@silvia-odwyer/photon-node": "0.3.4",
+            "brace-expansion": "5.0.12",
+            "chalk": "6.0.0",
+            "cross-spawn": "7.1.2",
+            "diff": "8.0.4",
+            "highlight.js": "10.7.3",
+            "hosted-git-info": "9.0.3",
+            "ignore": "7.0.8",
+            "jiti": "2.7.0",
+            "lovely-mermaid": "0.3.3",
+            "minimatch": "11.0.9",
+            "proper-lockfile": "4.1.2",
+            "quickjs-wasi": "3.6.2",
+            "semver": "7.8.5",
+            "typebox": "1.3.27",
+            "undici": "8.12.4",
+            "yaml": "2.9.0"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-coding-agent@1.8.0",
+            "response_sha256": "92342bb272023c25c8cda8ee26e59d1bc240b26de2c23e89dca6d47b02f18a50",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.8.0",
+              "digest": {
+                "gitCommit": "867444aa64f64a5dd69efe74a620530fa5fd37ea"
+              }
+            },
+            "subject_sha512": "d19b040dcfbf1a5fda83a4cda4f19e70859f0b40c6b1a549a27013ffc7ab19f05b481c1df32fcc40767edbbb8a4fa49d591b0d8ce45081c3b3f9d0482cb7a9e6"
+          }
+        },
+        "pi-agent-core": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-agent-core/-/pi-agent-core-1.8.0.tgz",
+          "published": "2026-12-03T12:36:23.610Z",
+          "integrity": "sha512-IPhSF+FRO3aM8A2ClvPeCI69Ysdws9LjZGPSlE6ynn4wFpuovaxT2ANZtELUffpAUn6eOrBT9YOioLiW73I0OQ==",
+          "tarball_sha256": "ad02103f436a48f718395352907a3512e95b74127d07d6b672d9912d9b65ed2c",
+          "tree_sha256": "e44a8c2f35973b6e9a3614482009fa8635586d1a4f366813710f6a04c68ce594",
+          "file_count": 26,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@earendil-works/pi-ai": "1.8.0",
+            "@earendil-works/pi-schema": "1.8.0"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-agent-core@1.8.0",
+            "response_sha256": "c1467bf68c8552881d822e64ee52e5ea393bf1d88c946fa4dcf4351ef60b2f0d",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.8.0",
+              "digest": {
+                "gitCommit": "867444aa64f64a5dd69efe74a620530fa5fd37ea"
+              }
+            },
+            "subject_sha512": "20f85217e1513b768cf00d8296f3de088ebd62c770b3d2e36463d2944eb29e7e30169ba8bdac53d80359b442d47dfa40527e9e3ab053f583a2a0b896ef723439"
+          }
+        },
+        "pi-ai": {
+          "tarball": "https://registry.npmjs.org/@earendil-works/pi-ai/-/pi-ai-1.8.0.tgz",
+          "published": "2026-12-03T12:35:28.955Z",
+          "integrity": "sha512-piJgd8RcoF4AmGB2wHXdefCa7ERua9bgnTZTTJNaEfgiTt8Q3mAcvVWSavEk43/S9WG58lK8O36RTJty6EFUDw==",
+          "tarball_sha256": "5f8b002ff0e38fd7b6d4637c4bc0660ba5d0b833502013263827fd9f408ebcbc",
+          "tree_sha256": "b62248d5d7b04354484cf7404ae77f4d10f79639085863f42c12a52349d545df",
+          "file_count": 930,
+          "node_engine": ">=22.19.0",
+          "git_head": null,
+          "direct_dependencies": {
+            "@anthropic-ai/sdk": "0.129.0",
+            "@aws-sdk/client-bedrock-runtime": "3.1127.0",
+            "@aws-sdk/credential-provider-node": "3.972.82",
+            "@earendil-works/pi-schema": "1.8.0",
+            "@earendil-works/pi-telemetry": "1.8.0",
+            "@google/genai": "3.6.1",
+            "@smithy/node-http-handler": "4.12.1",
+            "http-proxy-agent": "9.1.0",
+            "https-proxy-agent": "9.1.0",
+            "openai": "7.59.0",
+            "partial-json": "0.1.7"
+          },
+          "npm_provenance": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/@earendil-works%2fpi-ai@1.8.0",
+            "response_sha256": "a2e27395be412de217edb3a7b0dc05dce256d8d571d7cb70dd54e2d271b5fed0",
+            "source": {
+              "uri": "git+https://github.com/earendil-works/pi@refs/tags/v1.8.0",
+              "digest": {
+                "gitCommit": "867444aa64f64a5dd69efe74a620530fa5fd37ea"
+              }
+            },
+            "subject_sha512": "a6226077c45ca05e00986076c075dd79f09aec446e6bd6e09d36534c935a11f8224edf10de601cbd55926af124e37fd2f561b9f252bc3b7e914c9b72e841540f"
+          }
+        }
+      },
+      "resolved_pi_dependencies": {
+        "@earendil-works/pi-agent-core": {
+          "version": "1.8.0",
+          "integrity": "sha512-IPhSF+FRO3aM8A2ClvPeCI69Ysdws9LjZGPSlE6ynn4wFpuovaxT2ANZtELUffpAUn6eOrBT9YOioLiW73I0OQ=="
+        },
+        "@earendil-works/pi-ai": {
+          "version": "1.8.0",
+          "integrity": "sha512-piJgd8RcoF4AmGB2wHXdefCa7ERua9bgnTZTTJNaEfgiTt8Q3mAcvVWSavEk43/S9WG58lK8O36RTJty6EFUDw=="
+        },
+        "@earendil-works/pi-codemode": {
+          "version": "1.8.0",
+          "integrity": "sha512-J7r96VwJZQfVwhLBGh/1aKbBVLsXluwM7ae/3Bx0FYOATq/dzydPcUGa8Fcev5Ew3foquddudSCGAWAQZkw6JA=="
+        },
+        "@earendil-works/pi-mcp": {
+          "version": "1.8.0",
+          "integrity": "sha512-s3vK0TvxuKoK5oWuQhui7XDjn9KA6CYJ1UVZXHMFrj6wISRZAJFnLfHMt7nVZIHbMeflspSOii/sbI2pa1M1yA=="
+        },
+        "@earendil-works/pi-schema": {
+          "version": "1.8.0",
+          "integrity": "sha512-RMqRvlbCUIhTDBd9Jlqpyr2Yn07cDncq0CGGeworZP3Ic/MvEspEnK6zbu+KtCzIO5jfVJ3JJqDFICUXOi7QYg=="
+        },
+        "@earendil-works/pi-telemetry": {
+          "version": "1.8.0",
+          "integrity": "sha512-jqDSA1DXSS7zBdXQGZENjqbs9aG0ph4uqjuCzcYqPmYBUJiAontFUvjTH44MCb4TdHrf4JsjAg+v5Jh6MSDTjA=="
+        },
+        "@earendil-works/pi-tui": {
+          "version": "1.8.0",
+          "integrity": "sha512-e3h1m8G9t3D7YlbqjqrukVurH6aAuzzSepNbyP6b8xsyvxEUNe4IKLbxXKMd5g6nHhwbvgZmp8LeKdFZVan6gw=="
+        }
+      }
+    }
+  }
+}

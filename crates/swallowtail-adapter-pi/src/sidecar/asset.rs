@@ -11,8 +11,8 @@ pub const PI_SDK_SIDECAR_ENTRY_FILE: &str = "pi-sdk-sidecar.mjs";
 /// Complete sidecar source packaged with this adapter crate.
 pub const PI_SDK_SIDECAR_SOURCE: &str = include_str!("../../sidecar/pi-sdk-sidecar.mjs");
 
-/// Source tag identifying the released v1 sidecar bytes.
-pub const PI_SDK_SIDECAR_SOURCE_TAG: &str = "swallowtail-pi-sdk-sidecar@0.7.1";
+/// Source tag identifying the shipped v1 sidecar bytes.
+pub const PI_SDK_SIDECAR_SOURCE_TAG: &str = "swallowtail-pi-sdk-sidecar@0.8.0";
 
 /// Sidecar entry point for an explicitly selected v2 wire.
 pub const PI_SDK_SIDECAR_V2_ENTRY_FILE: &str = "pi-sdk-sidecar-v2.mjs";
@@ -21,7 +21,7 @@ pub const PI_SDK_SIDECAR_V2_ENTRY_FILE: &str = "pi-sdk-sidecar-v2.mjs";
 pub const PI_SDK_SIDECAR_V2_SOURCE: &str = include_str!("../../sidecar/pi-sdk-sidecar-v2.mjs");
 
 /// Source tag identifying the shipped v2 sidecar bytes.
-pub const PI_SDK_SIDECAR_V2_SOURCE_TAG: &str = "swallowtail-pi-sdk-sidecar-v2@0.7.1";
+pub const PI_SDK_SIDECAR_V2_SOURCE_TAG: &str = "swallowtail-pi-sdk-sidecar-v2@0.8.0";
 
 pub(super) const PI_SDK_SIDECAR_V2_SHA256: &str =
-    "8e28d565cb9dd4d9972f9f501b4e68350bf5c3d07b0c5c03dd19dac65ac1dfdf";
+    "a54f7f4319614b68f8ffbf48ec0983330d402cb48249c2bca8479a7b16a8e0af";

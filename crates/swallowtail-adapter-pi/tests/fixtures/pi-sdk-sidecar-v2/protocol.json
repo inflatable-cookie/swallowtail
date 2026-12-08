@@ -2,10 +2,10 @@
   "bootstrap_identity": {
     "wire": "swallowtail-pi-sdk-jsonl-v2",
     "behavior": "pi.sdk-sidecar-v2",
-    "sidecarSource": "swallowtail-pi-sdk-sidecar-v2@0.7.1",
-    "sourceSha256": "8e28d565cb9dd4d9972f9f501b4e68350bf5c3d07b0c5c03dd19dac65ac1dfdf",
+    "sidecarSource": "swallowtail-pi-sdk-sidecar-v2@0.8.0",
+    "sourceSha256": "a54f7f4319614b68f8ffbf48ec0983330d402cb48249c2bca8479a7b16a8e0af",
     "sdkPackage": "@earendil-works/pi-coding-agent",
-    "sdkVersion": "1.1.0"
+    "sdkVersion": "1.8.0"
   },
   "entry_file": "pi-sdk-sidecar-v2.mjs",
   "wire_claim": "pi.sdk-sidecar.wire-v2",

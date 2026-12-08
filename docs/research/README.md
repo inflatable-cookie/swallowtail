@@ -17,6 +17,7 @@ next one above the highest on main.
 
 ## Research Records
 
+- [507 Pi SDK sidecar qualification through 1.8.0](./507-pi-sdk-sidecar-1-8-0-qualification.md) — freezes ten exact SDK hops and verifies both shipped sidecar wires with offline session, prompt, replay and abort fixtures.
 - [506 OpenCode 2.4.5 HTTP retry queue](./506-opencode-http-2-4-5-retry-queue.md) — traces the separate retry schedules, full retry wire records, and title-agent configuration.
 - [505 Claude Agent SDK 0.3.337 identity](./505-claude-agent-sdk-0-3-337-identity.md) — freezes all 15 official wrapper/native hops above 0.3.322, including the external MCP initialize default from 0.3.333.
 - [504 OpenCode 2.4.5 HTTP shipped qualification](./504-opencode-http-2-4-5-qualification.md) — exact v2 executable and prepared route against a loopback model.

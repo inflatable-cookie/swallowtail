@@ -16,17 +16,29 @@
 // context loading, and no update checks. Unknown semantics fail closed.
 
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { realpath } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
+import { findPackageJSON } from "node:module";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import process from "node:process";
 
 const WIRE = "swallowtail-pi-sdk-jsonl-v2";
 const BEHAVIOR = "pi.sdk-sidecar-v2";
-const SIDECAR_SOURCE = "swallowtail-pi-sdk-sidecar-v2@0.7.1";
+const SIDECAR_SOURCE = "swallowtail-pi-sdk-sidecar-v2@0.8.0";
 const SDK_PACKAGE = "@earendil-works/pi-coding-agent";
-const SDK_VERSION = "1.1.0";
+const QUALIFIED_SDK_VERSIONS = new Set([
+  "1.1.0",
+  "1.2.0",
+  "1.3.0",
+  "1.4.0",
+  "1.5.0",
+  "1.5.1",
+  "1.5.2",
+  "1.6.0",
+  "1.6.1",
+  "1.7.0",
+  "1.8.0",
+]);
 const QUALIFIED_NODE_VERSIONS = new Set(["22.23.2", "22.23.3"]);
 
 // Record bounds include the LF delimiter.
@@ -229,7 +241,9 @@ function projectEvent(event) {
     case "agent_settled":
       return { event: "agent_settled" };
     case "message_start":
-      return { event: "message_start", role: String(event.message?.role ?? "") };
+      return event.message?.role === "assistant"
+        ? { event: "message_start", role: "assistant" }
+        : { event: "progress" };
     case "message_update":
       return projectMessageUpdate(event);
     case "message_end": {
@@ -365,10 +379,49 @@ function requireEnvironment(name) {
   return value;
 }
 
-async function importSdk() {
+async function verifySdkDependencies(entry, manifest, sdkVersion, checked = new Set()) {
+  const earlyRelease = sdkVersion === "1.1.0" || sdkVersion === "1.2.0";
+  for (const dependency of Object.keys(manifest.dependencies ?? {})) {
+    if (!dependency.startsWith("@earendil-works/")) {
+      continue;
+    }
+    // The early SDK fixtures resolved telemetry and Chord's Pi packages to 1.8.0.
+    const earlyCompanion = earlyRelease && [
+      "@earendil-works/chord",
+      "@earendil-works/pi-schema",
+      "@earendil-works/pi-telemetry",
+    ].includes(dependency);
+    const expectedVersion = earlyCompanion ? "1.8.0" : sdkVersion;
+    let dependencyPath;
+    let resolved;
+    try {
+      dependencyPath = await realpath(findPackageJSON(dependency, entry));
+      resolved = JSON.parse(await readFile(dependencyPath, "utf8"));
+    } catch {
+      throw new SidecarFailure("sdk_dependency_mismatch");
+    }
+    if (resolved.name !== dependency || resolved.version !== expectedVersion) {
+      throw new SidecarFailure("sdk_dependency_mismatch");
+    }
+    if (!checked.has(dependencyPath)) {
+      checked.add(dependencyPath);
+      await verifySdkDependencies(pathToFileURL(dependencyPath), resolved, sdkVersion, checked);
+    }
+  }
+}
+
+async function importSdk(expectedVersion) {
   let sdk;
+  let version;
   try {
-    sdk = await import(pathToFileURL(requireEnvironment(ENV_SDK_MODULE)).href);
+    const entry = pathToFileURL(await realpath(requireEnvironment(ENV_SDK_MODULE)));
+    const manifest = JSON.parse(await readFile(findPackageJSON(entry), "utf8"));
+    if (manifest.name !== SDK_PACKAGE || manifest.version !== expectedVersion) {
+      throw new SidecarFailure("sdk_version_mismatch");
+    }
+    await verifySdkDependencies(entry, manifest, manifest.version);
+    version = manifest.version;
+    sdk = await import(entry.href);
   } catch (error) {
     if (error instanceof SidecarFailure) {
       throw error;
@@ -387,7 +440,7 @@ async function importSdk() {
   if (!required.every((name) => sdk[name] !== undefined && sdk[name] !== null)) {
     throw new SidecarFailure("sdk_export_missing");
   }
-  if (sdk.VERSION !== SDK_VERSION) {
+  if (sdk.VERSION !== version) {
     throw new SidecarFailure("sdk_version_mismatch");
   }
   return sdk;
@@ -447,7 +500,7 @@ async function handleBootstrap(params) {
     sourceSha256,
     behavior: BEHAVIOR,
     sdkPackage: SDK_PACKAGE,
-    sdkVersion: SDK_VERSION,
+    sdkVersion: params.identity?.sdkVersion,
     nodeVersion: process.versions.node,
   };
   requireExactParams(params.identity, Object.keys(identity));
@@ -463,7 +516,10 @@ async function handleBootstrap(params) {
     throw new SidecarFailure("invalid_command");
   }
   process.env.PI_OFFLINE = process.env.PI_OFFLINE ?? "1";
-  const sdk = await importSdk();
+  if (!QUALIFIED_SDK_VERSIONS.has(identity.sdkVersion)) {
+    throw new SidecarFailure("sdk_version_mismatch");
+  }
+  const sdk = await importSdk(identity.sdkVersion);
   if (catalogueOnly) {
     return handleCatalogue(identity, sdk);
   }
@@ -688,9 +744,16 @@ async function handleSessionReplay(params) {
   if (!Number.isSafeInteger(maxItems) || maxItems < 1 || maxItems > MAXIMUM_REPLAY_ITEMS) {
     throw new SidecarFailure("invalid_command");
   }
-  const messages = runtime.session.messages;
-  if (messages.length > maxItems) {
-    throw new SidecarFailure("replay_overflow");
+  const messages = [];
+  for (const message of runtime.session.messages) {
+    // Pi persists its system prompt and tool declarations alongside visible messages.
+    if (message.role === "system") {
+      continue;
+    }
+    if (messages.length === maxItems) {
+      throw new SidecarFailure("replay_overflow");
+    }
+    messages.push(message);
   }
   let sequence = 0;
   for (const message of messages) {
@@ -723,7 +786,7 @@ async function handlePrompt(params) {
       .then(() => session.prompt(text, {
         images,
         expandPromptTemplates: false,
-        preflightResult: (success) => resolve(success === true),
+        preflightResult: (result) => resolve(result === "started"),
       }))
       .then(settleWithoutAcceptance, settleWithoutAcceptance);
   });

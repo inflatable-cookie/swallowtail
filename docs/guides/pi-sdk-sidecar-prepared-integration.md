@@ -45,10 +45,9 @@ working-resource reference, and request identity.
 
 For v2, provision the shipped `pi-sdk-sidecar-v2.mjs` asset in the launch
 recipe and call `with_wire(PiSdkSidecarWire::V2)` on the preparation input.
-For low-level session or catalogue preflight, use
-`pi_sdk_sidecar_descriptor_for_wire(PiSdkSidecarWire::V2)` and bind the
-matching wire and source tag explicitly. Use the qualified Node and SDK
-versions below. The driver launches the bound recipe once and verifies
+For low-level session or catalogue preflight, use the descriptor for the
+selected wire and bind the matching wire, source tag, Node and SDK versions
+explicitly. The driver launches the bound recipe once and verifies
 the selected identity during bootstrap.
 
 Swallowtail does not choose the provider, model, account, credential,
@@ -67,15 +66,29 @@ Four separate axes carry qualified-only claims.
 
 | Wire | Exact source tag | Exact SDK points |
 | --- | --- | --- |
-| `swallowtail-pi-sdk-jsonl-v1` | `swallowtail-pi-sdk-sidecar@0.7.1` | `0.84.2`, `0.84.3`, `0.84.4`, `0.85.0`, `0.85.1`, `0.86.0`, `0.86.1`, `0.87.0`, `0.87.1`, `0.99.0`, `0.99.1`, `0.99.2`, `1.0.0`, `1.0.1`, `1.0.2`, `1.0.3`, `1.0.4`, `1.1.0` (Research 400) |
-| `swallowtail-pi-sdk-jsonl-v2` | `swallowtail-pi-sdk-sidecar-v2@0.7.1` | `1.1.0` (Research 495) |
+| `swallowtail-pi-sdk-jsonl-v1` | `swallowtail-pi-sdk-sidecar@0.8.0` | `0.84.2`, `0.84.3`, `0.84.4`, `0.85.0`, `0.85.1`, `0.86.0`, `0.86.1`, `0.87.0`, `0.87.1`, `0.99.0`, `0.99.1`, `0.99.2`, `1.0.0`, `1.0.1`, `1.0.2`, `1.0.3`, `1.0.4` (Research 400), plus the shared points below |
+| `swallowtail-pi-sdk-jsonl-v2` | `swallowtail-pi-sdk-sidecar-v2@0.8.0` | Shared points below |
+
+The shared exact SDK points are `1.1.0`, `1.2.0`, `1.3.0`, `1.4.0`, `1.5.0`, `1.5.1`, `1.5.2`, `1.6.0`, `1.6.1`, `1.7.0`, `1.8.0`.
+Unlisted points, including gaps and prereleases, are incompatible.
+[Research 507](../research/507-pi-sdk-sidecar-1-8-0-qualification.md) records
+the shipped source digests and the offline proof for each pairing.
 
 Both wires qualify Node `22.23.2..=22.23.3` on `pi.sdk-sidecar.node`
-(Research 396). The prepared facade binds Node `22.23.3` and SDK `1.1.0`.
-Unlisted package points, including unpublished gaps and prereleases, do
-not prepare. The SDK wire claims are independent of the Pi RPC window.
-[Research 495](../research/495-pi-sdk-sidecar-wire-v2.md) records each
-shipped asset's SHA-256 and the upstream and fake-SDK evidence.
+(Research 396). The prepared facade binds Node `22.23.3` and SDK `1.8.0`.
+When upgrading the adapter, provision its matching sidecar asset and prepare
+a new plan with the updated source binding.
+
+Provision the SDK's published entry point and lock its matching Pi
+dependencies. On both wires, SDK `1.1.0` and later require the verified
+`@earendil-works` dependency pairing before SDK import. Pin Pi Agent Core,
+Pi AI, Pi Codemode, Pi MCP, and Pi TUI to the SDK's exact version. For SDK
+`1.1.0` and `1.2.0`, pin Pi Telemetry to `1.8.0`. SDK `1.1.0` also uses
+Chord and its Pi Schema dependency at `1.8.0`. Later releases use the SDK
+version for the Pi packages they declare. Use the
+[resolved dependency ledger](../../crates/swallowtail-adapter-pi/tests/fixtures/pi-sdk-sidecar-1.8.0/identity.json)
+to provision the exact package set. A mismatched or missing Pi dependency
+rejects bootstrap before any SDK code runs.
 
 Node `22.23.3` carries a version-specific bundled TLS root snapshot (NSS
 3.125): the frozen comparison has 145 roots at `22.23.2` and 119 at

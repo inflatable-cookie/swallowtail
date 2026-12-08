@@ -15,7 +15,8 @@
 // to explicit no-* flags, no model network, no extension/skill/prompt/theme/
 // context loading, and no update checks. Unknown semantics fail closed.
 
-import { realpath } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
+import { findPackageJSON } from "node:module";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import process from "node:process";
@@ -42,6 +43,16 @@ const QUALIFIED_SDK_VERSIONS = new Set([
   "1.0.3",
   "1.0.4",
   "1.1.0",
+  "1.2.0",
+  "1.3.0",
+  "1.4.0",
+  "1.5.0",
+  "1.5.1",
+  "1.5.2",
+  "1.6.0",
+  "1.6.1",
+  "1.7.0",
+  "1.8.0",
 ]);
 const NODE_FLOOR = [22, 19, 0];
 
@@ -245,7 +256,9 @@ function projectEvent(event) {
     case "agent_settled":
       return { event: "agent_settled" };
     case "message_start":
-      return { event: "message_start", role: String(event.message?.role ?? "") };
+      return event.message?.role === "assistant"
+        ? { event: "message_start", role: "assistant" }
+        : { event: "progress" };
     case "message_update":
       return projectMessageUpdate(event);
     case "message_end": {
@@ -381,10 +394,51 @@ function requireEnvironment(name) {
   return value;
 }
 
+async function verifySdkDependencies(entry, manifest, sdkVersion, checked = new Set()) {
+  const earlyRelease = sdkVersion === "1.1.0" || sdkVersion === "1.2.0";
+  for (const dependency of Object.keys(manifest.dependencies ?? {})) {
+    if (!dependency.startsWith("@earendil-works/")) {
+      continue;
+    }
+    // The early SDK fixtures resolved telemetry and Chord's Pi packages to 1.8.0.
+    const earlyCompanion = earlyRelease && [
+      "@earendil-works/chord",
+      "@earendil-works/pi-schema",
+      "@earendil-works/pi-telemetry",
+    ].includes(dependency);
+    const expectedVersion = earlyCompanion ? "1.8.0" : sdkVersion;
+    let dependencyPath;
+    let resolved;
+    try {
+      dependencyPath = await realpath(findPackageJSON(dependency, entry));
+      resolved = JSON.parse(await readFile(dependencyPath, "utf8"));
+    } catch {
+      throw new SidecarFailure("sdk_dependency_mismatch");
+    }
+    if (resolved.name !== dependency || resolved.version !== expectedVersion) {
+      throw new SidecarFailure("sdk_dependency_mismatch");
+    }
+    if (!checked.has(dependencyPath)) {
+      checked.add(dependencyPath);
+      await verifySdkDependencies(pathToFileURL(dependencyPath), resolved, sdkVersion, checked);
+    }
+  }
+}
+
 async function importSdk() {
   let sdk;
+  let version;
   try {
-    sdk = await import(pathToFileURL(requireEnvironment(ENV_SDK_MODULE)).href);
+    const entry = pathToFileURL(await realpath(requireEnvironment(ENV_SDK_MODULE)));
+    const manifest = JSON.parse(await readFile(findPackageJSON(entry), "utf8"));
+    if (manifest.name !== SDK_PACKAGE || !QUALIFIED_SDK_VERSIONS.has(manifest.version)) {
+      throw new SidecarFailure("sdk_version_mismatch");
+    }
+    if (!manifest.version.startsWith("0.") && !manifest.version.startsWith("1.0.")) {
+      await verifySdkDependencies(entry, manifest, manifest.version);
+    }
+    version = manifest.version;
+    sdk = await import(entry.href);
   } catch (error) {
     if (error instanceof SidecarFailure) {
       throw error;
@@ -403,7 +457,7 @@ async function importSdk() {
   if (!required.every((name) => sdk[name] !== undefined && sdk[name] !== null)) {
     throw new SidecarFailure("sdk_export_missing");
   }
-  if (!QUALIFIED_SDK_VERSIONS.has(sdk.VERSION)) {
+  if (sdk.VERSION !== version) {
     throw new SidecarFailure("sdk_version_mismatch");
   }
   return sdk;
@@ -705,9 +759,16 @@ async function handleSessionReplay(params) {
   if (!Number.isSafeInteger(maxItems) || maxItems < 1 || maxItems > MAXIMUM_REPLAY_ITEMS) {
     throw new SidecarFailure("invalid_command");
   }
-  const messages = runtime.session.messages;
-  if (messages.length > maxItems) {
-    throw new SidecarFailure("replay_overflow");
+  const messages = [];
+  for (const message of runtime.session.messages) {
+    // Pi persists its system prompt and tool declarations alongside visible messages.
+    if (message.role === "system") {
+      continue;
+    }
+    if (messages.length === maxItems) {
+      throw new SidecarFailure("replay_overflow");
+    }
+    messages.push(message);
   }
   let sequence = 0;
   for (const message of messages) {
@@ -734,16 +795,16 @@ async function handlePrompt(params) {
   // Respond at acceptance so steering, follow-up, abort, and close stay
   // reachable while the run streams; the run's outcome arrives through the
   // subscribed event stream, never through this response.
-  let acceptance;
   const accepted = new Promise((resolve) => {
-    acceptance = resolve;
+    const settleWithoutAcceptance = () => resolve(false);
+    void Promise.resolve()
+      .then(() => session.prompt(text, {
+        images,
+        expandPromptTemplates: false,
+        preflightResult: (result) => resolve(result === true || result === "started"),
+      }))
+      .then(settleWithoutAcceptance, settleWithoutAcceptance);
   });
-  const run = session.prompt(text, {
-    images,
-    expandPromptTemplates: false,
-    preflightResult: (success) => acceptance(success === true),
-  });
-  void run.catch(() => {});
   if (!(await accepted)) {
     throw new SidecarFailure("prompt_rejected");
   }

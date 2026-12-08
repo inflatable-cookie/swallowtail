@@ -35,10 +35,10 @@ Tom confirmed every row on 2026-12-07, including cutting
 `alibaba.conversations` to Chat.
 
 Tom ruled on 2026-12-07 that the OpenCode 2 `opencode.http` route ships
-without structured runs. OpenCode 2.4.5 exposes no inline JSON Schema input,
-so the harness-validated, zero-retry structured run becomes a provider
-limitation citing Research 501. It returns once an official release ships that
-input. Swallowtail-side validation is not a substitute.
+without structured runs. OpenCode 2.4.5 and 2.4.6 expose no inline JSON
+Schema input, so the harness-validated, zero-retry structured run remains a
+[provider limitation](../../research/508-opencode-http-2-4-6-qualification.md#structured-run-provider-limitation).
+It returns once an official release ships that input.
 
 ## Chat Route Identity
 

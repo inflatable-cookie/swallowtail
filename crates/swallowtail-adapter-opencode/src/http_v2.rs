@@ -171,7 +171,9 @@ fn check_plan<'a>(
     {
         return Err(binding_mismatch());
     }
-    Ok(qualified_plan_binding(plan)?.0)
+    qualified_plan_binding(plan)
+        .map(|(binding, _)| binding)
+        .map_err(|_| binding_mismatch())
 }
 
 struct Read<'a> {

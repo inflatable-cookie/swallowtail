@@ -37,6 +37,9 @@ pub struct OpenCodeOwnedTarget {
 
 impl OpenCodeOwnedTarget {
     /// Uses an executable already approved by the local host and a host-owned scratch root.
+    ///
+    /// Registration hashes the full executable to bind its exact version. Launch
+    /// hashes the private copy again before starting the process.
     pub fn from_local_host(
         host: &LocalProcessHost,
         executable: &ExecutableRef,

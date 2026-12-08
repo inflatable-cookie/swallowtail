@@ -8,7 +8,7 @@ the driver ID is `swallowtail.grok-build.acp`. It selects the host-approved
 The version axis is `grok-build.executable`. The descriptor retains the
 qualified claim `grok-build.acp.executable-window-2`: deprecated `0.2.114..=0.2.116`
 and `0.2.117`, and maintained `1.0.4..=1.0.46`, with exact runtime build-ID
-verification on `--version` (`grok <version> (<build>) [stable]`). Prereleases
+verification on `["--no-auto-update", "--version"]` (`grok <version> (<build>) [stable]`). Prereleases
 and non-stable channels fail parsing; gaps fail closed; later stable releases
 are classified as unverified newer under `AllowUnverified`, while the prepared
 path requires qualified evidence. Absent discovery attaches frozen install

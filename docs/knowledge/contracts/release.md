@@ -26,7 +26,7 @@ green. Consumer smoke runs on the tag afterwards, not as a pre-tag gate.
 | --- | --- | --- |
 | 1. Candidate content on clean canonical `main` | worker / merge | — |
 | 2. Preseed the three `X.Y.Z` baselines from the current tree: `bash scripts/generate-public-api-baseline.sh release-baselines/public-api-X.Y.Z`; `release-baselines/production-routes-X.Y.Z.txt` (current route inventory); `release-baselines/internal-dependencies-X.Y.Z.tsv` (workspace edges at `X.Y.Z`); update root `README.md` version lines; never touch an earlier baseline | worker | minutes; the cheap `qa` gate fails immediately if any is missing |
-| 3. One `effigy --json release prepare --yes --check-gates --version X.Y.Z` | worker | cheap gates; a docs-index failure dies in under a minute |
+| 3. Bump release packages to `X.Y.Z` and fold `changelog.d/` fragments into `CHANGELOG.md` by hand, then run `effigy qa:docs` and `effigy qa:routes`. Effigy 0.17 has no `release prepare`, and `release status` refuses the historical changelog sections | worker | cheap gates; a docs-index failure dies in under a minute |
 | 4. Candidate PR | worker | — |
 | 5. Exact-head review and exact-SHA `CI` `workflow_dispatch` in parallel | reviewer; GitHub | hosted clippy, tests, and MSRV floor live here |
 | 6. Merge on both green, with operator approval | Queue | — |

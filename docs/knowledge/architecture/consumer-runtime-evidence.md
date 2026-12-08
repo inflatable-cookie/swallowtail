@@ -169,12 +169,10 @@ Cannot prove:
   Longhorn carrier beside the test binary
 - mirror cases drift from their consumer unless kept in step at each pin bump
 
-Longhorn pin: the fixture at Longhorn `main` fails on any Swallowtail
-release, including v0.7.1. Since Longhorn `7f8d9cf4` (2026-11-22) its
-dispatcher enforces the fixture's deadline, and the fixture passes an
-absolute Swallowtail tick as a remaining duration. The proof pins the parent
-revision, where the dispatcher and fixture match the accepted g02.036 shape.
-Repairing the fixture is Longhorn's work.
+Longhorn pin: the proof pins Longhorn `54137c05` (#665). Since Longhorn
+`7f8d9cf4` (2026-11-22), its dispatcher enforces the fixture's deadline.
+Longhorn #262 then made the fixture derive the remaining duration from a
+shared fake clock instead of passing an absolute Swallowtail tick.
 
 ## Common Boundary
 

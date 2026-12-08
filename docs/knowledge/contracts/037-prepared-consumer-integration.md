@@ -334,7 +334,7 @@ released-line patch change.
 
 That temporary semantic inventory is closed.
 `release-baselines/public-api-0.5.1/swallowtail-adapter-claude-agent.txt` again
-records the tagged `0.5.1` source, and the additive pair-selection API appears
+records the tagged `0.5.1` source (now read from tag `v0.5.1`), and the additive pair-selection API appears
 only in the `0.6.0` baseline. The candidate restored every older
 version-labelled baseline byte-for-byte from its corresponding tag, proved the
 restoration against that tag, then generated the new candidate baseline as

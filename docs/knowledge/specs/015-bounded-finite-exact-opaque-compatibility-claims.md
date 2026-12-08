@@ -647,7 +647,8 @@ query in core's temporary current-source
 Immutable tagged bytes and unrelated baselines stay unchanged. Restore this
 working file byte-for-byte from tagged `v0.5.1` before generating the next
 minor baseline; the temporary inventory is development truth, not rewritten
-release evidence.
+release evidence. The tree no longer carries that directory; read it from
+tag `v0.5.1`.
 
 ## Out Of Scope
 

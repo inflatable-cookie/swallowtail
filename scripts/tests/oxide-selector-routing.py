@@ -118,6 +118,7 @@ SCRIPT_CLASSES = {
     "scripts/validate-focused-packages.sh": "switched",
     "scripts/validation/package-scope.sh": "switched",
     "scripts/check-public-api.sh": "delegated",
+    "scripts/run-claude-agent-sdk-trusted-native.sh": "switched",
     "scripts/run-grok-acp-client-mcp-probe.sh": "host-tool",
     "scripts/run-with-owned-cargo-target.sh": "private-build",
     "scripts/verify-affected-packages.sh": "foreign-workspace",
@@ -807,6 +808,8 @@ def check_workflows():
             # through the narrow Effigy selector, on disposable trusted hosts.
             # Effigy is built from its checksum-pinned source archive because
             # the released binary predates task platform support.
+            # swallowtail#320 keeps an explicit workflow_dispatch for manual
+            # re-runs while the pull_request filter stays narrowed to SDK paths.
             required = (
                 "pull_request:",
                 "contents: read",
@@ -826,10 +829,7 @@ def check_workflows():
             ):
                 fail("trusted SDK original job lost the pinned Effigy installer")
             scrubbed = text.replace(effigy_install, "")
-            if any(
-                token in scrubbed
-                for token in ("workflow_dispatch:", "secrets:", "cargo ")
-            ):
+            if any(token in scrubbed for token in ("secrets:", "cargo ")):
                 fail("trusted SDK original job routing/authority changed")
             continue
         scrubbed = text.replace("scripts/tests/oxide-selector-routing.py", "").replace(

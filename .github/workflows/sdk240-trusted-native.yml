@@ -1,10 +1,16 @@
 name: SDK240 trusted original qualification
 on:
+  workflow_dispatch:
   pull_request:
     paths:
+      - 'crates/swallowtail-adapter-claude-agent/src/sdk.rs'
+      - 'crates/swallowtail-adapter-claude-agent/src/sdk/**'
+      - 'crates/swallowtail-adapter-claude-agent/examples/sdk240_trusted_prepared.rs'
+      - 'crates/swallowtail-adapter-claude-agent/sidecar/claude-agent-sdk-sidecar.mjs'
+      - 'crates/swallowtail-adapter-claude-agent/tests/fixtures/claude-agent-sdk*/**'
       - 'scripts/claude-agent-sdk-trusted-*'
       - 'scripts/tests/claude-agent-sdk-trusted-*'
-      - 'crates/swallowtail-adapter-claude-agent/**'
+      - 'scripts/run-claude-agent-sdk-trusted-native.sh'
       - '.github/workflows/sdk240-trusted-native.yml'
 permissions:
   contents: read

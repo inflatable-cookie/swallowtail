@@ -407,7 +407,7 @@ group = "Currentness"
 description = "Clippy-lint the Claude Agent SDK currentness route with warnings denied."
 
 [tasks."validate:claude-agent-sdk-trusted-native"]
-run = "python3 -B scripts/claude-agent-sdk-trusted-native.py"
+run = "bash scripts/run-claude-agent-sdk-trusted-native.sh"
 group = "Validate"
 description = "Run the Claude Agent SDK trusted-native proof through its Python driver (trusted hosts)."
 
@@ -779,6 +779,7 @@ run = [
   "bash -n scripts/format-packages.sh",
   "bash -n scripts/generate-public-api-baseline.sh",
   "bash -n scripts/oxide-rust.sh",
+  "bash -n scripts/run-claude-agent-sdk-trusted-native.sh",
   "bash -n scripts/run-grok-acp-client-mcp-probe.sh",
   "bash -n scripts/run-with-owned-cargo-target.sh",
   "bash -n scripts/tests/format-selectors.sh",

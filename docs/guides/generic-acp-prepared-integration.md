@@ -514,8 +514,10 @@ The version axis is `opencode.executable`. The descriptor parses `2.4.5`,
 and [Research 500](../research/500-opencode-acp-native-recovery-producer.md):
 shipped OpenCode `2.4.5` dispatches internal retries before emitting
 `_meta["opencode/retry"]` with no pre-launch suppression switch, and no
-`ManagedAllowed` ruling exists (`lane:reframe-0-8` is the Contract 029
-adaptation owner). The generic ACP driver also rejects any observed
+`ManagedAllowed` ruling exists for this generic ACP descriptor (the
+`ManagedAllowed` qualification applies only to the owned `opencode.http`
+route; `lane:reframe-0-8` is the Contract 029 adaptation owner for
+`opencode.acp`). The generic ACP driver also rejects any observed
 `opencode/retry` metadata with `swallowtail.opencode.acp.recovery_prohibited`.
 OpenCode 2.4.5 advertises `loadSession` and `sessionCapabilities` (`list`,
 `resume`, `fork`, `close`, `delete`), which remain unexposed by the generic ACP

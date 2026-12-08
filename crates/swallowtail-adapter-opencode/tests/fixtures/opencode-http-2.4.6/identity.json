@@ -1,0 +1,99 @@
+{
+  "archive_tree_sha256": "f44d7d1a5df4613e266b3fd3797c300e661f7952294b76a6514736e98fb64058",
+  "artifact_delta_sha256": "0516e422a1c6415512b05346d8c3677f1b8db5f526c05a558ee2ac6a7f41a103",
+  "axis": "opencode.server",
+  "claim_at_observation": [
+    "2.4.5"
+  ],
+  "github_release": {
+    "asset_url": "https://github.com/anomalyco/opencode/releases/download/v2.4.6/opencode-darwin-arm64.zip",
+    "bytes": 117772299,
+    "executable_bytes": 236864512,
+    "executable_sha256": "d70e06a81dd8649f8b7fec89a3064d1f4690b05f356b10df7f0beec3ce6a250f",
+    "published_utc": "2026-12-08T06:21:40Z",
+    "sha256": "95a6c89aa5e6a73ba96ce74ac991c2a9069e15dee55b06abc3ef0b8c8bcc952e",
+    "signing_team": "5NZ4Q7NXJ4",
+    "tag": "v2.4.6",
+    "tag_commit": "9f37636147b5426080bb14cac524cca7ca71f116"
+  },
+  "host_executable_sha256": "946d56e33f6887931a8b4a77169084ac9efe8da5865d3f4f5b71cfb9f38d726d",
+  "host_version": "2.4.5",
+  "identity_decision": "compatible-extension",
+  "npm_artifacts": {
+    "@opencode/cli": {
+      "bytes": 2944,
+      "entries": 3,
+      "npm_integrity": "sha512-f6iY0kqnuu2DeMJY07+yCM2iLZB4HxBAHeZvNkFzAghOXJkzvZFsotMTXFYqL7jAYlsWF+Rwdec/egTV9aYuXA==",
+      "npm_provenance_dependency": {
+        "digest": {
+          "gitCommit": "9e5fe5ae905e6fe392283fe0f3193be86cc57ce0"
+        },
+        "uri": "git+https://github.com/anomalyco/opencode@refs/heads/dev"
+      },
+      "npm_provenance_url": "https://registry.npmjs.org/-/npm/v1/attestations/@opencode%2fcli@2.4.6",
+      "published_utc": "2026-12-08T06:16:20.964Z",
+      "sha256": "7373c50a50c3f9418d35bbad66337f38df7e9bb5d553ace4dac99f8bbec1974a",
+      "url": "https://registry.npmjs.org/@opencode/cli/-/cli-2.4.6.tgz"
+    },
+    "@opencode/cli-darwin-arm64": {
+      "bytes": 117727446,
+      "entries": 4,
+      "npm_integrity": "sha512-ofQ6QaPmN1JvCQqM/n+VWDKM6dibb5TH6TH+97bXXY77hJBIfNCIpv2kU3RNWpLzherLGQDUKriPh7/mdOGGsA==",
+      "npm_provenance_dependency": {
+        "digest": {
+          "gitCommit": "9e5fe5ae905e6fe392283fe0f3193be86cc57ce0"
+        },
+        "uri": "git+https://github.com/anomalyco/opencode@refs/heads/dev"
+      },
+      "npm_provenance_url": "https://registry.npmjs.org/-/npm/v1/attestations/@opencode%2fcli-darwin-arm64@2.4.6",
+      "published_utc": "2026-12-08T06:09:26.791Z",
+      "sha256": "ae777e905c135f1adbc2bba9b08eaa31cd3835673acb47fb4231f2896ad80b8b",
+      "url": "https://registry.npmjs.org/@opencode/cli-darwin-arm64/-/cli-darwin-arm64-2.4.6.tgz"
+    },
+    "@opencode/client": {
+      "bytes": 145679,
+      "entries": 100,
+      "npm_integrity": "sha512-MNpNdiSHRPC21TZRH8OJZUA4GCBXD4gob2cQcqRIzIWB7dSefUT8Nhs/bKJxGqdnQhQNnkdpco/S61+1Wv074g==",
+      "npm_provenance_dependency": {
+        "digest": {
+          "gitCommit": "9e5fe5ae905e6fe392283fe0f3193be86cc57ce0"
+        },
+        "uri": "git+https://github.com/anomalyco/opencode@refs/heads/dev"
+      },
+      "npm_provenance_url": "https://registry.npmjs.org/-/npm/v1/attestations/@opencode%2fclient@2.4.6",
+      "published_utc": "2026-12-08T06:10:18.568Z",
+      "sha256": "0f1d8d9ad943500a0bbd9410a29e277d1fc3fd0699c1a4b34402c18a53f003f8",
+      "url": "https://registry.npmjs.org/@opencode/client/-/client-2.4.6.tgz"
+    },
+    "@opencode/sdk": {
+      "bytes": 25486,
+      "entries": 77,
+      "npm_integrity": "sha512-Uwoc3nR7pRObpTb8fC+G631vlh8zAt1Sef8J4ke40IHQTz8FKgaY4tTimbSg8V+rbrujjhGqVf1cQDpgQeiS5A==",
+      "npm_provenance_dependency": {
+        "digest": {
+          "gitCommit": "9e5fe5ae905e6fe392283fe0f3193be86cc57ce0"
+        },
+        "uri": "git+https://github.com/anomalyco/opencode@refs/heads/dev"
+      },
+      "npm_provenance_url": "https://registry.npmjs.org/-/npm/v1/attestations/@opencode%2fsdk@2.4.6",
+      "published_utc": "2026-12-08T06:10:08.542Z",
+      "sha256": "dd4e3fd1776a86ab613b9d572e2758eb96260810abbb01863bd799c3a307aa7b",
+      "url": "https://registry.npmjs.org/@opencode/sdk/-/sdk-2.4.6.tgz"
+    }
+  },
+  "observed_utc_date": "2026-12-08",
+  "openapi": {
+    "bytes": 557128,
+    "component_schemas": 612,
+    "endpoint": "/openapi.json",
+    "operations": 207,
+    "paths": 168,
+    "sha256": "3a77feefcf158f87fd43973e29622a060057bb5052c133e10e4f2561fd0a6490"
+  },
+  "platform": "darwin-arm64",
+  "published_hops": [
+    "2.4.6"
+  ],
+  "synthetic_unqualified_newer": "2.4.7",
+  "version": "2.4.6"
+}

@@ -106,7 +106,7 @@ impl Attachment {
         services: &HostServices,
         control: ReadControl<'_>,
     ) -> Result<ModelCatalogue, RuntimeFailure> {
-        self.check_binding(&self.plan, services)?;
+        let version = self.check_binding(&self.plan, services)?;
         control.check(services)?;
         let mut access = AccessLeases::acquire(&self.plan, scope.clone(), services, None).await?;
         let read = Read {
@@ -121,7 +121,7 @@ impl Attachment {
             if !self.matches_endpoint(read.endpoint) {
                 return Err(binding_mismatch());
             }
-            read.verify_version().await?;
+            read.verify_version(version).await?;
             read.model_catalogue(None).await
         }
         .await;

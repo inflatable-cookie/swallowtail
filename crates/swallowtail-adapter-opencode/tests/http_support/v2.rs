@@ -101,7 +101,7 @@ const READ_SCHEMA: &str = include_str!("../fixtures/opencode-http-2.4.5/read-ope
 )]
 pub(crate) enum ReadFixture {
     Normal,
-    VersionDrift,
+    VersionDrift(&'static str),
     WrongLocation,
     ChangedTitle,
     ChangedUpdateTime,
@@ -161,10 +161,9 @@ pub(super) fn respond_read(
     }
     let (path, data) = match url.path() {
         "/api/info" => {
-            let version = if mode == ReadFixture::VersionDrift && probes > 1 {
-                "2.4.5+other"
-            } else {
-                "2.4.5"
+            let version = match mode {
+                ReadFixture::VersionDrift(version) if probes > 1 => version,
+                _ => "2.4.5",
             };
             let response = json!({
                 "version":version, "pid":1, "urls":["https://unused.invalid/"],

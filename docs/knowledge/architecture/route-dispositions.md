@@ -35,10 +35,10 @@ Tom confirmed every row on 2026-12-07, including cutting
 `alibaba.conversations` to Chat.
 
 Tom ruled on 2026-12-07 that the OpenCode 2 `opencode.http` route ships
-without structured runs. OpenCode 2.4.5 exposes no inline JSON Schema input,
-so the harness-validated, zero-retry structured run becomes a provider
-limitation citing Research 501. It returns once an official release ships that
-input. Swallowtail-side validation is not a substitute.
+without structured runs. OpenCode 2.4.5 and 2.4.6 expose no inline JSON
+Schema input, so the harness-validated, zero-retry structured run remains a
+[provider limitation](../../research/508-opencode-http-2-4-6-qualification.md#structured-run-provider-limitation).
+It returns once an official release ships that input.
 
 ## Chat Route Identity
 
@@ -63,7 +63,7 @@ addable-route handoff. Recover the old interfaces and frozen evidence from
 | `codex.exec` | 1 | Soundcheck | consumer route | nothing | retained |
 | `claude-agent.sdk` | 1 | Bovine | consumer route; registered tools and Longhorn MCP carrier | nothing | retained |
 | `pi.sdk-sidecar` | 1 | none | core route choice; only Pi route with qualified load/resume | nothing | retained |
-| `opencode.http` | 1 | none | core route choice | Exact `2.4.5` on `opencode.server`. Structured runs are a [provider limitation](../../research/501-opencode-http-2-4-5-feasibility.md). Owned interactive sessions require `ManagedAllowed` and a pre-send gateway budget ([Contract 042](../contracts/042-harness-managed-recovery-and-active-turn-reattachment.md#opencode-http)). | Owned Darwin arm64 prompting, qualified by [Research 506](../../research/506-opencode-http-2-4-5-retry-queue.md); attached non-prompting roles. |
+| `opencode.http` | 1 | none | core route choice | Exact `2.4.5` and `2.4.6` on `opencode.server`. Structured runs are a [provider limitation](../../research/508-opencode-http-2-4-6-qualification.md#structured-run-provider-limitation). Owned interactive sessions require `ManagedAllowed` and a pre-send gateway budget ([Contract 042](../contracts/042-harness-managed-recovery-and-active-turn-reattachment.md#opencode-http)). | Owned Darwin arm64 prompting, plus attached non-prompting roles. [Shipped proof](../../research/508-opencode-http-2-4-6-qualification.md). |
 | `goose.acp` | ACP | none | thin ACP harness | none | generic ACP (M1) |
 | `kiro.acp` | ACP | none | thin ACP harness | none | generic ACP (M1), with the [Kiro ACP owner-state boundary](../../guides/generic-acp-prepared-integration.md#kiro-acp-owner-only-state) |
 | `cline.acp` | ACP | none | thin ACP harness | post-open active-session consumer-route projection rows (wire-acknowledged plan state and model observation; `producer_gap`, `lane:reframe-0-8`); upstream `session/load` (`producer_gap`, `lane:reframe-0-8`, Q-006) | generic ACP (M2) |

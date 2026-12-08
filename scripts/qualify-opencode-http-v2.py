@@ -19,9 +19,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-IDENTITY = Path(
-    "crates/swallowtail-adapter-opencode/tests/fixtures/opencode-http-2.4.5/identity.json"
-)
+FIXTURES = Path("crates/swallowtail-adapter-opencode/tests/fixtures")
+QUALIFIED_VERSIONS = ("2.4.5", "2.4.6")
 PASSWORD = "swallowtail-fixture-only"
 AUTHORIZATION = "Basic " + base64.b64encode(f"opencode:{PASSWORD}".encode()).decode()
 QUESTIONS = [
@@ -67,7 +66,12 @@ class Model(Handler):
         )
         owned = self.headers.get("Authorization") == "Bearer fixture-provider-key"
         if owned:
-            assert body.get("tools"), "title generation must stay disabled on the owned route"
+            assert body.get("tools"), (
+                "title generation must stay disabled on the owned route"
+            )
+        if text == "structured gap":
+            assert "response_format" not in body
+            self.server.structured_requests += 1
         if text in ("retry succeed", "retry exhaust", "retry cancel", "retry deadline"):
             assert self.headers.get("Authorization") == "Bearer fixture-provider-key"
             requests = self.server.retry_requests.setdefault(text, [])
@@ -79,7 +83,9 @@ class Model(Handler):
                 self.send_response(500)
                 self.send_header("Content-Type", "application/json")
                 self.end_headers()
-                self.wfile.write(b'{"error":{"message":"private synthetic retry marker"}}')
+                self.wfile.write(
+                    b'{"error":{"message":"private synthetic retry marker"}}'
+                )
             return
         if not body.get("tools"):
             self.stream_text("Fixture title")
@@ -275,7 +281,7 @@ def write_config(workspace, model_port):
 
 
 @contextlib.contextmanager
-def opencode(executable, fixture, workspace, model_port):
+def opencode(executable, fixture, workspace, model_port, version):
     home_dir = fixture / "home"
     home_dir.mkdir()
     env = {
@@ -329,7 +335,7 @@ def opencode(executable, fixture, workspace, model_port):
 
         try:
             reported = wait_until(info)
-            assert reported["version"] == "2.4.5"
+            assert reported["version"] == version
             assert reported["pid"] == server.pid
             call(port, "/api/info", authenticated=False, expected=401)
             yield port
@@ -396,12 +402,49 @@ def seed_attached_session(port, workspace):
     return session_id, turn_id
 
 
-def run_prepared(port, fixture, workspace, model_port):
+def prove_structured_gap(port, workspace, model):
+    for operation, key in (("prompt", "text"), ("generate", "prompt")):
+        created = json.loads(
+            call(
+                port,
+                "/api/session",
+                {
+                    "title": "Structured gap fixture",
+                    "location": {"directory": str(workspace)},
+                    "model": {"id": "coder", "providerID": "fixture"},
+                },
+            )
+        )["data"]
+        route = f"/api/session/{created['id']}"
+        try:
+            response = json.loads(
+                call(
+                    port,
+                    f"{route}/{operation}",
+                    {
+                        key: "structured gap",
+                        "format": {"type": "json_schema", "schema": {"type": "object"}},
+                        "retryCount": 0,
+                    },
+                )
+            )["data"]
+            if operation == "prompt":
+                wait_until(lambda: read(port, route).get("outcome") == "succeeded")
+            else:
+                assert response["text"] == "Fixture reply"
+        finally:
+            call(port, route, method="DELETE", expected=204)
+    assert model.structured_requests == 2
+
+
+def run_prepared(port, fixture, workspace, model_port, executable, version):
     session_id, turn_id = seed_attached_session(port, workspace)
     with listener(Gateway) as gateway:
         gateway.upstream = port
         gateway.posts = []
         env = os.environ | {
+            "SWALLOWTAIL_OPENCODE_V2_EXECUTABLE": str(executable),
+            "SWALLOWTAIL_OPENCODE_FIXTURE_VERSION": version,
             "SWALLOWTAIL_OPENCODE_FIXTURE_ENDPOINT": f"http://127.0.0.1:{gateway.server_port}",
             "SWALLOWTAIL_OPENCODE_FIXTURE_ROOT": str(fixture),
             "SWALLOWTAIL_OPENCODE_FIXTURE_WORKSPACE": str(workspace),
@@ -444,16 +487,23 @@ def main():
     binary = os.environ.get("SWALLOWTAIL_OPENCODE_V2_EXECUTABLE")
     if not binary:
         raise SystemExit(
-            "Set SWALLOWTAIL_OPENCODE_V2_EXECUTABLE to the extracted official v2.4.5 executable"
+            "Set SWALLOWTAIL_OPENCODE_V2_EXECUTABLE to an extracted qualified release executable"
         )
     executable = Path(binary).resolve(strict=True)
-    identity = json.loads(IDENTITY.read_text())
     digest = hashlib.sha256()
     with executable.open("rb") as executable_bytes:
         while chunk := executable_bytes.read(1024 * 1024):
             digest.update(chunk)
     # Compare the downloaded bytes before starting any OpenCode process.
-    assert digest.hexdigest() == identity["github_release"]["executable_sha256"]
+    executable_sha256 = digest.hexdigest()
+    for version in QUALIFIED_VERSIONS:
+        identity = json.loads(
+            (FIXTURES / f"opencode-http-{version}" / "identity.json").read_text()
+        )
+        if executable_sha256 == identity["github_release"]["executable_sha256"]:
+            break
+    else:
+        raise SystemExit("OpenCode executable did not match a frozen artifact digest")
     with tempfile.TemporaryDirectory(prefix="swallowtail-opencode-v2-") as directory:
         fixture = Path(directory)
         workspace = fixture / "workspace"
@@ -461,22 +511,31 @@ def main():
         with listener(Model) as model:
             model.effects = set()
             model.retry_requests = {}
-            with opencode(executable, fixture, workspace, model.server_port) as port:
+            model.structured_requests = 0
+            with opencode(
+                executable, fixture, workspace, model.server_port, version
+            ) as port:
                 openapi = call(port, "/openapi.json")
                 assert (
                     hashlib.sha256(openapi).hexdigest() == identity["openapi"]["sha256"]
                 )
-                run_prepared(port, fixture, workspace, model.server_port)
+                run_prepared(
+                    port, fixture, workspace, model.server_port, executable, version
+                )
                 prove_native(port, workspace, model)
+                prove_structured_gap(port, workspace, model)
                 assert {"variant", "form", "png"} <= model.effects
-                assert {case: len(requests) for case, requests in model.retry_requests.items()} == {
+                assert {
+                    case: len(requests)
+                    for case, requests in model.retry_requests.items()
+                } == {
                     "retry succeed": 2,
                     "retry exhaust": 3,
                     "retry cancel": 1,
                     "retry deadline": 1,
                 }
                 call(port, "/api/info")
-    print("OpenCode 2.4.5 shipped-artifact qualification passed")
+    print(f"OpenCode {version} shipped-artifact qualification passed")
 
 
 if __name__ == "__main__":

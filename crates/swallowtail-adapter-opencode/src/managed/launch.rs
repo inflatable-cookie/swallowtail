@@ -19,8 +19,60 @@ use swallowtail_runtime::{
 use swallowtail_transport_http::{HttpRequest, HttpTransport, Method, SecretHeader};
 use zeroize::Zeroizing;
 
-const ARTIFACT_SHA256: &str = "946d56e33f6887931a8b4a77169084ac9efe8da5865d3f4f5b71cfb9f38d726d";
-const ARTIFACT_BYTES: u64 = 235_846_720;
+pub(super) struct ArtifactPin {
+    pub(super) version: &'static str,
+    bytes: u64,
+    sha256: &'static str,
+}
+
+static ARTIFACT_PINS: [ArtifactPin; 2] = [
+    ArtifactPin {
+        version: crate::selection::OPENCODE_BASELINE_VERSION,
+        bytes: 235_846_720,
+        sha256: "946d56e33f6887931a8b4a77169084ac9efe8da5865d3f4f5b71cfb9f38d726d",
+    },
+    ArtifactPin {
+        version: crate::selection::OPENCODE_LATEST_QUALIFIED_VERSION,
+        bytes: 236_864_512,
+        sha256: "d70e06a81dd8649f8b7fec89a3064d1f4690b05f356b10df7f0beec3ce6a250f",
+    },
+];
+
+impl ArtifactPin {
+    pub(super) fn identify(path: &Path) -> Result<&'static Self, RuntimeFailure> {
+        let size = fs::metadata(path).map_err(|_| artifact_rejected())?.len();
+        let pin = ARTIFACT_PINS
+            .iter()
+            .find(|pin| pin.bytes == size)
+            .ok_or_else(artifact_rejected)?;
+        pin.verify(path, std::io::sink())?;
+        Ok(pin)
+    }
+
+    fn verify(&self, path: &Path, mut output: impl Write) -> Result<(), RuntimeFailure> {
+        let source = File::open(path).map_err(|_| artifact_rejected())?;
+        let metadata = source.metadata().map_err(|_| artifact_rejected())?;
+        if !metadata.is_file() || metadata.len() != self.bytes {
+            return Err(artifact_rejected());
+        }
+        let mut input = source.take(self.bytes + 1);
+        let mut digest = Sha256::new();
+        let mut buffer = vec![0; 1024 * 1024];
+        loop {
+            let count = input.read(&mut buffer).map_err(|_| artifact_rejected())?;
+            if count == 0 {
+                break;
+            }
+            let chunk = &buffer[..count];
+            digest.update(chunk);
+            output.write_all(chunk).map_err(|_| artifact_rejected())?;
+        }
+        if hex::encode(digest.finalize()) != self.sha256 {
+            return Err(artifact_rejected());
+        }
+        Ok(())
+    }
+}
 
 #[derive(Clone)]
 pub(crate) struct ControlEndpoint {
@@ -39,6 +91,7 @@ impl ControlEndpoint {
 
 pub(super) struct LaunchInput<'a> {
     pub(super) artifact: &'a Path,
+    pub(super) artifact_pin: &'static ArtifactPin,
     pub(super) scratch_root: &'a Path,
     pub(super) directory: &'a str,
     pub(super) model_id: &'a str,
@@ -72,12 +125,7 @@ impl OwnedServer {
         let scratch = root.0.join("tmp");
         fs::create_dir(&home).map_err(|_| refusal())?;
         fs::create_dir(&scratch).map_err(|_| refusal())?;
-        let executable = root.capture(input.artifact).map_err(|_| {
-            failure(
-                "swallowtail.opencode.managed.artifact_rejected",
-                "OpenCode executable could not be captured with the exact artifact digest",
-            )
-        })?;
+        let executable = root.capture(input.artifact, input.artifact_pin)?;
         let gateway_token = token()?;
         let password = token()?;
         let gateway = Gateway::start(
@@ -396,38 +444,20 @@ impl LaunchRoot {
         Ok(Self(root))
     }
 
-    fn capture(&self, artifact: &Path) -> Result<PathBuf, RuntimeFailure> {
-        let source = File::open(artifact).map_err(|_| refusal())?;
-        if source.metadata().map_err(|_| refusal())?.len() != ARTIFACT_BYTES {
-            return Err(refusal());
-        }
+    fn capture(&self, artifact: &Path, pin: &ArtifactPin) -> Result<PathBuf, RuntimeFailure> {
         let target = self.0.join("opencode");
-        let mut output = OpenOptions::new()
+        let output = OpenOptions::new()
             .create_new(true)
             .write(true)
             .open(&target)
-            .map_err(|_| refusal())?;
-        let mut input = source.take(ARTIFACT_BYTES + 1);
-        let mut digest = Sha256::new();
-        let mut buffer = vec![0; 1024 * 1024];
-        loop {
-            let count = input.read(&mut buffer).map_err(|_| refusal())?;
-            if count == 0 {
-                break;
-            }
-            let chunk = &buffer[..count];
-            digest.update(chunk);
-            output.write_all(chunk).map_err(|_| refusal())?;
-        }
-        if hex::encode(digest.finalize()) != ARTIFACT_SHA256 {
-            return Err(refusal());
-        }
+            .map_err(|_| artifact_rejected())?;
+        pin.verify(artifact, &output)?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             output
                 .set_permissions(fs::Permissions::from_mode(0o500))
-                .map_err(|_| refusal())?;
+                .map_err(|_| artifact_rejected())?;
         }
         Ok(target)
     }
@@ -451,6 +481,13 @@ fn refusal() -> RuntimeFailure {
     failure(
         "swallowtail.opencode.managed.launch_refused",
         "OpenCode managed launch evidence could not be verified",
+    )
+}
+
+fn artifact_rejected() -> RuntimeFailure {
+    failure(
+        "swallowtail.opencode.managed.artifact_rejected",
+        "OpenCode executable did not match the exact qualified artifact",
     )
 }
 

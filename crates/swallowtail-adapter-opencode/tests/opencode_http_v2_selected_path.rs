@@ -36,6 +36,45 @@ fn opencode_v2_frozen_inputs_match_artifact_identity() {
 }
 
 #[test]
+fn opencode_v2_246_delta_preserves_the_selected_operations() {
+    let identity: Value =
+        serde_json::from_str(include_str!("fixtures/opencode-http-2.4.6/identity.json"))
+            .expect("identity parses");
+    let inventory = include_bytes!("fixtures/opencode-http-2.4.6/shipped-tree.tsv");
+    let delta = include_bytes!("fixtures/opencode-http-2.4.6/artifact-delta.json");
+    assert_eq!(identity["version"], "2.4.6");
+    assert_eq!(
+        hex::encode(Sha256::digest(inventory)),
+        identity["archive_tree_sha256"].as_str().unwrap()
+    );
+    assert_eq!(
+        hex::encode(Sha256::digest(delta)),
+        identity["artifact_delta_sha256"].as_str().unwrap()
+    );
+    let delta: Value = serde_json::from_slice(delta).expect("artifact delta parses");
+    let openapi = &delta["openapi"];
+    assert_eq!(
+        openapi["selected_paths"],
+        json!({"added": [], "changed": [], "removed": []})
+    );
+    assert_eq!(
+        openapi["selected_schemas"],
+        json!({
+            "added": [],
+            "changed": ["Config.InfoEncoded", "Model.Info"],
+            "removed": ["Model.Speed"]
+        })
+    );
+    assert_eq!(
+        openapi["selected_request_keys"],
+        json!({
+            "generate": ["prompt"],
+            "prompt": ["agents", "delivery", "files", "id", "metadata", "resume", "skills", "text"]
+        })
+    );
+}
+
+#[test]
 fn opencode_v2_private_session_closes_after_structured_request_is_refused() {
     for (operation, text_key) in [("prompt", "text"), ("generate", "prompt")] {
         let mut server = FixtureServer::start(StreamFixture::OpenCodeV2);

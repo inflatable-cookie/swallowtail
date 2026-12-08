@@ -13,7 +13,7 @@ pub const OPENCODE_SERVER_AXIS: &str = "opencode.server";
 /// Oldest OpenCode server release qualified by the HTTP facade.
 pub const OPENCODE_BASELINE_VERSION: &str = "2.4.5";
 /// Newest OpenCode server release qualified by the HTTP facade.
-pub const OPENCODE_LATEST_QUALIFIED_VERSION: &str = OPENCODE_BASELINE_VERSION;
+pub const OPENCODE_LATEST_QUALIFIED_VERSION: &str = "2.4.6";
 const MAX_SERVER_VERSION_BYTES: usize = 64;
 
 /// Parses one exact OpenCode server semantic-version binding.
@@ -33,7 +33,7 @@ pub fn opencode_server_binding(value: &str) -> Option<InterfaceVersionBinding> {
     ))
 }
 
-/// Returns the exact qualified OpenCode HTTP/SSE compatibility point.
+/// Returns the exact qualified OpenCode HTTP/SSE compatibility points.
 #[must_use]
 pub fn opencode_http_claim() -> InterfaceCompatibilityClaim {
     http_claim("opencode.http.server-v2", "opencode.http-sse.v2")
@@ -52,11 +52,19 @@ fn http_claim(claim_id: &str, behavior: &str) -> InterfaceCompatibilityClaim {
         axis(),
         InterfaceVersionScheme::Semantic,
         InterfaceNewerVersionPosture::QualifiedOnly,
-        [InterfaceVersionSegment::exact(
+        [
             InterfaceVersion::new(OPENCODE_BASELINE_VERSION).expect("static version is valid"),
-            InterfaceBehaviorRevision::new(behavior).expect("static behavior revision is valid"),
-            InterfaceSupportStatus::Maintained,
-        )],
+            InterfaceVersion::new(OPENCODE_LATEST_QUALIFIED_VERSION)
+                .expect("static version is valid"),
+        ]
+        .map(|version| {
+            InterfaceVersionSegment::exact(
+                version,
+                InterfaceBehaviorRevision::new(behavior)
+                    .expect("static behavior revision is valid"),
+                InterfaceSupportStatus::Maintained,
+            )
+        }),
         [],
     )
     .expect("static OpenCode claim is valid")
@@ -65,6 +73,12 @@ fn http_claim(claim_id: &str, behavior: &str) -> InterfaceCompatibilityClaim {
 pub(crate) fn classify_plan(
     plan: &PreflightPlan,
 ) -> Result<InterfaceCompatibilityAssessment, RuntimeFailure> {
+    Ok(qualified_plan_binding(plan)?.1)
+}
+
+pub(crate) fn qualified_plan_binding(
+    plan: &PreflightPlan,
+) -> Result<(&InterfaceVersionBinding, InterfaceCompatibilityAssessment), RuntimeFailure> {
     let claim = opencode_http_claim();
     let mut plan_bindings = plan
         .interface_versions()
@@ -106,7 +120,7 @@ pub(crate) fn classify_plan(
             "OpenCode server version is incompatible with this driver",
         ));
     }
-    Ok(assessment)
+    Ok((binding, assessment))
 }
 
 fn axis() -> InterfaceVersionAxis {
@@ -118,18 +132,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn v2_claim_admits_only_the_shipped_point() {
-        let claim = opencode_http_claim();
-        for rejected in ["1.19.5", "2.4.4", "2.4.5-rc.1", "2.4.6"] {
-            assert!(
-                !claim
-                    .assess(&InterfaceVersion::new(rejected).unwrap())
-                    .is_permitted()
-            );
+    fn v2_claims_admit_only_the_shipped_points() {
+        for claim in [opencode_http_claim(), opencode_owned_http_claim()] {
+            for version in ["2.4.5", "2.4.6"] {
+                assert!(matches!(
+                    claim.assess(&InterfaceVersion::new(version).unwrap()),
+                    InterfaceCompatibilityAssessment::Qualified(_)
+                ));
+            }
+            for version in [
+                "1.19.5",
+                "2.4.4",
+                "2.4.5+other",
+                "2.4.6-rc.1",
+                "2.4.6+other",
+                "2.4.7",
+            ] {
+                assert_eq!(
+                    claim.assess(&InterfaceVersion::new(version).unwrap()),
+                    InterfaceCompatibilityAssessment::Incompatible
+                );
+            }
         }
-        assert!(matches!(
-            claim.assess(&InterfaceVersion::new(OPENCODE_BASELINE_VERSION).unwrap()),
-            InterfaceCompatibilityAssessment::Qualified(_)
-        ));
     }
 }

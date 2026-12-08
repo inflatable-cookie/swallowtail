@@ -290,8 +290,9 @@ or approved scope still requires its applicable ruling.
 
 Shared native artifact identity can support multiple routes, but each route
 still needs its own selected-path proof. Examples remain route-specific.
-OpenCode HTTP has a single exact 2.4.5 claim on the v2 server protocol.
-The 1.x HTTP segment is retired. [Shipped proof](../../research/504-opencode-http-2-4-5-qualification.md).
+OpenCode HTTP qualifies exact 2.4.5 and 2.4.6 points on the v2 server
+protocol. The 1.x HTTP segment is retired.
+[Shipped proof](../../research/508-opencode-http-2-4-6-qualification.md).
 Kimi ACP process mediation remains governed by its explicit operator ruling
 ([Research 403](../../research/403-kimi-code-acp-2-1-1-currentness-stop.md)).
 

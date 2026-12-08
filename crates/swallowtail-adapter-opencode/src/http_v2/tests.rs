@@ -1,5 +1,6 @@
 use super::replay::ReplayRequest;
-use super::{Attachment, ReadControl, VERSION};
+use super::{Attachment, ReadControl};
+use crate::OPENCODE_BASELINE_VERSION;
 use futures_executor::block_on;
 use serde_json::json;
 use std::num::NonZeroU32;
@@ -273,7 +274,7 @@ fn v2_reads_emit_an_exact_binding_and_load_bounded_chronological_replay() {
 #[test]
 fn v2_execution_rechecks_version_and_the_host_approved_endpoint() {
     block_on(async {
-        let mut fixture = Fixture::new(ReadFixture::VersionDrift);
+        let mut fixture = Fixture::new(ReadFixture::VersionDrift("2.4.6"));
         let attachment = fixture.probe().await;
         let mut second = FixtureServer::start(StreamFixture::OpenCodeV2Read(ReadFixture::Normal));
         let (_, _, _, drifted_services, _) = fixture_plans(second.endpoint(), DIRECTORY);
@@ -291,6 +292,21 @@ fn v2_execution_rechecks_version_and_the_host_approved_endpoint() {
         );
         assert!(second.requests().is_empty());
         second.shutdown();
+        let error = fixture.models(&attachment).await.err().unwrap();
+        assert_eq!(
+            error.diagnostic().code(),
+            "swallowtail.opencode.v2.binding_mismatch"
+        );
+        assert_eq!(fixture.server.requests(), ["GET /api/info HTTP/1.1"; 2]);
+        fixture.server.shutdown();
+    });
+}
+
+#[test]
+fn v2_execution_rejects_drift_to_an_unqualified_version_before_catalogue_reads() {
+    block_on(async {
+        let mut fixture = Fixture::new(ReadFixture::VersionDrift("2.4.5+other"));
+        let attachment = fixture.probe().await;
         let error = fixture.models(&attachment).await.err().unwrap();
         assert_eq!(
             error.diagnostic().code(),
@@ -557,7 +573,7 @@ fn fixture_plans(
         .with_task(thread.clone())
         .with_time(thread);
 
-    let binding = crate::opencode_server_binding(VERSION).unwrap();
+    let binding = crate::opencode_server_binding(OPENCODE_BASELINE_VERSION).unwrap();
     let claim = InterfaceCompatibilityClaim::new(
         InterfaceCompatibilityClaimId::new("opencode-v2-fixture").unwrap(),
         binding.axis().clone(),

@@ -1,0 +1,399 @@
+{
+  "archive_delta": {
+    "@opencode/cli": {
+      "added": [],
+      "changed": [
+        "package/package.json"
+      ],
+      "removed": []
+    },
+    "@opencode/cli-darwin-arm64": {
+      "added": [],
+      "changed": [
+        "package/bin/opencode",
+        "package/package.json"
+      ],
+      "removed": []
+    },
+    "@opencode/client": {
+      "added": [
+        "package/dist/chunks/service-contender-2f7fzwhj.js",
+        "package/dist/chunks/service-contender-3eaz3m83.js",
+        "package/dist/chunks/service-contender-3nynbyem.js",
+        "package/dist/chunks/service-contender-5f99ddep.js",
+        "package/dist/chunks/service-contender-60xe5cbf.js",
+        "package/dist/chunks/service-contender-6mptkzbc.js",
+        "package/dist/chunks/service-contender-6mq2wh8y.js",
+        "package/dist/chunks/service-contender-6r38tsk5.js",
+        "package/dist/chunks/service-contender-6sr7f8yw.js",
+        "package/dist/chunks/service-contender-7f0py9js.js",
+        "package/dist/chunks/service-contender-81k4f47x.js",
+        "package/dist/chunks/service-contender-8khvfrtk.js",
+        "package/dist/chunks/service-contender-8s2anffy.js",
+        "package/dist/chunks/service-contender-9rqn6x4v.js",
+        "package/dist/chunks/service-contender-9wgrg4h8.js",
+        "package/dist/chunks/service-contender-9y6326ym.js",
+        "package/dist/chunks/service-contender-afhnqdpc.js",
+        "package/dist/chunks/service-contender-ap5h3tdn.js",
+        "package/dist/chunks/service-contender-fns3qtr0.js",
+        "package/dist/chunks/service-contender-js54wxgp.js",
+        "package/dist/chunks/service-contender-mwrzahmf.js",
+        "package/dist/chunks/service-contender-p9kedm0y.js",
+        "package/dist/chunks/service-contender-pr6dada1.js",
+        "package/dist/chunks/service-contender-qav6mfdz.js",
+        "package/dist/chunks/service-contender-sxt88q69.js",
+        "package/dist/chunks/service-contender-tbypew3f.js",
+        "package/dist/chunks/service-contender-vyas3vgt.js",
+        "package/dist/chunks/service-contender-xgnj2w4v.js"
+      ],
+      "changed": [
+        "package/dist/contract.js",
+        "package/dist/effect/api/api.d.ts",
+        "package/dist/effect/client.d.ts",
+        "package/dist/effect/client.js",
+        "package/dist/effect/generated/client-error.js",
+        "package/dist/effect/generated/client.d.ts",
+        "package/dist/effect/generated/client.js",
+        "package/dist/effect/generated/index.js",
+        "package/dist/effect/index.js",
+        "package/dist/effect/rpc.d.ts",
+        "package/dist/effect/rpc.js",
+        "package/dist/effect/service.js",
+        "package/dist/promise/client.d.ts",
+        "package/dist/promise/client.js",
+        "package/dist/promise/generated/client-error.js",
+        "package/dist/promise/generated/client.d.ts",
+        "package/dist/promise/generated/client.js",
+        "package/dist/promise/generated/index.js",
+        "package/dist/promise/generated/types.d.ts",
+        "package/dist/promise/generated/types.js",
+        "package/dist/promise/index.js",
+        "package/dist/promise/media.d.ts",
+        "package/dist/promise/media.js",
+        "package/dist/promise/rpc.d.ts",
+        "package/dist/promise/rpc.js",
+        "package/dist/promise/service.js",
+        "package/dist/pty-handoff.js",
+        "package/dist/rpc-runtime.js",
+        "package/dist/service-contender.js",
+        "package/dist/service-probe.js",
+        "package/dist/service-timing.js",
+        "package/dist/service-version.js",
+        "package/dist/service.js",
+        "package/dist/shared-events.js",
+        "package/dist/solid/connection.d.ts",
+        "package/dist/solid/connection.js",
+        "package/dist/solid/data.js",
+        "package/dist/solid/index.js",
+        "package/dist/solid/pty.js",
+        "package/dist/solid/retention.js",
+        "package/dist/solid/usage.js",
+        "package/package.json"
+      ],
+      "removed": [
+        "package/dist/chunks/mcp-3eaz3m83.js",
+        "package/dist/chunks/mcp-4vgaxebz.js",
+        "package/dist/chunks/mcp-5f99ddep.js",
+        "package/dist/chunks/mcp-60xe5cbf.js",
+        "package/dist/chunks/mcp-6mptkzbc.js",
+        "package/dist/chunks/mcp-6mq2wh8y.js",
+        "package/dist/chunks/mcp-6r38tsk5.js",
+        "package/dist/chunks/mcp-6rb2qvzp.js",
+        "package/dist/chunks/mcp-6sr7f8yw.js",
+        "package/dist/chunks/mcp-8s2anffy.js",
+        "package/dist/chunks/mcp-9rqn6x4v.js",
+        "package/dist/chunks/mcp-9wgrg4h8.js",
+        "package/dist/chunks/mcp-ap5h3tdn.js",
+        "package/dist/chunks/mcp-bv26zz0p.js",
+        "package/dist/chunks/mcp-gbm9j5r1.js",
+        "package/dist/chunks/mcp-jjw23rwd.js",
+        "package/dist/chunks/mcp-jzfc2pwc.js",
+        "package/dist/chunks/mcp-mwrzahmf.js",
+        "package/dist/chunks/mcp-nwcpakzx.js",
+        "package/dist/chunks/mcp-qav6mfdz.js",
+        "package/dist/chunks/mcp-rhrawkx2.js",
+        "package/dist/chunks/mcp-sxt88q69.js",
+        "package/dist/chunks/mcp-vyas3vgt.js",
+        "package/dist/chunks/mcp-xgnj2w4v.js",
+        "package/dist/chunks/mcp-y2etg5bs.js",
+        "package/dist/chunks/mcp-ydhz1zrh.js",
+        "package/dist/chunks/mcp-yz0gktnv.js",
+        "package/dist/chunks/mcp-ztxd8xjp.js"
+      ]
+    },
+    "@opencode/sdk": {
+      "added": [
+        "package/dist/chunks/contracts-229gzdbs.js",
+        "package/dist/chunks/contracts-5vewncfx.js",
+        "package/dist/chunks/contracts-5xnbc2xb.js",
+        "package/dist/chunks/contracts-6858qngv.js",
+        "package/dist/chunks/contracts-6ykcx8ar.js",
+        "package/dist/chunks/contracts-7zpv8xhe.js",
+        "package/dist/chunks/contracts-87cqy2pd.js",
+        "package/dist/chunks/contracts-9rqn6x4v.js",
+        "package/dist/chunks/contracts-cj7mnr3v.js",
+        "package/dist/chunks/contracts-d8k8mt5a.js",
+        "package/dist/chunks/contracts-etqpfksr.js",
+        "package/dist/chunks/contracts-fcqvft3r.js",
+        "package/dist/chunks/contracts-pa68wnzy.js",
+        "package/dist/chunks/contracts-pxy3r794.js",
+        "package/dist/chunks/contracts-qyabb20a.js",
+        "package/dist/chunks/contracts-rcj1prqy.js",
+        "package/dist/chunks/contracts-semnjx8a.js",
+        "package/dist/chunks/contracts-vbe7mv91.js",
+        "package/dist/chunks/contracts-ytfc951d.js",
+        "package/dist/chunks/contracts-z9mwjv6z.js",
+        "package/dist/chunks/contracts-zwx40cyn.js",
+        "package/dist/environment/effect.d.ts",
+        "package/dist/environment/effect.js",
+        "package/dist/environment/index.d.ts",
+        "package/dist/environment/index.js",
+        "package/dist/internal/environment/effect-driver.d.ts",
+        "package/dist/internal/environment/effect-driver.js",
+        "package/dist/internal/environment/effect-files.d.ts",
+        "package/dist/internal/environment/effect-files.js",
+        "package/dist/internal/environment/effect-worker-transport.d.ts",
+        "package/dist/internal/environment/effect-worker-transport.js",
+        "package/dist/internal/environment/effect-workspace-provider.d.ts",
+        "package/dist/internal/environment/effect-workspace-provider.js",
+        "package/dist/internal/environment/promise-driver.d.ts",
+        "package/dist/internal/environment/promise-driver.js",
+        "package/dist/internal/environment/promise-types.d.ts",
+        "package/dist/internal/environment/promise-types.js",
+        "package/dist/internal/environment/promise-worker-transport.d.ts",
+        "package/dist/internal/environment/promise-worker-transport.js",
+        "package/dist/internal/environment/promise-workspace-provider.d.ts",
+        "package/dist/internal/environment/promise-workspace-provider.js",
+        "package/dist/internal/environment/promise.d.ts",
+        "package/dist/internal/environment/promise.js"
+      ],
+      "changed": [
+        "package/dist/contracts.d.ts",
+        "package/dist/contracts.js",
+        "package/dist/effect/index.js",
+        "package/dist/effect/opencode.js",
+        "package/dist/effect/tool.d.ts",
+        "package/dist/effect/tool.js",
+        "package/dist/effect/workerd.js",
+        "package/dist/index.js",
+        "package/dist/internal/effect.js",
+        "package/dist/internal/fetch.js",
+        "package/dist/internal/host.d.ts",
+        "package/dist/internal/host.js",
+        "package/dist/internal/instances.js",
+        "package/dist/internal/promise.js",
+        "package/dist/internal/workerd.js",
+        "package/dist/logging.js",
+        "package/dist/opencode.js",
+        "package/dist/tool.d.ts",
+        "package/dist/tool.js",
+        "package/dist/workerd.js",
+        "package/package.json"
+      ],
+      "removed": [
+        "package/dist/chunks/logging-60nd7dqy.js",
+        "package/dist/chunks/logging-65c9ct1h.js",
+        "package/dist/chunks/logging-6d9yrbex.js",
+        "package/dist/chunks/logging-6gqpm0rm.js",
+        "package/dist/chunks/logging-6xaztwk4.js",
+        "package/dist/chunks/logging-9rqn6x4v.js",
+        "package/dist/chunks/logging-ama421zy.js",
+        "package/dist/chunks/logging-d8k8mt5a.js",
+        "package/dist/chunks/logging-f8tdk121.js",
+        "package/dist/chunks/logging-heqzazck.js",
+        "package/dist/chunks/logging-j1jhtwv7.js",
+        "package/dist/chunks/logging-nfh7t366.js",
+        "package/dist/chunks/logging-vbe7mv91.js"
+      ]
+    },
+    "github:opencode-darwin-arm64.zip": {
+      "added": [],
+      "changed": [
+        "opencode"
+      ],
+      "removed": []
+    }
+  },
+  "openapi": {
+    "changed_config_keys": {
+      "added": [],
+      "changed": [
+        "experimental",
+        "policies"
+      ],
+      "removed": []
+    },
+    "changed_experimental_config_keys": {
+      "added": [
+        "codemode_repl",
+        "machine_relays",
+        "rich_media"
+      ],
+      "changed": [
+        "policies"
+      ],
+      "removed": [
+        "model_speeds"
+      ]
+    },
+    "paths": {
+      "added": [
+        "/api/experimental/session/{sessionID}/context/raw",
+        "/api/experimental/session/{sessionID}/context/usage"
+      ],
+      "changed": [
+        "/api/experimental/artifacts/{artifactID}",
+        "/api/pair",
+        "/auth/connect/{code}"
+      ],
+      "removed": []
+    },
+    "removed_model_key": "experimental.speed",
+    "schemas": {
+      "added": [
+        "Artifact.Visibility",
+        "SessionContextUsage.Bucket",
+        "SessionContextUsage.BucketID",
+        "SessionContextUsage.BucketItem",
+        "SessionContextUsage.Cache",
+        "SessionContextUsage.CacheTokens",
+        "SessionContextUsage.Info",
+        "SessionContextUsage.ItemRef",
+        "SessionContextUsage.ItemRefKind",
+        "SessionContextUsage.Media",
+        "SessionContextUsage.MediaDim",
+        "SessionContextUsage.Prompt",
+        "SessionContextUsage.PromptPart",
+        "SessionContextUsage.PromptSource",
+        "SessionContextUsage.RawInfo",
+        "SessionContextUsage.RawPart",
+        "SessionContextUsage.RawRole",
+        "SessionContextUsage.RawSlot",
+        "SessionContextUsage.Step",
+        "SessionContextUsage.Window"
+      ],
+      "changed": [
+        "Artifact.Capability",
+        "Artifact.Content",
+        "Artifact.CreateInput",
+        "Artifact.Info",
+        "Artifact.Provider",
+        "Automation.CodeActionInput",
+        "Automation.Info",
+        "Automation.Target",
+        "Config.InfoEncoded",
+        "Machine.Invite",
+        "Model.Info"
+      ],
+      "removed": [
+        "Model.Speed"
+      ]
+    },
+    "selected_operations": {
+      "/api/agent": [
+        "get"
+      ],
+      "/api/config": [
+        "get"
+      ],
+      "/api/event": [
+        "get"
+      ],
+      "/api/experimental/generate": [
+        "post"
+      ],
+      "/api/experimental/generate/decisions": [
+        "post"
+      ],
+      "/api/experimental/generate/text": [
+        "post"
+      ],
+      "/api/info": [
+        "get"
+      ],
+      "/api/model": [
+        "get"
+      ],
+      "/api/model/default": [
+        "get"
+      ],
+      "/api/plugin": [
+        "get"
+      ],
+      "/api/session": [
+        "get",
+        "post"
+      ],
+      "/api/session/active": [
+        "get"
+      ],
+      "/api/session/{sessionID}": [
+        "delete",
+        "get"
+      ],
+      "/api/session/{sessionID}/form": [
+        "get"
+      ],
+      "/api/session/{sessionID}/form/{formID}": [
+        "delete"
+      ],
+      "/api/session/{sessionID}/form/{formID}/reply": [
+        "post"
+      ],
+      "/api/session/{sessionID}/generate": [
+        "post"
+      ],
+      "/api/session/{sessionID}/inbox": [
+        "get"
+      ],
+      "/api/session/{sessionID}/interrupt": [
+        "post"
+      ],
+      "/api/session/{sessionID}/message": [
+        "get"
+      ],
+      "/api/session/{sessionID}/model": [
+        "post"
+      ],
+      "/api/session/{sessionID}/permission": [
+        "get"
+      ],
+      "/api/session/{sessionID}/permission/{requestID}/reply": [
+        "post"
+      ],
+      "/api/session/{sessionID}/prompt": [
+        "post"
+      ]
+    },
+    "selected_paths": {
+      "added": [],
+      "changed": [],
+      "removed": []
+    },
+    "selected_request_keys": {
+      "generate": [
+        "prompt"
+      ],
+      "prompt": [
+        "agents",
+        "delivery",
+        "files",
+        "id",
+        "metadata",
+        "resume",
+        "skills",
+        "text"
+      ]
+    },
+    "selected_schemas": {
+      "added": [],
+      "changed": [
+        "Config.InfoEncoded",
+        "Model.Info"
+      ],
+      "removed": [
+        "Model.Speed"
+      ]
+    }
+  }
+}

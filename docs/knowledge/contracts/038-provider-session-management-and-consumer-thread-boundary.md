@@ -196,7 +196,7 @@ that evidence authoritative.
 
 ### OpenCode HTTP/SSE
 
-Exact OpenCode `2.4.5` exposes `DELETE /api/session/{sessionID}` and
+OpenCode `2.4.5` and `2.4.6` expose `DELETE /api/session/{sessionID}` and
 reports successful deletion with HTTP 204. Swallowtail requires caller
 inactivity and checks the exact session and active map before dispatch.
 The underlying endpoint can interrupt a racing execution, so callers
@@ -206,7 +206,7 @@ Deletion reports `ProviderDataDeleted` with
 `ProviderDefinedDescendants`. A missing target fails before dispatch.
 A disconnect, deadline, or ambiguous response after dispatch stays
 unconfirmed. Closing a local handle leaves the attached server running.
-[Shipped qualification](../../research/504-opencode-http-2-4-5-qualification.md).
+[Shipped qualification](../../research/508-opencode-http-2-4-6-qualification.md).
 
 ## Destructive Authority
 

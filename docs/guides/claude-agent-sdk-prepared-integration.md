@@ -148,10 +148,18 @@ for a newer Node runtime that passes the sidecar floor:
 
 - `claude-agent.sdk.package`: `@anthropic-ai/claude-agent-sdk`
   `0.3.284..=0.3.337`, excluding the unpublished `0.3.297`, `0.3.298`,
-  `0.3.313`, and `0.3.320` points (Research 504)
+  `0.3.313`, and `0.3.320` points.
+  [Research 472](../research/472-claude-agent-sdk-0-3-317-qualification.md#claims-and-preserved-boundaries)
+  records the first three gaps and
+  [Research 480](../research/480-claude-agent-sdk-0-3-322-identity.md#decision)
+  records `0.3.320`.
 - `claude-agent.sdk.native`: `2.1.284..=2.1.337`, coupled point-for-point to
   the package version by each shipped `manifest.json` and excluding the
-  unpublished `2.1.297`, `2.1.298`, `2.1.313`, and `2.1.320` points (Research 504)
+  unpublished `2.1.297`, `2.1.298`, `2.1.313`, and `2.1.320` points.
+  [Research 472](../research/472-claude-agent-sdk-0-3-317-qualification.md#claims-and-preserved-boundaries)
+  records the first three gaps and
+  [Research 478](../research/478-claude-code-response-only-2-1-322-identity.md#official-identity)
+  records `2.1.320`.
 - `claude-agent.sdk.node`: maintained Node `22.23.2..=22.23.3` (satisfying the
   upstream Node requirement; Research 387)
 - `claude-agent.sdk.wire`: exact `swallowtail-claude-agent-sdk-jsonl-v1`

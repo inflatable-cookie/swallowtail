@@ -67,30 +67,14 @@ Malformed, decreasing, contradictory, foreign-turn, or out-of-range retry
 evidence fails closed. Swallowtail never invents an attempt count from
 disconnects or repeated events.
 
-### OpenCode HTTP 1.19.6
+### OpenCode HTTP
 
-Tom approved explicit `ManagedAllowed` for the exact attached HTTP
-`1.19.6` interactive and structured-run profiles under Nucleus decision
-`d-5129272a9297c50678174fe2e9bf7e97`. Qualification requires preserving
-schema validation, zero schema retries, and replay. The opt-in would
-cover only server-owned compaction and continuation of the same turn
-after overflow, including a summary model call and resumed answer call.
-
-The shipped release accepts invalid structured output, can lose the
-schema on continuation, and fails replay of the original schema message.
-The recovery capability remains unqualified. Prompt-capable operations
-on this exact version stop before endpoint, credential, resource, or
-prompt effects. The attached endpoint and credential audience stay
-bound to the configured server. [Shipped evidence](../../research/498-opencode-http-1-19-6-schema-fidelity.md).
-
-On 2026-12-07 Tom ended 1.x qualification work and chose OpenCode 2 for the
-[tier-1 HTTP route](../architecture/route-dispositions.md#register).
-For v2, any managed-recovery qualification still requires bounded recovery,
-schema validation, zero schema retries, schema preservation and replay on
-the shipped HTTP path and its prepared projection.
-[Research 501](../../research/501-opencode-http-2-4-5-feasibility.md) maps the
-successor API and its missing inline schema path. A separate text-only
-profile requires an operator ruling.
+On 2026-12-07 Tom ended 1.x HTTP qualification and selected OpenCode 2.
+The v2 route qualifies callback-free local detachment and read-only
+reconciliation through its regular session API. Managed provider recovery
+and stream reattachment are outside the qualified v2 claim.
+[Research 501](../../research/501-opencode-http-2-4-5-feasibility.md) records
+the missing structured-output input and the boundaries of volatile SSE.
 
 ### OpenCode ACP recovery design
 

@@ -75,7 +75,7 @@ compatibility guarantee and do not substitute for unrecovered `2.18.1`
 package parser bytes.
 
 Lane-local frozen summary:
-`crates/swallowtail-adapter-kiro/tests/fixtures/kiro-acp-2.18.1-agent-profile-evidence/`.
+`crates/swallowtail-adapter-acp/tests/kiro/fixtures/kiro-acp-2.18.1-agent-profile-evidence/`.
 
 ## Official Surface Separation
 

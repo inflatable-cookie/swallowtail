@@ -28,6 +28,7 @@ pub(crate) struct ReplayRequest<'a> {
 }
 
 impl Attachment {
+    #[cfg(test)]
     pub(crate) async fn resume(
         &self,
         request: ReplayRequest<'_>,
@@ -142,6 +143,7 @@ impl Attachment {
 #[derive(Default)]
 pub(super) struct ReplaySummary {
     pub(super) latest_user_message_id: Option<String>,
+    pub(super) ends_with_idle: bool,
     pub(super) trailing_idle_outcome: Option<SessionOutcome>,
 }
 
@@ -189,6 +191,7 @@ impl Read<'_> {
                 if !saw_any_message {
                     saw_any_message = true;
                     if let MessageKind::Idle { outcome } = &message.kind {
+                        summary.ends_with_idle = true;
                         summary.trailing_idle_outcome = *outcome;
                     }
                 }

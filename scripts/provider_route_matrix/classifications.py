@@ -314,6 +314,7 @@ residual_non_authoritative_cost = {
     }
 }
 residual_feature_classifications = {
+    ("unverified_newer_allowed", "opencode.http"): "exact_release_only",
     **{
         cell: "interface_axis_not_runtime_ordered"
         for cell in residual_interface_not_runtime_ordered

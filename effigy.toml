@@ -407,7 +407,7 @@ group = "Currentness"
 description = "Clippy-lint the Claude Agent SDK currentness route with warnings denied."
 
 [tasks."validate:claude-agent-sdk-trusted-native"]
-run = "python3 -B scripts/claude-agent-sdk-trusted-native.py"
+run = "bash scripts/run-claude-agent-sdk-trusted-native.sh"
 group = "Validate"
 description = "Run the Claude Agent SDK trusted-native proof through its Python driver (trusted hosts)."
 
@@ -780,6 +780,7 @@ run = [
   "bash -n scripts/format-packages.sh",
   "bash -n scripts/generate-public-api-baseline.sh",
   "bash -n scripts/oxide-rust.sh",
+  "bash -n scripts/run-claude-agent-sdk-trusted-native.sh",
   "bash -n scripts/run-grok-acp-client-mcp-probe.sh",
   "bash -n scripts/run-with-owned-cargo-target.sh",
   "bash -n scripts/tests/format-selectors.sh",
@@ -828,11 +829,6 @@ description = "Live probe confirming the installed Gemini CLI (live authority)."
 run = "SWALLOWTAIL_LIVE_GROK=1 bash scripts/oxide-rust.sh test -p swallowtail-adapter-grok --features live-probes --test integration -- --ignored --exact live_installed_probe::installed_grok_build_is_exactly_classified"
 group = "Probe"
 description = "Live probe classifying the installed Grok Build binary (live authority)."
-
-[tasks."probe:opencode-installed"]
-run = "bash scripts/oxide-rust.sh test -p swallowtail-adapter-opencode --features live-probes --test integration -- --ignored --exact installed_probe::installed_opencode_health_and_schema_match_the_frozen_subset"
-group = "Probe"
-description = "Live probe of the installed OpenCode health and schema subset (live authority)."
 
 [tasks."probe:kimi-installed"]
 run = "bash scripts/oxide-rust.sh test -p swallowtail-adapter-kimi --features live-probes --test integration -- --ignored --exact live_installed_probe::pinned_kimi_code_cli_is_installed_when_live_probe_is_enabled"
@@ -1053,11 +1049,11 @@ platform = "any"
 group = "Currentness"
 description = "Check the Gemini CLI headless currentness crates through Oxide (locked, all targets)."
 
-[tasks."check:current-goose-acp"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-goose"
+[tasks."check:generic-acp"]
+run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-acp"
 platform = "any"
 group = "Currentness"
-description = "Check the Goose ACP currentness crates through Oxide (locked, all targets)."
+description = "Compile the generic ACP adapter, pilot descriptors, examples and tests."
 
 [tasks."check:current-grok-build-acp"]
 run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-grok"
@@ -1088,12 +1084,6 @@ run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-ad
 platform = "any"
 group = "Currentness"
 description = "Check the OpenCode ACP currentness crates through Oxide (locked, all targets)."
-
-[tasks."check:current-opencode-http"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-opencode"
-platform = "any"
-group = "Currentness"
-description = "Check the OpenCode HTTP currentness crates through Oxide (locked, all targets)."
 
 [tasks."check:current-pi-rpc"]
 run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-pi"
@@ -1239,11 +1229,17 @@ platform = "any"
 group = "Currentness"
 description = "Run the Gemini CLI headless currentness nextest suites through Oxide."
 
-[tasks."validate:current-goose-acp"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-goose --lib --test integration -E 'test(/selection::tests::|command::tests::/) | test(/^goose_acp_currentness_1_53_0::/) | test(/^goose_acp_currentness_1_56_0::/) | test(/^goose_acp_currentness_1_57_0::/) | test(/^goose_acp_currentness_1_59_0::/) | test(/^goose_acp_identity::/) | test(/^goose_1_50_0_delta_ledger::/) | test(/^acp_suite::/) | test(/^activity_corpus::/) | test(/^prepared_facade::/) | test(/^consumer_route_projection::/)'"
+[tasks."validate:generic-acp"]
+run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-acp --lib --test integration"
 platform = "any"
 group = "Currentness"
-description = "Run the Goose ACP currentness nextest suites through Oxide."
+description = "Exercise the generic ACP fake agent and retained Goose and Kiro evidence."
+
+[tasks."validate:acp-qualification"]
+run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-acp --test integration -E 'test(/^qualification::/)'"
+platform = "any"
+group = "Currentness"
+description = "Run the per-descriptor Contract 029 qualification scenario against fakes."
 
 [tasks."validate:current-grok-build-catalogue"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-grok --lib --test integration -E 'test(/^grok_1_0_30_catalogue_identity::/) | test(/^grok_1_0_46_catalogue_identity::/) | test(/^grok_1_0_70_catalogue_identity::/) | test(/catalogue::tests::/) | test(/selection::tests::catalogue_claim_keeps_1_0_30_and_admits_the_note_window/) | test(/catalogue_claim_keeps_1_0_30_and_admits_every_hop_through_1_0_70/) | test(/catalogue_claim_stays_independent_of_the_acp_execution_window/) | test(/catalogue_prepares_on_exact_1_0_30_and_lists_the_accepted_document/) | test(/catalogue_prepares_on_the_deprecated_1_0_45_segment/) | test(/catalogue_maps_the_default_not_in_list_header_on_1_0_70/) | test(/catalogue_preparation_rejects_points_outside_the_claim/) | test(/prepared_facade_admits_every_claimed_point/) | test(/the_catalogue_window_does_not_borrow_the_acp_ceiling/)'"
@@ -1272,11 +1268,11 @@ platform = "any"
 group = "Currentness"
 description = "Run the OpenCode ACP currentness nextest suites through Oxide."
 
-[tasks."validate:current-opencode-http"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-opencode --lib --test integration -E 'test(/^opencode_http_1_18_35_delta_ledger::/) | test(/^opencode_http_1_19_4_delta_ledger::/) | test(/^opencode_http_1_19_(5_delta_ledger|6_evidence)::/) | test(/^(activity|selection|driver|protocol)::tests::/) | test(/^protocol_suite::(opencode_http_1_18_[0-9]+_delta_ledger|protocol_fixtures|session_import_corpus|session_continuity_corpus|usage_corpus)::/) | test(/^runtime_suite::(conformance|deletion_range|http_driver|prepared_facade)::/)'"
-platform = "any"
+[tasks."validate:opencode-http-v2-shipped"]
+run = "python3 scripts/qualify-opencode-http-v2.py"
+platform = "macos"
 group = "Currentness"
-description = "Run the OpenCode HTTP currentness nextest suites through Oxide."
+description = "Qualify the exact OpenCode 2.4.5 Darwin arm64 server against a loopback model and the production prepared route."
 
 [tasks."validate:current-pi-sdk-sidecar-node"]
 # The process proof uses the caller's exact qualified Node binary on PATH.

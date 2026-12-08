@@ -132,7 +132,7 @@ a later card proves them.
 
 Admit `goose.acp` as a first-party ACP stdio route. Freeze identity and
 named fixtures under
-`crates/swallowtail-adapter-goose/tests/fixtures/goose-acp-1.46.0/`.
+`crates/swallowtail-adapter-acp/tests/goose/fixtures/goose-acp-1.46.0/`.
 Card 267 may create the package and decoder. No production claim in this
 card.
 

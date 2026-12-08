@@ -8,7 +8,8 @@ Updated: 2026-12-07
 
 Retained-surface register for the v0.8 reframe ([vision](../vision.md#integration-ecosystem)).
 One row per production route in `release-baselines/production-routes-0.7.0.txt`.
-Removals land under `lane:reframe-0-8` with API, matrix, docs and behaviour proof.
+Each route change carries API, matrix, docs and behaviour proof.
+Removals land under `lane:reframe-0-8`.
 Cut routes stay recoverable from tag `v0.7.1`.
 
 Consumers: [consumer runtime evidence](consumer-runtime-evidence.md#current-consumers).
@@ -17,8 +18,8 @@ Currentness by tier: [Contract 029](../contracts/029-interface-version-qualifica
 ## Tiers
 
 - **1** — specialised route; exact-version qualification and No Terminal Stop.
-- **ACP** — descriptor on the one generic ACP adapter; claims only what ACP
-  initialize and session negotiation report.
+- **ACP** — descriptor on the one generic ACP adapter; claims bounded by qualified evidence and by ACP initialize and session
+  negotiation.
 - **Chat** — the one generic OpenAI-compatible route: attached,
   caller-selected Chat Completions against an approved endpoint.
 - **Cut** — retired; no new adaptation tasks.
@@ -62,9 +63,9 @@ addable-route handoff. Recover the old interfaces and frozen evidence from
 | `codex.exec` | 1 | Soundcheck | consumer route | nothing | retained |
 | `claude-agent.sdk` | 1 | Bovine | consumer route; registered tools and Longhorn MCP carrier | nothing | retained |
 | `pi.sdk-sidecar` | 1 | none | core route choice; only Pi route with qualified load/resume | nothing | retained |
-| `opencode.http` | 1 | none | core route choice | 1.x qualification line (`1.14.48`–`1.19.5`); rebuilt against the OpenCode 2 server API; operation-private structured runs drop to a provider limitation (no inline schema input, [Research 501](../../research/501-opencode-http-2-4-5-feasibility.md)) | rebuild pending; v0.8.0 held until it qualifies |
-| `goose.acp` | ACP | none | thin ACP harness | typed provider-auth failures on `session/new` and `session/prompt`; route-owned MCP entry | pending M1 proof |
-| `kiro.acp` | ACP | none | thin ACP harness | route-owned MCP entry; Kiro owner-state ruling carries into the descriptor | pending M1 proof |
+| `opencode.http` | 1 | none | core route choice | Exact `2.4.5` on `opencode.server`. Structured runs are a [provider limitation](../../research/501-opencode-http-2-4-5-feasibility.md). | qualified on v2 |
+| `goose.acp` | ACP | none | thin ACP harness | none | generic ACP (M1) |
+| `kiro.acp` | ACP | none | thin ACP harness | none | generic ACP (M1), with the Contract 023 owner-state boundary |
 | `cline.acp` | ACP | none | thin ACP harness | confirmed `mode=plan` before first prompt | pending M2 proof |
 | `deepagents.acp` | ACP | none | thin ACP harness | nothing route-specific beyond one bounded session | pending M2 proof |
 | `copilot-cli.acp` | ACP | none | thin ACP harness | route-specific reasoning-selection refusal evidence | pending M2 proof |

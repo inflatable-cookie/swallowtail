@@ -185,13 +185,12 @@ For Codex app-server, the initial exact mapping is:
 | approval policy | `never` | `never` |
 | undeclared requests | reject | reject except declared observe-and-stop extensions |
 
-For the first attached OpenCode HTTP driver, only read-only interactive access
-is supported:
+For attached OpenCode HTTP on the v2 server:
 
 - harness isolation is `AmbientHost`; Swallowtail does not own or sandbox the
   attached OpenCode server
 - the host-resolved working-resource filesystem value becomes the explicit
-  OpenCode `directory` query for session and event operations
+  OpenCode session location; SSE is correlated by the exact session and inbox IDs
 - session creation sends ordered permission rules that deny `*`, then allow
   only `read`, `glob`, and `grep` for `*`
 - shell, edit, task, skill, question, external-directory, web-fetch, web-search,
@@ -199,8 +198,11 @@ is supported:
 - no consumer tool declarations or provider-request extensions are supported
 - an unexpected permission or question event triggers native session abort and
   terminal failure; the driver never approves or answers it
-- bounded workspace access and resume remain unsupported until their exact
-  provider mappings are separately promoted
+- consumer-mediated sessions opt into one-shot permission and ordered form
+  exchange
+- import leaves the provider's ordered permission rules intact. Interactive
+  load and resume require the retained rules to match the selected callback
+  posture. The driver rechecks those rules before each prompt.
 
 The first Gemini ACP driver is also `AmbientHost`. Plan Mode, denied permission
 requests, and bounded read callbacks remain exact provider and host policies,

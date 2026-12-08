@@ -98,7 +98,7 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
         }
     }
 
-    assert_eq!(profiles.len(), 29);
+    assert_eq!(profiles.len(), 28);
     for expected in [
         ("claude-agent.acp", "structured-run"),
         ("claude-agent.acp", "interactive-session"),
@@ -106,14 +106,13 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
         ("grok-build.acp", "interactive-session"),
         ("kimi-code.local-server", "structured-run"),
         ("kimi-code.local-server", "interactive-session"),
-        ("opencode.http", "structured-run"),
         ("opencode.http", "interactive-session"),
         ("pi.rpc", "structured-run"),
         ("pi.rpc", "interactive-session"),
     ] {
         assert!(
             profiles.contains(&expected),
-            "missing dual-role profile {expected:?}"
+            "missing prepared profile {expected:?}"
         );
     }
 }

@@ -294,9 +294,8 @@ RPC's accepted native cache-warming effect is handled as a session-scoped notice
 while its turn guarantees and approved authority remain intact; the
 session-level provider usage limitation remains recorded ([Research
 496](../../research/496-pi-rpc-1-8-0-identity-and-qualification.md)).
-OpenCode HTTP `1.19.6` recovery remains unqualified because the shipped
-schema and replay failures break the selected route guarantees
-([Research 498](../../research/498-opencode-http-1-19-6-schema-fidelity.md)).
+OpenCode HTTP has a single exact 2.4.5 claim on the v2 server protocol.
+The 1.x HTTP segment is retired. [Shipped proof](../../research/504-opencode-http-2-4-5-qualification.md).
 Kimi ACP process mediation remains governed by its explicit operator ruling
 ([Research 403](../../research/403-kimi-code-acp-2-1-1-currentness-stop.md)).
 
@@ -331,7 +330,8 @@ Dispositions](../architecture/route-dispositions.md).
   exact official artifact. The scenario covers launch and access, session
   open, prompt and events, cancel, and joined teardown. Results are kept per
   descriptor and exact artifact. A failure gets an adaptation owner; a
-  failing point stays unqualified until that work resolves it.
+  failing point stays unqualified until that work resolves it. See the
+  [generic ACP qualification scenario](../../guides/generic-acp-prepared-integration.md#per-descriptor-qualification).
 - **Omitted capabilities**: what the generic implementation doesn't carry
   stays a producer gap wherever the feature matrix tracks it.
 - **Negotiation**: ACP initialize and session negotiation may narrow a

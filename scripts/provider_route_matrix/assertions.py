@@ -1,11 +1,11 @@
-if len(residual_feature_classifications) != 51:
+if len(residual_feature_classifications) != 52:
     raise SystemExit(
-        "residual feature starting inventory must contain exactly 51 cells"
+        "residual feature starting inventory must contain exactly 52 cells"
     )
 if Counter(residual_feature_classifications.values()) != Counter(
     {
         "interface_axis_not_runtime_ordered": 2,
-        "exact_release_only": 6,
+        "exact_release_only": 7,
         "contract_or_corpus_required": 1,
         "operation_shape_not_applicable": 20,
         "no_provider_billing_boundary": 11,
@@ -41,7 +41,7 @@ for cell, classification in residual_feature_classifications.items():
         )
 if Counter(
     residual_feature_values[cell] for cell in residual_feature_classifications
-) != Counter({"Not applicable": 33, "No": 18}):
+) != Counter({"Not applicable": 33, "No": 19}):
     raise SystemExit("residual feature final counts changed")
 
 provider_retention_values = {
@@ -58,12 +58,11 @@ if len(provider_retention_classifications) != 77:
     raise SystemExit("provider-retention starting inventory must contain 77 cells")
 if Counter(provider_retention_classifications.values()) != Counter(
     {
-        "operation_shape_not_applicable": 30,
+        "operation_shape_not_applicable": 31,
         "upstream_unsupported": 43,
         "selected_surface_absence": 1,
         "separate_transport_and_corpus_required": 1,
         "ready_existing_contract": 1,
-        "realized_matrix_false_negative": 1,
     }
 ):
     raise SystemExit("provider-retention classification counts changed")
@@ -72,7 +71,6 @@ provider_retention_expected_values = {
     "upstream_unsupported": "No",
     "separate_transport_and_corpus_required": "Yes",
     "selected_surface_absence": "No",
-    "realized_matrix_false_negative": "Yes",
     "ready_existing_contract": "Yes",
     "shared_contract_and_corpus_required": "Yes",
 }
@@ -87,7 +85,7 @@ provider_retention_final_counts = Counter(
     provider_retention_values[cell] for cell in provider_retention_classifications
 )
 if provider_retention_final_counts != Counter(
-    {"Not applicable": 30, "No": 44, "Yes": 3}
+    {"Not applicable": 31, "No": 44, "Yes": 2}
 ):
     raise SystemExit(
         "provider-retention final counts changed: "
@@ -217,8 +215,8 @@ generation_control_no_cells = {
     for feature in ["output_token_limit", "reasoning_selection", "structured_output"]
     if row[feature] == "No"
 }
-if len(generation_control_no_cells) != 50:
-    raise SystemExit("generation-control inventory must contain exactly 50 No cells")
+if len(generation_control_no_cells) != 52:
+    raise SystemExit("generation-control inventory must contain exactly 52 No cells")
 if generation_control_no_cells != set(generation_control_classifications):
     raise SystemExit("generation-control No classifications changed")
 
@@ -280,11 +278,11 @@ for row in rows:
 if classification_counts != Counter(
     {
         "non_authoritative_cost_evidence": 4,
-        "upstream_unsupported": 116,
+        "upstream_unsupported": 118,
         "contract_or_corpus_required": 46,
         "missing_shared_contract_or_currentness_evidence": 10,
-        "exact_release_only": 6,
-        "selected_surface_absence": 109,
+        "exact_release_only": 7,
+        "selected_surface_absence": 110,
         "operation_shape_not_applicable": 13,
         "ready_existing_contract": 3,
         "composite_partial_only": 6,

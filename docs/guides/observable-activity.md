@@ -237,7 +237,7 @@ missing kinds remain `Unavailable` inside that exact route profile.
 | `kimi-code.acp` | interactive session | assistant, readable thought, plan, and provider-tool lifecycle |
 | `pi.rpc` | structured run, interactive session | native message, readable-thinking, provider-tool, compaction, retry, warning, and unknown lifecycle |
 | `kimi-code.local-server` | structured run, interactive session | cursor-admitted turn, step, assistant, thought, tool, shell, subagent, task, compaction, retry, warning, and unknown lifecycle |
-| `opencode.http` | structured run, interactive session | range-segmented SSE message, reasoning, tool, step, warning, and unknown lifecycle; exact `1.14.51` remains thinner |
+| `opencode.http` | interactive session | OpenCode 2.4.5 SSE assistant output, reasoning progress, and provider-owned tool lifecycle |
 | `claude-code.headless` | structured run | completion-only assistant and provider-tool records; no selected partial or readable-reasoning channel |
 | `claude-code.response-only` | structured run | one completion-only final assistant record; tools and unknown stream events fail closed |
 | `gemini-cli.headless` | structured run | assistant updates plus completion-only correlated tool records; tool parameters and output excluded |

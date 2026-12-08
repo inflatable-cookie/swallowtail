@@ -104,7 +104,7 @@ impl OpenCodeSessionReconciliationInput {
 
     /// Supplies an optional provider turn reference for capability validation.
     ///
-    /// The current OpenCode route rejects turn-scoped reconciliation.
+    /// Exact v2 inbox identity permits terminal attribution.
     #[must_use]
     pub fn with_provider_turn_ref(mut self, provider_turn_ref: TurnRef) -> Self {
         self.provider_turn_ref = Some(provider_turn_ref);
@@ -296,7 +296,6 @@ pub struct OpenCodeSessionManagementInput {
     request_id: RequestId,
     binding: ProviderSessionManagementBinding,
     deadline: Option<Deadline>,
-    allow_unverified_newer: bool,
 }
 
 impl OpenCodeSessionManagementInput {
@@ -307,7 +306,6 @@ impl OpenCodeSessionManagementInput {
             request_id,
             binding,
             deadline: None,
-            allow_unverified_newer: false,
         }
     }
 
@@ -318,12 +316,9 @@ impl OpenCodeSessionManagementInput {
         self
     }
 
-    /// Explicitly permits management against an unverified-newer server.
-    ///
-    /// This opt-in does not upgrade the server's compatibility assessment.
+    /// Compatibility shim for callers that previously opted into newer servers.
     #[must_use]
-    pub const fn allow_unverified_newer(mut self) -> Self {
-        self.allow_unverified_newer = true;
+    pub const fn allow_unverified_newer(self) -> Self {
         self
     }
 
@@ -333,14 +328,8 @@ impl OpenCodeSessionManagementInput {
         RequestId,
         ProviderSessionManagementBinding,
         Option<Deadline>,
-        bool,
     ) {
-        (
-            self.request_id,
-            self.binding,
-            self.deadline,
-            self.allow_unverified_newer,
-        )
+        (self.request_id, self.binding, self.deadline)
     }
 }
 
@@ -428,18 +417,6 @@ pub struct OpenCodeRunProfileInput {
     provider_callbacks: bool,
 }
 
-pub(super) struct OpenCodeRunProfileParts {
-    pub(super) request_id: RequestId,
-    pub(super) model: OpenCodeModelSelection,
-    pub(super) content: OperationContent,
-    pub(super) working_resource: WorkingResourceRef,
-    pub(super) reasoning: Option<ReasoningMode>,
-    pub(super) structured_output: Option<StructuredOutputDescriptor>,
-    pub(super) deadline: Option<Deadline>,
-    pub(super) attachments: Vec<AttachmentDescriptor>,
-    pub(super) provider_callbacks: bool,
-}
-
 impl OpenCodeRunProfileInput {
     /// Creates a run input with explicit model, content, and working resource.
     #[must_use]
@@ -498,19 +475,5 @@ impl OpenCodeRunProfileInput {
     pub fn with_structured_output(mut self, output: StructuredOutputDescriptor) -> Self {
         self.structured_output = Some(output);
         self
-    }
-
-    pub(super) fn into_parts(self) -> OpenCodeRunProfileParts {
-        OpenCodeRunProfileParts {
-            request_id: self.request_id,
-            model: self.model,
-            content: self.content,
-            working_resource: self.working_resource,
-            reasoning: self.reasoning,
-            structured_output: self.structured_output,
-            deadline: self.deadline,
-            attachments: self.attachments,
-            provider_callbacks: self.provider_callbacks,
-        }
     }
 }

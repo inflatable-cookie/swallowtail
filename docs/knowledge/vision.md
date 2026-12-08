@@ -71,7 +71,7 @@ support for a core set plus simpler generic support for the rest.
    `claude-agent.sdk`, `pi.sdk-sidecar`, and `opencode.http` rebuilt for
    OpenCode 2.
 2. **Generic ACP** — one descriptor-driven ACP adapter for other harnesses.
-   Claims only what ACP negotiation reports.
+   Claims are bounded by ACP negotiation and the descriptor’s qualified evidence.
 3. **Generic chat** — one OpenAI-compatible route: attached, caller-selected
    Chat Completions against an approved endpoint.
 

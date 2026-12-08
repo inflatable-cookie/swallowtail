@@ -39,7 +39,7 @@ lifecycle, permission, process, and advertised sibling surfaces remain
 independently gated.
 
 The provider-free result is frozen in
-`crates/swallowtail-adapter-goose/tests/fixtures/goose-acp-1.50.1/currentness.json`.
+`crates/swallowtail-adapter-acp/tests/goose/fixtures/goose-acp-1.50.1/currentness.json`.
 The fixture records release identity, the compared stable sequence, the
 failure binding, the patch classification, and SHA-256 values for the changed
 and selected ACP sources. It records that no provider prompt or downloaded

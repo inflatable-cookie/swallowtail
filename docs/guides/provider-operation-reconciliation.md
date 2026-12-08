@@ -53,14 +53,11 @@ cleanup authority.
 - `ProviderSessionReconciliationBounds`
 - an optional deadline
 
-Call `OpenCodePreparedSessionReconciliation::reconcile`. The outcome is always
-`InterruptedTurnAttribution::ProviderSession`; OpenCode currently exposes no
-exact prompt or turn id for `prompt_async`. Valid states are therefore
-`Active`, `InactiveUnresolved`, or `Unknown`.
-
-The driver performs only health, exact session lookup, session status, and
-bounded message reads. It does not prompt, abort, delete, load, resume, import,
-or answer callbacks.
+Call `OpenCodePreparedSessionReconciliation::reconcile`. Supply the turn
+handle's `provider_turn_ref()` with `with_provider_turn_ref` to enable exact
+terminal attribution. The route checks the latest delivered user message,
+the idle record, and the stable session snapshot. Without an exact
+reference, the result is session-scoped.
 
 ## Codex App-Server
 

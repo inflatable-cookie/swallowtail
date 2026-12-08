@@ -86,10 +86,19 @@ def evidence_ledger(root: Path, row_route: str, feature: str, ref: str) -> None:
         fail(f"frozen evidence document is not complete: {EVIDENCE_DOC}")
     path, line_number, lines = anchored_line(root, ref, "provider_limitation")
     if path != root / EVIDENCE_LEDGER:
-        fail(
-            "provider_limitation must cite the Card129 frozen evidence ledger, "
-            f"not {path.relative_to(root)}"
-        )
+        cells = [
+            cell.strip().strip("`")
+            for cell in lines[line_number - 1].strip("|").split("|")
+        ]
+        if (
+            len(cells) != 4
+            or cells[:3] != [row_route, feature, "provider_limitation"]
+            or not cells[3]
+        ):
+            fail(
+                f"provider_limitation research row must name the route, feature, kind, and finding: {ref}"
+            )
+        return
     if line_number == 1:
         fail(f"provider_limitation cannot cite the evidence-ledger header: {ref}")
     fields = lines[line_number - 1].split("\t")

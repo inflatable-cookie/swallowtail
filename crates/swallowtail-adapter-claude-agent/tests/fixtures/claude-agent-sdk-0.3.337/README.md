@@ -6,6 +6,6 @@ native archives. `dist-inventory.json` records every wrapper file and each
 adjacent path delta. The digest for 0.3.322 and overlapping wrapper trees from
 the ACP dependency ledger reproduce the retained identities.
 
-[Research 504](../../../../../docs/research/504-claude-agent-sdk-0-3-337-identity.md)
+[Research 505](../../../../../docs/research/505-claude-agent-sdk-0-3-337-identity.md)
 explains the selected entry and route proof. Wrapper and native identities
 establish the inputs for disposable-runner proof.

@@ -110,8 +110,7 @@ The consumer still owns schema meaning, validation policy, repair, ranking,
 and use of the result under Contract 010.
 
 Harness validation does not grant implicit retry authority. A non-zero retry
-count requires an exact preflight-bound attempt budget. The first OpenCode
-mapping uses zero schema retries.
+count requires an exact preflight-bound attempt budget.
 
 ## Model And Version Qualification
 
@@ -167,7 +166,8 @@ another provider, or weaker enforcement.
 The first implementation covers:
 
 - Native Ollama attached reasoning and structured output, retired in v0.8
-- OpenCode HTTP reasoning and harness-validated structured output
+- OpenCode 1.x HTTP reasoning and harness-validated structured output, retired
+  with the v2 cutover. [OpenCode 2 limitation](../../research/501-opencode-http-2-4-5-feasibility.md).
 
 ## Conformance
 

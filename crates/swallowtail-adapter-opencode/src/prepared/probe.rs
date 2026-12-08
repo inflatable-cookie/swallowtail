@@ -5,13 +5,14 @@ use super::{
     OpenCodePreparationInput, OpenCodePreparationProbe, OpenCodePreparedServerObservation, failure,
     runtime_failure, validation,
 };
-use crate::protocol::{Request, observe_health};
-use crate::transport::CurlTransport;
+use crate::http_v2::{info_request, observe_info};
+use crate::transport::transport_failure;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use swallowtail_runtime::{
     CredentialLease, EndpointRef, HostServices, PreparationFailure, PreparationStage,
 };
+use swallowtail_transport_http::HttpTransport;
 
 pub(super) async fn observe_server(
     input: &OpenCodePreparationInput,
@@ -96,7 +97,7 @@ pub(super) async fn observe_server(
         };
     }
 
-    let result = observe_health_response(
+    let result = observe_info_response(
         grant.authorized().as_driver_value().to_owned(),
         probe,
         services,
@@ -121,31 +122,37 @@ pub(super) async fn observe_server(
     }
 }
 
-async fn observe_health_response(
+async fn observe_info_response(
     endpoint: String,
     probe: &OpenCodePreparationProbe,
     services: &HostServices,
     cancelled: Arc<AtomicBool>,
 ) -> Result<OpenCodePreparedServerObservation, PreparationFailure> {
     let response = complete_probe_work(
-        CurlTransport.request(
-            probe.scope_id.clone(),
-            endpoint,
-            Request::get("/global/health"),
-            services,
-            Arc::clone(&cancelled),
-        ),
+        async {
+            HttpTransport::new()
+                .execute(
+                    probe.scope_id.clone(),
+                    &endpoint,
+                    info_request(),
+                    services,
+                    Arc::clone(&cancelled),
+                )
+                .await
+                .map_err(transport_failure)
+        },
         probe,
         services,
-        cancelled,
+        Arc::clone(&cancelled),
         ProbeInterrupt::Drain,
     )
     .await
     .map_err(|error| runtime_failure(PreparationStage::BoundedOutput, error))?;
-    let observation = observe_health(&response).map_err(validation::health_failure)?;
+    let (binding, compatibility) = observe_info(&response).map_err(validation::info_failure)?;
     Ok(OpenCodePreparedServerObservation::new(
-        observation.binding().clone(),
-        observation.assessment().clone(),
+        super::ApprovedEndpoint::new(endpoint),
+        binding,
+        compatibility,
     ))
 }
 

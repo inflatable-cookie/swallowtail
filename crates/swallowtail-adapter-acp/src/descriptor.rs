@@ -1,0 +1,147 @@
+use crate::access::AccessPolicy;
+use crate::failure::RouteFailure;
+use crate::mcp::AcpMcpGate;
+use crate::selection::VersionProbe;
+use std::fmt;
+use swallowtail_acp_client::{
+    AcpDiagnostics, AcpMcpDiagnostics, AcpSessionConfig, ActiveTurnConfig,
+};
+use swallowtail_core::{
+    AdapterId, AdapterIdentity, AdapterVersion, DiscoveryAction, DriverDescriptor, DriverRole,
+    ExecutionLayer, HostServiceKind, IntegrationFamilyId, OperationShape, SafeDiagnostic,
+    TransportFamilyId,
+};
+use swallowtail_runtime::{InstalledProbeCodes, RuntimeFailure};
+
+/// Validation of the ACP initialize response against the installed identity.
+#[derive(Clone, Copy)]
+pub(crate) enum AgentInfo {
+    Required,
+    MatchWhenPresent,
+}
+
+pub(crate) struct HttpMcp {
+    pub diagnostics: AcpMcpDiagnostics,
+    pub gates: &'static [AcpMcpGate],
+}
+
+/// The evidence and launch configuration for one supported ACP harness.
+pub struct AcpHarness {
+    pub(crate) route: &'static str,
+    pub(crate) driver_id: &'static str,
+    pub(crate) family: &'static str,
+    pub(crate) label: &'static str,
+    pub(crate) scope_prefix: &'static str,
+    pub(crate) arguments: &'static [&'static str],
+    pub(crate) agent_info: AgentInfo,
+    pub(crate) access: AccessPolicy,
+    pub(crate) version: VersionProbe,
+    pub(crate) probe_codes: InstalledProbeCodes,
+    pub(crate) http_mcp: Option<HttpMcp>,
+    pub(crate) diagnostics: AcpDiagnostics,
+    pub(crate) code: fn(RouteFailure) -> &'static str,
+    pub(crate) content_unsupported: fn() -> RuntimeFailure,
+}
+
+impl AcpHarness {
+    /// Returns the stable consumer route id.
+    #[must_use]
+    pub const fn route_id(&self) -> &'static str {
+        self.route
+    }
+
+    /// Returns the executable name a host can use to select an approved target.
+    #[must_use]
+    pub const fn executable_name(&self) -> &'static str {
+        self.version.executable
+    }
+
+    /// Returns the release version axis observed by installed discovery.
+    #[must_use]
+    pub const fn release_axis(&self) -> &'static str {
+        self.version.axis
+    }
+
+    /// Describes this harness's exact discovery and interactive session roles.
+    #[must_use]
+    pub fn driver_descriptor(&self) -> DriverDescriptor {
+        DriverDescriptor::new(
+            AdapterIdentity::new(
+                AdapterId::new(self.driver_id).expect("static adapter id is valid"),
+                AdapterVersion::new(env!("CARGO_PKG_VERSION"))
+                    .expect("package version is a valid adapter version"),
+            ),
+            IntegrationFamilyId::new(self.family).expect("static family id is valid"),
+            TransportFamilyId::new("acp-v1-stdio").expect("static transport id is valid"),
+        )
+        .with_roles([DriverRole::Discovery, DriverRole::InteractiveSession])
+        .with_execution_layers([ExecutionLayer::HarnessInteraction])
+        .with_operation_shapes([OperationShape::InteractiveSession])
+        .with_required_host_services(
+            DriverRole::InteractiveSession,
+            [
+                HostServiceKind::Task,
+                HostServiceKind::Process,
+                HostServiceKind::WorkingResource,
+            ],
+        )
+        .with_required_host_services(
+            DriverRole::Discovery,
+            [
+                HostServiceKind::Task,
+                HostServiceKind::Time,
+                HostServiceKind::Process,
+            ],
+        )
+        .with_discovery_actions([DiscoveryAction::Probe])
+        .with_interface_compatibility(self.compatibility_claim())
+    }
+
+    pub(crate) fn diagnostic(
+        &self,
+        failure: RouteFailure,
+        message: impl Into<String>,
+    ) -> SafeDiagnostic {
+        SafeDiagnostic::new((self.code)(failure), message)
+    }
+
+    pub(crate) fn failure(
+        &self,
+        failure: RouteFailure,
+        message: impl Into<String>,
+    ) -> RuntimeFailure {
+        RuntimeFailure::new(self.diagnostic(failure, message))
+    }
+
+    pub(crate) fn malformed(&self) -> RuntimeFailure {
+        (self.diagnostics.malformed)()
+    }
+
+    pub(crate) fn unsupported(&self, feature: &'static str) -> RuntimeFailure {
+        (self.diagnostics.unsupported)(feature)
+    }
+
+    pub(crate) fn session_config(&self) -> AcpSessionConfig {
+        AcpSessionConfig::new(self.scope_prefix, self.diagnostics).with_turn_config(
+            ActiveTurnConfig::new(self.diagnostics)
+                .with_content_unsupported(self.content_unsupported),
+        )
+    }
+}
+
+impl fmt::Debug for AcpHarness {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_tuple("AcpHarness")
+            .field(&self.route)
+            .finish()
+    }
+}
+
+impl PartialEq for AcpHarness {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::eq(self, other)
+    }
+}
+
+impl Eq for AcpHarness {}

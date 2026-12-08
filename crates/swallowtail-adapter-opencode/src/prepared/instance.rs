@@ -18,7 +18,8 @@ pub(super) fn configured_instance(
         InstanceOwnership::ExternalAttached,
         input.access_profile.id().clone(),
         input.access_profile.support_authority(),
-        ProtocolFacadeId::new("opencode-http-sse-v1").expect("static OpenCode facade is valid"),
+        ProtocolFacadeId::new(crate::selection::HTTP_FACADE_ID)
+            .expect("static OpenCode facade is valid"),
         InstancePolicyId::new("read-only-deny-first").expect("static OpenCode policy is valid"),
         all_capabilities(),
     )
@@ -57,35 +58,6 @@ pub(crate) fn all_capabilities() -> CapabilityProfile {
             Capability::Interruption,
             [CapabilityConstraint::CancellationScope(
                 swallowtail_core::CancellationScope::ActiveTurn,
-            )],
-        ),
-        CapabilityRequirement::new(
-            Capability::WorkingResource,
-            [
-                CapabilityConstraint::ResourceAccess(ResourceAccess::Read),
-                CapabilityConstraint::ResourceRepresentation(ResourceRepresentation::Filesystem),
-            ],
-        ),
-    ])
-}
-
-pub(crate) fn run_capabilities() -> CapabilityProfile {
-    CapabilityProfile::new([
-        CapabilityRequirement::new(Capability::StructuredRun, []),
-        CapabilityRequirement::new(Capability::StreamingEvents, []),
-        CapabilityRequirement::new(Capability::UsageReporting, []),
-        CapabilityRequirement::new(Capability::ProviderTemporaryRetention, []),
-        image_attachment_capability(),
-        CapabilityRequirement::new(
-            Capability::OwnedRemoteResourceDeletion,
-            [CapabilityConstraint::OwnedRemoteResource(
-                swallowtail_core::OwnedRemoteResourceKind::Session,
-            )],
-        ),
-        CapabilityRequirement::new(
-            Capability::Interruption,
-            [CapabilityConstraint::CancellationScope(
-                swallowtail_core::CancellationScope::StructuredRun,
             )],
         ),
         CapabilityRequirement::new(

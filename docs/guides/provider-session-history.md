@@ -66,7 +66,7 @@ mismatch, bound overflow, and dishonest totals fail closed.
 | Route | Prepared entry | Snapshot source | Posture |
 | --- | --- | --- | --- |
 | `codex.app-server` | `prepare_session_history` / `CodexSessionHistoryInput` | bounded `thread/read(includeTurns: true)`, synthetic newest-first pages | ambient harness working resource |
-| `opencode.http` | `prepare_session_history` / `OpenCodeSessionHistoryInput` | ascending `session_messages` walk via the same `load_replay` helper as reconciliation, then synthetic pages | ambient harness working resource; qualified server gate matches import/reconcile |
+| `opencode.http` | `prepare_session_history` / `OpenCodeSessionHistoryInput` | descending `/api/session/{sessionID}/message` pages via the shared replay helper, then synthetic pages | ambient harness working resource; qualified server gate matches import/reconcile |
 
 Both return `Exact` totals for a complete projected snapshot, fail closed
 on snapshot overflow, and issue no control, import, load, resume, archive,

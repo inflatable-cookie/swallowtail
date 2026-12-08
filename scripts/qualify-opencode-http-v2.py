@@ -470,26 +470,53 @@ def run_prepared(port, fixture, workspace, model_port, executable, version):
         ]
         # Compile first under a generous budget: this absorbs cold-cache builds
         # and waits on the package-cache lock without consuming the proof's
-        # 240-second test window. The test run below then reuses the compiled
-        # binary and only needs a brief lock hold.
-        build_command = [*base_command, "--no-run"]
+        # test window. The proof then runs the compiled test executable
+        # directly, so no second Cargo invocation can recompile or wait on the
+        # lock under the 240-second timeout.
+        build_command = [*base_command, "--no-run", "--message-format=json"]
         with subprocess.Popen(
-            build_command, env=env, start_new_session=True
+            build_command,
+            env=env,
+            stdout=subprocess.PIPE,
+            start_new_session=True,
+            text=True,
         ) as build:
             try:
                 try:
-                    status = build.wait(timeout=BUILD_TIMEOUT_SECONDS)
+                    build_output, _ = build.communicate(timeout=BUILD_TIMEOUT_SECONDS)
                 except subprocess.TimeoutExpired as error:
                     raise SystemExit(
                         f"shipped-test build timed out after {BUILD_TIMEOUT_SECONDS}s"
                     ) from error
-                if status:
-                    raise SystemExit(status)
+                if build.returncode:
+                    raise SystemExit(build.returncode)
             finally:
                 if build.poll() is None:
                     os.killpg(build.pid, signal.SIGKILL)
                     build.wait()
-        test_command = [*base_command, "--", "--ignored", "--exact", "--nocapture"]
+        test_executable = None
+        for line in build_output.splitlines():
+            try:
+                message = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if (
+                message.get("reason") == "compiler-artifact"
+                and message.get("profile", {}).get("test")
+                and "swallowtail-adapter-opencode" in message.get("package_id", "")
+                and message.get("executable")
+            ):
+                assert test_executable is None, "ambiguous shipped-test executable"
+                test_executable = message["executable"]
+        if test_executable is None:
+            raise SystemExit("shipped-test build produced no test executable")
+        test_command = [
+            test_executable,
+            "http_v2::shipped_test::prepared_route_on_exact_binary",
+            "--ignored",
+            "--exact",
+            "--nocapture",
+        ]
         with subprocess.Popen(test_command, env=env, start_new_session=True) as test:
             try:
                 try:

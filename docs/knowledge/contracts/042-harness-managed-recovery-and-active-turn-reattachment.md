@@ -85,8 +85,8 @@ effects. Tom ruled on 2026-12-07 that `opencode.http` refuses
 `ProviderRecoveryPolicy::Prohibited` before any effects, as this contract
 requires. Admission returns only through a `ManagedAllowed` qualification
 with a bounded attempt maximum proved before the send, exact retry evidence,
-and no prompt, callback or session replay. v0.8.0 stays held until that
-qualification lands. Catalogue, history, reconciliation, import, and
+and no prompt, callback or session replay. The owned path qualified on
+2026-12-08 (#659). Catalogue, history, reconciliation, import, and
 deletion roles send no model requests and are outside this admission rule. Shared
 preparation remains available for them. Prompting roles require a separate
 prepared entry binding recovery selection before discovery (swallowtail#328).
@@ -104,7 +104,8 @@ gateway counts requests before forwarding, refuses the first excess request,
 and supplies exact evidence for failed settlement. OpenCode's ordered native
 next-retry timestamp supplies timing evidence. Attempt numbers come from
 the gateway. Any provider path outside that enforcement boundary blocks
-qualification. The v0.8.0 hold continues until the owned path qualifies.
+qualification. The owned path qualified on 2026-12-08, lifting the v0.8.0
+hold.
 [Research 506](../../research/506-opencode-http-2-4-5-retry-queue.md) records
 the native evidence and the host-gateway proof.
 

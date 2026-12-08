@@ -42,7 +42,7 @@ impl Attachment {
                 "OpenCode v2 management plan requests a different affected scope",
             ));
         }
-        self.check_binding(plan.preflight(), services)?;
+        let version = self.check_binding(plan.preflight(), services)?;
         let cancellation = request.cancellation();
         if cancelled_or_expired(agreement, cancellation, services)? {
             return Ok(outcome(
@@ -94,7 +94,7 @@ impl Attachment {
                     deadline: agreement.deadline(),
                 },
             };
-            match read.verify_version().await {
+            match read.verify_version(version).await {
                 Ok(()) => {}
                 Err(_) if cancelled_or_expired(agreement, cancellation, services)? => {
                     return Ok(outcome(

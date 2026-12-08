@@ -35,6 +35,7 @@ struct Fixture {
     resource: WorkingResourceRef,
     workspace: PathBuf,
     root: PathBuf,
+    version: String,
 }
 
 impl Fixture {
@@ -45,6 +46,7 @@ impl Fixture {
         let workspace =
             PathBuf::from(std::env::var_os("SWALLOWTAIL_OPENCODE_FIXTURE_WORKSPACE").unwrap());
         let executable = std::env::var_os("SWALLOWTAIL_OPENCODE_V2_EXECUTABLE").unwrap();
+        let version = std::env::var("SWALLOWTAIL_OPENCODE_FIXTURE_VERSION").unwrap();
         let image = root.join("fixture-input.png");
         std::fs::write(
             &image,
@@ -85,6 +87,7 @@ impl Fixture {
             resource,
             workspace,
             root,
+            version,
         }
     }
 
@@ -154,7 +157,7 @@ impl Fixture {
         )
         .await
         .unwrap();
-        assert_eq!(prepared.server().binding().version().as_str(), "2.4.5");
+        assert_eq!(prepared.server().binding().version().as_str(), self.version);
         assert!(prepared.server().is_qualified());
         let models = prepared
             .prepare_catalogue(OpenCodeCatalogueProfileInput::new(id("fixture-models")))
@@ -365,6 +368,8 @@ impl Fixture {
         )
         .unwrap();
         assert_eq!(prepared.maximum_requests().get(), 3);
+        let binding = prepared.plan().interface_versions().next().unwrap();
+        assert_eq!(binding.version().as_str(), self.version);
         let mut session = prepared.open_session(self.services.clone()).await.unwrap();
         self.callbacks(session.as_mut()).await;
         let (outcome, recovery) = self.turn(session.as_mut(), "retry succeed").await;
@@ -397,10 +402,19 @@ impl Fixture {
             }
         );
         self.cancel_waiting_retry(session.as_mut()).await;
-        let (deadline, _) = self
+        let (deadline, recovery) = self
             .turn_with_budget(session.as_mut(), "retry deadline", Duration::from_secs(1))
             .await;
         assert_eq!(deadline.status(), &TerminalStatus::TimedOut);
+        assert!(matches!(
+            &recovery[..],
+            [ProviderManagedRecoveryObservation::RetryScheduled {
+                after_request: 1,
+                next_retry_at_unix_ms,
+                provider_sequence,
+                ..
+            }] if *next_retry_at_unix_ms > 0 && *provider_sequence > 0
+        ));
         assert_eq!(
             session
                 .close(

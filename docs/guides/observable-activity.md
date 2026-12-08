@@ -236,7 +236,7 @@ route profile.
 | `codex.exec` | structured run | completion-oriented assistant and reasoning; command, search, MCP, task, warning, collaboration, and unknown activity only where qualified |
 | `claude-agent.sdk` | interactive session | SDK sidecar assistant output and provider-owned tool lifecycle; raw sidecar wire frames excluded |
 | `pi.sdk-sidecar` | interactive session | SDK sidecar assistant output, tool lifecycle, and replay-ordered items; raw sidecar frames excluded |
-| `opencode.http` | interactive session | Owned OpenCode 2.4.5 SSE assistant output, reasoning progress and provider-owned tool lifecycle. Gateway retry evidence is a separate provider observation. |
+| `opencode.http` | interactive session | Owned OpenCode 2.4.5 and 2.4.6 SSE assistant output, reasoning progress and provider-owned tool lifecycle. Gateway retry evidence is a separate provider observation. |
 | `claude-agent.acp`, `cline.acp`, `copilot-cli.acp`, `cursor-agent.acp`, `deepagents.acp`, `gemini-cli.acp`, `goose.acp`, `grok-build.acp`, `kimi-code.acp`, `kiro.acp`, `oh-my-pi.acp` | interactive session | generic ACP v1 assistant, readable thought, provider-owned tool, and unknown activity bounded by each descriptor's wire evidence; plan and raw tool bodies excluded |
 | `opencode.acp` | interactive session (`Unavailable`) | `2.4.5` fails closed under Contract 042 before building an activity profile |
 

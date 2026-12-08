@@ -1,5 +1,6 @@
 use super::replay::ReplayRequest;
-use super::{Attachment, ReadControl, VERSION};
+use super::{Attachment, ReadControl};
+use crate::OPENCODE_BASELINE_VERSION;
 use futures_executor::block_on;
 use serde_json::json;
 use std::num::NonZeroU32;
@@ -294,7 +295,7 @@ fn v2_execution_rechecks_version_and_the_host_approved_endpoint() {
         let error = fixture.models(&attachment).await.err().unwrap();
         assert_eq!(
             error.diagnostic().code(),
-            "swallowtail.opencode.version_unsupported"
+            "swallowtail.opencode.v2.binding_mismatch"
         );
         assert_eq!(fixture.server.requests(), ["GET /api/info HTTP/1.1"; 2]);
         fixture.server.shutdown();
@@ -557,7 +558,7 @@ fn fixture_plans(
         .with_task(thread.clone())
         .with_time(thread);
 
-    let binding = crate::opencode_server_binding(VERSION).unwrap();
+    let binding = crate::opencode_server_binding(OPENCODE_BASELINE_VERSION).unwrap();
     let claim = InterfaceCompatibilityClaim::new(
         InterfaceCompatibilityClaimId::new("opencode-v2-fixture").unwrap(),
         binding.axis().clone(),

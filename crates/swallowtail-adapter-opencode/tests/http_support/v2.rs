@@ -162,7 +162,7 @@ pub(super) fn respond_read(
     let (path, data) = match url.path() {
         "/api/info" => {
             let version = if mode == ReadFixture::VersionDrift && probes > 1 {
-                "2.4.5+other"
+                "2.4.6"
             } else {
                 "2.4.5"
             };

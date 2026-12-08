@@ -74,3 +74,34 @@ They processed an ordinary text request to the loopback model and forwarded
 no `response_format`. The fake HTTP 400 in Research 501 modeled the declared
 schema boundary. Both shipped schemas still omit these fields and the
 experimental decision schema retains its closed vocabulary.
+
+## Shipped proof
+
+`effigy validate:opencode-http-v2-shipped` checks the executable and OpenAPI
+digests, then runs the prepared routes against a loopback model using synthetic
+credentials. The owned entry binds the selected version and verifies the
+effective configuration after plugin activation. A conflicting project config
+tries to enable title generation. The owned agent inventory omits the title
+agent and the model sees only the expected prompt requests. A socket at the
+gateway port is reachable under the production profile. A second loopback
+listener is refused.
+
+| Owned case on 2.4.6 | Requests forwarded | Outcome |
+| --- | ---: | --- |
+| HTTP 500, then success | 2 | Completed after one correlated retry record |
+| Repeated HTTP 500 | 3 | Fourth dispatch refused before forwarding. Three correlated retry records preceded exhaustion. |
+| Cancel during retry wait | 1 | Cancelled |
+| Deadline during retry wait | 1 | Timed out after the first correlated retry record |
+| PNG, permission and form callbacks | 3 | Completed with exact disjoint step usage |
+
+The owned session closed cleanly and its launch directory was removed after
+the gateway and server joined. The attached entry verified version and
+delegated access, read the model catalogue and its default, found and imported
+a retained session, paged its history, reconciled the exact completed turn and
+deleted the inactive session with separate authority. The adapter sent no
+attached POSTs, and the external server remained available. Native variant
+forwarding and deletion of a private session and its child also passed.
+
+Both exact points retain the existing behavior revisions and
+`QualifiedOnly` posture. The previous 1.x line, prerelease and build-metadata
+variants, and the synthetic later point 2.4.7 remain outside the claim.

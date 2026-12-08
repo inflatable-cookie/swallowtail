@@ -14,6 +14,7 @@ use crate::activity::{ActivityEvent, ToolStatus};
 use crate::driver::input;
 use crate::failure::failure;
 use crate::managed::{ControlEndpoint, ManagedSession, PromptBudget, RetryEvidence};
+use crate::selection::qualified_plan_binding;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -22,8 +23,8 @@ use std::sync::{Arc, Mutex};
 use std::task::Poll;
 use std::time::Duration;
 use swallowtail_core::{
-    CancellationScope, PreflightPlan, ResourceAccess, SafeDiagnostic, SessionAccessPolicy,
-    SessionRef, TurnRef,
+    CancellationScope, InterfaceVersionBinding, PreflightPlan, ResourceAccess, SafeDiagnostic,
+    SessionAccessPolicy, SessionRef, TurnRef,
 };
 use swallowtail_runtime::{
     ActivityStatus, AttachmentRole, BoxEventStream, BoxFuture, CallbackAbandonment,
@@ -139,7 +140,8 @@ impl V2SessionHandle {
                 services: &services,
                 control,
             };
-            read.verify_version().await?;
+            let (version, _) = qualified_plan_binding(&config.plan)?;
+            read.verify_version(version).await?;
             let directory = read.directory()?.to_owned();
             if directory != config.directory {
                 return Err(binding_mismatch());
@@ -216,10 +218,10 @@ impl V2SessionHandle {
                     (data.id, binding)
                 }
             };
-            Ok((directory, provider_session_id, resume_binding))
+            Ok((directory, provider_session_id, resume_binding, version.clone()))
         }
         .await;
-        let (directory, provider_session_id, resume_binding) = match result {
+        let (directory, provider_session_id, resume_binding, version) = match result {
             Ok(values) => values,
             Err(error) => {
                 if let Some(owner) = managed.as_mut() {
@@ -241,6 +243,7 @@ impl V2SessionHandle {
             provider_session_id,
             directory,
             endpoint,
+            version,
             services,
             access: Some(access),
             model: config.model,
@@ -326,6 +329,7 @@ pub(crate) struct V2SessionHandle {
     provider_session_id: String,
     directory: String,
     endpoint: ControlEndpoint,
+    version: InterfaceVersionBinding,
     services: HostServices,
     access: Option<AccessLeases>,
     model: ModelRef,
@@ -489,7 +493,7 @@ impl InteractiveSessionHandle for V2SessionHandle {
                     deadline: request.deadline(),
                 },
             };
-            read.verify_version().await?;
+            read.verify_version(&self.version).await?;
             let provider_ref = self.resume_binding.provider_session_ref();
             let session = read.session(provider_ref).await?;
             if read.active().await?.contains_key(&session.id) {

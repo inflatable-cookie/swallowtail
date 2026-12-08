@@ -1,4 +1,4 @@
-//! Private client for the pinned OpenCode 2.4.5 wire.
+//! Private client for the qualified OpenCode 2 HTTP/SSE wire.
 mod callbacks;
 mod deletion;
 mod events;
@@ -16,9 +16,7 @@ use crate::driver::{Interrupt, OnInterrupt, race_controls};
 use crate::failure::failure;
 use crate::opencode_server_binding;
 use crate::prepared::ApprovedEndpoint;
-use crate::selection::{
-    HTTP_DRIVER_ID, HTTP_FACADE_ID, OPENCODE_LATEST_QUALIFIED_VERSION, classify_plan,
-};
+use crate::selection::{HTTP_DRIVER_ID, HTTP_FACADE_ID, classify_plan, qualified_plan_binding};
 use crate::transport::transport_failure;
 use serde::{Deserialize, de::DeserializeOwned};
 use std::future::Future;
@@ -39,7 +37,6 @@ use swallowtail_transport_http::{
     TransportError,
 };
 
-const VERSION: &str = OPENCODE_LATEST_QUALIFIED_VERSION;
 const RESPONSE_LIMIT: usize = 4 * 1024 * 1024;
 const CURSOR_LIMIT: usize = 4096;
 
@@ -72,7 +69,7 @@ impl Attachment {
         services: &HostServices,
         control: ReadControl<'_>,
     ) -> Result<Self, RuntimeFailure> {
-        check_plan(&plan, services)?;
+        let version = check_plan(&plan, services)?;
         control.check(services)?;
         let mut access = AccessLeases::acquire(&plan, scope.clone(), services, None).await?;
         let read = Read {
@@ -83,7 +80,7 @@ impl Attachment {
             services,
             control,
         };
-        let result = read.verify_version().await;
+        let result = read.verify_version(version).await;
         finish(result, access.release(services).await)?;
         Ok(Self {
             plan,
@@ -100,7 +97,7 @@ impl Attachment {
         control: ReadControl<'_>,
         operation: impl AsyncFnOnce(&Read<'_>) -> Result<T, RuntimeFailure>,
     ) -> Result<(T, CleanupOutcome), RuntimeFailure> {
-        self.check_binding(plan, services)?;
+        let version = self.check_binding(plan, services)?;
         control.check(services)?;
         let policy = SessionAccessPolicy::ambient_harness(ResourceAccess::Read);
         let mut access =
@@ -122,7 +119,7 @@ impl Attachment {
             if !matched {
                 return Err(binding_mismatch());
             }
-            read.verify_version().await?;
+            read.verify_version(version).await?;
             operation(&read).await
         }
         .await;
@@ -130,12 +127,12 @@ impl Attachment {
         Ok((finish(result, cleanup.clone())?, cleanup))
     }
 
-    fn check_binding(
+    fn check_binding<'a>(
         &self,
-        plan: &PreflightPlan,
+        plan: &'a PreflightPlan,
         services: &HostServices,
-    ) -> Result<(), RuntimeFailure> {
-        check_plan(plan, services)?;
+    ) -> Result<&'a InterfaceVersionBinding, RuntimeFailure> {
+        let version = check_plan(plan, services)?;
         if self.plan.instance_id() != plan.instance_id()
             || self.plan.instance_revision() != plan.instance_revision()
             || self.plan.instance_target_ref() != plan.instance_target_ref()
@@ -147,15 +144,21 @@ impl Attachment {
             || self.plan.driver_identity() != plan.driver_identity()
             || self.plan.protocol_facade_id() != plan.protocol_facade_id()
             || self.plan.instance_policy_id() != plan.instance_policy_id()
+            || !self
+                .plan
+                .interface_versions()
+                .any(|binding| binding == version)
         {
             return Err(binding_mismatch());
         }
-        Ok(())
+        Ok(version)
     }
 }
 
-fn check_plan(plan: &PreflightPlan, services: &HostServices) -> Result<(), RuntimeFailure> {
-    let version = opencode_server_binding(VERSION).expect("static version is valid");
+fn check_plan<'a>(
+    plan: &'a PreflightPlan,
+    services: &HostServices,
+) -> Result<&'a InterfaceVersionBinding, RuntimeFailure> {
     let delegated = CredentialMechanism::ProviderSpecific(
         ExtensionNamespace::new("opencode/delegated-auth").expect("static namespace is valid"),
     );
@@ -164,17 +167,11 @@ fn check_plan(plan: &PreflightPlan, services: &HostServices) -> Result<(), Runti
         || plan.driver_identity().id().as_str() != HTTP_DRIVER_ID
         || plan.protocol_facade_id().as_str() != HTTP_FACADE_ID
         || plan.ownership() != InstanceOwnership::ExternalAttached
-        || !plan.interface_versions().any(|binding| binding == &version)
-        || plan
-            .interface_versions()
-            .filter(|binding| binding.axis() == version.axis())
-            .count()
-            != 1
         || plan.credential_reference().is_none()
     {
         return Err(binding_mismatch());
     }
-    Ok(())
+    Ok(qualified_plan_binding(plan)?.0)
 }
 
 struct Read<'a> {
@@ -193,9 +190,15 @@ impl Read<'_> {
             .ok_or_else(binding_mismatch)
     }
 
-    async fn verify_version(&self) -> Result<(), RuntimeFailure> {
+    async fn verify_version(
+        &self,
+        expected: &InterfaceVersionBinding,
+    ) -> Result<(), RuntimeFailure> {
         let response = self.execute_raw(info_request()).await?;
-        observe_info(&response)?;
+        let (binding, _) = observe_info(&response)?;
+        if &binding != expected {
+            return Err(binding_mismatch());
+        }
         Ok(())
     }
 
@@ -485,7 +488,7 @@ pub(crate) fn observe_info(
         )
     })?;
     let compatibility = crate::opencode_http_claim().assess(binding.version());
-    if !compatibility.is_permitted() || info.version != VERSION {
+    if !compatibility.is_permitted() {
         return Err(failure(
             "swallowtail.opencode.version_unsupported",
             "OpenCode server did not report the exact qualified v2 version",

@@ -3,7 +3,7 @@
 `opencode.http` uses two prepared entries in `swallowtail-adapter-opencode`.
 `prepare_opencode_attached` reads an approved external server and provides a
 separate inactive-delete operation. `prepare_opencode_owned` launches the
-frozen OpenCode 2.4.5 Darwin arm64 binary for prompting with explicit
+frozen OpenCode 2.4.5 or 2.4.6 Darwin arm64 binary for prompting with explicit
 `ProviderRecoveryPolicy::ManagedAllowed`. Both use `swallowtail.opencode.http`.
 
 ## Attached Inputs
@@ -38,12 +38,12 @@ host-containment claim.
 
 ## Version Posture
 
-The attached route qualifies exact OpenCode `2.4.5` on `opencode.server`.
-The 1.x HTTP segment retires with this facade. Preparation accepts the exact
-qualified release and binds the host-approved endpoint. Operations recheck
+The attached route accepts exact OpenCode `2.4.5` and `2.4.6` on
+`opencode.server`. Preparation binds the observed qualified version and the
+host-approved endpoint. Operations recheck
 `GET /api/info` before using the selected wire. The advertised server URLs
 and filesystem paths grant no authority.
-[Shipped qualification evidence](../research/504-opencode-http-2-4-5-qualification.md).
+[Shipped qualification for 2.4.5](../research/504-opencode-http-2-4-5-qualification.md) and [2.4.6](../research/508-opencode-http-2-4-6-qualification.md).
 
 ## Catalogue
 
@@ -66,7 +66,8 @@ Select `ManagedAllowed` and optionally pass a positive request maximum. The
 default is three total provider requests per prompt, including the first
 request and ordinary model steps after callbacks.
 
-The launch checks the executable digest, uses an isolated home, disables
+Target registration binds the exact version by executable digest. Launch
+checks the private copy against the same pin, uses an isolated home, disables
 project config discovery and title generation, and verifies the effective
 configuration after plugin activation. A local network sandbox permits the
 process to contact only the gateway. The gateway forwards to the approved
@@ -136,10 +137,10 @@ uses read-only session and message operations. See
 
 ## Structured Run
 
-OpenCode 2.4.5 lacks inline JSON Schema input and a schema retry control.
+Both qualified versions lack inline JSON Schema input and schema retry control.
 Structured-run preparation fails before dispatch. The limitation is reopened
 when a shipped API provides the required input.
-[Research 501](../research/501-opencode-http-2-4-5-feasibility.md).
+[Research 508](../research/508-opencode-http-2-4-6-qualification.md#structured-run-provider-limitation).
 
 ## Delete, Failures, And Unsupported Capabilities
 
@@ -179,7 +180,7 @@ See the compile-tested
 ## Deterministic Validation
 
 ```sh
-effigy validate:focused swallowtail-adapter-opencode
+effigy validate:current-opencode-http
 effigy check:examples
 ```
 

@@ -1,5 +1,5 @@
 use super::ManagedSession;
-use super::launch::{LaunchInput, OwnedServer, verify_config};
+use super::launch::{ArtifactPin, LaunchInput, OwnedServer, verify_config};
 use crate::access::AccessLeases;
 use crate::driver::{OnInterrupt, race_with_wait};
 use crate::failure::failure;
@@ -31,6 +31,7 @@ use swallowtail_transport_http::SecretHeader;
 /// approved reference but cannot supply a process invocation or configuration overlay.
 pub struct OpenCodeOwnedTarget {
     artifact: PathBuf,
+    artifact_pin: &'static ArtifactPin,
     scratch_root: PathBuf,
 }
 
@@ -49,6 +50,7 @@ impl OpenCodeOwnedTarget {
         }
         Ok(Self {
             artifact: artifact.to_owned(),
+            artifact_pin: ArtifactPin::identify(artifact).map_err(preparation)?,
             scratch_root,
         })
     }
@@ -67,7 +69,7 @@ pub struct OpenCodeOwnedPreparedSession {
 
 /// Admits an exact managed OpenCode session plan before any discovery or access.
 ///
-/// The only qualified artifact for this path is OpenCode 2.4.5 on Darwin arm64.
+/// The approved executable must match a qualified Darwin arm64 artifact.
 /// The native provider configuration is replaced with a single admitted
 /// Chat Completions gateway target. An omitted maximum means three requests.
 pub fn prepare_opencode_owned(
@@ -104,7 +106,8 @@ pub fn prepare_opencode_owned(
     {
         return Err(preparation(refused()));
     }
-    let version = crate::opencode_server_binding("2.4.5").expect("fixed version");
+    let version = crate::opencode_server_binding(target.artifact_pin.version)
+        .expect("qualified artifact version");
     let descriptor = crate::opencode_http_descriptor()
         .with_interface_compatibility(crate::selection::opencode_owned_http_claim());
     let scope_namespace =
@@ -356,6 +359,7 @@ impl OpenCodeOwnedPreparedSession {
         let (mut server, endpoint) = OwnedServer::launch(
             LaunchInput {
                 artifact: &self.target.artifact,
+                artifact_pin: self.target.artifact_pin,
                 scratch_root: &self.target.scratch_root,
                 directory,
                 model_id: model,

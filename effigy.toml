@@ -589,7 +589,12 @@ description = "Run the per-descriptor Contract 029 qualification scenario agains
 run = "python3 scripts/qualify-opencode-http-v2.py"
 platform = "macos"
 group = "Currentness"
-description = "Qualify the exact OpenCode 2.4.5 Darwin arm64 server against a loopback model and the production prepared route."
+description = "Qualify an exact OpenCode 2.4.5 or 2.4.6 Darwin arm64 server against the loopback model and production prepared route."
+
+[tasks."validate:current-opencode-http"]
+run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-opencode --lib --test integration -E 'test(/^selection::tests::/) | test(/^http_v2::/) | test(/^managed::/) | test(/^opencode_http_v2_selected_path::/)'"
+group = "Currentness"
+description = "Check OpenCode HTTP exact claims, frozen evidence and selected prepared behavior."
 
 [tasks."validate:current-pi-sdk-sidecar-node"]
 # The process proof uses the caller's exact qualified Node binary on PATH.

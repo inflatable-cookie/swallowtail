@@ -3,7 +3,8 @@ mod server;
 use super::models::ModelRef;
 use super::test_services::ThreadServices;
 use super::turn::V2SessionConfig;
-use super::{Attachment, ReadControl, VERSION};
+use super::{Attachment, ReadControl};
+use crate::OPENCODE_BASELINE_VERSION;
 use futures_executor::block_on;
 use futures_util::StreamExt;
 use serde_json::{Value, json};
@@ -99,7 +100,7 @@ impl TestEnv {
             .with_task(thread.clone())
             .with_time(thread);
 
-        let binding = crate::opencode_server_binding(VERSION).unwrap();
+        let binding = crate::opencode_server_binding(OPENCODE_BASELINE_VERSION).unwrap();
         let claim = InterfaceCompatibilityClaim::new(
             InterfaceCompatibilityClaimId::new("opencode-v2-slice2").unwrap(),
             binding.axis().clone(),

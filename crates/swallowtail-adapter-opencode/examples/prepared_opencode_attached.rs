@@ -1,4 +1,4 @@
-//! Prepared operations on an externally managed OpenCode 2.4.5 HTTP server.
+//! Prepared operations on a qualified externally managed OpenCode 2 HTTP server.
 
 use swallowtail_adapter_opencode::{
     OpenCodeCatalogueProfileInput, OpenCodeModelSelection, OpenCodePreparedCatalogue,

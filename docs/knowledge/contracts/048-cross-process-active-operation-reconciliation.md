@@ -163,8 +163,8 @@ is `Unknown`; an absent requested turn fails closed. No `turn/start`,
 `turn/interrupt`, `thread/resume`, or lifecycle method is dispatched.
 
 `opencode.http` checks the server's active map, inbox, pending inputs, and
-session timestamps without modifying provider state. OpenCode `2.4.5`
-exposes a caller-assigned inbox ID. Exact active and input-wait observations
+session timestamps without modifying provider state. OpenCode `2.4.5` and `2.4.6`
+expose a caller-assigned inbox ID. Exact active and input-wait observations
 require that ID on the latest delivered user message with no trailing idle
 record. Exact completion, failure, and interruption also require an idle
 record that matches the stable session outcome. Absent turn evidence,

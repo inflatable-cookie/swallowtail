@@ -591,6 +591,28 @@ platform = "macos"
 group = "Currentness"
 description = "Qualify an exact OpenCode 2.4.5 or 2.4.6 Darwin arm64 server against the loopback model and production prepared route."
 
+[tasks."validate:opencode-http-v2-driver"]
+run = "python3 scripts/tests/qualify-opencode-http-v2.py"
+group = "Currentness"
+description = "Hermetic driver test for the OpenCode HTTP shipped qualification: timeout diagnostics, child cleanup, and executable discovery."
+
+[tasks."check:opencode-http-v2-driver"]
+run = "python3 -c 'from pathlib import Path; [compile(Path(p).read_bytes(), p, \"exec\") for p in (\"scripts/qualify-opencode-http-v2.py\", \"scripts/tests/qualify-opencode-http-v2.py\")]'"
+group = "Check"
+description = "Compile the OpenCode HTTP shipped qualification driver and its hermetic test."
+
+[tasks."check:format:opencode-http-v2-driver"]
+run = "bash scripts/check-python-format.sh scripts/qualify-opencode-http-v2.py scripts/tests/qualify-opencode-http-v2.py"
+group = "Format"
+description = "Check Python formatting of the OpenCode HTTP shipped qualification driver and test."
+visibility = "internal"
+
+[tasks."format:opencode-http-v2-driver"]
+run = "ruff format --no-cache scripts/qualify-opencode-http-v2.py scripts/tests/qualify-opencode-http-v2.py"
+group = "Format"
+description = "Format the OpenCode HTTP shipped qualification driver and test with Ruff."
+visibility = "internal"
+
 [tasks."validate:current-opencode-http"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-opencode --lib --test integration -E 'test(/^selection::tests::/) | test(/^http_v2::/) | test(/^managed::/) | test(/^opencode_http_v2_selected_path::/)'"
 group = "Currentness"

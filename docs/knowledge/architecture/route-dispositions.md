@@ -91,7 +91,7 @@ addable-route handoff. Recover the old interfaces and frozen evidence from
 | `bedrock.catalogue` | Cut | none | no consumer | Rust SDK model catalogue | removed |
 | `claude-code.headless` | Cut | none | superseded by `claude-agent.sdk` | read-only plan-mode run; agentic-turn bound | cut |
 | `claude-code.response-only` | Cut | none | superseded by `claude-agent.sdk` | tool-free bounded text response | cut |
-| `pi.rpc` | Cut | none | superseded by `pi.sdk-sidecar` | RPC catalogue, run and session | cut |
+| `pi.rpc` | Cut | none | superseded by `pi.sdk-sidecar` | RPC catalogue, run and session | removed |
 | `oh-my-pi.rpc` | Cut | none | not tier 1 | RPC v2 catalogue, run, session; typed questions; model and reasoning selection | removed; `omp acp` descriptor pending M2 proof |
 | `cursor-agent.catalogue` | Cut | none | not tier 1 | authenticated model catalogue | cut |
 | `cursor-agent.headless` | Cut | none | not tier 1 | typed bracket model parameters; qualified high effort | cut |

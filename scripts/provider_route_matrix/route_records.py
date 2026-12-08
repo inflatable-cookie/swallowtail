@@ -1,5 +1,5 @@
 structured = Counter(row["structured_run"] for row in rows)
-if structured != Counter({"Yes": 11, "No": 10}):
+if structured != Counter({"Yes": 10, "No": 10}):
     raise SystemExit(
         f"provider solution structured_run dispositions changed: {dict(structured)}"
     )
@@ -33,16 +33,9 @@ question_by_route = {
     row["route_id"]: row["question_exchange"]
     for row in rows
 }
-for route in ["pi.rpc", "kimi-code.local-server", "codex.app-server; codex.exec", "opencode.http"]:
+for route in ["kimi-code.local-server", "codex.app-server; codex.exec", "opencode.http"]:
     if question_by_route.get(route) != "Yes":
         raise SystemExit(f"typed question exchange is not realized: {route}")
-
-attachments_by_route = {
-    row["route_id"]: row["attachments"]
-    for row in rows
-}
-if attachments_by_route.get("pi.rpc") != "Yes":
-    raise SystemExit("Pi RPC attachment input is not realized")
 
 chat = next(row for row in rows if row["route_id"] == "openai-compatible.chat")
 for feature, expected in {

@@ -39,7 +39,6 @@ contracts or architecture.
 - [Provider Operation Detachment](provider-operation-detachment.md)
 - [Provider Selection And Preparation](provider-selection-and-preparation.md)
 - [Provider State And Resource Lifecycle](provider-state-and-resource-lifecycle.md)
-- [Pi RPC Prepared Integration](pi-rpc-prepared-integration.md)
 - [Pi SDK Sidecar Prepared Integration](pi-sdk-sidecar-prepared-integration.md)
 - [Pluggable Idioms](pluggable-idioms.md)
 - [Portable Failure Handling](portable-failure-handling.md)

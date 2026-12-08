@@ -23,25 +23,6 @@
       "implementation_batch": 3
     },
     {
-      "id": "pi.rpc",
-      "integration_family": "pi",
-      "driver": "swallowtail.pi.rpc",
-      "transport": "strict-lf-jsonl-stdio",
-      "operation": "interactive-session-and-structured-run",
-      "qualified": "0.80.10",
-      "current": "0.82.1",
-      "current_classification": "permitted-unverified-newer",
-      "profile": "native-message-and-tool-lifecycle",
-      "activity_kinds": ["assistant-message", "reasoning-summary", "tool", "compaction", "retry", "warning", "namespaced-unknown"],
-      "lifecycle": "agent, turn, message, and tool start-update-end with agent settled terminal evidence",
-      "disclosure": "typed text and thinking deltas plus bounded tool labels; raw extension and provider payloads excluded",
-      "correlation": "message content index and toolCallId; other identities are operation-local",
-      "tool_ownership": "tool execution events are harness-owned; extension UI requests remain callbacks",
-      "unknown_posture": "known semantic extensions become bounded namespaced activity; malformed records fail closed",
-      "exact_absences": ["0.80.10 has no bash_execution_update", "0.80.10 has no summarization retry events", "no durable provider identity for non-tool activity"],
-      "implementation_batch": 1
-    },
-    {
       "id": "kimi.local-server",
       "integration_family": "kimi-code",
       "driver": "swallowtail.kimi.local-server",
@@ -119,10 +100,10 @@
     }
   ],
   "fixture_classes": {
-    "positive_native_lifecycle": ["opencode.http-sse", "pi.rpc", "kimi.local-server"],
+    "positive_native_lifecycle": ["opencode.http-sse", "kimi.local-server"],
     "completion_only": ["claude-code.headless", "gemini-cli.headless", "kimi-code.headless"],
-    "unknown": ["opencode.http-sse", "pi.rpc", "kimi.local-server", "claude-code.headless", "gemini-cli.headless", "kimi-code.headless"],
-    "malformed": ["opencode.http-sse", "pi.rpc", "kimi.local-server", "claude-code.headless", "gemini-cli.headless", "kimi-code.headless"],
-    "failure": ["opencode.http-sse", "pi.rpc", "kimi.local-server", "claude-code.headless", "gemini-cli.headless", "kimi-code.headless"]
+    "unknown": ["opencode.http-sse", "kimi.local-server", "claude-code.headless", "gemini-cli.headless", "kimi-code.headless"],
+    "malformed": ["opencode.http-sse", "kimi.local-server", "claude-code.headless", "gemini-cli.headless", "kimi-code.headless"],
+    "failure": ["opencode.http-sse", "kimi.local-server", "claude-code.headless", "gemini-cli.headless", "kimi-code.headless"]
   }
 }

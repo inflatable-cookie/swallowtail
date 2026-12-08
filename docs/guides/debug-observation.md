@@ -99,7 +99,6 @@ Failure-path emissions only. Happy-path wire spam is not enabled.
 | `gemini-cli.acp` | Pump transport/parse failures |
 | `grok-build.acp` | Pump transport/parse failures |
 | `kimi-code.acp` | Pump transport/parse failures |
-| `pi.rpc` | Pump transport/parse failures |
 
 ### Headless stream-json
 

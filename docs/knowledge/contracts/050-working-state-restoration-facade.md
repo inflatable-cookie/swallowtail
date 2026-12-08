@@ -161,7 +161,6 @@ Attachment recovery:
 Fresh-session replacement:
 
 - `gemini-cli.acp`
-- `pi.rpc`
 
 Fresh realtime replacement:
 

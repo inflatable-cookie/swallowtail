@@ -235,7 +235,6 @@ missing kinds remain `Unavailable` inside that exact route profile.
 | `claude-agent.acp` | structured run, interactive session | ACP assistant, readable thought, plan, and provider-tool lifecycle; raw tool bodies excluded |
 | `gemini-cli.acp` | interactive session | assistant and provider-tool lifecycle; operational thought-channel warnings do not become reasoning summaries |
 | `kimi-code.acp` | interactive session | assistant, readable thought, plan, and provider-tool lifecycle |
-| `pi.rpc` | structured run, interactive session | native message, readable-thinking, provider-tool, compaction, retry, warning, and unknown lifecycle |
 | `kimi-code.local-server` | structured run, interactive session | cursor-admitted turn, step, assistant, thought, tool, shell, subagent, task, compaction, retry, warning, and unknown lifecycle |
 | `opencode.http` | interactive session | OpenCode 2.4.5 SSE assistant output, reasoning progress, and provider-owned tool lifecycle |
 | `claude-code.headless` | structured run | completion-only assistant and provider-tool records; no selected partial or readable-reasoning channel |

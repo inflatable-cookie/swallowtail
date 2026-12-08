@@ -169,7 +169,7 @@ projection counts are unchanged.
   [Research 263](./263-all-route-version-currentness-checkpoint.md),
   [Research 265](./265-all-route-version-currentness-checkpoint.md),
   [Research 267](./267-all-route-version-currentness-checkpoint.md), and
-  [Research 268](./268-pi-rpc-0-84-4-identity.md).
+  Research 268.
 
 ## Sources
 
@@ -233,4 +233,4 @@ projection counts are unchanged.
   [263](./263-all-route-version-currentness-checkpoint.md),
   [265](./265-all-route-version-currentness-checkpoint.md),
   [267](./267-all-route-version-currentness-checkpoint.md), and
-  [268](./268-pi-rpc-0-84-4-identity.md)
+  268

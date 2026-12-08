@@ -223,10 +223,12 @@ because both drivers use the same executable.
 
 ## Harness Route Profiles
 
-All 17 production harness routes expose `Available` activity for every
-ordinary structured-run or interactive-session profile they support. There
-is no provider-wide promise that a given kind or lifecycle phase exists:
-missing kinds remain `Unavailable` inside that exact route profile.
+16 of the 17 production harness routes expose `Available` activity for every
+ordinary structured-run or interactive-session profile they support;
+`opencode.acp` currently fails closed at preparation under Contract 042
+(`Unavailable`). There is no provider-wide promise that a given kind or
+lifecycle phase exists: missing kinds remain `Unavailable` inside that exact
+route profile.
 
 | Route | Ordinary prepared profiles | Selected fidelity and exact thinness |
 | --- | --- | --- |

@@ -30,15 +30,14 @@ SSE/HTTP MCP, MCP resources or prompts, hooks, plugins, skills, subagents,
 checkpoints, or terminal execution. Those are
 later layers or separate routes, not withheld defaults.
 
-All four Claude routes remain distinct. `claude-agent.acp` speaks ACP v1 over
-stdio through a third-party bridge and is versioned on its own adapter axis.
-`claude-code.headless` and `claude-code.response-only` drive the `claude`
-CLI's stream-JSON interface directly and are versioned on the Claude Code
-axis. `claude-agent.sdk` reaches the same native binary only through the
-official SDK wrapper and is versioned on the SDK axis. The axes are coupled
-but never equal: `0.3.284` declares native `2.1.284`, so a Claude Code
-qualification never transfers to this route and this route's qualification
-never transfers back.
+The two surviving Claude routes remain distinct. `claude-agent.acp` runs as a
+generic ACP descriptor over stdio and is versioned on its own adapter axis.
+`claude-agent.sdk` reaches the native binary only through the official SDK
+wrapper and is versioned on the SDK axis. (`claude-code.headless` and
+`claude-code.response-only` were cut in v0.8.0 and remain recoverable from tag
+`v0.7.1`.) The package and native axes are coupled but never equal: `0.3.284`
+declares native `2.1.284`, so a Claude Code qualification never transfers to
+this route and this route's qualification never transfers back.
 
 ## Subscription Authority
 

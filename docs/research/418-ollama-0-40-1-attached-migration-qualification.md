@@ -26,7 +26,7 @@ observation is a new official stable hop, not a rewrite of the stop.
 
 Complete recursive trees, blob identities, and the `0.40.0`→`0.40.1` hop
 ledger are in
-[dist-inventory.json](../../crates/swallowtail-adapter-ollama/tests/fixtures/ollama-0.40.1/dist-inventory.json).
+[dist-inventory.json](https://github.com/inflatable-cookie/swallowtail/blob/1eb26b3ede6fe00f0ab700f6fe18232977575a5e/crates/swallowtail-adapter-ollama/tests/fixtures/ollama-0.40.1/dist-inventory.json).
 Research 379 keeps the `0.34.4` through `0.40.0` trees.
 
 No plain stable `v0.35.2`, `v0.36.*` through `v0.39.*`, or `v0.41.*` tag was

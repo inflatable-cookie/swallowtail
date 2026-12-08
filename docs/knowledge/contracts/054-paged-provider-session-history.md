@@ -164,5 +164,5 @@ Portable and route tests must cover:
 - reconciliation remains observe-only with replacement-snapshot semantics
 - cursors cannot cross plan, binding, route, host, or resource boundaries
 - totals remain honest when counts are unknown
-- Codex, OpenCode, and Alibaba retained fixtures prove synthetic newest-first
+- Codex and OpenCode fixtures prove synthetic newest-first
   paging under existing bounds where the route can page without a live handle

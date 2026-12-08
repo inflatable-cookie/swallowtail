@@ -2092,22 +2092,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "swallowtail-adapter-alibaba-model-studio"
-version = "0.8.0"
-dependencies = [
- "futures-channel",
- "futures-executor",
- "futures-util",
- "serde_json",
- "swallowtail-core",
- "swallowtail-host-local",
- "swallowtail-runtime",
- "swallowtail-testkit",
- "swallowtail-transport-http",
- "url",
-]
-
-[[package]]
 name = "swallowtail-adapter-claude-agent"
 version = "0.8.0"
 dependencies = [
@@ -2308,23 +2292,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "swallowtail-adapter-kimi-platform"
-version = "0.8.0"
-dependencies = [
- "futures-channel",
- "futures-executor",
- "futures-util",
- "serde",
- "serde_json",
- "swallowtail-core",
- "swallowtail-host-local",
- "swallowtail-protocol-openai-chat",
- "swallowtail-runtime",
- "swallowtail-testkit",
- "swallowtail-transport-http",
-]
-
-[[package]]
 name = "swallowtail-adapter-kiro"
 version = "0.8.0"
 dependencies = [
@@ -2340,7 +2307,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "swallowtail-adapter-llama-cpp"
+name = "swallowtail-adapter-openai-compatible"
 version = "0.8.0"
 dependencies = [
  "futures-channel",
@@ -2352,26 +2319,8 @@ dependencies = [
  "swallowtail-host-local",
  "swallowtail-protocol-openai-chat",
  "swallowtail-runtime",
- "swallowtail-testkit",
  "swallowtail-transport-http",
  "url",
-]
-
-[[package]]
-name = "swallowtail-adapter-ollama"
-version = "0.8.0"
-dependencies = [
- "futures-channel",
- "futures-executor",
- "futures-util",
- "serde",
- "serde_json",
- "sha2",
- "swallowtail-core",
- "swallowtail-host-local",
- "swallowtail-runtime",
- "swallowtail-testkit",
- "swallowtail-transport-http",
 ]
 
 [[package]]

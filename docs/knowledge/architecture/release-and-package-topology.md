@@ -22,7 +22,7 @@ route; task 257 removed that package from the current source. Immutable
 routes, `pi.sdk-sidecar` and `claude-agent.sdk`, for a 49-route inventory.
 `v0.5.4` tags 40 packages and 50 routes, and `v0.6.0` tags 40 packages and 51
 routes by adding the additive `opencode.acp` route. The current source holds
-27 packages and 32 routes after the reviewed removals recorded in
+24 packages and 28 routes after the reviewed removals recorded in
 [Contract 036](../contracts/036-crate-release-and-compatibility-boundary.md#public-package-set).
 Historical inventories stay immutable.
 The immutable `v0.1.x` source tags contain 27 packages; `v0.2.0` and later tags
@@ -56,7 +56,6 @@ Protocols and transport:
 
 Adapters:
 
-- `swallowtail-adapter-alibaba-model-studio`
 - `swallowtail-adapter-claude-agent`
 - `swallowtail-adapter-cline`
 - `swallowtail-adapter-codex`
@@ -67,11 +66,9 @@ Adapters:
 - `swallowtail-adapter-goose`
 - `swallowtail-adapter-grok`
 - `swallowtail-adapter-kimi`
-- `swallowtail-adapter-kimi-platform`
 - `swallowtail-adapter-kiro`
-- `swallowtail-adapter-llama-cpp`
+- `swallowtail-adapter-openai-compatible`
 - `swallowtail-adapter-opencode`
-- `swallowtail-adapter-ollama`
 - `swallowtail-adapter-pi`
 
 Adapters remain opt-in. Selecting one does not install its provider harness,

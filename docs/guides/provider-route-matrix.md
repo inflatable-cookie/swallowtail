@@ -1,6 +1,6 @@
 # Provider Route Matrix
 
-This is the integration front door for Swallowtail's 32 production routes.
+This is the integration front door for Swallowtail's 28 production routes.
 Choose one row explicitly. Swallowtail does not select a provider, driver,
 model, target, endpoint, credential, billing arrangement, execution host, or
 fallback route.
@@ -17,7 +17,7 @@ a clean close or a route-specific timeout.
 The companion
 [provider and feature CSV](provider-solution-feature-matrix.csv) groups
 complementary routes where one public solution facade exists, then compares
-runtime posture, version posture, and qualified feature coverage across all 32
+runtime posture, version posture, and qualified feature coverage across all 28
 routes. Composite-row notes name the branch that owns each route-specific
 capability; the cells remain a solution-conversion scoreboard. Permission
 exchange and question exchange are separate columns: authorization stays
@@ -172,7 +172,7 @@ resource binding, activity truth, and exact version evidence.
 | attachment-only (2) | `claude-agent.acp`; `kimi-code.local-server` | qualified catalogue plus exact list-to-attachment revalidation; Kimi also needs bounded transcript replay |
 | blocked (3) | `cursor-agent.acp`; `gemini-cli.headless`; `pi.rpc` | Cursor needs an exact list/load/resume corpus; Gemini needs a side-effect-free list or export before lookup/history qualification; Pi's RPC wire cannot prove stored-cwd equality with the host lease, so `pi.rpc` stays fresh-only |
 | discovery-only (1) | `claude-agent.sdk` | bounded `listSessions` exposes provider session metadata, but the route has no import binding or replay surface; resume requires an independently supplied exact `SessionResumeBinding` |
-| not applicable (17) | `codex.exec`; `kimi-code.headless`; `claude-code.headless`; `claude-code.response-only`; `cursor-agent.catalogue`; `cursor-agent.headless`; `gemini-cli.acp`; `grok-build.acp`; `grok-build.catalogue`; `cline.acp`; `cline.headless`; `goose.acp`; `copilot-cli.acp`; `opencode.acp`; `kiro.acp`; `deepagents.acp`; `pi.sdk-sidecar` | selected route exposes no reusable external provider-session identity; `pi.sdk-sidecar` qualifies its own Contract 017 load and resume but exposes no foreign-session import surface by design |
+| not applicable (19) | `codex.exec`; `kimi-code.headless`; `claude-code.headless`; `claude-code.response-only`; `cursor-agent.catalogue`; `cursor-agent.headless`; `gemini-cli.acp`; `grok-build.acp`; `grok-build.catalogue`; `cline.acp`; `cline.headless`; `goose.acp`; `copilot-cli.acp`; `opencode.acp`; `kiro.acp`; `deepagents.acp`; `pi.sdk-sidecar`; `gemini.live`; `openai-compatible.chat` | selected route exposes no reusable external provider-session identity; `pi.sdk-sidecar` qualifies its own Contract 017 load and resume but exposes no foreign-session import surface by design |
 No row inherits capability from another transport or provider family. See
 [the import guide](provider-session-import.md) and
 [Research 096](../research/096-provider-session-import-route-classification.md)
@@ -187,18 +187,10 @@ interactive harness route now exposes one static post-restart action: Codex,
 OpenCode, and Kimi local reconcile; Claude Agent ACP and Kimi ACP recover with
 complete bounded replay; Cursor and Grok attach to the exact provider session
 while discarding non-authoritative replay. Gemini ACP and Pi RPC create a
-context-losing replacement, as do attached Ollama and ordinary Alibaba
-conversations. Gemini Live opens a fresh media connection. Swallowtail does
+context-losing replacement. Gemini Live opens a fresh media connection. Swallowtail does
 not restart one-prompt operations. Cline `3.0.62` and later can retry or
 continue provider work internally. The route exposes aggregate operation
 evidence without separate attempt or usage records.
-
-## Hosted Direct And Provider-Owned State
-
-| Route | Crate and driver | Role and transport | Explicit target and access | Version axis | Prepared path | Low-level escape hatch |
-| --- | --- | --- | --- | --- | --- | --- |
-| `kimi-platform.chat` | `swallowtail-adapter-kimi-platform`; `swallowtail.kimi-platform.direct-chat` | catalogue and structured run; HTTP/SSE | approved `api.moonshot.ai` endpoint; Platform API key and pay-as-you-go billing | no ordered axis; exact `kimi-platform-chat-2026-07-21` facade | `prepare_kimi_platform_direct` → `prepare_catalogue` or `prepare_inference_attempt` → `list_models` or `start_run` | `KimiPlatformDirectDriver`; `ModelCatalogDriver` and `StructuredRunDriver` |
-| `alibaba.conversations` | `swallowtail-adapter-alibaba-model-studio`; `swallowtail.alibaba-model-studio.conversations-responses` | resource-free structured run and interactive provider conversation; retained profile adds load plus newest-first provider history pages over the ascending items walk; HTTPS/SSE | approved Singapore workspace endpoint; general API key and pay-as-you-go billing | no ordered axis; exact `openai-conversations-responses` facade | `prepare_alibaba_model_studio` → run, delete-on-close conversation, retained conversation, retained history, or retained-management profile → start, open/load/restore, history page, or delete; delete-on-close maps to fresh replacement while retained maps to recovery | `AlibabaModelStudioDriver`; `StructuredRunDriver`, `InteractiveSessionDriver`, `ProviderSessionHistoryDriver`, and `ProviderSessionManagementDriver` |
 
 ## Realtime Connections
 
@@ -214,16 +206,13 @@ compatibility with the solution transport beside them.
 
 | Provider scope | Driver | Exact source and access | Prepared path |
 | --- | --- | --- | --- |
-| Alibaba Model Studio | `swallowtail.alibaba-model-studio.deployable-models` | international deployable-model control plane; general API key | `prepare_alibaba_deployable_models` → `prepare_catalogue` → `list_models` |
 | Gemini | `swallowtail.gemini.models` | Gemini Developer API `models.list`; project API key | `prepare_gemini_models` → `prepare_catalogue` → `list_models` |
 
-## Local Model Runtimes
+## Attached Chat Completions
 
 | Route | Crate and driver | Role and transport | Explicit target and access | Version axis | Prepared path | Low-level escape hatch |
 | --- | --- | --- | --- | --- | --- | --- |
-| `ollama.attached` | `swallowtail-adapter-ollama`; `swallowtail.ollama.native-attached` | inventory, structured run, and bounded interactive transcript replay with selected-model reasoning evidence, optional adapter-local `options.num_ctx`, and provider-native JSON Schema on structured runs; native HTTP/NDJSON | approved attached-runtime endpoint; local unauthenticated compute | `ollama.runtime`; Deprecated `0.14.0..=0.34.4` and `0.35.0..=0.35.1` under `ollama.native-text-v1`; Maintained `0.40.0..=0.40.11` under `ollama.native-text-v1.manifest-list-runner`; excluding `0.32.2` and `0.32.10`; `0.34.5` and unpublished `0.35.2` through `0.39.x` are interior gaps; official stable `0.40.12` is `UnverifiedNewer` with its selected dependency and renderer adaptation closed at source level (Research 468) | `prepare_ollama_attached` → inventory, inference-attempt, or session profile → `observe_inventory`, `start_run`, or `open_session`; prepared sessions expose context-losing restoration and commit only clean terminal turns | `OllamaNativeAttachedDriver`; `ModelCatalogDriver`, `StructuredRunDriver`, and `InteractiveSessionDriver` |
-| `llama-cpp.attached` | `swallowtail-adapter-llama-cpp`; `swallowtail.llama-cpp.attached-openai-chat` | catalogue and structured run; HTTP/SSE | approved external server endpoint; local unauthenticated compute | `llama.cpp.attached-runtime`; exact opaque set `b9910-f5525f7e7` and `b11429-d81235049`, `QualifiedOnly`; published stable `v0.2.0` through `v0.5.0` remain unqualified gaps (Research 421) | `prepare_llama_cpp_attached` → `prepare_catalogue` or `prepare_inference_attempt` → `list_models` or `start_run` | `LlamaCppAttachedDriver`; `ModelCatalogDriver` and `StructuredRunDriver` |
-| `llama-cpp.owned` | `swallowtail-adapter-llama-cpp`; `swallowtail.llama-cpp.owned-b10069-openai-chat` | owned ephemeral serving lifecycle with optional adapter-local `--ctx-size N` and `--reasoning off` dispatch; process plus HTTP/SSE | approved `llama-server` executable and exact GGUF artifact; local unauthenticated compute | `llama.cpp.owned-runtime`; exact opaque b10069/178a6c449 revision | `prepare_llama_cpp_owned` → optional `LlamaCppContextSize` (`1..=2147483647`) and optional `LlamaCppReasoningSelection::Disabled` → `prepare_serving_start` → `start` and returned-handle `stop`; omission preserves no context and no reasoning flag | `LlamaCppOwnedDriver`; `ServingInstanceDriver` |
+| `openai-compatible.chat` | `swallowtail-adapter-openai-compatible`, `swallowtail.openai-compatible.chat` | one bounded text run over HTTP/SSE and a model listing where the endpoint exposes it | explicit host-approved API base and credential audience | per-endpoint exact-release qualification | [prepared chat](openai-compatible-prepared-integration.md) | Prepared route |
 
 ## Provider Session Lifecycle
 
@@ -265,14 +254,10 @@ delete.
 | `pi.rpc` | `not-applicable` | `no` | `not-applicable` | `not-applicable` | `not-applicable` | `not-applicable` | `pi.package` baseline `0.80.10`; prior segments retained (including Deprecated `1.1.0`–`1.4.0` and `1.5.0..=1.5.2` on the `1.1.0` aborted-settlement revision), plus Maintained `1.6.0..=1.6.1`, `1.7.0`, and `1.8.0` on `pi.rpc.strict-lf-v1.6.0-aborted-tool-pairs` with session-scoped `cache_warm` notice handling (Research 496); exact gaps and later `UnverifiedNewer` points are listed in the [prepared integration guide](pi-rpc-prepared-integration.md); current RPC operation has no management binding | attachment and process cleanup only |
 | `pi.sdk-sidecar` | `supported` | `yes` | `unsupported` | `unsupported` | `unsupported` | `unsupported` | exact published package points `0.84.2`, `0.84.3`, `0.84.4`, `0.85.0`, `0.85.1`, `0.86.0`, `0.86.1`, `0.87.0`, `0.87.1`, `0.99.0`, `0.99.1`, `0.99.2`, `1.0.0`, `1.0.1`, `1.0.2`, `1.0.3`, `1.0.4`, and `1.1.0`; unpublished gaps stay excluded; maintained Node `22.23.2..=22.23.3` segment (Research 396), and exact v1 wire and source-tag points (Research 400), plus opt-in v2 with SDK `1.1.0` (Research 495); load attaches with the expected-cwd gate and bounded typed replay before readiness, resume attaches without replay; no archive, restore, or delete surface | durable SDK session state in the application-provisioned session directory is preserved; close command, process join, and leased resource and credential release only |
 | `opencode.http` | `supported` | `yes` | `unsupported` | `unsupported` | `supported` | `ProviderDataDeleted` | `1.14.48` through `1.19.5` across exact published segments, including `1.18.11..=1.18.35` and `1.19.0..=1.19.4`, plus exact `1.19.5`; unpublished `1.18.36` is incompatible; later stable points may be visible `UnverifiedNewer`, with exact `1.19.6` barred from prompt-capable operations | structured runs delete their operation-private session; interactive attachment cleanup preserves the external server |
-| `kimi-platform.chat` | `not-applicable` | `no` | `not-applicable` | `not-applicable` | `not-applicable` | `not-applicable` | exact `kimi-platform-chat-2026-07-21` facade; one-attempt inference has no provider session | request and stream cleanup only |
-| `alibaba.conversations` | `supported` | `yes` | `unsupported` | `unsupported` | `supported` | `ProviderDataDeleted` | exact `openai-conversations-responses` facade; only the separate retained profile issues a management binding and load authority | operation-owned close deletes its conversation; retained close preserves it, while separately authorized management deletes items before conversation |
 | `grok-build.catalogue` | `not-applicable` | `no` | `not-applicable` | `not-applicable` | `not-applicable` | `not-applicable` | `QualifiedOnly` window `1.0.30..=1.0.92` with a deprecated `1.0.30..=1.0.45` segment and a maintained `1.0.46..=1.0.92` segment; every older or newer point fails closed; Research 443 decodes the interpolated default-not-in-list header and Research 491 extends the same revision; catalogue has no provider session | process and time cleanup only |
 | `grok-build.acp` | `unsupported` | `no` | `unsupported` | `unsupported` | `unsupported` | `unsupported` | deprecated `0.2.114..=0.2.117` plus maintained `1.0.4..=1.0.46` (Research 385; Research 444 identity stop leaves `1.0.47` through `1.0.70` unverified-newer); mid-gap `0.2.118..=0.2.121` incompatible; stripped artifacts and no deterministic load transcript cannot prove complete client-visible replay, so no continuation-recovery, lifecycle, or management mapping is qualified | attachment, process, credential, and working-resource cleanup only; provider-owned session state is preserved |
 | `gemini.live` | `not-applicable` | `no` | `not-applicable` | `not-applicable` | `not-applicable` | `not-applicable` | exact opaque `gemini.live-facade` revision; media session is connection-scoped | provider rollover and connection cleanup only |
-| `ollama.attached` | `not-applicable` | `no` | `not-applicable` | `not-applicable` | `not-applicable` | `not-applicable` | accepted `ollama.runtime` segments; attached inference has no provider session; `0.40.0` through `0.40.2` chat may disclose provider-owned local compatibility migration without changing selected tag/digest identity; `0.40.3` through `0.40.11` leave that call commented out | request cleanup only; for qualified points the external runtime is preserved; provider-owned migration is a disclosed inference side effect, not Swallowtail store ownership |
-| `llama-cpp.attached` | `not-applicable` | `no` | `not-applicable` | `not-applicable` | `not-applicable` | `not-applicable` | exact opaque `b9910-f5525f7e7` and `b11429-d81235049` members; published stable `v0.2.0` through `v0.5.0` remain unqualified gaps; attached inference has no provider session | request cleanup only; the external server is preserved |
-| `llama-cpp.owned` | `not-applicable` | `no` | `not-applicable` | `not-applicable` | `not-applicable` | `not-applicable` | exact opaque b10069/178a6c449 revision; serving lifecycle is not session management | stops and joins the owned server; model and provider state are not managed |
+| `openai-compatible.chat` | `not-applicable` | `no` | `not-applicable` | `not-applicable` | `not-applicable` | `not-applicable` | exact endpoint qualification is separate | joins request work and releases any credential lease |
 <!-- provider-session-lifecycle-matrix:end -->
 
 ## Kimi Code Route Selection
@@ -330,14 +315,8 @@ guaranteed range, and remains visible in prepared evidence. Swallowtail does
 not hard-deny a later stable release solely for exceeding the maintained upper
 milestone.
 
-Opaque hosted facades, SDK packages, service revisions, and exact llama.cpp
-runtime revisions are qualified only at named points. They do not infer an
-ordered range or an unverified-newer attempt.
-
-### Exact-Only Claims
-
-llama.cpp attached and owned axes use exact opaque compatibility claims
-under Contract 029.
+Opaque hosted facades, SDK packages, and service revisions qualify at named
+points only.
 
 The active [installed-harness maintenance inventory](../research/074-installed-harness-and-protocol-maintenance-inventory.md)
 records evidence cutoffs, corpus and live-probe posture, shared ACP axes, and
@@ -374,15 +353,10 @@ All examples compile from their adapter crate's public API under
   [Kimi interactive session](../../crates/swallowtail-adapter-kimi/examples/prepared_local_server_interactive.rs),
   [Kimi owned lifecycle](../../crates/swallowtail-adapter-kimi/examples/prepared_local_server_owned_lifecycle.rs),
   and [Kimi ACP binding import](../../crates/swallowtail-adapter-kimi/examples/prepared_local_server_imported_management.rs)
-- Hosted and provider-owned state:
-  [Kimi Platform](../../crates/swallowtail-adapter-kimi-platform/examples/prepared_kimi_platform_direct.rs) and
-  [Alibaba](../../crates/swallowtail-adapter-alibaba-model-studio/examples/prepared_provider_conversation.rs)
+- Attached Chat Completions:
+  [prepared chat](../../crates/swallowtail-adapter-openai-compatible/examples/prepared_chat.rs)
 - Realtime:
   [Gemini Live](../../crates/swallowtail-adapter-gemini/examples/prepared_live_session.rs)
-- Local runtimes:
-  [Ollama](../../crates/swallowtail-adapter-ollama/examples/prepared_attached.rs),
-  [llama.cpp attached](../../crates/swallowtail-adapter-llama-cpp/examples/prepared_llama_cpp_attached.rs), and
-  [llama.cpp owned](../../crates/swallowtail-adapter-llama-cpp/examples/prepared_llama_cpp_owned.rs)
 
 ## Consumer-Owned Inputs
 

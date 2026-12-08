@@ -11,7 +11,6 @@ contracts or architecture.
   and missing-coverage front door
 - [Debug Observation](debug-observation.md) — opt-in host debug sink for
   restricted wire and lifecycle context
-- [Alibaba Model Studio Prepared Integration](alibaba-model-studio-prepared-integration.md)
 - [Claude Agent Prepared Integration](claude-agent-prepared-integration.md)
 - [Claude Agent SDK Prepared Integration](claude-agent-sdk-prepared-integration.md)
 - [Codex Prepared Integration](codex-prepared-integration.md)
@@ -27,10 +26,8 @@ contracts or architecture.
 - [Grok Build Prepared Integration](grok-build-prepared-integration.md)
 - [Kimi Code Prepared Integration](kimi-prepared-integration.md)
 - [Kimi Local Server Prepared Integration](kimi-local-server-prepared-integration.md)
-- [Kimi Platform Prepared Integration](kimi-platform-prepared-integration.md)
 - [Kiro ACP Prepared Integration](kiro-acp-prepared-integration.md)
-- [llama.cpp Prepared Integration](llama-cpp-prepared-integration.md)
-- [Ollama Attached Prepared Integration](ollama-attached-prepared-integration.md)
+- [OpenAI-Compatible Prepared Integration](openai-compatible-prepared-integration.md)
 - [Observable Activity](observable-activity.md)
 - [Ordinary Operation Lifecycle](ordinary-operation-lifecycle.md)
 - [OpenCode ACP Prepared Integration](opencode-acp-prepared-integration.md)

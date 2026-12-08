@@ -27,7 +27,7 @@ unqualified prerelease version string. No `v0.40.13` or `v0.41.*` tag was
 present. Semantic prereleases stay incompatible.
 
 The hop ledger is in
-[dist-inventory.json](../../crates/swallowtail-adapter-ollama/tests/fixtures/ollama-0.40.12/dist-inventory.json).
+[dist-inventory.json](https://github.com/inflatable-cookie/swallowtail/blob/1eb26b3ede6fe00f0ab700f6fe18232977575a5e/crates/swallowtail-adapter-ollama/tests/fixtures/ollama-0.40.12/dist-inventory.json).
 `v0.40.11` has 1513 files and 1708 tree entries. `v0.40.12` has 1577 files
 and 1776 tree entries. The hop adds 66 files, removes 2, and changes 70.
 The classification ledger SHA-256 is

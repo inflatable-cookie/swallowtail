@@ -1,4 +1,3 @@
-alibaba.conversations
 claude-agent.acp
 claude-agent.sdk
 claude-code.headless
@@ -21,11 +20,8 @@ grok-build.catalogue
 kimi-code.acp
 kimi-code.headless
 kimi-code.local-server
-kimi-platform.chat
 kiro.acp
-llama-cpp.attached
-llama-cpp.owned
-ollama.attached
+openai-compatible.chat
 opencode.acp
 opencode.http
 pi.rpc

@@ -35,7 +35,7 @@ different commit and stays a prerelease. No `v0.40.12` or `v0.41.*` tag was
 present. Semantic prereleases stay incompatible.
 
 Complete recursive trees and the ten hop ledgers are in
-[dist-inventory.json](../../crates/swallowtail-adapter-ollama/tests/fixtures/ollama-0.40.11/dist-inventory.json).
+[dist-inventory.json](https://github.com/inflatable-cookie/swallowtail/blob/1eb26b3ede6fe00f0ab700f6fe18232977575a5e/crates/swallowtail-adapter-ollama/tests/fixtures/ollama-0.40.11/dist-inventory.json).
 The classification ledger SHA-256 is
 `11e5948c6e040db9d3c75354874b4f782e6c8e32c0bcd5441677c01069c74eff`.
 

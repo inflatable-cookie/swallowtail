@@ -1,0 +1,1 @@
+Added one attached OpenAI-compatible Chat Completions route for approved Ollama, llama.cpp, Kimi Platform and Alibaba Model Studio endpoints. It replaces the four provider adapters and retires owned llama.cpp serving.

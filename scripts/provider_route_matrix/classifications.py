@@ -1,11 +1,11 @@
 retained_execution_classifications = {
+    ("retained_background_execution", "openai-compatible.chat"): "operation_shape_not_applicable",
+    ("stream_reattachment", "openai-compatible.chat"): "operation_shape_not_applicable",
+    ("provider_managed_recovery", "openai-compatible.chat"): "operation_shape_not_applicable",
     (
         "provider_managed_recovery",
         "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless",
     ): "upstream_unsupported",
-    ("retained_background_execution", "alibaba.conversations"): "upstream_unsupported",
-    ("stream_reattachment", "alibaba.conversations"): "operation_shape_not_applicable",
-    ("provider_managed_recovery", "alibaba.conversations"): "upstream_unsupported",
     (
         "retained_background_execution",
         "claude-agent.sdk",
@@ -56,15 +56,6 @@ retained_execution_classifications = {
     ("provider_managed_recovery", "gemini.live"): "upstream_unsupported",
     (
         "retained_background_execution",
-        "llama-cpp.attached",
-    ): "operation_shape_not_applicable",
-    ("stream_reattachment", "llama-cpp.attached"): "operation_shape_not_applicable",
-    (
-        "provider_managed_recovery",
-        "llama-cpp.attached",
-    ): "operation_shape_not_applicable",
-    (
-        "retained_background_execution",
         "kimi-code.acp + kimi-code.headless",
     ): "operation_shape_not_applicable",
     (
@@ -87,15 +78,6 @@ retained_execution_classifications = {
         "provider_managed_recovery",
         "kimi-code.local-server",
     ): "shared_contract_and_corpus_required",
-    ("retained_background_execution", "kimi-platform.chat"): "upstream_unsupported",
-    ("stream_reattachment", "kimi-platform.chat"): "operation_shape_not_applicable",
-    ("provider_managed_recovery", "kimi-platform.chat"): "upstream_unsupported",
-    (
-        "retained_background_execution",
-        "ollama.attached",
-    ): "operation_shape_not_applicable",
-    ("stream_reattachment", "ollama.attached"): "operation_shape_not_applicable",
-    ("provider_managed_recovery", "ollama.attached"): "operation_shape_not_applicable",
     (
         "retained_background_execution",
         "codex.app-server; codex.exec",
@@ -159,6 +141,8 @@ retained_execution_classifications = {
 }
 
 working_resource_write_classifications = {
+    ("working_resource", "openai-compatible.chat"): "operation_shape_not_applicable",
+    ("bounded_workspace_text_write", "openai-compatible.chat"): "operation_shape_not_applicable",
     ("bounded_workspace_text_write", "cline.acp"): "selected_surface_absence",
     ("bounded_workspace_text_write", "cline.headless"): "selected_surface_absence",
     ("bounded_workspace_text_write", "copilot-cli.acp"): "selected_surface_absence",
@@ -166,11 +150,6 @@ working_resource_write_classifications = {
     ("bounded_workspace_text_write", "goose.acp"): "selected_surface_absence",
     ("bounded_workspace_text_write", "kiro.acp"): "selected_surface_absence",
     ("bounded_workspace_text_write", "deepagents.acp"): "selected_surface_absence",
-    ("working_resource", "alibaba.conversations"): "operation_shape_not_applicable",
-    (
-        "bounded_workspace_text_write",
-        "alibaba.conversations",
-    ): "operation_shape_not_applicable",
     ("bounded_workspace_text_write", "claude-agent.sdk"): "selected_surface_absence",
     ("bounded_workspace_text_write", "claude-agent.acp"): "upstream_unsupported",
     (
@@ -185,22 +164,7 @@ working_resource_write_classifications = {
     ): "contract_or_corpus_required",
     ("working_resource", "gemini.live"): "operation_shape_not_applicable",
     ("bounded_workspace_text_write", "gemini.live"): "operation_shape_not_applicable",
-    ("working_resource", "llama-cpp.attached"): "operation_shape_not_applicable",
-    (
-        "bounded_workspace_text_write",
-        "llama-cpp.attached",
-    ): "operation_shape_not_applicable",
     ("bounded_workspace_text_write", "kimi-code.local-server"): "upstream_unsupported",
-    ("working_resource", "kimi-platform.chat"): "operation_shape_not_applicable",
-    (
-        "bounded_workspace_text_write",
-        "kimi-platform.chat",
-    ): "operation_shape_not_applicable",
-    ("working_resource", "ollama.attached"): "operation_shape_not_applicable",
-    (
-        "bounded_workspace_text_write",
-        "ollama.attached",
-    ): "operation_shape_not_applicable",
     ("bounded_workspace_text_write", "opencode.http"): "upstream_unsupported",
     (
         "bounded_workspace_text_write",
@@ -208,7 +172,9 @@ working_resource_write_classifications = {
     ): "upstream_unsupported",
 }
 
+
 owned_runtime_not_applicable = {
+    "openai-compatible.chat",
     "cline.acp",
     "cline.headless",
     "copilot-cli.acp",
@@ -217,7 +183,6 @@ owned_runtime_not_applicable = {
     "kiro.acp",
     "deepagents.acp",
     "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless",
-    "alibaba.conversations",
     "claude-agent.acp",
     "claude-code.headless; claude-code.response-only",
     "pi.rpc",
@@ -225,14 +190,12 @@ owned_runtime_not_applicable = {
     "gemini-cli.acp + gemini-cli.headless",
     "gemini.live",
     "grok-build.catalogue + grok-build.acp",
-    "llama-cpp.attached",
     "kimi-code.acp + kimi-code.headless",
-    "kimi-platform.chat",
-    "ollama.attached",
     "codex.app-server; codex.exec",
     "opencode.http",
 }
 rollover_not_applicable = {
+    "openai-compatible.chat",
     "cline.acp",
     "cline.headless",
     "copilot-cli.acp",
@@ -241,18 +204,14 @@ rollover_not_applicable = {
     "kiro.acp",
     "deepagents.acp",
     "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless",
-    "alibaba.conversations",
     "claude-agent.acp",
     "claude-code.headless; claude-code.response-only",
     "pi.rpc",
     "pi.sdk-sidecar",
     "gemini-cli.acp + gemini-cli.headless",
     "grok-build.catalogue + grok-build.acp",
-    "llama-cpp.attached",
     "kimi-code.acp + kimi-code.headless",
     "kimi-code.local-server",
-    "kimi-platform.chat",
-    "ollama.attached",
     "codex.app-server; codex.exec",
     "opencode.http",
 }
@@ -270,9 +229,8 @@ runtime_rollover_classifications = {
 residual_interface_not_runtime_ordered = {
     ("unverified_newer_allowed", route)
     for route in {
-        "alibaba.conversations",
+        "openai-compatible.chat",
         "gemini.live",
-        "kimi-platform.chat",
     }
 }
 residual_exact_release_only = {
@@ -285,13 +243,11 @@ residual_exact_release_only = {
 }
 residual_contract_or_corpus = {
     ("interactive_session", "claude-code.headless; claude-code.response-only"),
-    ("unverified_newer_allowed", "llama-cpp.attached"),
-    ("interactive_session", "llama-cpp.attached"),
-    ("unverified_newer_allowed", "llama-cpp.owned"),
-    ("interactive_session", "kimi-platform.chat"),
-    ("interactive_session", "ollama.attached"),
 }
 residual_operation_not_applicable = {
+    ("interactive_session", "openai-compatible.chat"),
+    ("realtime_media_session", "openai-compatible.chat"),
+} | {
     ("interactive_session", route)
     for route in {
         "gemini.live",
@@ -304,11 +260,8 @@ residual_operation_not_applicable = {
         "pi.rpc",
         "pi.sdk-sidecar",
         "gemini-cli.acp + gemini-cli.headless",
-        "llama-cpp.attached",
         "kimi-code.acp + kimi-code.headless",
         "kimi-code.local-server",
-        "kimi-platform.chat",
-        "ollama.attached",
         "codex.app-server; codex.exec",
         "opencode.http",
         "grok-build.catalogue + grok-build.acp",
@@ -321,18 +274,13 @@ residual_operation_not_applicable = {
         "cline.headless",
     }
 }
-residual_separate_route = {
-    ("realtime_media_session", "alibaba.conversations"),
-}
 residual_no_provider_billing = {
     ("billed_cost_evidence", route)
     for route in {
         "claude-agent.sdk",
         "claude-code.headless; claude-code.response-only",
-        "llama-cpp.attached",
         "kimi-code.acp + kimi-code.headless",
         "kimi-code.local-server",
-        "ollama.attached",
         "cline.acp",
         "cline.headless",
         "copilot-cli.acp",
@@ -343,12 +291,12 @@ residual_no_provider_billing = {
     }
 }
 residual_selected_surface_absence = {
+    ("billed_cost_evidence", "openai-compatible.chat"),
+} | {
     ("billed_cost_evidence", route)
     for route in {
-        "alibaba.conversations",
         "gemini-cli.acp + gemini-cli.headless",
         "gemini.live",
-        "kimi-platform.chat",
         "codex.app-server; codex.exec",
         "cursor-agent.catalogue + cursor-agent.acp + cursor-agent.headless",
         "pi.sdk-sidecar",
@@ -375,9 +323,6 @@ residual_feature_classifications = {
     **{
         cell: "operation_shape_not_applicable"
         for cell in residual_operation_not_applicable
-    },
-    **{
-        cell: "separate_route_and_contract_required" for cell in residual_separate_route
     },
     **{cell: "no_provider_billing_boundary" for cell in residual_no_provider_billing},
     **{cell: "selected_surface_absence" for cell in residual_selected_surface_absence},

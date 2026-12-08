@@ -29,7 +29,7 @@ exact tags.
 
 The pins span 56 upstream commits and a 263-file delta (20 added, 1 removed,
 242 modified). The frozen corpus is
-[ollama-llama-cpp-pin](../../crates/swallowtail-adapter-ollama/tests/fixtures/ollama-llama-cpp-pin/README.md):
+[ollama-llama-cpp-pin](https://github.com/inflatable-cookie/swallowtail/blob/1eb26b3ede6fe00f0ab700f6fe18232977575a5e/crates/swallowtail-adapter-ollama/tests/fixtures/ollama-llama-cpp-pin/README.md):
 `identity.json` freezes the pin identities, the delta ledger SHA-256 is
 `36ca2887be600043645811d063a0e0a62e13409bb2b84b6f605cd2f0daf89764`, and
 `llama-server-cmake.txt` freezes the pin consumer.
@@ -61,7 +61,7 @@ stays a build-time concern for source builds; it is not a claim element.
 ## Pin delta classification
 
 The full ledger is
-[delta-inventory.json](../../crates/swallowtail-adapter-ollama/tests/fixtures/ollama-llama-cpp-pin/delta-inventory.json).
+[delta-inventory.json](https://github.com/inflatable-cookie/swallowtail/blob/1eb26b3ede6fe00f0ab700f6fe18232977575a5e/crates/swallowtail-adapter-ollama/tests/fixtures/ollama-llama-cpp-pin/delta-inventory.json).
 Selected classes total 160 files; unselected classes total 103.
 
 | Class | Files | Effect on the selected native text path |

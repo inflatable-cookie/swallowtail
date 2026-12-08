@@ -44,7 +44,8 @@ remains the escape hatch and construction substrate.
 
 Prepared coverage is measured per production driver. The
 [provider route matrix](../../guides/provider-route-matrix.md) names each
-route's prepared path and low-level driver.
+route's prepared path and low-level driver. The generic Chat Completions
+route shares one prepared entry across explicitly selected endpoint descriptors.
 
 Remote ACP is a transport composed by compatible ACP adapters. It does not
 become another provider driver, select an integration family, or hide endpoint

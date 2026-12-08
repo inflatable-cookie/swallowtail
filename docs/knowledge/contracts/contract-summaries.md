@@ -54,8 +54,8 @@ contract file owns the exact rules.
   isolation claim. Any deadline-transferred cleanup retains the enclosing
   lease owner under a pre-effect reap reservation. Newest-first history
   browsing is Contract 054, not load readiness.
-- **018** governs owned ephemeral serving, now realized by the llama.cpp
-  proof.
+- **018** governs owned ephemeral serving. The original llama.cpp route was
+  removed in v0.8.
 - **019** governs in-process SDK drivers, foreign-language SDK sidecars,
   explicit client configuration, delegated SDK credentials, and cleanup truth
   across attested-tree and explicit root-only degraded platform postures. A

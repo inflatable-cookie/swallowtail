@@ -98,7 +98,9 @@ runtime, unload the model, restore a prior resident set, or claim that the
 runtime released compute. Applications decide whether that posture is
 acceptable before execution.
 
-## Ollama Inference-Caused Model-Store Migration
+## Historical Ollama Inference-Caused Model-Store Migration
+
+The following ruling and version claims apply to the retired native Ollama adapter.
 
 Tom ruled on 2026-10-08, answering “Accept and approve all” to decision
 `29ebdfbc-ef0b-47f1-9a6b-47b5cd24245b`. Provider-owned background local
@@ -144,7 +146,7 @@ deadline stop and join local work without claiming remote compute stop.
 Redirect, retry, endpoint fallback, model substitution, compatible-facade
 fallback, and automatic repair are prohibited.
 
-## First Ollama Mapping
+## Historical Ollama Mapping
 
 The first driver may publish this claim only after the required corpus and
 conformance pass. Its qualification target binds:

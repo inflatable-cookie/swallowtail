@@ -559,14 +559,6 @@ run = [
 group = "Currentness"
 description = "Format the Cline headless currentness crate through Oxide."
 
-[tasks."format:current-llama-cpp-attached"]
-run = [
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-llama-cpp",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-llama-cpp -- --check",
-]
-group = "Currentness"
-description = "Format the llama.cpp attached currentness crate through Oxide."
-
 [tasks."check:adapt-codex-exec-policy"]
 run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-codex"
 group = "Check"
@@ -734,6 +726,11 @@ run = [
 group = "Validate"
 description = "Run the Claude Agent unsolicited-close tests (ci and process profiles)."
 
+[tasks."validate:chat-qualification"]
+run = "bash scripts/oxide-rust.sh nextest run --locked -p swallowtail-adapter-openai-compatible --lib -E 'test(/^qualification::/)'"
+group = "Validation"
+description = "Run the compatible chat endpoint qualification scenario against independent fake facades."
+
 [tasks."validate:focused"]
 run = "bash scripts/validate-focused-packages.sh {args}"
 group = "Routing"
@@ -845,11 +842,6 @@ description = "Live probe confirming the pinned Kimi Code CLI is installed (live
 run = "SWALLOWTAIL_LIVE_PI=1 bash scripts/oxide-rust.sh test -p swallowtail-adapter-pi --features live-probes --test integration -- --ignored --exact live_installed_probe::installed_pi_is_exactly_classified"
 group = "Probe"
 description = "Live probe classifying the installed Pi binary (live authority)."
-
-[tasks."probe:ollama-installed"]
-run = "bash scripts/oxide-rust.sh test -p swallowtail-adapter-ollama --features live-probes --test integration -- --ignored --exact installed_probe::installed_runtime_exposes_qualified_version_and_local_catalogue"
-group = "Probe"
-description = "Live probe of the installed Ollama runtime version and local catalogue (live authority)."
 
 [tasks."bootstrap:claude-agent-acp"]
 run = "npm ci --ignore-scripts"
@@ -1090,18 +1082,6 @@ platform = "any"
 group = "Currentness"
 description = "Check the Kimi Code headless currentness crates through Oxide (locked, all targets)."
 
-[tasks."check:current-llama-cpp-attached"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-llama-cpp"
-platform = "any"
-group = "Currentness"
-description = "Check the llama.cpp attached currentness crates through Oxide (locked, all targets)."
-
-[tasks."check:current-ollama-attached"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-ollama"
-platform = "any"
-group = "Currentness"
-description = "Check the Ollama attached currentness crates through Oxide (locked, all targets)."
-
 [tasks."check:current-opencode-acp"]
 run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-opencode"
 platform = "any"
@@ -1284,18 +1264,6 @@ run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowta
 platform = "any"
 group = "Currentness"
 description = "Run the Kimi Code headless currentness nextest suites through Oxide."
-
-[tasks."validate:current-llama-cpp-attached"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci --all-features -p swallowtail-adapter-llama-cpp --lib --test integration -E 'test(/^attached_driver::/) | test(/^llama_cpp_attached_v0_6_0_identity::/) | test(/protocol::tests::(properties_bind_exact_build_template_and_text_only_capability_evidence|properties_accept_only_the_two_qualified_attached_runtime_pairs)/) | test(attached_facade_binds_catalogue_and_inference_without_stop_authority)'"
-platform = "any"
-group = "Currentness"
-description = "Run the llama.cpp attached currentness nextest suites through Oxide."
-
-[tasks."validate:current-ollama-attached"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-ollama --lib --test integration -E 'test(/^ollama_llama_cpp_pin_identity::/) | test(/^ollama_0_40_12_identity::/) | test(/^ollama_0_40_11_identity::/) | test(/^ollama_0_40_1_identity::/) | test(/^ollama_0_40_0_identity::/) | test(/^ollama_0_34_4_identity::/) | test(/^ollama_0_34_2_identity::/) | test(/^ollama_0_34_0_identity::/) | test(/^ollama_runtime_identity::/) | test(/^prepared_facade::/) | test(/^attached_driver::/) | test(/^connection_lifecycle::/) | test(/^context_window_corpus::/) | test(/^interactive_session_corpus::/) | test(/^conformance::/) | test(/^generation_control_corpus::/) | test(/(descriptor_publishes_maintained_segments_without_filling_published_holes|claim_keeps_historical_native_text_and_adds_manifest_list_runner_milestone|exact_version_codec_separates_qualified_unverified_and_incompatible_points|manifest_list_binds_tag_and_digest_and_skips_unmapped_siblings|runner_pin_is_omitted_unless_the_matching_catalogue_row_has_one)/)'"
-platform = "any"
-group = "Currentness"
-description = "Run the Ollama attached currentness nextest suites through Oxide."
 
 [tasks."validate:current-opencode-acp"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-opencode --lib --test integration -E 'test(/^acp_suite::/) | test(/^acp_prepared_facade::/) | test(/^opencode_acp_1_18_35_delta_ledger::/) | test(/^opencode_acp_1_19_4_delta_ledger::/) | test(/^opencode_acp_1_19_5_delta_ledger::/) | test(/acp::/)'"

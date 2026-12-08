@@ -373,10 +373,10 @@ groups them.
 
 An owned serving facade is not automatically a structured run.
 
-The current llama.cpp owned prepared solution starts and stops one ephemeral
-server. Its returned endpoint is consumed through the separate attached
-inference route. The owned solution is therefore `Not applicable` for
-structured run in the solution matrix.
+The retired llama.cpp owned facade started and stopped an ephemeral server.
+A separate attached inference operation consumed its endpoint. The v0.8
+[Chat route](../../guides/openai-compatible-prepared-integration.md) attaches
+to a caller-managed server.
 
 A later cold-start composite operation would need separate artifact, serving,
 inference, stop, failure, and cleanup qualification. This contract does not

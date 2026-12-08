@@ -431,8 +431,8 @@ or evidence revision. They do not invent a semantic version. Runtime capability
 negotiation may narrow qualified behavior or stop an unverified attempt; it
 cannot convert unverified evidence into qualified support.
 
-The llama.cpp attached and owned surfaces use exact opaque claims. See the
-[provider route matrix](../../guides/provider-route-matrix.md#exact-only-claims).
+The retired llama.cpp surfaces used exact opaque claims. The current Chat route
+qualifies per endpoint and exact artifact under the generic Chat rule.
 
 ## Conformance
 

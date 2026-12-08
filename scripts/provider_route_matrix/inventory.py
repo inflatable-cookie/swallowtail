@@ -1,31 +1,29 @@
 expected_no_counts = Counter(
     {
-        "unverified_newer_allowed": 8,
+        "unverified_newer_allowed": 6,
         "structured_run": 9,
-        "interactive_session": 4,
-        "realtime_media_session": 1,
+        "interactive_session": 2,
         "usage_evidence": 10,
-        "billed_cost_evidence": 11,
-        "output_token_limit": 20,
-        "reasoning_selection": 13,
-        "structured_output": 21,
-        "attachments": 20,
-        "consumer_tool_exchange": 22,
-        "permission_exchange": 20,
-        "question_exchange": 19,
-        "load_session": 18,
-        "resume_session": 18,
+        "billed_cost_evidence": 10,
+        "output_token_limit": 19,
+        "reasoning_selection": 12,
+        "structured_output": 19,
+        "attachments": 17,
+        "consumer_tool_exchange": 19,
+        "permission_exchange": 16,
+        "question_exchange": 15,
+        "load_session": 15,
+        "resume_session": 14,
         "provider_session_catalogue": 7,
         "provider_session_import": 7,
         "bounded_workspace_text_write": 15,
-        "external_search": 23,
-        "retained_background_execution": 2,
+        "external_search": 20,
         "stream_reattachment": 2,
-        "provider_managed_recovery": 20,
-        "provider_session_archive": 13,
-        "provider_session_restore": 13,
+        "provider_managed_recovery": 18,
+        "provider_session_archive": 12,
+        "provider_session_restore": 12,
         "provider_session_delete": 11,
-        "native_session_close": 22,
+        "native_session_close": 18,
         "owned_remote_resource_cleanup": 9,
     }
 )
@@ -48,12 +46,12 @@ audited_value_counts = Counter(
 )
 if audited_value_counts != Counter(
     {
-        "Yes": 217,
-        "No": 358,
-        "Not applicable": 237,
-        "Partial": 1,
+        "Yes": 189,
         "Caller-supplied": 10,
+        "Not applicable": 176,
+        "No": 314,
         "Session-negotiated": 2,
+        "Partial": 2,
     }
 ):
     raise SystemExit(
@@ -63,5 +61,5 @@ if actual_no_counts != expected_no_counts:
     raise SystemExit(
         f"provider solution No inventory changed: {dict(actual_no_counts)}"
     )
-if len(no_cells) != 358 or len(no_cells) != len(set(no_cells)):
-    raise SystemExit("provider solution No inventory must contain 358 unique cells")
+if len(no_cells) != 314 or len(no_cells) != len(set(no_cells)):
+    raise SystemExit("provider solution No inventory must contain 314 unique cells")

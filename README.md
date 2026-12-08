@@ -36,7 +36,9 @@ They provide the same 51 production routes as `v0.7.0`, including
 Swallowtail does not choose a provider, model, credential, endpoint, executable,
 billing arrangement, or fallback.
 
-1. Choose one of the [production routes](docs/guides/provider-route-matrix.md).
+1. Choose a route from the [production matrix](docs/guides/provider-route-matrix.md)
+   for the working source or the [tagged route matrix](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/guides/provider-route-matrix.md)
+   for v0.7.1.
 2. Read its canonical guide through the
    [integration guide map](docs/guides/integration-guide-map.md).
 3. Add only the adapter and shared packages your application imports.
@@ -73,7 +75,7 @@ reviewable.
 
 ## Package Map
 
-There is no umbrella crate. Every package is independently selectable.
+Each package in the working 0.8 line is independently selectable.
 
 | Purpose | Packages |
 | --- | --- |
@@ -81,8 +83,8 @@ There is no umbrella crate. Every package is independently selectable.
 | Host integration, idioms, and conformance | `swallowtail-host-local`, `swallowtail-idioms`, `swallowtail-testkit` |
 | Protocols and transport | `swallowtail-acp-client`, `swallowtail-protocol-acp`, `swallowtail-protocol-openai-chat`, `swallowtail-transport-acp-remote`, `swallowtail-transport-http` |
 | Installed agent harnesses | `swallowtail-adapter-claude-agent`, `swallowtail-adapter-cline`, `swallowtail-adapter-codex`, `swallowtail-adapter-copilot-cli`, `swallowtail-adapter-cursor`, `swallowtail-adapter-deepagents`, `swallowtail-adapter-goose`, `swallowtail-adapter-grok`, `swallowtail-adapter-kimi`, `swallowtail-adapter-kiro`, `swallowtail-adapter-opencode`, `swallowtail-adapter-pi` |
-| Hosted APIs | `swallowtail-adapter-alibaba-model-studio`, `swallowtail-adapter-gemini`, `swallowtail-adapter-kimi-platform` |
-| Local model runtimes | `swallowtail-adapter-llama-cpp`, `swallowtail-adapter-ollama` |
+| Attached Chat Completions | `swallowtail-adapter-openai-compatible` |
+| Hosted API | `swallowtail-adapter-gemini` |
 
 Some packages expose several explicitly separate routes. For example, the
 Gemini adapter contains installed CLI and hosted Live integrations; the Kimi

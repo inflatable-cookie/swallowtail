@@ -93,7 +93,7 @@ TOPOLOGY_COLUMNS = {
 
 ALLOWED = {
     "route_scope": {"production", "auxiliary"},
-    "activity_profile": {"available", "not-applicable"},
+    "activity_profile": {"available", "unavailable", "not-applicable"},
     **{
         column: {
             "provider-display",
@@ -133,6 +133,7 @@ ALLOWED = {
         "identity-lifecycle",
         "mixed-by-kind",
         "profile-dependent",
+        "unavailable",
         "not-applicable",
     },
     "unknown_event_posture": {
@@ -293,10 +294,10 @@ def main() -> None:
             f"missing={missing}, extra={extra}, changed={changed}"
         )
 
-    if len(rows) != 54:
-        raise SystemExit("provider activity matrix must contain exactly 54 rows")
+    if len(rows) != 45:
+        raise SystemExit("provider activity matrix must contain exactly 45 rows")
     counts = Counter(row["activity_profile"] for row in rows)
-    if counts != Counter({"available": 35, "not-applicable": 19}):
+    if counts != Counter({"available": 29, "unavailable": 1, "not-applicable": 15}):
         raise SystemExit(
             f"provider activity dispositions changed: {dict(counts)}"
         )
@@ -368,6 +369,9 @@ def main() -> None:
                 raise SystemExit(
                     f"{key} must mark every activity dimension not-applicable"
                 )
+        elif row["activity_profile"] == "unavailable":
+            if values != {"unavailable", "fail-closed"} or row["unknown_event_posture"] != "fail-closed":
+                raise SystemExit(f"{key} must mark activity unavailable and fail closed")
         elif "not-applicable" in values:
             raise SystemExit(
                 f"{key} is available and cannot use not-applicable feature cells"
@@ -398,8 +402,9 @@ def main() -> None:
 
     print(
         "provider activity matrix passed: "
-        "54 operations, 35 available, 19 not-applicable, "
-        "32 production routes, 2 auxiliary catalogues, "
+        f"{len(rows)} operations, {counts['available']} available, "
+        f"{counts['unavailable']} unavailable, {counts['not-applicable']} not-applicable, "
+        f"{len(production)} production routes, {len(auxiliary)} auxiliary catalogues, "
         "4 topology-capable operations, 0 operator-control operations"
     )
 

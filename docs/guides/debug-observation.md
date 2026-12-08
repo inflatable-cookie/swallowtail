@@ -115,12 +115,7 @@ Failure-path emissions only. Happy-path wire spam is not enabled.
 | Route | When |
 | --- | --- |
 | `opencode.http` | HTTP transport/decode/map failures |
-| `alibaba.conversations` | HTTP transport/decode failures |
-| `kimi-platform.chat` | HTTP transport/decode/map failures |
 | `kimi-code.local-server` | WebSocket transport/decode failures |
-| `ollama.attached` | Native HTTP/NDJSON transport/map failures |
-| `llama-cpp.attached` | HTTP/SSE transport/decode/map failures |
-| `llama-cpp.owned` | Owned process startup failures; run pump uses the owned route label |
 | `gemini.live` | WebSocket transport/decode failures |
 | `acp.remote` (transport) | Connect and worker failures |
 

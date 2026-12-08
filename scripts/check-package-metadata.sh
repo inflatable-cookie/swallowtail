@@ -79,7 +79,6 @@ release_assert "feature sets" \
        .name == "swallowtail-adapter-grok" or
        .name == "swallowtail-adapter-kimi" or
        .name == "swallowtail-adapter-opencode" or
-       .name == "swallowtail-adapter-ollama" or
        .name == "swallowtail-adapter-pi") and
       .features == {"live-probes":[]} or
       (.name == "swallowtail-host-local" and

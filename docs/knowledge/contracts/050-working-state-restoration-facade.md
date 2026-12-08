@@ -152,7 +152,6 @@ Continuation recovery:
 
 - `claude-agent.acp`
 - `kimi-code.acp`
-- `alibaba.conversations` retained profile
 
 Attachment recovery:
 
@@ -162,16 +161,12 @@ Attachment recovery:
 Fresh-session replacement:
 
 - `gemini-cli.acp`
-- `ollama.attached` interactive profile
 - `pi.rpc`
-- `alibaba.conversations` delete-on-close profile
 
 Fresh realtime replacement:
 
 - `gemini.live`
 
-Alibaba's retained profile remains the stronger continuation-recovery mapping;
-its delete-on-close profile independently maps to context-losing replacement.
 All other production routes remain unsupported until separately qualified.
 
 ## Settled Observe Then Attach

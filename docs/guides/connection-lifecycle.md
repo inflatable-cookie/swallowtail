@@ -11,23 +11,20 @@ persistence, UI, and selection policy, and keep secret bytes on the host.
 
 ## Route Applicability
 
-Eight production routes currently export an `AddableRouteDescriptor`:
+Five production routes currently export an `AddableRouteDescriptor`:
 
 | Route | Topology | Host service for Available | Credential |
 | --- | --- | --- | --- |
-| `kimi-platform.chat` | hosted | Credential | secret Platform API-key field `api_key`; no environment name |
 | `codex.app-server` | installed | Process | none; cached local ChatGPT login |
 | `claude-agent.acp` | installed | Process | none; inherited local Claude subscription |
 | `claude-agent.sdk` | installed | Process and Credential | secret delegated subscription field `delegated_subscription`; no environment name; `Unsupported` on Windows, where retained descendant-tree ownership cannot be proved |
-| `ollama.attached` | local-runtime | Network | none; local unauthenticated |
-| `llama-cpp.attached` | local-runtime | Network | none; local unauthenticated |
 | `pi.sdk-sidecar` | installed | Process and Credential | secret delegated harness credential field `harness_credential`; no environment name |
 
 Topology grouping is hosted / installed / local-runtime. It is not
 `ExecutionLayer` and must not be collapsed onto harness versus direct
 inference.
 
-Every other production route, including `codex.exec` and `llama-cpp.owned`,
+Every other production route, including `codex.exec` and `openai-compatible.chat`,
 stays on the [prepared-facade](provider-selection-and-preparation.md) path.
 Absence of a descriptor means that adapter was not linked, not that the
 route is unsupported. Hosted interactive OAuth is not a realized consumer
@@ -54,11 +51,8 @@ Preparation stays after admission. Enablement is not 047 `Ready` /
 Call the adapter-local constructor with the same `HostServices` the later
 prepare will use:
 
-- `kimi_platform_chat_addable_route_descriptor`
 - `codex_app_server_addable_route_descriptor`
 - `claude_agent_acp_addable_route_descriptor`
-- `ollama_attached_addable_route_descriptor`
-- `llama_cpp_attached_addable_route_descriptor`
 - `pi_sdk_sidecar_addable_route_descriptor`
 
 Then `AddableRouteCatalog::from_descriptors`. There is no umbrella registry
@@ -112,8 +106,7 @@ or device-code ports. Presence of a port does not start sign-in. Missing
 ports fail the loop that requires them. A loop that would change mechanism,
 account, endpoint audience, or billing authority fails closed.
 
-Codex app-server, Claude Agent ACP, Ollama attach, and llama.cpp attached
-advertise no credential field. Do not extract ChatGPT tokens or Claude
+Codex app-server and Claude Agent ACP advertise no credential field. Do not extract ChatGPT tokens or Claude
 keychain bytes, or invent a local-runtime secret.
 
 Hosted interactive OAuth through URL-open and loopback is not a realized
@@ -152,10 +145,7 @@ never a default diagnostic, and never a routing key.
 032 installed-executable observation. It does not install, upgrade,
 authenticate, or admit. Codex app-server can reuse `codex_app_server_claim`
 plus a prepared 032 observation. Claude Agent ACP reuses
-`claude_agent_acp_claim` the same way. Ollama reuses `ollama_runtime_claim`;
-llama.cpp attached reuses `llama_cpp_attached_runtime_claim`. For both
-local-runtime routes, 032 stays unobserved unless an executable is
-supplied.
+`claude_agent_acp_claim` the same way.
 
 ## Overlay And Prepared Handoff
 
@@ -164,7 +154,7 @@ consumer-default, and favourite markers onto one bound 047 catalogue
 result. Markers key to exact configured-instance and model ids. When a
 row reports a provider id, the marker must match that provider id. When a
 row omits a provider id, the marker keys instance plus model and must not
-invent a Codex, Claude Agent, Ollama, or llama.cpp provider id. Provider
+invent a provider id. Provider
 catalogue defaults stay distinct from the consumer-default marker.
 Unknown models and cross-instance markers fail closed. Overlay copies
 `Ready` / `NotReady` and cannot make `NotReady` selectable.
@@ -173,24 +163,15 @@ Build the route-local preparation input from the admitted record. Each
 constructor selects the exact route fields, retypes their opaque references for
 the adapter's host service, and leaves resolution to that host boundary:
 
-- `KimiPlatformPreparationInput::from_admitted` then
-  `prepare_kimi_platform_direct`
 - `CodexPreparationInput::from_admitted` then `prepare_codex` with
   `CodexPreparedDriver::AppServer`
 - `ClaudeAgentPreparationInput::from_admitted` then `prepare_claude_agent`
-- `OllamaPreparationInput::from_admitted` then `prepare_ollama_attached`
-- `LlamaCppAttachedPreparationInput::from_admitted` then
-  `prepare_llama_cpp_attached`
 - `PiSdkSidecarSessionPreparation::from_admitted` then
   `prepare_pi_sdk_sidecar_session`; the admitted launch recipe, environment,
   and credential references stay opaque
 
 Stored `ConfigFieldRef` values feed only this exact route-local handoff; their
 path, URL, or environment body never enters a portable record or diagnostic.
-Model tag and digest for Ollama stay prepare-time identities, not admission
-identity.
-Exact opaque `b9910-f5525f7e7` and `b11429-d81235049` for llama.cpp attached
-stay prepare-time; the released binding remains `b9910-f5525f7e7`.
 After prepare, continue through the route guide and
 [provider selection](provider-selection-and-preparation.md).
 
@@ -211,7 +192,7 @@ Forbidden inferences:
 - overlay is not a catalogue and does not change selection readiness
 - subject is not an instance id or routing key
 - a discovered candidate is not an addable row
-- remaining production routes are not addable because eight proofs exist
+- admission authority is specific to each exported descriptor
 
 ## Failures
 
@@ -226,22 +207,15 @@ after this handoff; this facade does not start a session.
 
 Compile-tested Contract 057 examples:
 
-- [Kimi Platform Chat](../../crates/swallowtail-adapter-kimi-platform/examples/connection_lifecycle.rs)
 - [Codex app-server](../../crates/swallowtail-adapter-codex/examples/connection_lifecycle.rs)
 - [Claude Agent ACP](../../crates/swallowtail-adapter-claude-agent/examples/connection_lifecycle.rs)
-- [Ollama attach](../../crates/swallowtail-adapter-ollama/examples/connection_lifecycle.rs)
-- [llama.cpp attached](../../crates/swallowtail-adapter-llama-cpp/examples/connection_lifecycle.rs)
 
 Realized addable-route sequences:
 
-- [Kimi Platform Chat](kimi-platform-prepared-integration.md)
 - [Codex app-server](codex-prepared-integration.md); `codex.exec` is not
   addable
 - [Claude Agent ACP](claude-agent-prepared-integration.md);
   `claude-code.headless` and `claude-code.response-only` are not addable
-- [Ollama attach](ollama-attached-prepared-integration.md)
-- [llama.cpp attached](llama-cpp-prepared-integration.md);
-  `llama-cpp.owned` is not addable
 
 Those route guides keep their existing prepared-facade examples as the
 canonical route-map examples.

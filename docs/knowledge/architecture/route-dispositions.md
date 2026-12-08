@@ -8,8 +8,7 @@ Updated: 2026-12-07
 
 Retained-surface register for the v0.8 reframe ([vision](../vision.md#integration-ecosystem)).
 One row per production route in `release-baselines/production-routes-0.7.0.txt`.
-This records direction; no route is removed by this file. Removals land per
-cut under `lane:reframe-0-8`, each with API, matrix, docs and behaviour proof.
+Removals land under `lane:reframe-0-8` with API, matrix, docs and behaviour proof.
 Cut routes stay recoverable from tag `v0.7.1`.
 
 Consumers: [consumer runtime evidence](consumer-runtime-evidence.md#current-consumers).
@@ -28,7 +27,7 @@ Currentness by tier: [Contract 029](../contracts/029-interface-version-qualifica
 reframe. The [provider route matrix](../../guides/provider-route-matrix.md)
 tracks current source. Status
 "pending Mn proof" means the move is unproven until that reframe milestone
-lands: M1 generic ACP pilot, M2 thin ACP migration, M3 generic chat.
+lands: M1 generic ACP pilot or M2 thin ACP migration.
 
 Tom confirmed every row on 2026-12-07, including cutting
 `deepseek.continuation` and `llama-cpp.owned` and moving
@@ -39,6 +38,21 @@ without structured runs. OpenCode 2.4.5 exposes no inline JSON Schema input,
 so the harness-validated, zero-retry structured run becomes a provider
 limitation citing Research 501. It returns once an official release ships that
 input. Swallowtail-side validation is not a substitute.
+
+## Chat Route Identity
+
+`openai-compatible.chat` is the single production route ID. Consumers bind
+an explicit endpoint descriptor and model to their configured instance.
+One matrix row represents the common contract. The descriptor determines
+the base URL, credential audience, listing posture and wire quirks.
+The old IDs are retired because they named different behaviors.
+[Prepared Chat Completions](../../guides/openai-compatible-prepared-integration.md)
+covers selection and per-endpoint qualification.
+
+All four former Chat routes retire their version claims and route-specific
+projections. Ollama, llama.cpp attached and Kimi Platform also retire their
+addable-route handoff. Recover the old interfaces and frozen evidence from
+[v0.7.1](https://github.com/inflatable-cookie/swallowtail/tree/v0.7.1).
 
 ## Register
 
@@ -60,11 +74,11 @@ input. Swallowtail-side validation is not a substitute.
 | `gemini-cli.acp` | ACP | none | thin ACP harness | exact plan-mode on read-only profile; host text read/write callbacks; MCP honouring on exact `0.61.0` | pending M2 proof |
 | `opencode.acp` | ACP | none | OpenCode 2 native ACP | stdio or HTTP MCP entry and honouring on `1.18.18`; recovery-admission work; explicit retirement first | pending M2 proof |
 | `claude-agent.acp` | ACP | none | thin ACP bridge | guarded permission-inheritance launch; one-shot permissions; plan-mode and reasoning selection; session delete; MCP honouring on exact points; explicit retirement first | pending M2 proof |
-| `ollama.attached` | Chat | none | OpenAI-compatible facade | native inventory; NDJSON; `options.num_ctx`; native JSON Schema; transcript replay | pending M3 proof |
-| `llama-cpp.attached` | Chat | none | OpenAI-compatible facade | route-specific catalogue | pending M3 proof |
-| `kimi-platform.chat` | Chat | none | OpenAI-compatible facade | route-specific catalogue | pending M3 proof |
-| `alibaba.conversations` | Chat | none | OpenAI-compatible facade | provider conversations; load; newest-first history pages | pending M3 proof |
-| `llama-cpp.owned` | Cut | none | owned serving dropped | owned ephemeral serving lifecycle; `--ctx-size`, `--reasoning off` | cut |
+| `ollama.attached` | Chat | none | OpenAI-compatible facade | native inventory and digest/runner identity; NDJSON; residency and migration observation; `options.num_ctx`; native JSON Schema; reasoning controls; bounded transcript replay | `Ollama` descriptor |
+| `llama-cpp.attached` | Chat | none | OpenAI-compatible facade | build, commit, template and readiness checks; catalogue metadata; typed activity | `LlamaCpp` descriptor |
+| `kimi-platform.chat` | Chat | none | OpenAI-compatible facade | K3-specific reasoning selection and summaries; usage extensions; catalogue metadata; typed provider diagnostics | `KimiPlatform` descriptor |
+| `alibaba.conversations` | Chat | none | OpenAI-compatible facade | Conversations and Responses; interactive sessions, load, newest-first history, retained or delete-on-close ownership, explicit deletion and cleanup; deployable-model catalogue; typed activity | `AlibabaModelStudio` descriptor |
+| `llama-cpp.owned` | Cut | none | owned serving dropped | owned process startup, readiness, endpoint reservation and joined shutdown; exact b10069 runtime; `--ctx-size` and `--reasoning off` | removed |
 | `deepseek.continuation` | Cut | none | endpoint reachable through Chat | exact reasoning `low/high/max` and disabled thinking; direct continuation | removed |
 | `openai.background` | Cut | none | no consumer | background Responses; native JSON Schema; service tier; detachment and reconciliation | removed |
 | `openai.realtime` | Cut | none | no consumer | realtime media session | removed |

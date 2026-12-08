@@ -202,7 +202,10 @@ cleanup, and credential release remain separate evidence.
 Cancellation and deadline end the affected session in the first proof. The
 driver cannot continue a conversation whose remote turn state is uncertain.
 
-## First Alibaba Model Studio Subset
+## Historical Alibaba Model Studio Subset
+
+The v0.8 [Chat route](../../guides/openai-compatible-prepared-integration.md)
+replaces the provider conversation adapter. This subset records the original proof.
 
 The realized operation-owned proof binds:
 

@@ -61,9 +61,9 @@ prereleases. Keep those named holes.
 
 Full commits, trees, tarball digests, and the per-hop ledger are frozen in
 the
-[0.34.2 identity](../../crates/swallowtail-adapter-ollama/tests/fixtures/ollama-0.34.2/identity.json)
+[0.34.2 identity](https://github.com/inflatable-cookie/swallowtail/blob/1eb26b3ede6fe00f0ab700f6fe18232977575a5e/crates/swallowtail-adapter-ollama/tests/fixtures/ollama-0.34.2/identity.json)
 and
-[protocol](../../crates/swallowtail-adapter-ollama/tests/fixtures/ollama-0.34.2/protocol.json)
+[protocol](https://github.com/inflatable-cookie/swallowtail/blob/1eb26b3ede6fe00f0ab700f6fe18232977575a5e/crates/swallowtail-adapter-ollama/tests/fixtures/ollama-0.34.2/protocol.json)
 fixtures.
 
 ## Selected protocol

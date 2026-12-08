@@ -219,7 +219,7 @@ cat >"$validation_driver_bin/oxide" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ ${1:-} == metadata ]]; then
-  printf '%s\n' '{"packages":[{"name":"swallowtail-adapter-pi","version":"9.9.9"}]}'
+  printf '%s\n' '{"packages":[{"name":"swallowtail-adapter-pi","version":"9.9.9"},{"name":"swallowtail-transport-acp-remote","version":"9.9.9"},{"name":"swallowtail-protocol-acp","version":"9.9.9"}]}'
   exit 0
 fi
 if [[ ${1:-} == exec && ${2:-} == -- ]]; then
@@ -236,18 +236,42 @@ set -euo pipefail
 case ${1:-} in
   package)
     target=
+    package=
     while (($#)); do
-      if [[ $1 == --target-dir ]]; then target=$2; shift 2; else shift; fi
+      case $1 in
+        --target-dir) target=$2; shift 2 ;;
+        --package) package=$2; shift 2 ;;
+        *) shift ;;
+      esac
     done
-    stage="$target/fixture-stage/swallowtail-adapter-pi-9.9.9"
+    stage="$target/fixture-stage/$package-9.9.9"
     mkdir -p "$stage"
-    printf '[package]\nname = "swallowtail-adapter-pi"\nversion = "9.9.9"\n' >"$stage/Cargo.toml"
+    printf '[package]\nname = "%s"\nversion = "9.9.9"\n' "$package" >"$stage/Cargo.toml"
     mkdir -p "$target/package"
-    tar -czf "$target/package/swallowtail-adapter-pi-9.9.9.crate" -C "$target/fixture-stage" swallowtail-adapter-pi-9.9.9
+    tar -czf "$target/package/$package-9.9.9.crate" -C "$target/fixture-stage" "$package-9.9.9"
     ;;
   generate-lockfile) ;;
   check)
     printf '%s\n' "$*" >>"${VALIDATION_DRIVER_LOG:?}/cargo-check.log"
+    manifest=
+    while (($#)); do
+      if [[ $1 == --manifest-path ]]; then manifest=$2; shift 2; else shift; fi
+    done
+    if [[ $manifest == */swallowtail-transport-acp-remote/Cargo.toml ]]; then
+      fixture_root="${manifest%/swallowtail-transport-acp-remote/Cargo.toml}/swallowtail-protocol-acp/tests/fixtures"
+      fixture_root+="/acp-v1-remote-transport-2.0.0"
+      for fixture in \
+        http-sse-success.jsonl \
+        http-disconnect.sse \
+        websocket-success.jsonl \
+        websocket-disconnect.jsonl
+      do
+        [[ -f "$fixture_root/$fixture" ]] || {
+          printf 'affected-package driver omitted ACP remote fixture: %s\n' "$fixture" >&2
+          exit 43
+        }
+      done
+    fi
     [[ ${VALIDATION_DRIVER_FAIL_CHECK:-0} != 1 ]] || exit 42
     ;;
   *) printf 'unexpected fake cargo arguments: %s\n' "$*" >&2; exit 91 ;;
@@ -326,7 +350,7 @@ if find "$validation_host_temp" -mindepth 1 -print -quit | rg -q .; then
   exit 1
 fi
 
-for validation_driver_outcome in success failure; do
+for validation_driver_outcome in success failure acp-remote; do
   validation_driver_root="$validation_driver_fixture/run scratch $validation_driver_outcome"
   mkdir -p "$validation_driver_root"
   printf 'parent sentinel\n' >"$validation_driver_root/PARENT-SENTINEL"
@@ -338,16 +362,21 @@ for validation_driver_outcome in success failure; do
   else
     validation_driver_failure_env=(VALIDATION_DRIVER_FAIL_CHECK=0)
   fi
+  if [[ $validation_driver_outcome == acp-remote ]]; then
+    validation_driver_package=swallowtail-transport-acp-remote
+  else
+    validation_driver_package=swallowtail-adapter-pi
+  fi
   if env GITHUB_ACTIONS=false EFFIGY_OXIDE_ESCAPE=oxide \
     "${validation_driver_failure_env[@]}" \
     VALIDATION_DRIVER_LOG="$validation_driver_log" \
     VALIDATION_HOST_TEMP="$validation_host_temp" \
     TMPDIR="$validation_driver_root/" TMP="$validation_driver_root/" \
     TEMP="$validation_driver_root/" PATH="$validation_driver_bin:$PATH" \
-    bash scripts/verify-affected-packages.sh swallowtail-adapter-pi \
+    bash scripts/verify-affected-packages.sh "$validation_driver_package" \
       >"$validation_driver_log/stdout" 2>"$validation_driver_log/stderr"
   then
-    [[ $validation_driver_outcome == success ]] || {
+    [[ $validation_driver_outcome != failure ]] || {
       printf 'affected-package driver unexpectedly passed its failure fixture\n' >&2
       exit 1
     }

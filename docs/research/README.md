@@ -10,8 +10,10 @@ leave implementation-critical rules here.
 
 A record stays while guides, knowledge, crates, scripts, `effigy.toml` or
 another retained record cites it. Removed records are recovered from tag
-`v0.7.1`, or from Git history for later ones. Never reuse a number: take the
-next one above the highest.
+`v0.7.1`, or from Git history for later ones. Never reuse a number. A brief
+that expects a research record names its number, which the planner reserves at
+dispatch so parallel PRs cannot collide. Without a reserved number, take the
+next one above the highest on main.
 
 ## Research Records
 

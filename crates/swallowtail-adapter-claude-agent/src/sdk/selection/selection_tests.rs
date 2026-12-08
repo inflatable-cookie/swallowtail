@@ -51,11 +51,12 @@ fn package_claim_qualifies_each_published_sdk_hop_in_the_maintained_segment() {
     // the artifact-backed pair check on top.
     for rejected in [
         "0.3.283",
-        "0.3.323",
+        "0.3.338",
         "0.3.259-rc.1",
         "0.3.297",
         "0.3.298",
         "0.3.313",
+        "0.3.320",
     ] {
         assert!(
             !claim.permits(&version(rejected)),
@@ -96,7 +97,7 @@ fn native_and_node_axes_stay_separate_from_the_wrapper_axis() {
     // The Claude Code routes sit on the same native version family. Their
     // qualification never transfers here and this one never transfers back.
     for rejected in [
-        "2.1.283", "2.1.323", "2.1.297", "2.1.298", "2.1.313", "0.3.293",
+        "2.1.283", "2.1.338", "2.1.297", "2.1.298", "2.1.313", "2.1.320", "0.3.293",
     ] {
         assert!(!native.permits(&version(rejected)));
     }
@@ -269,7 +270,7 @@ fn the_maintained_table_names_every_pair_once_in_publication_order() {
         .iter()
         .map(|pair| pair.package_version())
         .collect();
-    assert_eq!(packages.len(), 35, "the maintained window has 35 pairs");
+    assert_eq!(packages.len(), 50, "the maintained window has 50 pairs");
     let mut sorted = packages.clone();
     sorted.sort_unstable();
     sorted.dedup();
@@ -279,8 +280,8 @@ fn the_maintained_table_names_every_pair_once_in_publication_order() {
         "0.3.284"
     );
     assert_eq!(
-        ClaudeAgentSdkPackageNativePair::MAINTAINED[34].package_version(),
-        "0.3.322"
+        ClaudeAgentSdkPackageNativePair::MAINTAINED[49].package_version(),
+        "0.3.337"
     );
 }
 

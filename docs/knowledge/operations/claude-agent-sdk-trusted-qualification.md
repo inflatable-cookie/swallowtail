@@ -1,9 +1,11 @@
 # SDK disposable trusted-runner qualification
 
-Status: Linux x64 and Darwin arm64 each passed 100 original cases at
-9e5ee425dd7ec53a65402dc42a1d24595d988bc7. The proposed qualification through
-0.3.322/2.1.322 now has actual route proof; normal independent review, current
-CI and the planner's qualification hold remain merge gates.
+The [0.3.337 originals](#sdk-0337-originals) qualify 15 additional
+package/native pairs through `0.3.337`/`2.1.337` on Linux x64 and Darwin arm64.
+
+For the earlier qualification through 0.3.322/2.1.322, Linux x64 and Darwin
+arm64 each passed 100 original cases at
+9e5ee425dd7ec53a65402dc42a1d24595d988bc7.
 
 Tom's decision1ec44a26-3d20-45ab-84e9-1523c2dfbbe4 v2 on2026-11-17
 replaces the bespoke test-host admission ladder with trusted disposable
@@ -140,3 +142,39 @@ arm64; macos-15 replaced macos-latest after macos-latest repeatedly failed
 acquisition before checkout. Test commands, selected coverage, Node 22.23.2 and
 execution bound of 20 minutes remain unchanged. This is test routing,
 not a public OS/runtime qualification or permission-policy change.
+
+## SDK 0.3.337 originals
+
+[Research 505](../../research/505-claude-agent-sdk-0-3-337-identity.md) binds
+all 15 published pairs after 0.3.322 to their exact artifacts. The receipt
+records the executed checkout and the GitHub workflow SHA separately.
+
+Linux x64 and Darwin arm64 each passed 165 original cases with Node 22.23.3.
+Every pair passed the selected prepared and direct settings controls.
+
+The first Linux run passed the nine cases per pair outside declared MCP.
+Its 30 MCP cases refused the native status row before a turn.
+[Run 47853490197](https://github.com/inflatable-cookie/swallowtail/actions/runs/47853490197)
+passed those 30 Linux x64 original cases at `90bea3e4b54c3a4fc64bf4bb4ca019a3543f81e1`.
+Twenty used argv and ten used initialize. Every row reported the stdio
+transport. Each allowed tool dispatched once and each denied tool
+dispatched zero times. The prepared cases kept the root-only degraded
+cleanup receipt and observed native and driver waits.
+
+[Darwin job 146816088998](https://github.com/inflatable-cookie/swallowtail/actions/runs/47858807518/job/146816088998)
+retained 23 passing cases. These cover every selected case for `0.3.323`
+and `0.3.324` and the prepared Allow case for `0.3.325`. The following case
+recorded driver and native waits, then failed to retain its observer file.
+The observer now saves its evidence before sending the close receipt.
+[Darwin job 146862893024](https://github.com/inflatable-cookie/swallowtail/actions/runs/47883907544/job/146862893024)
+passed the remaining 142 cases at `cb774a169dc2b33ba012e89198f1cf79ceb04c66`.
+Across both jobs, 150 prepared sessions observed native and driver waits
+with root-only degraded cleanup. Fifteen each classified provider failure,
+deadline and cancellation. All 45 two-turn cases completed the next turn.
+The 30 stdio MCP cases matched Linux's delivery and dispatch counts.
+Three hosted arm64 allocation failures ran zero steps and supply no proof.
+
+The authenticated Bovine registered-tool tuple remains scoped to the
+accepted [Research 301](../../research/301-claude-sdk-registered-tool-live-acceptance.md)
+observation. Requalifying it on 0.3.337 requires a separately authorized
+live run.

@@ -1,10 +1,6 @@
 //! Frozen identity evidence for the published Claude Agent SDK hops `0.3.317`
-//! through `0.3.322` (Research 480). The hops are identity evidence only: the
-//! claims permit those frozen package/native pairs, and no pair above
-//! `0.3.322`/`2.1.322` is qualified, because every newer native binary changed
-//! without selected native behavior proof. These tests keep that boundary
-//! mutation-sensitive: the evidence must match its pins, and the claims must
-//! keep refusing every published point above the accepted pair.
+//! through `0.3.322` (Research 480). The original observation stays pinned
+//! while the maintained package/native claims incorporate later evidence.
 
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -25,7 +21,7 @@ const DIST_INVENTORY_SHA256: &str =
     "f6ac4709ad5cc0ef00b0a03356f68f17663eb610e13d45ea61bcc3918517b470";
 
 const HOP_VERSIONS: [&str; 5] = ["0.3.317", "0.3.318", "0.3.319", "0.3.321", "0.3.322"];
-const UNPUBLISHED_ABOVE_ACCEPTED: [&str; 2] = ["0.3.320", "0.3.323"];
+const UNPUBLISHED_AT_OBSERVATION: [&str; 2] = ["0.3.320", "0.3.323"];
 
 fn json(bytes: &[u8]) -> Value {
     serde_json::from_slice(bytes).expect("frozen SDK hop evidence is valid JSON")
@@ -67,7 +63,7 @@ fn published_hops_bind_wrapper_manifest_and_optional_native_identity() {
         .map(|hop| hop["sdk_version"].as_str().expect("version is a string"))
         .collect();
     assert_eq!(versions, HOP_VERSIONS);
-    for version in UNPUBLISHED_ABOVE_ACCEPTED {
+    for version in UNPUBLISHED_AT_OBSERVATION {
         assert!(!versions.contains(&version));
     }
 
@@ -207,17 +203,17 @@ fn adjacent_hop_deltas_keep_the_selected_wrapper_files_classified() {
 }
 
 #[test]
-fn frozen_hops_are_qualified_without_accepting_the_next_or_missing_pair() {
+fn frozen_hops_still_qualify_and_the_unpublished_320_pair_does_not() {
     for (claim, versions, rejected) in [
         (
             claude_agent_sdk_package_claim(),
             ["0.3.317", "0.3.318", "0.3.319", "0.3.321", "0.3.322"],
-            ["0.3.320", "0.3.323"],
+            "0.3.320",
         ),
         (
             claude_agent_sdk_native_claim(),
             ["2.1.317", "2.1.318", "2.1.319", "2.1.321", "2.1.322"],
-            ["2.1.320", "2.1.323"],
+            "2.1.320",
         ),
     ] {
         for point in versions {
@@ -226,17 +222,15 @@ fn frozen_hops_are_qualified_without_accepting_the_next_or_missing_pair() {
                 "{point}"
             );
         }
-        for point in rejected {
-            assert!(
-                !claim.permits(&InterfaceVersion::new(point).unwrap()),
-                "{point}"
-            );
-        }
+        assert!(
+            !claim.permits(&InterfaceVersion::new(rejected).unwrap()),
+            "{rejected}"
+        );
     }
 }
 
 #[test]
-fn maintained_pair_map_extends_only_the_frozen_published_hops() {
+fn maintained_pair_map_retains_the_frozen_published_hops() {
     let last = ClaudeAgentSdkPackageNativePair::MAINTAINED
         .last()
         .copied()
@@ -244,7 +238,7 @@ fn maintained_pair_map_extends_only_the_frozen_published_hops() {
     assert_eq!(last.package_version(), CLAUDE_AGENT_SDK_VERSION);
     assert_eq!(last.native_version(), CLAUDE_AGENT_SDK_NATIVE_VERSION);
     for pair in ClaudeAgentSdkPackageNativePair::MAINTAINED {
-        assert!(!UNPUBLISHED_ABOVE_ACCEPTED.contains(&pair.package_version()));
+        assert_ne!(pair.package_version(), "0.3.320");
     }
     for hop in HOP_VERSIONS {
         assert!(
@@ -253,5 +247,4 @@ fn maintained_pair_map_extends_only_the_frozen_published_hops() {
                 .any(|pair| pair.package_version() == hop)
         );
     }
-    assert_eq!(ClaudeAgentSdkPackageNativePair::MAINTAINED.len(), 35);
 }

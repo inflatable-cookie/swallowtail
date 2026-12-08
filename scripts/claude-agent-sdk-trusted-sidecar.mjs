@@ -3,10 +3,43 @@
 import cp from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";
 import { PassThrough } from "node:stream";
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 const config = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const events = [], children = [];
+function saveObservation(value) {
+  const next = config.observation + ".next";
+  writeFileSync(next, JSON.stringify(value));
+  renameSync(next, config.observation);
+}
+function observeMcpStatus(stream) {
+  let pending = "";
+  const push = stream.push;
+  stream.push = function (chunk, encoding) {
+    if (chunk === null) return push.call(this, chunk, encoding);
+    pending += chunk.toString();
+    let end;
+    while ((end = pending.indexOf("\n")) !== -1) {
+      const line = pending.slice(0, end);
+      pending = pending.slice(end + 1);
+      let record;
+      try { record = JSON.parse(line); } catch { continue; }
+      const rows = record?.response?.response?.mcpServers;
+      if (!Array.isArray(rows)) continue;
+      const shape = rows.map((row) => ({
+        selected: row?.name === "fixture",
+        keys: Object.keys(row ?? {}).sort(),
+        status: ["connected", "pending", "failed", "disabled", "needs-auth"].includes(row?.status)
+          ? row.status : "other",
+      }));
+      events.push({event:"native_mcp_status", rows:shape});
+      // A rejected open can stop the sidecar before its exit observer runs.
+      saveObservation({events});
+    }
+    if (pending.length > 1048576) pending = "";
+    return push.call(this, chunk, encoding);
+  };
+}
 const originalSpawn = cp.spawn;
 cp.spawn = (command, args, options) => {
   if (command !== config.native) throw new Error("unexpected sidecar child");
@@ -15,6 +48,7 @@ cp.spawn = (command, args, options) => {
     ANTHROPIC_API_KEY: "owned-fixture-key",
     ANTHROPIC_BASE_URL: config.environment.ANTHROPIC_BASE_URL,
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1" } });
+  if (config.case.startsWith("mcp-")) observeMcpStatus(child.stdout);
   const observed = { child, closed: false, exited: false, stderr: "" };
   child.once("exit", (code, signal) => {
     observed.exited = true;
@@ -30,18 +64,27 @@ cp.spawn = (command, args, options) => {
 syncBuiltinESMExports();
 if (process.argv[3] === "--prepared") {
   const output = process.stdout.write.bind(process.stdout);
+  const savePrepared = () => saveObservation({
+    events, children: children.length, allWaited: children.every((child) => child.exited),
+  });
+  let closed = false;
   let pending = "";
   process.stdout.write = (chunk, ...args) => {
     pending += chunk.toString();
     while (pending.includes("\n")) {
       const end = pending.indexOf("\n");
-      events.push({ event: "wire", ...JSON.parse(pending.slice(0,end)) });
+      const record = JSON.parse(pending.slice(0, end));
       pending = pending.slice(end+1);
+      events.push({ event: "wire", ...record });
+      // The host can reap the sidecar as soon as it reads the close receipt.
+      if (record.type === "response" && record.command === "close") {
+        savePrepared();
+        closed = true;
+      }
     }
     return output(chunk, ...args);
   };
-  process.on("exit", () => writeFileSync(config.observation, JSON.stringify({events,
-    children:children.length, allWaited:children.every(c=>c.exited)})));
+  process.on("exit", () => { if (!closed) savePrepared(); });
   await import(pathToFileURL(config.sidecar).href);
 } else {
 const input = new PassThrough();

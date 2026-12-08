@@ -175,8 +175,8 @@ fn the_route_binds_package_native_segments_and_exact_axes_with_node_window() {
     // The SDK wrapper and the native binary it delivers are coupled but never
     // equal, and neither is the Claude Code axis.
     assert_ne!(CLAUDE_AGENT_SDK_VERSION, CLAUDE_AGENT_SDK_NATIVE_VERSION);
-    assert_eq!(CLAUDE_AGENT_SDK_NATIVE_VERSION, "2.1.322");
-    assert_eq!(CLAUDE_AGENT_SDK_VERSION, "0.3.322");
+    assert_eq!(CLAUDE_AGENT_SDK_NATIVE_VERSION, "2.1.337");
+    assert_eq!(CLAUDE_AGENT_SDK_VERSION, "0.3.337");
     assert_eq!(
         swallowtail_adapter_claude_agent::CLAUDE_CODE_HEADLESS_LATEST_QUALIFIED_VERSION,
         "2.1.317",
@@ -261,19 +261,19 @@ fn package_native_segments_preserve_baselines_claim_ids_and_qualified_only() {
         assert!(claim.permits(&point));
     }
 
-    // The six unpublished interior points are incompatible on the claims
+    // The unpublished interior points are incompatible on the claims
     // themselves, not only outside the finite maintained pair map.
     let version =
         |value: &str| swallowtail_core::InterfaceVersion::new(value).expect("valid version");
     let package = claude_agent_sdk_package_claim();
     let native = claude_agent_sdk_native_claim();
-    for gap in ["0.3.297", "0.3.298", "0.3.313"] {
+    for gap in ["0.3.297", "0.3.298", "0.3.313", "0.3.320"] {
         assert!(
             !package.permits(&version(gap)),
             "unpublished {gap} must be an exclusion"
         );
     }
-    for gap in ["2.1.297", "2.1.298", "2.1.313"] {
+    for gap in ["2.1.297", "2.1.298", "2.1.313", "2.1.320"] {
         assert!(
             !native.permits(&version(gap)),
             "unpublished {gap} must be an exclusion"
@@ -304,15 +304,50 @@ fn package_native_segments_preserve_baselines_claim_ids_and_qualified_only() {
         assert!(package.permits(&version(pair.package_version())));
         assert!(native.permits(&version(pair.native_version())));
     }
-    assert_eq!(ClaudeAgentSdkPackageNativePair::MAINTAINED.len(), 35);
+    assert_eq!(ClaudeAgentSdkPackageNativePair::MAINTAINED.len(), 50);
     assert!(!package.permits(&version("0.3.283")));
-    assert!(!package.permits(&version("0.3.323")));
+    assert!(!package.permits(&version("0.3.338")));
     assert!(!native.permits(&version("2.1.283")));
-    assert!(!native.permits(&version("2.1.323")));
+    assert!(!native.permits(&version("2.1.338")));
     // Older native inventory points stay outside the selected segment.
     assert!(!package.permits(&version("0.3.260")));
     assert!(!native.permits(&version("2.1.258")));
     assert!(!claude_agent_sdk_node_claim().permits(&version("26.7.0")));
+}
+
+#[test]
+fn both_version_axes_admit_the_exact_frozen_currentness_pairs() {
+    let identity: serde_json::Value = serde_json::from_str(include_str!(
+        "fixtures/claude-agent-sdk-0.3.337/identity.json"
+    ))
+    .expect("frozen original plan");
+    let package = claude_agent_sdk_package_claim();
+    let native = claude_agent_sdk_native_claim();
+    let maintained = ClaudeAgentSdkPackageNativePair::MAINTAINED;
+    let base = maintained
+        .iter()
+        .position(|pair| pair.package_version() == identity["accepted_base"])
+        .expect("retained base pair");
+    let artifacts = identity["artifacts"].as_array().expect("artifact list");
+    assert_eq!(artifacts.len(), 15);
+    assert_eq!(artifacts.len(), maintained.len() - base - 1);
+    for (pair, artifact) in maintained[base + 1..].iter().zip(artifacts) {
+        assert_eq!(artifact["sdk_version"], pair.package_version());
+        assert_eq!(artifact["native_version"], pair.native_version());
+        for (claim, version) in [
+            (&package, pair.package_version()),
+            (&native, pair.native_version()),
+        ] {
+            let version = swallowtail_core::InterfaceVersion::new(version).expect("exact version");
+            assert_eq!(
+                claim
+                    .assess(&version)
+                    .behavior_revision()
+                    .map(|r| r.as_str()),
+                Some("claude-agent.sdk-v2")
+            );
+        }
+    }
 }
 
 #[test]
@@ -1232,7 +1267,7 @@ fn extension_ledger_binds_every_published_hop_from_0_3_295_to_0_3_317() {
     }
     // The finite maintained pair map carries exactly the published points,
     // keeps the unpublished gaps out, and the claims exclude them too.
-    assert_eq!(ClaudeAgentSdkPackageNativePair::MAINTAINED.len(), 35);
+    assert_eq!(ClaudeAgentSdkPackageNativePair::MAINTAINED.len(), 50);
     for patch in [297, 298, 313] {
         assert!(
             !ClaudeAgentSdkPackageNativePair::MAINTAINED

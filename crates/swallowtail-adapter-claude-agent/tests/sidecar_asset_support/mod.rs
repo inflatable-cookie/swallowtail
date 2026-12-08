@@ -110,7 +110,16 @@ impl SidecarProcess {
 
     /// Starts the shipped sidecar with one exact fake package/native pair.
     pub fn start_package_native_pair(sdk_version: &str, native_version: &str) -> Self {
+        Self::start_scenario_with_pair(Fixture::default().scenario, sdk_version, native_version)
+    }
+
+    pub fn start_scenario_with_pair(
+        scenario: &'static str,
+        sdk_version: &str,
+        native_version: &str,
+    ) -> Self {
         Self::start_with(&Fixture {
+            scenario,
             sdk_version: Some(sdk_version.to_owned()),
             native_version: Some(native_version.to_owned()),
             ..Fixture::default()

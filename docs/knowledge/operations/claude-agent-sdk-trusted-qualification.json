@@ -269,5 +269,248 @@
     "delivery": "Required raw archives, checkout versus synthetic-merge bindings, inputs and bounded logs are supplied through current-run proofFiles; copying is recorded by the report bridge, not inferred from forge availability.",
     "proofCheckoutHead": "86e2f90d4de2f20e91baf45ca51e5949a7599b00",
     "markerOrdering": "Commit records responsibility only; existing bounded command retains public deadline/closed failure ordering. No post-send error restores the unsent rollback state."
+  },
+  "currentnessThrough337": {
+    "runId": 47853490197,
+    "implementationHead": "90bea3e4b54c3a4fc64bf4bb4ca019a3543f81e1",
+    "identitySha256": "0482a258aa5e9caab8ccb82c3031de6846f4da9b380cc8259a9d48d35d0285eb",
+    "packageNativePairs": [
+      [
+        "0.3.323",
+        "2.1.323"
+      ],
+      [
+        "0.3.324",
+        "2.1.324"
+      ],
+      [
+        "0.3.325",
+        "2.1.325"
+      ],
+      [
+        "0.3.326",
+        "2.1.326"
+      ],
+      [
+        "0.3.327",
+        "2.1.327"
+      ],
+      [
+        "0.3.328",
+        "2.1.328"
+      ],
+      [
+        "0.3.329",
+        "2.1.329"
+      ],
+      [
+        "0.3.330",
+        "2.1.330"
+      ],
+      [
+        "0.3.331",
+        "2.1.331"
+      ],
+      [
+        "0.3.332",
+        "2.1.332"
+      ],
+      [
+        "0.3.333",
+        "2.1.333"
+      ],
+      [
+        "0.3.334",
+        "2.1.334"
+      ],
+      [
+        "0.3.335",
+        "2.1.335"
+      ],
+      [
+        "0.3.336",
+        "2.1.336"
+      ],
+      [
+        "0.3.337",
+        "2.1.337"
+      ]
+    ],
+    "platforms": [
+      {
+        "platform": "linux-x64",
+        "os": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.41",
+        "runnerImage": {
+          "imageOS": "ubuntu26",
+          "imageVersion": "20261129.15.1"
+        },
+        "workflowSha": "c8f83f982e3c3d6e3a78bd8f3ea4b62a99441099",
+        "artifactId": 16076220420,
+        "artifactSha256": "434983afaef8a6ab4ff3011ea31c0a2da8e36b9df369aaca82b668069a22d995",
+        "resultSha256": "c7219b7212ea6379c151d19770cc92f9fb5175ed35da0249502a880e9e5ed3c8",
+        "node": {
+          "archiveSha256": "df450af89261115ef9f9e3830c3eeb2cc9213b63c720b1af623cb5dcbe2e02de",
+          "binarySha256": "fde6a4bf8d0562f7751d1a2d6cb9b417c4cfe107bbcb0aa3e9a24e125e348f48",
+          "version": "22.23.3"
+        },
+        "cases": 30,
+        "preparedFirstOutcomes": {
+          "Completed": 30
+        },
+        "preparedCleanup": {
+          "RootCompleted": 30
+        },
+        "stdioMcpCasesByDelivery": {
+          "argv": 20,
+          "initialize": 10
+        },
+        "nativeMcpRowKeySets": [
+          {
+            "keys": [
+              "config",
+              "name",
+              "scope",
+              "serverInfo",
+              "source",
+              "status",
+              "tools",
+              "transport"
+            ],
+            "observations": 30
+          }
+        ],
+        "failures": 0,
+        "jobId": 146748090555
+      },
+      {
+        "platform": "darwin-arm64",
+        "cases": 165,
+        "preparedFirstOutcomes": {
+          "Completed": 105,
+          "ProviderFailed": 15,
+          "TimedOut": 15,
+          "Cancelled": 15
+        },
+        "preparedCleanup": {
+          "RootCompleted": 150
+        },
+        "stdioMcpCasesByDelivery": {
+          "argv": 20,
+          "initialize": 10
+        },
+        "nativeMcpRowKeySets": [
+          {
+            "keys": [
+              "config",
+              "name",
+              "scope",
+              "serverInfo",
+              "source",
+              "status",
+              "tools",
+              "transport"
+            ],
+            "observations": 30
+          }
+        ],
+        "failures": 0,
+        "observations": [
+          {
+            "runId": 47858807518,
+            "jobId": 146816088998,
+            "implementationHead": "fdc094f1db7c43de130aff869b6e9b71d505a9a0",
+            "os": "macOS-15.8.2-arm64-arm-64bit-Mach-O",
+            "runnerImage": {
+              "imageOS": "macos15",
+              "imageVersion": "20261130.0572.1"
+            },
+            "workflowSha": "535f91f91eb9d78d9da386a5cc245fc8bb255cf8",
+            "artifactId": 16083818292,
+            "artifactSha256": "c6a6f116a1eb1b941ad07d67c6599e81390eaaff8cf11edc4967c3d9527a3954",
+            "resultSha256": "14ea1a0d63022af7aefb5e4c054bb959f1576ada92d4182afb28a79168051686",
+            "node": {
+              "archiveSha256": "72d5d8832b41c9d9646197af614ffd751406ea4d215060eb91b98864e1919a3e",
+              "binarySha256": "68f4d07ca49e0500cc135c7e0a445093e228e42e126ac22306d045f0a8c2636b",
+              "version": "22.23.3"
+            },
+            "cases": 23,
+            "observationsStoppedAt": {
+              "sdkVersion": "0.3.325",
+              "driver": "prepared",
+              "case": "deny",
+              "reason": "Observer exit hook left an empty file after the driver had joined."
+            }
+          },
+          {
+            "runId": 47883907544,
+            "jobId": 146862893024,
+            "implementationHead": "cb774a169dc2b33ba012e89198f1cf79ceb04c66",
+            "os": "macOS-15.8.2-arm64-arm-64bit-Mach-O",
+            "runnerImage": {
+              "imageOS": "macos15",
+              "imageVersion": "20261130.0572.1"
+            },
+            "workflowSha": "34d5610e7dd1b098a408e7011dd6282d979c5a04",
+            "artifactId": 16090967025,
+            "artifactSha256": "c2e1e79b8f6d030aecbd972c293050c68bd1c3be9dd8fa58e26377509953e132",
+            "resultSha256": "d877dbb35d8556f03ad970314162b23ca7884056087cc2aac25a0810073451c0",
+            "node": {
+              "archiveSha256": "72d5d8832b41c9d9646197af614ffd751406ea4d215060eb91b98864e1919a3e",
+              "binarySha256": "68f4d07ca49e0500cc135c7e0a445093e228e42e126ac22306d045f0a8c2636b",
+              "version": "22.23.3"
+            },
+            "cases": 142
+          }
+        ]
+      }
+    ],
+    "retainedLinuxCoreCases": {
+      "runId": 47849203293,
+      "jobId": 146733068795,
+      "implementationHead": "8724e865fb94cb0cbe4be930d206f194b5a560e6",
+      "workflowSha": "17a08aaee33e0e85c9c86593e28196676ffed947",
+      "artifactId": 16073737670,
+      "artifactSha256": "ff5336145c11497af2cecb869c2cd1e51d7244e0d8775cf57493a18c48d8e82a",
+      "resultSha256": "0355a6c2f45009deb290aeeac2c2a1dc3733e268585bd88e681865f83e0c6be5",
+      "passedCases": 135,
+      "failedCases": {
+        "mcp-allow": 15,
+        "mcp-deny": 15
+      }
+    },
+    "darwinAllocationFailures": [
+      {
+        "runId": 47853490197,
+        "attempt": 1,
+        "jobId": 146748089969,
+        "conclusion": "cancelled",
+        "executedSteps": 0,
+        "reason": "GitHub-hosted macOS arm64 runner acquisition failed"
+      },
+      {
+        "runId": 47853490197,
+        "attempt": 2,
+        "jobId": 146792348653,
+        "conclusion": "cancelled",
+        "executedSteps": 0,
+        "reason": "GitHub-hosted macOS arm64 runner acquisition failed"
+      },
+      {
+        "runId": 47876926662,
+        "attempt": 2,
+        "jobId": 146831343197,
+        "conclusion": "cancelled",
+        "executedSteps": 0,
+        "reason": "GitHub-hosted macOS arm64 runner acquisition failed"
+      }
+    ],
+    "officialStable": {
+      "recheckedAtUtc": "2026-12-07T18:20Z",
+      "npmTag": "latest",
+      "sdkVersion": "0.3.337",
+      "nativeVersion": "2.1.337",
+      "wrapperIntegrityMatchesFrozenArtifact": true,
+      "githubTag": "v0.3.337"
+    }
   }
 }

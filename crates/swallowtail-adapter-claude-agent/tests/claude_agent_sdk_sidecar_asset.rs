@@ -27,7 +27,7 @@ const CARD126_SELECTED_SKILL: &str =
 
 #[test]
 fn all_maintained_pairs_flow_from_prepared_plan_into_the_shipped_sidecar() {
-    assert_eq!(ClaudeAgentSdkPackageNativePair::MAINTAINED.len(), 35);
+    assert_eq!(ClaudeAgentSdkPackageNativePair::MAINTAINED.len(), 50);
     for (index, pair) in ClaudeAgentSdkPackageNativePair::MAINTAINED[..12]
         .iter()
         .copied()
@@ -135,12 +135,29 @@ fn all_maintained_pairs_flow_from_prepared_plan_into_the_shipped_sidecar() {
 }
 
 #[test]
+fn retained_v1_pairs_bind_through_the_prepared_facade_and_sidecar() {
+    assert_pair_bindings("0.3.296", "0.3.318");
+}
+
+#[test]
+fn retained_v2_pairs_bind_through_the_prepared_facade_and_sidecar() {
+    assert_pair_bindings("0.3.319", "0.3.322");
+}
+
+#[test]
 fn new_qualified_pairs_bind_through_the_prepared_facade_and_sidecar() {
-    // Research 472 adds every published hop 0.3.296..=0.3.317 (keeping the
-    // unpublished gaps out); the retained pairs are exercised above.
-    for pair in ClaudeAgentSdkPackageNativePair::MAINTAINED[12..]
-        .iter()
-        .copied()
+    assert_pair_bindings("0.3.323", "0.3.337");
+}
+
+fn assert_pair_bindings(first: &str, last: &str) {
+    let pairs = ClaudeAgentSdkPackageNativePair::MAINTAINED;
+    let first = ClaudeAgentSdkPackageNativePair::from_package_version(first)
+        .expect("first retained pair is maintained");
+    let last = ClaudeAgentSdkPackageNativePair::from_package_version(last)
+        .expect("last retained pair is maintained");
+    for pair in pairs
+        .into_iter()
+        .filter(|pair| (first..=last).contains(pair))
     {
         let host_id = swallowtail_core::ExecutionHostId::new(format!(
             "claude-agent-sdk.fixture.new-pair-{}",
@@ -245,10 +262,10 @@ fn wrong_unsupported_and_unreadable_package_native_identities_fail_before_sdk_co
             "native_version_mismatch",
         ),
         (
-            "0.3.323",
-            "2.1.323",
-            "0.3.323",
-            "2.1.323",
+            "0.3.338",
+            "2.1.338",
+            "0.3.338",
+            "2.1.338",
             "sdk_version_mismatch",
         ),
         (
@@ -2366,6 +2383,43 @@ fn an_optional_mcp_server_failure_is_recorded_without_failing_open() {
     assert_no_mcp_metadata_leak(&open);
     let options = sidecar.observed_options();
     assert_eq!(options["mcpServers"]["fixture"]["alwaysLoad"], false);
+}
+
+#[test]
+fn native_stdio_mcp_status_metadata_preserves_the_bounded_projection() {
+    for (scenario, sdk, native, expected_status) in [
+        ("mcp-native-stdio", "0.3.323", "2.1.323", Some("connected")),
+        ("mcp-native-stdio", "0.3.337", "2.1.337", Some("connected")),
+        (
+            "mcp-native-stdio-failed",
+            "0.3.337",
+            "2.1.337",
+            Some("failed"),
+        ),
+        ("mcp-native-stdio", "0.3.322", "2.1.322", None),
+        ("mcp-native-http", "0.3.337", "2.1.337", None),
+        ("mcp-native-error-code", "0.3.337", "2.1.337", None),
+        ("mcp-native-capabilities", "0.3.337", "2.1.337", None),
+        ("mcp-native-unknown", "0.3.337", "2.1.337", None),
+    ] {
+        let mut sidecar = SidecarProcess::start_scenario_with_pair(scenario, sdk, native);
+        let mut params = fixture_mcp_open(&sidecar.cwd(), &["mcp__fixture__search"], true);
+        params["expectedSdkVersion"] = json!(sdk);
+        params["expectedNativeVersion"] = json!(native);
+        let open = sidecar.command("open-1", "open", params);
+        if let Some(status) = expected_status {
+            let mut row = json!({"name": "fixture", "status": status});
+            if status == "failed" {
+                row["failureCode"] = json!("mcp_server_failed");
+            }
+            assert_eq!(open["success"], true, "{scenario} {sdk}: {open}");
+            assert_eq!(open["data"]["mcpServerStatus"], json!([row]));
+            assert_no_mcp_metadata_leak(&open);
+        } else {
+            assert_eq!(open["success"], false, "{scenario} {sdk}: {open}");
+            assert_eq!(open["failure"]["code"], "mcp_status_invalid");
+        }
+    }
 }
 
 /// The fake's faithful `0.3.293` status rows carry fixture-only marker values

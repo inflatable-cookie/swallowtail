@@ -51,7 +51,7 @@ use swallowtail_testkit::{ScriptedAdmissionPort, fixture_admission};
 
 const NAMESPACE: &str = "desktop";
 const RECONCILE: &str = "reconcile";
-const OPEN_DEADLINE_TICKS: u64 = 10_000_000_000;
+pub(super) const OPEN_DEADLINE_TICKS: u64 = 10_000_000_000;
 
 struct CountingDispatcher {
     calls: Arc<AtomicUsize>,

@@ -94,6 +94,21 @@ const MAINTAINED_NATIVE_BY_SDK = new Map([
   ["0.3.319", "2.1.319"],
   ["0.3.321", "2.1.321"],
   ["0.3.322", "2.1.322"],
+  ["0.3.323", "2.1.323"],
+  ["0.3.324", "2.1.324"],
+  ["0.3.325", "2.1.325"],
+  ["0.3.326", "2.1.326"],
+  ["0.3.327", "2.1.327"],
+  ["0.3.328", "2.1.328"],
+  ["0.3.329", "2.1.329"],
+  ["0.3.330", "2.1.330"],
+  ["0.3.331", "2.1.331"],
+  ["0.3.332", "2.1.332"],
+  ["0.3.333", "2.1.333"],
+  ["0.3.334", "2.1.334"],
+  ["0.3.335", "2.1.335"],
+  ["0.3.336", "2.1.336"],
+  ["0.3.337", "2.1.337"],
 ]);
 const NODE_FLOOR = [22, 19, 0];
 
@@ -715,10 +730,13 @@ const MCP_STATUS_DECLARED_KEYS = new Set([
   "tools",
 ]);
 
-function projectMcpStatuses(reported, servers) {
+function projectMcpStatuses(reported, servers, sdkVersion) {
   if (!Array.isArray(reported) || reported.length !== servers.length) {
     throw new SidecarFailure("mcp_status_invalid");
   }
+  // The frozen 0.3.323–0.3.337 originals add only transport: "stdio" to
+  // the SDK-declared row keys for the selected MCP cases.
+  const supportsNativeStdioTransport = Number(sdkVersion.split(".")[2]) >= 323;
   const projected = [];
   for (const server of servers) {
     const row = reported.find((entry) => entry && entry.name === server.name);
@@ -726,7 +744,10 @@ function projectMcpStatuses(reported, servers) {
       throw new SidecarFailure("mcp_status_invalid");
     }
     for (const key of Object.keys(row)) {
-      if (!MCP_STATUS_DECLARED_KEYS.has(key)) {
+      if (
+        !MCP_STATUS_DECLARED_KEYS.has(key) &&
+        !(supportsNativeStdioTransport && key === "transport" && row.transport === "stdio")
+      ) {
         throw new SidecarFailure("mcp_status_invalid");
       }
     }
@@ -1648,7 +1669,7 @@ async function handleOpen(params) {
   let mcpServerStatus;
   if (mcpServers.length > 0) {
     const reported = await boundedControl(() => query.mcpServerStatus(), "mcp_status_invalid");
-    mcpServerStatus = projectMcpStatuses(reported, mcpServers);
+    mcpServerStatus = projectMcpStatuses(reported, mcpServers, expectedPair.sdkVersion);
   }
   if (!state.native) {
     throw new SidecarFailure("native_child_unavailable");

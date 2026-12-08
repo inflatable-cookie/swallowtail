@@ -4,7 +4,7 @@
 //! manifest, the approved Node runtime, the private sidecar wire, and the
 //! source-tagged sidecar revision. The package/native axes retain their
 //! baselines and claim IDs while extending across every published hop through
-//! `0.3.322`; the unpublished `0.3.297`, `0.3.298`, `0.3.313`, and `0.3.320` points (and
+//! `0.3.337`; the unpublished `0.3.297`, `0.3.298`, `0.3.313`, and `0.3.320` points (and
 //! their native mirrors) are explicit claim exclusions, so they assess
 //! incompatible on the claims themselves. The independent Node axis is
 //! maintained through `22.23.3` (Research 387). Wire and sidecar source stay
@@ -43,7 +43,7 @@ pub const CLAUDE_AGENT_SDK_SIDECAR_AXIS: &str = "claude-agent.sdk.sidecar";
 /// be selected for preparation. A pair is one row of the static
 /// [`MAINTAINED_PAIRS`](ClaudeAgentSdkPackageNativePair::MAINTAINED) table, so
 /// extending the window is one table row rather than one variant plus two
-/// thirty-five-arm `match` blocks.
+/// parallel `match` blocks.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct ClaudeAgentSdkPackageNativePair(u8);
 
@@ -58,7 +58,7 @@ struct PairVersions {
 /// The unpublished `0.3.297`, `0.3.298`, `0.3.313`, and `0.3.320` points are
 /// absent, so they are not maintained pairs even though their patch numbers
 /// would satisfy the coupling predicate.
-const MAINTAINED_PAIRS: [PairVersions; 35] = [
+const MAINTAINED_PAIRS: [PairVersions; 50] = [
     PairVersions {
         package: "0.3.284",
         native: "2.1.284",
@@ -199,6 +199,66 @@ const MAINTAINED_PAIRS: [PairVersions; 35] = [
         package: "0.3.322",
         native: "2.1.322",
     },
+    PairVersions {
+        package: "0.3.323",
+        native: "2.1.323",
+    },
+    PairVersions {
+        package: "0.3.324",
+        native: "2.1.324",
+    },
+    PairVersions {
+        package: "0.3.325",
+        native: "2.1.325",
+    },
+    PairVersions {
+        package: "0.3.326",
+        native: "2.1.326",
+    },
+    PairVersions {
+        package: "0.3.327",
+        native: "2.1.327",
+    },
+    PairVersions {
+        package: "0.3.328",
+        native: "2.1.328",
+    },
+    PairVersions {
+        package: "0.3.329",
+        native: "2.1.329",
+    },
+    PairVersions {
+        package: "0.3.330",
+        native: "2.1.330",
+    },
+    PairVersions {
+        package: "0.3.331",
+        native: "2.1.331",
+    },
+    PairVersions {
+        package: "0.3.332",
+        native: "2.1.332",
+    },
+    PairVersions {
+        package: "0.3.333",
+        native: "2.1.333",
+    },
+    PairVersions {
+        package: "0.3.334",
+        native: "2.1.334",
+    },
+    PairVersions {
+        package: "0.3.335",
+        native: "2.1.335",
+    },
+    PairVersions {
+        package: "0.3.336",
+        native: "2.1.336",
+    },
+    PairVersions {
+        package: "0.3.337",
+        native: "2.1.337",
+    },
 ];
 
 impl ClaudeAgentSdkPackageNativePair {
@@ -206,7 +266,7 @@ impl ClaudeAgentSdkPackageNativePair {
     pub const DEFAULT: Self = Self(9);
 
     /// Every maintained coupled pair, ordered by publication. The
-    /// unpublished `0.3.297`, `0.3.298` and `0.3.313` points are absent.
+    /// unpublished `0.3.297`, `0.3.298`, `0.3.313` and `0.3.320` points are absent.
     pub const MAINTAINED: [Self; MAINTAINED_PAIRS.len()] = {
         let mut pairs = [Self(0); MAINTAINED_PAIRS.len()];
         let mut index = 0;

@@ -43,13 +43,12 @@ never transfers back.
 ## Subscription Authority
 
 Usage draws from the user's own Claude subscription limits. Anthropic's
-Help Center article "Use the Claude Agent SDK with your Claude plan" is the
-first-party authority, and it explicitly names third-party applications. That
-statement is current but provisional: it was rechecked on `2026-09-02`, it
-pauses a previously announced change, and Anthropic promises notice before
-anything takes effect. Re-read and re-freeze it before publishing a support
-claim, before a release that first ships this route, and before any Agent SDK
-Contract 029 checkpoint. A changed statement is a stop, not a downgrade.
+Help Center article explicitly includes third-party applications and still
+pauses its earlier proposal. [Research 505](../research/505-claude-agent-sdk-0-3-337-identity.md#subscription-authority)
+records the `2026-12-07` check. Re-read and freeze the statement before
+publishing a support claim, before a release that first ships this route,
+and before any Agent SDK Contract 029 checkpoint. Stop qualification if
+Anthropic changes the current subscription terms.
 
 ## Credential Non-Custody
 
@@ -148,13 +147,21 @@ exact one-point claims. The open path has one narrow observation-only exception
 for a newer Node runtime that passes the sidecar floor:
 
 - `claude-agent.sdk.package`: `@anthropic-ai/claude-agent-sdk`
-  `0.3.284..=0.3.322`, excluding the unpublished `0.3.297`, `0.3.298`,
-  `0.3.313`, and `0.3.320` points (Research 472)
-- `claude-agent.sdk.native`: `2.1.284..=2.1.322`, coupled point-for-point to
+  `0.3.284..=0.3.337`, excluding the unpublished `0.3.297`, `0.3.298`,
+  `0.3.313`, and `0.3.320` points.
+  [Research 472](../research/472-claude-agent-sdk-0-3-317-qualification.md#claims-and-preserved-boundaries)
+  records the first three gaps and
+  [Research 480](../research/480-claude-agent-sdk-0-3-322-identity.md#decision)
+  records `0.3.320`.
+- `claude-agent.sdk.native`: `2.1.284..=2.1.337`, coupled point-for-point to
   the package version by each shipped `manifest.json` and excluding the
-  unpublished `2.1.297`, `2.1.298`, `2.1.313`, and `2.1.320` points (Research 472)
+  unpublished `2.1.297`, `2.1.298`, `2.1.313`, and `2.1.320` points.
+  [Research 472](../research/472-claude-agent-sdk-0-3-317-qualification.md#claims-and-preserved-boundaries)
+  records the first three gaps and
+  [Research 478](../research/478-claude-code-response-only-2-1-322-identity.md#official-identity)
+  records `2.1.320`.
 - `claude-agent.sdk.node`: maintained Node `22.23.2..=22.23.3` (satisfying the
-  upstream `>=18.0.0` requirement; Research 387)
+  upstream Node requirement; Research 387)
 - `claude-agent.sdk.wire`: exact `swallowtail-claude-agent-sdk-jsonl-v1`
   (opaque)
 - `claude-agent.sdk.sidecar`: the exact source-tagged sidecar revision
@@ -178,9 +185,11 @@ qualification.
 Research480 freezes SDK0.3.318/.319/.321/.322 and their matching native binaries.
 [Original qualification on trusted disposable Linux x64 and Darwin arm64](../knowledge/operations/claude-agent-sdk-trusted-qualification.md)
 executes every frozen pair and the0.3.317 control through the selected SDK options
-and shipped sidecar. The maintained map now includes those four exact pairs.
-Package/native v1 extends through318; v2 starts319. The default293 pair, older
-points, independent Node22.23.2..22.23.3 axis and frozen live evidence remain.
+and shipped sidecar. The maintained map includes those four exact pairs.
+[Research 505](../research/505-claude-agent-sdk-0-3-337-identity.md) binds
+the fifteen later pairs through `0.3.337`/`2.1.337` to their official artifacts.
+Package/native v1 extends through `0.3.318`/`2.1.318`. The later published
+pairs use v2. The default pair is `0.3.293`/`2.1.293`.
 
 ### Permission behavior revisions
 
@@ -247,8 +256,8 @@ module path and the shipped native manifest from the host-supplied manifest
 path. Preparation selects an exact coupled package/native point with
 `ClaudeAgentSdkSessionPreparation::with_package_native_pair`; the finite
 `ClaudeAgentSdkPackageNativePair` table covers `0.3.284`/`2.1.284` through
-`0.3.322`/`2.1.322` over every published point (the unpublished `0.3.297`,
-`0.3.298`, and `0.3.313` are absent). The pair is an opaque struct over one
+`0.3.337`/`2.1.337` over every published point (the unpublished `0.3.297`,
+`0.3.298`, `0.3.313`, and `0.3.320` are absent). The pair is an opaque struct over one
 static row: `MAINTAINED` lists every row in publication order, and
 `from_package_version` or `from_versions` names one row from the exact
 versions a consumer already holds. Existing callers retain the `.293` pair by default. The
@@ -577,7 +586,7 @@ value is in that open-time list, so an unsupported model is rejected before
 `Query.setModel` is called.
 
 `set_model` reports the exact model returned by the sidecar only when the SDK
-supplies that value. The qualified SDK declaration through `0.3.322` exposes
+supplies that value. The qualified SDK declaration through `0.3.337` exposes
 `Query.setModel` without a returned model value, so its normal outcome is the
 typed `swallowtail.claude-agent.sdk.model_change_unconfirmed` failure. In that
 outcome the previously confirmed model remains effective. No requested value
@@ -594,7 +603,7 @@ scope.
 
 ## Resume And Session Listing
 
-The qualified SDK declaration through `0.3.322` exposes `persistSession`, `resume`, and
+The qualified SDK declaration through `0.3.337` exposes `persistSession`, `resume`, and
 `resumeSessionAt` on `Options`, plus the bounded `listSessions` function. The
 prepared profile keeps persistence disabled by default. Calling
 `with_persist_session(true)` opts into provider-owned retention, adds the
@@ -630,12 +639,19 @@ transcript content.
 
 ## Client MCP Servers
 
-The qualified SDK declaration through `0.3.322` exposes `Options.mcpServers`, `strictMcpConfig`, and
+The qualified SDK declaration through `0.3.337` exposes `Options.mcpServers`, `strictMcpConfig`, and
 `Query.mcpServerStatus()`. This route maps only consumer-declared **stdio**
 servers. SSE and HTTP configs carry URLs and optional headers; in-process
 `sdk` servers execute callbacks inside the sidecar. Neither shape is
 representable. Managed MCP (`managedMcpServers`) stays withheld: the route
-still passes `settingSources: []`.
+still passes `settingSources: []`. From `0.3.333`, the SDK defaults to
+sending declared stdio MCP configuration during initialize. Earlier
+qualified pairs use argv. The prepared route still requires connected
+status for each required server and mediates each declared tool call.
+The original artifacts from SDK `0.3.323` can attach native metadata to
+MCP status rows. The sidecar checks the reported transport when present
+and keeps the projected status limited to the declared server and its
+connection outcome.
 
 `ClaudeAgentSdkSessionProfile` stays `Copy`. Declared servers live on
 `ClaudeAgentSdkMcpBinding`, produced by `with_mcp_servers`. Preparation takes
@@ -676,14 +692,13 @@ declared optional field, including `source` added at `0.3.274`, and discards
 it, so a required connected server stays admitted
 however much declared metadata its row carries, and `failed`, `needs-auth`,
 and `disabled` rows reach their bounded failure codes instead of collapsing
-into `mcp_status_invalid`. Raw error text, configuration, URLs, headers,
-paths, and tool descriptions never cross into open evidence, and any row key
-the declaration does not permit — or a row count, name, or status outside the
-declared set — still fails the open. The pre-repair contradiction is frozen
-with the full Card 145 Desktop diagnostic tuple and the row-shape corpus in
-the adapter's bounded regression fixtures; the only shape the frozen
-artifacts cannot settle is whether a real native row ever carries an
-undeclared top-level field, which stays fail-closed.
+into `mcp_status_invalid`. The 0.3.323 through 0.3.337 originals add
+`transport: "stdio"` as the sole undeclared field the sidecar admits and
+discards for those pairs. Other undeclared keys and invalid row counts,
+names, or statuses fail the open. Raw error text, configuration, URLs,
+headers, paths, and tool descriptions stay inside the sidecar. The Card 145
+Desktop diagnostic and the adapter's bounded regression fixtures retain
+the original row-shape contradiction.
 
 Every admitted MCP call goes through `canUseTool` exactly like `Edit` or
 `Bash`. `Options.allowedTools` is never set, including under `acceptEdits`.
@@ -768,10 +783,8 @@ carrier `swallowtail-claude-agent-sdk-registered-tool-mcp-v1`,
 `private-loopback-http` plus `mediated-stdio-proxy`, and MCP `2025-11-25`.
 Research 315 rebound the route's wrapper/native axes to `0.3.270`/`2.1.270`,
 and Research 367 rebound them to `0.3.284`/`2.1.284`. Research 416 extended
-the package/native segment through `0.3.293`/`2.1.293`; Research 420 extends
-it through `0.3.322`/`2.1.322` without extending that live evidence, so the
-compiled tuple projects the
-unqualified truth with the reason `live_tuple_not_compiled` until a separately
+the package/native segment through `0.3.293`/`2.1.293`. The maintained package/native segment now ends at
+`0.3.337`/`2.1.337`. The compiled tuple projects unqualified live evidence with the reason `live_tuple_not_compiled` until a separately
 authorized live requalification runs on the new tuple. The qualification
 additionally requires the compiled tuple to equal the frozen live tuple, so a
 rebind can never silently inherit it; off the Darwin arm64 target the

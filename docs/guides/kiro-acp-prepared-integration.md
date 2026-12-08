@@ -14,7 +14,7 @@ Initialize may omit `agentInfo`. Any reported name and version must agree with
 `kiro-cli` and the selected release.
 
 The owner-only state and explicit-environment boundaries are governed by
-[Contract 023](../knowledge/contracts/023-harness-operation-isolation-and-native-boundary.md#kiro-acp-owner-only-state).
+[Kiro ACP Owner-Only State](generic-acp-prepared-integration.md#kiro-acp-owner-only-state).
 The `2.21.4` claim remains in force until exact ACP proof establishes the
 effects of owner-only state on a later artifact.
 

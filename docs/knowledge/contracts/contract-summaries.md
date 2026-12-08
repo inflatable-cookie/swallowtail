@@ -17,8 +17,6 @@ contract file owns the exact rules.
     route separate identities.
   - **006** separates harness interaction from direct model inference, and
     access profiles from operation shapes.
-  - **007** keeps model artifact, serving runtime, deployment, facade, and
-    route separate.
   - **008** governs driver roles, configured instances, access state, and
     side-effect-free preflight.
   - **009** defines the async operation lifecycle: scoped handles, events,
@@ -41,8 +39,6 @@ contract file owns the exact rules.
     provider usage or limit evidence.
   - **015** governs ACP wire negotiation, delegated-credential activation,
     form elicitation, and execution-host callback authority.
-  - **016** adds resource-free direct sessions with connection-bound
-    continuation and exact billed-cost evidence.
 
 ## Persistent State, Serving, And Transport (017-035)
 
@@ -54,8 +50,6 @@ contract file owns the exact rules.
   isolation claim. Any deadline-transferred cleanup retains the enclosing
   lease owner under a pre-effect reap reservation. Newest-first history
   browsing is Contract 054, not load readiness.
-- **018** governs owned ephemeral serving. The original llama.cpp route was
-  removed in v0.8.
 - **019** governs in-process SDK drivers, foreign-language SDK sidecars,
   explicit client configuration, delegated SDK credentials, and cleanup truth
   across attested-tree and explicit root-only degraded platform postures. A
@@ -69,32 +63,12 @@ contract file owns the exact rules.
   traffic without relabeling it as inference, and records that the current
   common catalogue request has a deadline but no independent cancellation
   control.
-- **021** makes provider-managed background execution, required temporary
-  retention, bounded stream reattachment, and remote cancellation truth
-  explicit and opt-in.
-- **022** governs provider-hosted agent resources, durable retention,
-  provider-managed recovery, authoritative persisted events, and remote
-  deletion truth.
 - **023** makes harness isolation operation-shape neutral and keeps provider
   permissions, native budgets, retained state, and optional sandboxing
   separate from host deadline, cancellation, and process authority.
 - **024** permits structural Chat Completions codec reuse while keeping
   provider access, model, capability, lifecycle, evidence, retry, and fallback
   semantics inside separately qualified adapters.
-- **025** makes provider-owned direct conversations explicit interactive
-  session postures. It keeps the realized operation-owned delete-on-close
-  route separate from a contracted retained resource-free load route with
-  exact binding, bounded ordered replay, preservation on close, and separately
-  authorized cleanup. Regional workspace access, response storage, item
-  inventory, deletion truth, cancellation, load, and cleanup remain
-  independent.
-- **026** adds a separate realtime-media interactive role with exact media
-  formats, bounded redacted chunks, native response cancellation,
-  consumer-owned device and playback truth, and joined duplex cleanup.
-- **027** makes provider-planned connection replacement explicit and bounded,
-  keeps resumable provider handles private and operation-scoped, and separates
-  rollover from reconnect, reattachment, retry, consumer resume, and durable
-  state.
 - **028** separates prompt, steering, follow-up, abort, command
   acknowledgement, and extension-UI relay for harness RPCs. It keeps
   downstream provider/model identity exact, ambient read intent uncontained,
@@ -110,14 +84,6 @@ contract file owns the exact rules.
   Scope follows tier: tier 1 keeps exact qualification and No Terminal Stop,
   generic ACP descriptors qualify by one per-descriptor scenario, and cut
   routes get no new adaptation tasks.
-- **030** adds a locally continued direct-session profile. Every provider
-  attempt needs explicit consumer authorization; tool execution remains
-  downstream while provider-private continuation stays bounded, redacted,
-  route-bound, ephemeral, and distinct from provider cache or consumer memory.
-- **031** governs attach-only native model runtimes. It keeps exact runtime
-  version, installed and running inventory, selected route, artifact identity,
-  and invocation-caused model residency separate without granting
-  installation, model mutation, unload, or serving-lifecycle authority.
 - **032** adds target-aware installed-executable discovery. It binds one
   opaque host-approved candidate, exact version axis, deadline, cancellation,
   authoritative host, qualified/unverified-newer/incompatible classification,
@@ -159,9 +125,7 @@ contract file owns the exact rules.
   archive, restore, history removal, data deletion, hard deletion, and
   driver-owned cleanup; binds exact inactive targets; preserves version and
   capability truth; and requires explicit destructive authority and
-  uncertainty. Its Kimi local-server addition keeps REST/WebSocket archive and
-  restore separate from ACP, requires explicit cross-transport binding import,
-  and qualifies no deletion.
+  uncertainty.
 - **039** permits exact provider routes to project one operation-private
   plain-text or schema-bearing session, connection, process, or provider
   resource into a bounded structured
@@ -182,11 +146,6 @@ contract file owns the exact rules.
   separate. It requires explicit recovery and bounded reattachment agreements,
   exact cursor continuity, no prompt replay, safe uncertainty, and joined
   cleanup.
-- **043** keeps one-child-per-turn harness continuation separate from
-  consumer-owned transactional transcript replay. Private continuation cannot
-  mint public load or resume; failed-turn commit, cancellation, bounds,
-  provider state, attached-service preservation, and joined cleanup remain
-  exact.
 - **044** adds operation-local observable activity identity, exact lifecycle
   and disclosure fidelity, typed content streams, tool and request
   correlation, provider-visible reasoning summaries, typed task-list

@@ -114,4 +114,4 @@ claims. Contract 036 release compatibility remains a separate gate.
 - [Claude Code 2.1.295 release](https://github.com/anthropics/claude-code/releases/tag/v2.1.295)
 - [npm registry metadata](https://registry.npmjs.org/@anthropic-ai%2Fclaude-code)
 - [Contract 029](../knowledge/contracts/029-interface-version-qualification-and-compatibility.md)
-- [Contract 023, Claude Code Headless Safety And Stream Adaptation](../knowledge/contracts/023-harness-operation-isolation-and-native-boundary.md#claude-code-headless-safety-and-stream-adaptation)
+- [Contract 023, Claude Code Headless Safety And Stream Adaptation (v0.7.1)](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/knowledge/contracts/023-harness-operation-isolation-and-native-boundary.md#claude-code-headless-safety-and-stream-adaptation)

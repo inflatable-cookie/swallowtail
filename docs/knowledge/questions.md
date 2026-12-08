@@ -52,7 +52,7 @@ Research 397 confirmed that Cline advertises and implements ACP `session/load`. 
 Status: answered 2026-10-09
 Answer: Approve (Tom). Limited archive-identity exception for this one
 consumed diagnostic; see
-[Consumed Initialize Archive Exception](contracts/023-harness-operation-isolation-and-native-boundary.md#consumed-initialize-archive-exception).
+[Consumed Initialize Archive Exception](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/knowledge/contracts/023-harness-operation-isolation-and-native-boundary.md#consumed-initialize-archive-exception).
 Asked: 2026-10-09
 
 The brief named archive `98640ca0…`; the executed pairing is executable

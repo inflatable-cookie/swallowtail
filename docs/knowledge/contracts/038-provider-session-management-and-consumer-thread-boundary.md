@@ -194,35 +194,6 @@ infer a stronger result from HTTP success, empty JSON, connection close, local
 file absence, or a provider notification alone unless its exact contract makes
 that evidence authoritative.
 
-### Claude Agent ACP
-
-The qualified Claude Agent ACP `0.53.0..=0.98.0` range advertises independent
-close and delete capabilities at every supported point (Research 373, 446, 460). Exact
-tagged handler, test, ACP SDK, and Agent SDK evidence qualifies:
-
-- native close for one active session; it preserves persistent history
-- delete for active or inactive sessions
-- `ProviderDataDeleted` for the harness-owned primary session transcript
-- `ProviderDefinedDescendants` for the recursively removed sibling session
-  directory
-- through `0.88.0`, provider rejection for a missing or repeated close or delete
-- from `0.89.0`, an empty success for `closeSession` of a session that is not
-  loaded
-- through `0.90.0`, delete of an absent transcript still calls Agent SDK
-  `deleteSession` and throws for the selected non-AIR client
-- from `0.91.0`, `deleteSessionIfStored` returns an empty success for an
-  absent transcript on the selected non-AIR client
-
-Live close of a session in memory and delete of a stored transcript still
-return an empty object. The empty close or unstored-delete success is not
-`ProviderHardDeleted`.
-
-This classification does not claim secure erasure or deletion of Anthropic API
-service data, account analytics, logs, or backups. It is not
-`ProviderHardDeleted`. Exact `0.62.0` retains the prior behavior, while exact
-`0.63.0` through `0.98.0` add no stronger lifecycle authority. Later stable
-versions remain visible and unverified.
-
 ### OpenCode HTTP/SSE
 
 Exact OpenCode `2.4.5` exposes `DELETE /api/session/{sessionID}` and
@@ -236,90 +207,6 @@ Deletion reports `ProviderDataDeleted` with
 A disconnect, deadline, or ambiguous response after dispatch stays
 unconfirmed. Closing a local handle leaves the attached server running.
 [Shipped qualification](../../research/504-opencode-http-2-4-5-qualification.md).
-
-
-### Kimi Code Local Server
-
-Kimi Code local server is a separate driver and transport from Kimi ACP. The
-first claim targets exact executable releases `0.28.1` and `0.29.0`,
-`kimi web --no-open`, local REST, and WebSocket protocol version `2`.
-
-The route may qualify:
-
-- reversible archive through
-  `POST /api/v1/sessions/{session_id}:archive`
-- reversible restore through
-  `POST /api/v1/sessions/{session_id}:restore`
-
-It does not qualify deletion. A deprecated provider schema name that aliases
-the archive response is not delete evidence.
-
-The configured instance binds one exact server endpoint, exact server metadata,
-Kimi executable release, execution host, Kimi state-root resource identity,
-and opaque bearer credential lease. Attached and owned-foreground server
-topologies remain distinct. Owned execution starts one foreground child,
-waits for health and exact metadata, and joins it on close. Attached execution
-never stops the external server.
-
-An ACP management or resume binding cannot be relabelled as a local-server
-binding. One explicit consumer-authorized import may issue a new local-server
-management binding only after proving:
-
-- the exact Kimi release and execution host match
-- both routes bind the same opaque Kimi state-root resource
-- the authenticated server reports the expected configured-instance metadata
-- the exact target session exists through the local-server route
-- the requested local-server lifecycle capability is qualified
-
-A provider family match, raw session id, list result, path, diagnostic, or
-copied binding is insufficient. Import grants only the capabilities of the new
-route. It does not grant load, resume, archive, restore, or delete authority to
-ACP.
-
-### Gemini CLI Stored Transcript
-
-Gemini CLI ACP and headless remain separate transports. ACP does not advertise
-ACP `session/delete`. The installed executable exposes a separate
-`--delete-session <identifier>` control across the qualified
-`0.51.0..=0.52.0` headless range.
-
-The first Gemini management binding may be issued only after successful
-terminal completion for a transcript whose session id was selected by that
-Swallowtail headless run. `RunHandle::take_management_binding` returns it at
-most once. It binds:
-
-- the exact Gemini executable observation and compatibility assessment
-- the headless driver and stored-transcript management role
-- execution host and approved executable target
-- exact working resource and project-scoped storage identity
-- the Swallowtail-selected opaque session id
-
-An ACP session id, list index, list output, copied string, filesystem path, or
-arbitrary CLI argument is not a management binding. Cross-transport ACP import
-is outside this claim. The opt-in temporary-cleanup profile never returns a
-management binding.
-
-The intended route outcome is `HistoryRemoved`, but the qualified
-`0.51.0..=0.52.0` absence check is not side-effect free. The provider command
-prints a success line after its storage helper returns, while storage cleanup
-catches some local unlink failures. Exact source also shows that
-`--list-sessions` runs summary generation before listing and may issue a model
-request plus append summary or scratchpad metadata to retained transcripts.
-It therefore cannot be described or used as read-only reconciliation.
-
-Process exit, the success line, and a stateful list result are each
-insufficient to confirm removal. Swallowtail therefore advertises no Gemini
-provider-session management binding or `HistoryRemoved` outcome. The opt-in
-operation-owned cleanup profile issues one exact delete attempt, performs no
-list confirmation, and reports removal unconfirmed. A future confirmation path
-must be explicitly qualified as side-effect free and must not expose the first
-user message in stable diagnostics.
-
-The exact route has no archive or restore claim. It requires an inactive
-target. A target still present after the command is not deleted. Cancellation,
-deadline, process loss, malformed output, or failed reconciliation after
-dispatch leaves history-removal truth unconfirmed. No retry or direct
-filesystem deletion is permitted.
 
 ## Destructive Authority
 

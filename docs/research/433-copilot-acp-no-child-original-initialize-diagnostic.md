@@ -45,7 +45,7 @@ run proceeded through that gate. Authority, attempt, and execution records
 have no exception field. Tom answered “Approve” to decision
 `f5a0b303-deee-40fd-be71-abf596f1cb0e`, accepting this one historical
 diagnostic under the
-[Consumed Initialize Archive Exception](../knowledge/contracts/023-harness-operation-isolation-and-native-boundary.md#consumed-initialize-archive-exception).
+[Consumed Initialize Archive Exception (v0.7.1)](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/knowledge/contracts/023-harness-operation-isolation-and-native-boundary.md#consumed-initialize-archive-exception).
 [Q-007](../knowledge/questions.md#q-007) is answered. The stop-rule breach is
 not erased. Future identity mismatches still stop. Parent 119 stays blocked.
 Frozen records and the diagnostic script are not edited.

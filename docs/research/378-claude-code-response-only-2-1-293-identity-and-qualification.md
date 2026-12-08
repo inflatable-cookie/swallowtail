@@ -122,7 +122,7 @@ does not establish a release baseline, tag, or publication authority.
 - [GitHub `v2.1.290` release](https://github.com/anthropics/claude-code/releases/tag/v2.1.290)
 - [GitHub `v2.1.293` release](https://github.com/anthropics/claude-code/releases/tag/v2.1.293)
 - [Claude Code release channels](https://code.claude.com/docs/en/setup#configure-release-channel)
-- [Contract 023 ruling](../knowledge/contracts/023-harness-operation-isolation-and-native-boundary.md#claude-code-response-only-linked-instructions)
+- [Contract 023 ruling (v0.7.1)](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/knowledge/contracts/023-harness-operation-isolation-and-native-boundary.md#claude-code-response-only-linked-instructions)
 - [Contract 029](../knowledge/contracts/029-interface-version-qualification-and-compatibility.md)
 - [Contract 036](../knowledge/contracts/release.md)
 - [Response-only `2.1.281` baseline evidence](348-claude-code-2-1-281-narrowed-response-only-claim.md)

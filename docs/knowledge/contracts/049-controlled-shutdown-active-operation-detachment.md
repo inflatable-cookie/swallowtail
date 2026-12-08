@@ -93,19 +93,6 @@ SSE close and exact inbox reconciliation on OpenCode 2.4.5. The owned
 prompting entry uses the gateway agreement and keeps the foreground server
 tied to its session. [OpenCode admission](042-harness-managed-recovery-and-active-turn-reattachment.md#opencode-http).
 
-## Kimi Local-Server Mapping
-
-`kimi-code.local-server` implements active-turn detachment for explicitly
-selected interactive sessions on qualified externally attached
-`0.28.1..=0.37.2` servers. The turn must have emitted an exact persisted
-Contract 048 operation checkpoint before local ownership can be recovered.
-
-Detachment closes and joins only the WebSocket observer. It sends no `abort`,
-prompt, callback answer, session action, or reattachment request. Manual
-permission mode, callback-bearing sessions, structured runs, owned foreground
-servers, and unverified-newer versions expose no control. Ordinary close still
-uses the existing exact Kimi abort path.
-
 ## Conformance
 
 Portable and route tests cover:

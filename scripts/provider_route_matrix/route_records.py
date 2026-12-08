@@ -27,7 +27,7 @@ question_by_route = {
     row["route_id"]: row["question_exchange"]
     for row in rows
 }
-for route in ["claude-agent.acp", "codex.app-server; codex.exec", "opencode.http"]:
+for route in ["claude-agent.acp", "codex.app-server; codex.exec"]:
     if question_by_route.get(route) != "Yes":
         raise SystemExit(f"typed question exchange is not realized: {route}")
 

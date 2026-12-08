@@ -97,6 +97,7 @@ impl InteractiveSessionDriver for OpenCodeHttpDriver {
         services: HostServices,
     ) -> BoxFuture<'_, Result<Box<dyn InteractiveSessionHandle>, RuntimeFailure>> {
         Box::pin(async move {
+            require_recovery_admission()?;
             validate_open(&plan, &request, &services)?;
             self.session(
                 &self.attach(&plan)?,
@@ -119,6 +120,7 @@ impl InteractiveSessionDriver for OpenCodeHttpDriver {
         services: HostServices,
     ) -> BoxFuture<'_, Result<LoadedSession, RuntimeFailure>> {
         Box::pin(async move {
+            require_recovery_admission()?;
             require_continuity(&plan, Capability::LoadSession)?;
             let resource = request.working_resource()
                 .ok_or_else(|| unsupported("a resource-free session load"))?;
@@ -167,6 +169,7 @@ impl InteractiveSessionDriver for OpenCodeHttpDriver {
         services: HostServices,
     ) -> BoxFuture<'_, Result<Box<dyn InteractiveSessionHandle>, RuntimeFailure>> {
         Box::pin(async move {
+            require_recovery_admission()?;
             require_continuity(&plan, Capability::Resume)?;
             validate_attachment_request(
                 &plan,
@@ -193,6 +196,10 @@ impl InteractiveSessionDriver for OpenCodeHttpDriver {
             ).await
         })
     }
+}
+
+fn require_recovery_admission() -> Result<(), RuntimeFailure> {
+    Err(unsupported("interactive sessions without qualified provider-managed recovery"))
 }
 
 impl ProviderSessionCatalogueDriver for OpenCodeHttpDriver {

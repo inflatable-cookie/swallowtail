@@ -41,6 +41,7 @@ fn test_model() -> ModelRef {
 struct TestEnv {
     driver: DriverDescriptor,
     instance: ConfiguredInstance,
+    profile: AccessProfile,
     access_evidence: PreparedAccessEvidence,
     interactive: PreflightPlan,
     reconciliation: PreflightPlan,
@@ -238,6 +239,7 @@ impl TestEnv {
         Self {
             driver,
             instance,
+            profile,
             access_evidence,
             interactive,
             reconciliation,
@@ -329,6 +331,162 @@ impl Drop for TempPng {
 struct AttachmentCounts {
     materializations: AtomicUsize,
     releases: AtomicUsize,
+}
+
+struct CountingCredential {
+    inner: Arc<dyn CredentialService>,
+    acquired: Arc<AtomicUsize>,
+    released: Arc<AtomicUsize>,
+}
+
+impl CredentialService for CountingCredential {
+    fn acquire(
+        &self,
+        scope: ScopeId,
+        reference: CredentialRef,
+        audience: EndpointAudience,
+    ) -> BoxFuture<'static, Result<CredentialLease, RuntimeFailure>> {
+        let future = self.inner.acquire(scope, reference, audience);
+        let acquired = self.acquired.clone();
+        Box::pin(async move {
+            let lease = future.await?;
+            acquired.fetch_add(1, Ordering::SeqCst);
+            Ok(lease)
+        })
+    }
+
+    fn release(&self, lease: CredentialLease) -> BoxFuture<'static, CleanupOutcome> {
+        let future = self.inner.release(lease);
+        let released = self.released.clone();
+        Box::pin(async move {
+            let outcome = future.await;
+            if outcome == CleanupOutcome::Clean {
+                released.fetch_add(1, Ordering::SeqCst);
+            }
+            outcome
+        })
+    }
+}
+
+#[test]
+fn interactive_admission_refuses_before_session_effects_after_probe_cleanup() {
+    block_on(async {
+        let mut server = V2TestServer::start(V2ServerState::default());
+        let mut env = TestEnv::new(server.endpoint());
+        let acquired = Arc::new(AtomicUsize::new(0));
+        let released = Arc::new(AtomicUsize::new(0));
+        env.services = env
+            .services
+            .clone()
+            .with_credential(Arc::new(CountingCredential {
+                inner: env.services.credential().unwrap().clone(),
+                acquired: acquired.clone(),
+                released: released.clone(),
+            }));
+        let deadline = Deadline::at(
+            env.services
+                .time()
+                .unwrap()
+                .now()
+                .saturating_add_duration(Duration::from_secs(10)),
+        );
+        let prepared = crate::prepare_opencode_attached(
+            crate::OpenCodePreparationInput::new(
+                env.instance.id().clone(),
+                env.instance.revision().clone(),
+                env.interactive.execution_host_id().clone(),
+                env.instance.target_reference().clone(),
+                env.profile.clone(),
+                env.access_evidence.clone(),
+            ),
+            crate::OpenCodePreparationProbe::new(
+                test_scope("admission-probe"),
+                deadline,
+                DiscoveryCancellation::new(),
+            ),
+            env.services.clone(),
+        )
+        .await
+        .expect("shared preparation succeeds");
+        assert_eq!(acquired.load(Ordering::SeqCst), 1);
+        assert_eq!(released.load(Ordering::SeqCst), 1);
+        let before = server.requests();
+        let plan = env.interactive.clone();
+        let binding = SessionResumeBinding::new(
+            SessionRef::new("ses_existing").unwrap(),
+            plan.instance_id().clone(),
+            plan.execution_host_id().clone(),
+            plan.model_route_id().unwrap().clone(),
+            plan.model_id().unwrap().clone(),
+            env.resource.clone(),
+            SessionAccessPolicy::ambient_harness(ResourceAccess::Read),
+        );
+        let open = OpenSessionRequest::from_plan(
+            &plan,
+            test_request_id("refuse-open"),
+            env.resource.clone(),
+            None,
+        )
+        .unwrap();
+        let load = LoadSessionRequest::from_plan(
+            &plan,
+            test_request_id("refuse-load"),
+            binding.clone(),
+            env.resource.clone(),
+            None,
+        )
+        .unwrap();
+        let resume = ResumeSessionRequest::from_plan(
+            &plan,
+            test_request_id("refuse-resume"),
+            binding,
+            env.resource.clone(),
+            None,
+        )
+        .unwrap();
+        let driver = prepared.low_level_driver();
+        let open_error = match driver
+            .open_session(plan.clone(), open, env.services.clone())
+            .await
+        {
+            Err(error) => error,
+            Ok(_) => panic!("open must refuse"),
+        };
+        let load_error = match driver
+            .load_session(plan.clone(), load, env.services.clone())
+            .await
+        {
+            Err(error) => error,
+            Ok(_) => panic!("load must refuse"),
+        };
+        let resume_error = match driver
+            .resume_session(plan, resume, env.services.clone())
+            .await
+        {
+            Err(error) => error,
+            Ok(_) => panic!("resume must refuse"),
+        };
+        for error in [open_error, load_error, resume_error] {
+            assert_eq!(
+                error.diagnostic().code(),
+                "swallowtail.opencode.unsupported"
+            );
+            assert!(
+                error
+                    .diagnostic()
+                    .message()
+                    .contains("provider-managed recovery")
+            );
+        }
+        assert_eq!(
+            server.requests(),
+            before,
+            "refusal must not send session or prompt requests"
+        );
+        assert_eq!(acquired.load(Ordering::SeqCst), 1);
+        assert_eq!(released.load(Ordering::SeqCst), 1);
+        server.shutdown();
+    });
 }
 
 struct FixtureAttachment {

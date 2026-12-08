@@ -1,16 +1,24 @@
-//! Private read-side client for the pinned OpenCode 2.4.5 wire.
+//! Private client for the pinned OpenCode 2.4.5 wire.
+mod callbacks;
+mod deletion;
+mod events;
 mod models;
+mod reconciliation;
 mod replay;
 mod sessions;
+mod turn;
 
 use crate::access::AccessLeases;
 use crate::driver::{Interrupt, OnInterrupt, race_controls};
 use crate::failure::failure;
 use crate::opencode_server_binding;
+use crate::protocol::SseDecoder;
 use crate::transport::transport_failure;
 use serde::{Deserialize, de::DeserializeOwned};
+use std::future::Future;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::task::{Context, Poll};
 use swallowtail_core::{
     CredentialMechanism, ExtensionNamespace, InstanceOwnership, PreflightPlan, ResourceAccess,
     SessionAccessPolicy,
@@ -19,7 +27,10 @@ use swallowtail_runtime::{
     CleanupOutcome, Deadline, HostServices, ImmediateCancellation, RuntimeFailure, ScopeId,
     WorkingResourceRef,
 };
-use swallowtail_transport_http::{HttpRequest, HttpTransport, Method};
+use swallowtail_transport_http::{
+    HttpRequest, HttpResponse, HttpTransport, Method, StreamError, StreamItem as SharedStreamItem,
+    Subscription as SharedSubscription, TransportError,
+};
 
 const VERSION: &str = "2.4.5";
 const RESPONSE_LIMIT: usize = 4 * 1024 * 1024;
@@ -182,10 +193,10 @@ impl Read<'_> {
         Ok(())
     }
 
-    async fn get<T: DeserializeOwned>(
+    pub(super) async fn execute_raw(
         &self,
         request: HttpRequest,
-    ) -> Result<(T, usize), RuntimeFailure> {
+    ) -> Result<HttpResponse, RuntimeFailure> {
         let time = self.control.check(self.services)?;
         let cancellation = self.control.cancellation;
         let deadline = time.map(|(service, deadline)| service.wait_until(deadline));
@@ -202,10 +213,16 @@ impl Read<'_> {
         if let Some(interrupt) = race.interrupt {
             return Err(interrupted(interrupt));
         }
-        let response = race
-            .value
+        race.value
             .expect("drained HTTP request")
-            .map_err(transport_failure)?;
+            .map_err(transport_failure)
+    }
+
+    async fn get<T: DeserializeOwned>(
+        &self,
+        request: HttpRequest,
+    ) -> Result<(T, usize), RuntimeFailure> {
+        let response = self.execute_raw(request).await?;
         match response.status {
             200 => {}
             401 | 403 => {
@@ -223,6 +240,132 @@ impl Read<'_> {
         }
         let data = serde_json::from_slice(&response.body).map_err(|_| malformed())?;
         Ok((data, response.body.len()))
+    }
+}
+
+pub(super) struct EventSubscription(SharedSubscription<Vec<u8>, RuntimeFailure>);
+
+impl EventSubscription {
+    pub(super) async fn close(self) -> Result<(), RuntimeFailure> {
+        self.0.close().await.map_err(stream_failure)
+    }
+
+    pub(super) fn poll_next(
+        &mut self,
+        context: &mut Context<'_>,
+    ) -> Poll<Option<Result<Vec<u8>, RuntimeFailure>>> {
+        loop {
+            match self.0.poll_next(context) {
+                Poll::Ready(Some(Ok(SharedStreamItem::Body(event)))) => {
+                    return Poll::Ready(Some(Ok(event)));
+                }
+                Poll::Ready(Some(Ok(SharedStreamItem::Headers(_)))) => {}
+                Poll::Ready(Some(Err(error))) => {
+                    return Poll::Ready(Some(Err(stream_failure(error))));
+                }
+                Poll::Ready(None) => return Poll::Ready(None),
+                Poll::Pending => return Poll::Pending,
+            }
+        }
+    }
+}
+
+pub(super) fn subscribe_events(
+    scope: ScopeId,
+    endpoint: &str,
+    services: &HostServices,
+    cancelled: Arc<AtomicBool>,
+) -> Result<EventSubscription, RuntimeFailure> {
+    let request = HttpRequest::new(Method::Get, "/api/event")
+        .with_header("accept", "text/event-stream")
+        .with_response_limit(RESPONSE_LIMIT);
+    let subscription = HttpTransport::new()
+        .subscribe(
+            scope,
+            endpoint,
+            request,
+            SseDecoder::default(),
+            services,
+            cancelled,
+        )
+        .map_err(transport_failure)?;
+    Ok(EventSubscription(subscription))
+}
+
+pub(super) async fn execute_tracked<G: Send + 'static>(
+    scope: ScopeId,
+    endpoint: String,
+    request: HttpRequest,
+    services: &HostServices,
+    cancelled: Arc<AtomicBool>,
+    worker_guard: G,
+) -> Result<HttpResponse, RuntimeFailure> {
+    let blocking = services
+        .blocking_work()
+        .cloned()
+        .ok_or_else(|| transport_failure(TransportError::BlockingServiceMissing))?;
+    let (sender, receiver) = futures_channel::oneshot::channel();
+    blocking
+        .run(
+            scope,
+            Box::new(move || {
+                let _guard = worker_guard;
+                let result = HttpTransport::new().execute_blocking(&endpoint, request, &cancelled);
+                let _ = sender.send(result);
+                Ok(())
+            }),
+        )
+        .await
+        .map_err(|_| transport_failure(TransportError::Transport))?;
+    receiver
+        .await
+        .map_err(|_| transport_failure(TransportError::BlockingResultMissing))?
+        .map_err(transport_failure)
+}
+
+pub(super) async fn complete_before_deadline<T>(
+    work: impl Future<Output = Result<T, RuntimeFailure>>,
+    deadline: Option<Deadline>,
+    services: &HostServices,
+    cancelled: Arc<AtomicBool>,
+    timeout_code: &'static str,
+    timeout_message: &'static str,
+) -> Result<T, RuntimeFailure> {
+    let Some(deadline) = deadline else {
+        return work.await;
+    };
+    let time = services.time().ok_or_else(|| {
+        failure(
+            "swallowtail.opencode.v2.time_service_missing",
+            "Deadline-bound OpenCode v2 operation requires a time service",
+        )
+    })?;
+    if time.now() >= deadline.instant() {
+        cancelled.store(true, std::sync::atomic::Ordering::SeqCst);
+        return Err(failure(timeout_code, timeout_message));
+    }
+    let race = race_controls(
+        work,
+        None,
+        Some(time.wait_until(deadline)),
+        &cancelled,
+        OnInterrupt::Abandon,
+    )
+    .await;
+    match (race.value, race.interrupt) {
+        (Some(result), _) => result,
+        (None, _) => Err(failure(timeout_code, timeout_message)),
+    }
+}
+
+fn stream_failure(error: StreamError<RuntimeFailure>) -> RuntimeFailure {
+    match error {
+        StreamError::Transport(error) => transport_failure(error),
+        StreamError::Decode(error) => error,
+        StreamError::Status { .. } => failure(
+            "swallowtail.opencode.v2.sse_http_failed",
+            "OpenCode v2 SSE subscription failed",
+        ),
     }
 }
 
@@ -297,6 +440,24 @@ fn get(path: impl Into<String>) -> HttpRequest {
         .with_response_limit(RESPONSE_LIMIT)
 }
 
+fn post(path: impl Into<String>, body: Option<Vec<u8>>) -> HttpRequest {
+    let mut request = HttpRequest::new(Method::Post, path)
+        .with_header("accept", "application/json")
+        .with_response_limit(RESPONSE_LIMIT);
+    if let Some(body) = body {
+        request = request
+            .with_header("content-type", "application/json")
+            .with_body(body);
+    }
+    request
+}
+
+fn delete(path: impl Into<String>) -> HttpRequest {
+    HttpRequest::new(Method::Delete, path)
+        .with_header("accept", "application/json")
+        .with_response_limit(RESPONSE_LIMIT)
+}
+
 fn validate_cursor(cursor: &str, limit: usize) -> Result<(), RuntimeFailure> {
     if cursor.is_empty()
         || cursor.len() > limit
@@ -351,5 +512,7 @@ fn malformed() -> RuntimeFailure {
     )
 }
 
+#[cfg(test)]
+mod slice2_tests;
 #[cfg(test)]
 mod tests;

@@ -1,4 +1,4 @@
-use super::sessions::session_path;
+use super::sessions::{SessionOutcome, session_path};
 use super::{
     Attachment, CURSOR_LIMIT, Location, Page, Read, ReadControl, binding_mismatch, get, malformed,
     validate_cursor,
@@ -139,8 +139,23 @@ impl Attachment {
     }
 }
 
+#[derive(Default)]
+pub(super) struct ReplaySummary {
+    pub(super) latest_user_message_id: Option<String>,
+    pub(super) trailing_idle_outcome: Option<SessionOutcome>,
+}
+
 impl Read<'_> {
     async fn replay(&self, session: &SessionRef) -> Result<Vec<SessionReplayItem>, RuntimeFailure> {
+        self.replay_with_summary(session)
+            .await
+            .map(|(items, _)| items)
+    }
+
+    pub(super) async fn replay_with_summary(
+        &self,
+        session: &SessionRef,
+    ) -> Result<(Vec<SessionReplayItem>, ReplaySummary), RuntimeFailure> {
         let directory = self.directory()?;
         let path = format!("{}/message", session_path(session)?);
         let mut next = None;
@@ -149,6 +164,8 @@ impl Read<'_> {
         let mut messages = Vec::new();
         let mut bytes = 0;
         let mut items = 0;
+        let mut summary = ReplaySummary::default();
+        let mut saw_any_message = false;
         for _ in 0..CONTINUITY_MAXIMUM_PAGES {
             let request = get(path.as_str()).with_query("limit", CONTINUITY_PAGE_LIMIT.to_string());
             // With no type filter all message variants participate on every page.
@@ -166,8 +183,19 @@ impl Read<'_> {
                 return Err(malformed());
             }
             for message in page.data {
-                if !message.id.starts_with("msg_") || !ids.insert(message.id) {
+                if !message.id.starts_with("msg_") || !ids.insert(message.id.clone()) {
                     return Err(malformed());
+                }
+                if !saw_any_message {
+                    saw_any_message = true;
+                    if let MessageKind::Idle { outcome } = &message.kind {
+                        summary.trailing_idle_outcome = *outcome;
+                    }
+                }
+                if summary.latest_user_message_id.is_none()
+                    && matches!(message.kind, MessageKind::User { .. })
+                {
+                    summary.latest_user_message_id = Some(message.id);
                 }
                 let parts = message.kind.parts(directory)?;
                 items += parts.len();
@@ -188,13 +216,14 @@ impl Read<'_> {
                     next = Some(cursor);
                 }
                 None => {
-                    return messages
+                    let replay = messages
                         .into_iter()
                         .rev()
                         .flatten()
                         .enumerate()
                         .map(|(sequence, part)| part.project(session, sequence as u64))
-                        .collect();
+                        .collect::<Result<Vec<_>, _>>()?;
+                    return Ok((replay, summary));
                 }
             }
         }
@@ -233,7 +262,10 @@ enum MessageKind {
     System,
     Skill,
     Compaction,
-    Idle,
+    Idle {
+        #[serde(default)]
+        outcome: Option<SessionOutcome>,
+    },
 }
 
 #[derive(Deserialize)]
@@ -365,7 +397,7 @@ impl MessageKind {
             | Self::System
             | Self::Skill
             | Self::Compaction
-            | Self::Idle => vec![configuration()],
+            | Self::Idle { .. } => vec![configuration()],
         };
         Ok(parts)
     }

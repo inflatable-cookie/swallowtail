@@ -15,9 +15,9 @@ section = "Research Records"
 # keeps a selector discoverable where docs, AGENTS.md or CI name it.
 
 [tasks."qa:docs:links"]
-run = "python3 scripts/check-docs-links.py"
+run = "python3 scripts/check-docs-links.py {args}"
 group = "Docs"
-description = "Check internal docs links and anchors."
+description = "Check internal docs links and anchors (--verbose prints the resolved-path list)."
 visibility = "public"
 
 [tasks."qa:docs:index:research"]

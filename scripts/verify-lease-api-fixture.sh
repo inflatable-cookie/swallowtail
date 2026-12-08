@@ -28,7 +28,9 @@ if [[ ${SWALLOWTAIL_OXIDE_EXEC_CHILD:-} != 1 ]]; then
     --host-tool bash "$fixture_repo_root/scripts/verify-lease-api-fixture.sh" "$@"
 fi
 
-fixture_root=$(mktemp -d)
+fixture_tmp_root=${TMPDIR:-/tmp}
+fixture_tmp_root=${fixture_tmp_root%/}
+fixture_root=$(mktemp -d "${fixture_tmp_root}/swallowtail-lease-api-fixture.XXXXXXXX")
 trap 'rm -rf "$fixture_root"' EXIT
 export CARGO_TARGET_DIR="$fixture_root/target"
 export CARGO_BUILD_BUILD_DIR="$fixture_root/build"

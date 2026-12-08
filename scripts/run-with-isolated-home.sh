@@ -40,7 +40,9 @@ if [[ $# -lt 1 ]]; then
   exit 2
 fi
 
-validation_isolated_home=$(mktemp -d)
+validation_tmp_root=${TMPDIR:-/tmp}
+validation_tmp_root=${validation_tmp_root%/}
+validation_isolated_home=$(mktemp -d "${validation_tmp_root}/swallowtail-isolated-home.XXXXXXXX")
 
 validation_restore_host_home() {
   export HOME="$validation_host_home"

@@ -26,9 +26,11 @@ Normal validation scripts:
   point-in-time proof; it does not reserve a number or bind the result to a
   later merge base. Research 442 records the merge-freshness evidence and the
   bounded fake: `effigy qa:docs:research:freshness:test`
-- `check-docs-links.py` — front-door Markdown links plus `docs/knowledge`,
-  `docs/guides` and `docs/research` bodies behind
-  `effigy qa:docs:links`
+- `check-docs-links.py` — front-door Markdown links plus `docs/releases`,
+  `docs/knowledge`, `docs/guides` and `docs/research` bodies behind
+  `effigy qa:docs:links`. Quiet by default: the resolved-path list only
+  prints with `--verbose`, and a failure finishes with a short per-link
+  summary
 - `validate-focused-packages.sh` — one nextest invocation and one
   warnings-denied all-target clippy invocation for one to four explicit
   workspace packages

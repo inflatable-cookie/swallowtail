@@ -29,11 +29,19 @@ impl DiscoveryDriver for AcpDriver {
         services: HostServices,
     ) -> BoxFuture<'_, Result<DiscoveryOutcome, RuntimeFailure>> {
         let harness = self.harness;
+        let Some(claim) = harness.compatibility_claim() else {
+            return Box::pin(async move {
+                Err(harness.failure(
+                    RouteFailure::VersionIncompatible,
+                    format!("{} has no qualified ACP release", harness.label),
+                ))
+            });
+        };
         Box::pin(async move {
             let outcome = probe_installed_executable_version_with_arguments(
                 request,
                 services,
-                harness.compatibility_claim(),
+                claim,
                 harness.version.probe_args,
                 harness.version.parse_stdout,
                 harness.probe_codes,

@@ -1,27 +1,33 @@
 #[path = "prepared_conformance.rs"]
 pub(crate) mod prepared;
 
-use crate::support::{FixtureHost, Scenario, close_session, selection, selection_with_access};
+use crate::support::{
+    FixtureHost, Scenario, close_session, expected_prompt_output, expected_session_id, selection,
+    selection_with_access,
+};
 use futures_executor::block_on;
 use futures_util::StreamExt;
 use swallowtail_adapter_acp::{
-    AcpHarness, AcpMcpPlacement, CLINE, COPILOT_CLI, DEEPAGENTS, GEMINI_CLI, GOOSE, KIRO,
+    AcpHarness, AcpMcpPlacement, CLAUDE_AGENT, CLINE, COPILOT_CLI, DEEPAGENTS, GEMINI_CLI, GOOSE,
+    KIRO, OH_MY_PI,
 };
 
-const ALL_HARNESSES: [&AcpHarness; 6] = [
+const ALL_HARNESSES: [&AcpHarness; 8] = [
     &GOOSE,
     &KIRO,
     &CLINE,
     &DEEPAGENTS,
     &COPILOT_CLI,
     &GEMINI_CLI,
+    &CLAUDE_AGENT,
+    &OH_MY_PI,
 ];
 
 pub(crate) fn expected_arguments(harness: &AcpHarness) -> &'static [&'static str] {
     match harness.route_id() {
-        "goose.acp" | "kiro.acp" => &["acp"],
+        "goose.acp" | "kiro.acp" | "oh-my-pi.acp" => &["acp"],
         "cline.acp" | "gemini-cli.acp" => &["--acp"],
-        "deepagents.acp" => &[],
+        "deepagents.acp" | "claude-agent.acp" => &[],
         "copilot-cli.acp" => &["--acp", "--stdio"],
         other => panic!("unexpected route {other}"),
     }
@@ -70,9 +76,13 @@ fn success_turn_uses_acp_only_and_joins_cleanup_for(harness: &'static AcpHarness
             .provider_session_ref()
             .expect("provider session exists")
             .as_provider_value(),
-        "opaque-fixture-session"
+        expected_session_id(harness)
     );
-    assert!(session.negotiated_model_options().is_none());
+    if harness.route_id() == "claude-agent.acp" {
+        assert!(session.negotiated_model_options().is_some());
+    } else {
+        assert!(session.negotiated_model_options().is_none());
+    }
     let mut turn = block_on(session.start_turn(
         TurnRequest::new(
             RuntimeTurnId::new("acp-turn").expect("valid turn"),
@@ -88,7 +98,7 @@ fn success_turn_uses_acp_only_and_joins_cleanup_for(harness: &'static AcpHarness
     assert_eq!(outcome.status(), &TerminalStatus::Completed);
     assert_eq!(
         outcome.output().expect("output exists").as_str(),
-        "fixture response."
+        expected_prompt_output(harness)
     );
     let mut events = turn.take_events().expect("events are available");
     let events = block_on(async move {
@@ -104,7 +114,7 @@ fn success_turn_uses_acp_only_and_joins_cleanup_for(harness: &'static AcpHarness
             .any(|event| matches!(event.kind(), RuntimeEventKind::OutputDelta))
     );
     assert!(!format!("{events:?}").contains("private fixture prompt"));
-    assert!(!format!("{outcome:?}").contains("fixture response"));
+    assert!(!format!("{outcome:?}").contains(expected_prompt_output(harness)));
     let observed = host.observed_process();
     assert_eq!(observed.arguments, expected_arguments(harness));
     assert!(
@@ -456,6 +466,163 @@ fn http_mcp_is_admitted_on_session_new_and_keeps_values_verbatim_for(harness: &'
         block_on(close_session(session, services)),
         CleanupOutcome::Clean
     );
+}
+
+fn expected_auth_code(harness: &AcpHarness) -> String {
+    let driver_id = harness.driver_descriptor();
+    let id = driver_id.identity().id().as_str();
+    if matches!(
+        harness.route_id(),
+        "kiro.acp" | "deepagents.acp" | "copilot-cli.acp"
+    ) {
+        format!("{id}.host_auth_required")
+    } else {
+        format!("{id}.auth_required")
+    }
+}
+
+#[test]
+fn permission_request_cancels_without_approval_and_joins_cleanup() {
+    for harness in ALL_HARNESSES {
+        permission_request_cancels_without_approval_and_joins_cleanup_for(harness);
+    }
+}
+
+fn permission_request_cancels_without_approval_and_joins_cleanup_for(harness: &'static AcpHarness) {
+    let (host, mut session, services) = open(harness, Scenario::Permission, "permission");
+    let mut turn = start(&mut *session, services.clone(), "permission-turn");
+    assert!(turn.take_callbacks().is_none());
+    let outcome = block_on(
+        turn.take_terminal_outcome()
+            .expect("terminal outcome is available"),
+    );
+    assert!(matches!(
+        outcome.status(),
+        TerminalStatus::ProviderRequestObserved(_)
+    ));
+    assert!(host.writes().iter().any(|message| {
+        message.get("method").and_then(serde_json::Value::as_str) == Some("session/cancel")
+            && message["params"]["sessionId"] == expected_session_id(harness)
+    }));
+    assert!(host.writes().iter().any(|message| {
+        message.get("id").and_then(serde_json::Value::as_u64) == Some(900)
+            && message["result"]["outcome"]["outcome"] == "cancelled"
+            && message["result"]["outcome"].get("optionId").is_none()
+    }));
+    assert_eq!(block_on(turn.close()), CleanupOutcome::NotApplicable);
+    assert_eq!(
+        block_on(close_session(session, services)),
+        CleanupOutcome::Clean
+    );
+    assert_eq!(host.releases(), 1);
+}
+
+#[test]
+fn session_new_auth_required_fails_closed_with_route_code_and_joins_cleanup() {
+    for harness in ALL_HARNESSES {
+        session_new_auth_required_fails_closed_with_route_code_and_joins_cleanup_for(harness);
+    }
+}
+
+fn session_new_auth_required_fails_closed_with_route_code_and_joins_cleanup_for(
+    harness: &'static AcpHarness,
+) {
+    let host_id = ExecutionHostId::new("fixture.host.auth-open").expect("valid host id");
+    let selected = selection(harness, host_id.clone());
+    let host = FixtureHost::new(harness, Scenario::AuthRequired);
+    let services = host.services(host_id);
+    let driver = selected.driver(
+        harness,
+        swallowtail_runtime::EnvironmentRef::new("acp.fixture.isolated")
+            .expect("valid environment"),
+    );
+    let error = match block_on(driver.open_session(
+        selected.plan,
+        OpenSessionRequest::new(
+            RequestId::new("acp-auth-open").expect("valid request"),
+            selected.resource,
+            None,
+            SessionPlanAgreement::explicit(
+                swallowtail_core::SessionAccessPolicy::ambient_harness(ResourceAccess::Read),
+                Some(swallowtail_core::SessionProviderStatePolicy::Prohibited),
+                Some(swallowtail_core::HarnessConfigurationPosture::Ambient),
+            ),
+        ),
+        services,
+    )) {
+        Err(error) => error,
+        Ok(_) => panic!("auth gate must fail closed"),
+    };
+    assert_eq!(error.diagnostic().code(), expected_auth_code(harness));
+    assert!(!format!("{error:?}").contains("private fixture prompt"));
+    assert!(!host.writes().iter().any(|message| {
+        message.get("method").and_then(serde_json::Value::as_str) == Some("authenticate")
+    }));
+    assert_eq!(host.releases(), 1);
+}
+
+#[test]
+fn prompt_auth_required_fails_turn_with_route_code_and_joins_cleanup() {
+    for harness in ALL_HARNESSES {
+        prompt_auth_required_fails_turn_with_route_code_and_joins_cleanup_for(harness);
+    }
+}
+
+fn prompt_auth_required_fails_turn_with_route_code_and_joins_cleanup_for(
+    harness: &'static AcpHarness,
+) {
+    let (host, mut session, services) =
+        open(harness, Scenario::AuthRequiredOnPrompt, "auth-prompt");
+    let mut turn = start(&mut *session, services.clone(), "auth-prompt-turn");
+    let outcome = block_on(
+        turn.take_terminal_outcome()
+            .expect("terminal outcome is available"),
+    );
+    let TerminalStatus::RuntimeFailed(error) = outcome.status() else {
+        panic!("prompt auth failure must fail the turn");
+    };
+    assert_eq!(error.code(), expected_auth_code(harness));
+    assert!(!format!("{outcome:?}").contains("private fixture prompt"));
+    assert_eq!(block_on(turn.close()), CleanupOutcome::NotApplicable);
+    assert_eq!(
+        block_on(close_session(session, services)),
+        CleanupOutcome::Clean
+    );
+    assert_eq!(host.releases(), 1);
+}
+
+#[test]
+fn retry_metadata_observation_fails_turn_closed_and_joins_cleanup() {
+    for harness in ALL_HARNESSES {
+        retry_metadata_observation_fails_turn_closed_and_joins_cleanup_for(harness);
+    }
+}
+
+fn retry_metadata_observation_fails_turn_closed_and_joins_cleanup_for(
+    harness: &'static AcpHarness,
+) {
+    let (host, mut session, services) = open(harness, Scenario::RetryObserved, "retry-observed");
+    let mut turn = start(&mut *session, services.clone(), "retry-observed-turn");
+    let outcome = block_on(
+        turn.take_terminal_outcome()
+            .expect("terminal outcome is available"),
+    );
+    let TerminalStatus::RuntimeFailed(error) = outcome.status() else {
+        panic!("retry metadata observation must fail the turn closed");
+    };
+    assert_eq!(
+        error.code(),
+        format!(
+            "{}.recovery_prohibited",
+            harness.driver_descriptor().identity().id().as_str()
+        )
+    );
+    assert_eq!(block_on(turn.close()), CleanupOutcome::NotApplicable);
+    assert_eq!(
+        block_on(close_session(session, services)),
+        CleanupOutcome::Clean
+    );
+    assert_eq!(host.releases(), 1);
 }
 
 pub(crate) fn open(

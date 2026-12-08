@@ -46,6 +46,7 @@ route_failures! {
     PreparationTargetDrift => "preparation.target_drift",
     PreparationTargetInvalid => "preparation.target_invalid",
     ProcessServiceMissing => "process_service_missing",
+    RecoveryProhibited => "recovery_prohibited",
     ResourceAccessMissing => "resource_access_missing",
     ResourceServiceMissing => "resource_service_missing",
     TaskServiceMissing => "task_service_missing",

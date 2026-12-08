@@ -95,7 +95,7 @@ impl AcpHarness {
         if self.access.requires_credential_reference {
             session_services.push(HostServiceKind::Credential);
         }
-        DriverDescriptor::new(
+        let descriptor = DriverDescriptor::new(
             AdapterIdentity::new(
                 AdapterId::new(self.driver_id).expect("static adapter id is valid"),
                 AdapterVersion::new(env!("CARGO_PKG_VERSION"))
@@ -116,8 +116,12 @@ impl AcpHarness {
                 HostServiceKind::Process,
             ],
         )
-        .with_discovery_actions([DiscoveryAction::Probe])
-        .with_interface_compatibility(self.compatibility_claim())
+        .with_discovery_actions([DiscoveryAction::Probe]);
+        if let Some(claim) = self.compatibility_claim() {
+            descriptor.with_interface_compatibility(claim)
+        } else {
+            descriptor
+        }
     }
 
     pub(crate) fn diagnostic(

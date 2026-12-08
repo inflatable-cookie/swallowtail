@@ -222,9 +222,9 @@ fn every_axis_is_distinct() {
     assert_eq!(unique.len(), axes.len());
     for axis in axes {
         assert!(axis.starts_with("claude-agent.sdk."));
-        assert_ne!(axis, crate::CLAUDE_AGENT_ACP_AXIS);
-        assert_ne!(axis, crate::CLAUDE_CODE_HEADLESS_AXIS);
-        assert_ne!(axis, crate::CLAUDE_CODE_RESPONSE_ONLY_AXIS);
+        assert_ne!(axis, "claude-agent.acp-adapter");
+        assert_ne!(axis, "claude-code.headless-stream-json");
+        assert_ne!(axis, "claude-code.response-only-stream-json");
     }
 }
 

@@ -165,30 +165,6 @@ run = "bash scripts/oxide-rust.sh check --locked -p swallowtail-adapter-claude-a
 group = "Check"
 description = "Check the Claude Agent crate's SDK usage projection (all targets)."
 
-[tasks."format:current-claude-agent-acp"]
-run = [
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-claude-agent",
-  { task = "format:check:current-claude-agent-acp" },
-]
-group = "Currentness"
-description = "Format the Claude Agent ACP currentness crate through Oxide."
-
-[tasks."format:check:current-claude-agent-acp"]
-run = "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-claude-agent -- --check"
-group = "Currentness"
-description = "Check formatting of the Claude Agent ACP crate without rewriting files."
-visibility = "public"
-
-[tasks."validate:current-claude-agent-acp-evidence-additions"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-claude-agent --test integration -E 'test(/frozen_acp_dependencies_and_idle_evidence_stay_pinned|prepared_unverified_session_cancels_then_joins_cleanup/)'"
-group = "Currentness"
-description = "Run the Claude Agent ACP evidence-addition tests."
-
-[tasks."validate:current-claude-agent-acp-idle-fake"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-claude-agent --test integration -E 'test(prepared_idle_update_without_turn_stops_connection_and_joins_cleanup)'"
-group = "Currentness"
-description = "Run the Claude Agent ACP prepared idle-without-turn fake test."
-
 [tasks."lint:acp-startup-host"]
 run = "bash scripts/oxide-rust.sh clippy --locked --all-targets -p swallowtail-host-local -- -D warnings"
 group = "Lint"
@@ -202,110 +178,6 @@ run = [
 group = "Format"
 description = "Format the host-local crate and verify its formatting."
 
-[tasks."validate:claude-agent-acp-trusted-native-self-test"]
-run = "bash scripts/oxide-rust.sh test --locked -p swallowtail-adapter-claude-agent --lib trusted_native_tests::owned_self_test -- --ignored --exact --nocapture"
-group = "Validate"
-description = "Self-test the owned Rust route harness for the Claude ACP trusted-native proof."
-
-[tasks."check:claude-agent-acp-trusted-native"]
-run = "bash scripts/oxide-rust.sh check --locked -p swallowtail-adapter-claude-agent --tests"
-group = "Check"
-description = "Check the Claude Agent ACP trusted-native tests through Oxide."
-
-[tasks."validate:claude-agent-acp-trusted-native"]
-run = "python3 -I -B scripts/claude-acp-trusted-native.py {args}"
-group = "Validate"
-description = "Run the Claude ACP trusted-native proof through its Python driver (trusted hosts)."
-
-[tasks."compile:claude-agent-acp-trusted-native"]
-run = "python3 -I -B -c 'from pathlib import Path; files = [Path(\"scripts/claude-acp-trusted-native.py\"),Path(\"scripts/claude-acp-trusted-model.py\")]; [compile(f.read_bytes(),str(f),\"exec\") for f in files]'"
-group = "Check"
-description = "Compile the Claude ACP trusted-native Python scripts to catch syntax errors."
-visibility = "internal"
-
-[tasks."format:claude-agent-acp-trusted-native"]
-run = "ruff format --no-cache -- scripts/claude-acp-trusted-native.py scripts/claude-acp-trusted-model.py"
-group = "Format"
-description = "Format the Claude ACP trusted-native Python scripts with Ruff."
-visibility = "internal"
-
-[tasks."validate:claude-agent-acp-trusted-limits-self-test"]
-run = "python3 -I -B scripts/claude-acp-trusted-native.py --limits-self-test"
-group = "Validate"
-description = "Self-test the Claude ACP trusted-native limits checker."
-
-[tasks."validate:claude-agent-acp-trusted-model-self-test"]
-run = "python3 -I -B scripts/claude-acp-trusted-model.py --self-test"
-group = "Validate"
-description = "Self-test the Claude ACP trusted-native model checker."
-
-[tasks."lint:acp-guard-full-route"]
-run = "bash scripts/oxide-rust.sh clippy --locked --all-features -p swallowtail-adapter-claude-agent --test acp_guard_capture -- -D warnings"
-group = "Lint"
-description = "Clippy-lint the Claude Agent guard full-route acceptance test with warnings denied."
-
-[tasks."validate:acp-guard-captured-child"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci-process -p swallowtail-adapter-claude-agent --test acp_guard_capture"
-group = "Validate"
-description = "Run the Claude ACP guard captured-child process tests."
-
-[tasks."lint:acp-guard"]
-run = "bash scripts/oxide-rust.sh clippy --locked --all-targets --all-features -p swallowtail-runtime -p swallowtail-host-local -p swallowtail-adapter-claude-agent -- -D warnings"
-group = "Lint"
-description = "Clippy-lint the runtime, host-local and Claude Agent crates with warnings denied."
-
-[tasks."check:acp-guard-msrv"]
-run = "RUSTUP_TOOLCHAIN=1.97.1 bash scripts/oxide-rust.sh check --locked --all-targets --all-features -p swallowtail-runtime -p swallowtail-host-local -p swallowtail-adapter-claude-agent"
-group = "Check"
-description = "Check the ACP guard crates on the pinned MSRV toolchain (1.97.1)."
-
-[tasks."check:acp-guard-api"]
-run = "bash scripts/check-claude-acp-guard-api.sh check"
-group = "Check"
-description = "Check the Claude ACP guard public API against its recorded baseline."
-
-[tasks."update:acp-guard-api"]
-run = "bash scripts/check-claude-acp-guard-api.sh update"
-group = "Check"
-description = "Regenerate the Claude ACP guard public API baseline (maintainer action)."
-visibility = "internal"
-
-[tasks."validate:acp-checked-prepared"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-claude-agent --test integration -E 'test(prepared_guarded_binding_refuses_missing_mismatch_and_revocation_without_fallback) | test(prepared_guarded_denial_without_callback_preserves_order_and_cleanup)'"
-group = "Validate"
-description = "Run the prepared guarded Claude Agent ACP denial and cleanup tests."
-
-[tasks."check:acp-checked-process"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-runtime -p swallowtail-adapter-claude-agent"
-group = "Check"
-description = "Check the runtime and Claude Agent crates for the ACP checked-process route."
-
-[tasks."format:acp-checked-process"]
-run = [
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-runtime -p swallowtail-adapter-claude-agent",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-runtime -p swallowtail-adapter-claude-agent -- --check",
-]
-group = "Format"
-description = "Format the runtime and Claude Agent crates for the checked-process route, then verify."
-
-[tasks."check:current-claude-agent-acp"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-claude-agent"
-group = "Currentness"
-description = "Check the Claude Agent ACP currentness crates through Oxide (locked, all targets)."
-
-[tasks."validate:current-claude-agent-acp"]
-run = [
-  { task = "validate:current-claude-agent-acp-tests" },
-]
-group = "Currentness"
-description = "Run the Claude Agent ACP currentness nextest suites through Oxide."
-# The integration binary includes the ACP structured_run and 0.106.0 inventory modules.
-
-[tasks."validate:current-claude-agent-acp-tests"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-claude-agent --lib --test integration -E 'test(/qualified_frozen_hops_preserve_the_native_permission_boundary|terminal_tail_retention_does_not_admit_normal_idle_updates|guarded_versions_refuse_stock_process_before_credentials_or_effects|late_cancelled_turn_update_does_not_reopen_terminal_events|malformed_prompt_usage_fails_closed_without_emitting_usage|guarded_production_graphs_pin_every_source_format_and_edge|frozen_acp_dependencies_and_idle_evidence_stay_pinned|prepared_session_preserves_denial_without_inventing_permission_callback|prepared_unverified_session_cancels_then_joins_cleanup|prepared_session_opt_in_exposes_one_shot_permission_exchange|current_acp_inventory_reconstructs_all_hops_without_qualifying_them|identity_and_claim_qualify_current_0_100_0_with_exact_hop_evidence|identity_and_claim_qualify_current_0_98_0_with_exact_hop_evidence|identity_and_claim_qualify_current_0_96_0_with_exact_hop_evidence|identity_and_claim_qualify_current_0_87_0_with_exact_hop_evidence|identity_0_99_0_freezes_the_first_hop_and_the_claim_qualifies_it|identity_0_99_1_freezes_the_middle_hop_and_the_claim_qualifies_it|historical_0_81_2_identity_remains_qualified_after_0_87_0|production_claim_keeps_the_frozen_corpus_inside_the_raised_window|historical_claude_segments_keep_exact_activity_provenance|qualified_milestones_and_unverified_newer_use_one_exact_read_only_session_shape|qualified_versions_load_ordered_replay_and_resume_without_replay|qualified_native_close_ends_active_work_without_deleting_history|one_prompt_run_preserves_version_topology_retention_and_native_close|permission_stops_as_provider_request_without_auto_approval_or_callback|cancellation_stops_the_turn_then_joins_the_clean_operation_cleanup|operation_deadline_times_out_the_turn_then_joins_a_clean_session_cleanup|exact_wrapper_versions_probe_only_the_host_approved_target|qualified_behavior_segments_share_one_delete_and_cleanup_contract|unverified_newer_delete_requires_explicit_acceptance_and_close_is_not_promoted|tool_title_refines_and_survives_payload_only_completion|claim_preserves_historical_milestones_and_guarded_permission_boundary|session_config_gate_preserves_legacy_baseline_and_newer_inheritance|qualified_range_and_unverified_newer_keep_distinct_support_truth|newer_plan_stays_unverified_after_preflight/)'"
-group = "Currentness"
-description = "Run the Claude Agent ACP currentness suite; helper behind validate:current-claude-agent-acp."
-visibility = "internal"
 
 [tasks."format:current-claude-agent-sdk"]
 run = [
@@ -682,7 +554,6 @@ description = "Verify the lease API fixture against the current source."
 
 [tasks."check:oxide-routing"]
 run = [
-  "bash -n scripts/check-claude-acp-guard-api.sh",
   "python3 -c 'from pathlib import Path; file = Path(\"scripts/tests/oxide-selector-routing.py\"); compile(file.read_bytes(), str(file), \"exec\")'",
   "bash -n scripts/check-msrv.sh",
   "bash -n scripts/check-package-metadata.sh",
@@ -730,26 +601,6 @@ visibility = "public"
 run = "SWALLOWTAIL_LIVE_PI=1 bash scripts/oxide-rust.sh test -p swallowtail-adapter-pi --features live-probes --test integration -- --ignored --exact live_installed_probe::installed_pi_is_exactly_classified"
 group = "Probe"
 description = "Live probe classifying the installed Pi binary (live authority)."
-
-[tasks."bootstrap:claude-agent-acp"]
-run = "npm ci --ignore-scripts"
-group = "Setup"
-description = "Install the pinned claude-agent-acp npm dependencies without running install scripts."
-
-[tasks."probe:claude-agent-acp-managed"]
-run = "./node_modules/.bin/claude-agent-acp --version"
-group = "Probe"
-description = "Print the managed claude-agent-acp version without running a provider turn."
-
-[tasks."probe:claude-code-response-only"]
-run = "SWALLOWTAIL_LIVE_CLAUDE_CODE_RESPONSE_ONLY=1 bash scripts/oxide-rust.sh test -p swallowtail-adapter-claude-agent --features live-probes --test integration -- --ignored --exact live_response_only_probe::configured_claude_code_returns_one_tool_free_text_response"
-group = "Probe"
-description = "Live Claude Code response-only probe: one tool-free text response (live authority)."
-
-[tasks."probe:claude-code-watcher-live"]
-run = "SWALLOWTAIL_LIVE_CLAUDE_CODE_WATCHER=1 bash scripts/oxide-rust.sh test -p swallowtail-adapter-claude-agent --features live-probes --test integration -- --ignored --exact live_watcher_probe::configured_claude_code_blocks_early_completion_then_joins_one_watcher"
-group = "Probe"
-description = "Live Claude Code watcher probe: blocks early completion, then joins one watcher (live authority)."
 
 [tasks."package:metadata"]
 run = "bash scripts/check-package-metadata.sh"
@@ -841,15 +692,6 @@ run = [
 group = "QA"
 description = "Cheap orientation for effigy doctor: hooks, agent-default docs and the format check (not the full board)."
 
-[tasks."check:acp-guard-full-route"]
-run = [
-  "node --check crates/swallowtail-adapter-claude-agent/tests/guard_full_route/entry.mjs",
-  "node --check crates/swallowtail-adapter-claude-agent/tests/guard_full_route/sdk.mjs",
-  "node --check crates/swallowtail-adapter-claude-agent/tests/guard_full_route/native.cjs",
-]
-group = "Check"
-description = "Syntax-check the Claude ACP guard full-route Node entry, SDK and native fixtures."
-
 [tasks."check:acp-guard-host-environment"]
 run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-host-local"
 platform = "any"
@@ -874,12 +716,6 @@ run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-ad
 platform = "any"
 group = "Currentness"
 description = "Compile the generic ACP adapter, descriptors, examples and tests."
-
-[tasks."check:current-opencode-acp"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-opencode"
-platform = "any"
-group = "Currentness"
-description = "Check the OpenCode ACP currentness crates through Oxide (locked, all targets)."
 
 
 [tasks."check:current-pi-sdk-sidecar-node"]
@@ -948,11 +784,7 @@ platform = "any"
 group = "Currentness"
 description = "Run the per-descriptor Contract 029 qualification scenario against fakes."
 
-[tasks."validate:current-opencode-acp"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-opencode --lib --test integration -E 'test(/^acp_suite::/) | test(/^acp_prepared_facade::/) | test(/^opencode_acp_1_18_35_delta_ledger::/) | test(/^opencode_acp_1_19_4_delta_ledger::/) | test(/^opencode_acp_1_19_5_delta_ledger::/) | test(/acp::/)'"
-platform = "any"
-group = "Currentness"
-description = "Run the OpenCode ACP currentness nextest suites through Oxide."
+
 
 [tasks."validate:opencode-http-v2-shipped"]
 run = "python3 scripts/qualify-opencode-http-v2.py"

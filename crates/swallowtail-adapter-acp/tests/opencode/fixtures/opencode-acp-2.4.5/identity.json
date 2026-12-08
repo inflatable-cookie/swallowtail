@@ -1,0 +1,12 @@
+{
+  "axis": "opencode.executable",
+  "version": "2.4.5",
+  "observed_utc_date": "2026-12-08",
+  "platform": "darwin-arm64",
+  "executable": "opencode",
+  "version_stdout": "opencode v2.4.5\n",
+  "arguments": ["acp"],
+  "executable_sha256": "946d56e33f6887931a8b4a77169084ac9efe8da5865d3f4f5b71cfb9f38d726d",
+  "research_501_match": true,
+  "recovery_posture": "QualifiedOnly (Research 500 native recovery constraints keep unverified newer releases closed)"
+}

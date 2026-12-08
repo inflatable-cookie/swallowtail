@@ -26,6 +26,7 @@ pub enum Scenario {
     NegotiatedModelOptionsMalformed,
     ClineModelOptionMalformed,
     ClineModelOptionDuplicate,
+    RetryObserved,
 }
 
 #[derive(Clone, Debug)]
@@ -54,6 +55,213 @@ struct SharedAgent {
     harness: &'static AcpHarness,
     scenario: Scenario,
     version: String,
+}
+
+const CLAUDE_AGENT_INITIALIZE: &str =
+    include_str!("../claude_agent/fixtures/claude-agent-acp-0.100.0/initialize.json");
+const CLAUDE_AGENT_SESSION_NEW: &str =
+    include_str!("../claude_agent/fixtures/claude-agent-acp-0.100.0/session-new.json");
+const CLAUDE_AGENT_SESSION_PROMPT: &str =
+    include_str!("../claude_agent/fixtures/claude-agent-acp-0.100.0/session-prompt.json");
+const CLAUDE_AGENT_SESSION_CANCEL: &str =
+    include_str!("../claude_agent/fixtures/claude-agent-acp-0.100.0/session-cancel.json");
+const OPENCODE_INITIALIZE: &str =
+    include_str!("../opencode/fixtures/opencode-acp-2.4.5/initialize.json");
+const OPENCODE_SESSION_NEW: &str =
+    include_str!("../opencode/fixtures/opencode-acp-2.4.5/session-new.json");
+const OPENCODE_SESSION_PROMPT: &str =
+    include_str!("../opencode/fixtures/opencode-acp-2.4.5/session-prompt.json");
+const OPENCODE_SESSION_CANCEL: &str =
+    include_str!("../opencode/fixtures/opencode-acp-2.4.5/session-cancel.json");
+const OH_MY_PI_INITIALIZE: &str =
+    include_str!("../oh_my_pi/fixtures/oh-my-pi-acp-18.3.4/initialize.json");
+const OH_MY_PI_SESSION_NEW: &str =
+    include_str!("../oh_my_pi/fixtures/oh-my-pi-acp-18.3.4/session-new.json");
+const OH_MY_PI_SESSION_PROMPT: &str =
+    include_str!("../oh_my_pi/fixtures/oh-my-pi-acp-18.3.4/session-prompt.json");
+const OH_MY_PI_SESSION_CANCEL: &str =
+    include_str!("../oh_my_pi/fixtures/oh-my-pi-acp-18.3.4/session-cancel.json");
+
+pub fn expected_session_id(harness: &AcpHarness) -> &'static str {
+    match harness.route_id() {
+        "claude-agent.acp" => "claude-acp-0-100-0-session",
+        "opencode.acp" => "ses_opencode_2_4_5_fixture",
+        "oh-my-pi.acp" => "01a254b2-85f4-7304-b1e8-7cafe4c3f3cd",
+        _ => "opaque-fixture-session",
+    }
+}
+
+pub fn expected_prompt_output(harness: &AcpHarness) -> &'static str {
+    match harness.route_id() {
+        "claude-agent.acp" => "Claude display text.",
+        "opencode.acp" => "Hello from fake.",
+        "oh-my-pi.acp" => "Hello from omp fake.",
+        _ => "fixture response.",
+    }
+}
+
+fn prompt_fixture(harness: &AcpHarness) -> Option<Value> {
+    let raw = match harness.route_id() {
+        "claude-agent.acp" => CLAUDE_AGENT_SESSION_PROMPT,
+        "opencode.acp" => OPENCODE_SESSION_PROMPT,
+        "oh-my-pi.acp" => OH_MY_PI_SESSION_PROMPT,
+        _ => return None,
+    };
+    Some(serde_json::from_str(raw).expect("frozen session-prompt fixture"))
+}
+
+fn cancel_fixture(harness: &AcpHarness) -> Option<Value> {
+    let raw = match harness.route_id() {
+        "claude-agent.acp" => CLAUDE_AGENT_SESSION_CANCEL,
+        "opencode.acp" => OPENCODE_SESSION_CANCEL,
+        "oh-my-pi.acp" => OH_MY_PI_SESSION_CANCEL,
+        _ => return None,
+    };
+    Some(serde_json::from_str(raw).expect("frozen session-cancel fixture"))
+}
+
+fn agent_name(harness: &AcpHarness) -> &'static str {
+    match harness.route_id() {
+        "claude-agent.acp" => "@agentclientprotocol/claude-agent-acp",
+        "opencode.acp" => "OpenCode",
+        "oh-my-pi.acp" => "oh-my-pi",
+        "gemini-cli.acp" => "gemini-cli",
+        _ => harness.executable_name(),
+    }
+}
+
+fn auth_error_message(harness: &AcpHarness) -> &'static str {
+    match harness.route_id() {
+        "kiro.acp" | "deepagents.acp" => "not authenticated; sign in or set API key",
+        "copilot-cli.acp" => "unauthorized: not logged in",
+        "claude-agent.acp" | "gemini-cli.acp" => "Authentication required",
+        "opencode.acp" => "not authenticated",
+        "oh-my-pi.acp" => "not authenticated; missing API key",
+        _ => "auth_required",
+    }
+}
+
+fn session_new_result(harness: &AcpHarness) -> Value {
+    match harness.route_id() {
+        "claude-agent.acp" => {
+            let fixture: Value =
+                serde_json::from_str(CLAUDE_AGENT_SESSION_NEW).expect("frozen Claude session/new");
+            fixture["result"].clone()
+        }
+        "opencode.acp" => {
+            let fixture: Value = serde_json::from_str(OPENCODE_SESSION_NEW)
+                .expect("frozen OpenCode 2.4.5 session/new");
+            fixture["result"].clone()
+        }
+        "oh-my-pi.acp" => {
+            let fixture: Value = serde_json::from_str(OH_MY_PI_SESSION_NEW)
+                .expect("frozen Oh My Pi 18.3.4 session/new");
+            fixture["result"].clone()
+        }
+        _ => json!({
+            "sessionId": expected_session_id(harness),
+            "modes": {
+                "availableModes": [
+                    {"id": "auto", "name": "auto"},
+                    {"id": "approve", "name": "approve"},
+                    {"id": "smart_approve", "name": "smart_approve"},
+                    {"id": "chat", "name": "chat"}
+                ],
+                "currentModeId": "approve"
+            }
+        }),
+    }
+}
+
+fn permission_options(harness: &AcpHarness) -> Value {
+    if harness.route_id() == "claude-agent.acp" {
+        let fixture: Value =
+            serde_json::from_str(CLAUDE_AGENT_SESSION_NEW).expect("frozen Claude session/new");
+        return fixture["permission_options"].clone();
+    }
+    json!([
+        {"optionId": "allow_always", "name": "allow_always", "kind": "allow_always"},
+        {"optionId": "allow_once", "name": "allow_once", "kind": "allow_once"},
+        {"optionId": "reject_once", "name": "reject_once", "kind": "reject_once"},
+        {"optionId": "reject_always", "name": "reject_always", "kind": "reject_always"}
+    ])
+}
+
+fn initialize_result(harness: &AcpHarness, version: &str) -> Value {
+    match harness.route_id() {
+        "claude-agent.acp" => {
+            let mut result: Value =
+                serde_json::from_str(CLAUDE_AGENT_INITIALIZE).expect("frozen Claude initialize");
+            if result["agentInfo"]["version"] != version {
+                result["agentInfo"]["version"] = json!(version);
+            }
+            result
+        }
+        "opencode.acp" => {
+            let mut result: Value =
+                serde_json::from_str(OPENCODE_INITIALIZE).expect("frozen OpenCode 2.4.5 initialize");
+            if result["agentInfo"]["version"] != version {
+                result["agentInfo"]["version"] = json!(version);
+            }
+            result
+        }
+        "oh-my-pi.acp" => {
+            let mut result: Value =
+                serde_json::from_str(OH_MY_PI_INITIALIZE).expect("frozen Oh My Pi 18.3.4 initialize");
+            if result["agentInfo"]["version"] != version {
+                result["agentInfo"]["version"] = json!(version);
+            }
+            result
+        }
+        _ => {
+            let mut result = json!({
+                "protocolVersion": 1,
+                "agentCapabilities": {
+                    "loadSession": true,
+                    "promptCapabilities": {
+                        "image": true,
+                        "audio": false,
+                        "embeddedContext": true
+                    },
+                    "mcpCapabilities": { "http": true },
+                    "sessionCapabilities": {
+                        "list": {},
+                        "close": {}
+                    }
+                },
+                "authMethods": [
+                    {
+                        "id": match harness.route_id() {
+                            "grok-build.acp" => "cached_token",
+                            "gemini-cli.acp" => "gemini-api-key",
+                            _ => "goose-provider",
+                        },
+                        "name": "Configure Provider",
+                        "description": "Provider authentication method"
+                    }
+                ]
+            });
+            match harness.route_id() {
+                "grok-build.acp" => {
+                    result["_meta"] = json!({"agentVersion": version});
+                }
+                "cursor-agent.acp" => {}
+                "kimi-code.acp" => {
+                    result["agentInfo"] = json!({
+                        "name": "Kimi Code CLI",
+                        "version": version
+                    });
+                }
+                _ => {
+                    result["agentInfo"] = json!({
+                        "name": agent_name(harness),
+                        "version": version
+                    });
+                }
+            }
+            result
+        }
+    }
 }
 
 impl SharedAgent {
@@ -100,7 +308,7 @@ impl SharedAgent {
                         "id": id,
                         "result": {
                             "protocolVersion": 2,
-                            "agentInfo": {"name": self.harness.driver_descriptor().integration_family().as_str(), "version": self.version}
+                            "agentInfo": {"name": agent_name(self.harness), "version": self.version}
                         }
                     }),
                 ),
@@ -116,71 +324,18 @@ impl SharedAgent {
                         "result": {
                             "protocolVersion": 1,
                             "agentCapabilities": {"mcpCapabilities": {"http": false, "sse": false}},
-                            "agentInfo": {"name": self.harness.driver_descriptor().integration_family().as_str(), "version": self.version}
+                            "agentInfo": {"name": agent_name(self.harness), "version": self.version}
                         }
                     }),
                 ),
-                _ => {
-                    let mut result = json!({
-                        "protocolVersion": 1,
-                        "agentCapabilities": {
-                            "loadSession": true,
-                            "promptCapabilities": {
-                                "image": true,
-                                "audio": false,
-                                "embeddedContext": true
-                            },
-                            "mcpCapabilities": { "http": true },
-                            "sessionCapabilities": {
-                                "list": {},
-                                "close": {}
-                            }
-                        },
-                        "authMethods": [
-                            {
-                                "id": match self.harness.route_id() {
-                                    "grok-build.acp" => "cached_token",
-                                    "gemini-cli.acp" => "gemini-api-key",
-                                    _ => "goose-provider",
-                                },
-                                "name": "Configure Provider",
-                                "description": "Provider authentication method"
-                            }
-                        ]
-                    });
-                    match self.harness.route_id() {
-                        "grok-build.acp" => {
-                            result["_meta"] = json!({"agentVersion": self.version});
-                        }
-                        "cursor-agent.acp" => {}
-                        "kimi-code.acp" => {
-                            result["agentInfo"] = json!({
-                                "name": "Kimi Code CLI",
-                                "version": self.version
-                            });
-                        }
-                        "gemini-cli.acp" => {
-                            result["agentInfo"] = json!({
-                                "name": "gemini-cli",
-                                "version": self.version
-                            });
-                        }
-                        _ => {
-                            result["agentInfo"] = json!({
-                                "name": self.harness.executable_name(),
-                                "version": self.version
-                            });
-                        }
-                    }
-                    Self::enqueue(
-                        &mut state,
-                        json!({
-                            "jsonrpc": "2.0",
-                            "id": id,
-                            "result": result
-                        }),
-                    );
-                }
+                _ => Self::enqueue(
+                    &mut state,
+                    json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": initialize_result(self.harness, &self.version),
+                    }),
+                ),
             },
             Some("authenticate") if self.harness.route_id() == "grok-build.acp" => Self::enqueue(
                 &mut state,
@@ -198,14 +353,7 @@ impl SharedAgent {
                         "id": id,
                         "error": {
                             "code": -32603,
-                        "message": match self.harness.route_id() {
-                            "kiro.acp" | "deepagents.acp" => {
-                                "not authenticated; sign in or set API key"
-                            }
-                            "copilot-cli.acp" => "unauthorized: not logged in",
-                            "gemini-cli.acp" => "Authentication required",
-                            _ => "auth_required",
-                        }
+                            "message": auth_error_message(self.harness)
                         }
                     }),
                 ),
@@ -425,21 +573,10 @@ impl SharedAgent {
                         json!({
                             "jsonrpc": "2.0",
                             "id": id,
-                            "result": {
-                                "sessionId": "opaque-fixture-session",
-                                "modes": {
-                                    "availableModes": [
-                                        {"id": "auto", "name": "auto"},
-                                        {"id": "approve", "name": "approve"},
-                                        {"id": "smart_approve", "name": "smart_approve"},
-                                        {"id": "chat", "name": "chat"}
-                                    ],
-                                    "currentModeId": "approve"
-                                }
-                            }
+                            "result": session_new_result(self.harness)
                         }),
                     );
-                    enqueue_session_metadata(&mut state);
+                    enqueue_session_metadata(&mut state, self.harness);
                 }
             },
             Some("session/set_config_option") => match self.scenario {
@@ -565,47 +702,77 @@ impl SharedAgent {
                 _ => return Err(fixture_failure()),
             },
             Some("session/prompt") => {
+                let session_id = expected_session_id(self.harness);
                 state.prompt_id = id;
                 match self.scenario {
                     Scenario::Success => {
-                        enqueue_session_metadata(&mut state);
-                        Self::enqueue(
-                            &mut state,
-                            json!({
-                                "jsonrpc": "2.0",
-                                "method": "session/update",
-                                "params": {
-                                    "sessionId": "opaque-fixture-session",
-                                    "update": {
-                                        "sessionUpdate": "agent_message_chunk",
-                                        "content": {"type": "text", "text": "fixture "}
-                                    }
-                                }
-                            }),
-                        );
-                        Self::enqueue(
-                            &mut state,
-                            json!({
-                                "jsonrpc": "2.0",
-                                "method": "session/update",
-                                "params": {
-                                    "sessionId": "opaque-fixture-session",
-                                    "update": {
-                                        "sessionUpdate": "agent_message_chunk",
-                                        "content": {"type": "text", "text": "response."}
-                                    }
-                                }
-                            }),
-                        );
-                        if let Some(prompt_id) = state.prompt_id.take() {
+                        if let Some(fixture) = prompt_fixture(self.harness) {
+                            for update in fixture["updates"]
+                                .as_array()
+                                .expect("prompt fixture updates array")
+                            {
+                                Self::enqueue(
+                                    &mut state,
+                                    json!({
+                                        "jsonrpc": "2.0",
+                                        "method": "session/update",
+                                        "params": {
+                                            "sessionId": session_id,
+                                            "update": update
+                                        }
+                                    }),
+                                );
+                            }
+                            if let Some(prompt_id) = state.prompt_id.take() {
+                                Self::enqueue(
+                                    &mut state,
+                                    json!({
+                                        "jsonrpc": "2.0",
+                                        "id": prompt_id,
+                                        "result": fixture["result"]
+                                    }),
+                                );
+                            }
+                        } else {
+                            enqueue_session_metadata(&mut state, self.harness);
                             Self::enqueue(
                                 &mut state,
                                 json!({
                                     "jsonrpc": "2.0",
-                                    "id": prompt_id,
-                                    "result": {"stopReason": "end_turn"}
+                                    "method": "session/update",
+                                    "params": {
+                                        "sessionId": session_id,
+                                        "update": {
+                                            "sessionUpdate": "agent_message_chunk",
+                                            "content": {"type": "text", "text": "fixture "}
+                                        }
+                                    }
                                 }),
                             );
+                            Self::enqueue(
+                                &mut state,
+                                json!({
+                                    "jsonrpc": "2.0",
+                                    "method": "session/update",
+                                    "params": {
+                                        "sessionId": session_id,
+                                        "update": {
+                                            "sessionUpdate": "agent_message_chunk",
+                                            "content": {"type": "text", "text": "response."}
+                                        }
+                                    }
+                                }),
+                            );
+                            if let Some(prompt_id) = state.prompt_id.take() {
+                                Self::enqueue(
+                                    &mut state,
+                                    json!({
+                                        "jsonrpc": "2.0",
+                                        "id": prompt_id,
+                                        "result": {"stopReason": "end_turn"}
+                                    }),
+                                );
+                            }
                         }
                     }
                     Scenario::UnexpectedWrite => Self::enqueue(
@@ -615,7 +782,7 @@ impl SharedAgent {
                             "id": 702,
                             "method": "fs/write_text_file",
                             "params": {
-                                "sessionId": "opaque-fixture-session",
+                                "sessionId": session_id,
                                 "path": "/private/fixture/src/lib.rs",
                                 "content": "fixture replacement"
                             }
@@ -623,14 +790,14 @@ impl SharedAgent {
                     ),
                     Scenario::Permission => {
                         let tool = if self.harness.route_id() == "goose.acp" {
-                            enqueue_session_metadata(&mut state);
+                            enqueue_session_metadata(&mut state, self.harness);
                             Self::enqueue(
                                 &mut state,
                                 json!({
                                     "jsonrpc": "2.0",
                                     "method": "session/update",
                                     "params": {
-                                        "sessionId": "opaque-fixture-session",
+                                        "sessionId": session_id,
                                         "update": {
                                             "sessionUpdate": "tool_call",
                                             "toolCallId": "tool-goose",
@@ -643,7 +810,10 @@ impl SharedAgent {
                             );
                             json!({"toolCallId": "tool-goose", "title": "Read fixture", "kind": "read", "status": "pending"})
                         } else {
-                            json!({"toolCallId": "tool-kiro", "status": "pending"})
+                            json!({
+                                "toolCallId": format!("tool-{}", self.harness.route_id()),
+                                "status": "pending"
+                            })
                         };
                         Self::enqueue(
                             &mut state,
@@ -652,26 +822,43 @@ impl SharedAgent {
                                 "id": 900,
                                 "method": "session/request_permission",
                                 "params": {
-                                    "sessionId": "opaque-fixture-session",
+                                    "sessionId": session_id,
                                     "toolCall": tool,
-                                    "options": [
-                                        {"optionId": "allow_always", "name": "allow_always", "kind": "allow_always"},
-                                        {"optionId": "allow_once", "name": "allow_once", "kind": "allow_once"},
-                                        {"optionId": "reject_once", "name": "reject_once", "kind": "reject_once"},
-                                        {"optionId": "reject_always", "name": "reject_always", "kind": "reject_always"}
-                                    ]
+                                    "options": permission_options(self.harness)
                                 }
                             }),
                         );
                     }
                     Scenario::Oversized => {
-                        let mut bytes = b"{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"opaque-fixture-session\",\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"type\":\"text\",\"text\":\"".to_vec();
+                        let prefix = format!(
+                            "{{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{{\"sessionId\":\"{session_id}\",\"update\":{{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{{\"type\":\"text\",\"text\":\""
+                        );
+                        let mut bytes = prefix.into_bytes();
                         bytes.extend(std::iter::repeat_n(b'x', 64 * 1024));
                         bytes.extend(br#"\"}}}"#);
                         bytes.push(b'\n');
                         Self::enqueue_raw(&mut state, bytes);
                     }
-                    Scenario::Cancellation => {}
+                    Scenario::Cancellation => {
+                        if let Some(fixture) = cancel_fixture(self.harness) {
+                            for update in fixture["pre_cancel_updates"]
+                                .as_array()
+                                .expect("cancel fixture pre_cancel_updates")
+                            {
+                                Self::enqueue(
+                                    &mut state,
+                                    json!({
+                                        "jsonrpc": "2.0",
+                                        "method": "session/update",
+                                        "params": {
+                                            "sessionId": session_id,
+                                            "update": update
+                                        }
+                                    }),
+                                );
+                            }
+                        }
+                    }
                     Scenario::Disconnect => state.stopped = true,
                     Scenario::PlanModeWidenedDuringTurn => {
                         let update = if self.harness.route_id() == "cline.acp" {
@@ -702,6 +889,21 @@ impl SharedAgent {
                                 "params": {
                                     "sessionId": "opaque-fixture-session",
                                     "update": update
+                                }
+                            }),
+                        );
+                    }
+                    Scenario::RetryObserved => {
+                        let fixture: Value = serde_json::from_str(OPENCODE_SESSION_CANCEL)
+                            .expect("frozen opencode cancel fixture");
+                        Self::enqueue(
+                            &mut state,
+                            json!({
+                                "jsonrpc": "2.0",
+                                "method": "session/update",
+                                "params": {
+                                    "sessionId": session_id,
+                                    "update": fixture["post_cancel_updates"][0]
                                 }
                             }),
                         );
@@ -756,28 +958,57 @@ impl SharedAgent {
                             "id": id,
                             "error": {
                                 "code": -32603,
-                                "message": "auth_required"
+                                "message": auth_error_message(self.harness)
                             }
                         }),
                     ),
                 }
             }
             Some("session/cancel") => {
+                let session_id = expected_session_id(self.harness);
                 if self.scenario == Scenario::Permission && self.harness.route_id() == "goose.acp" {
                     state.permission_cancel_sent = true;
                 } else if let Some(prompt_id) = state.prompt_id.take() {
-                    Self::enqueue(
-                        &mut state,
-                        json!({
-                            "jsonrpc": "2.0",
-                            "id": prompt_id,
-                            "result": {"stopReason": "cancelled"}
-                        }),
-                    );
+                    if let Some(fixture) = cancel_fixture(self.harness) {
+                        for update in fixture["post_cancel_updates"]
+                            .as_array()
+                            .expect("cancel fixture post_cancel_updates")
+                        {
+                            Self::enqueue(
+                                &mut state,
+                                json!({
+                                    "jsonrpc": "2.0",
+                                    "method": "session/update",
+                                    "params": {
+                                        "sessionId": session_id,
+                                        "update": update
+                                    }
+                                }),
+                            );
+                        }
+                        Self::enqueue(
+                            &mut state,
+                            json!({
+                                "jsonrpc": "2.0",
+                                "id": prompt_id,
+                                "result": fixture["result"]
+                            }),
+                        );
+                    } else {
+                        Self::enqueue(
+                            &mut state,
+                            json!({
+                                "jsonrpc": "2.0",
+                                "id": prompt_id,
+                                "result": {"stopReason": "cancelled"}
+                            }),
+                        );
+                    }
                 }
             }
             Some("session/load") | Some("authenticate") => return Err(fixture_failure()),
             None if id == Some(900) && self.scenario == Scenario::Permission && self.harness.route_id() == "goose.acp" => {
+                let session_id = expected_session_id(self.harness);
                 let outcome = &message["result"]["outcome"];
                 if !state.permission_cancel_sent
                     || outcome["outcome"] != "cancelled"
@@ -792,7 +1023,7 @@ impl SharedAgent {
                             "jsonrpc": "2.0",
                             "method": "session/update",
                             "params": {
-                                "sessionId": "opaque-fixture-session",
+                                "sessionId": session_id,
                                 "update": {
                                     "sessionUpdate": "tool_call_update",
                                     "toolCallId": "tool-goose",
@@ -826,19 +1057,40 @@ impl SharedAgent {
     }
 }
 
-fn enqueue_session_metadata(state: &mut AgentState) {
-    for update in [
-        json!({"sessionUpdate": "config_option_update", "configOptions": []}),
-        json!({"sessionUpdate": "current_mode_update", "currentModeId": "approve"}),
-    ] {
-        SharedAgent::enqueue(
-            state,
-            json!({
-                "jsonrpc": "2.0",
-                "method": "session/update",
-                "params": {"sessionId": "opaque-fixture-session", "update": update}
-            }),
-        );
+fn enqueue_session_metadata(state: &mut AgentState, harness: &AcpHarness) {
+    let session_id = expected_session_id(harness);
+    match harness.route_id() {
+        "opencode.acp" => {
+            let fixture: Value = serde_json::from_str(OPENCODE_SESSION_NEW)
+                .expect("frozen OpenCode 2.4.5 session/new");
+            SharedAgent::enqueue(
+                state,
+                json!({
+                    "jsonrpc": "2.0",
+                    "method": "session/update",
+                    "params": {
+                        "sessionId": session_id,
+                        "update": fixture["post_session_new_update"]
+                    }
+                }),
+            );
+        }
+        "claude-agent.acp" | "oh-my-pi.acp" => {}
+        _ => {
+            for update in [
+                json!({"sessionUpdate": "config_option_update", "configOptions": []}),
+                json!({"sessionUpdate": "current_mode_update", "currentModeId": "approve"}),
+            ] {
+                SharedAgent::enqueue(
+                    state,
+                    json!({
+                        "jsonrpc": "2.0",
+                        "method": "session/update",
+                        "params": {"sessionId": session_id, "update": update}
+                    }),
+                );
+            }
+        }
     }
 }
 

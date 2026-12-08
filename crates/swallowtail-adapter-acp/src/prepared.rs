@@ -183,6 +183,14 @@ pub async fn prepare_acp(
     services: HostServices,
 ) -> Result<AcpPreparedIntegration, PreparationFailure> {
     validate_input(harness, &input)?;
+    if harness.compatibility_claim().is_none() {
+        return Err(failure(
+            harness,
+            PreparationStage::CompatibilityClassification,
+            RouteFailure::VersionIncompatible,
+            format!("{} has no qualified ACP release", harness.label),
+        ));
+    }
     let available_host_services = services.available_kinds();
     let request = InstalledExecutableDiscoveryRequest::new(
         probe.request_id,

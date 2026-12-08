@@ -70,33 +70,6 @@
       "implementation_batch": 2
     },
     {
-      "id": "claude-code.headless",
-      "integration_family": "claude-code",
-      "driver": "swallowtail.claude-code.headless",
-      "transport": "strict-lf-jsonl-stdio",
-      "operation": "structured-run",
-      "qualified": "2.1.220",
-      "current": "2.1.220",
-      "current_classification": "qualified",
-      "profile": "completion-only-without-partial-flag",
-      "activity_kinds": [
-        "assistant-message",
-        "tool",
-        "namespaced-unknown"
-      ],
-      "lifecycle": "assistant and tool records complete on observation",
-      "disclosure": "assistant display and typed tool identity; tool input and result body excluded",
-      "correlation": "session_id, message id, uuid, tool_use id, parent_tool_use_id",
-      "tool_ownership": "tool_use and tool_result records are harness-owned",
-      "unknown_posture": "correlated post-init semantic records become bounded namespaced activity; pre-init unknown and malformed records fail closed",
-      "exact_absences": [
-        "production command omits --include-partial-messages",
-        "no started or updated phase",
-        "no readable reasoning channel"
-      ],
-      "implementation_batch": 7
-    },
-    {
       "id": "kimi-code.headless",
       "integration_family": "kimi-code",
       "driver": "swallowtail.kimi.headless",
@@ -132,25 +105,21 @@
       "kimi.local-server"
     ],
     "completion_only": [
-      "claude-code.headless",
       "kimi-code.headless"
     ],
     "unknown": [
       "opencode.http-sse",
       "kimi.local-server",
-      "claude-code.headless",
       "kimi-code.headless"
     ],
     "malformed": [
       "opencode.http-sse",
       "kimi.local-server",
-      "claude-code.headless",
       "kimi-code.headless"
     ],
     "failure": [
       "opencode.http-sse",
       "kimi.local-server",
-      "claude-code.headless",
       "kimi-code.headless"
     ]
   }

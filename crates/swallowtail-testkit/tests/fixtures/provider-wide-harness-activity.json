@@ -12,26 +12,21 @@
       "id": "claude-agent.acp",
       "driver": "swallowtail.claude-agent.acp",
       "transport": "acp-v1-stdio",
-      "qualified": "0.53.0..=0.61.0 excluding unpublished 0.58.0",
+      "qualified": "1.46.0",
       "prepared_profiles": [
-        {
-          "operation": "structured-run",
-          "availability": "available"
-        },
         {
           "operation": "interactive-session",
           "availability": "available"
         }
       ],
       "unavailable_operations": [],
-      "not_applicable_operations": [
-        "provider-session-management"
-      ],
+      "not_applicable_operations": [],
       "unknown_posture": "preserve-namespaced",
       "exact_absences": [
-        "hidden reasoning",
         "raw tool input",
-        "raw tool output"
+        "raw tool output",
+        "child topology",
+        "public load or resume"
       ]
     },
     {
@@ -52,46 +47,6 @@
         "typed question and UI callback exchange",
         "stored-session load, resume, fork, and typed replay",
         "structured runs, usage detail, and billed cost evidence"
-      ]
-    },
-    {
-      "id": "claude-code.headless",
-      "driver": "swallowtail.claude-code.headless",
-      "transport": "strict-lf-jsonl-stdio",
-      "qualified": "2.1.220",
-      "prepared_profiles": [
-        {
-          "operation": "structured-run",
-          "availability": "available"
-        }
-      ],
-      "unavailable_operations": [],
-      "not_applicable_operations": [],
-      "unknown_posture": "preserve-namespaced",
-      "exact_absences": [
-        "started activity",
-        "updated activity",
-        "readable reasoning"
-      ]
-    },
-    {
-      "id": "claude-code.response-only",
-      "driver": "swallowtail.claude-code.response-only",
-      "transport": "strict-lf-jsonl-stdio",
-      "qualified": "2.1.227..=2.1.228; stable newer provisional; explicit deny-list",
-      "prepared_profiles": [
-        {
-          "operation": "structured-run",
-          "availability": "available"
-        }
-      ],
-      "unavailable_operations": [],
-      "not_applicable_operations": [],
-      "unknown_posture": "fail-closed",
-      "exact_absences": [
-        "intermediate assistant activity",
-        "readable reasoning",
-        "provider tools"
       ]
     },
     {
@@ -326,10 +281,10 @@
       ]
     },
     {
-      "id": "opencode.acp",
-      "driver": "swallowtail.opencode.acp",
+      "id": "oh-my-pi.acp",
+      "driver": "swallowtail.oh-my-pi.acp",
       "transport": "acp-v1-stdio",
-      "qualified": "1.18.18..=1.18.32",
+      "qualified": "1.46.0",
       "prepared_profiles": [
         {
           "operation": "interactive-session",
@@ -343,8 +298,25 @@
         "raw tool input",
         "raw tool output",
         "child topology",
-        "public load or resume",
-        "live MCP honouring"
+        "public load or resume"
+      ]
+    },
+    {
+      "id": "opencode.acp",
+      "driver": "swallowtail.opencode.acp",
+      "transport": "acp-v1-stdio",
+      "qualified": "none (2.4.5 fails closed under Contract 042; lane:reframe-0-8)",
+      "prepared_profiles": [
+        {
+          "operation": "interactive-session",
+          "availability": "unavailable"
+        }
+      ],
+      "unavailable_operations": [],
+      "not_applicable_operations": [],
+      "unknown_posture": "fail-closed",
+      "exact_absences": [
+        "no qualified release under Contract 042 (2.4.5 retries internally without pre-launch suppression; lane:reframe-0-8)"
       ]
     },
     {

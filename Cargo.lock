@@ -2112,25 +2112,18 @@ dependencies = [
 name = "swallowtail-adapter-claude-agent"
 version = "0.8.0"
 dependencies = [
- "async-tungstenite",
  "futures-channel",
  "futures-core",
  "futures-executor",
  "futures-util",
  "hex",
- "nix",
  "semver",
  "serde_json",
  "sha2",
- "swallowtail-acp-client",
  "swallowtail-core",
  "swallowtail-host-local",
- "swallowtail-protocol-acp",
  "swallowtail-runtime",
  "swallowtail-testkit",
- "swallowtail-transport-acp-remote",
- "tokio",
- "url",
 ]
 
 [[package]]
@@ -2183,10 +2176,8 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "swallowtail-acp-client",
  "swallowtail-core",
  "swallowtail-host-local",
- "swallowtail-protocol-acp",
  "swallowtail-runtime",
  "swallowtail-testkit",
  "swallowtail-transport-http",

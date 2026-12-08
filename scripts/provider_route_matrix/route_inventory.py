@@ -16,22 +16,21 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 FEATURE_MATRIX = REPO / "docs" / "guides" / "provider-solution-feature-matrix.csv"
-EXPECTED_ROUTE_COUNT = 19
+EXPECTED_ROUTE_COUNT = 18
 
 # Provider-session lifecycle posture per route:
 # (persistent-session posture, management binding, archive, restore, delete,
 # deletion strength). Data, not inventory: a new route must gain an explicit
 # entry here or the check fails.
 LIFECYCLE_POSTURES: dict[str, tuple[str, str, str, str, str, str]] = {
-    "claude-agent.acp": ("supported", "yes", "unsupported", "unsupported", "supported", "ProviderDataDeleted"),
+    "claude-agent.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "claude-agent.sdk": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
-    "claude-code.headless": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
     "cline.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "copilot-cli.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "goose.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "kiro.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "deepagents.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
-    "claude-code.response-only": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
+    "oh-my-pi.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "codex.app-server": ("supported", "yes", "supported", "supported", "supported", "ProviderHardDeleted"),
     "codex.exec": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
     "cursor-agent.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),

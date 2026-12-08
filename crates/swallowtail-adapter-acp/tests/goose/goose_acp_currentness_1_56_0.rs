@@ -160,7 +160,7 @@ fn object_keys(value: &Value) -> BTreeSet<String> {
 
 #[test]
 fn historical_1_56_0_points_remain_qualified() {
-    let claim = GOOSE.compatibility_claim();
+    let claim = GOOSE.compatibility_claim().expect("goose claim");
     assert_eq!(claim.id().as_str(), "goose.acp.release-window-1");
     assert_eq!(claim.axis().as_str(), "goose.release");
     assert_eq!(claim.baseline().as_str(), "1.50.1");

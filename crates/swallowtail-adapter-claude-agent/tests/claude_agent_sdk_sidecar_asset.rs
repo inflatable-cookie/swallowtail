@@ -413,13 +413,13 @@ fn card126_selected_skill_is_labelled_and_presented_through_the_frozen_plain_str
     let system_prompt = options["systemPrompt"]
         .as_str()
         .expect("plain-string system prompt");
-    assert_eq!(
-        system_prompt,
-        format!(
-            "<swallowtail-selected-skill-bundle>\n{}\n</swallowtail-selected-skill-bundle>",
-            serde_json::to_string(&selected_skill).expect("fixture serializes")
-        )
-    );
+    let inner = system_prompt
+        .strip_prefix("<swallowtail-selected-skill-bundle>\n")
+        .and_then(|rest| rest.strip_suffix("\n</swallowtail-selected-skill-bundle>"))
+        .expect("selected skill bundle wrapper");
+    let presented: Value =
+        serde_json::from_str(inner).expect("selected skill bundle payload is valid JSON");
+    assert_eq!(presented, selected_skill);
     assert!(!system_prompt.contains("claude_code"));
     assert_eq!(
         open["data"]["selectedSkillBundle"],

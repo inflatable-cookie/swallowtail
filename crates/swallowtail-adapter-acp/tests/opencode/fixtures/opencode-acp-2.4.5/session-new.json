@@ -1,0 +1,68 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "session/new",
+    "params": {
+      "cwd": "/private/fixture",
+      "mcpServers": []
+    }
+  },
+  "result": {
+    "sessionId": "ses_opencode_2_4_5_fixture",
+    "configOptions": [
+      {
+        "id": "model",
+        "name": "Model",
+        "category": "model",
+        "type": "select",
+        "currentValue": "opencode/big-pickle",
+        "options": [
+          {
+            "value": "opencode/big-pickle",
+            "name": "OpenCode / Big Pickle"
+          }
+        ]
+      },
+      {
+        "id": "mode",
+        "name": "Session Mode",
+        "category": "mode",
+        "type": "select",
+        "currentValue": "build",
+        "options": [
+          {
+            "value": "build",
+            "name": "Build",
+            "description": "The default agent. Executes tools based on configured permissions."
+          },
+          {
+            "value": "plan",
+            "name": "Plan",
+            "description": "Read-only agent for exploring the codebase and planning work before implementation."
+          }
+        ]
+      }
+    ]
+  },
+  "post_session_new_update": {
+    "sessionUpdate": "available_commands_update",
+    "availableCommands": [
+      {
+        "name": "init",
+        "description": "guided AGENTS.md setup"
+      },
+      {
+        "name": "compact",
+        "description": "Compact the session"
+      }
+    ]
+  },
+  "observed_against": {
+    "executable": "opencode",
+    "version": "2.4.5",
+    "executable_sha256": "946d56e33f6887931a8b4a77169084ac9efe8da5865d3f4f5b71cfb9f38d726d",
+    "isolated_home": true,
+    "live_provider_turn": false
+  }
+}

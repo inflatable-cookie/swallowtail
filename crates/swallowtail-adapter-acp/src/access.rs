@@ -79,11 +79,30 @@ impl AccessPolicy {
         }
     }
 
+    pub const fn maintainer_subscription(
+        audience: &'static str,
+        profile_label: &'static str,
+        policy_id: &'static str,
+    ) -> Self {
+        Self {
+            audience,
+            profile_label,
+            policy_id,
+            fixed_profile_id: None,
+            mechanism: CredentialMechanism::LocalUnauthenticated,
+            metering: EntitlementMetering::SubscriptionAllowance,
+            authority: SupportAuthority::IntegrationMaintainerSupported,
+            requires_credential_reference: false,
+            session_requirements: |id, authority| {
+                ready_access(id, CredentialState::NotRequired, authority)
+            },
+        }
+    }
+
     pub const fn with_authority(mut self, authority: SupportAuthority) -> Self {
         self.authority = authority;
         self
     }
-
     fn profile(&self, id: AccessProfileId) -> AccessProfile {
         let id = match self.fixed_profile_id {
             Some(id) => AccessProfileId::new(id).expect("static access profile id is valid"),

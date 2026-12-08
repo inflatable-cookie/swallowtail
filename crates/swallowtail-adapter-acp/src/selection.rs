@@ -7,8 +7,8 @@ pub(crate) struct VersionProbe {
     pub executable: &'static str,
     pub probe_args: &'static [&'static str],
     pub axis: &'static str,
-    pub latest_qualified: &'static str,
-    pub claim: fn() -> InterfaceCompatibilityClaim,
+    pub latest_qualified: Option<&'static str>,
+    pub claim: Option<fn() -> InterfaceCompatibilityClaim>,
     pub bind: fn(&str) -> Option<InterfaceVersionBinding>,
     pub parse_stdout: fn(&[u8]) -> Option<InterfaceVersionBinding>,
 }
@@ -22,23 +22,28 @@ impl AcpHarness {
         (self.version.bind)(value)
     }
 
-    /// Returns the latest release in this descriptor's qualified evidence.
+    /// Returns the latest release in this descriptor's qualified evidence, if any.
     #[must_use]
-    pub fn latest_qualified_release(&self) -> &'static str {
+    pub fn latest_qualified_release(&self) -> Option<&'static str> {
         self.version.latest_qualified
     }
 
-    /// Returns the exact release claim from the descriptor's retained evidence.
+    /// Returns the exact release claim from the descriptor's retained evidence, if any.
     #[must_use]
-    pub fn compatibility_claim(&self) -> InterfaceCompatibilityClaim {
-        (self.version.claim)()
+    pub fn compatibility_claim(&self) -> Option<InterfaceCompatibilityClaim> {
+        self.version.claim.map(|claim| claim())
     }
 
     pub(crate) fn select_plan(
         &self,
         plan: &PreflightPlan,
     ) -> Result<InterfaceVersionBinding, RuntimeFailure> {
-        let claim = self.compatibility_claim();
+        let Some(claim) = self.compatibility_claim() else {
+            return Err(self.failure(
+                RouteFailure::VersionIncompatible,
+                format!("{} has no qualified ACP release", self.label),
+            ));
+        };
         let mut bindings = plan
             .interface_versions()
             .filter(|binding| binding.axis() == claim.axis());

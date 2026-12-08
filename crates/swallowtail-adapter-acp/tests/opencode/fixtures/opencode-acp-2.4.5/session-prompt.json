@@ -1,0 +1,48 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 3,
+    "method": "session/prompt",
+    "params": {
+      "sessionId": "ses_opencode_2_4_5_fixture",
+      "prompt": [
+        { "type": "text", "text": "Say hello." }
+      ]
+    }
+  },
+  "updates": [
+    {
+      "sessionUpdate": "session_info_update",
+      "title": "Hello from fake."
+    },
+    {
+      "sessionUpdate": "agent_message_chunk",
+      "messageId": "msg_254cfee40001Lqr0UC6ijJ1LoR",
+      "content": { "type": "text", "text": "Hello from fake." }
+    },
+    {
+      "sessionUpdate": "usage_update",
+      "used": 17,
+      "size": 32768,
+      "cost": { "amount": 0, "currency": "USD" }
+    }
+  ],
+  "result": {
+    "stopReason": "end_turn",
+    "usage": {
+      "inputTokens": 12,
+      "outputTokens": 5,
+      "totalTokens": 17
+    },
+    "_meta": {}
+  },
+  "expected_output": "Hello from fake.",
+  "observed_against": {
+    "executable": "opencode",
+    "version": "2.4.5",
+    "executable_sha256": "946d56e33f6887931a8b4a77169084ac9efe8da5865d3f4f5b71cfb9f38d726d",
+    "transport": "local 127.0.0.1 loopback fake OpenAI-compatible SSE server",
+    "isolated_home": true,
+    "live_provider_turn": false
+  }
+}

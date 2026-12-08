@@ -2,7 +2,7 @@ use crate::{AcpHarness, AcpMcpPlacement, failure::RouteFailure};
 use serde_json::json;
 use std::sync::{Arc, Mutex};
 use swallowtail_acp_client::{
-    AcpConnectionHooks, AcpSessionOpenContext, AcpTransport, StandardAcpHooks,
+    AcpConnectionHooks, AcpSessionOpenContext, AcpTransport, SessionUpdateDisposition,
     open_acp_session_with_hooks,
 };
 use swallowtail_core::{
@@ -268,10 +268,10 @@ impl AcpDriver {
         let requested_mode = request.options().harness_mode();
         let plan_guard = (requested_mode == Some(HarnessMode::Plan))
             .then(|| Arc::new(negotiation::PlanModeGuardHooks::new(harness)));
-        let hooks: Arc<dyn AcpConnectionHooks> = match &plan_guard {
-            Some(guard) => Arc::clone(guard) as Arc<dyn AcpConnectionHooks>,
-            None => Arc::new(StandardAcpHooks),
-        };
+        let hooks: Arc<dyn AcpConnectionHooks> = Arc::new(AcpSessionHooks {
+            harness,
+            plan_guard: plan_guard.clone(),
+        });
         let negotiated_models: Arc<Mutex<Option<NegotiatedSessionModelOptions>>> =
             Arc::new(Mutex::new(None));
         let captured_models = Arc::clone(&negotiated_models);
@@ -342,14 +342,61 @@ async fn release_credential(services: &HostServices, credential: Option<Credenti
     }
 }
 
+struct AcpSessionHooks {
+    harness: &'static AcpHarness,
+    plan_guard: Option<Arc<negotiation::PlanModeGuardHooks>>,
+}
+
+impl AcpConnectionHooks for AcpSessionHooks {
+    fn on_response(
+        &self,
+        id: u64,
+        result: &Result<serde_json::Value, swallowtail_protocol_acp::RpcError>,
+    ) {
+        if let Some(guard) = &self.plan_guard {
+            guard.on_response(id, result);
+        }
+    }
+
+    fn on_session_update(
+        &self,
+        params: &serde_json::Value,
+    ) -> Result<SessionUpdateDisposition, RuntimeFailure> {
+        let retry_observed = params
+            .get("update")
+            .and_then(|update| update.get("_meta"))
+            .and_then(serde_json::Value::as_object)
+            .is_some_and(|meta| {
+                meta.iter()
+                    .any(|(key, value)| key.ends_with("/retry") && !value.is_null())
+            });
+        if retry_observed {
+            return Err(self.harness.failure(
+                RouteFailure::RecoveryProhibited,
+                format!(
+                    "{} ACP rejected harness-managed retry under prohibited recovery policy",
+                    self.harness.label
+                ),
+            ));
+        }
+        if let Some(guard) = &self.plan_guard {
+            return guard.on_session_update(params);
+        }
+        Ok(SessionUpdateDisposition::RouteToActiveTurn)
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use crate::{CLINE, COPILOT_CLI, DEEPAGENTS, GEMINI_CLI, GOOSE, KIRO};
+    use super::{AcpSessionHooks, SessionUpdateDisposition};
+    use crate::{
+        CLAUDE_AGENT, CLINE, COPILOT_CLI, DEEPAGENTS, GEMINI_CLI, GOOSE, KIRO, OH_MY_PI, OPENCODE,
+    };
     use serde_json::json;
     use std::future::Future;
     use std::pin::pin;
     use std::task::{Context, Poll, Waker};
-    use swallowtail_acp_client::{AcpTurnSink, ActiveTurn};
+    use swallowtail_acp_client::{AcpConnectionHooks, AcpTurnSink, ActiveTurn};
     use swallowtail_runtime::{RuntimeTurnId, TerminalStatus};
 
     #[test]
@@ -361,6 +408,9 @@ mod tests {
             &DEEPAGENTS,
             &COPILOT_CLI,
             &GEMINI_CLI,
+            &CLAUDE_AGENT,
+            &OPENCODE,
+            &OH_MY_PI,
         ] {
             let (turn, _events, _terminal) = ActiveTurn::new(
                 RuntimeTurnId::new("acp-non-text").expect("valid turn id"),
@@ -420,9 +470,18 @@ mod tests {
         let deepagents = DEEPAGENTS.release_binding("0.1.34").expect("version");
         let copilot = COPILOT_CLI.release_binding("1.0.80").expect("version");
         let gemini = GEMINI_CLI.release_binding("0.63.0").expect("version");
-
+        let claude = CLAUDE_AGENT.release_binding("0.100.0").expect("version");
+        let opencode = OPENCODE.release_binding("2.4.5").expect("version");
+        let omp = OH_MY_PI.release_binding("18.3.4").expect("version");
         assert!(GOOSE.validate_initialize(&json!({}), &goose).is_err());
         assert!(KIRO.validate_initialize(&json!({}), &kiro).is_ok());
+        assert!(
+            CLAUDE_AGENT
+                .validate_initialize(&json!({}), &claude)
+                .is_err()
+        );
+        assert!(OPENCODE.validate_initialize(&json!({}), &opencode).is_err());
+        assert!(OH_MY_PI.validate_initialize(&json!({}), &omp).is_err());
         assert!(
             GOOSE
                 .validate_initialize(&json!({"agentInfo": {"name": "goose"}}), &goose)
@@ -441,6 +500,30 @@ mod tests {
                 .is_ok()
         );
         assert!(
+            CLAUDE_AGENT
+                .validate_initialize(
+                    &json!({"agentInfo": {"name": "@agentclientprotocol/claude-agent-acp", "version": "0.100.0"}}),
+                    &claude
+                )
+                .is_ok()
+        );
+        assert!(
+            OPENCODE
+                .validate_initialize(
+                    &json!({"agentInfo": {"name": "OpenCode", "version": "2.4.5"}}),
+                    &opencode
+                )
+                .is_ok()
+        );
+        assert!(
+            OH_MY_PI
+                .validate_initialize(
+                    &json!({"agentInfo": {"name": "oh-my-pi", "version": "18.3.4"}}),
+                    &omp
+                )
+                .is_ok()
+        );
+        assert!(
             KIRO.validate_initialize(&json!({"agentInfo": null}), &kiro)
                 .is_err()
         );
@@ -448,7 +531,6 @@ mod tests {
             KIRO.validate_initialize(&json!({"agentInfo": {"name": "goose"}}), &kiro)
                 .is_err()
         );
-
         // Cline requires exact agentInfo name + version.
         assert!(CLINE.validate_initialize(&json!({}), &cline).is_err());
         assert!(
@@ -537,6 +619,61 @@ mod tests {
         assert_eq!(
             missing_auth.diagnostic().code(),
             "swallowtail.gemini.acp.api_key_unavailable"
+        );
+        assert!(
+            OPENCODE
+                .validate_initialize(
+                    &json!({"agentInfo": {"name": "OpenCode", "version": "1.19.4"}}),
+                    &opencode
+                )
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn retry_metadata_observation_is_rejected_under_prohibited_recovery() {
+        let hooks = AcpSessionHooks {
+            harness: &OPENCODE,
+            plan_guard: None,
+        };
+        let retry_update = json!({
+            "sessionId": "ses_opencode_2_4_5_fixture",
+            "update": {
+                "sessionUpdate": "session_info_update",
+                "_meta": {
+                    "opencode/retry": {
+                        "attempt": 2,
+                        "nextRetryAt": "2026-12-08T08:40:48.200Z",
+                        "error": {
+                            "type": "provider.internal",
+                            "message": "simulated 500",
+                            "status": 500
+                        }
+                    }
+                }
+            }
+        });
+        let error = hooks
+            .on_session_update(&retry_update)
+            .expect_err("retry metadata must fail closed under prohibited recovery");
+        assert_eq!(
+            error.diagnostic().code(),
+            "swallowtail.opencode.acp.recovery_prohibited"
+        );
+        assert!(!format!("{error:?}").contains("simulated 500"));
+
+        let clear_update = json!({
+            "sessionId": "ses_opencode_2_4_5_fixture",
+            "update": {
+                "sessionUpdate": "session_info_update",
+                "_meta": { "opencode/retry": null }
+            }
+        });
+        assert_eq!(
+            hooks
+                .on_session_update(&clear_update)
+                .expect("null retry clear is not a scheduled retry"),
+            SessionUpdateDisposition::RouteToActiveTurn
         );
     }
 }

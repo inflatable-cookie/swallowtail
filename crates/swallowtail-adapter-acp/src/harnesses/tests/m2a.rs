@@ -15,12 +15,14 @@ fn assert_redacted(value: &impl std::fmt::Debug) {
 
 #[test]
 fn cline_descriptor_preserves_window_gap_stdout_and_access() {
-    let claim = CLINE.compatibility_claim();
+    let claim = CLINE
+        .compatibility_claim()
+        .expect("cline compatibility claim");
     assert_eq!(claim.id().as_str(), "cline.acp.package-window-1");
     assert_eq!(claim.axis().as_str(), "cline.package");
     assert_eq!(claim.baseline().as_str(), "3.0.55");
     assert_eq!(claim.latest_qualified().as_str(), "3.0.74");
-    assert_eq!(CLINE.latest_qualified_release(), "3.0.74");
+    assert_eq!(CLINE.latest_qualified_release(), Some("3.0.74"));
     assert_eq!(
         claim.newer_version_posture(),
         InterfaceNewerVersionPosture::AllowUnverified
@@ -91,12 +93,14 @@ fn cline_descriptor_preserves_window_gap_stdout_and_access() {
 
 #[test]
 fn deepagents_descriptor_preserves_window_stdout_and_access() {
-    let claim = DEEPAGENTS.compatibility_claim();
+    let claim = DEEPAGENTS
+        .compatibility_claim()
+        .expect("deepagents compatibility claim");
     assert_eq!(claim.id().as_str(), "deepagents.acp.package-window-1");
     assert_eq!(claim.axis().as_str(), "deepagents-acp.package");
     assert_eq!(claim.baseline().as_str(), "0.1.30");
     assert_eq!(claim.latest_qualified().as_str(), "0.1.34");
-    assert_eq!(DEEPAGENTS.latest_qualified_release(), "0.1.34");
+    assert_eq!(DEEPAGENTS.latest_qualified_release(), Some("0.1.34"));
     assert_eq!(
         claim.newer_version_posture(),
         InterfaceNewerVersionPosture::QualifiedOnly
@@ -145,7 +149,9 @@ fn deepagents_descriptor_preserves_window_stdout_and_access() {
 
 #[test]
 fn copilot_cli_descriptor_preserves_exact_release_preview_authority_and_mcp() {
-    let claim = COPILOT_CLI.compatibility_claim();
+    let claim = COPILOT_CLI
+        .compatibility_claim()
+        .expect("copilot-cli compatibility claim");
     assert_eq!(claim.id().as_str(), "copilot-cli.acp.package-window-1");
     assert_eq!(claim.axis().as_str(), "copilot-cli.package");
     assert_eq!(claim.latest_qualified().as_str(), "1.0.80");
@@ -214,7 +220,9 @@ fn copilot_cli_descriptor_preserves_exact_release_preview_authority_and_mcp() {
 
 #[test]
 fn gemini_cli_descriptor_preserves_segments_gaps_api_key_and_mcp() {
-    let claim = GEMINI_CLI.compatibility_claim();
+    let claim = GEMINI_CLI
+        .compatibility_claim()
+        .expect("gemini-cli compatibility claim");
     assert_eq!(claim.id().as_str(), "gemini-cli.acp.window-1");
     assert_eq!(claim.axis().as_str(), "gemini-cli.acp-agent");
     assert_eq!(claim.baseline().as_str(), "0.51.0");

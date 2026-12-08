@@ -125,7 +125,7 @@ fn drifted_agent_info_version_fails_closed() {
 #[test]
 fn installed_executable_probe_accepts_exact_release_stdout() {
     let host_id = ExecutionHostId::new("fixture.host.discovery").expect("valid host id");
-    let discovery = DiscoveryHost::new(KIRO.latest_qualified_release());
+    let discovery = DiscoveryHost::new(KIRO.latest_qualified_release().expect("kiro qualified"));
     let driver = AcpDriver::new(
         &KIRO,
         swallowtail_runtime::EnvironmentRef::new("kiro.fixture.isolated")

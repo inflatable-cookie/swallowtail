@@ -1,0 +1,32 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "method": "session/cancel",
+    "params": {
+      "sessionId": "01a254b2-85f4-7304-b1e8-7cafe4c3f3cd"
+    }
+  },
+  "pre_cancel_updates": [
+    {
+      "sessionUpdate": "session_info_update",
+      "updatedAt": "2026-12-08T08:45:01.472Z"
+    },
+    {
+      "sessionUpdate": "agent_message_chunk",
+      "messageId": "9864f58c-53ad-441c-bfae-41217f483920",
+      "content": { "type": "text", "text": "omp partial " }
+    }
+  ],
+  "post_cancel_updates": [],
+  "result": {
+    "stopReason": "cancelled"
+  },
+  "observed_against": {
+    "executable": "omp",
+    "version": "18.3.4",
+    "executable_sha256": "10a79c56fc459245eac41d5b4318cd7fce88a1dea294d00593859346ada7aa8a",
+    "transport": "local 127.0.0.1 loopback fake OpenAI-compatible SSE server",
+    "isolated_home": true,
+    "live_provider_turn": false
+  }
+}

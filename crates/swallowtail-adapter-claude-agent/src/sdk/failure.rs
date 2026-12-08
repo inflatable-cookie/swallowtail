@@ -1,8 +1,9 @@
 use super::wire::ClaudeAgentSdkFailureCode;
+use swallowtail_core::SafeDiagnostic;
 use swallowtail_runtime::RuntimeFailure;
 
 pub(crate) fn failure(code: &'static str, message: impl Into<String>) -> RuntimeFailure {
-    crate::failure::failure(code, message)
+    RuntimeFailure::new(SafeDiagnostic::new(code, message))
 }
 
 pub(crate) fn protocol_failure() -> RuntimeFailure {

@@ -1,0 +1,32 @@
+{
+  "executable": "opencode",
+  "version": "2.4.5",
+  "executable_sha256": "946d56e33f6887931a8b4a77169084ac9efe8da5865d3f4f5b71cfb9f38d726d",
+  "selected_generic_acp_methods": [
+    "initialize",
+    "session/new",
+    "session/prompt",
+    "session/cancel"
+  ],
+  "observed_v2_surface": {
+    "session/set_mode": { "result": {}, "notifications": ["available_commands_update"] },
+    "session/set_config_option": { "result_keys": ["configOptions"], "config_ids": ["model", "mode"] },
+    "session/list": { "result_keys": ["sessions", "nextCursor"], "session_keys": ["sessionId", "cwd", "title", "updatedAt"] },
+    "session/fork": { "result_keys": ["sessionId", "configOptions"] },
+    "session/resume": { "result_keys": ["configOptions"], "notifications": ["available_commands_update"] },
+    "session/load": { "result_keys": ["configOptions"], "notifications": ["available_commands_update"] },
+    "session/close": { "result": {} },
+    "session/delete": { "result": {} }
+  },
+  "research_500_recovery_constraints": {
+    "source": "docs/research/500-opencode-acp-native-recovery-producer.md",
+    "newer_version_posture": "QualifiedOnly",
+    "observed_retry_meta_key": "opencode/retry",
+    "observed_http_500_requests_before_retry_notification": 2,
+    "pre_launch_retry_suppression_available": false,
+    "fails_closed_on_2_4_5_under_contract_042": true,
+    "adaptation_owner": "lane:reframe-0-8",
+    "unverified_newer_closed_until_contract_042_bounds": true
+  },
+  "live_provider_turn": false
+}

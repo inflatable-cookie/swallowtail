@@ -315,8 +315,11 @@ fn protocol_keeps_the_selected_wire_and_the_stale_docs_example() {
 
 #[test]
 fn production_claim_rebinds_to_exact_2_21_4_qualified_only() {
-    assert_eq!(KIRO.latest_qualified_release(), OFFICIAL);
-    let claim = KIRO.compatibility_claim();
+    assert_eq!(
+        KIRO.latest_qualified_release().expect("kiro qualified"),
+        OFFICIAL
+    );
+    let claim = KIRO.compatibility_claim().expect("kiro claim");
     let official = InterfaceVersion::new(OFFICIAL).expect("official");
     let baseline = InterfaceVersion::new(BASELINE).expect("baseline");
     let newer = InterfaceVersion::new("2.21.5").expect("newer");

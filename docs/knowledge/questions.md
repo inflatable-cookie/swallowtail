@@ -11,24 +11,12 @@ route-matrix check enforces this.
 
 ## Q-001 — Run a live HTTP MCP honouring gate on `claude-agent.acp`?
 
-Status: answered 2026-09-26
-Answer: yes, as recommended (Tom). One attempt, harness proof first, pinned
-`claude-agent-acp` 0.79.0. Lane `claude-agent-acp-http-mcp-live`.
-Asked: 2026-09-25
-
-Research 351 wired five ACP routes to emit the Contract 063 consumer HTTP MCP
-entry; only `opencode.acp` is live-proven (Research 349). Recommendation: yes,
-first, one attempt, harness proof against the fake SDK before the live turn,
-pinned `claude-agent-acp` 0.79.0 over the host's 0.63.0. Gemini second.
-Copilot, Goose and Kiro held until a consumer needs them.
-
-Live result: Research 352. The one attempt was not accepted (typed stop
-`cleanup_failed`). The cell stays No.
-
-Diagnosis: Research 355. The stop name was the gate's own classification and
-the run kept no cleanup diagnostic. The gate now keeps the typed cleanup
-diagnostic (class, code, adapter stage tag) and prints it, so a second
-attempt — which still needs fresh operator authority — cannot lose it again.
+Status: retired 2026-12-08 (M2c)
+Answer: retired with the specialised guarded `claude-agent.acp` route in
+`lane:reframe-0-8` (swallowtail#324). The narrower generic ACP descriptor in
+`swallowtail-adapter-acp` emits streamable-HTTP MCP without claiming live
+honouring (`client_mcp_servers=No`). Historical live observations remain in
+Research 352, 355, 361, 364, 492, and 494.
 
 ## Q-002 — Which command validates a fresh checkout before merge?
 

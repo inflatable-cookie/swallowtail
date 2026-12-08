@@ -1,4 +1,4 @@
-use super::{GOOSE, KIRO};
+use super::{CLAUDE_AGENT, GOOSE, KIRO, OH_MY_PI, OPENCODE};
 use crate::{AcpHarness, AcpHttpAdvertisement, AcpMcpGate, AcpMcpPlacement};
 use serde_json::json;
 use swallowtail_core::{
@@ -37,11 +37,11 @@ fn stable_releases_are_bound_for_claim_classification() {
 
 #[test]
 fn published_points_gaps_and_later_stable_keep_their_classification() {
-    let claim = GOOSE.compatibility_claim();
+    let claim = GOOSE.compatibility_claim().expect("goose has claim");
     assert_eq!(claim.baseline().as_str(), "1.50.1");
     assert_eq!(
         claim.latest_qualified().as_str(),
-        GOOSE.latest_qualified_release()
+        GOOSE.latest_qualified_release().expect("goose qualified")
     );
     assert_eq!(claim.milestones().len(), 11);
     assert_eq!(
@@ -108,7 +108,7 @@ fn goose_version_stdout_parser_accepts_bare_or_named_exact_release() {
 #[test]
 fn only_the_exact_qualified_release_is_bound() {
     assert!(
-        KIRO.release_binding(KIRO.latest_qualified_release())
+        KIRO.release_binding(KIRO.latest_qualified_release().expect("kiro qualified"))
             .is_some()
     );
     for rejected in [
@@ -134,11 +134,11 @@ fn only_the_exact_qualified_release_is_bound() {
 
 #[test]
 fn exact_release_is_permitted_and_newer_is_not() {
-    let permitted =
-        InterfaceVersion::new(KIRO.latest_qualified_release()).expect("qualified version");
+    let permitted = InterfaceVersion::new(KIRO.latest_qualified_release().expect("kiro qualified"))
+        .expect("qualified version");
     let newer = InterfaceVersion::new("2.21.5").expect("newer version");
     let older = InterfaceVersion::new("2.18.1").expect("prior baseline");
-    let claim = KIRO.compatibility_claim();
+    let claim = KIRO.compatibility_claim().expect("kiro has claim");
     assert!(claim.assess(&permitted).is_permitted());
     assert!(!claim.assess(&newer).is_permitted());
     assert!(!claim.assess(&older).is_permitted());
@@ -345,10 +345,197 @@ fn auth_classifiers_redact_provider_errors_and_preserve_route_codes() {
             "placement-canary",
             "swallowtail.kiro.acp.request_rejected",
         ),
+        (
+            &CLAUDE_AGENT,
+            "Authentication required: placement-canary",
+            "swallowtail.claude-agent.acp.auth_required",
+        ),
+        (
+            &CLAUDE_AGENT,
+            "placement-canary",
+            "swallowtail.claude-agent.acp.request_rejected",
+        ),
+        (
+            &OPENCODE,
+            "unauthorized: placement-canary",
+            "swallowtail.opencode.acp.auth_required",
+        ),
+        (
+            &OPENCODE,
+            "placement-canary",
+            "swallowtail.opencode.acp.request_rejected",
+        ),
+        (
+            &OH_MY_PI,
+            "API key missing: placement-canary",
+            "swallowtail.oh-my-pi.acp.auth_required",
+        ),
+        (
+            &OH_MY_PI,
+            "placement-canary",
+            "swallowtail.oh-my-pi.acp.request_rejected",
+        ),
     ] {
         let error = classify(harness, message);
         assert_eq!(error.diagnostic().code(), code);
         assert_redacted(&error);
+    }
+}
+
+#[test]
+fn claude_agent_opencode_and_oh_my_pi_descriptors_bind_and_classify_versions() {
+    let claude_claim = CLAUDE_AGENT
+        .compatibility_claim()
+        .expect("claude has claim");
+    for qualified in [
+        "0.53.0", "0.57.0", "0.59.0", "0.65.0", "0.66.0", "0.81.2", "0.100.0",
+    ] {
+        let binding = (CLAUDE_AGENT.version.parse_stdout)(format!("{qualified}\n").as_bytes())
+            .expect("bare claude-agent-acp version parses");
+        assert_eq!(binding.version().as_str(), qualified);
+        assert!(
+            matches!(
+                claude_claim.assess(binding.version()),
+                swallowtail_core::InterfaceCompatibilityAssessment::Qualified(_)
+            ),
+            "preserved unguarded release {qualified} must remain qualified"
+        );
+    }
+    // Excluded 0.58.0, older <0.53.0, guarded 0.101.0..=0.113.0 (Research 493 rulings),
+    // and newer 0.114.0+ must bind as well-formed semver and fail closed as Incompatible.
+    for incompatible in [
+        "0.52.0", "0.58.0", "0.101.0", "0.106.0", "0.111.0", "0.113.0", "0.114.0",
+    ] {
+        let binding = (CLAUDE_AGENT.version.parse_stdout)(format!("{incompatible}\n").as_bytes())
+            .expect("well-formed semver parses so claim can classify it");
+        assert!(
+            !claude_claim.assess(binding.version()).is_permitted(),
+            "release {incompatible} must fail closed"
+        );
+    }
+    for malformed in [
+        b"claude-agent-acp 0.100.0\n".as_slice(),
+        b"0.100.0 extra\n".as_slice(),
+        b"0.100.0-beta.1\n".as_slice(),
+    ] {
+        assert!((CLAUDE_AGENT.version.parse_stdout)(malformed).is_none());
+    }
+
+    assert!(OPENCODE.latest_qualified_release().is_none());
+    assert!(OPENCODE.compatibility_claim().is_none());
+    assert!(
+        OPENCODE
+            .driver_descriptor()
+            .interface_compatibility(
+                &swallowtail_core::InterfaceVersionAxis::new(OPENCODE.release_axis())
+                    .expect("axis")
+            )
+            .is_none()
+    );
+    for parsed_245 in [
+        b"2.4.5\n".as_slice(),
+        b"opencode 2.4.5\n".as_slice(),
+        b"opencode v2.4.5\n".as_slice(),
+    ] {
+        let binding = (OPENCODE.version.parse_stdout)(parsed_245).expect("opencode 2.4.5 parses");
+        assert_eq!(binding.version().as_str(), "2.4.5");
+    }
+    for parsed_other in [
+        b"1.19.4\n".as_slice(),
+        b"2.4.4\n".as_slice(),
+        b"2.4.6\n".as_slice(),
+    ] {
+        assert!((OPENCODE.version.parse_stdout)(parsed_other).is_some());
+    }
+    for malformed in [b"v2.4.5\n".as_slice(), b"opencode  2.4.5\n".as_slice()] {
+        assert!((OPENCODE.version.parse_stdout)(malformed).is_none());
+    }
+
+    let omp_claim = OH_MY_PI.compatibility_claim().expect("omp has claim");
+    for accepted in [b"omp/18.3.4\n".as_slice(), b"18.3.4\n".as_slice()] {
+        let binding = (OH_MY_PI.version.parse_stdout)(accepted).expect("omp 18.3.4 parses");
+        assert_eq!(binding.version().as_str(), "18.3.4");
+        assert!(matches!(
+            omp_claim.assess(binding.version()),
+            swallowtail_core::InterfaceCompatibilityAssessment::Qualified(_)
+        ));
+    }
+    for incompatible in [b"omp/18.3.3\n".as_slice(), b"omp/18.3.5\n".as_slice()] {
+        let binding = (OH_MY_PI.version.parse_stdout)(incompatible).expect("semver parses");
+        assert!(!omp_claim.assess(binding.version()).is_permitted());
+    }
+    for malformed in [b"omp 18.3.4\n".as_slice(), b"18.3.4-rc.1\n".as_slice()] {
+        assert!((OH_MY_PI.version.parse_stdout)(malformed).is_none());
+    }
+}
+
+#[test]
+fn qualified_release_reporting_agrees_with_compatibility_admission() {
+    for harness in [&GOOSE, &KIRO, &CLAUDE_AGENT, &OPENCODE, &OH_MY_PI] {
+        let latest = harness.latest_qualified_release();
+        let claim = harness.compatibility_claim();
+        assert_eq!(latest.is_some(), claim.is_some(), "{}", harness.route_id());
+        if let (Some(release), Some(claim)) = (latest, claim) {
+            let version = InterfaceVersion::new(release).expect("valid version");
+            assert!(
+                matches!(
+                    claim.assess(&version),
+                    swallowtail_core::InterfaceCompatibilityAssessment::Qualified(_)
+                ),
+                "{} latest_qualified_release {release} must be admitted by its claim",
+                harness.route_id()
+            );
+        }
+    }
+}
+
+#[test]
+fn claude_agent_opencode_and_oh_my_pi_access_and_mcp_boundaries() {
+    let claude_profile = CLAUDE_AGENT.access_profile(
+        swallowtail_core::AccessProfileId::new("fixture.claude-agent").expect("id"),
+    );
+    assert_eq!(
+        claude_profile.support_authority(),
+        swallowtail_core::SupportAuthority::IntegrationMaintainerSupported
+    );
+    assert_eq!(
+        claude_profile.entitlement_metering(),
+        &swallowtail_core::EntitlementMetering::SubscriptionAllowance
+    );
+    assert_eq!(
+        claude_profile.endpoint_audience().as_str(),
+        "api.anthropic.com"
+    );
+    assert!(claude_profile.credential_reference().is_none());
+
+    for (harness, server_name) in [
+        (&CLAUDE_AGENT, "swallowtail-claude-agent-acp"),
+        (&OPENCODE, "swallowtail-opencode-acp"),
+        (&OH_MY_PI, "swallowtail-oh-my-pi-acp"),
+    ] {
+        assert_eq!(harness.http_mcp_server_name(), Some(server_name));
+        let encoded = harness
+            .encode_http_mcp(&crate::AcpMcpPlacement::new(
+                server_name,
+                "https://mcp.example.invalid/stream",
+                vec![("Authorization".to_owned(), "Bearer secret".to_owned())],
+            ))
+            .expect("http mcp encodes");
+        assert!(!encoded.is_honoured());
+        assert!(!format!("{encoded:?}").contains("secret"));
+        let sse_err = harness
+            .encode_http_mcp(&crate::AcpMcpPlacement::sse(
+                server_name,
+                "https://mcp.example.invalid/sse",
+                vec![],
+            ))
+            .expect_err("sse rejected");
+        assert!(
+            sse_err
+                .diagnostic()
+                .code()
+                .ends_with(".mcp_sse_unsupported")
+        );
     }
 }
 

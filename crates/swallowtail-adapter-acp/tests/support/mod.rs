@@ -44,7 +44,13 @@ pub struct FixtureHost {
 
 impl FixtureHost {
     pub fn new(harness: &'static AcpHarness, scenario: Scenario) -> Self {
-        Self::with_version(harness, scenario, harness.latest_qualified_release())
+        Self::with_version(
+            harness,
+            scenario,
+            harness
+                .latest_qualified_release()
+                .expect("fixture harness has a qualified release"),
+        )
     }
 
     pub fn with_version(harness: &'static AcpHarness, scenario: Scenario, version: &str) -> Self {

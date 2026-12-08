@@ -148,7 +148,7 @@ fn prepared_session_at(
     status: AccessStatus,
 ) -> Result<swallowtail_adapter_acp::AcpPreparedSession, PreparationFailure> {
     let host_id = ExecutionHostId::new("fixture.projection.local").expect("host");
-    let discovery = DiscoveryHost::new(GOOSE.latest_qualified_release());
+    let discovery = DiscoveryHost::new(GOOSE.latest_qualified_release().expect("goose qualified"));
     let operation = FixtureHost::new(&GOOSE, Scenario::Success);
     let services = discovery.services(host_id.clone()).with_working_resource(
         operation

@@ -252,8 +252,11 @@ fn protocol_freezes_the_stop_boundary_and_the_stable_surface() {
 
 #[test]
 fn production_claim_preserves_1_50_1_and_qualifies_current_1_59_0() {
-    assert_eq!(GOOSE.latest_qualified_release(), CURRENT);
-    let claim = GOOSE.compatibility_claim();
+    assert_eq!(
+        GOOSE.latest_qualified_release().expect("goose qualified"),
+        CURRENT
+    );
+    let claim = GOOSE.compatibility_claim().expect("goose claim");
     let baseline = InterfaceVersion::new(BASELINE).expect("baseline");
     let official = InterfaceVersion::new(OFFICIAL).expect("official");
     assert!(!claim.assess(&baseline).is_permitted());

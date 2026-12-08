@@ -39,7 +39,11 @@ fn prepared_session_names_route_and_release_then_drains_one_prompt_for(
     harness: &'static AcpHarness,
 ) {
     let host_id = ExecutionHostId::new("fixture.prepared.local").expect("host");
-    let discovery = DiscoveryHost::new(harness.latest_qualified_release());
+    let discovery = DiscoveryHost::new(
+        harness
+            .latest_qualified_release()
+            .expect("qualified harness"),
+    );
     let operation = FixtureHost::new(harness, Scenario::Success);
     let mut services = discovery.services(host_id.clone());
     let op_services = operation.services(host_id.clone());
@@ -72,7 +76,9 @@ fn prepared_session_names_route_and_release_then_drains_one_prompt_for(
     );
     assert_eq!(
         prepared.observation().version().version().as_str(),
-        harness.latest_qualified_release()
+        harness
+            .latest_qualified_release()
+            .expect("qualified harness")
     );
     assert_eq!(
         prepared.access_profile().endpoint_audience().as_str(),
@@ -113,7 +119,10 @@ fn prepared_session_names_route_and_release_then_drains_one_prompt_for(
         versions,
         [(
             harness.release_axis().to_owned(),
-            harness.latest_qualified_release().to_owned()
+            harness
+                .latest_qualified_release()
+                .expect("qualified harness")
+                .to_owned()
         )]
     );
     assert_eq!(
@@ -188,7 +197,11 @@ fn preparation_rejects_access_axis_and_package_drift_before_acp_work_for(
             .is_err()
     );
 
-    let discovery = DiscoveryHost::new(harness.latest_qualified_release());
+    let discovery = DiscoveryHost::new(
+        harness
+            .latest_qualified_release()
+            .expect("qualified harness"),
+    );
     let wrong_access = AccessProfile::new(
         AccessProfileId::new("acp.fixture.access").expect("access"),
         CredentialMechanism::LocalUnauthenticated,
@@ -220,7 +233,11 @@ fn preparation_rejects_access_axis_and_package_drift_before_acp_work_for(
     );
     assert!(discovery.observed_process().is_none());
 
-    let axis_host = DiscoveryHost::new(harness.latest_qualified_release());
+    let axis_host = DiscoveryHost::new(
+        harness
+            .latest_qualified_release()
+            .expect("qualified harness"),
+    );
     let error = block_on(prepare_acp(
         harness,
         AcpPreparationInput::new(
@@ -288,7 +305,11 @@ fn session_prepare_fails_closed_without_working_resource_authority_for(
     harness: &'static AcpHarness,
 ) {
     let host_id = ExecutionHostId::new("fixture.prepared.no-resource").expect("host");
-    let discovery = DiscoveryHost::new(harness.latest_qualified_release());
+    let discovery = DiscoveryHost::new(
+        harness
+            .latest_qualified_release()
+            .expect("qualified harness"),
+    );
     let prepared = block_on(prepare_acp(
         harness,
         preparation_input(harness, host_id.clone()),
@@ -899,7 +920,11 @@ pub(crate) fn prepare(
     harness: &'static AcpHarness,
     host_id: ExecutionHostId,
 ) -> AcpPreparedIntegration {
-    let discovery = DiscoveryHost::new(harness.latest_qualified_release());
+    let discovery = DiscoveryHost::new(
+        harness
+            .latest_qualified_release()
+            .expect("qualified harness"),
+    );
     let operation = FixtureHost::new(harness, Scenario::Success);
     let mut services = discovery.services(host_id.clone());
     let op_services = operation.services(host_id.clone());

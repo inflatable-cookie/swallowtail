@@ -48,7 +48,11 @@ pub fn selection_with_access(
         ),
     ]);
     let version_binding = harness
-        .release_binding(harness.latest_qualified_release())
+        .release_binding(
+            harness
+                .latest_qualified_release()
+                .expect("selection harness has a qualified release"),
+        )
         .expect("fixture version is valid");
     let base_access = harness.access_profile(access_id.clone());
     let authority = base_access.support_authority();

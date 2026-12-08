@@ -1,5 +1,5 @@
 structured = Counter(row["structured_run"] for row in rows)
-if structured != Counter({"Yes": 4, "No": 13}):
+if structured != Counter({"Yes": 2, "No": 15}):
     raise SystemExit(
         f"provider solution structured_run dispositions changed: {dict(structured)}"
     )
@@ -13,18 +13,12 @@ structured_by_route = {
     row["route_id"]: row["structured_run"]
     for row in rows
 }
-permission_by_route = {
-    row["route_id"]: row["permission_exchange"]
-    for row in rows
-}
-if permission_by_route.get("claude-agent.acp") != "Yes":
-    raise SystemExit("Claude Agent consumer-mediated permission exchange is not realized")
 
 question_by_route = {
     row["route_id"]: row["question_exchange"]
     for row in rows
 }
-for route in ["claude-agent.acp", "codex.app-server; codex.exec"]:
+for route in ["codex.app-server; codex.exec"]:
     if question_by_route.get(route) != "Yes":
         raise SystemExit(f"typed question exchange is not realized: {route}")
 

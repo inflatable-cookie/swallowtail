@@ -20,8 +20,8 @@ impl swallowtail_adapter_acp::AcpHarness
 pub const fn swallowtail_adapter_acp::AcpHarness::access_audience(&self) -> &'static str
 pub fn swallowtail_adapter_acp::AcpHarness::access_profile(&self, swallowtail_core::runtime_identity::AccessProfileId) -> swallowtail_core::access::AccessProfile
 impl swallowtail_adapter_acp::AcpHarness
-pub fn swallowtail_adapter_acp::AcpHarness::compatibility_claim(&self) -> swallowtail_core::interface_version::claim::InterfaceCompatibilityClaim
-pub fn swallowtail_adapter_acp::AcpHarness::latest_qualified_release(&self) -> &'static str
+pub fn swallowtail_adapter_acp::AcpHarness::compatibility_claim(&self) -> core::option::Option<swallowtail_core::interface_version::claim::InterfaceCompatibilityClaim>
+pub fn swallowtail_adapter_acp::AcpHarness::latest_qualified_release(&self) -> core::option::Option<&'static str>
 pub fn swallowtail_adapter_acp::AcpHarness::release_binding(&self, &str) -> core::option::Option<swallowtail_core::interface_version::InterfaceVersionBinding>
 impl swallowtail_adapter_acp::AcpHarness
 pub fn swallowtail_adapter_acp::AcpHarness::driver_descriptor(&self) -> swallowtail_core::registration::DriverDescriptor
@@ -83,6 +83,7 @@ pub const fn swallowtail_adapter_acp::AcpSessionProfileInput::harness_mode(&self
 pub const fn swallowtail_adapter_acp::AcpSessionProfileInput::new(swallowtail_runtime::identity::RequestId, swallowtail_runtime::host_reference::WorkingResourceRef) -> Self
 pub const fn swallowtail_adapter_acp::AcpSessionProfileInput::with_harness_mode(self, swallowtail_core::harness_mode::HarnessMode) -> Self
 pub fn swallowtail_adapter_acp::AcpSessionProfileInput::with_http_mcp_placement(self, swallowtail_adapter_acp::AcpMcpPlacement) -> Self
+pub static swallowtail_adapter_acp::CLAUDE_AGENT: swallowtail_adapter_acp::AcpHarness
 pub static swallowtail_adapter_acp::CLINE: swallowtail_adapter_acp::AcpHarness
 pub static swallowtail_adapter_acp::COPILOT_CLI: swallowtail_adapter_acp::AcpHarness
 pub static swallowtail_adapter_acp::CURSOR: swallowtail_adapter_acp::AcpHarness
@@ -92,4 +93,6 @@ pub static swallowtail_adapter_acp::GOOSE: swallowtail_adapter_acp::AcpHarness
 pub static swallowtail_adapter_acp::GROK: swallowtail_adapter_acp::AcpHarness
 pub static swallowtail_adapter_acp::KIMI: swallowtail_adapter_acp::AcpHarness
 pub static swallowtail_adapter_acp::KIRO: swallowtail_adapter_acp::AcpHarness
+pub static swallowtail_adapter_acp::OH_MY_PI: swallowtail_adapter_acp::AcpHarness
+pub static swallowtail_adapter_acp::OPENCODE: swallowtail_adapter_acp::AcpHarness
 pub async fn swallowtail_adapter_acp::prepare_acp(&'static swallowtail_adapter_acp::AcpHarness, swallowtail_adapter_acp::AcpPreparationInput, swallowtail_adapter_acp::AcpPreparationProbe, swallowtail_runtime::host_registry::HostServices) -> core::result::Result<swallowtail_adapter_acp::AcpPreparedIntegration, swallowtail_runtime::preparation::PreparationFailure>

@@ -1,12 +1,12 @@
-if len(residual_feature_classifications) != 44:
+if len(residual_feature_classifications) != 29:
     raise SystemExit(
-        "residual feature starting inventory must contain exactly 44 cells"
+        "residual feature starting inventory must contain exactly 29 cells"
     )
 if Counter(residual_feature_classifications.values()) != Counter(
     {
         "interface_axis_not_runtime_ordered": 1,
         "exact_release_only": 9,
-        "operation_shape_not_applicable": 16,
+        "operation_shape_not_applicable": 1,
         "no_provider_billing_boundary": 10,
         "selected_surface_absence": 6,
         "non_authoritative_cost_evidence": 2,
@@ -19,7 +19,6 @@ residual_feature_values = {
     for feature in [
         "unverified_newer_allowed",
         "interactive_session",
-        "realtime_media_session",
         "billed_cost_evidence",
     ]
 }
@@ -42,7 +41,7 @@ for cell, classification in residual_feature_classifications.items():
         )
 if Counter(
     residual_feature_values[cell] for cell in residual_feature_classifications
-) != Counter({"Not applicable": 27, "No": 16, "Yes": 1}):
+) != Counter({"Not applicable": 12, "No": 16, "Yes": 1}):
     raise SystemExit("residual feature final counts changed")
 
 provider_retention_values = {
@@ -95,18 +94,17 @@ retained_execution_values = {
     (feature, row["route_id"]): row[feature]
     for row in rows
     for feature in [
-        "retained_background_execution",
         "stream_reattachment",
         "provider_managed_recovery",
     ]
 }
-if len(retained_execution_classifications) != 49:
+if len(retained_execution_classifications) != 33:
     raise SystemExit(
-        "retained-execution starting inventory must contain exactly 49 cells"
+        "retained-execution starting inventory must contain exactly 33 cells"
     )
 if Counter(retained_execution_classifications.values()) != Counter(
     {
-        "operation_shape_not_applicable": 32,
+        "operation_shape_not_applicable": 16,
         "upstream_unsupported": 15,
         "selected_surface_absence": 1,
         "shared_contract_and_corpus_required": 1,
@@ -129,7 +127,7 @@ retained_execution_final_counts = Counter(
     retained_execution_values[cell] for cell in retained_execution_classifications
 )
 if retained_execution_final_counts != Counter(
-    {"Not applicable": 32, "No": 16, "Yes": 1}
+    {"Not applicable": 16, "No": 16, "Yes": 1}
 ):
     raise SystemExit(
         "retained-execution final counts changed: "
@@ -176,16 +174,15 @@ runtime_rollover_values = {
     for row in rows
     for feature in [
         "owned_runtime_lifecycle",
-        "planned_connection_rollover",
     ]
 }
-if len(runtime_rollover_classifications) != 32:
+if len(runtime_rollover_classifications) != 16:
     raise SystemExit(
-        "runtime-ownership/rollover inventory must contain exactly 32 cells"
+        "runtime-ownership/rollover inventory must contain exactly 16 cells"
     )
 if Counter(runtime_rollover_classifications.values()) != Counter(
     {
-        "operation_shape_not_applicable": 32,
+        "operation_shape_not_applicable": 16,
     }
 ):
     raise SystemExit("runtime-ownership/rollover classification counts changed")
@@ -202,7 +199,7 @@ for cell, classification in runtime_rollover_classifications.items():
         )
 if Counter(
     runtime_rollover_values[cell] for cell in runtime_rollover_classifications
-) != Counter({"Not applicable": 31, "Yes": 1}):
+) != Counter({"Not applicable": 15, "Yes": 1}):
     raise SystemExit("runtime-ownership/rollover final counts changed")
 
 generation_control_no_cells = {

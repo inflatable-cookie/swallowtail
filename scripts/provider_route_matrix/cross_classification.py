@@ -253,7 +253,6 @@ def load_matrix(root: Path, matrix: Path) -> tuple[list[dict[str, str]], list[st
                 for feature in (
                     "interactive_session",
                     "structured_run",
-                    "realtime_media_session",
                     "streaming_events",
                     "cancellation_or_interruption",
                     "working_resource",

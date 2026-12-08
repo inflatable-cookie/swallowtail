@@ -144,9 +144,9 @@ resource binding, activity truth, and exact version evidence.
 | Classification | Routes | Promotion boundary |
 | --- | --- | --- |
 | supported (2) | `codex.app-server`; `opencode.http` | complete production profile |
-| blocked (2) | `cursor-agent.acp`; `gemini-cli.headless` | Cursor needs an exact list/load/resume corpus; Gemini needs a side-effect-free list or export before lookup/history qualification |
+| blocked (1) | `cursor-agent.acp` | Cursor needs an exact list/load/resume corpus |
 | discovery-only (1) | `claude-agent.sdk` | bounded `listSessions` exposes provider session metadata, but the route has no import binding or replay surface; resume requires an independently supplied exact `SessionResumeBinding` |
-| not applicable (16) | `codex.exec`; `claude-agent.acp`; `gemini-cli.acp`; `grok-build.acp`; `kimi-code.acp`; `cline.acp`; `cline.headless`; `goose.acp`; `copilot-cli.acp`; `opencode.acp`; `oh-my-pi.acp`; `kiro.acp`; `deepagents.acp`; `pi.sdk-sidecar`; `gemini.live`; `openai-compatible.chat` | selected route exposes no reusable external provider-session identity; `pi.sdk-sidecar` qualifies its own Contract 017 load and resume but exposes no foreign-session import surface by design |
+| not applicable (14) | `codex.exec`; `claude-agent.acp`; `gemini-cli.acp`; `grok-build.acp`; `kimi-code.acp`; `cline.acp`; `goose.acp`; `copilot-cli.acp`; `opencode.acp`; `oh-my-pi.acp`; `kiro.acp`; `deepagents.acp`; `pi.sdk-sidecar`; `openai-compatible.chat` | selected route exposes no reusable external provider-session identity; `pi.sdk-sidecar` qualifies its own Contract 017 load and resume but exposes no foreign-session import surface by design |
 No row inherits capability from another transport or provider family. See
 [the import guide](provider-session-import.md) and
 [Research 096](../research/096-provider-session-import-route-classification.md)
@@ -156,13 +156,11 @@ Interrupted-turn recovery is classified separately because session-scoped
 observation, exact-turn terminal proof, history-only recovery, and live stream
 reattachment are not equivalent. See the
 [reconciliation guide](provider-operation-reconciliation.md) and
-[working-state restoration guide](working-state-restoration.md). Every prepared
-interactive harness route now exposes one static post-restart action: Codex,
-OpenCode, and Kimi local reconcile; Claude Agent ACP and Kimi ACP recover with
-complete bounded replay; Cursor and Grok attach to the exact provider session
-while discarding non-authoritative replay. Gemini ACP and Pi RPC create a
-context-losing replacement. Swallowtail does
-not restart one-prompt operations.
+[working-state restoration guide](working-state-restoration.md). Every prepared interactive harness route exposes one static post-restart
+action: `codex.app-server` and `opencode.http` reconcile; `pi.sdk-sidecar`
+recovers with bounded replay; `claude-agent.sdk` attaches or replaces per its
+session profile; generic ACP descriptors create a context-losing replacement.
+Swallowtail does not restart one-prompt operations.
 
 ## Attached Chat Completions
 

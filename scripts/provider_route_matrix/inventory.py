@@ -35,7 +35,7 @@ no_cells = []
 matrix_columns = list(rows[0])
 audited_columns = matrix_columns[
     matrix_columns.index("unverified_newer_allowed") : matrix_columns.index(
-        "planned_connection_rollover"
+        "owned_runtime_lifecycle"
     )
     + 1
 ]
@@ -51,7 +51,7 @@ if audited_value_counts != Counter(
     {
         "Yes": 107,
         "Caller-supplied": 12,
-        "Not applicable": 144,
+        "Not applicable": 93,
         "No": 296,
         "Session-negotiated": 1,
         "Partial": 1,

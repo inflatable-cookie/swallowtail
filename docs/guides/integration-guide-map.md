@@ -61,7 +61,6 @@ conflicts or when you are qualifying a new claim.
 | --- | --- | --- | --- |
 | route and configured-instance selection | `model_catalog`, `pre_session_model_catalogue`, `prepared_facade`, `configured_provider_instance_catalogue` | [selection and preparation](provider-selection-and-preparation.md) | complete |
 | ordinary operation shapes | `structured_run`, `interactive_session` | [ordinary lifecycle](ordinary-operation-lifecycle.md) | complete |
-| realtime sessions | `realtime_media_session`, `planned_connection_rollover` | [realtime routes](realtime-prepared-integration.md) | complete |
 | events and accounting | `streaming_events`, `usage_evidence`, `billed_cost_evidence` | [ordinary lifecycle](ordinary-operation-lifecycle.md), [observable activity](observable-activity.md) | complete |
 | generation controls | `output_token_limit`, `reasoning_selection`, `structured_output` | [generation controls and input authority](generation-controls-and-input-authority.md) | complete |
 | inputs and authority | `attachments`, `consumer_tool_exchange`, `registered_tools`, `client_mcp_servers`, `permission_exchange`, `persistent_permission_grants`, `question_exchange`, `working_resource`, `bounded_workspace_text_write`, `external_search` | [generation controls and input authority](generation-controls-and-input-authority.md) | complete |
@@ -70,7 +69,7 @@ conflicts or when you are qualifying a new claim.
 | session continuation | `load_session`, `resume_session`, `persistent_session_posture`, native close | [provider state and resources](provider-state-and-resource-lifecycle.md) | complete |
 | provider history browse | `provider_session_history` | [session history pages](provider-session-history.md) | complete |
 | external session discovery | `provider_session_catalogue`, `provider_session_import` | [session import](provider-session-import.md) | complete |
-| retained work and restart | `retained_background_execution`, `stream_reattachment`, `provider_managed_recovery`, `working_state_restoration` | [provider state and resources](provider-state-and-resource-lifecycle.md), [restoration](working-state-restoration.md) | complete |
+| retained work and restart | `stream_reattachment`, `provider_managed_recovery`, `working_state_restoration` | [provider state and resources](provider-state-and-resource-lifecycle.md), [restoration](working-state-restoration.md) | complete |
 | provider management and cleanup | `provider_session_archive`, `provider_session_restore`, `provider_session_delete`, `native_session_close`, `owned_remote_resource_cleanup`, `owned_runtime_lifecycle` | [provider state and resources](provider-state-and-resource-lifecycle.md) | complete |
 | activity, plans, tasks, and child work | `observable_activity`, `plan_mode`, `task_lists`, `subagent_topology`, `subagent_control` | [observable activity](observable-activity.md), [activity matrix](provider-solution-activity-matrix.md) | complete |
 | failures | `failure_classification`; exact diagnostics, preparation, terminal, activity, and cleanup failures | [portable failure handling](portable-failure-handling.md) | complete |

@@ -45,6 +45,7 @@ USAGE = {"prompt_tokens": 13, "completion_tokens": 5, "total_tokens": 18}
 # failure.
 BUILD_TIMEOUT_SECONDS = 1800
 TEST_TIMEOUT_SECONDS = 240
+FILTER = "http_v2::shipped_test::prepared_route_on_exact_binary"
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -443,6 +444,66 @@ def prove_structured_gap(port, workspace, model):
     assert model.structured_requests == 2
 
 
+def run_guarded(command, env, timeout, label, capture_stdout=False):
+    """Run one child process, killing its process group when the wait expires.
+
+    Returns (returncode, captured_stdout_or_None). Raises SystemExit with a
+    timeout diagnostic when the wait expires."""
+    output = None
+    with subprocess.Popen(
+        command,
+        env=env,
+        stdout=(subprocess.PIPE if capture_stdout else None),
+        start_new_session=True,
+        text=True,
+    ) as child:
+        try:
+            try:
+                output, _ = child.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired as error:
+                raise SystemExit(f"{label} timed out after {timeout}s") from error
+        finally:
+            if child.poll() is None:
+                os.killpg(child.pid, signal.SIGKILL)
+                child.wait()
+    return child.returncode, output
+
+
+def select_shipped_test_executable(build_output):
+    """Pick the compiled lib test binary from cargo --message-format=json output."""
+    test_executable = None
+    for line in build_output.splitlines():
+        try:
+            message = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if (
+            message.get("reason") == "compiler-artifact"
+            and message.get("profile", {}).get("test")
+            and "swallowtail-adapter-opencode" in message.get("package_id", "")
+            and message.get("executable")
+        ):
+            assert test_executable is None, "ambiguous shipped-test executable"
+            test_executable = message["executable"]
+    if test_executable is None:
+        raise SystemExit("shipped-test build produced no test executable")
+    return test_executable
+
+
+def build_shipped_test_binary(build_command, env):
+    """Compile the shipped test and return its executable path."""
+    status, build_output = run_guarded(
+        build_command,
+        env,
+        BUILD_TIMEOUT_SECONDS,
+        "shipped-test build",
+        capture_stdout=True,
+    )
+    if status:
+        raise SystemExit(status)
+    return select_shipped_test_executable(build_output)
+
+
 def run_prepared(port, fixture, workspace, model_port, executable, version):
     session_id, turn_id = seed_attached_session(port, workspace)
     with listener(Gateway) as gateway:
@@ -458,7 +519,12 @@ def run_prepared(port, fixture, workspace, model_port, executable, version):
             "SWALLOWTAIL_OPENCODE_FIXTURE_ATTACHED_SESSION": session_id,
             "SWALLOWTAIL_OPENCODE_FIXTURE_ATTACHED_TURN": turn_id,
         }
-        base_command = [
+        # Compile first under a generous budget: this absorbs cold-cache builds
+        # and waits on the package-cache lock without consuming the proof's
+        # test window. The proof then runs the compiled test executable
+        # directly, so no second Cargo invocation can recompile or wait on the
+        # lock under the 240-second timeout.
+        build_command = [
             "bash",
             "scripts/oxide-rust.sh",
             "test",
@@ -466,72 +532,21 @@ def run_prepared(port, fixture, workspace, model_port, executable, version):
             "-p",
             "swallowtail-adapter-opencode",
             "--lib",
-            "http_v2::shipped_test::prepared_route_on_exact_binary",
+            FILTER,
+            "--no-run",
+            "--message-format=json",
         ]
-        # Compile first under a generous budget: this absorbs cold-cache builds
-        # and waits on the package-cache lock without consuming the proof's
-        # test window. The proof then runs the compiled test executable
-        # directly, so no second Cargo invocation can recompile or wait on the
-        # lock under the 240-second timeout.
-        build_command = [*base_command, "--no-run", "--message-format=json"]
-        with subprocess.Popen(
-            build_command,
-            env=env,
-            stdout=subprocess.PIPE,
-            start_new_session=True,
-            text=True,
-        ) as build:
-            try:
-                try:
-                    build_output, _ = build.communicate(timeout=BUILD_TIMEOUT_SECONDS)
-                except subprocess.TimeoutExpired as error:
-                    raise SystemExit(
-                        f"shipped-test build timed out after {BUILD_TIMEOUT_SECONDS}s"
-                    ) from error
-                if build.returncode:
-                    raise SystemExit(build.returncode)
-            finally:
-                if build.poll() is None:
-                    os.killpg(build.pid, signal.SIGKILL)
-                    build.wait()
-        test_executable = None
-        for line in build_output.splitlines():
-            try:
-                message = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if (
-                message.get("reason") == "compiler-artifact"
-                and message.get("profile", {}).get("test")
-                and "swallowtail-adapter-opencode" in message.get("package_id", "")
-                and message.get("executable")
-            ):
-                assert test_executable is None, "ambiguous shipped-test executable"
-                test_executable = message["executable"]
-        if test_executable is None:
-            raise SystemExit("shipped-test build produced no test executable")
         test_command = [
-            test_executable,
-            "http_v2::shipped_test::prepared_route_on_exact_binary",
+            build_shipped_test_binary(build_command, env),
+            FILTER,
             "--ignored",
             "--exact",
             "--nocapture",
         ]
-        with subprocess.Popen(test_command, env=env, start_new_session=True) as test:
-            try:
-                try:
-                    status = test.wait(timeout=TEST_TIMEOUT_SECONDS)
-                except subprocess.TimeoutExpired as error:
-                    raise SystemExit(
-                        f"shipped test timed out after {TEST_TIMEOUT_SECONDS}s"
-                    ) from error
-                if status:
-                    raise SystemExit(status)
-                assert not gateway.posts, ("Unexpected attached POSTs", gateway.posts)
-            finally:
-                if test.poll() is None:
-                    os.killpg(test.pid, signal.SIGKILL)
-                    test.wait()
+        status, _ = run_guarded(test_command, env, TEST_TIMEOUT_SECONDS, "shipped test")
+        if status:
+            raise SystemExit(status)
+        assert not gateway.posts, ("Unexpected attached POSTs", gateway.posts)
         call(port, f"/api/session/{session_id}", expected=404)
 
 

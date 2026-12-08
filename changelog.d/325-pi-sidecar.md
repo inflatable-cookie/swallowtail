@@ -1,1 +1,0 @@
-- Remove `pi.rpc`; Pi integration uses `pi.sdk-sidecar`.

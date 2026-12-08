@@ -1,2 +1,0 @@
-- Qualify ten exact Pi SDK releases from `1.2.0` through `1.8.0` on both SDK sidecar wires. Preparation now pins `1.8.0` with the matching `0.8.0` sidecar source.
-- Accept Pi's started-prompt callback and keep internal system messages out of typed session replay.

@@ -5,6 +5,41 @@ annotated Git tags from the canonical repository.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-08
+
+See the [0.8.0 release notes](docs/releases/0.8.0.md) for compatibility, migration, and rollback.
+
+### Breaking
+- Narrow the workspace to 16 packages and 18 production routes: five specialised routes, twelve generic ACP descriptors and one `openai-compatible.chat` route. Removed routes and packages are listed in `release-baselines/removals-0.8.0.txt`; pin `v0.7.1` to keep one.
+- Replace the dedicated Goose, Kiro, Cline, Deep Agents, Copilot CLI, Gemini CLI, Cursor, Grok and Kimi adapters with descriptors in `swallowtail-adapter-acp`.
+- Replace the Ollama, llama.cpp, Kimi Platform and Alibaba Model Studio adapters with `swallowtail-adapter-openai-compatible`, and retire owned llama.cpp serving.
+- Require OpenCode `2.4.5` or `2.4.6` on `opencode.http`. The 1.x HTTP window and structured runs retire; v2 has no inline JSON Schema input. Attached servers no longer open, load or resume interactive sessions.
+- Retire the guarded `claude-agent.acp` launch (the generic descriptor stops at `0.100.0`), 1.x `opencode.acp`, `claude-code.headless`, `claude-code.response-only` and `pi.rpc`. `opencode.acp` has no qualified release and fails closed.
+
+### Added
+- Add the `CLAUDE_AGENT`, `OPENCODE` and `OH_MY_PI` (`omp acp` `18.3.4`) generic ACP descriptors.
+- Add an owned Darwin arm64 `opencode.http` session entry with explicit `ManagedAllowed`, a gateway request limit per prompt (three by default), native retry timing and refusal of excess requests before forwarding.
+- Add opt-in Pi SDK sidecar wire v2 for 1 MiB PNG prompts and prompt rejection before the caller deadline. v1 plans keep wire v1.
+
+### Changed
+- Qualify `codex.exec`, `codex.app-server` and the app-server lifecycle through `0.174.0` (Research 502).
+- Extend the Claude Agent SDK package and native windows through `0.3.337`/`2.1.337`. From `0.3.333` the SDK delivers declared stdio MCP servers during initialize.
+- Qualify Pi SDK `1.2.0` through `1.8.0` on both sidecar wires, with preparation pinned at `1.8.0`.
+- Qualify OpenCode HTTP `2.4.6` alongside `2.4.5`. A server that switches qualified release after preparation reports `swallowtail.opencode.v2.binding_mismatch`.
+- Scope Contract 029 currentness by route tier and record each route's disposition.
+- Keep only the release baselines the gates read; older baselines, registry-candidate evidence and uncited research are recovered from their tags.
+- Record the authorized `v0.7.1` source tag, hosted CI run, and post-tag consumer verification.
+
+### Removed
+- Remove the Antigravity adapter and routes (operator ruling, 2026-12-07), the hosted API, realtime, headless and other cut routes, and the OpenAI and xAI auxiliary catalogues.
+
+### Fixed
+- Accept Pi's started-prompt callback and keep internal system messages out of typed session replay.
+
+### Security
+- Update `serde_json` to `1.0.157` for RUSTSEC-2026-0649 and RUSTSEC-2026-0650, allowing the Zlib licence for `foldhash`.
+- Retire the `chrono` maintenance exception: `cbor-diag` `0.1.13` drops the chrono date path, so `cargo-deny` no longer ignores RUSTSEC-2026-0543.
+
 ## [0.7.1] - 2026-11-28
 
 See the [0.7.1 release notes](docs/releases/0.7.1.md) for compatibility, upgrade, and rollback.

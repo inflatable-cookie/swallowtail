@@ -1,1 +1,0 @@
-- Retire the specialised guarded `claude-agent.acp` route, `acp239-trusted-native.yml`, Q-001, `claude-code.headless`, `claude-code.response-only`, and 1.x `opencode.acp`; add `CLAUDE_AGENT`, `OPENCODE` (2.4.5), and `OH_MY_PI` (`omp acp` 18.3.4) descriptors to `swallowtail-adapter-acp`, and trim `swallowtail-adapter-claude-agent` to `claude-agent.sdk` only.

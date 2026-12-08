@@ -246,14 +246,22 @@ fn an_open_refused_after_its_deadline_owes_no_cleanup() {
 #[test]
 fn a_deadline_ended_open_never_claims_an_unarrived_rejection() {
     let host = host_id("claude-agent-sdk.fixture.receipt-replaced");
-    let fixture = SdkFixtureHost::new(SdkScenario::OpenRejected)
-        .stalling(Stall::ForceStop)
-        .with_immediate_time();
+    let fixture = SdkFixtureHost::new(SdkScenario::OpenRejected).stalling(Stall::ForceStop);
+    fixture.hold_open_rejection();
     let prepared = prepared_session(host.clone());
     let services = fixture.services(host);
-    let Err(rejection) = block_on(prepared.open_route_session_with_receipt(services)) else {
-        panic!("the stalled open must fail on the host deadline");
-    };
+    let open = std::thread::spawn(move || {
+        let Err(rejection) = block_on(prepared.open_route_session_with_receipt(services)) else {
+            panic!("the stalled open must fail on the host deadline");
+        };
+        rejection
+    });
+    fixture.wait_for_held_open_rejection();
+    fixture.fire_deadlines();
+    let rejection = open
+        .join()
+        .expect("the open must return after the host deadline fires");
+    fixture.release_open_rejection_after_deadline();
     assert_eq!(
         rejection.failure().diagnostic().code(),
         "swallowtail.claude-agent.sdk.open_cleanup_unconfirmed"

@@ -69,16 +69,27 @@ impl ProcessHandle for SdkFixtureProcess {
                 .strip_suffix(b"\n")
                 .ok_or_else(fixture_failure)?;
             let value: Value = serde_json::from_slice(line).map_err(|_| fixture_failure())?;
-            let holding = {
+            let (holding, hold_open_rejection) = {
                 let mut state = self
                     .shared
                     .process
                     .lock()
                     .expect("SDK fixture state lock poisoned");
                 state.input.push(value.clone());
-                state.holding
+                let hold_open_rejection = !state.holding
+                    && state.hold_open_rejection
+                    && self.scenario == super::super::host::SdkScenario::OpenRejected
+                    && value["command"] == "open";
+                if hold_open_rejection {
+                    assert!(
+                        state.held_open_rejection.is_none(),
+                        "only one open rejection may be held"
+                    );
+                    state.held_open_rejection = Some(value.clone());
+                }
+                (state.holding, hold_open_rejection)
             };
-            if !holding {
+            if !holding && !hold_open_rejection {
                 let command = value["command"].as_str().unwrap_or_default().to_owned();
                 if command == "open" {
                     // The spawn and its startup event happen outside the state

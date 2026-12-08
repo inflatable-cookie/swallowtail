@@ -6,9 +6,7 @@ use super::{
     SubagentControlActionKind, SubagentId, SubagentParent, SubagentSnapshot, SubagentStatus,
     TaskListItem, TaskListItemPriority, TaskListItemStatus, TaskListSnapshot,
 };
-use crate::{
-    CallbackId, DirectToolCallId, EventDelivery, OperationContent, RuntimeEventKind, RuntimeRunId,
-};
+use crate::{CallbackId, EventDelivery, OperationContent, RuntimeEventKind, RuntimeRunId};
 use swallowtail_core::{
     FailureClassification, FailureKind, FailureOrigin, FailureRecovery, ProviderActivityRef,
     ProviderRequestRef, SafeDiagnostic,

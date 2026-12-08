@@ -10,9 +10,7 @@ use crate::{
 };
 use std::any::Any;
 use std::task::Waker;
-use swallowtail_core::{
-    CatalogTimestamp, Diagnostic, EndpointAudience, ExecutionHostId, SafeDiagnostic,
-};
+use swallowtail_core::{Diagnostic, EndpointAudience, ExecutionHostId, SafeDiagnostic};
 
 /// Outcome of transferring an unfinished joined task back to its owning host.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -154,16 +152,6 @@ pub trait TimeService: Send + Sync {
     fn now(&self) -> MonotonicInstant;
     /// Waits until an absolute monotonic deadline is observed.
     fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation>;
-
-    /// Reads a wall-clock timestamp suitable for catalogue evidence.
-    ///
-    /// Hosts without an approved observation clock return a safe failure.
-    fn catalog_now(&self) -> Result<CatalogTimestamp, RuntimeFailure> {
-        Err(RuntimeFailure::new(SafeDiagnostic::new(
-            "swallowtail.catalog_clock_unavailable",
-            "Runtime host does not expose an observation clock",
-        )))
-    }
 }
 
 /// Host-owned process started for one admitted runtime operation.

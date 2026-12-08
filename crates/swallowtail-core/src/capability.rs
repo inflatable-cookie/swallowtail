@@ -28,8 +28,6 @@ pub enum Capability {
     LoadSession,
     /// Continue a loaded or retained provider session.
     Resume,
-    /// Recover usability by attaching to an exact provider session.
-    ProviderSessionAttachmentRecovery,
     /// Enforce a requested structured-output shape.
     StructuredOutput,
     /// Accept non-text request attachments.
@@ -48,8 +46,6 @@ pub enum Capability {
     ExternalSearch,
     /// Report provider usage measurements.
     UsageReporting,
-    /// Report billed monetary cost.
-    BilledCostReporting,
     /// Apply an output-token ceiling.
     OutputTokenLimit,
     /// Continue execution in provider-owned background state.
@@ -76,22 +72,8 @@ pub enum Capability {
     ProviderSessionReconciliation,
     /// Read newest-first pages of provider-session history.
     ProviderSessionHistory,
-    /// Reconcile retained provider-run truth after interruption.
-    ProviderRunReconciliation,
-    /// Clean provider resources recovered from an interrupted run.
-    ProviderRecoveredResourceCleanup,
-    /// Delete a bound provider-owned remote resource.
-    OwnedRemoteResourceDeletion,
     /// Reattach to a retained event stream.
     StreamReattachment,
-    /// Exchange realtime text, audio, or other media.
-    RealtimeMedia,
-    /// Roll a realtime connection before its provider limit.
-    PlannedConnectionRollover,
-    /// Continue direct inference after a model-requested tool call.
-    DirectToolContinuation,
-    /// Select or manage provider-owned inference caching.
-    ProviderManagedInferenceCache,
     /// Fold selected idioms into the session's developer instructions.
     IdiomsSessionOption,
 }

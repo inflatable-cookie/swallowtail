@@ -254,9 +254,7 @@ mod tests {
 
     #[test]
     fn waiting_after_request_resolves_immediately_without_registration() {
-        let signal = Arc::new(ImmediateCancellation::new(
-            CancellationScope::ActiveResponse,
-        ));
+        let signal = Arc::new(ImmediateCancellation::new(CancellationScope::ActiveTurn));
         request_and_expect(&signal);
         let count = Arc::new(AtomicUsize::new(0));
         let waker = Waker::from(Arc::new(CountingWake {
@@ -281,9 +279,7 @@ mod tests {
 
     #[test]
     fn waiters_do_not_duplicate_after_repoll() {
-        let signal = Arc::new(ImmediateCancellation::new(
-            CancellationScope::OwnedServingInstance,
-        ));
+        let signal = Arc::new(ImmediateCancellation::new(CancellationScope::StructuredRun));
         let count = Arc::new(AtomicUsize::new(0));
         let waker = Waker::from(Arc::new(CountingWake {
             count: Arc::clone(&count),

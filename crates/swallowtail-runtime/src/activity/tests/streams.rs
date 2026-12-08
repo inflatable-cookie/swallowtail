@@ -44,11 +44,7 @@ fn completion_only_and_correlations_are_representable_without_raw_bodies() {
     let request = ActivityCorrelation::ProviderRequest(
         ProviderRequestRef::new("private-request").expect("request ref is valid"),
     );
-    let direct = ActivityCorrelation::DirectToolCall(
-        DirectToolCallId::new("private-direct-tool").expect("direct tool id is valid"),
-    );
     assert!(!format!("{request:?}").contains("private-request"));
-    assert!(!format!("{direct:?}").contains("private-direct-tool"));
 }
 
 #[test]

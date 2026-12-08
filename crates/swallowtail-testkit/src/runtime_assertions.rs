@@ -5,13 +5,11 @@ use swallowtail_core::{
     SessionAccessPolicy,
 };
 use swallowtail_runtime::{
-    AttachServingRequest, AttachedServingHandle, BoxFuture, CleanupOutcome, DiscoveryDriver,
-    DiscoveryRequest, DriverRegistration, HostServices, InteractiveSessionDriver,
-    InteractiveSessionHandle, ModelCatalogDriver, ModelCatalogRequest,
-    OpenRealtimeMediaSessionRequest, OpenSessionRequest, OperationContent, OperationPolicy,
-    OwnedServingHandle, RealtimeMediaSessionDriver, RealtimeMediaSessionHandle, RequestId,
-    ResumeSessionRequest, RunHandle, RuntimeFailure, ServingInstanceDriver, ServingInstanceId,
-    SessionPlanAgreement, StructuredRunDriver, StructuredRunRequest, WorkingResourceRef,
+    BoxFuture, CleanupOutcome, DiscoveryDriver, DiscoveryRequest, DriverRegistration, HostServices,
+    InteractiveSessionDriver, InteractiveSessionHandle, ModelCatalogDriver, ModelCatalogRequest,
+    OpenSessionRequest, OperationContent, OperationPolicy, RequestId, ResumeSessionRequest,
+    RunHandle, RuntimeFailure, SessionPlanAgreement, StructuredRunDriver, StructuredRunRequest,
+    WorkingResourceRef,
 };
 
 struct RecordingRejectingDriver {
@@ -83,37 +81,6 @@ impl InteractiveSessionDriver for RecordingRejectingDriver {
     }
 }
 
-impl RealtimeMediaSessionDriver for RecordingRejectingDriver {
-    fn open_realtime_media_session(
-        &self,
-        _plan: PreflightPlan,
-        _request: OpenRealtimeMediaSessionRequest,
-        _services: HostServices,
-    ) -> BoxFuture<'_, Result<Box<dyn RealtimeMediaSessionHandle>, RuntimeFailure>> {
-        self.reject()
-    }
-}
-
-impl ServingInstanceDriver for RecordingRejectingDriver {
-    fn attach(
-        &self,
-        _plan: PreflightPlan,
-        _request: AttachServingRequest,
-        _services: HostServices,
-    ) -> BoxFuture<'_, Result<Box<dyn AttachedServingHandle>, RuntimeFailure>> {
-        self.reject()
-    }
-
-    fn start(
-        &self,
-        _plan: PreflightPlan,
-        _request: swallowtail_runtime::StartServingRequest,
-        _services: HostServices,
-    ) -> BoxFuture<'_, Result<Box<dyn OwnedServingHandle>, RuntimeFailure>> {
-        self.reject()
-    }
-}
-
 /// Verifies dynamic host-role registration and routed service calls.
 pub fn assert_dynamic_role_registration_and_calls() {
     let fixture = RuntimePreflightFixture::canonical();
@@ -126,8 +93,6 @@ pub fn assert_dynamic_role_registration_and_calls() {
         DriverRole::ModelCatalog,
         DriverRole::StructuredRun,
         DriverRole::InteractiveSession,
-        DriverRole::RealtimeMediaSession,
-        DriverRole::ServingInstanceLifecycle,
     ]);
     let registration = DriverRegistration::new(descriptor)
         .with_discovery(driver.clone())
@@ -136,12 +101,8 @@ pub fn assert_dynamic_role_registration_and_calls() {
         .expect("descriptor declares model catalog")
         .with_structured_run(driver.clone())
         .expect("descriptor declares structured run")
-        .with_interactive_session(driver.clone())
-        .expect("descriptor declares interactive session")
-        .with_realtime_media_session(driver.clone())
-        .expect("descriptor declares realtime media session")
-        .with_serving_instance(driver)
-        .expect("descriptor declares serving lifecycle");
+        .with_interactive_session(driver)
+        .expect("descriptor declares interactive session");
     let services = RecordingHostServices::default().services().clone();
     let host_id = ExecutionHostId::new("fixture.host.local").expect("host id is valid");
 
@@ -200,36 +161,7 @@ pub fn assert_dynamic_role_registration_and_calls() {
             ),
     );
     assert!(session_result.is_err());
-    let media_result = poll_immediate(
-        registration
-            .realtime_media_session()
-            .expect("realtime media role is registered")
-            .open_realtime_media_session(
-                plan.clone(),
-                OpenRealtimeMediaSessionRequest::new(
-                    valid_request("request-media"),
-                    crate::realtime_media_fixture::realtime_media_config(),
-                    None,
-                ),
-                services.clone(),
-            ),
-    );
-    assert!(media_result.is_err());
-    let serving_result = poll_immediate(
-        registration
-            .serving_instance()
-            .expect("serving role is registered")
-            .attach(
-                plan,
-                AttachServingRequest::new(
-                    ServingInstanceId::new("serving-1").expect("serving id is valid"),
-                ),
-                services,
-            ),
-    );
-    assert!(serving_result.is_err());
-
-    assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 6);
+    assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 4);
 }
 
 /// Verifies that calls to unregistered host roles fail explicitly.
@@ -241,8 +173,6 @@ pub fn assert_missing_roles_are_explicit() {
     assert!(registration.model_catalog().is_none());
     assert!(registration.structured_run().is_none());
     assert!(registration.interactive_session().is_none());
-    assert!(registration.realtime_media_session().is_none());
-    assert!(registration.serving_instance().is_none());
 
     let driver = Arc::new(RecordingRejectingDriver {
         calls: Arc::new(std::sync::atomic::AtomicUsize::new(0)),

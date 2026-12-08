@@ -98,7 +98,7 @@ facade, access status, and access profile.
 The target is checked during admission but is not retained by the portable
 projection. A route record is evidence, not executable authority. It does not
 provide a generic prompt operation or collapse catalogue, structured-run,
-interactive-session, realtime, serving, or provider-session roles.
+interactive-session or provider-session roles.
 
 A route may project that its operation profile requires Contract 010's
 operation-scoped reap reservation. That safe requirement is selection evidence,

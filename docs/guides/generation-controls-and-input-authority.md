@@ -41,20 +41,13 @@ URL, provider file id, or working-resource locator into another attachment
 representation. Attachment cleanup authority does not imply deletion of the
 consumer's source file or provider-owned data.
 
-## Consumer Tools And Direct Continuation
+## Consumer Tools
 
 Native consumer tools use bounded `ToolDeclaration` records and the route's
 callback exchange. Correlate every request by callback and operation identity;
 reply exactly once. Validate tool name and arguments against the declarations
 prepared for that operation. Tool execution, side effects, authorization,
 idempotency, and durable results remain consumer-owned.
-
-Locally continued direct routes use `DirectToolExchange` instead. The
-consumer authorizes each `DirectInferenceAttempt`, receives bounded
-`DirectToolCall` values, executes declared tools, and returns typed
-`DirectToolResult` values. `ProviderPrivateContinuationRecord` is ephemeral,
-route-bound, redacted, and non-serializable. It is not a provider session or a
-consumer transcript.
 
 Provider-owned tool activity is observational. Do not execute it merely
 because it appears in `ActivityObservation`.
@@ -112,7 +105,7 @@ Enabling one does not silently enable the other.
 ## Ordering, Failure, And Cleanup
 
 Prepare declarations, policies, schemas, attachments, and access before
-dispatch. Drain events and callback/direct-tool exchanges concurrently with
+dispatch. Drain events and callback exchanges concurrently with
 terminal. On cancellation or terminal, stop accepting new effects, settle or
 abandon callbacks through the typed exchange, and close the operation to join
 leases and tasks.

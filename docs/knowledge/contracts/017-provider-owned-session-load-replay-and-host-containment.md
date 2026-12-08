@@ -75,49 +75,20 @@ transaction, mapping, retention, synchronization, or UI policy. The consumer
 must durably commit its local thread-to-record mapping before relying on
 restart continuation.
 
-The preflight-bound provider-state policy distinguishes durable state
-preserved on runtime attachment close from driver-owned temporary state which
-must be deleted on close. Neither posture authorizes archive, restore, or
-delete. A persistent harness route cannot use `Prohibited` or delete-on-close
-as a stand-in for preserved provider state.
+Preflight binds the exact provider-state policy. A persistent harness route
+uses `DurableProviderSessionPreserved`, so closing the runtime attachment
+preserves provider state. Archive, restore, and delete require separate
+authority.
 
-## New, Load, Resume, And Recovery Attachment
-
-New, load, resume, and recovery attachment remain separate lifecycle
-operations:
+## New, Load, And Resume
 
 - **new** creates provider state and returns the initial durable binding
 - **load** attaches to bound provider state and transports historical replay
   before returning a ready session
-- **resume** attaches to the same kind of bound provider state without
-  historical replay
-- **recovery attachment** attaches the same exact bound provider state when
-  the provider can return a live handle but cannot prove replay completeness
+- **resume** attaches without a historical replay phase
 
-One generic resume boolean or provider-specific option cannot represent all
-four. A driver may implement only the operations it qualifies. A proxy may
-build load from resume plus consumer-owned history only through a later
-explicit contract; the first implementation does not.
-
-`OpenSessionRequest` and `LoadSessionRequest` carry the same exact resource
-posture as the plan and binding. Resource-free construction is explicit.
-Existing resource-bound load and resume routes remain resource-bound;
-`ResumeSessionRequest` does not gain a resource-free form merely because one
-retained direct-conversation route qualifies load. Provider-operation
-checkpoints also remain working-resource-bound.
-
-Recovery attachment may use a provider load method internally only when exact
-route evidence proves that the response establishes the requested live
-session. Swallowtail validates and bounds every pre-response update, then
-discards it as non-authoritative. The operation returns no replay, history
-completeness, interrupted-turn state, callback authority, or provider-request
-authority. A consumer transcript remains consumer truth.
-
-Foreign session identity, malformed updates, callback requests, bound
-overflow, response-before-drain, replay after readiness, cancellation,
-disconnect, or cleanup failure returns no usable handle. Silently incomplete
-provider replay therefore cannot qualify load, but it need not prevent an
-explicit weaker recovery attachment.
+Each operation follows the exact prepared plan. Open and load carry the same
+resource posture as the plan and binding.
 
 A fresh replacement session is not attachment. It creates new provider state
 through the ordinary qualified new-session path after the old runtime handle
@@ -149,8 +120,6 @@ Provider replay belongs to the load operation. It is not live turn output.
   items were already observed
 - resume exposes no replay phase; a historical replay item before its response
   is a protocol failure
-- recovery attachment may receive bounded historical updates before its
-  response, but they are discarded and never exposed as replay
 
 Replay transport does not assert that history is complete, accepted, or
 persisted by the consumer. Consumers decide whether and how to merge it with

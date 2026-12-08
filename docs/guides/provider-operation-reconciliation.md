@@ -26,20 +26,11 @@ completion from an idle provider session.
 6. Use a separately qualified reattachment or cancellation operation if the
    operator chooses control. Reconciliation itself exposes none.
 
-For a consumer-selected settled session, Codex app-server, OpenCode HTTP, and
-Kimi local server can compose reconciliation with an independently prepared
-attachment through `prepare_settled_session_restoration`. The sequence retains
-read-only reconciliation as its first phase and never attaches after active,
-waiting, or unknown evidence, or after a reconciliation failure. Codex and
-OpenCode then load bounded replay; Kimi resumes without replay. See the
-[working-state restoration guide](working-state-restoration.md).
-
-Provider-owned runs use a separate sequence. Persist the emitted
-`ProviderRunCheckpoint` against the exact prepared run plan, restore it only
-through the same prepared route, and call that route's bounded
-`prepare_run_reconciliation` operation. A run checkpoint is not a session
-binding and grants no prompt, retry, callback, cancellation, management, or
-cleanup authority.
+For a settled session, Codex app-server and OpenCode HTTP can compose
+reconciliation with a separately prepared load through
+`prepare_settled_session_restoration`. The load starts only after the
+observation proves the session settled. See
+[working-state restoration](working-state-restoration.md).
 
 ## OpenCode
 
@@ -74,19 +65,8 @@ restore, or delete request.
 
 ## Route Availability
 
-`codex.app-server` and `opencode.http` implement session reconciliation.
-Kimi local server implements exact-turn reconciliation. Do not
-derive capability from provider family, session load support, durable
-retention, or another transport.
-
-This guide intentionally does not add another column to the main provider
-feature CSV. Recovery support has several evidence strengths; collapsing them
-to `Yes` or `No` would hide the promotion work.
-
-Consumers that need one restart execution API should use the
-[working-state restoration facade](working-state-restoration.md). It wraps
-these read-only mappings and the separately qualified Claude Agent ACP and
-Kimi ACP continuation-recovery paths without changing reconciliation truth.
+`codex.app-server` and `opencode.http` implement session reconciliation. Use the
+selected prepared facade to determine the exact qualified behavior.
 
 ## Example And Validation
 

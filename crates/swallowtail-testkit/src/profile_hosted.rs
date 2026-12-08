@@ -5,9 +5,8 @@ use crate::{
 use std::num::NonZeroU64;
 use swallowtail_core::{DriverRole, EndpointAudience, HostServiceKind};
 use swallowtail_runtime::{
-    CredentialRef, EndpointRef, OperationContent, OperationPolicy, ProviderObservation,
-    QuotaObservation, QuotaState, RateLimitKind, RateLimitObservation, RequestId, ScopeId,
-    StructuredRunRequest, TokenUsage,
+    CredentialRef, EndpointRef, OperationContent, OperationPolicy, RequestId, ScopeId,
+    StructuredRunRequest,
 };
 
 pub(crate) fn run() -> ConformanceReport {
@@ -89,24 +88,9 @@ pub(crate) fn run_with_common_contract(common: &CommonContract) -> ConformanceRe
         Some(64)
     );
 
-    let observations = [
-        ProviderObservation::Usage(TokenUsage::new(Some(12), Some(4))),
-        ProviderObservation::RateLimit(RateLimitObservation::new(
-            RateLimitKind::Requests,
-            Some(100),
-            Some(99),
-            None,
-        )),
-        ProviderObservation::Quota(QuotaObservation::new(QuotaState::Available)),
-    ];
-    assert!(matches!(observations[0], ProviderObservation::Usage(_)));
-    assert!(matches!(observations[1], ProviderObservation::RateLimit(_)));
-    assert!(matches!(observations[2], ProviderObservation::Quota(_)));
-
     report.record(ConformanceAssertion::HostedApiNeedsNoProcess);
     report.record(ConformanceAssertion::HostedEndpointCredentialBinding);
     report.record(ConformanceAssertion::DirectRunNoResource);
     report.record(ConformanceAssertion::DirectRunOutputBound);
-    report.record(ConformanceAssertion::ProviderEvidenceSeparated);
     report
 }

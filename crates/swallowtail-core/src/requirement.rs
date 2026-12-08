@@ -13,8 +13,6 @@ use crate::observable_activity::{
     ActivityLifecycleFidelity, ActivityUnknownEventPosture, SubagentControlActionKind,
     SubagentObservationFidelity,
 };
-use crate::realtime_media::{MediaDirection, MediaFormat};
-use crate::remote_resource::OwnedRemoteResourceKind;
 use crate::runtime_identity::AccessProfileId;
 use crate::session_access::{ResourceAccess, ResourceRepresentation};
 use std::collections::{BTreeMap, BTreeSet};
@@ -34,10 +32,6 @@ pub enum CancellationScope {
     ActiveTurn,
     /// Close an entire interactive session.
     InteractiveSession,
-    /// Stop an owned serving instance.
-    OwnedServingInstance,
-    /// Cancel the active provider response.
-    ActiveResponse,
     /// Cancel a provider-session management operation.
     ProviderSessionManagement,
     /// Cancel provider-session catalogue enumeration.
@@ -48,10 +42,6 @@ pub enum CancellationScope {
     ProviderSessionReconciliation,
     /// Cancel provider-session history paging.
     ProviderSessionHistory,
-    /// Cancel provider-run reconciliation.
-    ProviderRunReconciliation,
-    /// Cancel recovered-resource cleanup.
-    ProviderRecoveredResourceCleanup,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -141,36 +131,14 @@ pub enum CapabilityConstraint {
     ReplayMaximumItems(u32),
     /// Maximum encoded bytes replayed to a consumer.
     ReplayMaximumBytes(u64),
-    /// Maximum recovered output bytes projected after reconciliation.
-    RecoveredOutputMaximumBytes(u64),
     /// Maximum times an operation stream may be reattached.
     ReattachmentMaximumCount(u32),
-    /// Kind of provider-owned remote resource governed by the capability.
-    OwnedRemoteResource(OwnedRemoteResourceKind),
     /// Maximum model context tokens accepted by the route.
     ContextLimit(u64),
     /// Maximum concurrent work admitted by the route.
     MaximumConcurrency(u32),
     /// Maximum turns admitted by an operation.
     MaximumTurns(u32),
-    /// Media format accepted in one direction.
-    RealtimeMediaFormat(MediaDirection, MediaFormat),
-    /// Maximum bytes in one realtime-media chunk.
-    RealtimeMediaMaximumChunkBytes(u64),
-    /// Maximum planned realtime connection rollovers.
-    PlannedConnectionRolloverMaximumCount(u32),
-    /// Maximum direct inference attempts across continuation.
-    MaximumInferenceAttempts(u32),
-    /// Maximum direct tool calls across continuation.
-    MaximumToolCalls(u32),
-    /// Maximum encoded bytes in tool arguments.
-    ToolArgumentMaximumBytes(u64),
-    /// Maximum encoded bytes in a tool result.
-    ToolResultMaximumBytes(u64),
-    /// Maximum bytes in private continuation state.
-    PrivateContinuationMaximumBytes(u64),
-    /// Maximum bytes in private retained history.
-    PrivateHistoryMaximumBytes(u64),
     /// Maximum records retained from an operation stream.
     StreamRecordMaximumCount(u32),
     /// Maximum output tokens requested from the provider.

@@ -2,8 +2,7 @@
 
 use crate::{
     ActivityObservation, CallbackId, DirectToolCallId, HarnessUiDisplay, OperationContent,
-    ProviderObservation, ProviderOperationCheckpoint, ProviderRecoveredResourceCleanupBinding,
-    ProviderRunCheckpoint,
+    ProviderObservation,
 };
 
 /// Buffering strength required for one runtime event.
@@ -17,6 +16,10 @@ pub enum EventDelivery {
 
 /// Portable kind of an ordered runtime operation event.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "keep streamed activity inline and preserve the event shape used by retained callers"
+)]
 pub enum RuntimeEventKind {
     /// Operation execution has started.
     Started,
@@ -36,7 +39,7 @@ pub enum RuntimeEventKind {
     OutputAvailable,
     /// A correlated consumer callback is waiting for a response.
     CallbackRequested(CallbackId),
-    /// A correlated direct tool call is waiting for a result.
+    /// Compatibility case for consumers that match the full event vocabulary.
     DirectToolCallAvailable(DirectToolCallId),
     /// Provider-visible agent activity.
     Activity(ActivityObservation),
@@ -68,17 +71,11 @@ impl RuntimeEventKind {
 }
 
 /// One sequenced portable event emitted by a run or turn.
-///
-/// Optional checkpoints and cleanup bindings are durable semantic evidence and
-/// force semantic delivery even when the event kind itself is coalescible.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RuntimeEvent {
     sequence: u64,
     kind: RuntimeEventKind,
     content: Option<OperationContent>,
-    reconciliation_checkpoint: Option<ProviderOperationCheckpoint>,
-    run_reconciliation_checkpoint: Option<ProviderRunCheckpoint>,
-    recovered_resource_cleanup_binding: Option<ProviderRecoveredResourceCleanupBinding>,
 }
 
 impl RuntimeEvent {
@@ -89,9 +86,6 @@ impl RuntimeEvent {
             sequence,
             kind,
             content: None,
-            reconciliation_checkpoint: None,
-            run_reconciliation_checkpoint: None,
-            recovered_resource_cleanup_binding: None,
         }
     }
 
@@ -102,37 +96,7 @@ impl RuntimeEvent {
             sequence,
             kind,
             content: Some(content),
-            reconciliation_checkpoint: None,
-            run_reconciliation_checkpoint: None,
-            recovered_resource_cleanup_binding: None,
         }
-    }
-
-    #[must_use]
-    /// Adds a durable provider-session reconciliation checkpoint.
-    pub fn with_reconciliation_checkpoint(
-        mut self,
-        checkpoint: ProviderOperationCheckpoint,
-    ) -> Self {
-        self.reconciliation_checkpoint = Some(checkpoint);
-        self
-    }
-
-    #[must_use]
-    /// Adds a durable provider-run reconciliation checkpoint.
-    pub fn with_run_reconciliation_checkpoint(mut self, checkpoint: ProviderRunCheckpoint) -> Self {
-        self.run_reconciliation_checkpoint = Some(checkpoint);
-        self
-    }
-
-    #[must_use]
-    /// Adds separately persisted authority for recovered-resource cleanup.
-    pub fn with_recovered_resource_cleanup_binding(
-        mut self,
-        binding: ProviderRecoveredResourceCleanupBinding,
-    ) -> Self {
-        self.recovered_resource_cleanup_binding = Some(binding);
-        self
     }
 
     #[must_use]
@@ -154,35 +118,8 @@ impl RuntimeEvent {
     }
 
     #[must_use]
-    /// Returns the provider-session reconciliation checkpoint when present.
-    pub const fn reconciliation_checkpoint(&self) -> Option<&ProviderOperationCheckpoint> {
-        self.reconciliation_checkpoint.as_ref()
-    }
-
-    #[must_use]
-    /// Returns the provider-run reconciliation checkpoint when present.
-    pub const fn run_reconciliation_checkpoint(&self) -> Option<&ProviderRunCheckpoint> {
-        self.run_reconciliation_checkpoint.as_ref()
-    }
-
-    #[must_use]
-    /// Returns recovered-resource cleanup authority when present.
-    pub const fn recovered_resource_cleanup_binding(
-        &self,
-    ) -> Option<&ProviderRecoveredResourceCleanupBinding> {
-        self.recovered_resource_cleanup_binding.as_ref()
-    }
-
-    #[must_use]
     /// Returns the buffering strength of this complete event.
     pub const fn delivery(&self) -> EventDelivery {
-        if self.reconciliation_checkpoint.is_some()
-            || self.run_reconciliation_checkpoint.is_some()
-            || self.recovered_resource_cleanup_binding.is_some()
-        {
-            EventDelivery::Semantic
-        } else {
-            self.kind.delivery()
-        }
+        self.kind.delivery()
     }
 }

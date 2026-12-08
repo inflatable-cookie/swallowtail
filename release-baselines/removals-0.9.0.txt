@@ -1,0 +1,8 @@
+# Reviewed removals from tagged v0.8.0 on the 0.9 line (Contract 036).
+# Route and package sets match v0.8.0.
+# Shared API cuts are recorded in public-api-0.9.0.
+# 2026-12-08, task 342: Remove direct-tool continuation, provider-run
+# checkpoints and reconciliation, recovered-resource cleanup, realtime and
+# rollover, retired model-serving and artifact APIs, and unused credential,
+# provider-agent and model catalogue metadata, plus unused run references
+# and provider billing, quota and rate-limit observation records.

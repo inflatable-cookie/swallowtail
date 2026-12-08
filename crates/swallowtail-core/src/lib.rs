@@ -7,11 +7,9 @@
 #![deny(missing_docs)]
 
 mod access;
-mod attached_runtime;
 mod capability;
 mod connection_lifecycle;
 mod diagnostic;
-mod direct_continuation;
 mod event;
 mod failure;
 mod harness_configuration;
@@ -22,20 +20,14 @@ mod installed_executable;
 mod instance;
 mod interface_version;
 mod model;
-mod model_artifact;
 mod model_catalog;
 mod observable_activity;
-mod planned_connection_rollover;
 mod preflight;
-mod provider_agent;
-mod provider_recovered_resource_cleanup;
 mod provider_reference;
 mod provider_session_catalogue;
 mod provider_session_management;
-mod realtime_media;
 mod registration;
 mod remote_acp;
-mod remote_resource;
 mod requirement;
 mod runtime_identity;
 mod session_access;
@@ -46,25 +38,16 @@ pub use access::{
     AccessProfile, AccessStatus, CredentialMechanism, CredentialState, EndpointAuthorization,
     EntitlementMetering, EntitlementState, RuntimeReadiness, SupportAuthority,
 };
-pub use attached_runtime::{
-    AttachedModelObservation, AttachedModelObservationScope, AttachedModelTag,
-    AttachedRuntimeRequirements, AttachedRuntimeResidency, InvalidAttachedRuntimeRecord,
-    ModelManifestDigest,
-};
 pub use capability::{Capability, CapabilityManifest, UnsupportedCapability};
 pub use connection_lifecycle::{
     AddableRouteAvailability, AddableRouteDescriptor, AddableRouteId,
     AddableRouteMissingRequirement, AdmittedInstanceRecord, AuthenticatedSubjectObservation,
     ConfigFieldDescriptor, ConfigFieldId, ConfigFieldKind, CredentialFieldDescriptor,
-    CredentialFieldId, CredentialFieldVisibility, EnvironmentVariableName, FieldLabel,
-    InstanceEnablement, InstanceLabel, InstanceUpdateObservation, InvalidInstanceUpdateObservation,
-    OverlayMarker, RouteTopology, SubjectDisclosure,
+    CredentialFieldId, CredentialFieldVisibility, FieldLabel, InstanceEnablement, InstanceLabel,
+    InstanceUpdateObservation, InvalidInstanceUpdateObservation, OverlayMarker, RouteTopology,
+    SubjectDisclosure,
 };
 pub use diagnostic::{Diagnostic, SafeDiagnostic, ValueRequired};
-pub use direct_continuation::{
-    DirectAttemptTransport, DirectContinuationConfig, DirectContinuationRequirements,
-    DirectToolSelection, ProviderInferenceCachePolicy,
-};
 pub use event::{
     EventEnvelope, EventKind, ExtensionNamespace, ExtensionPolicy, ExtensionRejected,
     ProviderExtension,
@@ -93,31 +76,20 @@ pub use model::{
     ModelCatalogEntry, ModelId, ModelMetadata, ModelTokenLimits, ProviderId, ReasoningMetadata,
     ReasoningMode,
 };
-pub use model_artifact::{
-    ModelArtifactBinding, ModelArtifactDescriptor, ModelArtifactDigest, ModelArtifactFormat,
-    ModelArtifactId, ModelArtifactRef, ModelArtifactRevision,
-};
-pub use model_catalog::{
-    CatalogObservation, CatalogTimestamp, InvalidCatalogObservation, ModelCatalogObservations,
-    ModelCustomizationType, ModelInferenceType, ModelLifecycleObservation, ModelLifecycleStatus,
-    ModelLifecycleTransition, ModelModality, ProviderCatalogValue,
-};
+pub use model_catalog::ModelCatalogObservations;
 pub use observable_activity::{
     ActivityContentStream, ActivityCorrelationKind, ActivityDisclosure, ActivityInterfaceBasis,
     ActivityKindClass, ActivityKindProfile, ActivityLifecycleFidelity, ActivityUnknownEventPosture,
     InvalidObservableActivityProfile, ObservableActivityAvailability, ObservableActivityProfile,
     SubagentControlActionKind, SubagentObservationFidelity,
 };
-pub use planned_connection_rollover::PlannedConnectionRolloverPolicy;
 pub use preflight::{
     PreflightContext, PreflightDimension, PreflightFailure, PreflightPlan, StalePreflightPlan,
     preflight,
 };
-pub use provider_agent::{ProviderAgentBinding, ProviderAgentId, ProviderAgentVersion};
-pub use provider_recovered_resource_cleanup::ProviderRecoveredResourceCleanupEffect;
 pub use provider_reference::{
     InvalidProviderActivityRef, ProviderActivityRef, ProviderRequestRef,
-    ProviderRequestRepresentation, RunRef, SessionRef, TurnRef,
+    ProviderRequestRepresentation, SessionRef, TurnRef,
 };
 pub use provider_session_catalogue::{
     InvalidProviderSessionCatalogueRecord, InvalidProviderSessionCatalogueRecordKind,
@@ -132,10 +104,6 @@ pub use provider_session_management::{
     ProviderSessionInterfaceCompatibility, ProviderSessionLifecycleState,
     ProviderSessionManagementAction, ProviderSessionManagementEffect,
 };
-pub use realtime_media::{
-    AudioEncoding, MediaDirection, MediaFormat, MediaKind, RealtimeMediaConfig,
-    RealtimeMediaRequirements,
-};
 pub use registration::{
     DiscoveryAction, DiscoveryOutcome, DiscoveryStatus, DriverDescriptor, InstallGuidance,
     SignInAction,
@@ -146,7 +114,6 @@ pub use remote_acp::{
     RemoteAcpRfdRevision, RemoteAcpRfdStatus, RemoteAcpTransport, RemoteAcpTransportSdkVersion,
     RemoteAcpVersionEvidence,
 };
-pub use remote_resource::OwnedRemoteResourceKind;
 pub use requirement::{
     AccessRequirement, CancellationScope, CapabilityConstraint, CapabilityProfile,
     CapabilityRequirement, NamedCapabilityConstraint, OperationDetachmentScope,

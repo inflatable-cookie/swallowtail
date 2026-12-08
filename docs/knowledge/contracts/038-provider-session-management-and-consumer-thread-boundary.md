@@ -9,7 +9,7 @@ Updated: 2026-08-05
 
 Allow a consumer to archive, restore, or delete one bound persistent provider
 session without confusing that action with consumer thread state, runtime
-attachment close, or driver-owned remote-resource cleanup.
+attachment close.
 
 ## Independent Lifecycle Planes
 
@@ -40,7 +40,6 @@ The following remain distinct:
 - provider history-list removal
 - provider-declared data deletion
 - provider-declared hard deletion
-- driver-owned remote-resource cleanup
 
 `InteractiveSessionHandle::close` ends one runtime attachment and joins its
 owned work. A driver may send a qualified provider-native close during that
@@ -158,7 +157,7 @@ An archive or restore outcome records:
 - whether the target was already in that state
 - affected target or provider-defined descendant scope
 - qualified or unverified execution status
-- provider request and rate evidence when available
+- provider request evidence when available
 
 An adapter without a native reversible operation must not simulate one through
 local metadata, delete-and-recreate, provider list filtering, or consumer
@@ -273,20 +272,8 @@ it does not change the unsupported Gemini ACP mapping. Kimi Code ACP remains
 unsupported. The local-server and installed management routes cannot change
 their ACP classifications.
 
-Codex exec, Pi RPC, direct one-attempt and locally continued
-inference, realtime sessions, catalogues, SDK inference, and attached or owned
-model runtimes have no user-managed persistent provider session under their
-current contracts. Their consumer threads remain local-only.
-
-Alibaba's operation-owned delete-on-close conversation retains its
-driver-owned resource contract. A separately
-prepared retained Alibaba conversation may issue this user-directed delete
-authority after successful open or load. Its management binding targets the
-exact resource-free conversation and retains Contract 025's complete item-
-before-conversation deletion semantics. Its persisted resume binding is not
-management authority; cleanup-only restart from that record remains
-unsupported. The prepared retained cleanup path is realized; production route
-truth remains gated on card 101.
+Codex exec and the generic compatible Chat route expose no user-managed
+persistent provider session. Their consumer threads remain local-only.
 
 ## Diagnostics
 
@@ -296,7 +283,7 @@ Stable diagnostics may include:
 - driver, transport, capability, compatibility, and host dimensions
 - target binding identity through redacted wrappers
 - qualified, unverified, unsupported, before-effect, or after-effect state
-- safe provider status, request, and rate evidence already permitted by the
+- safe provider status and request evidence already permitted by the
   selected adapter
 
 They never expose raw provider ids, paths, account identity, credentials,

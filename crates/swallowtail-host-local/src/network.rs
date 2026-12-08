@@ -32,9 +32,7 @@ impl NetworkPolicyService for LocalProcessHost {
                 }
             })()
         } else {
-            self.serving_endpoints
-                .authorize(&scope, &endpoint, &audience)
-                .and_then(|grant| grant.ok_or_else(endpoint_not_approved))
+            Err(endpoint_not_approved())
         };
         Box::pin(async move { result })
     }

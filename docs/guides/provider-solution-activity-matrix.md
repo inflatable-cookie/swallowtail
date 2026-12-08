@@ -17,7 +17,7 @@ The inventory contains 54 route-operation rows:
 
 - 35 ordinary structured-run or interactive-session profiles with
   `available` activity
-- 19 catalogue, inventory, provider-session-management, realtime-media, or
+- 19 catalogue, inventory, provider-session-management, or
   serving operations where ordinary agent activity is `not-applicable`
 - all 32 production route identities
 - two auxiliary hosted catalogue identities
@@ -60,7 +60,7 @@ Content and feature columns use:
 - `not-applicable` — the whole operation is outside ordinary agent activity
 
 `tool_display_input` and `tool_display_output` cover only content carried on
-activity events. Callback arguments, direct-tool bodies, approval questions,
+activity events. Callback arguments, approval questions,
 and results remain on their existing typed exchanges. An
 `identity-lifecycle` tool cell must not be upgraded by parsing a provider
 label or native envelope.
@@ -125,7 +125,6 @@ Tool correlation uses:
 - `provider-item` — provider-owned item or tool identity
 - `provider-request` — provider request identity
 - `consumer-callback` — the callback exchange identity
-- `direct-tool-call` — the direct inference tool-call exchange identity
 - `operation-local` — no stronger portable identity than the current run or
   turn
 - `profile-dependent`, `unavailable`, or `not-applicable`
@@ -166,7 +165,7 @@ redaction, or audience. Consumers should:
    snapshot clears it
 5. replace repeated child snapshots by operation-local child id without
    treating omission as deletion
-6. keep callback and direct-tool bodies on their typed exchanges
+6. keep callback bodies on their typed exchanges
 7. keep final operation output distinct from final-assistant activity
 8. render identity-only and namespaced-unknown activity conservatively
 

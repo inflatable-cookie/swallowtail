@@ -17,8 +17,8 @@ Five production routes currently export an `AddableRouteDescriptor`:
 | --- | --- | --- | --- |
 | `codex.app-server` | installed | Process | none; cached local ChatGPT login |
 | `claude-agent.acp` | installed | Process | none; inherited local Claude subscription |
-| `claude-agent.sdk` | installed | Process and Credential | secret delegated subscription field `delegated_subscription`; no environment name; `Unsupported` on Windows, where retained descendant-tree ownership cannot be proved |
-| `pi.sdk-sidecar` | installed | Process and Credential | secret delegated harness credential field `harness_credential`; no environment name |
+| `claude-agent.sdk` | installed | Process and Credential | secret delegated subscription field `delegated_subscription`; `Unsupported` on Windows, where retained descendant-tree ownership cannot be proved |
+| `pi.sdk-sidecar` | installed | Process and Credential | secret delegated harness credential field `harness_credential` |
 
 Topology grouping is hosted / installed / local-runtime. It is not
 `ExecutionLayer` and must not be collapsed onto harness versus direct
@@ -92,9 +92,8 @@ carry paths, URLs, or env bodies.
 
 ## Credentials And Sign-In
 
-When a route collects an API key, the descriptor names label, secret versus
-public, and an optional environment name. The host stores secret bytes.
-Portable records carry only `CredentialRef`.
+A credential field has a label and a secret or public visibility. The host
+stores credential values and passes opaque `CredentialRef` records.
 
 The library-owned loop is `start_sign_in`, `poll_sign_in`,
 `submit_sign_in_credential_field`, `complete_sign_in`, `cancel_sign_in`.

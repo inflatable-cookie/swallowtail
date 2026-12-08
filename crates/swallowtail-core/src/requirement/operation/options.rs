@@ -1,9 +1,7 @@
 use super::OperationRequirements;
 use crate::{
-    AttachedRuntimeRequirements, DirectContinuationRequirements, HarnessConfigurationPosture,
-    HarnessIsolation, HarnessRpcPolicy, InterfaceVersionBinding, PlannedConnectionRolloverPolicy,
-    RealtimeMediaRequirements, RemoteAcpRequirements, SessionAccessPolicy,
-    SessionProviderStatePolicy,
+    HarnessConfigurationPosture, HarnessIsolation, HarnessRpcPolicy, InterfaceVersionBinding,
+    RemoteAcpRequirements, SessionAccessPolicy, SessionProviderStatePolicy,
 };
 
 impl OperationRequirements {
@@ -28,40 +26,6 @@ impl OperationRequirements {
         policy: SessionProviderStatePolicy,
     ) -> Self {
         self.session_provider_state_policy = Some(policy);
-        self
-    }
-
-    #[must_use]
-    /// Adds exact realtime-media requirements.
-    pub fn with_realtime_media(mut self, requirements: RealtimeMediaRequirements) -> Self {
-        self.realtime_media = Some(requirements);
-        self
-    }
-
-    #[must_use]
-    /// Adds the planned realtime connection-rollover policy.
-    pub const fn with_planned_connection_rollover(
-        mut self,
-        policy: PlannedConnectionRolloverPolicy,
-    ) -> Self {
-        self.planned_connection_rollover = policy;
-        self
-    }
-
-    #[must_use]
-    /// Adds bounded direct tool-continuation requirements.
-    pub fn with_direct_continuation(
-        mut self,
-        requirements: DirectContinuationRequirements,
-    ) -> Self {
-        self.direct_continuation = Some(requirements);
-        self
-    }
-
-    #[must_use]
-    /// Adds exact requirements for an attached model runtime.
-    pub fn with_attached_runtime(mut self, requirements: AttachedRuntimeRequirements) -> Self {
-        self.attached_runtime = Some(requirements);
         self
     }
 
@@ -115,30 +79,6 @@ impl OperationRequirements {
     /// Returns the session provider-state policy, when applicable.
     pub const fn session_provider_state_policy(&self) -> Option<SessionProviderStatePolicy> {
         self.session_provider_state_policy
-    }
-
-    #[must_use]
-    /// Returns exact realtime-media requirements, when applicable.
-    pub const fn realtime_media(&self) -> Option<&RealtimeMediaRequirements> {
-        self.realtime_media.as_ref()
-    }
-
-    #[must_use]
-    /// Returns the planned connection-rollover policy.
-    pub const fn planned_connection_rollover(&self) -> PlannedConnectionRolloverPolicy {
-        self.planned_connection_rollover
-    }
-
-    #[must_use]
-    /// Returns bounded direct-continuation requirements, when applicable.
-    pub const fn direct_continuation(&self) -> Option<&DirectContinuationRequirements> {
-        self.direct_continuation.as_ref()
-    }
-
-    #[must_use]
-    /// Returns attached-runtime requirements, when applicable.
-    pub const fn attached_runtime(&self) -> Option<&AttachedRuntimeRequirements> {
-        self.attached_runtime.as_ref()
     }
 
     #[must_use]

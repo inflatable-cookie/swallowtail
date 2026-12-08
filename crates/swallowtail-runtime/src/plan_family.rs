@@ -4,7 +4,7 @@
 //! family.
 //!
 //! Every role in the family (provider-session management, reconciliation,
-//! import, catalogue, run reconciliation, recovered-resource cleanup)
+//! import, and catalogue)
 //! validates its immutable plan through ordered [`PlanRule`] tables, and its
 //! requests and host-service readiness through the shared validators in this
 //! module. Per-role differences are visible as rule tables, not as divergent

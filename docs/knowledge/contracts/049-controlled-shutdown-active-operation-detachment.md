@@ -37,7 +37,7 @@ The prepared profile must opt in before dispatch and must bind:
 - a durable restart binding persisted before the active operation can be lost
 - a qualified reconciliation path for the same provider state
 
-Unsupported, owned-foreground, delete-on-close, callback-bearing, raw-id,
+Unsupported, owned-foreground, callback-bearing, raw-id,
 unbound, or non-reconcilable operations expose no detachment control.
 
 ## Handle Control

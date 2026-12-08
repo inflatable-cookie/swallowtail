@@ -2,12 +2,12 @@ use super::{
     PlanBinding, PreflightContext, PreflightPlan, StalePreflightPlan, validation::validate,
 };
 use crate::{
-    AccessProfileId, AdapterIdentity, AttachedModelObservation, CapabilityRequirement,
-    ConfiguredInstanceId, CredentialMechanism, CredentialRef, EndpointAudience, ExecutionHostId,
+    AccessProfileId, AdapterIdentity, CapabilityRequirement, ConfiguredInstanceId,
+    CredentialMechanism, CredentialRef, EndpointAudience, ExecutionHostId,
     HarnessConfigurationPosture, HarnessRpcPolicy, InstanceOwnership, InstancePolicyId,
     InstanceRevision, InstanceTargetRef, InterfaceCompatibilityAssessment,
     InterfaceCompatibilityMatch, InterfaceVersionBinding, ModelId, ModelRoute, ModelRouteId,
-    ModelRouteRevision, OperationRequirements, ProtocolFacadeId, ProviderAgentBinding, ProviderId,
+    ModelRouteRevision, OperationRequirements, ProtocolFacadeId, ProviderId,
 };
 
 impl PreflightPlan {
@@ -86,21 +86,9 @@ impl PreflightPlan {
             .and_then(ModelRoute::provider_id)
     }
 
-    #[must_use]
-    /// Returns the provider-agent binding, when the instance declares one.
-    pub const fn provider_agent(&self) -> Option<&ProviderAgentBinding> {
-        self.binding.instance.provider_agent()
-    }
-
     /// Iterates exact interface versions bound to the configured instance.
     pub fn interface_versions(&self) -> impl ExactSizeIterator<Item = &InterfaceVersionBinding> {
         self.binding.instance.interface_versions()
-    }
-
-    #[must_use]
-    /// Returns the attached-model observation frozen by preflight.
-    pub const fn attached_model_observation(&self) -> Option<&AttachedModelObservation> {
-        self.binding.attached_model_observation.as_ref()
     }
 
     #[must_use]

@@ -173,33 +173,6 @@ impl<'a> Projection<'a> {
         self
     }
 
-    pub(super) fn with_owned_remote_cleanup(mut self) -> Self {
-        if !has_capability(self.plan, Capability::OwnedRemoteResourceDeletion) {
-            return self;
-        }
-        match ConsumerRouteNamespacedExtension::new(
-            ROUTE_ID,
-            self.plan.protocol_facade_id().as_str(),
-            "feature.owned-remote-resource-cleanup",
-        ) {
-            Ok(extension) => self.selection.push(
-                self.row(
-                    ConsumerRouteRowIdentity::Feature(ConsumerRouteFeatureId::Namespaced(
-                        extension,
-                    )),
-                    ConsumerRouteSourceClass::CapabilityProfile,
-                    ConsumerRouteEvidenceStrength::PreparedOperation,
-                    ConsumerRouteLifecycle::SelectionSummary,
-                )
-                .with_actor_posture(ConsumerRouteActorPosture::Informational),
-            ),
-            Err(rejection) => {
-                self.rejected.get_or_insert(rejection);
-            }
-        }
-        self
-    }
-
     pub(super) fn with_session_controls(mut self) -> Self {
         if has_capability(self.plan, Capability::Attachments) {
             self.push_per_turn_control(

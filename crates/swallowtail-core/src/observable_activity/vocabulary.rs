@@ -94,8 +94,6 @@ pub enum ActivityDisclosure {
 pub enum ActivityCorrelationKind {
     /// Consumer callback exchange.
     Callback,
-    /// Direct-inference tool call.
-    DirectToolCall,
     /// Provider-owned request exchange.
     ProviderRequest,
 }

@@ -35,7 +35,6 @@ macro_rules! opaque_provider_reference {
 }
 
 opaque_provider_reference!(SessionRef, "session reference");
-opaque_provider_reference!(RunRef, "run reference");
 opaque_provider_reference!(TurnRef, "turn reference");
 
 /// Qualified scalar representation of an opaque provider request reference.
@@ -173,19 +172,16 @@ mod tests {
     use std::collections::HashSet;
 
     use super::{
-        ProviderActivityRef, ProviderRequestRef, ProviderRequestRepresentation, RunRef, SessionRef,
+        ProviderActivityRef, ProviderRequestRef, ProviderRequestRepresentation, SessionRef,
     };
 
     #[test]
-    fn provider_references_are_distinct_and_redacted_by_default() {
+    fn session_references_are_redacted_by_default() {
         let session =
             SessionRef::new("thread/provider/internal/42").expect("session reference is valid");
-        let run = RunRef::new("run/provider/internal/42").expect("run reference is valid");
 
         assert_eq!(session.as_provider_value(), "thread/provider/internal/42");
-        assert_eq!(run.as_provider_value(), "run/provider/internal/42");
         assert_eq!(format!("{session:?}"), "SessionRef(\"<opaque>\")");
-        assert_eq!(format!("{run:?}"), "RunRef(\"<opaque>\")");
     }
 
     #[test]

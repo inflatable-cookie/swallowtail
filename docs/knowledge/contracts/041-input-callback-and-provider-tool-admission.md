@@ -36,8 +36,8 @@ outcome, and cleanup agree before the feature can be claimed.
 ## Finite Attachment Admission
 
 Contract 010's portable attachment descriptor remains safe metadata plus an
-opaque host reference. It is not a path, URL, model artifact, working
-resource, or realtime-media chunk.
+opaque host reference. Paths, URLs, and working resources carry separate
+authority.
 
 An adapter keeps these states separate:
 
@@ -62,9 +62,6 @@ present, model route, and version milestone are checked before dispatch.
 Mismatch, unsupported media, overflow, partial materialization, provider
 rejection, or failed release remains explicit.
 
-Continuous image, audio, or video chunks stay under Contract 026. A realtime
-media stream cannot be relabelled as a finite attachment.
-
 ## Consumer Tool Exchange
 
 Three mechanisms remain distinct:
@@ -80,10 +77,8 @@ closed operation-scoped HTTP/MCP bridge only for Contract 059's reserved
 watcher family and completion query. It does not make arbitrary MCP a portable
 callback path. Ambient or user configuration does not become one either.
 
-Contract 012 governs inline harness callbacks. Contract 030 governs direct
-model continuation: each tool result is an explicit consumer action that
-authorizes one further inference attempt. A tool call returned by a
-one-attempt structured run is output evidence, not exchange support.
+Contract 012 governs inline harness callbacks. A structured-run tool call
+is output evidence and grants no exchange authority.
 
 Tool name, declaration, input schema, call id, arguments, result, owning
 operation, turn, attempt, count, size, deadline, and terminal state remain
@@ -232,7 +227,6 @@ Deterministic fixtures prove:
 - exact feature and constraint agreement before effects
 - attachment media, representation, count, size, dispatch, and release
 - native client versus provider-owned tool execution source
-- explicit further-attempt authorization for direct tool results
 - provider extension namespace, typed question ids and options, correlation,
   and one-shot response strength
 - duplicate, late, foreign, malformed, cancelled, and timed-out responses
@@ -247,8 +241,6 @@ required by default QA.
 ## Acceptance
 
 - attachments remain finite host-mediated inputs
-- realtime media, working resources, model artifacts, and attachments remain
-  separate
 - Swallowtail never executes consumer tools or chooses provider responses
 - provider-owned tools never masquerade as consumer callbacks
 - one-attempt structured inference never claims a tool-result loop

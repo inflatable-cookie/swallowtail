@@ -2,28 +2,22 @@
 #![deny(missing_docs)]
 
 include!("roles/imports.rs");
-include!("roles/drivers/provider_run_reconciliation.rs");
-include!("roles/drivers/provider_recovered_resource_cleanup.rs");
 
 include!("roles/api/basic.rs");
 include!("roles/api/sessions.rs");
-include!("roles/api/turn_and_serving.rs");
 
 include!("roles/requests/basic.rs");
 include!("roles/requests/sessions.rs");
-include!("roles/requests/turn_and_serving.rs");
 
 include!("roles/drivers/discovery.rs");
 include!("roles/drivers/catalogue.rs");
 include!("roles/drivers/structured_run.rs");
 include!("roles/drivers/interactive_session.rs");
-include!("roles/drivers/realtime.rs");
 include!("roles/drivers/provider_session_management.rs");
 include!("roles/drivers/provider_session_catalogue.rs");
 include!("roles/drivers/provider_session_import.rs");
 include!("roles/drivers/provider_session_reconciliation.rs");
 include!("roles/drivers/provider_session_history.rs");
-include!("roles/drivers/serving.rs");
 
 /// Discovers provider instances without starting an inference operation.
 pub trait DiscoveryDriver: Send + Sync {
@@ -43,11 +37,6 @@ pub trait StructuredRunDriver: Send + Sync {
 /// Opens, resumes, loads, or recovers reusable provider sessions.
 pub trait InteractiveSessionDriver: Send + Sync {
     interactive_session_driver_items!();
-}
-
-/// Opens one realtime duplex media session.
-pub trait RealtimeMediaSessionDriver: Send + Sync {
-    realtime_driver_items!();
 }
 
 /// Low-level role for one explicitly bound inactive provider session.
@@ -82,25 +71,4 @@ pub trait ProviderSessionReconciliationDriver: Send + Sync {
 /// callback authority, and returns no live session handle.
 pub trait ProviderSessionHistoryDriver: Send + Sync {
     provider_session_history_driver_items!();
-}
-
-/// Read-only observation of one exact provider-owned structured run.
-///
-/// This role grants no create, retry, stream attachment, cancellation,
-/// callback, deletion, or provider-session authority.
-pub trait ProviderRunReconciliationDriver: Send + Sync {
-    provider_run_reconciliation_driver_items!();
-}
-
-/// Destructive cleanup of exact inactive resources from one recovered run.
-///
-/// This role accepts only the separately persisted cleanup binding. It grants
-/// no interruption, retry, callback, or provider-specific ordering authority.
-pub trait ProviderRecoveredResourceCleanupDriver: Send + Sync {
-    provider_recovered_resource_cleanup_driver_items!();
-}
-
-/// Attaches to or starts a model-serving instance.
-pub trait ServingInstanceDriver: Send + Sync {
-    serving_driver_items!();
 }

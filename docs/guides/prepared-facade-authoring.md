@@ -83,7 +83,6 @@ Preparation effect shape follows the route:
 | --- | --- |
 | Installed harness | Probe one host-approved executable, parse one exact version, classify compatibility, join the probe. |
 | Hosted direct | Validate explicit host, endpoint target, access profile, and evidence locally when no provider observation is required. |
-| Attached runtime | Authorize one host-approved endpoint and observe the exact runtime and bounded native state required for safe invocation. |
 
 Async preparation is required only when the selected observation is async.
 Do not manufacture an async boundary for pure local validation.

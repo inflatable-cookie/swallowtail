@@ -40,7 +40,6 @@ Surfaces covered:
 
 - installed harnesses
 - attached harnesses and local runtimes
-- owned serving
 - hosted API facades
 - embedded SDK pins
 - shared ACP schema

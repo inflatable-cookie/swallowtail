@@ -122,13 +122,13 @@ fn assert_plan_derivation_and_mismatch() {
         ),
         SessionPlanAgreement::explicit(
             SessionAccessPolicy::read_only(),
-            Some(SessionProviderStatePolicy::DurableConversationDeleteOnClose),
-            Some(HarnessConfigurationPosture::Ambient),
+            Some(SessionProviderStatePolicy::Prohibited),
+            Some(HarnessConfigurationPosture::ProviderSuppressed),
         ),
         SessionPlanAgreement::explicit(
             SessionAccessPolicy::read_only(),
-            Some(SessionProviderStatePolicy::Prohibited),
-            Some(HarnessConfigurationPosture::ProviderSuppressed),
+            Some(SessionProviderStatePolicy::DurableProviderSessionPreserved),
+            Some(HarnessConfigurationPosture::Ambient),
         ),
     ] {
         validate_session_plan_agreement(&plan, &mismatch)
@@ -229,7 +229,6 @@ fn assert_cross_shape_operation_evidence() {
     let fixtures = [
         ProfilePreflightFixture::harness_rpc_contract(),
         ProfilePreflightFixture::new(SyntheticProfile::HostedDirectApi),
-        ProfilePreflightFixture::attached_runtime(),
     ];
     for fixture in fixtures {
         let plan = fixture.preflight().expect("profile preflight succeeds");

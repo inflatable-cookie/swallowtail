@@ -148,10 +148,6 @@ pub enum OperationShape {
     ProviderSessionReconciliation,
     /// One newest-first page of provider-session history is read.
     ProviderSessionHistory,
-    /// An interrupted retained run is observed after restart.
-    ProviderRunReconciliation,
-    /// A separately admitted recovered provider resource is cleaned up.
-    ProviderRecoveredResourceCleanup,
 }
 
 /// Which boundary owns the configured provider instance.
@@ -176,10 +172,6 @@ pub enum DriverRole {
     StructuredRun,
     /// Open or attach to a reusable session.
     InteractiveSession,
-    /// Open a realtime duplex media session.
-    RealtimeMediaSession,
-    /// Attach to or own a serving instance lifecycle.
-    ServingInstanceLifecycle,
     /// Mutate an inactive provider session lifecycle.
     ProviderSessionManagement,
     /// List provider sessions.
@@ -190,10 +182,6 @@ pub enum DriverRole {
     ProviderSessionReconciliation,
     /// Read one newest-first page of provider-session history.
     ProviderSessionHistory,
-    /// Reconcile one interrupted retained run.
-    ProviderRunReconciliation,
-    /// Clean up an admitted recovered provider resource.
-    ProviderRecoveredResourceCleanup,
 }
 
 /// Host service capability required by a preflight plan.
@@ -217,10 +205,6 @@ pub enum HostServiceKind {
     WorkingResourceIo,
     /// Attachment materialization.
     Attachment,
-    /// Model-artifact materialization.
-    ModelArtifact,
-    /// Serving-endpoint allocation or observation.
-    ServingEndpoint,
     /// Structured-output schema materialization.
     Schema,
     /// Opt-in diagnostic and debug observation.

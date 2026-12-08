@@ -131,15 +131,14 @@ contract file owns the exact rules.
   resource into a bounded structured
   run. It requires independent role qualification, exact request support,
   explicit retention, one terminal outcome, and joined cleanup. Close never
-  implies deletion; realtime media and serving lifecycle inherit no structured
-  role.
+  implies deletion.
 - **040** keeps requested, planned, dispatched, accepted, effective, and
   observed generation controls separate. It binds exact output maxima,
   reasoning mappings, schema dialects, enforcement source, model capability,
   and version milestones without prompt emulation, silent clamp, or fallback.
 - **041** keeps finite attachments, native consumer tools, provider-owned
   tools, approval or question extensions, and external search separate. It
-  binds exact input representation, callback strength, direct continuation,
+  binds exact input representation, callback strength,
   search authority, model/version evidence, and joined cleanup.
 - **042** keeps harness-managed retry, Swallowtail attempts, consumer retry,
   active turns, stream attachments, transport connections, and session resume
@@ -176,28 +175,16 @@ contract file owns the exact rules.
   not a live grant or boolean substitute for per-operation host admission;
   provider, model, route, default, fallback, refresh, and persistence policy
   remain downstream.
-- **048** adds read-only cross-process reconciliation for consumer turns or
-  structured runs whose runtime handles were lost. Session reconciliation
-  binds an exact durable session and runtime turn; run reconciliation binds an
-  exact persisted provider-run checkpoint. Run state includes provider-input
-  wait; terminal attribution stays exact. Neither role grants retry, prompt,
-  import, resume, cancellation, callback, management, cleanup, or child-control
-  authority. Contract 022 separately admits exact inactive recovered-resource
-  cleanup for a qualified driver-owned Managed Agents session and environment.
+- **048** adds read-only cross-process reconciliation for consumer turns whose
+  runtime handles were lost. An observation binds the exact durable session
+  and consumer turn and preserves provider attribution.
 - **049** adds explicit controlled-shutdown detachment for qualified active
   runs or turns. It stops and joins only local observation work, reports local
   `Detached` truth, preserves provider terminal uncertainty, and requires a
   durable binding plus later reconciliation. Ordinary close remains unchanged.
-- **050** adds one prepared working-state restoration facade over the
-  qualified reconciliation operations and stateful provider-session
-  continuation recovery. It also distinguishes exact live reattachment with
-  discarded non-authoritative replay from a new replacement session with
-  provider context lost. It preserves the selected method and outcome
-  strength, never turns ACP load into reconciliation, and never falls back
-  from failed observation to broader live-session authority. A separate
-  consuming sequence may attach only after eligible settled reconciliation.
-  Both operations are prepared before provider work; successful observation
-  remains available if attachment fails.
+- **050** exposes prepared session reconciliation and fresh session replacement
+  after restart. Codex and OpenCode can separately observe a settled session
+  and then load it under independently prepared authority.
 - **051** adds portable failure origin, kind, and recovery evidence to the
   existing safe diagnostic boundary. Exact route codes, terminal source,
   preparation stage, cleanup truth, and downstream retry policy remain

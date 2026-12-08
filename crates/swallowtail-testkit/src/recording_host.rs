@@ -18,7 +18,6 @@ use swallowtail_runtime::{
     WorkingResourceService,
 };
 
-mod serving;
 mod working_resource_io;
 
 /// One host-service interaction recorded by [`RecordingHostServices`].
@@ -62,14 +61,6 @@ pub enum RecordedHostCall {
     AttachmentMaterializeFile,
     /// A materialized attachment was released.
     AttachmentFileRelease,
-    /// A model-artifact lease was acquired.
-    ModelArtifactAcquire,
-    /// A model-artifact lease was released.
-    ModelArtifactRelease,
-    /// A serving endpoint was published.
-    ServingEndpointPublish,
-    /// A serving endpoint was released.
-    ServingEndpointRelease,
     /// A schema was materialized as a file.
     SchemaMaterializeFile,
     /// A materialized schema was released.
@@ -556,8 +547,6 @@ impl RecordingHostServices {
             .with_working_resource(service.clone())
             .with_working_resource_io(service.clone())
             .with_attachment(service.clone())
-            .with_model_artifact(service.clone())
-            .with_serving_endpoint(service.clone())
             .with_schema(service.clone())
             .with_diagnostic_observer(service);
         Self {

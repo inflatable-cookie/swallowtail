@@ -105,13 +105,6 @@ impl InteractiveSessionHandle for ManagedOpenCodeSessionHandle {
         self.inner.start_turn(request, services)
     }
 
-    fn start_direct_continuation_turn<'a>(
-        &'a mut self,
-        request: DirectContinuationTurnRequest,
-        services: HostServices,
-    ) -> BoxFuture<'a, Result<Box<dyn TurnHandle>, RuntimeFailure>> {
-        self.inner.start_direct_continuation_turn(request, services)
-    }
 
     fn cancellation(&self) -> &dyn CancellationControl {
         self.inner.cancellation()

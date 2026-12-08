@@ -19,7 +19,7 @@ fn fixture_cases_are_independently_reusable() {
         fixture.supported_capability(),
         fixture.unsupported_capability(),
     );
-    assert_reference_opacity(fixture.session_ref(), fixture.run_ref());
+    assert_reference_opacity(fixture.session_ref());
     assert_diagnostic_redaction(fixture.diagnostic());
     assert_extension_isolation(fixture.event_with_extension());
     assert_extension_policies(fixture.event_with_extension());

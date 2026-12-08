@@ -3,9 +3,9 @@ use crate::selection::classify_lifecycle_version;
 use crate::{CodexPreparedIntegration, codex_app_server_descriptor};
 use swallowtail_core::{CapabilityProfile, CapabilityRequirement, ProviderSessionBindingOrigin};
 use swallowtail_runtime::{
-    BoxFuture, CancellationControl, CleanupOutcome, DirectContinuationTurnRequest, HostServices,
-    InteractiveSessionHandle, PreparedAccessEvidence, ProviderSessionManagementBinding,
-    RuntimeFailure, SessionResumeBinding, TurnHandle, TurnRequest, WorkingResourceRef,
+    BoxFuture, CancellationControl, CleanupOutcome, HostServices, InteractiveSessionHandle,
+    PreparedAccessEvidence, ProviderSessionManagementBinding, RuntimeFailure, SessionResumeBinding,
+    TurnHandle, TurnRequest, WorkingResourceRef,
 };
 
 pub(super) fn validate_management_context(
@@ -98,14 +98,6 @@ impl InteractiveSessionHandle for ManagedCodexSessionHandle {
         services: HostServices,
     ) -> BoxFuture<'a, Result<Box<dyn TurnHandle>, RuntimeFailure>> {
         self.inner.start_turn(request, services)
-    }
-
-    fn start_direct_continuation_turn<'a>(
-        &'a mut self,
-        request: DirectContinuationTurnRequest,
-        services: HostServices,
-    ) -> BoxFuture<'a, Result<Box<dyn TurnHandle>, RuntimeFailure>> {
-        self.inner.start_direct_continuation_turn(request, services)
     }
 
     fn cancellation(&self) -> &dyn CancellationControl {

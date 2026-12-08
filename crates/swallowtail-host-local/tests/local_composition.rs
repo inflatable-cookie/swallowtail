@@ -27,8 +27,6 @@ fn composition_exposes_one_exact_host_and_owned_service_set() {
             HostServiceKind::WorkingResource,
             HostServiceKind::WorkingResourceIo,
             HostServiceKind::Attachment,
-            HostServiceKind::ModelArtifact,
-            HostServiceKind::ServingEndpoint,
             HostServiceKind::Schema,
             HostServiceKind::Watcher,
             HostServiceKind::WatcherBridge,

@@ -6,9 +6,8 @@ Updated: 2026-08-08
 
 ## Purpose
 
-Define how a consumer reconciles a locally active turn or structured run after
-its runtime handle was lost while provider-owned work or retained history may
-remain.
+Define how a consumer reconciles a locally active turn after losing its
+runtime handle while provider-owned work or retained history may remain.
 
 ## Separate Operations
 
@@ -21,10 +20,9 @@ Reconciliation is a read-only operation. It is not:
 - callback recovery or answer submission
 - provider-session management
 
-Session reconciliation uses one already persisted `SessionResumeBinding`. Run
-reconciliation uses one persisted `ProviderRunCheckpoint`. A raw provider
-session id, provider run id, catalogue candidate, diagnostic, path, or provider
-payload is not admission authority.
+Session reconciliation uses one already persisted `SessionResumeBinding`.
+A raw session id, catalogue candidate, diagnostic, path, or provider payload
+does not grant observation authority.
 
 ## Immutable Agreement
 
@@ -43,37 +41,6 @@ session binding.
 The consumer persists the local turn as active before dispatch. It persists an
 exact provider turn reference as soon as the qualified adapter exposes one.
 Reusing that runtime turn id for later work is invalid.
-
-Some routes also require an exact durable event position. A
-`ProviderOperationCheckpoint` binds the provider session, consumer runtime
-turn, exact provider turn, and adapter-owned opaque cursor. Qualified runtime
-events may carry the newest checkpoint. Its persisted form is versioned,
-bounded, integrity-checked, and restorable only under the exact current
-session binding and attachment fingerprint.
-
-Consumers persist the complete opaque record. They do not parse, edit, merge,
-compare, or manufacture cursor bytes. A checkpoint from another runtime turn,
-provider turn, session, route, instance, host, model, resource, access posture,
-or provider-state policy fails closed.
-
-## Structured-Run Agreement
-
-`ProviderRunReconciliationAgreement` binds:
-
-- the consumer-unique interrupted `RuntimeRunId`
-- the exact provider `RunRef`
-- one restored `ProviderRunCheckpoint`
-- a positive maximum recovered-output byte bound
-- an optional deadline
-
-`ProviderRunCheckpoint` binds the same runtime and provider run ids plus
-adapter-owned opaque cursor bytes. Its persisted form is versioned, bounded,
-integrity-checked, and restorable only under the exact driver, configured
-instance, target, host, access profile, model route, protocol facade, and
-interface evidence.
-
-Run reconciliation is a distinct capability, operation shape, and driver
-role. It cannot manufacture a provider session around a sessionless run.
 
 ## State And Attribution
 
@@ -101,12 +68,6 @@ history.
 Unknown, missing, stale, cross-route, cross-instance, cross-host,
 cross-resource, or mismatched model bindings fail closed. A missing exact turn
 does not fall back to a similarly timed or similarly worded turn.
-
-`InterruptedRunState` is `Active`, `WaitingForProviderInput`, `Completed`,
-`Failed`, `Cancelled`, `InactiveUnresolved`, or `Unknown`. Run observations
-always carry the exact provider run reference. Recovered output and usage are
-optional and bounded; non-terminal observations carry neither. A terminal
-provider payload from a different run fails closed.
 
 ## Replay Snapshot
 
@@ -171,28 +132,6 @@ record that matches the stable session outcome. Absent turn evidence,
 newer activity, or restart ambiguity stays unresolved. The optional bounded
 replay comes from the same retained session.
 
-`kimi-code.local-server` implements exact-turn reconciliation for qualified
-externally attached `0.28.1..=0.37.2` servers. The restored checkpoint supplies
-the exact `{seq, epoch}` position and turn. One read-only session lookup and
-one WebSocket subscription must match the bound session and cwd. Subscription
-acknowledgement fixes a finite current sequence; accepted durable events are
-validated strictly through that sequence and the observer then closes.
-
-An exact retained `turn.ended` event maps completed, failed, blocked, or
-cancelled truth. Exact waiting events map provider input wait. If no new event
-exists, matching busy session state may report `Active`; an idle session
-without terminal evidence is `InactiveUnresolved`. Gaps, resync, epoch drift,
-foreign turns, stale cursors, and attachment drift fail closed. No prompt,
-abort, callback response, session resume, import, or management action is
-dispatched.
-
-ACP `session/load` is not a reconciliation operation. Stable ACP defines load
-as restoring resumable session context, connecting requested MCP servers, and
-returning a ready session after replay. A route cannot make that operation
-read-only by closing the resulting handle immediately. Claude Agent ACP and
-Kimi ACP therefore retain ordinary load/replay support but no reconciliation
-mapping.
-
 Other routes remain unclaimed until the route-specific gates in Research 099
 are satisfied. Capability does not inherit across another transport in the
 same provider family.
@@ -202,7 +141,6 @@ same provider family.
 Portable and route tests must cover:
 
 - exact binding and runtime-turn correlation
-- checkpoint persistence, corruption, version, bound, and attachment checks
 - active, inactive-unresolved, unknown, and exact terminal rules as applicable
 - strict provider-turn attribution for terminal states
 - bounded complete and incomplete replay snapshots
@@ -211,5 +149,3 @@ Portable and route tests must cover:
 - no prompt, abort, callback answer, provider request, import, or management
   side effect
 - joined cleanup and provider-session preservation
-- exact run binding, bounded recovered output, and no state-changing request
-- waiting-for-provider-input run state and exact callback non-authority

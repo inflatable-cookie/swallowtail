@@ -48,132 +48,6 @@ impl fmt::Display for SseDecodeError {
 
 impl std::error::Error for SseDecodeError {}
 
-/// Incremental, bounded framer for `\n\n`-delimited server-sent events.
-///
-/// Each pushed chunk yields every complete frame, including its blank-line
-/// delimiter, normalised to line feeds. The framer retains no secret after
-/// [`Drop`]: undecoded bytes are zeroized.
-#[derive(Debug)]
-pub struct SseFramer {
-    pending: Vec<u8>,
-    observed: usize,
-    event_limit: Option<usize>,
-    stream_limit: Option<usize>,
-}
-
-impl Default for SseFramer {
-    fn default() -> Self {
-        Self {
-            pending: Vec::new(),
-            observed: 0,
-            event_limit: Some(DEFAULT_EVENT_LIMIT),
-            stream_limit: None,
-        }
-    }
-}
-
-impl Drop for SseFramer {
-    fn drop(&mut self) {
-        self.pending.zeroize();
-    }
-}
-
-impl SseFramer {
-    /// Creates a framer bounded by [`DEFAULT_EVENT_LIMIT`] per event.
-    #[must_use]
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Bounds each event's raw bytes, including its delimiter.
-    #[must_use]
-    pub const fn with_event_limit(mut self, limit: usize) -> Self {
-        self.event_limit = Some(limit);
-        self
-    }
-
-    /// Removes the per-event bound; the stream bound still applies.
-    #[must_use]
-    pub const fn without_event_limit(mut self) -> Self {
-        self.event_limit = None;
-        self
-    }
-
-    /// Bounds the total bytes observed over the lifetime of the stream.
-    #[must_use]
-    pub const fn with_stream_limit(mut self, limit: usize) -> Self {
-        self.stream_limit = Some(limit);
-        self
-    }
-
-    /// Accepts one transport chunk and returns every complete frame.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`SseDecodeErrorKind::LimitExceeded`] when either configured
-    /// bound would be exceeded.
-    pub fn push(&mut self, chunk: &[u8]) -> Result<Vec<Vec<u8>>, SseDecodeError> {
-        self.observed = self.observed.saturating_add(chunk.len());
-        if self.stream_limit.is_some_and(|limit| self.observed > limit) {
-            return Err(SseDecodeError::new(SseDecodeErrorKind::LimitExceeded));
-        }
-        let mut frames = Vec::new();
-        if let Some(limit) = self.event_limit {
-            let mut remaining = chunk;
-            while !remaining.is_empty() {
-                let take = limit
-                    .saturating_add(1)
-                    .saturating_sub(self.pending.len())
-                    .max(1)
-                    .min(remaining.len());
-                let (piece, rest) = remaining.split_at(take);
-                remaining = rest;
-                if self.pending.len().saturating_add(piece.len()) > limit
-                    && !has_boundary_across(&self.pending, piece)
-                {
-                    return Err(SseDecodeError::new(SseDecodeErrorKind::LimitExceeded));
-                }
-                self.pending.extend_from_slice(piece);
-                while let Some((end, separator)) = boundary(&self.pending) {
-                    let frame_len = end + separator;
-                    if frame_len > limit {
-                        return Err(SseDecodeError::new(SseDecodeErrorKind::LimitExceeded));
-                    }
-                    let frame: Vec<u8> = self.pending.drain(..frame_len).collect();
-                    frames.push(normalize_line_endings(frame));
-                }
-                if self.pending.len() > limit {
-                    return Err(SseDecodeError::new(SseDecodeErrorKind::LimitExceeded));
-                }
-            }
-        } else {
-            self.pending.extend_from_slice(chunk);
-            while let Some((end, separator)) = boundary(&self.pending) {
-                let frame_len = end + separator;
-                let frame: Vec<u8> = self.pending.drain(..frame_len).collect();
-                frames.push(normalize_line_endings(frame));
-            }
-        }
-        Ok(frames)
-    }
-
-    /// Verifies that the stream ended outside a partial event.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`SseDecodeErrorKind::IncompleteFrame`] when undecoded
-    /// non-whitespace bytes remain.
-    pub fn finish(mut self) -> Result<(), SseDecodeError> {
-        let incomplete = !self.pending.iter().all(u8::is_ascii_whitespace);
-        self.pending.zeroize();
-        if incomplete {
-            Err(SseDecodeError::new(SseDecodeErrorKind::IncompleteFrame))
-        } else {
-            Ok(())
-        }
-    }
-}
-
 fn has_boundary_across(pending: &[u8], piece: &[u8]) -> bool {
     if boundary(piece).is_some() {
         return true;
@@ -275,7 +149,13 @@ impl fmt::Debug for SseFrame {
 /// as the one framing authority shared across every HTTP/SSE adapter.
 #[derive(Debug, Default)]
 pub struct SseDecoder {
-    framer: SseFramer,
+    pending: Vec<u8>,
+}
+
+impl Drop for SseDecoder {
+    fn drop(&mut self) {
+        self.pending.zeroize();
+    }
 }
 
 impl SseDecoder {
@@ -283,12 +163,6 @@ impl SseDecoder {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
-    }
-
-    /// Creates a decoder over one explicit framer configuration.
-    #[must_use]
-    pub const fn with_framer(framer: SseFramer) -> Self {
-        Self { framer }
     }
 
     /// Accepts one transport chunk and returns every complete decoded frame.
@@ -302,7 +176,7 @@ impl SseDecoder {
     /// configured bound would be exceeded.
     pub fn push(&mut self, chunk: &[u8]) -> Result<Vec<SseFrame>, SseDecodeError> {
         let mut frames = Vec::new();
-        for frame in self.framer.push(chunk)? {
+        for frame in self.push_frames(chunk)? {
             if let Some(frame) = decode_frame(&frame)? {
                 frames.push(frame);
             }
@@ -317,7 +191,44 @@ impl SseDecoder {
     /// Returns [`SseDecodeErrorKind::IncompleteFrame`] when undecoded
     /// non-whitespace bytes remain.
     pub fn finish(self) -> Result<(), SseDecodeError> {
-        self.framer.finish()
+        if self.pending.iter().all(u8::is_ascii_whitespace) {
+            Ok(())
+        } else {
+            Err(SseDecodeError::new(SseDecodeErrorKind::IncompleteFrame))
+        }
+    }
+
+    fn push_frames(&mut self, chunk: &[u8]) -> Result<Vec<Vec<u8>>, SseDecodeError> {
+        let mut frames = Vec::new();
+        let limit = DEFAULT_EVENT_LIMIT;
+        let mut remaining = chunk;
+        while !remaining.is_empty() {
+            let take = limit
+                .saturating_add(1)
+                .saturating_sub(self.pending.len())
+                .max(1)
+                .min(remaining.len());
+            let (piece, rest) = remaining.split_at(take);
+            remaining = rest;
+            if self.pending.len().saturating_add(piece.len()) > limit
+                && !has_boundary_across(&self.pending, piece)
+            {
+                return Err(SseDecodeError::new(SseDecodeErrorKind::LimitExceeded));
+            }
+            self.pending.extend_from_slice(piece);
+            while let Some((end, separator)) = boundary(&self.pending) {
+                let frame_len = end + separator;
+                if frame_len > limit {
+                    return Err(SseDecodeError::new(SseDecodeErrorKind::LimitExceeded));
+                }
+                let frame: Vec<u8> = self.pending.drain(..frame_len).collect();
+                frames.push(normalize_line_endings(frame));
+            }
+            if self.pending.len() > limit {
+                return Err(SseDecodeError::new(SseDecodeErrorKind::LimitExceeded));
+            }
+        }
+        Ok(frames)
     }
 }
 

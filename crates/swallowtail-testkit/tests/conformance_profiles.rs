@@ -30,9 +30,9 @@ const COMMON_ASSERTIONS: [ConformanceAssertion; 14] = [
 ];
 
 #[test]
-fn all_thirteen_profiles_cover_every_common_contract_assertion() {
+fn all_retained_profiles_cover_every_common_contract_assertion() {
     let reports = shared_profiles();
-    assert_eq!(reports.len(), 13);
+    assert_eq!(reports.len(), 7);
 
     for report in reports {
         for assertion in COMMON_ASSERTIONS {
@@ -74,32 +74,8 @@ fn each_profile_proves_its_shape_specific_boundary() {
             ConformanceAssertion::HostedApiNeedsNoProcess,
         ),
         (
-            SyntheticProfile::ProviderManagedRemoteHarness,
-            ConformanceAssertion::ProviderManagedHarnessLifecycle,
-        ),
-        (
-            SyntheticProfile::ConnectionScopedDirectSession,
-            ConformanceAssertion::ConnectionScopedLeaseLifecycle,
-        ),
-        (
-            SyntheticProfile::LocallyContinuedDirectSession,
-            ConformanceAssertion::ExplicitAttemptAuthorization,
-        ),
-        (
-            SyntheticProfile::RealtimeMediaDirectSession,
-            ConformanceAssertion::RealtimeMediaBoundary,
-        ),
-        (
             SyntheticProfile::AttachedNetworkHarness,
             ConformanceAssertion::AttachedNetworkHarnessLifecycle,
-        ),
-        (
-            SyntheticProfile::AttachedSelfHosted,
-            ConformanceAssertion::AttachedServiceNeverStopped,
-        ),
-        (
-            SyntheticProfile::OwnedSelfHosted,
-            ConformanceAssertion::OwnedServiceStops,
         ),
     ];
 
@@ -134,8 +110,6 @@ fn acp_projection_pack_proves_one_turn_retention_callback_and_close_boundaries()
     for assertion in [
         ConformanceAssertion::SessionLifecycle,
         ConformanceAssertion::CallbackExchange,
-        ConformanceAssertion::DurableRetentionExplicit,
-        ConformanceAssertion::NoTranscriptDeletionClaim,
     ] {
         assert!(report.covers(assertion), "missing {assertion:?}");
     }
@@ -164,24 +138,6 @@ fn persistent_acp_profile_adds_lifecycle_write_auth_and_ambient_boundaries() {
 }
 
 #[test]
-fn owned_profile_proves_artifact_endpoint_cleanup_and_topology_boundaries() {
-    let reports = shared_profiles();
-    let owned = reports
-        .iter()
-        .find(|report| report.profile() == SyntheticProfile::OwnedSelfHosted)
-        .expect("owned profile report exists");
-
-    for assertion in [
-        ConformanceAssertion::OwnedArtifactLease,
-        ConformanceAssertion::OwnedEndpointBinding,
-        ConformanceAssertion::OwnedCleanupOrdered,
-        ConformanceAssertion::HostTopologyPreserved,
-    ] {
-        assert!(owned.covers(assertion));
-    }
-}
-
-#[test]
 fn hosted_profile_proves_contract_014_foundations() {
     let reports = shared_profiles();
     let hosted = reports
@@ -192,50 +148,8 @@ fn hosted_profile_proves_contract_014_foundations() {
     for assertion in [
         ConformanceAssertion::HostedEndpointCredentialBinding,
         ConformanceAssertion::DirectRunNoResource,
-        ConformanceAssertion::ProviderEvidenceSeparated,
     ] {
         assert!(hosted.covers(assertion));
-    }
-}
-
-#[test]
-fn connection_scoped_profile_proves_contract_016_boundaries() {
-    let reports = shared_profiles();
-    let direct = reports
-        .iter()
-        .find(|report| report.profile() == SyntheticProfile::ConnectionScopedDirectSession)
-        .expect("direct-session profile report exists");
-
-    for assertion in [
-        ConformanceAssertion::SessionLifecycle,
-        ConformanceAssertion::HostTopologyPreserved,
-        ConformanceAssertion::HostedEndpointCredentialBinding,
-        ConformanceAssertion::DirectSessionNoResource,
-        ConformanceAssertion::ConnectionScopedLeaseLifecycle,
-        ConformanceAssertion::BilledCostTurnScoped,
-        ConformanceAssertion::NoImplicitSessionRecovery,
-    ] {
-        assert!(direct.covers(assertion));
-    }
-}
-
-#[test]
-fn managed_harness_profile_proves_contract_022_boundaries() {
-    let reports = shared_profiles();
-    let managed = reports
-        .iter()
-        .find(|report| report.profile() == SyntheticProfile::ProviderManagedRemoteHarness)
-        .expect("managed-harness profile report exists");
-
-    for assertion in [
-        ConformanceAssertion::ProviderManagedHarnessLifecycle,
-        ConformanceAssertion::DurableRetentionExplicit,
-        ConformanceAssertion::ManagedRecoveryExplicit,
-        ConformanceAssertion::OwnedRemoteDeletionTruth,
-        ConformanceAssertion::CallbackExchange,
-        ConformanceAssertion::HostTopologyPreserved,
-    ] {
-        assert!(managed.covers(assertion));
     }
 }
 
@@ -247,7 +161,6 @@ fn structured_harness_assertion_pack_proves_contract_023_without_a_new_profile()
         ConformanceAssertion::AmbientHarnessAuthority,
         ConformanceAssertion::DurableRetentionExplicit,
         ConformanceAssertion::NativeBudgetIndependent,
-        ConformanceAssertion::NoTranscriptDeletionClaim,
     ] {
         assert!(report.covers(assertion), "missing {assertion:?}");
     }

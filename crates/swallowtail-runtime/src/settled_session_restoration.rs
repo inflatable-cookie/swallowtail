@@ -294,11 +294,9 @@ pub fn settled_session_plans_share_binding(
         && reconciliation.model_route_revision() == attachment.model_route_revision()
         && reconciliation.model_id() == attachment.model_id()
         && reconciliation.provider_id() == attachment.provider_id()
-        && reconciliation.provider_agent() == attachment.provider_agent()
         && reconciliation
             .interface_versions()
             .eq(attachment.interface_versions())
-        && reconciliation.attached_model_observation() == attachment.attached_model_observation()
         && reconciliation.harness_rpc_policy() == attachment.harness_rpc_policy()
         && reconciliation.harness_configuration_posture()
             == attachment.harness_configuration_posture()

@@ -362,8 +362,8 @@ A checkpoint:
    deferred, or a material candidate for a dedicated range card
 5. writes a research record; it does not itself change a claim
 
-The checkpoint covers installed harnesses, attached runtimes, owned serving,
-hosted API facades, embedded SDK pins, and shared ACP schema. Preview,
+The checkpoint covers installed harnesses, attached endpoints, hosted API facades,
+embedded SDK pins, and shared ACP schema. Preview,
 nightly, alpha, and development channels do not change stable truth. A hosted
 "latest model" is not an interface axis. Packaging, desktop About, and
 unofficial launchers do not substitute for the named compatibility axis.

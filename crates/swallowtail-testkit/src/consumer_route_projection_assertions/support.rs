@@ -107,7 +107,6 @@ pub(super) fn selection_features() -> Vec<ConsumerRouteFeatureId> {
         ConsumerRouteFeatureId::ModelCatalogue,
         ConsumerRouteFeatureId::StructuredRun,
         ConsumerRouteFeatureId::InteractiveSession,
-        ConsumerRouteFeatureId::RealtimeMediaSession,
         ConsumerRouteFeatureId::StreamingEvents,
         ConsumerRouteFeatureId::UsageEvidence,
         ConsumerRouteFeatureId::ActivityObservation,

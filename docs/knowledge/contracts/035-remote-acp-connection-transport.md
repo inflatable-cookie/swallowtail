@@ -190,9 +190,8 @@ closed. None trigger a fallback transport or behavior revision.
 
 ## Conformance
 
-The thirteenth common profile is a remote ACP harness profile. It composes
-shared assertions without pretending the existing process ACP or attached
-network-harness profile already covers the shape.
+The remote ACP harness profile uses shared assertions and adds
+connection-specific checks.
 
 Deterministic fixtures prove:
 

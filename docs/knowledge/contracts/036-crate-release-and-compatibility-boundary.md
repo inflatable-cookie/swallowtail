@@ -201,9 +201,8 @@ an unlisted drop fails and so does a stale row. The route matrix, consumer
 front door and public-API gates share this rule. Public items inside a kept
 package stay reviewed through the exact `public-api-<current>` diff.
 
-Tom opened the 0.8 line on 2026-12-07 (reframe lane `reframe-0-8`). `v0.8.0`
-is the newest tag ([release note](../../releases/0.8.0.md)), and earlier
-baselines stay as tagged.
+The workspace is on the open 0.9 line. The README pins the newest source tag,
+[`v0.8.0`](../../releases/0.8.0.md), and the 0.8 baselines stay as tagged.
 
 ## Rust And Target Support
 

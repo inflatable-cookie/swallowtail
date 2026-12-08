@@ -1,7 +1,6 @@
 use super::{
-    CleanupOutcome, ProviderCancellationOutcome, ProviderRequestObservation,
-    RemoteResourceDeletionOutcome, TerminalFailureSource, TerminalOutcome, TerminalStatus,
-    terminal_outcome_channel,
+    CleanupOutcome, ProviderCancellationOutcome, ProviderRequestObservation, TerminalFailureSource,
+    TerminalOutcome, TerminalStatus, terminal_outcome_channel,
 };
 use std::future::Future;
 use std::pin::Pin;
@@ -187,64 +186,6 @@ fn provider_cancellation_truth_does_not_replace_terminal_status() {
     assert_eq!(
         unconfirmed.provider_cancellation(),
         Some(ProviderCancellationOutcome::Unconfirmed)
-    );
-}
-
-#[test]
-fn owned_remote_resource_deletion_truth_remains_per_resource() {
-    let outcome = TerminalOutcome::new(
-        TerminalStatus::Completed,
-        CleanupOutcome::Degraded(swallowtail_core::SafeDiagnostic::new(
-            "fixture.remote_cleanup_unconfirmed",
-            "Remote cleanup was not fully confirmed",
-        )),
-    )
-    .with_remote_resource_deletion(
-        swallowtail_core::OwnedRemoteResourceKind::Session,
-        RemoteResourceDeletionOutcome::Confirmed,
-    )
-    .with_remote_resource_deletion(
-        swallowtail_core::OwnedRemoteResourceKind::Environment,
-        RemoteResourceDeletionOutcome::Unconfirmed,
-    );
-
-    assert_eq!(
-        outcome.remote_resource_deletion(swallowtail_core::OwnedRemoteResourceKind::Session),
-        Some(RemoteResourceDeletionOutcome::Confirmed)
-    );
-    assert_eq!(
-        outcome.remote_resource_deletion(swallowtail_core::OwnedRemoteResourceKind::Environment),
-        Some(RemoteResourceDeletionOutcome::Unconfirmed)
-    );
-    assert_eq!(outcome.remote_resource_deletions().count(), 2);
-}
-
-#[test]
-fn conversation_deletion_cannot_stand_in_for_item_deletion() {
-    let outcome = TerminalOutcome::new(
-        TerminalStatus::Completed,
-        CleanupOutcome::Degraded(swallowtail_core::SafeDiagnostic::new(
-            "fixture.conversation_items_unconfirmed",
-            "Conversation item deletion was not confirmed",
-        )),
-    )
-    .with_remote_resource_deletion(
-        swallowtail_core::OwnedRemoteResourceKind::ConversationItems,
-        RemoteResourceDeletionOutcome::Unconfirmed,
-    )
-    .with_remote_resource_deletion(
-        swallowtail_core::OwnedRemoteResourceKind::Conversation,
-        RemoteResourceDeletionOutcome::Confirmed,
-    );
-
-    assert_eq!(
-        outcome
-            .remote_resource_deletion(swallowtail_core::OwnedRemoteResourceKind::ConversationItems),
-        Some(RemoteResourceDeletionOutcome::Unconfirmed)
-    );
-    assert_eq!(
-        outcome.remote_resource_deletion(swallowtail_core::OwnedRemoteResourceKind::Conversation),
-        Some(RemoteResourceDeletionOutcome::Confirmed)
     );
 }
 

@@ -1,10 +1,9 @@
 use super::{AccessRequirement, CapabilityRequirement};
 use crate::{
-    AttachedRuntimeRequirements, DirectContinuationRequirements, DriverRole, ExecutionHostId,
-    ExecutionLayer, ExtensionNamespace, HarnessConfigurationPosture, HarnessIsolation,
-    HarnessRpcPolicy, HostServiceKind, InstanceOwnership, InterfaceVersionBinding, OperationShape,
-    PlannedConnectionRolloverPolicy, RealtimeMediaRequirements, RemoteAcpRequirements,
-    SessionAccessPolicy, SessionProviderStatePolicy,
+    DriverRole, ExecutionHostId, ExecutionLayer, ExtensionNamespace, HarnessConfigurationPosture,
+    HarnessIsolation, HarnessRpcPolicy, HostServiceKind, InstanceOwnership,
+    InterfaceVersionBinding, OperationShape, RemoteAcpRequirements, SessionAccessPolicy,
+    SessionProviderStatePolicy,
 };
 use std::collections::BTreeSet;
 
@@ -26,10 +25,6 @@ pub struct OperationRequirements {
     harness_isolation: Option<HarnessIsolation>,
     session_access_policy: Option<SessionAccessPolicy>,
     session_provider_state_policy: Option<SessionProviderStatePolicy>,
-    realtime_media: Option<RealtimeMediaRequirements>,
-    planned_connection_rollover: PlannedConnectionRolloverPolicy,
-    direct_continuation: Option<DirectContinuationRequirements>,
-    attached_runtime: Option<AttachedRuntimeRequirements>,
     remote_acp: Option<RemoteAcpRequirements>,
     interface_versions: BTreeSet<InterfaceVersionBinding>,
     harness_rpc_policy: Option<HarnessRpcPolicy>,
@@ -60,10 +55,6 @@ impl OperationRequirements {
             harness_isolation: None,
             session_access_policy: None,
             session_provider_state_policy: None,
-            realtime_media: None,
-            planned_connection_rollover: PlannedConnectionRolloverPolicy::Disabled,
-            direct_continuation: None,
-            attached_runtime: None,
             remote_acp: None,
             interface_versions: BTreeSet::new(),
             harness_rpc_policy: None,

@@ -1,8 +1,7 @@
 #![deny(missing_docs)]
 
 use crate::{
-    CancellationControl, Deadline, ProviderOperationCheckpoint, RuntimeFailure, RuntimeTurnId,
-    SessionReplayItem, SessionResumeBinding,
+    CancellationControl, Deadline, RuntimeTurnId, SessionReplayItem, SessionResumeBinding,
 };
 use std::num::{NonZeroU32, NonZeroU64};
 use swallowtail_core::{CancellationScope, TurnRef};
@@ -10,7 +9,7 @@ use swallowtail_core::{CancellationScope, TurnRef};
 mod outcome;
 mod validation;
 
-use validation::{failure, validate_plan};
+use validation::validate_plan;
 
 pub use outcome::{ProviderSessionReconciliationOutcome, bound_provider_session_replay_tail};
 pub use validation::{
@@ -102,11 +101,10 @@ pub struct ProviderSessionReconciliationAgreement {
     provider_turn_ref: Option<TurnRef>,
     bounds: ProviderSessionReconciliationBounds,
     deadline: Option<Deadline>,
-    checkpoint: Option<ProviderOperationCheckpoint>,
 }
 
 impl ProviderSessionReconciliationAgreement {
-    /// Creates an agreement without an event-position checkpoint.
+    /// Binds the interrupted turn and exact session to bounded observation.
     #[must_use]
     pub const fn new(
         binding: SessionResumeBinding,
@@ -121,26 +119,7 @@ impl ProviderSessionReconciliationAgreement {
             provider_turn_ref,
             bounds,
             deadline,
-            checkpoint: None,
         }
-    }
-
-    /// Adds a checkpoint that exactly matches the session and interrupted turn.
-    pub fn with_checkpoint(
-        mut self,
-        checkpoint: ProviderOperationCheckpoint,
-    ) -> Result<Self, RuntimeFailure> {
-        if checkpoint.provider_session_ref() != self.binding.provider_session_ref()
-            || checkpoint.runtime_turn_id() != &self.interrupted_turn_id
-            || self.provider_turn_ref.as_ref() != Some(checkpoint.provider_turn_ref())
-        {
-            return Err(failure(
-                "swallowtail.provider_session_reconciliation.checkpoint_mismatch",
-                "Provider operation checkpoint does not match the reconciliation agreement",
-            ));
-        }
-        self.checkpoint = Some(checkpoint);
-        Ok(self)
     }
 
     #[must_use]
@@ -171,12 +150,6 @@ impl ProviderSessionReconciliationAgreement {
     /// Returns the observation deadline when present.
     pub const fn deadline(&self) -> Option<Deadline> {
         self.deadline
-    }
-
-    #[must_use]
-    /// Returns the exact durable event position when supplied.
-    pub const fn checkpoint(&self) -> Option<&ProviderOperationCheckpoint> {
-        self.checkpoint.as_ref()
     }
 }
 

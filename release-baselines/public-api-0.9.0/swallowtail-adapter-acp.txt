@@ -1,0 +1,98 @@
+pub mod swallowtail_adapter_acp
+pub use swallowtail_adapter_acp::AcpHttpAdvertisement
+#[non_exhaustive] pub enum swallowtail_adapter_acp::AcpMcpGate
+pub swallowtail_adapter_acp::AcpMcpGate::AgentConfigurationOverride
+pub swallowtail_adapter_acp::AcpMcpGate::GovernanceDisabled
+pub swallowtail_adapter_acp::AcpMcpGate::InitializeAdvertisementUnproven
+pub struct swallowtail_adapter_acp::AcpDriver
+impl swallowtail_adapter_acp::AcpDriver
+pub const fn swallowtail_adapter_acp::AcpDriver::new(&'static swallowtail_adapter_acp::AcpHarness, swallowtail_runtime::host_reference::EnvironmentRef) -> Self
+pub fn swallowtail_adapter_acp::AcpDriver::with_credential_reference(self, swallowtail_core::runtime_identity::CredentialRef) -> Self
+pub fn swallowtail_adapter_acp::AcpDriver::with_http_mcp_placement(self, swallowtail_adapter_acp::AcpMcpPlacement) -> core::result::Result<Self, swallowtail_runtime::failure::RuntimeFailure>
+impl swallowtail_runtime::roles::DiscoveryDriver for swallowtail_adapter_acp::AcpDriver
+pub fn swallowtail_adapter_acp::AcpDriver::discover(&self, swallowtail_runtime::roles::DiscoveryRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<alloc::vec::Vec<swallowtail_core::registration::discovery::DiscoveryOutcome>, swallowtail_runtime::failure::RuntimeFailure>>
+pub fn swallowtail_adapter_acp::AcpDriver::discover_installed_executable(&self, swallowtail_runtime::installed_executable::InstalledExecutableDiscoveryRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<swallowtail_core::registration::discovery::DiscoveryOutcome, swallowtail_runtime::failure::RuntimeFailure>>
+impl swallowtail_runtime::roles::InteractiveSessionDriver for swallowtail_adapter_acp::AcpDriver
+pub fn swallowtail_adapter_acp::AcpDriver::open_session(&self, swallowtail_core::preflight::PreflightPlan, swallowtail_runtime::roles::OpenSessionRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::handles::InteractiveSessionHandle>, swallowtail_runtime::failure::RuntimeFailure>>
+pub fn swallowtail_adapter_acp::AcpDriver::resume_session(&self, swallowtail_core::preflight::PreflightPlan, swallowtail_runtime::roles::ResumeSessionRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::handles::InteractiveSessionHandle>, swallowtail_runtime::failure::RuntimeFailure>>
+pub struct swallowtail_adapter_acp::AcpHarness
+impl swallowtail_adapter_acp::AcpHarness
+pub const fn swallowtail_adapter_acp::AcpHarness::access_audience(&self) -> &'static str
+pub fn swallowtail_adapter_acp::AcpHarness::access_profile(&self, swallowtail_core::runtime_identity::AccessProfileId) -> swallowtail_core::access::AccessProfile
+impl swallowtail_adapter_acp::AcpHarness
+pub fn swallowtail_adapter_acp::AcpHarness::compatibility_claim(&self) -> core::option::Option<swallowtail_core::interface_version::claim::InterfaceCompatibilityClaim>
+pub fn swallowtail_adapter_acp::AcpHarness::latest_qualified_release(&self) -> core::option::Option<&'static str>
+pub fn swallowtail_adapter_acp::AcpHarness::release_binding(&self, &str) -> core::option::Option<swallowtail_core::interface_version::InterfaceVersionBinding>
+impl swallowtail_adapter_acp::AcpHarness
+pub fn swallowtail_adapter_acp::AcpHarness::driver_descriptor(&self) -> swallowtail_core::registration::DriverDescriptor
+pub const fn swallowtail_adapter_acp::AcpHarness::executable_name(&self) -> &'static str
+pub const fn swallowtail_adapter_acp::AcpHarness::install_guidance(&self) -> core::option::Option<swallowtail_core::registration::discovery::InstallGuidance>
+pub const fn swallowtail_adapter_acp::AcpHarness::release_axis(&self) -> &'static str
+pub const fn swallowtail_adapter_acp::AcpHarness::route_id(&self) -> &'static str
+impl swallowtail_adapter_acp::AcpHarness
+pub fn swallowtail_adapter_acp::AcpHarness::encode_http_mcp(&self, &swallowtail_adapter_acp::AcpMcpPlacement) -> core::result::Result<swallowtail_adapter_acp::AcpMcpEmission, swallowtail_runtime::failure::RuntimeFailure>
+pub fn swallowtail_adapter_acp::AcpHarness::http_mcp_server_name(&self) -> core::option::Option<&'static str>
+impl core::cmp::Eq for swallowtail_adapter_acp::AcpHarness
+impl core::cmp::PartialEq for swallowtail_adapter_acp::AcpHarness
+pub fn swallowtail_adapter_acp::AcpHarness::eq(&self, &Self) -> bool
+impl core::fmt::Debug for swallowtail_adapter_acp::AcpHarness
+pub fn swallowtail_adapter_acp::AcpHarness::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct swallowtail_adapter_acp::AcpMcpEmission
+impl swallowtail_adapter_acp::AcpMcpEmission
+pub const fn swallowtail_adapter_acp::AcpMcpEmission::gates(&self) -> &'static [swallowtail_adapter_acp::AcpMcpGate]
+pub const fn swallowtail_adapter_acp::AcpMcpEmission::is_honoured(&self) -> bool
+impl core::fmt::Debug for swallowtail_adapter_acp::AcpMcpEmission
+pub fn swallowtail_adapter_acp::AcpMcpEmission::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct swallowtail_adapter_acp::AcpMcpPlacement
+impl swallowtail_adapter_acp::AcpMcpPlacement
+pub fn swallowtail_adapter_acp::AcpMcpPlacement::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>) -> Self
+pub fn swallowtail_adapter_acp::AcpMcpPlacement::sse(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>) -> Self
+pub struct swallowtail_adapter_acp::AcpPreparationInput
+impl swallowtail_adapter_acp::AcpPreparationInput
+pub const fn swallowtail_adapter_acp::AcpPreparationInput::new(swallowtail_core::runtime_identity::ConfiguredInstanceId, swallowtail_core::runtime_identity::InstanceRevision, swallowtail_core::runtime_identity::ExecutionHostId, swallowtail_runtime::installed_executable::InstalledExecutableTarget, swallowtail_runtime::host_reference::EnvironmentRef, swallowtail_core::access::AccessProfile, swallowtail_runtime::prepared_access::PreparedAccessEvidence) -> Self
+pub struct swallowtail_adapter_acp::AcpPreparationProbe
+impl swallowtail_adapter_acp::AcpPreparationProbe
+pub const fn swallowtail_adapter_acp::AcpPreparationProbe::new(swallowtail_runtime::identity::RequestId, swallowtail_runtime::identity::ScopeId, swallowtail_runtime::time::Deadline, swallowtail_runtime::installed_executable::DiscoveryCancellation) -> Self
+pub struct swallowtail_adapter_acp::AcpPreparedIntegration
+impl swallowtail_adapter_acp::AcpPreparedIntegration
+pub const fn swallowtail_adapter_acp::AcpPreparedIntegration::access_evidence(&self) -> &swallowtail_runtime::prepared_access::PreparedAccessEvidence
+pub const fn swallowtail_adapter_acp::AcpPreparedIntegration::access_profile(&self) -> &swallowtail_core::access::AccessProfile
+pub fn swallowtail_adapter_acp::AcpPreparedIntegration::available_host_services(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = swallowtail_core::runtime_identity::HostServiceKind> + '_
+pub const fn swallowtail_adapter_acp::AcpPreparedIntegration::environment(&self) -> &swallowtail_runtime::host_reference::EnvironmentRef
+pub const fn swallowtail_adapter_acp::AcpPreparedIntegration::harness(&self) -> &'static swallowtail_adapter_acp::AcpHarness
+pub const fn swallowtail_adapter_acp::AcpPreparedIntegration::instance(&self) -> &swallowtail_core::instance::ConfiguredInstance
+pub fn swallowtail_adapter_acp::AcpPreparedIntegration::low_level_driver(&self) -> swallowtail_adapter_acp::AcpDriver
+pub const fn swallowtail_adapter_acp::AcpPreparedIntegration::observation(&self) -> &swallowtail_core::installed_executable::InstalledExecutableObservation
+pub const fn swallowtail_adapter_acp::AcpPreparedIntegration::target(&self) -> &swallowtail_runtime::installed_executable::InstalledExecutableTarget
+pub fn swallowtail_adapter_acp::AcpPreparedIntegration::validate_execution_binding(&self, &swallowtail_core::runtime_identity::ExecutionHostId, &swallowtail_runtime::installed_executable::InstalledExecutableTarget) -> core::result::Result<(), swallowtail_runtime::preparation::PreparationFailure>
+impl swallowtail_adapter_acp::AcpPreparedIntegration
+pub fn swallowtail_adapter_acp::AcpPreparedIntegration::prepare_session(&self, swallowtail_adapter_acp::AcpSessionProfileInput) -> core::result::Result<swallowtail_adapter_acp::AcpPreparedSession, swallowtail_runtime::preparation::PreparationFailure>
+pub struct swallowtail_adapter_acp::AcpPreparedSession
+impl swallowtail_adapter_acp::AcpPreparedSession
+pub fn swallowtail_adapter_acp::AcpPreparedSession::consumer_route_projection_contribution(&self, swallowtail_runtime::consumer_route_projection::identity::ConsumerRouteProjectionSourceId) -> core::result::Result<swallowtail_runtime::consumer_route_projection::contribution::ConsumerRouteProjectionContribution, swallowtail_runtime::consumer_route_projection::failure::ConsumerRouteProjectionFailure>
+impl swallowtail_adapter_acp::AcpPreparedSession
+pub const fn swallowtail_adapter_acp::AcpPreparedSession::evidence(&self) -> &swallowtail_runtime::prepared_operation::PreparedOperationEvidence
+pub const fn swallowtail_adapter_acp::AcpPreparedSession::harness(&self) -> &'static swallowtail_adapter_acp::AcpHarness
+pub fn swallowtail_adapter_acp::AcpPreparedSession::open_session(&self, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'static, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::handles::InteractiveSessionHandle>, swallowtail_runtime::failure::RuntimeFailure>>
+pub const fn swallowtail_adapter_acp::AcpPreparedSession::plan(&self) -> &swallowtail_core::preflight::PreflightPlan
+pub fn swallowtail_adapter_acp::AcpPreparedSession::prepare_working_state_restoration(&self, swallowtail_runtime::identity::RuntimeTurnId) -> swallowtail_runtime::working_state_restoration::PreparedWorkingStateRestoration
+pub const fn swallowtail_adapter_acp::AcpPreparedSession::request(&self) -> &swallowtail_runtime::roles::OpenSessionRequest
+pub struct swallowtail_adapter_acp::AcpSessionProfileInput
+impl swallowtail_adapter_acp::AcpSessionProfileInput
+pub const fn swallowtail_adapter_acp::AcpSessionProfileInput::harness_mode(&self) -> core::option::Option<swallowtail_core::harness_mode::HarnessMode>
+pub const fn swallowtail_adapter_acp::AcpSessionProfileInput::new(swallowtail_runtime::identity::RequestId, swallowtail_runtime::host_reference::WorkingResourceRef) -> Self
+pub const fn swallowtail_adapter_acp::AcpSessionProfileInput::with_harness_mode(self, swallowtail_core::harness_mode::HarnessMode) -> Self
+pub fn swallowtail_adapter_acp::AcpSessionProfileInput::with_http_mcp_placement(self, swallowtail_adapter_acp::AcpMcpPlacement) -> Self
+pub static swallowtail_adapter_acp::CLAUDE_AGENT: swallowtail_adapter_acp::AcpHarness
+pub static swallowtail_adapter_acp::CLINE: swallowtail_adapter_acp::AcpHarness
+pub static swallowtail_adapter_acp::COPILOT_CLI: swallowtail_adapter_acp::AcpHarness
+pub static swallowtail_adapter_acp::CURSOR: swallowtail_adapter_acp::AcpHarness
+pub static swallowtail_adapter_acp::DEEPAGENTS: swallowtail_adapter_acp::AcpHarness
+pub static swallowtail_adapter_acp::GEMINI_CLI: swallowtail_adapter_acp::AcpHarness
+pub static swallowtail_adapter_acp::GOOSE: swallowtail_adapter_acp::AcpHarness
+pub static swallowtail_adapter_acp::GROK: swallowtail_adapter_acp::AcpHarness
+pub static swallowtail_adapter_acp::KIMI: swallowtail_adapter_acp::AcpHarness
+pub static swallowtail_adapter_acp::KIRO: swallowtail_adapter_acp::AcpHarness
+pub static swallowtail_adapter_acp::OH_MY_PI: swallowtail_adapter_acp::AcpHarness
+pub static swallowtail_adapter_acp::OPENCODE: swallowtail_adapter_acp::AcpHarness
+pub async fn swallowtail_adapter_acp::prepare_acp(&'static swallowtail_adapter_acp::AcpHarness, swallowtail_adapter_acp::AcpPreparationInput, swallowtail_adapter_acp::AcpPreparationProbe, swallowtail_runtime::host_registry::HostServices) -> core::result::Result<swallowtail_adapter_acp::AcpPreparedIntegration, swallowtail_runtime::preparation::PreparationFailure>

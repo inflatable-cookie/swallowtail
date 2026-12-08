@@ -65,7 +65,6 @@ impl OpenCodePreparedRun {
             .with_prepared_capabilities()
             .with_model_selection()
             .with_question_and_permission()
-            .with_owned_remote_cleanup()
             .with_run_controls(self)
             .build()
     }
@@ -162,7 +161,6 @@ fn feature_for(capability: Capability) -> Option<ConsumerRouteFeatureId> {
         Capability::ProviderSessionDelete => ConsumerRouteFeatureId::ProviderSessionDelete,
         Capability::ProviderDurableRetention => ConsumerRouteFeatureId::PersistentSessionPosture,
         Capability::WorkingResource => ConsumerRouteFeatureId::WorkingResource,
-        Capability::OwnedRemoteResourceDeletion => return None,
         _ => return None,
     })
 }

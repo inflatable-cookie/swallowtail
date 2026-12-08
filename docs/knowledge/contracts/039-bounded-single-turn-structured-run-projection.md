@@ -38,7 +38,7 @@ not make the structured run resumable or interactive.
 
 ## Independent Role Qualification
 
-An interactive, realtime, serving, or catalogue role does not imply
+An interactive or catalogue role does not imply
 `StructuredRun`.
 
 Every projected route must:
@@ -108,10 +108,6 @@ A connection-oriented text route may:
 The branch sends no previous-response reference, performs no reconnect,
 reattachment, rollover, retry, or second turn, and exposes no connection or
 session handle.
-
-Realtime-media transports remain under Contract 026 unless a later exact
-route independently qualifies a structured role. Merely closing a media
-session after one response is not qualification.
 
 ## Harness Session Projection
 
@@ -358,8 +354,7 @@ No projection creates a global executor or detached background task.
 ## Prepared Facade
 
 Contract 037 applies unchanged. A solution facade may add a typed structured
-branch beside interactive, realtime, catalogue, lifecycle, or serving
-branches.
+branch beside interactive, catalogue, or provider-session branches.
 
 The facade keeps route and driver selection explicit. It does not select a
 different provider surface merely because that surface also supports a
@@ -368,19 +363,6 @@ one-shot request.
 Provider-specific headless, ACP, RPC, HTTP, and WebSocket branches retain
 separate identifiers and compatibility claims even when one solution facade
 groups them.
-
-## Serving Boundary
-
-An owned serving facade is not automatically a structured run.
-
-The retired llama.cpp owned facade started and stopped an ephemeral server.
-A separate attached inference operation consumed its endpoint. The v0.8
-[Chat route](../../guides/openai-compatible-prepared-integration.md) attaches
-to a caller-managed server.
-
-A later cold-start composite operation would need separate artifact, serving,
-inference, stop, failure, and cleanup qualification. This contract does not
-authorize it implicitly.
 
 ## Conformance
 
@@ -415,5 +397,4 @@ close, deletion or non-deletion, connection, and process behavior.
 - unsupported request features fail before effects
 - JSON-looking text is never promoted to schema enforcement or portable
   structured output without a descriptor and qualified capability
-- realtime media and serving lifecycle do not inherit structured execution
 - no provider, model, access, transport, or fallback choice is implicit

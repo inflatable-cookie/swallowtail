@@ -1,8 +1,8 @@
 use crate::stream::result_channel;
 use crate::{
-    BodyDecoder, HttpRequest, HttpTransport, Method, SecretHeader, SseDecodeError,
-    SseDecodeErrorKind, SseDecoder, SseFrame, SseFramer, StreamError, StreamItem, Subscription,
-    TransportError,
+    BodyDecoder, DEFAULT_EVENT_LIMIT, HttpRequest, HttpTransport, Method, SecretHeader,
+    SseDecodeError, SseDecodeErrorKind, SseDecoder, SseFrame, StreamError, StreamItem,
+    Subscription, TransportError,
 };
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -440,48 +440,35 @@ fn sse_decoder_frames_names_payloads_and_keep_alives() {
 }
 
 #[test]
-fn sse_framer_applies_the_event_limit_to_each_event_in_a_chunk() {
-    let mut framer = SseFramer::new().with_event_limit(b"data: one\n\n".len());
-    let frames = framer
-        .push(b"data: one\n\ndata: two\n\n")
-        .expect("each complete event fits the event bound");
-    assert_eq!(frames.len(), 2, "one chunk may carry several events");
-    framer
-        .push(b"data: three")
-        .expect("a retained partial event fits the bound");
-    let error = framer
-        .push(b"data: four-oversized")
-        .expect_err("an oversized retained event fails");
-    assert_eq!(error.kind(), SseDecodeErrorKind::LimitExceeded);
-}
+fn sse_decoder_applies_the_byte_limit_to_each_event() {
+    let data = "a".repeat(DEFAULT_EVENT_LIMIT - "data: \n\n".len());
+    let event = format!("data: {data}\n\n");
 
-#[test]
-fn sse_framer_rejects_oversized_complete_frames() {
-    let event_limit = b"data: 1234\n\n".len();
-    let mut framer = SseFramer::new().with_event_limit(event_limit);
-    let error = framer
-        .push(b"data: ok\n\ndata: 12345\n\n")
-        .expect_err("an oversized complete event fails even after a bounded event");
+    let mut decoder = SseDecoder::new();
+    let frames = decoder
+        .push(event.repeat(2).as_bytes())
+        .expect("each event fits the bound");
+    assert_eq!(frames.len(), 2);
+    assert_eq!(frames[1].data(), data.as_bytes());
+
+    let mut decoder = SseDecoder::new();
+    let error = decoder
+        .push(format!("data: ok\n\ndata: {data}a\n\n").as_bytes())
+        .expect_err("an oversized event fails even after a bounded event");
     assert_eq!(error.kind(), SseDecodeErrorKind::LimitExceeded);
 
-    let mut framer = SseFramer::new().with_event_limit(event_limit);
-    framer
-        .push(b"data: 1234\r\n")
-        .expect("a retained partial event fits the bound");
-    let error = framer
+    let mut decoder = SseDecoder::new();
+    decoder
+        .push(format!("data: {data}\r\n").as_bytes())
+        .expect("the partial event fits");
+    let error = decoder
         .push(b"\r\n")
-        .expect_err("the complete event exceeds the bound before CRLF normalization");
+        .expect_err("raw CRLF bytes count toward the event bound");
     assert_eq!(error.kind(), SseDecodeErrorKind::LimitExceeded);
 }
 
 #[test]
 fn sse_decoder_bounds_events_and_rejects_partial_streams() {
-    let mut decoder = SseDecoder::with_framer(SseFramer::new().with_event_limit(8));
-    let error = decoder
-        .push(b"data: oversized")
-        .expect_err("an oversized retained event fails");
-    assert_eq!(error.kind(), SseDecodeErrorKind::LimitExceeded);
-
     let mut decoder = SseDecoder::new();
     decoder
         .push(b"event: delta\ndata: partial")
@@ -494,21 +481,6 @@ fn sse_decoder_bounds_events_and_rejects_partial_streams() {
         .push(b"\xff\xfe\n\n")
         .expect_err("invalid UTF-8 fails");
     assert_eq!(error.kind(), SseDecodeErrorKind::InvalidUtf8);
-}
-
-#[test]
-fn raw_sse_frames_are_delimited_and_normalised() {
-    let mut framer = SseFramer::new();
-    let frames = framer
-        .push(b"event: first\r\ndata: one\r\n\r\nevent: second\ndata: two\n\n")
-        .expect("frames decode");
-    assert_eq!(
-        frames,
-        vec![
-            b"event: first\ndata: one\n\n".to_vec(),
-            b"event: second\ndata: two\n\n".to_vec(),
-        ]
-    );
 }
 
 #[test]
@@ -670,15 +642,15 @@ fn sse_decoder_strips_at_most_one_leading_space_in_data() {
 }
 
 #[test]
-fn sse_framer_rejects_oversized_boundary_free_chunk_without_growing_pending() {
-    let mut framer = SseFramer::new().with_event_limit(16);
-    let oversized = vec![b'x'; 1024];
-    let error = framer
+fn sse_decoder_rejects_oversized_boundary_free_chunk_without_growing_pending() {
+    let mut decoder = SseDecoder::new();
+    let oversized = vec![b'x'; DEFAULT_EVENT_LIMIT + 1];
+    let error = decoder
         .push(&oversized)
         .expect_err("oversized boundary-free chunk must fail");
     assert_eq!(error.kind(), SseDecodeErrorKind::LimitExceeded);
     // Since pending was not grown, finish() sees an empty buffer (no incomplete frame).
-    framer
+    decoder
         .finish()
         .expect("pending was not grown by the rejected chunk");
 }

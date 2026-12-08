@@ -186,31 +186,22 @@ fn assert_output_and_final_assistant_are_distinct() {
 }
 
 fn assert_correlations_remain_separate_exchanges() {
-    for case in [
+    let fixture = ObservableActivityTraceFixture::for_case(
         ObservableActivityFixtureCase::CallbackCorrelation,
-        ObservableActivityFixtureCase::DirectToolCorrelation,
-    ] {
-        let fixture = ObservableActivityTraceFixture::for_case(case);
-        let exchange_sequence = fixture
-            .events()
-            .iter()
-            .find(|event| {
-                matches!(
-                    event.kind(),
-                    RuntimeEventKind::CallbackRequested(_)
-                        | RuntimeEventKind::DirectToolCallAvailable(_)
-                )
-            })
-            .expect("exchange event is present")
-            .sequence();
-        let activity_sequence = fixture
-            .events()
-            .iter()
-            .find(|event| matches!(event.kind(), RuntimeEventKind::Activity(_)))
-            .expect("correlated activity is present")
-            .sequence();
-        assert_ne!(exchange_sequence, activity_sequence);
-    }
+    );
+    let exchange_sequence = fixture
+        .events()
+        .iter()
+        .find(|event| matches!(event.kind(), RuntimeEventKind::CallbackRequested(_)))
+        .expect("exchange event is present")
+        .sequence();
+    let activity_sequence = fixture
+        .events()
+        .iter()
+        .find(|event| matches!(event.kind(), RuntimeEventKind::Activity(_)))
+        .expect("correlated activity is present")
+        .sequence();
+    assert_ne!(exchange_sequence, activity_sequence);
 }
 
 fn assert_ordering_failures() {

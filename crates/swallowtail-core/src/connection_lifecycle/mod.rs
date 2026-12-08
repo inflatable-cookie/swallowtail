@@ -14,10 +14,7 @@ pub use descriptor::{
     ConfigFieldDescriptor, ConfigFieldKind, CredentialFieldDescriptor, CredentialFieldVisibility,
     RouteTopology,
 };
-pub use identity::{
-    AddableRouteId, ConfigFieldId, CredentialFieldId, EnvironmentVariableName, FieldLabel,
-    InstanceLabel,
-};
+pub use identity::{AddableRouteId, ConfigFieldId, CredentialFieldId, FieldLabel, InstanceLabel};
 pub use records::{
     AdmittedInstanceRecord, AuthenticatedSubjectObservation, InstanceEnablement, OverlayMarker,
     SubjectDisclosure,

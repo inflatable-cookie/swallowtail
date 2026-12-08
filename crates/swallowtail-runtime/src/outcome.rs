@@ -1,14 +1,11 @@
 #![deny(missing_docs)]
 
 use crate::{CallbackId, OperationContent, RuntimeFailure};
-use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll, Waker};
-use swallowtail_core::{
-    ExtensionNamespace, OwnedRemoteResourceKind, ProviderRequestRef, SafeDiagnostic,
-};
+use swallowtail_core::{ExtensionNamespace, ProviderRequestRef, SafeDiagnostic};
 
 /// Correlation evidence for a provider request that ended the operation.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -180,15 +177,6 @@ pub enum ProviderCancellationOutcome {
     Unconfirmed,
 }
 
-/// Best available truth about deletion of one operation-owned remote resource.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum RemoteResourceDeletionOutcome {
-    /// The provider confirmed deletion.
-    Confirmed,
-    /// Deletion could not be confirmed.
-    Unconfirmed,
-}
-
 /// Terminal operation result with output, cleanup, and remote-effect truth.
 ///
 /// Terminal status and cleanup outcome remain independent. Cancellation and
@@ -199,7 +187,6 @@ pub struct TerminalOutcome {
     cleanup: CleanupOutcome,
     output: Option<OperationContent>,
     provider_cancellation: Option<ProviderCancellationOutcome>,
-    remote_resource_deletions: BTreeMap<OwnedRemoteResourceKind, RemoteResourceDeletionOutcome>,
 }
 
 impl TerminalOutcome {
@@ -211,7 +198,6 @@ impl TerminalOutcome {
             cleanup,
             output: None,
             provider_cancellation: None,
-            remote_resource_deletions: BTreeMap::new(),
         }
     }
 
@@ -239,17 +225,6 @@ impl TerminalOutcome {
     }
 
     #[must_use]
-    /// Adds or replaces deletion truth for one remote resource kind.
-    pub fn with_remote_resource_deletion(
-        mut self,
-        resource: OwnedRemoteResourceKind,
-        outcome: RemoteResourceDeletionOutcome,
-    ) -> Self {
-        self.remote_resource_deletions.insert(resource, outcome);
-        self
-    }
-
-    #[must_use]
     /// Returns the exclusive terminal status.
     pub const fn status(&self) -> &TerminalStatus {
         &self.status
@@ -271,25 +246,6 @@ impl TerminalOutcome {
     /// Returns provider-side cancellation truth when applicable.
     pub const fn provider_cancellation(&self) -> Option<ProviderCancellationOutcome> {
         self.provider_cancellation
-    }
-
-    #[must_use]
-    /// Returns deletion truth for one remote resource kind.
-    pub fn remote_resource_deletion(
-        &self,
-        resource: OwnedRemoteResourceKind,
-    ) -> Option<RemoteResourceDeletionOutcome> {
-        self.remote_resource_deletions.get(&resource).copied()
-    }
-
-    /// Iterates over remote-resource deletion outcomes by resource kind.
-    pub fn remote_resource_deletions(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (OwnedRemoteResourceKind, RemoteResourceDeletionOutcome)> + '_
-    {
-        self.remote_resource_deletions
-            .iter()
-            .map(|(resource, outcome)| (*resource, *outcome))
     }
 }
 

@@ -21,7 +21,7 @@ The profile reports:
   correlation limits
 - `Unavailable` when the operation remains usable but has no qualified
   portable activity
-- `NotApplicable` for catalogue, serving, realtime-media, and other
+- `NotApplicable` for catalogue and other
   non-ordinary operation roles
 
 `StreamingEvents` means ordered bounded delivery. `ObservableActivity` means
@@ -49,9 +49,6 @@ match event.kind() {
     RuntimeEventKind::CallbackRequested(callback_id) => {
         // Settle through the existing callback exchange.
     }
-    RuntimeEventKind::DirectToolCallAvailable(tool_call_id) => {
-        // Continue through the existing direct-tool exchange.
-    }
     RuntimeEventKind::OutputAvailable => {
         // Final operation output remains a separate event.
     }
@@ -65,8 +62,7 @@ another run or turn. The consumer's thread and transcript-message primary keys
 remain separate. Runtime run and turn ids supplied by the consumer must not be
 reused while an earlier operation remains active or durably projected.
 
-An activity correlation points at a callback, direct-tool call, or provider
-request. It does not replace that exchange or duplicate its body. A completed
+An activity correlation points at a callback or provider request. It does not replace that exchange or duplicate its body. A completed
 final assistant activity and final operation output may contain the same task
 text, but they remain separate ordered events.
 
@@ -261,15 +257,13 @@ selected surface exposes activity.
 Streamed final-answer deltas use `FinalAnswerText`. The final
 `OutputAvailable` event remains separate.
 
-The generic Chat route keeps endpoint reasoning extensions private. Billed cost, usage, request correlation, rate,
-quota, cache, retention, cancellation, recovery, cleanup, and model residency
-remain separate evidence.
+The generic Chat route keeps endpoint reasoning extensions private. Usage,
+request correlation, cancellation, and cleanup use their own records.
 
 The machine-checked applicability inventory lives in
 `direct-activity-applicability.json`. Adapter conformance checks the positive
-profiles against decoded runtime traces. Adapter prepared-facade conformance
-also checks the catalogue and realtime-media operations as `NotApplicable`. Realtime media events remain on their dedicated
-session surfaces.
+profiles against decoded runtime traces. Prepared-facade conformance also checks catalogue operations as
+`NotApplicable`.
 
 ## Unknown And Newer Events
 
@@ -296,7 +290,7 @@ Adapter tests can reuse:
 - `assert_observable_activity_contract`
 
 The assertion pack covers complete, update-and-completion, completion-only,
-unavailable, assistant, reasoning-summary, unknown, callback, direct-tool,
+unavailable, assistant, reasoning-summary, unknown, callback,
 redaction, bounds, ordering, and unverified-newer behavior.
 
 Provider adapters must pass their decoded profile and existing runtime events

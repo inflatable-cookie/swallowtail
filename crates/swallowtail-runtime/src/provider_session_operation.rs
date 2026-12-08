@@ -5,7 +5,7 @@ use crate::plan_family::{
 };
 use crate::{
     CancellationControl, HostServices, PreparationFailure, PreparedOperationEvidence,
-    ProviderSessionManagementBinding, RateLimitObservation, RuntimeFailure,
+    ProviderSessionManagementBinding, RuntimeFailure,
 };
 use swallowtail_core::{
     CancellationScope, DriverRole, HostServiceKind, OperationShape, PreflightPlan,
@@ -173,13 +173,12 @@ plan_family! {
     }
 }
 
-/// Exact provider effect truth plus safe request and rate evidence.
+/// Exact provider effect truth and its safe request evidence.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProviderSessionManagementOutcome {
     binding: ProviderSessionManagementBinding,
     effect: ProviderSessionManagementEffect,
     provider_request_ref: Option<ProviderRequestRef>,
-    rate_limits: Vec<RateLimitObservation>,
     diagnostic: Option<SafeDiagnostic>,
 }
 
@@ -194,7 +193,6 @@ impl ProviderSessionManagementOutcome {
             binding,
             effect,
             provider_request_ref: None,
-            rate_limits: Vec::new(),
             diagnostic: None,
         }
     }
@@ -203,16 +201,6 @@ impl ProviderSessionManagementOutcome {
     /// Attaches the safe provider request reference, when observed.
     pub fn with_provider_request_ref(mut self, reference: ProviderRequestRef) -> Self {
         self.provider_request_ref = Some(reference);
-        self
-    }
-
-    #[must_use]
-    /// Attaches safe rate-limit observations.
-    pub fn with_rate_limits(
-        mut self,
-        observations: impl IntoIterator<Item = RateLimitObservation>,
-    ) -> Self {
-        self.rate_limits = observations.into_iter().collect();
         self
     }
 
@@ -239,11 +227,6 @@ impl ProviderSessionManagementOutcome {
     /// Returns the safe provider request reference, when observed.
     pub const fn provider_request_ref(&self) -> Option<&ProviderRequestRef> {
         self.provider_request_ref.as_ref()
-    }
-
-    /// Iterates safe rate-limit observations.
-    pub fn rate_limits(&self) -> impl ExactSizeIterator<Item = &RateLimitObservation> {
-        self.rate_limits.iter()
     }
 
     #[must_use]

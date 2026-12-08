@@ -33,7 +33,6 @@ pub(crate) const fn feature_for(capability: Capability) -> Option<ConsumerRouteF
         Capability::ModelCatalog => ConsumerRouteFeatureId::ModelCatalogue,
         Capability::StructuredRun => ConsumerRouteFeatureId::StructuredRun,
         Capability::InteractiveSession => ConsumerRouteFeatureId::InteractiveSession,
-        Capability::RealtimeMedia => ConsumerRouteFeatureId::RealtimeMediaSession,
         Capability::StreamingEvents => ConsumerRouteFeatureId::StreamingEvents,
         Capability::UsageReporting => ConsumerRouteFeatureId::UsageEvidence,
         Capability::ObservableActivity => ConsumerRouteFeatureId::ActivityObservation,

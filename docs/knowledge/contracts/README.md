@@ -18,9 +18,9 @@ contracts govern behavior before architecture and vision.
 
 The contracts form three groups:
 
-1. **Foundation (003-016)** — identity, runtime roles, execution layers,
+1. **Foundation (003-015)** — identity, runtime roles, execution layers,
    access, hosts, and the async operation lifecycle.
-2. **State and transport (017-035)** — persistent sessions, serving, hosted
+2. **State and transport (017-035)** — persistent sessions, hosted
    transports, version qualification, and portable session options.
 3. **Consumer surfaces (036-063)** — releases, prepared integration, activity,
    reconciliation, restoration, failure classification, documentation,
@@ -28,7 +28,7 @@ The contracts form three groups:
    readiness / connection admission, consumer route-feature and control
    projection, and bounded skill inventory.
 
-Contracts 004-016 describe realized runtime and proof-driver structure.
+Contracts 004-015 describe realized runtime and proof-driver structure.
 Contracts 017-063 add portable features and consumer-facing surfaces. Each
 contract file owns the exact rules; the summaries above are only orientation.
 

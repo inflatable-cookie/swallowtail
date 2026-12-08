@@ -1,5 +1,5 @@
 use crate::{
-    AcpHarness, AcpPreparationInput, AcpPreparationProbe, AcpPreparedIntegration,
+    AcpDriver, AcpHarness, AcpPreparationInput, AcpPreparationProbe, AcpPreparedIntegration,
     AcpSessionProfileInput,
     access::{AccessPolicy, ready_access},
     descriptor::AgentInfo,
@@ -56,6 +56,8 @@ static DATED: AcpHarness = AcpHarness {
     },
     post_initialize_auth: None,
     install_guidance: None,
+    required_auth_method: None,
+    supports_plan_mode: false,
     access: AccessPolicy {
         audience: SUBSCRIPTION_AUDIENCE,
         profile_label: "subscription OAuth",
@@ -85,6 +87,8 @@ static DATED: AcpHarness = AcpHarness {
         "Dated fixture",
         no_auth_error
     ),
+    stop_reason_policy: swallowtail_acp_client::StopReasonPolicy::Standard,
+    auth_required_stop: None,
     code: |failure| route_code!("swallowtail.fixture-dated.acp", failure),
     content_unsupported: || {
         route_failure!(

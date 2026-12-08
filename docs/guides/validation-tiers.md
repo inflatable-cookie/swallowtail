@@ -30,7 +30,7 @@ Pass one to four exact workspace package names:
 ```sh
 effigy validate:focused \
   swallowtail-adapter-pi \
-  swallowtail-adapter-gemini
+  swallowtail-adapter-acp
 ```
 
 This runs:
@@ -49,7 +49,7 @@ When a card requires package evidence:
 ```sh
 effigy package:verify-affected \
   swallowtail-adapter-pi \
-  swallowtail-adapter-gemini
+  swallowtail-adapter-acp
 ```
 
 Each archive is assembled and inspected independently. Selected extracted
@@ -268,10 +268,6 @@ These stay on plain Cargo, and their reasons are durable:
 - **Hosted CI.** `.github/workflows` keeps its raw-Cargo commands; hosted
   runners have no `oxide`. The release gates that hosted CI calls stay on
   Effigy selectors, which route as described above.
-- **The pinned original invocation.**
-  `observe:copilot-acp-private-assessment` reviews
-  `scripts/copilot-acp-original-entry.sh`, whose subject is that exact
-  invocation and which needs original authority.
 - **A test whose subject is the Cargo invocation.**
   `validate:format-selectors:test` asserts the exact `cargo fmt` argv of
   `format:package`, so it takes Effigy's one-run escape.

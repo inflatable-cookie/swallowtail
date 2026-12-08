@@ -3,15 +3,12 @@ claude-agent.sdk
 claude-code.headless
 claude-code.response-only
 cline.acp
-cline.headless
 codex.app-server
 codex.exec
 copilot-cli.acp
 cursor-agent.acp
 deepagents.acp
 gemini-cli.acp
-gemini-cli.headless
-gemini.live
 goose.acp
 grok-build.acp
 kimi-code.acp

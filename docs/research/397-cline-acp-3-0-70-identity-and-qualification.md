@@ -32,9 +32,9 @@ session startup, provider model metadata, usage, lifecycle, and direct runtime
 provider selection. It also includes the app and shared-package manifests and
 the Bun lockfile. Source commits are bound by npm SLSA provenance. Git blob
 identities and exact hop path sets are in the route fixture's
-[`source-tree-inventory.json`](../../crates/swallowtail-adapter-cline/tests/fixtures/cline-acp-3.0.70/source-tree-inventory.json);
+[`source-tree-inventory.json`](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-cline/tests/fixtures/cline-acp-3.0.70/source-tree-inventory.json);
 the full wrapper and selected runtime package inventories are in its
-[`dist-inventory.json`](../../crates/swallowtail-adapter-cline/tests/fixtures/cline-acp-3.0.70/dist-inventory.json).
+[`dist-inventory.json`](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-cline/tests/fixtures/cline-acp-3.0.70/dist-inventory.json).
 
 No downloaded artifact was executed or installed. No host Cline binary,
 credential, account, provider model catalogue, prompt, or ACP session was
@@ -104,4 +104,4 @@ implement session loading.
 - [Contract 036](../knowledge/contracts/release.md)
 - [Version-currentness procedure](../knowledge/operations/version-currentness-checkpoint.md)
 - [Cline ACP integration guide](../guides/cline-acp-prepared-integration.md)
-- [Cline ACP 3.0.55 baseline evidence](../../crates/swallowtail-adapter-cline/tests/fixtures/cline-acp-3.0.55/README.md)
+- [Cline ACP 3.0.55 baseline evidence](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-cline/tests/fixtures/cline-acp-3.0.55/README.md)

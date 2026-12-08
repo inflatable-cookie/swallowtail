@@ -48,8 +48,8 @@ Reviewers validate the records and do not start another original.
 
 ## Retained records
 
-- [Final plan](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-host-permission-proof/task-173-execution-plan.json), SHA-256 `e6015b2c28a5189af4d00616dea9f86338e7fe923427ea276143838a7646f422`
-- [Execution authority](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-host-permission-proof/task-173-execution-authority.json), SHA-256 `64b59b81d20152993f13cac47e25c2d3203f9b6032007f971dc8e8b9a21e36be`
+- [Final plan](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-host-permission-proof/task-173-execution-plan.json), SHA-256 `e6015b2c28a5189af4d00616dea9f86338e7fe923427ea276143838a7646f422`
+- [Execution authority](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-host-permission-proof/task-173-execution-authority.json), SHA-256 `64b59b81d20152993f13cac47e25c2d3203f9b6032007f971dc8e8b9a21e36be`
 - [Binding fake-pass record](./439-copilot-acp-pending-announcement-cancellation-fake-pass.json), SHA-256 `a01f8fecee4fc85450b1cbda3ff717ff9416142a774b47140b8e6c903c9608d5`
 - [Consumed attempt record](./439-copilot-acp-pending-announcement-cancellation-attempt.json)
 - [Consumed prompt-slot record](./439-copilot-acp-pending-announcement-cancellation-prompt-slot.json)

@@ -37,8 +37,8 @@ consumed ledgers and replay refusal. Fake proof ran no original.
 
 ## Retained records
 
-- [Final corrected plan](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-host-permission-proof/corrected-execution-plan.json)
-- [Corrected execution authority](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-host-permission-proof/corrected-execution-authority.json)
+- [Final corrected plan](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-host-permission-proof/corrected-execution-plan.json)
+- [Corrected execution authority](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-host-permission-proof/corrected-execution-authority.json)
 - [Fake-pass record](./437-copilot-acp-corrected-normal-host-fake-pass.json), SHA-256 `905866db7aaeac5876e7fcfd5845127b522647b918b7b98d14eda993f420cc1d`
 - [Consumed invocation record](./437-copilot-acp-corrected-normal-host-attempt.json), SHA-256 `10639b7fdd2cd10899d52eb13cd44b66c51167672407ff2a069e42ffbf65d928`
 - [Consumed prompt-slot record](./437-copilot-acp-corrected-normal-host-prompt-slot.json), SHA-256 `e2dec4e3714a282b640ab1b9e9a5820e473b0cea69f7199fe28c5c293a554c58`

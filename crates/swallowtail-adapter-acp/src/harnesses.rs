@@ -7,14 +7,16 @@ use crate::{
 };
 use swallowtail_acp_client::{
     AcpActivityConfig, AcpDiagnostics, AcpMcpDiagnostics, MessageClassification, PlanProjection,
-    default_permission_namespace,
+    StopReasonPolicy, default_permission_namespace,
 };
-use swallowtail_core::{InterfaceNewerVersionPosture, SafeDiagnostic};
+use swallowtail_core::{
+    EntitlementMetering, InterfaceNewerVersionPosture, SafeDiagnostic, SupportAuthority,
+};
 use swallowtail_runtime::{RuntimeFailure, installed_probe_codes};
 
 mod semantic_releases;
 
-use semantic_releases::SemanticReleases;
+use semantic_releases::{SemanticReleases, SemanticSegment, SemanticWindow};
 
 macro_rules! route_diagnostic {
     ($driver:literal, $label:literal, $code:literal, $message:literal) => {
@@ -31,13 +33,23 @@ macro_rules! route_failure {
 // The ACP client uses non-capturing factories for route-scoped failures.
 macro_rules! diagnostics {
     ($driver:literal, $route:literal, $scope:literal, $label:literal, $classify:path) => {
+        diagnostics!(
+            $driver,
+            $route,
+            $scope,
+            $label,
+            $classify,
+            MessageClassification::Standard
+        )
+    };
+    ($driver:literal, $route:literal, $scope:literal, $label:literal, $classify:path, $classification:path) => {
         AcpDiagnostics {
             route_name: $route,
             activity: AcpActivityConfig {
                 id_prefix: $scope,
                 namespace_prefix: $route,
                 plan_projection: PlanProjection::Ignore,
-                message_classification: MessageClassification::Standard,
+                message_classification: $classification,
                 malformed: || {
                     route_failure!(
                         $driver,
@@ -303,6 +315,8 @@ pub static GOOSE: AcpHarness = AcpHarness {
     agent_info: AgentInfo::Required { name: "goose" },
     post_initialize_auth: None,
     install_guidance: None,
+    required_auth_method: None,
+    supports_plan_mode: false,
     access: AccessPolicy::local(
         "goose.local-config",
         "local-config",
@@ -331,6 +345,8 @@ pub static GOOSE: AcpHarness = AcpHarness {
         "Goose",
         goose_auth_error
     ),
+    stop_reason_policy: StopReasonPolicy::Standard,
+    auth_required_stop: None,
     code: |failure| route_code!("swallowtail.goose.acp", failure),
     content_unsupported: || {
         route_failure!(
@@ -386,6 +402,8 @@ pub static KIRO: AcpHarness = AcpHarness {
     agent_info: AgentInfo::MatchWhenPresent { name: "kiro-cli" },
     post_initialize_auth: None,
     install_guidance: None,
+    required_auth_method: None,
+    supports_plan_mode: false,
     access: AccessPolicy::local(
         "kiro.local-account",
         "local-account",
@@ -418,6 +436,8 @@ pub static KIRO: AcpHarness = AcpHarness {
         "Kiro",
         kiro_auth_error
     ),
+    stop_reason_policy: StopReasonPolicy::Standard,
+    auth_required_stop: None,
     code: |failure| route_code!("swallowtail.kiro.acp", failure),
     content_unsupported: || {
         route_failure!(
@@ -439,6 +459,360 @@ fn kiro_auth_error(message: &str) -> Option<RuntimeFailure> {
             "Kiro",
             "host_auth_required",
             " ACP requires host-owned login or API key before session work"
+        ))
+    } else {
+        None
+    }
+}
+
+const CLINE_WINDOW: SemanticWindow = SemanticWindow {
+    executable: "cline",
+    axis: "cline.package",
+    claim_id: "cline.acp.package-window-1",
+    segments: &[SemanticSegment {
+        baseline: "3.0.55",
+        latest: "3.0.74",
+        behavior: "cline.acp.stdio-v1",
+    }],
+    exclusions: &["3.0.59"],
+    newer: InterfaceNewerVersionPosture::AllowUnverified,
+    accept_executable_prefix: false,
+    stable_only: true,
+    max_bytes: 32,
+};
+
+/// Cline ACP over the host-approved `cline --acp` entry point.
+pub static CLINE: AcpHarness = AcpHarness {
+    route: "cline.acp",
+    driver_id: "swallowtail.cline.acp",
+    family: "cline",
+    label: "Cline",
+    scope_prefix: "cline-acp",
+    arguments: &["--acp"],
+    agent_info: AgentInfo::Required { name: "cline" },
+    post_initialize_auth: None,
+    install_guidance: None,
+    required_auth_method: None,
+    supports_plan_mode: true,
+    access: AccessPolicy::local_with_metering(
+        "cline.local-account",
+        "local-account",
+        "cline-prepared-ambient-acp",
+        EntitlementMetering::SubscriptionAllowance,
+    ),
+    version: VersionProbe {
+        executable: CLINE_WINDOW.executable,
+        probe_args: &["--version"],
+        axis: CLINE_WINDOW.axis,
+        latest_qualified: CLINE_WINDOW.latest_qualified(),
+        claim: || CLINE_WINDOW.claim(),
+        bind: |value| CLINE_WINDOW.bind(value),
+        parse_stdout: |stdout| CLINE_WINDOW.parse_stdout(stdout),
+    },
+    probe_codes: installed_probe_codes!("swallowtail.cline"),
+    http_mcp: None,
+    diagnostics: diagnostics!(
+        "swallowtail.cline.acp",
+        "cline.acp",
+        "cline-acp",
+        "Cline",
+        cline_auth_error,
+        MessageClassification::ModeAndWarning
+    ),
+    stop_reason_policy: StopReasonPolicy::ExtendedProviderStops,
+    auth_required_stop: Some(|| {
+        route_diagnostic!(
+            "swallowtail.cline.acp",
+            "Cline",
+            "auth_required",
+            " requires host-owned credentials before ACP work"
+        )
+    }),
+    code: |failure| route_code!("swallowtail.cline.acp", failure),
+    content_unsupported: || {
+        route_failure!(
+            "swallowtail.cline.acp",
+            "Cline",
+            "content_unsupported",
+            " returned unsupported ACP content"
+        )
+    },
+};
+
+fn cline_auth_error(message: &str) -> Option<RuntimeFailure> {
+    if message == "auth_required" {
+        Some(route_failure!(
+            "swallowtail.cline.acp",
+            "Cline",
+            "auth_required",
+            " requires host-owned credentials before ACP work"
+        ))
+    } else {
+        None
+    }
+}
+
+const DEEPAGENTS_WINDOW: SemanticWindow = SemanticWindow {
+    executable: "deepagents-acp",
+    axis: "deepagents-acp.package",
+    claim_id: "deepagents.acp.package-window-1",
+    segments: &[SemanticSegment {
+        baseline: "0.1.30",
+        latest: "0.1.34",
+        behavior: "deepagents.acp.stdio-v1",
+    }],
+    exclusions: &[],
+    newer: InterfaceNewerVersionPosture::QualifiedOnly,
+    accept_executable_prefix: true,
+    stable_only: true,
+    max_bytes: 32,
+};
+
+/// Deep Agents ACP over the host-approved `deepagents-acp` entry point.
+pub static DEEPAGENTS: AcpHarness = AcpHarness {
+    route: "deepagents.acp",
+    driver_id: "swallowtail.deepagents.acp",
+    family: "deepagents-acp",
+    label: "Deep Agents",
+    scope_prefix: "deepagents-acp",
+    arguments: &[],
+    // CLI omits serverVersion, so agentInfo.version is constructor default 0.0.1.
+    agent_info: AgentInfo::MatchNameWhenPresent {
+        name: "deepagents-acp",
+    },
+    post_initialize_auth: None,
+    install_guidance: None,
+    required_auth_method: None,
+    supports_plan_mode: false,
+    access: AccessPolicy::local(
+        "deepagents.provider-api-key",
+        "provider-api-key",
+        "deepagents-prepared-ambient-acp",
+    ),
+    version: VersionProbe {
+        executable: DEEPAGENTS_WINDOW.executable,
+        probe_args: &["--version"],
+        axis: DEEPAGENTS_WINDOW.axis,
+        latest_qualified: DEEPAGENTS_WINDOW.latest_qualified(),
+        claim: || DEEPAGENTS_WINDOW.claim(),
+        bind: |value| DEEPAGENTS_WINDOW.bind(value),
+        parse_stdout: |stdout| DEEPAGENTS_WINDOW.parse_stdout(stdout),
+    },
+    probe_codes: installed_probe_codes!("swallowtail.deepagents"),
+    http_mcp: None,
+    diagnostics: diagnostics!(
+        "swallowtail.deepagents.acp",
+        "deepagents.acp",
+        "deepagents-acp",
+        "Deep Agents",
+        deepagents_auth_error
+    ),
+    stop_reason_policy: StopReasonPolicy::Standard,
+    auth_required_stop: None,
+    code: |failure| route_code!("swallowtail.deepagents.acp", failure),
+    content_unsupported: || {
+        route_failure!(
+            "swallowtail.deepagents.acp",
+            "Deep Agents",
+            "content_unsupported",
+            " returned unsupported ACP content"
+        )
+    },
+};
+
+fn deepagents_auth_error(message: &str) -> Option<RuntimeFailure> {
+    if message.contains("not authenticated")
+        || message.contains("sign in")
+        || message.contains("API key")
+    {
+        Some(route_failure!(
+            "swallowtail.deepagents.acp",
+            "Deep Agents",
+            "host_auth_required",
+            " ACP requires host-owned login or API key before session work"
+        ))
+    } else {
+        None
+    }
+}
+
+const COPILOT_CLI_RELEASES: SemanticReleases = SemanticReleases {
+    executable: "copilot",
+    axis: "copilot-cli.package",
+    claim_id: "copilot-cli.acp.package-window-1",
+    behavior: "copilot-cli.acp.stdio-v1",
+    qualified: &["1.0.80"],
+    newer: InterfaceNewerVersionPosture::QualifiedOnly,
+};
+
+/// Copilot CLI ACP over the host-approved `copilot --acp --stdio` entry point.
+///
+/// Copilot CLI ACP is upstream public-preview (`ExperimentalObserved`).
+pub static COPILOT_CLI: AcpHarness = AcpHarness {
+    route: "copilot-cli.acp",
+    driver_id: "swallowtail.copilot-cli.acp",
+    family: "copilot-cli",
+    label: "Copilot CLI",
+    scope_prefix: "copilot-cli-acp",
+    arguments: &["--acp", "--stdio"],
+    // Initialize result fields are unrecovered from public Copilot source;
+    // fail closed only if a present version drifts.
+    agent_info: AgentInfo::MatchVersionWhenPresent,
+    post_initialize_auth: None,
+    install_guidance: None,
+    required_auth_method: None,
+    supports_plan_mode: false,
+    access: AccessPolicy::local(
+        "copilot-cli.host-account",
+        "host-account",
+        "copilot-cli-prepared-ambient-acp",
+    )
+    .with_authority(SupportAuthority::ExperimentalObserved),
+    version: VersionProbe {
+        executable: COPILOT_CLI_RELEASES.executable,
+        probe_args: &["--version"],
+        axis: COPILOT_CLI_RELEASES.axis,
+        latest_qualified: COPILOT_CLI_RELEASES.latest_qualified(),
+        claim: || COPILOT_CLI_RELEASES.claim(),
+        bind: |value| COPILOT_CLI_RELEASES.bind(value),
+        parse_stdout: |stdout| COPILOT_CLI_RELEASES.parse_stdout(stdout),
+    },
+    probe_codes: installed_probe_codes!("swallowtail.copilot-cli"),
+    http_mcp: Some(http_mcp!(
+        "swallowtail.copilot-cli.acp",
+        "Copilot CLI",
+        "swallowtail-copilot-cli-acp",
+        &[]
+    )),
+    diagnostics: diagnostics!(
+        "swallowtail.copilot-cli.acp",
+        "copilot-cli.acp",
+        "copilot-cli-acp",
+        "Copilot CLI",
+        copilot_cli_auth_error
+    ),
+    stop_reason_policy: StopReasonPolicy::Standard,
+    auth_required_stop: None,
+    code: |failure| route_code!("swallowtail.copilot-cli.acp", failure),
+    content_unsupported: || {
+        route_failure!(
+            "swallowtail.copilot-cli.acp",
+            "Copilot CLI",
+            "content_unsupported",
+            " returned unsupported ACP content"
+        )
+    },
+};
+
+fn copilot_cli_auth_error(message: &str) -> Option<RuntimeFailure> {
+    let message = message.to_ascii_lowercase();
+    if message.contains("unauthorized")
+        || message.contains("unauthenticated")
+        || message.contains("not logged in")
+    {
+        Some(route_failure!(
+            "swallowtail.copilot-cli.acp",
+            "Copilot CLI",
+            "host_auth_required",
+            " ACP requires host-owned GitHub login or BYOK before session work"
+        ))
+    } else {
+        None
+    }
+}
+
+const GEMINI_CLI_WINDOW: SemanticWindow = SemanticWindow {
+    executable: "gemini",
+    axis: "gemini-cli.acp-agent",
+    claim_id: "gemini-cli.acp.window-1",
+    segments: &[
+        SemanticSegment {
+            baseline: "0.51.0",
+            latest: "0.61.0",
+            behavior: "gemini-cli.acp.v0.51.0",
+        },
+        SemanticSegment {
+            baseline: "0.62.0",
+            latest: "0.62.0",
+            behavior: "gemini-cli.acp.v0.62.0-tool-updates",
+        },
+        SemanticSegment {
+            baseline: "0.63.0",
+            latest: "0.63.0",
+            behavior: "gemini-cli.acp.v0.63.0-restricted-files",
+        },
+    ],
+    exclusions: &["0.56.1", "0.59.1"],
+    newer: InterfaceNewerVersionPosture::AllowUnverified,
+    accept_executable_prefix: false,
+    stable_only: false,
+    max_bytes: 64,
+};
+
+/// Gemini CLI ACP over the host-approved `gemini --acp` entry point.
+pub static GEMINI_CLI: AcpHarness = AcpHarness {
+    route: "gemini-cli.acp",
+    driver_id: "swallowtail.gemini.acp",
+    family: "gemini-cli",
+    label: "Gemini CLI",
+    scope_prefix: "gemini-acp",
+    arguments: &["--acp"],
+    agent_info: AgentInfo::Required { name: "gemini-cli" },
+    post_initialize_auth: None,
+    install_guidance: None,
+    required_auth_method: Some("gemini-api-key"),
+    supports_plan_mode: true,
+    access: AccessPolicy::api_key(
+        "gemini-developer-api",
+        "Developer API key",
+        "gemini-prepared-ambient",
+    ),
+    version: VersionProbe {
+        executable: GEMINI_CLI_WINDOW.executable,
+        probe_args: &["--version"],
+        axis: GEMINI_CLI_WINDOW.axis,
+        latest_qualified: GEMINI_CLI_WINDOW.latest_qualified(),
+        claim: || GEMINI_CLI_WINDOW.claim(),
+        bind: |value| GEMINI_CLI_WINDOW.bind(value),
+        parse_stdout: |stdout| GEMINI_CLI_WINDOW.parse_stdout(stdout),
+    },
+    probe_codes: installed_probe_codes!("swallowtail.gemini"),
+    http_mcp: Some(http_mcp!(
+        "swallowtail.gemini.acp",
+        "Gemini CLI",
+        "swallowtail-gemini-acp",
+        &[]
+    )),
+    diagnostics: diagnostics!(
+        "swallowtail.gemini.acp",
+        "gemini-cli.acp",
+        "gemini-acp",
+        "Gemini CLI",
+        gemini_cli_auth_error
+    ),
+    stop_reason_policy: StopReasonPolicy::Standard,
+    auth_required_stop: None,
+    code: |failure| route_code!("swallowtail.gemini.acp", failure),
+    content_unsupported: || {
+        route_failure!(
+            "swallowtail.gemini.acp",
+            "Gemini CLI",
+            "content_unsupported",
+            " returned unsupported ACP content"
+        )
+    },
+};
+
+fn gemini_cli_auth_error(message: &str) -> Option<RuntimeFailure> {
+    let message = message.to_ascii_lowercase();
+    if message.contains("authentication required")
+        || message.contains("api key is missing or not configured")
+    {
+        Some(route_failure!(
+            "swallowtail.gemini.acp",
+            "Gemini CLI",
+            "auth_required",
+            " requires completed authentication before session work"
         ))
     } else {
         None

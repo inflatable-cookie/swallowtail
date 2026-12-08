@@ -43,11 +43,7 @@ release_stage_4=(
   swallowtail-acp-client
   swallowtail-adapter-acp
   swallowtail-adapter-claude-agent
-  swallowtail-adapter-cline
   swallowtail-adapter-codex
-  swallowtail-adapter-copilot-cli
-  swallowtail-adapter-deepagents
-  swallowtail-adapter-gemini
   swallowtail-adapter-openai-compatible
   swallowtail-adapter-opencode
   swallowtail-adapter-pi

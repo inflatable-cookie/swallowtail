@@ -1,4 +1,4 @@
-use swallowtail_adapter_acp::AcpHarness;
+use swallowtail_adapter_acp::{AcpDriver, AcpHarness};
 
 #[path = "../conformance.rs"]
 mod conformance;

@@ -238,4 +238,4 @@ before spawn without depending on host configuration.
 
 ## Evidence
 
-- [thinking-evidence.json](../../crates/swallowtail-adapter-gemini/tests/fixtures/gemini-cli-acp-0.56.0-thinking/thinking-evidence.json)
+- [thinking-evidence.json](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-gemini/tests/fixtures/gemini-cli-acp-0.56.0-thinking/thinking-evidence.json)

@@ -44,6 +44,8 @@ pub static KIMI: AcpHarness = AcpHarness {
     },
     post_initialize_auth: None,
     install_guidance: None,
+    required_auth_method: None,
+    supports_plan_mode: false,
     access: AccessPolicy {
         audience: "kimi-code-membership",
         profile_label: "membership OAuth",
@@ -74,6 +76,8 @@ pub static KIMI: AcpHarness = AcpHarness {
         no_kimi_auth_error
     ),
     code: |failure| route_code!("swallowtail.kimi.acp", failure),
+    stop_reason_policy: swallowtail_acp_client::StopReasonPolicy::Standard,
+    auth_required_stop: None,
     content_unsupported: || {
         route_failure!(
             "swallowtail.kimi.acp",

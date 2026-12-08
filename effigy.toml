@@ -14,21 +14,6 @@ section = "Research Records"
 # hides a task from `effigy tasks` but it still runs by name; `visibility = "public"`
 # keeps a selector discoverable where docs, AGENTS.md or CI name it.
 
-[tasks."validate:copilot-acp-private-assessment"]
-run = [
-  "bash scripts/oxide-rust.sh nextest run --locked --profile ci --test-threads 1 -p swallowtail-adapter-copilot-cli --lib -E 'test(/assessment_tests::/)'",
-  "python3 scripts/copilot-acp-private-assessment.py --self-test",
-]
-group = "Validate"
-description = "Run the Copilot ACP 1.0.95 private-assessment fake tests and validator self-test."
-visibility = "public"
-
-[tasks."observe:copilot-acp-private-assessment"]
-run = "bash scripts/copilot-acp-original-entry.sh {args}"
-group = "Probe"
-description = "Dispatch the ignored Copilot ACP 1.0.95 original-entry test with a bound payload."
-visibility = "public"
-
 [tasks."qa:docs:links"]
 run = "python3 scripts/check-docs-links.py"
 group = "Docs"
@@ -174,21 +159,6 @@ run = [
 ]
 group = "Format"
 description = "Format the core and runtime crates for the opaque-set claim, then verify."
-
-[tasks."validate:current-copilot-cli-acp"]
-run = [
-  "python3 scripts/copilot-acp-currentness-ledger.py",
-  "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-copilot-cli --test integration --lib -E 'test(/^copilot_cli_acp_identity::/) | test(/^prepared_facade::/) | test(/^activity_corpus::/) | test(/^acp_suite::/) | test(/turn::tests::/)'",
-]
-group = "Currentness"
-description = "Run the Copilot CLI ACP currentness nextest suites through Oxide."
-
-[tasks."validate:copilot-acp-prepared-open-cleanup"]
-run = [
-  "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-copilot-cli --lib -E 'test(/assessment_tests::runner::real_local_prepared_open_failure_stops_and_joins_child_before_return/) | test(/assessment_tests::runner::settled_preparation_reaches_session_open_failure_after_slow_discovery/)'",
-]
-group = "Validate"
-description = "Run the Copilot ACP prepared-open failure and cleanup tests."
 
 [tasks."check:sdk-usage-projection"]
 run = "bash scripts/oxide-rust.sh check --locked -p swallowtail-adapter-claude-agent --all-targets"
@@ -336,14 +306,6 @@ run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowta
 group = "Currentness"
 description = "Run the Claude Agent ACP currentness suite; helper behind validate:current-claude-agent-acp."
 visibility = "internal"
-
-[tasks."format:current-deepagents-acp"]
-run = [
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-deepagents",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-deepagents -- --check",
-]
-group = "Currentness"
-description = "Format the DeepAgents ACP currentness crate through Oxide."
 
 [tasks."format:current-claude-agent-sdk"]
 run = [
@@ -533,14 +495,6 @@ run = [
 group = "Currentness"
 description = "Format the OpenCode ACP currentness crate through Oxide."
 
-[tasks."format:current-cline-headless"]
-run = [
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-cline",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-cline -- --check",
-]
-group = "Currentness"
-description = "Format the Cline headless currentness crate through Oxide."
-
 [tasks."check:adapt-codex-exec-policy"]
 run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-codex"
 group = "Check"
@@ -585,13 +539,6 @@ run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-pr
 group = "Currentness"
 description = "Check the ACP protocol schema currentness crates through Oxide (locked, all targets)."
 
-[tasks."format:current-gemini-cli-acp"]
-run = [
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-gemini",
-  "bash scripts/oxide-rust.sh fmt -p swallowtail-adapter-gemini -- --check",
-]
-group = "Currentness"
-description = "Format the Gemini CLI ACP currentness crate through Oxide."
 
 [tasks."validate:adapt-codex-exec-policy"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-codex --lib --test integration -E 'test(/^codex_0_161_0_identity::/) | test(/production_exec_claim_preserves_prior_points_and_qualifies_current_stable/) | test(accepted_policy_changes_and_exact_claim_milestones_are_frozen) | test(/selection::tests::(exec_claim_is_closed_at_the_corpus_boundaries|exec_currentness_hops_reuse_the_maintained_wire_behavior|app_server_claim_dispatches_at_workspace_root_milestone)/) | test(/exec_policy_adaptation::/) | test(/dual_driver::/) | test(/version_range::/) | test(/installed_discovery::/) | test(prepared_compatibility_keeps_deprecated_and_unverified_newer_visible) | test(exec_runs_at_every_qualified_point) | test(parser_ignores_additive_web_search_results_and_keeps_query_progress) | test(/exec_verbosity::unretrieved_version_identities_reject_verbosity_before_process_start/)'"
@@ -741,7 +688,6 @@ run = [
   "bash -n scripts/check-package-metadata.sh",
   "bash -n scripts/check-public-api.sh",
   "bash -n scripts/check-release-floor.sh",
-  "bash -n scripts/copilot-acp-original-entry.sh",
   "bash -n scripts/format-packages.sh",
   "bash -n scripts/generate-public-api-baseline.sh",
   "bash -n scripts/oxide-rust.sh",
@@ -779,10 +725,6 @@ group = "QA"
 description = "Check the provider route, feature and activity matrices."
 visibility = "public"
 
-[tasks."probe:gemini-installed"]
-run = "bash scripts/oxide-rust.sh test -p swallowtail-adapter-gemini --features live-probes --test integration -- --ignored --exact live_installed_probe::gemini_cli_is_installed_when_live_probe_is_enabled"
-group = "Probe"
-description = "Live probe confirming the installed Gemini CLI (live authority)."
 
 [tasks."probe:pi-installed"]
 run = "SWALLOWTAIL_LIVE_PI=1 bash scripts/oxide-rust.sh test -p swallowtail-adapter-pi --features live-probes --test integration -- --ignored --exact live_installed_probe::installed_pi_is_exactly_classified"
@@ -914,30 +856,6 @@ platform = "any"
 group = "Check"
 description = "Check the host-local crate for the ACP guard environment route."
 
-[tasks."check:adapt-gemini-acp-policy"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-gemini"
-platform = "any"
-group = "Check"
-description = "Check the Gemini adapter crate for the ACP policy adaptation."
-
-[tasks."check:adapt-gemini-headless-authority"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-gemini"
-platform = "any"
-group = "Check"
-description = "Check the Gemini adapter crate for the headless authority adaptation."
-
-[tasks."check:current-cline-acp"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-cline"
-platform = "any"
-group = "Currentness"
-description = "Check the Cline ACP currentness crates through Oxide (locked, all targets)."
-
-[tasks."check:current-cline-headless"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-cline"
-platform = "any"
-group = "Currentness"
-description = "Check the Cline headless currentness crates through Oxide (locked, all targets)."
-
 [tasks."check:current-codex-app-server"]
 run = "bash scripts/oxide-rust.sh check --locked -p swallowtail-adapter-codex --all-targets"
 platform = "any"
@@ -950,35 +868,6 @@ platform = "any"
 group = "Currentness"
 description = "Check the Codex exec currentness crates through Oxide (locked, all targets)."
 
-[tasks."check:current-copilot-cli-acp"]
-run = [
-  "python3 -c 'from pathlib import Path; file = Path(\"scripts/copilot-acp-currentness-ledger.py\"); compile(file.read_bytes(), str(file), \"exec\")'",
-  "python3 -c 'from pathlib import Path; file = Path(\"scripts/copilot-acp-private-assessment.py\"); compile(file.read_bytes(), str(file), \"exec\")'",
-  "bash -n scripts/copilot-acp-original-entry.sh",
-  "python3 scripts/copilot-acp-private-assessment.py --validate-plan",
-  "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-copilot-cli",
-]
-platform = "any"
-group = "Currentness"
-description = "Check the Copilot CLI ACP currentness crates through Oxide (locked, all targets)."
-
-[tasks."check:current-deepagents-acp"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-deepagents"
-platform = "any"
-group = "Currentness"
-description = "Check the DeepAgents ACP currentness crates through Oxide (locked, all targets)."
-
-[tasks."check:current-gemini-cli-acp"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-gemini"
-platform = "any"
-group = "Currentness"
-description = "Check the Gemini CLI ACP currentness crates through Oxide (locked, all targets)."
-
-[tasks."check:current-gemini-cli-headless"]
-run = "bash scripts/oxide-rust.sh check --locked -p swallowtail-adapter-gemini --all-targets"
-platform = "any"
-group = "Currentness"
-description = "Check the Gemini CLI headless currentness crates through Oxide (locked, all targets)."
 
 [tasks."check:generic-acp"]
 run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-acp"
@@ -1017,22 +906,6 @@ platform = "any"
 group = "Check"
 description = "Check every workspace crate and target through Oxide."
 
-[tasks."lint:current-copilot-cli-acp"]
-run = [
-  "bash scripts/oxide-rust.sh clippy --locked --all-targets --all-features -p swallowtail-adapter-copilot-cli -- -D warnings",
-  "bash scripts/oxide-rust.sh clippy --locked --all-targets --no-default-features -p swallowtail-adapter-copilot-cli -- -D warnings",
-  "RUSTUP_TOOLCHAIN=1.97.1 bash scripts/oxide-rust.sh clippy --locked --all-targets --all-features -p swallowtail-adapter-copilot-cli -- -D warnings",
-]
-platform = "any"
-group = "Currentness"
-description = "Clippy-lint the Copilot CLI ACP currentness route with warnings denied."
-
-[tasks."lint:current-deepagents-acp"]
-run = "bash scripts/oxide-rust.sh clippy --locked --all-features -p swallowtail-adapter-deepagents --test integration -- -D warnings"
-platform = "any"
-group = "Currentness"
-description = "Clippy-lint the DeepAgents ACP currentness route with warnings denied."
-
 [tasks."lint:rust"]
 run = [
   "bash scripts/oxide-rust.sh clippy --workspace --all-targets --all-features --locked -- -D warnings",
@@ -1062,56 +935,6 @@ platform = "any"
 group = "Validate"
 description = "Run the host-local ACP guard environment tests."
 
-[tasks."validate:adapt-gemini-acp-policy"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered -p swallowtail-adapter-gemini --lib --test integration -E 'test(/^gemini_cli_0_63_0_delta_ledger::/) | test(/selection::tests::published_acp_releases_are_qualified_and_later_stable_is_visible/) | test(/prepared_sessions_bind_version_access_and_observation_only_model_policy/) | test(/acp_policy::/) | test(/currentness_stop::/) | test(/acp_driver::(bounded_write_profile_negotiates_and_dispatches_one_host_text_write|permission_is_observed_cancelled_and_never_becomes_a_consumer_callback)/) | test(/installed_probe::/)'"
-platform = "any"
-group = "Validate"
-description = "Run the Gemini ACP policy adaptation tests."
-
-[tasks."validate:adapt-gemini-headless-authority"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-gemini --test integration -E 'test(/^gemini_cli_0_63_0_headless_authority_stop::/) | test(/^gemini_cli_0_63_0_delta_ledger::/) | test(production_route_preserves_cli_and_host_truth_in_both_topologies)'"
-platform = "any"
-group = "Validate"
-description = "Run the Gemini headless authority adaptation tests."
-
-[tasks."validate:cline-acp-3-0-74-ledger"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-cline --test integration --status-level pass --final-status-level all"
-platform = "any"
-group = "Validate"
-description = "Run the Cline ACP 3.0.74 ledger tests."
-
-[tasks."validate:current-cline-acp"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-cline --lib --test integration -E 'test(/^cline_acp_identity::/) | test(/^cline_headless_identity::/) | test(/^cline_acp_3_0_70_delta_ledger::/) | test(/^acp_suite::/) | test(/^prepared_facade::/) | test(/official_stable_points_and_headless_claim_preserve_the_only_gap/) | test(/selection::tests::/) | test(/turn_tests::/)'"
-platform = "any"
-group = "Currentness"
-description = "Run the Cline ACP currentness nextest suites through Oxide."
-
-[tasks."validate:current-cline-headless"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-cline --lib --test integration -E 'test(/^cline_headless_identity::/) | test(/^cline_headless_currentness::/) | test(/^activity_corpus::/) | test(/^headless_suite::/) | test(/^prepared_headless_facade::/) | test(/^consumer_route_projection::/) | test(/selection::tests::/) | test(/preparation_rejects_access_axis_and_package_drift_before_acp_work/) | test(newer_media_content_type_fails_closed_without_projection)'"
-platform = "any"
-group = "Currentness"
-description = "Run the Cline headless currentness nextest suites through Oxide."
-
-[tasks."validate:current-deepagents-acp"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-deepagents --lib --test integration -E 'test(/^deepagents_acp_identity::/) | test(/^deepagents_acp_0_1_30_delta_ledger::/) | test(/^deepagents_acp_0_1_34_delta_ledger::/) | test(/^activity_corpus::/) | test(/^acp_suite::/) | test(/^prepared_facade::/) | test(/selection::tests::/)'"
-platform = "any"
-group = "Currentness"
-description = "Run the DeepAgents ACP currentness nextest suites through Oxide."
-
-[tasks."validate:current-gemini-cli-acp"]
-run = [
-  "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-gemini --test integration -E 'test(/currentness_stop::|acp_driver::permission_is_observed_cancelled_and_never_becomes_a_consumer_callback/)'",
-  "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-gemini --test integration -E 'test(/activity_corpus::gemini_corpus_separates_model_thoughts_warnings_and_tool_lifecycle/)'",
-]
-platform = "any"
-group = "Currentness"
-description = "Run the Gemini CLI ACP currentness nextest suites through Oxide."
-
-[tasks."validate:current-gemini-cli-headless"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered -p swallowtail-adapter-gemini --lib --test integration -E 'test(/^headless_suite::/) | test(/^gemini_cli_0_63_0_delta_ledger::/) | test(published_headless_releases_are_qualified_and_later_stable_is_visible) | test(exact_gemini_corpus_projects_assistant_tools_and_excludes_private_bodies)'"
-platform = "any"
-group = "Currentness"
-description = "Run the Gemini CLI headless currentness nextest suites through Oxide."
 
 [tasks."validate:generic-acp"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-acp --lib --test integration"

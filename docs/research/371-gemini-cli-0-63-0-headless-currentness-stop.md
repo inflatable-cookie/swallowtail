@@ -54,9 +54,9 @@ The exact npm SRI for `0.63.0` is
 `sha512-mmhqMmAdsoplCzrLQQC4yJBqr4uSKXghnrLspgUU6N9drmsaq7pi7oF09skRYzEq2dYK6eMT4UpFQP6rG2o/ew==`;
 the registry shasum is `0ce9cd94c6b3c490af9460fdf9f5e69bc274a84c`. Complete
 sorted file inventories and per-hop hashes are frozen in
-[`npm-tree-inventory.json`](../../crates/swallowtail-adapter-gemini/tests/fixtures/gemini-cli-0.63.0/npm-tree-inventory.json)
+[`npm-tree-inventory.json`](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-gemini/tests/fixtures/gemini-cli-0.63.0/npm-tree-inventory.json)
 and
-[`source-tree-inventory.json`](../../crates/swallowtail-adapter-gemini/tests/fixtures/gemini-cli-0.63.0/source-tree-inventory.json).
+[`source-tree-inventory.json`](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-gemini/tests/fixtures/gemini-cli-0.63.0/source-tree-inventory.json).
 Identity, channel, selected protocol, and mapped-file digests are also frozen
 beside them in that fixture directory.
 

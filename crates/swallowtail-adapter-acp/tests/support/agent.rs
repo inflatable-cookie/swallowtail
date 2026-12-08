@@ -12,6 +12,20 @@ pub enum Scenario {
     Oversized,
     McpNotAdvertised,
     AgentInfoAbsent,
+    PlanModeConfigOption,
+    PlanModeSetMode,
+    PlanModeAlreadyActive,
+    PlanModeOptionMissing,
+    PlanModeOptionMalformed,
+    PlanModeOptionAmbiguous,
+    PlanModeConfirmationRejected,
+    PlanModeConfirmationMissing,
+    PlanModeCoalescedConfirmationAndDrift,
+    PlanModeWidenedDuringTurn,
+    PlanModeWidenedBetweenTurns,
+    NegotiatedModelOptionsMalformed,
+    ClineModelOptionMalformed,
+    ClineModelOptionDuplicate,
 }
 
 #[derive(Clone, Debug)]
@@ -30,6 +44,8 @@ struct AgentState {
     permission_cancel_sent: bool,
     stopped: bool,
     waits: usize,
+    hold_wait: bool,
+    wait_entered: bool,
 }
 
 struct SharedAgent {
@@ -44,6 +60,17 @@ impl SharedAgent {
     fn enqueue(state: &mut AgentState, message: Value) {
         let mut bytes = serde_json::to_vec(&message).expect("fixture message serializes");
         bytes.push(b'\n');
+        state
+            .output
+            .push_back(ProcessOutputChunk::new(ProcessOutputStream::Stdout, bytes));
+    }
+
+    fn enqueue_batch(state: &mut AgentState, messages: &[Value]) {
+        let mut bytes = Vec::new();
+        for message in messages {
+            bytes.extend(serde_json::to_vec(message).expect("fixture message serializes"));
+            bytes.push(b'\n');
+        }
         state
             .output
             .push_back(ProcessOutputChunk::new(ProcessOutputStream::Stdout, bytes));
@@ -73,7 +100,7 @@ impl SharedAgent {
                         "id": id,
                         "result": {
                             "protocolVersion": 2,
-                            "agentInfo": {"name": self.harness.executable_name(), "version": self.version}
+                            "agentInfo": {"name": self.harness.driver_descriptor().integration_family().as_str(), "version": self.version}
                         }
                     }),
                 ),
@@ -89,7 +116,7 @@ impl SharedAgent {
                         "result": {
                             "protocolVersion": 1,
                             "agentCapabilities": {"mcpCapabilities": {"http": false, "sse": false}},
-                            "agentInfo": {"name": self.harness.executable_name(), "version": self.version}
+                            "agentInfo": {"name": self.harness.driver_descriptor().integration_family().as_str(), "version": self.version}
                         }
                     }),
                 ),
@@ -111,10 +138,10 @@ impl SharedAgent {
                         },
                         "authMethods": [
                             {
-                                "id": if self.harness.route_id() == "grok-build.acp" {
-                                    "cached_token"
-                                } else {
-                                    "goose-provider"
+                                "id": match self.harness.route_id() {
+                                    "grok-build.acp" => "cached_token",
+                                    "gemini-cli.acp" => "gemini-api-key",
+                                    _ => "goose-provider",
                                 },
                                 "name": "Configure Provider",
                                 "description": "Provider authentication method"
@@ -129,6 +156,12 @@ impl SharedAgent {
                         "kimi-code.acp" => {
                             result["agentInfo"] = json!({
                                 "name": "Kimi Code CLI",
+                                "version": self.version
+                            });
+                        }
+                        "gemini-cli.acp" => {
+                            result["agentInfo"] = json!({
+                                "name": "gemini-cli",
                                 "version": self.version
                             });
                         }
@@ -165,11 +198,224 @@ impl SharedAgent {
                         "id": id,
                         "error": {
                             "code": -32603,
-                        "message": if self.harness.route_id() == "kiro.acp" {
+                        "message": match self.harness.route_id() {
+                            "kiro.acp" | "deepagents.acp" => {
                                 "not authenticated; sign in or set API key"
-                            } else {
-                                "auth_required"
                             }
+                            "copilot-cli.acp" => "unauthorized: not logged in",
+                            "gemini-cli.acp" => "Authentication required",
+                            _ => "auth_required",
+                        }
+                        }
+                    }),
+                ),
+                Scenario::PlanModeConfigOption
+                | Scenario::PlanModeConfirmationRejected
+                | Scenario::PlanModeConfirmationMissing
+                | Scenario::PlanModeCoalescedConfirmationAndDrift
+                    if self.harness.route_id() == "cline.acp" =>
+                {
+                    Self::enqueue(
+                        &mut state,
+                        json!({
+                            "jsonrpc": "2.0",
+                            "id": id,
+                            "result": {
+                                "sessionId": "opaque-fixture-session",
+                                "modes": {
+                                    "availableModes": [
+                                        {"id": "plan", "name": "Plan"},
+                                        {"id": "act", "name": "Act"}
+                                    ],
+                                    "currentModeId": "act"
+                                },
+                                "configOptions": [
+                                    {
+                                        "id": "mode",
+                                        "type": "select",
+                                        "category": "mode",
+                                        "currentValue": "act",
+                                        "options": [
+                                            {"value": "plan", "name": "Plan"},
+                                            {"value": "act", "name": "Act"}
+                                        ]
+                                    },
+                                    {
+                                        "id": "model",
+                                        "type": "select",
+                                        "category": "model",
+                                        "currentValue": "claude-sonnet-4",
+                                        "options": [
+                                            {"value": "claude-sonnet-4", "name": "Claude Sonnet 4"},
+                                            {"value": "claude-opus-4", "name": "Claude Opus 4"}
+                                        ]
+                                    }
+                                ]
+                            }
+                        }),
+                    );
+                }
+                Scenario::PlanModeSetMode | Scenario::PlanModeCoalescedConfirmationAndDrift => {
+                    Self::enqueue(
+                        &mut state,
+                        json!({
+                            "jsonrpc": "2.0",
+                            "id": id,
+                            "result": {
+                                "sessionId": "opaque-fixture-session",
+                                "modes": {
+                                    "availableModes": [
+                                        {"id": "default", "name": "Default"},
+                                        {"id": "plan", "name": "Plan"}
+                                    ],
+                                    "currentModeId": "default"
+                                },
+                                "models": {
+                                    "currentModelId": "gemini-2.5-pro",
+                                    "availableModels": [
+                                        {"modelId": "gemini-2.5-pro", "name": "Gemini 2.5 Pro"},
+                                        {"modelId": "gemini-2.5-flash", "name": "Gemini 2.5 Flash"}
+                                    ]
+                                }
+                            }
+                        }),
+                    );
+                }
+                Scenario::PlanModeAlreadyActive
+                | Scenario::PlanModeWidenedDuringTurn
+                | Scenario::PlanModeWidenedBetweenTurns => Self::enqueue(
+                    &mut state,
+                    json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": {
+                            "sessionId": "opaque-fixture-session",
+                            "modes": {
+                                "availableModes": [
+                                    {"id": "default", "name": "Default"},
+                                    {"id": "plan", "name": "Plan"}
+                                ],
+                                "currentModeId": "plan"
+                            }
+                        }
+                    }),
+                ),
+                Scenario::PlanModeOptionMissing => Self::enqueue(
+                    &mut state,
+                    json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": {
+                            "sessionId": "opaque-fixture-session"
+                        }
+                    }),
+                ),
+                Scenario::PlanModeOptionMalformed => Self::enqueue(
+                    &mut state,
+                    json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": {
+                            "sessionId": "opaque-fixture-session",
+                            "configOptions": [{
+                                "id": "mode",
+                                "type": "toggle",
+                                "category": "mode",
+                                "currentValue": "act",
+                                "options": [{"value": "plan"}, {"value": "act"}]
+                            }]
+                        }
+                    }),
+                ),
+                Scenario::PlanModeOptionAmbiguous => Self::enqueue(
+                    &mut state,
+                    json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": {
+                            "sessionId": "opaque-fixture-session",
+                            "modes": {
+                                "availableModes": [
+                                    {"id": "plan", "name": "Plan"},
+                                    {"id": "act", "name": "Act"}
+                                ],
+                                "currentModeId": "plan"
+                            },
+                            "configOptions": [{
+                                "id": "mode",
+                                "type": "select",
+                                "category": "mode",
+                                "currentValue": "act",
+                                "options": [
+                                    {"value": "plan", "name": "Plan"},
+                                    {"value": "act", "name": "Act"}
+                                ]
+                            }]
+                        }
+                    }),
+                ),
+                Scenario::NegotiatedModelOptionsMalformed => Self::enqueue(
+                    &mut state,
+                    json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": {
+                            "sessionId": "opaque-fixture-session",
+                            "models": {
+                                "currentModelId": "missing-model",
+                                "availableModels": [
+                                    {"modelId": "gemini-2.5-pro", "name": "Gemini 2.5 Pro"}
+                                ]
+                            }
+                        }
+                    }),
+                ),
+                Scenario::ClineModelOptionMalformed => Self::enqueue(
+                    &mut state,
+                    json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": {
+                            "sessionId": "opaque-fixture-session",
+                            "configOptions": [{
+                                "id": "model",
+                                "type": "text",
+                                "category": "model",
+                                "currentValue": "claude-sonnet-4",
+                                "options": [
+                                    {"value": "claude-sonnet-4", "name": "Claude Sonnet 4"}
+                                ]
+                            }]
+                        }
+                    }),
+                ),
+                Scenario::ClineModelOptionDuplicate => Self::enqueue(
+                    &mut state,
+                    json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": {
+                            "sessionId": "opaque-fixture-session",
+                            "configOptions": [
+                                {
+                                    "id": "model",
+                                    "type": "select",
+                                    "category": "model",
+                                    "currentValue": "claude-sonnet-4",
+                                    "options": [
+                                        {"value": "claude-sonnet-4", "name": "Claude Sonnet 4"}
+                                    ]
+                                },
+                                {
+                                    "id": "model",
+                                    "type": "select",
+                                    "category": "model",
+                                    "currentValue": "claude-opus-4",
+                                    "options": [
+                                        {"value": "claude-opus-4", "name": "Claude Opus 4"}
+                                    ]
+                                }
+                            ]
                         }
                     }),
                 ),
@@ -195,6 +441,128 @@ impl SharedAgent {
                     );
                     enqueue_session_metadata(&mut state);
                 }
+            },
+            Some("session/set_config_option") => match self.scenario {
+                Scenario::PlanModeConfigOption => Self::enqueue(
+                    &mut state,
+                    json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": {
+                            "configOptions": [{
+                                "id": "mode",
+                                "type": "select",
+                                "category": "mode",
+                                "currentValue": "plan",
+                                "options": [
+                                    {"value": "plan", "name": "Plan"},
+                                    {"value": "act", "name": "Act"}
+                                ]
+                            }]
+                        }
+                    }),
+                ),
+                Scenario::PlanModeConfirmationRejected => Self::enqueue(
+                    &mut state,
+                    json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": {
+                            "configOptions": [{
+                                "id": "mode",
+                                "type": "select",
+                                "category": "mode",
+                                "currentValue": "act",
+                                "options": [
+                                    {"value": "plan", "name": "Plan"},
+                                    {"value": "act", "name": "Act"}
+                                ]
+                            }]
+                        }
+                    }),
+                ),
+                Scenario::PlanModeCoalescedConfirmationAndDrift => Self::enqueue_batch(
+                    &mut state,
+                    &[
+                        json!({
+                            "jsonrpc": "2.0",
+                            "id": id,
+                            "result": {
+                                "configOptions": [{
+                                    "id": "mode",
+                                    "type": "select",
+                                    "category": "mode",
+                                    "currentValue": "plan",
+                                    "options": [
+                                        {"value": "plan", "name": "Plan"},
+                                        {"value": "act", "name": "Act"}
+                                    ]
+                                }]
+                            }
+                        }),
+                        json!({
+                            "jsonrpc": "2.0",
+                            "method": "session/update",
+                            "params": {
+                                "sessionId": "opaque-fixture-session",
+                                "update": {
+                                    "sessionUpdate": "config_option_update",
+                                    "configOptions": [{
+                                        "id": "mode",
+                                        "type": "select",
+                                        "category": "mode",
+                                        "currentValue": "act",
+                                        "options": [
+                                            {"value": "plan", "name": "Plan"},
+                                            {"value": "act", "name": "Act"}
+                                        ]
+                                    }]
+                                }
+                            }
+                        }),
+                    ],
+                ),
+                Scenario::PlanModeConfirmationMissing => Self::enqueue(
+                    &mut state,
+                    json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": {}
+                    }),
+                ),
+                _ => return Err(fixture_failure()),
+            },
+            Some("session/set_mode") => match self.scenario {
+                Scenario::PlanModeSetMode => Self::enqueue(
+                    &mut state,
+                    json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": {}
+                    }),
+                ),
+                Scenario::PlanModeCoalescedConfirmationAndDrift => Self::enqueue_batch(
+                    &mut state,
+                    &[
+                        json!({
+                            "jsonrpc": "2.0",
+                            "id": id,
+                            "result": {}
+                        }),
+                        json!({
+                            "jsonrpc": "2.0",
+                            "method": "session/update",
+                            "params": {
+                                "sessionId": "opaque-fixture-session",
+                                "update": {
+                                    "sessionUpdate": "current_mode_update",
+                                    "currentModeId": "yolo"
+                                }
+                            }
+                        }),
+                    ],
+                ),
+                _ => return Err(fixture_failure()),
             },
             Some("session/prompt") => {
                 state.prompt_id = id;
@@ -305,7 +673,82 @@ impl SharedAgent {
                     }
                     Scenario::Cancellation => {}
                     Scenario::Disconnect => state.stopped = true,
-                    Scenario::AuthRequired | Scenario::Malformed | Scenario::ProtocolMismatch | Scenario::McpNotAdvertised | Scenario::AgentInfoAbsent => {}
+                    Scenario::PlanModeWidenedDuringTurn => {
+                        let update = if self.harness.route_id() == "cline.acp" {
+                            json!({
+                                "sessionUpdate": "config_option_update",
+                                "configOptions": [{
+                                    "id": "mode",
+                                    "type": "select",
+                                    "category": "mode",
+                                    "currentValue": "act",
+                                    "options": [
+                                        {"value": "plan", "name": "Plan"},
+                                        {"value": "act", "name": "Act"}
+                                    ]
+                                }]
+                            })
+                        } else {
+                            json!({
+                                "sessionUpdate": "current_mode_update",
+                                "currentModeId": "yolo"
+                            })
+                        };
+                        Self::enqueue(
+                            &mut state,
+                            json!({
+                                "jsonrpc": "2.0",
+                                "method": "session/update",
+                                "params": {
+                                    "sessionId": "opaque-fixture-session",
+                                    "update": update
+                                }
+                            }),
+                        );
+                    }
+                    Scenario::PlanModeWidenedBetweenTurns => {
+                        Self::enqueue(
+                            &mut state,
+                            json!({
+                                "jsonrpc": "2.0",
+                                "method": "session/update",
+                                "params": {
+                                    "sessionId": "opaque-fixture-session",
+                                    "update": {
+                                        "sessionUpdate": "agent_message_chunk",
+                                        "content": {"type": "text", "text": "first turn ok"}
+                                    }
+                                }
+                            }),
+                        );
+                        if let Some(prompt_id) = state.prompt_id.take() {
+                            Self::enqueue(
+                                &mut state,
+                                json!({
+                                    "jsonrpc": "2.0",
+                                    "id": prompt_id,
+                                    "result": {"stopReason": "end_turn"}
+                                }),
+                            );
+                        }
+                    }
+                    Scenario::AuthRequired
+                    | Scenario::Malformed
+                    | Scenario::ProtocolMismatch
+                    | Scenario::McpNotAdvertised
+                    | Scenario::AgentInfoAbsent
+                    | Scenario::PlanModeConfigOption
+                    | Scenario::PlanModeSetMode
+                    | Scenario::PlanModeAlreadyActive
+                    | Scenario::PlanModeOptionMissing
+                    | Scenario::PlanModeOptionMalformed
+                    | Scenario::PlanModeOptionAmbiguous
+                    | Scenario::PlanModeConfirmationRejected
+                    | Scenario::PlanModeConfirmationMissing
+                    | Scenario::PlanModeCoalescedConfirmationAndDrift
+                    | Scenario::NegotiatedModelOptionsMalformed
+                    | Scenario::ClineModelOptionMalformed
+                    | Scenario::ClineModelOptionDuplicate => {}
                     Scenario::AuthRequiredOnPrompt => Self::enqueue(
                         &mut state,
                         json!({
@@ -434,8 +877,19 @@ impl ProcessHandle for FixtureProcessHandle {
     }
 
     fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-        self.0.state.lock().expect("fixture agent").waits += 1;
-        Box::pin(async { Ok(ProcessExit::new(true, Some(0))) })
+        Box::pin(async move {
+            let mut state = self.0.state.lock().expect("fixture agent");
+            state.wait_entered = true;
+            while state.hold_wait {
+                state = self
+                    .0
+                    .changed
+                    .wait(state)
+                    .expect("fixture agent wait lock poisoned");
+            }
+            state.waits += 1;
+            Ok(ProcessExit::new(true, Some(0)))
+        })
     }
 }
 

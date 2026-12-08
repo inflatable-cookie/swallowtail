@@ -12,7 +12,7 @@ unchanged.
 ## Exact disabled plan
 
 The plan is
-[`plan.json`](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-host-permission-proof/plan.json)
+[`plan.json`](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-host-permission-proof/plan.json)
 with SHA-256
 `469cacfe46125141c6142b7b8b9418805da00ae550fb6d9c672b994f439dd664`. The
 runner is

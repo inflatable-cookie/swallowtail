@@ -58,8 +58,8 @@ original read set was not validated before launch. This broader denial could
 have blocked startup if the CLI needed an approved home metadata read; with
 stderr discarded and vendor-binary startup unobserved, that remains a possible
 cause, not an established explanation. The committed
-[preflight record](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-offline-proof/permission-proof-preflight-record.json)
-and [execution record](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-offline-proof/permission-proof-execution-record.json)
+[preflight record](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-offline-proof/permission-proof-preflight-record.json)
+and [execution record](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-offline-proof/permission-proof-execution-record.json)
 are secret-free. The execution record binds the exact harness digest.
 
 ## Original `1.0.93` result

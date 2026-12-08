@@ -46,17 +46,14 @@ fn every_non_harness_production_route_and_operation_is_classified() {
         "044-observable-agent-activity-and-disclosure"
     );
     let routes = inventory["routes"].as_array().expect("routes are an array");
-    assert_eq!(routes.len(), 2);
-    assert_eq!(inventory["route_count"], 2);
+    assert_eq!(routes.len(), 1);
+    assert_eq!(inventory["route_count"], 1);
 
     let ids: BTreeSet<_> = routes
         .iter()
         .map(|route| route["id"].as_str().expect("route id is text"))
         .collect();
-    assert_eq!(
-        ids,
-        BTreeSet::from(["gemini.live", "openai-compatible.chat"])
-    );
+    assert_eq!(ids, BTreeSet::from(["openai-compatible.chat"]));
 
     let ordinary_count: usize = routes
         .iter()
@@ -83,8 +80,8 @@ fn every_non_harness_production_route_and_operation_is_classified() {
             .as_array()
             .expect("auxiliary catalogues are an array")
             .len();
-    assert_eq!(not_applicable_count, 3);
-    assert_eq!(inventory["not_applicable_operation_count"], 3);
+    assert_eq!(not_applicable_count, 1);
+    assert_eq!(inventory["not_applicable_operation_count"], 1);
 }
 
 #[test]
@@ -157,21 +154,6 @@ fn chat_text_profile_keeps_reasoning_private() {
 fn realtime_and_catalogue_inventory_stay_not_applicable() {
     let inventory = json(INVENTORY);
     let routes = inventory["routes"].as_array().expect("route array");
-    let live = route(routes, "gemini.live");
-    assert!(
-        live["ordinary_profiles"]
-            .as_array()
-            .expect("ordinary profiles")
-            .is_empty()
-    );
-    assert_eq!(
-        live["non_activity_operations"][0]["operation"],
-        "realtime-media-session"
-    );
-    assert_eq!(
-        live["non_activity_operations"][0]["applicability"],
-        "not-applicable"
-    );
 
     for operation in routes
         .iter()

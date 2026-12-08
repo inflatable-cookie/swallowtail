@@ -55,7 +55,7 @@ That missing-kind case remains safely unattributable under the frozen `other`
 default; it no longer escapes the runner or omits its execution record.
 
 The task-specific proposal is
-[`task-172-attempt-proposal.json`](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-host-permission-proof/task-172-attempt-proposal.json).
+[`task-172-attempt-proposal.json`](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-host-permission-proof/task-172-attempt-proposal.json).
 It remains disabled and requires separate original authority. It preserves
 native executable `df347f272793e735629a91eea0285a736aeeb38821dd2b056234f7f47b58aef1`
 and archive

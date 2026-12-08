@@ -39,10 +39,6 @@ Normal validation scripts:
   methods released in `v0.5.4` from one temporary external consumer workspace,
   then require each released signature in the generated current-version
   semantic API dump
-- `copilot-acp-private-assessment.py` / `copilot-acp-currentness-ledger.py` —
-  reviewed Copilot private assessment and currentness ledger behind
-  `effigy check:current-copilot-cli-acp`; the retired one-off card proof
-  scripts and the `sdk-v0.5.2` backport runner left `scripts/` in Wave 1B
 - `run-with-isolated-home.sh` — run one command under an isolated `HOME` and
   named provider-home variables, restoring the host environment on exit
 - `validation/package-scope.sh` — shared exact package argument validation

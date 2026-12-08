@@ -19,7 +19,7 @@ release. Wrapper and Darwin ARM64 native archives for `1.0.80`, `1.0.81`, and
 `1.0.93` were fetched by exact version, checked against npm integrity metadata,
 safely extracted in task scratch, and inventoried in full. Their complete
 file inventories and digests are in
-[`artifact-inventory.json`](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-offline-proof/artifact-inventory.json).
+[`artifact-inventory.json`](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-offline-proof/artifact-inventory.json).
 
 | Version | Wrapper archive SHA-256 | Darwin ARM64 archive SHA-256 | Native executable SHA-256 |
 | --- | --- | --- | --- |
@@ -76,7 +76,7 @@ exactly at `1.0.80`; no mapping adaptation, claim increase, or inference about
 live MCP honoring follows. Additional permission evidence requires an approved
 authentication path outside this synthetic-only, no-network run. The
 secret-free execution record and reproduction notes are in the
-[`offline proof fixture`](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-offline-proof/README.md).
+[`offline proof fixture`](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-offline-proof/README.md).
 
 ## Correction note — Research 431
 

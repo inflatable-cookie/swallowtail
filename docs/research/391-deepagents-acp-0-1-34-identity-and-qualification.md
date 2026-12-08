@@ -15,7 +15,7 @@ and tarball SHA-256 is
 `7b5faf49d58b6afede606cb45d5da70569ee85b671bf7e336eac7e79ec60963f`. Exact
 artifact metadata for `0.1.31`–`0.1.34`, the previous qualified `0.1.30`,
 and runtime `deepagents` `1.13.4`–`1.14.2` is frozen in the [identity
-fixture](../../crates/swallowtail-adapter-deepagents/tests/fixtures/deepagents-acp-0.1.34/identity.json).
+fixture](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-deepagents/tests/fixtures/deepagents-acp-0.1.34/identity.json).
 The identity freeze preceded the production claim edit.
 
 The package pins four stable hops after the previous ceiling:
@@ -33,8 +33,8 @@ All five ACP package trees have eleven files. Every hop changes only
 are byte-identical across `0.1.30`–`0.1.34`. npm metadata has no `gitHead`;
 the exact registry tarballs, complete extracted inventories, and shipped
 source maps are the source identity. See the [protocol and hop
-ledger](../../crates/swallowtail-adapter-deepagents/tests/fixtures/deepagents-acp-0.1.34/protocol.json)
-and [complete tree inventory](../../crates/swallowtail-adapter-deepagents/tests/fixtures/deepagents-acp-0.1.34/dist-inventory.json).
+ledger](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-deepagents/tests/fixtures/deepagents-acp-0.1.34/protocol.json)
+and [complete tree inventory](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-deepagents/tests/fixtures/deepagents-acp-0.1.34/dist-inventory.json).
 
 ## Selected-path classification
 

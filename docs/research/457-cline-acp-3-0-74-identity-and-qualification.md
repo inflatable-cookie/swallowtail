@@ -91,4 +91,4 @@ This qualification does not implement session loading.
 - [Version-currentness procedure](../knowledge/operations/version-currentness-checkpoint.md)
 - [Cline ACP integration guide](../guides/cline-acp-prepared-integration.md)
 - [Research 397](397-cline-acp-3-0-70-identity-and-qualification.md)
-- [Cline ACP 3.0.74 evidence](../../crates/swallowtail-adapter-cline/tests/fixtures/cline-acp-3.0.74/README.md)
+- [Cline ACP 3.0.74 evidence](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-cline/tests/fixtures/cline-acp-3.0.74/README.md)

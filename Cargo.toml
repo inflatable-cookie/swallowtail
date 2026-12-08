@@ -3,11 +3,7 @@ members = [
   "crates/swallowtail-acp-client",
   "crates/swallowtail-adapter-acp",
   "crates/swallowtail-adapter-claude-agent",
-  "crates/swallowtail-adapter-cline",
   "crates/swallowtail-adapter-codex",
-  "crates/swallowtail-adapter-copilot-cli",
-  "crates/swallowtail-adapter-deepagents",
-  "crates/swallowtail-adapter-gemini",
   "crates/swallowtail-adapter-openai-compatible",
   "crates/swallowtail-adapter-opencode",
   "crates/swallowtail-adapter-pi",
@@ -54,14 +50,12 @@ futures-core = "0.3"
 futures-executor = "0.3"
 futures-util = "0.3"
 hex = "0.4"
-libc = "0.2"
 nix = { version = "0.32.0", default-features = false }
 semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
 tokio = { version = "1.52" }
-tungstenite = { version = "0.30", features = ["rustls-tls-native-roots"] }
 url = "2"
 zeroize = "1"
 

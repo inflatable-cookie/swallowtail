@@ -1,32 +1,32 @@
 expected_no_counts = Counter(
     {
-        "unverified_newer_allowed": 8,
+        "unverified_newer_allowed": 7,
         "structured_run": 13,
-        "interactive_session": 3,
+        "interactive_session": 2,
         "streaming_events": 1,
         "cancellation_or_interruption": 1,
         "usage_evidence": 11,
-        "billed_cost_evidence": 9,
-        "output_token_limit": 17,
-        "reasoning_selection": 14,
-        "structured_output": 18,
-        "attachments": 17,
-        "consumer_tool_exchange": 18,
-        "permission_exchange": 16,
-        "question_exchange": 16,
-        "load_session": 15,
-        "resume_session": 15,
-        "provider_session_catalogue": 4,
-        "provider_session_import": 4,
+        "billed_cost_evidence": 8,
+        "output_token_limit": 16,
+        "reasoning_selection": 13,
+        "structured_output": 16,
+        "attachments": 15,
+        "consumer_tool_exchange": 16,
+        "permission_exchange": 14,
+        "question_exchange": 14,
+        "load_session": 13,
+        "resume_session": 13,
+        "provider_session_catalogue": 3,
+        "provider_session_import": 3,
         "bounded_workspace_text_write": 15,
-        "external_search": 18,
-        "stream_reattachment": 2,
-        "provider_managed_recovery": 18,
+        "external_search": 16,
+        "stream_reattachment": 1,
+        "provider_managed_recovery": 16,
         "provider_session_archive": 12,
         "provider_session_restore": 12,
         "provider_session_delete": 10,
-        "native_session_close": 16,
-        "owned_remote_resource_cleanup": 8,
+        "native_session_close": 14,
+        "owned_remote_resource_cleanup": 9,
     }
 )
 actual_no_counts = Counter()
@@ -48,10 +48,10 @@ audited_value_counts = Counter(
 )
 if audited_value_counts != Counter(
     {
-        "Yes": 133,
-        "Caller-supplied": 13,
-        "Not applicable": 168,
-        "No": 311,
+        "Yes": 117,
+        "Caller-supplied": 12,
+        "Not applicable": 146,
+        "No": 284,
         "Session-negotiated": 1,
         "Partial": 1,
     }
@@ -63,5 +63,5 @@ if actual_no_counts != expected_no_counts:
     raise SystemExit(
         f"provider solution No inventory changed: {dict(actual_no_counts)}"
     )
-if len(no_cells) != 311 or len(no_cells) != len(set(no_cells)):
-    raise SystemExit("provider solution No inventory must contain 311 unique cells")
+if len(no_cells) != 284 or len(no_cells) != len(set(no_cells)):
+    raise SystemExit("provider solution No inventory must contain 284 unique cells")

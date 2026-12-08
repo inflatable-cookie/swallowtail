@@ -92,6 +92,8 @@ pub static GROK: AcpHarness = AcpHarness {
         headless_meta: true,
     }),
     install_guidance: Some(GROK_BUILD_INSTALL_GUIDANCE),
+    required_auth_method: None,
+    supports_plan_mode: false,
     access: AccessPolicy {
         audience: "grok-build.subscription",
         profile_label: "subscription OAuth",
@@ -122,6 +124,8 @@ pub static GROK: AcpHarness = AcpHarness {
         no_grok_auth_error
     ),
     code: |failure| route_code!("swallowtail.grok-build.acp", failure),
+    stop_reason_policy: swallowtail_acp_client::StopReasonPolicy::Standard,
+    auth_required_stop: None,
     content_unsupported: || {
         route_failure!(
             "swallowtail.grok-build.acp",

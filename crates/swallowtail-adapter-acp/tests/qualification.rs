@@ -3,8 +3,8 @@ use crate::support::{FixtureHost, Scenario, close_session, discovery::DiscoveryH
 use futures_executor::block_on;
 use futures_util::StreamExt;
 use swallowtail_adapter_acp::{
-    AcpHarness, AcpPreparationInput, AcpPreparationProbe, AcpSessionProfileInput, CURSOR, GOOSE,
-    GROK, KIMI, KIRO, prepare_acp,
+    AcpHarness, AcpPreparationInput, AcpPreparationProbe, AcpSessionProfileInput, CLINE,
+    COPILOT_CLI, CURSOR, DEEPAGENTS, GEMINI_CLI, GOOSE, GROK, KIMI, KIRO, prepare_acp,
 };
 use swallowtail_core::{
     AccessProfileId, AccessStatus, ConfiguredInstanceId, CredentialRef, CredentialState,
@@ -88,6 +88,58 @@ fn kimi_qualification_scenario_against_fake() {
         expected_probe_args: &["--version"],
         expected_args: &["acp"],
         credential_ref: Some("qualification.kimi.oauth"),
+        expect_authenticate_method: None,
+    });
+}
+
+#[test]
+fn cline_qualification_scenario_against_fake() {
+    qualify_against_fake(&QualificationCase {
+        harness: &CLINE,
+        probe_stdout: "3.0.74",
+        exact_release: "3.0.74",
+        expected_probe_args: &["--version"],
+        expected_args: &["--acp"],
+        credential_ref: None,
+        expect_authenticate_method: None,
+    });
+}
+
+#[test]
+fn deepagents_qualification_scenario_against_fake() {
+    qualify_against_fake(&QualificationCase {
+        harness: &DEEPAGENTS,
+        probe_stdout: "deepagents-acp 0.1.34",
+        exact_release: "0.1.34",
+        expected_probe_args: &["--version"],
+        expected_args: &[],
+        credential_ref: None,
+        expect_authenticate_method: None,
+    });
+}
+
+#[test]
+fn copilot_cli_qualification_scenario_against_fake() {
+    qualify_against_fake(&QualificationCase {
+        harness: &COPILOT_CLI,
+        probe_stdout: "copilot 1.0.80",
+        exact_release: "1.0.80",
+        expected_probe_args: &["--version"],
+        expected_args: &["--acp", "--stdio"],
+        credential_ref: None,
+        expect_authenticate_method: None,
+    });
+}
+
+#[test]
+fn gemini_cli_qualification_scenario_against_fake() {
+    qualify_against_fake(&QualificationCase {
+        harness: &GEMINI_CLI,
+        probe_stdout: "0.63.0",
+        exact_release: "0.63.0",
+        expected_probe_args: &["--version"],
+        expected_args: &["--acp"],
+        credential_ref: Some("qualification.gemini.api-key"),
         expect_authenticate_method: None,
     });
 }

@@ -87,11 +87,6 @@ SELECTOR_ENV_NAMES = ("RUSTUP_TOOLCHAIN", "SWALLOWTAIL_LIVE_", "RUSTDOCFLAGS")
 # Selectors whose subject is the pinned original invocation, or which a review
 # keeps on plain Cargo on purpose.
 GENUINE = {
-    "observe:copilot-acp-private-assessment": (
-        "scripts/copilot-acp-original-entry.sh",
-        "reviewed original-entry live assessment; its subject is the pinned "
-        "original invocation and it needs original authority",
-    ),
     "validate:format-selectors:test": (
         "scripts/tests/format-selectors.sh",
         "its subject is the exact `cargo fmt` argument list, so it takes "
@@ -127,7 +122,6 @@ SCRIPT_CLASSES = {
     "scripts/tests/format-selectors.sh": "genuine",
     "scripts/tests/oxide-rust-routing.sh": "fake-proof",
     "scripts/tests/validation-selectors.sh": "switched",
-    "scripts/copilot-acp-original-entry.sh": "genuine",
 }
 
 SCRIPT_REASONS = {

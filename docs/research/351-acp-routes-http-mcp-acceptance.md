@@ -36,9 +36,9 @@ shipped source (or strings in a hashed binary when source is unpublished).
 Identities reuse the committed fixtures: Claude Agent ACP
 [0.79.0](../../crates/swallowtail-adapter-claude-agent/tests/fixtures/claude-agent-acp-0.79.0/identity.json),
 Copilot
-[1.0.80](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-1.0.80/identity.json),
+[1.0.80](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-1.0.80/identity.json),
 Gemini CLI
-[0.59.0](../../crates/swallowtail-adapter-gemini/tests/fixtures/gemini-cli-0.59.0/identity.json),
+[0.59.0](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-gemini/tests/fixtures/gemini-cli-0.59.0/identity.json),
 Goose [Research 328](./328-goose-acp-1-50-1-failure-binding-reopen.md) /
 `1.50.0` fixture, Kiro
 [2.21.4](../../crates/swallowtail-adapter-acp/tests/kiro/fixtures/kiro-acp-2.21.4/identity.json)
@@ -47,9 +47,9 @@ Goose [Research 328](./328-goose-acp-1-50-1-failure-binding-reopen.md) /
 `kirocli/bin/kiro-cli-chat`
 `13a8a907f86f9ff482990cb7aab22848d591de923427224fff3c851e7ab157f6`),
 Deep Agents
-[0.1.30](../../crates/swallowtail-adapter-deepagents/tests/fixtures/deepagents-acp-0.1.30/identity.json),
+[0.1.30](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-deepagents/tests/fixtures/deepagents-acp-0.1.30/identity.json),
 Cline
-[3.0.55](../../crates/swallowtail-adapter-cline/tests/fixtures/cline-acp-3.0.55/identity.json)
+[3.0.55](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-cline/tests/fixtures/cline-acp-3.0.55/identity.json)
 (`apps/cli/src/acp/acpAgent.ts`
 `248092d41e330ef1898f98b99d35c6713574a7b9305d95601177c07e64db9e71`),
 Grok

@@ -1,4 +1,4 @@
-use super::AcpHarness;
+use super::{AcpDriver, AcpHarness};
 use futures_executor::block_on;
 use serde_json::{Value, json};
 use std::{
@@ -17,7 +17,7 @@ use swallowtail_core::{
     HarnessIsolation, InstanceOwnership, InstancePolicyId, InstanceRevision, InstanceTargetRef,
     OperationRequirements, OperationShape, PreflightContext, PreflightPlan, ProtocolFacadeId,
     ResourceAccess, ResourceRepresentation, RuntimeReadiness, SessionAccessPolicy,
-    SessionProviderStatePolicy, SupportAuthority, preflight,
+    SessionProviderStatePolicy, preflight,
 };
 use swallowtail_runtime::{
     BoxFuture, CleanupOutcome, CredentialLease, CredentialService, Deadline, DeadlineObservation,
@@ -107,6 +107,40 @@ impl FixtureHost {
 
     pub fn process_waits(&self) -> usize {
         self.agent.state.lock().expect("fixture agent").waits
+    }
+
+    pub fn hold_process_wait(&self) {
+        self.agent.state.lock().expect("fixture agent").hold_wait = true;
+    }
+
+    pub fn release_process_wait(&self) {
+        let mut state = self.agent.state.lock().expect("fixture agent");
+        state.hold_wait = false;
+        self.agent.changed.notify_all();
+    }
+
+    pub fn wait_entered(&self) -> bool {
+        self.agent.state.lock().expect("fixture agent").wait_entered
+    }
+
+    pub fn inject_session_update(&self, update: Value) {
+        let mut state = self
+            .agent
+            .state
+            .lock()
+            .expect("fixture agent lock poisoned");
+        SharedAgent::enqueue(
+            &mut state,
+            json!({
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "opaque-fixture-session",
+                    "update": update
+                }
+            }),
+        );
+        self.agent.changed.notify_all();
     }
 
     pub fn resource_access(&self) -> Option<ResourceAccess> {

@@ -74,7 +74,7 @@ request, a 60-second ceiling, and a three-second cleanup bound. The request
 sets `execution_authorized: false`; it is not an original-launch entrypoint.
 
 The replayable profile and result ledger are in
-[`preparation-record.json`](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-no-child-diagnostic/preparation-record.json).
+[`preparation-record.json`](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-no-child-diagnostic/preparation-record.json).
 The source harness is
 [`copilot-acp-no-child-diagnostic.py`](../../scripts/copilot-acp-no-child-diagnostic.py)
 and the task-owned native target is

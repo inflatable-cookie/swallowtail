@@ -33,7 +33,7 @@ unchanged.
 
 ## Retained records
 
-- [Original execution authority](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-host-permission-proof/original-execution-authority.json), SHA-256 `8df1d77fe399084345c0dd94c6b954428540d37e50380578542626fc0ad17eed`.
+- [Original execution authority](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-host-permission-proof/original-execution-authority.json), SHA-256 `8df1d77fe399084345c0dd94c6b954428540d37e50380578542626fc0ad17eed`.
 - [Fake-pass record](./435-copilot-acp-normal-host-permission-fake-pass.json), SHA-256 `135d5058ce49241a466fb4ddf97f2812bc34f8d7f24de275d2cd7c148df43760`.
 - [Consumed attempt record](./435-copilot-acp-normal-host-permission-attempt.json), SHA-256 `30f16a9f2d6b0e168b0486cacb71c0f96a719bc3f7f13687807a81c11731929c`.
 - [Sanitized original result](./435-copilot-acp-normal-host-permission-observation.json), SHA-256 `982d716e615daaa7d92612c74ae84ac13ab62c26fb19005841eb1ec09ea6ac94`.

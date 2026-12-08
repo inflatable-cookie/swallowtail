@@ -38,19 +38,16 @@ retained_execution_classifications = {
     ("provider_managed_recovery", "pi.sdk-sidecar"): "upstream_unsupported",
     (
         "retained_background_execution",
-        "gemini-cli.acp + gemini-cli.headless",
+        "gemini-cli.acp",
     ): "operation_shape_not_applicable",
     (
         "stream_reattachment",
-        "gemini-cli.acp + gemini-cli.headless",
+        "gemini-cli.acp",
     ): "operation_shape_not_applicable",
     (
         "provider_managed_recovery",
-        "gemini-cli.acp + gemini-cli.headless",
+        "gemini-cli.acp",
     ): "upstream_unsupported",
-    ("retained_background_execution", "gemini.live"): "operation_shape_not_applicable",
-    ("stream_reattachment", "gemini.live"): "upstream_unsupported",
-    ("provider_managed_recovery", "gemini.live"): "upstream_unsupported",
     (
         "retained_background_execution",
         "kimi-code.acp",
@@ -98,12 +95,6 @@ retained_execution_classifications = {
     ("provider_managed_recovery", "cline.acp"): "upstream_unsupported",
     (
         "retained_background_execution",
-        "cline.headless",
-    ): "operation_shape_not_applicable",
-    ("stream_reattachment", "cline.headless"): "operation_shape_not_applicable",
-    ("provider_managed_recovery", "cline.headless"): "selected_surface_absence",
-    (
-        "retained_background_execution",
         "copilot-cli.acp",
     ): "operation_shape_not_applicable",
     ("retained_background_execution", "opencode.acp"): "operation_shape_not_applicable",
@@ -129,7 +120,6 @@ working_resource_write_classifications = {
     ("working_resource", "openai-compatible.chat"): "operation_shape_not_applicable",
     ("bounded_workspace_text_write", "openai-compatible.chat"): "operation_shape_not_applicable",
     ("bounded_workspace_text_write", "cline.acp"): "selected_surface_absence",
-    ("bounded_workspace_text_write", "cline.headless"): "selected_surface_absence",
     ("bounded_workspace_text_write", "copilot-cli.acp"): "selected_surface_absence",
     ("bounded_workspace_text_write", "opencode.acp"): "selected_surface_absence",
     ("bounded_workspace_text_write", "goose.acp"): "selected_surface_absence",
@@ -144,10 +134,8 @@ working_resource_write_classifications = {
     ("bounded_workspace_text_write", "pi.sdk-sidecar"): "upstream_unsupported",
     (
         "bounded_workspace_text_write",
-        "gemini-cli.acp + gemini-cli.headless",
-    ): "contract_or_corpus_required",
-    ("working_resource", "gemini.live"): "operation_shape_not_applicable",
-    ("bounded_workspace_text_write", "gemini.live"): "operation_shape_not_applicable",
+        "gemini-cli.acp",
+    ): "selected_surface_absence",
     ("bounded_workspace_text_write", "opencode.http"): "upstream_unsupported",
     (
         "bounded_workspace_text_write",
@@ -159,7 +147,6 @@ working_resource_write_classifications = {
 owned_runtime_not_applicable = {
     "openai-compatible.chat",
     "cline.acp",
-    "cline.headless",
     "copilot-cli.acp",
     "opencode.acp",
     "goose.acp",
@@ -169,8 +156,7 @@ owned_runtime_not_applicable = {
     "claude-agent.acp",
     "claude-code.headless; claude-code.response-only",
     "pi.sdk-sidecar",
-    "gemini-cli.acp + gemini-cli.headless",
-    "gemini.live",
+    "gemini-cli.acp",
     "grok-build.acp",
     "kimi-code.acp",
     "codex.app-server; codex.exec",
@@ -179,7 +165,6 @@ owned_runtime_not_applicable = {
 rollover_not_applicable = {
     "openai-compatible.chat",
     "cline.acp",
-    "cline.headless",
     "copilot-cli.acp",
     "opencode.acp",
     "goose.acp",
@@ -189,7 +174,7 @@ rollover_not_applicable = {
     "claude-agent.acp",
     "claude-code.headless; claude-code.response-only",
     "pi.sdk-sidecar",
-    "gemini-cli.acp + gemini-cli.headless",
+    "gemini-cli.acp",
     "grok-build.acp",
     "kimi-code.acp",
     "codex.app-server; codex.exec",
@@ -210,11 +195,9 @@ residual_interface_not_runtime_ordered = {
     ("unverified_newer_allowed", route)
     for route in {
         "openai-compatible.chat",
-        "gemini.live",
     }
 }
 residual_exact_release_only = {
-    ("unverified_newer_allowed", "cline.headless"),
     ("unverified_newer_allowed", "copilot-cli.acp"),
     ("unverified_newer_allowed", "kiro.acp"),
     ("unverified_newer_allowed", "deepagents.acp"),
@@ -230,7 +213,6 @@ residual_operation_not_applicable = {
 } | {
     ("interactive_session", route)
     for route in {
-        "gemini.live",
     }
 } | {
     ("realtime_media_session", route)
@@ -238,7 +220,7 @@ residual_operation_not_applicable = {
         "claude-agent.acp",
         "claude-code.headless; claude-code.response-only",
         "pi.sdk-sidecar",
-        "gemini-cli.acp + gemini-cli.headless",
+        "gemini-cli.acp",
         "kimi-code.acp",
         "codex.app-server; codex.exec",
         "opencode.http",
@@ -249,7 +231,6 @@ residual_operation_not_applicable = {
         "goose.acp",
         "kiro.acp",
         "deepagents.acp",
-        "cline.headless",
     }
 }
 residual_no_provider_billing = {
@@ -259,7 +240,6 @@ residual_no_provider_billing = {
         "claude-code.headless; claude-code.response-only",
         "kimi-code.acp",
         "cline.acp",
-        "cline.headless",
         "copilot-cli.acp",
         "opencode.acp",
         "goose.acp",
@@ -272,14 +252,12 @@ residual_selected_surface_absence = {
 } | {
     ("billed_cost_evidence", route)
     for route in {
-        "gemini-cli.acp + gemini-cli.headless",
-        "gemini.live",
+        "gemini-cli.acp",
         "codex.app-server; codex.exec",
         "cursor-agent.acp",
         "pi.sdk-sidecar",
     }
 } | {
-    ("interactive_session", "cline.headless"),
     ("interactive_session", "opencode.http"),
 }
 residual_non_authoritative_cost = {

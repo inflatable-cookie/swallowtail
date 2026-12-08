@@ -201,10 +201,9 @@ an unlisted drop fails and so does a stale row. The route matrix, consumer
 front door and public-API gates share this rule. Public items inside a kept
 package stay reviewed through the exact `public-api-<current>` diff.
 
-Tom opened the 0.8 line on 2026-12-07 (reframe lane `reframe-0-8`). The
-[`0.8.0` release note](../../releases/0.8.0.md) now describes the prepared
-candidate, so the front door checks its inventories. `v0.7.1` stays the newest
-tag, and its baselines stay as tagged.
+Tom opened the 0.8 line on 2026-12-07 (reframe lane `reframe-0-8`). `v0.8.0`
+is the newest tag ([release note](../../releases/0.8.0.md)), and earlier
+baselines stay as tagged.
 
 ## Rust And Target Support
 
@@ -590,6 +589,21 @@ jobs passed at the authorized source commit. Post-tag `git ls-remote --tags`
 verified the tag object and peeled commit, and `effigy
 package:source-consumer` passed against the exact source commit. The immutable
 source identities and receipts are recorded in the [release note](../../releases/0.7.1.md).
+
+Authority does not cover registry publication, a GitHub Release object,
+consumer repins, new provider claims, or live work.
+
+## Approved v0.8.0 Tag Authority
+
+Tom authorised "Tag `v0.8.0` at `937d5a414b198aa6f4f6a4a5383bca7282b4e1fc`" on
+2026-12-08. Authority covers local annotated `v0.8.0` tag creation and its
+push to `git@github.com:inflatable-cookie/swallowtail.git` at exactly that
+commit. The tag object is `bffab84bfe94b59207d6a85da2b9937419d80a7c`.
+
+The qualifying canonical hosted `main` push CI run was `48157091781`; all 12
+jobs passed at the authorised source commit. Post-tag `git ls-remote --tags`
+verified the tag object and peeled commit. The source identities are recorded
+in the [release note](../../releases/0.8.0.md).
 
 Authority does not cover registry publication, a GitHub Release object,
 consumer repins, new provider claims, or live work.

@@ -19,15 +19,15 @@ New here? Two short reads get you from zero to a working run:
 
 ## Release Posture
 
-`0.8.0` is the current source candidate. See the
-[0.8.0 release notes](docs/releases/0.8.0.md). The current source tag is
-`v0.7.1` at `28cce84a85c43e759da310096ed5e5e048a26287`. Releases are
+`v0.8.0` is the current source tag, at
+`937d5a414b198aa6f4f6a4a5383bca7282b4e1fc`. See the
+[0.8.0 release notes](docs/releases/0.8.0.md). Releases are
 distributed as annotated Git tags from the
 [canonical repository](https://github.com/inflatable-cookie/swallowtail).
 There is no crates.io publication, GitHub Release object, binary bundle, or
 installer in this release line.
 
-The 16 candidate packages share version `0.8.0` and require Rust `1.97.1`.
+The 16 packages share version `0.8.0` and require Rust `1.97.1`.
 They provide 18 production routes: five specialised routes, twelve generic ACP
 descriptors and one OpenAI-compatible chat route. Routes cut since `v0.7.1`
 stay available from that tag.
@@ -38,8 +38,8 @@ Swallowtail does not choose a provider, model, credential, endpoint, executable,
 billing arrangement, or fallback.
 
 1. Choose a route from the [production matrix](docs/guides/provider-route-matrix.md)
-   for the `0.8.0` source, or the [tagged route matrix](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/guides/provider-route-matrix.md)
-   for v0.7.1.
+   for `v0.8.0`, or the [v0.7.1 route matrix](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/guides/provider-route-matrix.md)
+   for routes cut since.
 2. Read its canonical guide through the
    [integration guide map](docs/guides/integration-guide-map.md).
 3. Add only the adapter and shared packages your application imports.
@@ -53,8 +53,6 @@ management, and other portable features without hiding route differences.
 ## Install From The Source Tag
 
 Use the same Git URL and exact tag for every direct Swallowtail dependency.
-This example shows the pin for use once `v0.8.0` exists. Until then, use
-`v0.7.1` for tagged installs.
 
 <!-- source-install:start -->
 ```toml

@@ -11,6 +11,7 @@ pub(super) enum V2Event {
     Connected,
     Foreign,
     Ignored,
+    Unknown(String),
     InboxDelivered {
         inbox_id: String,
     },
@@ -283,7 +284,23 @@ pub(super) fn parse_event(data: &[u8], session_id: &str) -> Result<V2Event, Runt
         "form.cancelled" => Ok(V2Event::FormCancelled {
             form_id: prefixed_safe_id(payload, "id", "frm_")?,
         }),
-        _ if is_benign_session_event(kind) => Ok(V2Event::Ignored),
+        "session.inbox.enqueued"
+        | "session.instructions.updated"
+        | "session.step.started"
+        | "session.step.first-token"
+        | "session.step.streamed"
+        | "session.text.started"
+        | "session.reasoning.started"
+        | "session.tool.input.ended"
+        | "session.renamed" => Ok(V2Event::Ignored),
+        _ if kind.starts_with("session.")
+            && kind.len() <= 80
+            && kind.bytes().all(|b| {
+                b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.' || b == b'-'
+            }) =>
+        {
+            Ok(V2Event::Unknown(kind.to_owned()))
+        }
         _ => Ok(V2Event::Ignored),
     }
 }
@@ -457,10 +474,6 @@ fn is_server_wide_event(kind: &str) -> bool {
         || kind.starts_with("tui.")
         || kind.starts_with("experimental.")
         || kind.starts_with("rpc.")
-}
-
-fn is_benign_session_event(kind: &str) -> bool {
-    kind.starts_with("session.")
 }
 
 fn message_id(object: &Map<String, Value>, field: &str) -> Result<String, RuntimeFailure> {

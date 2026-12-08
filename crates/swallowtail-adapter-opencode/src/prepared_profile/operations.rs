@@ -1,10 +1,10 @@
 use super::input::{
-    OpenCodeCatalogueProfileInput, OpenCodeRunProfileInput, OpenCodeRunProfileParts,
-    OpenCodeSessionManagementInput, OpenCodeSessionProfileInput,
+    OpenCodeCatalogueProfileInput, OpenCodeRunProfileInput, OpenCodeSessionManagementInput,
+    OpenCodeSessionProfileInput,
 };
 use super::plan::{
     OpenCodePreparedEvidence, build_plan, failure, instance_with_capabilities,
-    management_requirements, requirements, run_requirements,
+    management_requirements, requirements,
 };
 use super::{
     OpenCodePreparedRunFuture, OpenCodePreparedSessionFuture, OpenCodePreparedSessionLoadFuture,
@@ -12,23 +12,21 @@ use super::{
 use crate::{OpenCodeHttpDriver, OpenCodePreparedIntegration};
 use swallowtail_core::{
     Capability, CapabilityConstraint, CapabilityProfile, CapabilityRequirement, DriverRole,
-    ModelCatalogEntry, ModelRoute, PreflightPlan, ProviderId, ProviderSessionActivityEvidence,
+    ModelCatalogEntry, ModelRoute, PreflightPlan, ProviderSessionActivityEvidence,
     ProviderSessionAffectedScope, ProviderSessionBindingOrigin, ProviderSessionCancellationPosture,
     ProviderSessionDeletionStrength, ProviderSessionInitialStateRequirement,
-    ProviderSessionManagementAction, ReasoningMode, ResourceAccess, ResourceRepresentation,
-    StructuredOutputEnforcement,
+    ProviderSessionManagementAction, ResourceAccess, ResourceRepresentation,
 };
 use swallowtail_runtime::{
-    AttachmentRole, BoxFuture, CancellationControl, CleanupOutcome, DeleteProviderSessionRequest,
+    BoxFuture, CancellationControl, CleanupOutcome, DeleteProviderSessionRequest,
     DirectContinuationTurnRequest, HostServices, InteractiveSessionDriver,
     InteractiveSessionHandle, LoadSessionRequest, LoadedSession, ModelCatalogDriver,
-    ModelCatalogRequest, OpenSessionRequest, OperationPolicy, PreparationFailure,
-    PreparedAccessEvidence, PreparedProviderSessionManagementEvidence, ProviderRetentionPolicy,
-    ProviderSessionManagementAgreement, ProviderSessionManagementBinding,
-    ProviderSessionManagementDriver, ProviderSessionManagementOutcome,
-    ProviderSessionManagementPlan, ResumeSessionRequest, RuntimeFailure, SchemaDocument,
-    SessionResumeBinding, StructuredOutputDescriptor, StructuredRunDriver, StructuredRunRequest,
-    TurnHandle, TurnRequest, WorkingResourceRef,
+    ModelCatalogRequest, OpenSessionRequest, PreparationFailure, PreparedAccessEvidence,
+    PreparedProviderSessionManagementEvidence, ProviderSessionManagementAgreement,
+    ProviderSessionManagementBinding, ProviderSessionManagementDriver,
+    ProviderSessionManagementOutcome, ProviderSessionManagementPlan, ResumeSessionRequest,
+    RuntimeFailure, SessionResumeBinding, StructuredRunDriver, StructuredRunRequest, TurnHandle,
+    TurnRequest, WorkingResourceRef,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -60,7 +58,7 @@ impl OpenCodePreparedCatalogue {
     /// Creates the stateless low-level HTTP driver.
     #[must_use]
     pub fn low_level_driver(&self) -> OpenCodeHttpDriver {
-        OpenCodeHttpDriver::new()
+        OpenCodeHttpDriver::for_prepared(self.evidence.server().endpoint().clone())
     }
 
     /// Dispatches the prepared model-catalogue request.
@@ -119,7 +117,7 @@ impl OpenCodePreparedRun {
     /// Creates the stateless low-level HTTP driver.
     #[must_use]
     pub fn low_level_driver(&self) -> OpenCodeHttpDriver {
-        OpenCodeHttpDriver::new()
+        OpenCodeHttpDriver::for_prepared(self.evidence.server().endpoint().clone())
     }
 
     /// Starts the prepared structured run.
@@ -166,7 +164,7 @@ impl OpenCodePreparedSession {
     /// Creates the stateless low-level HTTP driver.
     #[must_use]
     pub fn low_level_driver(&self) -> OpenCodeHttpDriver {
-        OpenCodeHttpDriver::new()
+        OpenCodeHttpDriver::for_prepared(self.evidence.server().endpoint().clone())
     }
 
     /// Opens a new provider session and binds its lifecycle management handle.
@@ -306,6 +304,7 @@ impl OpenCodePreparedSession {
 #[derive(Clone, Debug)]
 /// Prepared, separately authorized deletion of one inactive provider session.
 pub struct OpenCodePreparedDelete {
+    endpoint: crate::prepared::ApprovedEndpoint,
     evidence: PreparedProviderSessionManagementEvidence,
     request: DeleteProviderSessionRequest,
 }
@@ -334,7 +333,7 @@ impl OpenCodePreparedDelete {
         &self,
         services: HostServices,
     ) -> BoxFuture<'static, Result<ProviderSessionManagementOutcome, RuntimeFailure>> {
-        let driver = OpenCodeHttpDriver::new();
+        let driver = OpenCodeHttpDriver::for_prepared(self.endpoint.clone());
         let plan = self.plan().clone();
         let request = self.request.clone();
         Box::pin(async move { driver.delete_session(plan, request, services).await })
@@ -358,12 +357,15 @@ impl OpenCodePreparedIntegration {
         self.prepare_session_inner(input)
     }
 
-    /// Validates and prepares a structured run.
+    /// Reports the provider limitation for structured runs on OpenCode v2.
     pub fn prepare_run(
         &self,
-        input: OpenCodeRunProfileInput,
+        _input: OpenCodeRunProfileInput,
     ) -> Result<OpenCodePreparedRun, PreparationFailure> {
-        self.prepare_run_inner(input)
+        Err(failure(
+            "swallowtail.opencode.preparation.structured_run_unsupported",
+            "OpenCode v2 does not accept inline JSON Schema for harness-validated structured runs",
+        ))
     }
 
     /// Validates and prepares separate inactive-session deletion authority.

@@ -10,7 +10,8 @@ mod probe;
 mod validation;
 
 use instance::configured_instance;
-pub(crate) use instance::{all_capabilities, run_capabilities, working_resource_capability};
+pub(crate) use instance::{all_capabilities, working_resource_capability};
+pub(crate) use observation::ApprovedEndpoint;
 pub use observation::OpenCodePreparedServerObservation;
 use std::collections::BTreeSet;
 use swallowtail_core::{
@@ -119,10 +120,10 @@ impl OpenCodePreparedIntegration {
         self.available_host_services.iter().copied()
     }
 
-    /// Creates the stateless low-level HTTP driver.
+    /// Creates a low-level driver bound to the approved endpoint.
     #[must_use]
     pub fn low_level_driver(&self) -> crate::OpenCodeHttpDriver {
-        crate::OpenCodeHttpDriver::new()
+        crate::OpenCodeHttpDriver::for_prepared(self.server.endpoint().clone())
     }
 
     /// Rejects execution after the selected host or endpoint has drifted.

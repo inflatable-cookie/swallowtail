@@ -162,13 +162,14 @@ source, and optional requested turn id. Exact `inProgress`, `completed`,
 is `Unknown`; an absent requested turn fails closed. No `turn/start`,
 `turn/interrupt`, `thread/resume`, or lifecycle method is dispatched.
 
-`opencode.http` implements session-scoped reconciliation for qualified
-`1.14.48..=1.18.18` server segments. It revalidates health, exact session,
-directory, version, status, and bounded retained history. It issues no prompt,
-abort, delete, callback, import, load, or resume request.
-
-OpenCode `prompt_async` supplies no exact prompt/turn reference. `Active` and
-`InactiveUnresolved` are therefore honest; terminal states are unavailable.
+`opencode.http` checks the server's active map, inbox, pending inputs, and
+session timestamps without modifying provider state. OpenCode `2.4.5`
+exposes a caller-assigned inbox ID. Exact active and input-wait observations
+require that ID on the latest delivered user message with no trailing idle
+record. Exact completion, failure, and interruption also require an idle
+record that matches the stable session outcome. Absent turn evidence,
+newer activity, or restart ambiguity stays unresolved. The optional bounded
+replay comes from the same retained session.
 
 `kimi-code.local-server` implements exact-turn reconciliation for qualified
 externally attached `0.28.1..=0.37.2` servers. The restored checkpoint supplies

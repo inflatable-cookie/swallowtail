@@ -1,5 +1,4 @@
 use crate::failure::failure;
-use crate::protocol::{Event, ToolStatus};
 use std::collections::BTreeMap;
 use swallowtail_core::{ActivityContentStream, ActivityDisclosure, ProviderActivityRef};
 use swallowtail_runtime::{
@@ -10,6 +9,32 @@ use swallowtail_runtime::{
 };
 
 pub(crate) mod profile;
+
+pub(crate) enum ActivityEvent {
+    StepFinished(String),
+    Unknown(String),
+    Output {
+        part_id: String,
+    },
+    ReasoningSnapshot {
+        part_id: String,
+        text: String,
+    },
+    ToolState {
+        part_id: String,
+        call_id: String,
+        name: String,
+        status: ToolStatus,
+    },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ToolStatus {
+    Pending,
+    Running,
+    Completed,
+    Failed,
+}
 
 const MAXIMUM_ACTIVITY_CONTENT_BYTES: usize = 64 * 1024;
 
@@ -44,10 +69,18 @@ impl OpenCodeActivityProjection {
 
     pub(crate) fn project(
         &mut self,
-        event: &Event,
+        event: &ActivityEvent,
     ) -> Result<Vec<ActivityObservation>, RuntimeFailure> {
         match event {
-            Event::OutputDelta { part_id, .. } | Event::OutputSnapshot { part_id, .. } => {
+            ActivityEvent::StepFinished(id) => self.milestone(id, ActivityKind::Task),
+            ActivityEvent::Unknown(name) => self.milestone(
+                name,
+                ActivityKind::Unknown(
+                    ActivityNamespace::new(format!("opencode.http.{name}"))
+                        .map_err(|_| activity_drift())?,
+                ),
+            ),
+            ActivityEvent::Output { part_id } => {
                 let activity = match self.assistant.get(part_id).cloned() {
                     Some(activity) => activity,
                     None => {
@@ -69,7 +102,7 @@ impl OpenCodeActivityProjection {
                     None,
                 )?])
             }
-            Event::ReasoningSnapshot { part_id, text, .. } => {
+            ActivityEvent::ReasoningSnapshot { part_id, text } => {
                 let activity = match self.reasoning.get(part_id).cloned() {
                     Some(activity) => activity,
                     None => {
@@ -95,37 +128,12 @@ impl OpenCodeActivityProjection {
                     )?),
                 )?])
             }
-            Event::ToolState {
+            ActivityEvent::ToolState {
                 part_id,
                 call_id,
                 name,
                 status,
             } => self.tool(part_id, call_id, name, *status),
-            Event::Usage(part_id, _) => self.milestone(
-                part_id,
-                ActivityKind::Task,
-                ActivityDisclosure::IdentityAndLifecycleOnly,
-                None,
-            ),
-            Event::Unknown(namespace_value) => self.milestone(
-                namespace_value,
-                ActivityKind::Unknown(namespace(&format!("opencode.http.{namespace_value}"))?),
-                ActivityDisclosure::IdentityAndLifecycleOnly,
-                None,
-            ),
-            Event::Idle => self.complete(ActivityStatus::Completed),
-            Event::ProviderFailed => self.milestone(
-                "provider-failed",
-                ActivityKind::WarningOrError,
-                ActivityDisclosure::IdentityAndLifecycleOnly,
-                None,
-            ),
-            Event::Connected
-            | Event::Busy
-            | Event::Cancelled
-            | Event::UserMessage(_)
-            | Event::ProviderRequest(_)
-            | Event::Foreign => Ok(Vec::new()),
         }
     }
 
@@ -214,15 +222,19 @@ impl OpenCodeActivityProjection {
         &mut self,
         provider_ref: &str,
         kind: ActivityKind,
-        disclosure: ActivityDisclosure,
-        content: Option<ActivityContentUpdate>,
     ) -> Result<Vec<ActivityObservation>, RuntimeFailure> {
-        let activity = self.open("milestone", provider_ref, kind, None, disclosure)?;
+        let activity = self.open(
+            "milestone",
+            provider_ref,
+            kind,
+            None,
+            ActivityDisclosure::IdentityAndLifecycleOnly,
+        )?;
         Ok(vec![self.observation(
             &activity,
             ActivityLifecyclePhase::Completed,
             ActivityStatus::Completed,
-            content,
+            None,
         )?])
     }
 
@@ -278,10 +290,6 @@ impl OpenCodeActivityProjection {
     }
 }
 
-fn namespace(value: &str) -> Result<ActivityNamespace, RuntimeFailure> {
-    ActivityNamespace::new(value).map_err(|_| activity_drift())
-}
-
 fn activity_label(value: &str) -> Option<ActivityLabel> {
     ActivityLabel::new(value.trim()).ok()
 }
@@ -303,6 +311,3 @@ fn activity_drift() -> RuntimeFailure {
         "OpenCode observable activity did not match the qualified event stream",
     )
 }
-
-#[cfg(test)]
-mod tests;

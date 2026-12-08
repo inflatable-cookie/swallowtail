@@ -155,12 +155,6 @@ impl OpenCodePreparedIntegration {
         require_reconciliation_qualified(self)?;
         let (request_id, model, binding, interrupted_turn_id, provider_turn_ref, bounds, deadline) =
             input.into_parts();
-        if provider_turn_ref.is_some() {
-            return Err(failure(
-                "swallowtail.opencode.preparation.session_reconciliation_turn_ref_unsupported",
-                "OpenCode session reconciliation is session-scoped and accepts no provider turn reference",
-            ));
-        }
         let reconciliation = CapabilityRequirement::new(
             Capability::ProviderSessionReconciliation,
             [
@@ -203,7 +197,7 @@ impl OpenCodePreparedIntegration {
             ProviderSessionReconciliationAgreement::new(
                 binding,
                 interrupted_turn_id,
-                None,
+                provider_turn_ref,
                 bounds,
                 deadline,
             ),

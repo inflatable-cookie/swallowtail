@@ -1,32 +1,3 @@
-enum TurnSignal {
-    Data(Vec<u8>),
-    Failure(RuntimeFailure),
-    Closed,
-    Deadline,
-}
-
-async fn next_signal(
-    subscription: &mut Subscription,
-    deadline: &mut Option<BoxFuture<'static, DeadlineObservation>>,
-) -> TurnSignal {
-    poll_fn(|context| {
-        if let Poll::Ready(item) = subscription.poll_next(context) {
-            return Poll::Ready(match item {
-                Some(Ok(data)) => TurnSignal::Data(data),
-                Some(Err(error)) => TurnSignal::Failure(error),
-                None => TurnSignal::Closed,
-            });
-        }
-        if let Some(deadline) = deadline
-            && deadline.as_mut().poll(context).is_ready()
-        {
-            return Poll::Ready(TurnSignal::Deadline);
-        }
-        Poll::Pending
-    })
-    .await
-}
-
 fn validate_open(
     plan: &PreflightPlan,
     request: &OpenSessionRequest,
@@ -126,18 +97,6 @@ fn validate_attachment_request(
     Ok((callbacks, validate_attachment_plan(plan, services)?))
 }
 
-fn validate_turn(
-    request: &TurnRequest,
-    services: &HostServices,
-    image_attachments: bool,
-) -> Result<(), RuntimeFailure> {
-    validate_attachments(request.attachments(), services, image_attachments)?;
-    if request.structured_output().is_some() {
-        return Err(unsupported("structured turn output"));
-    }
-    validate_deadline(request.deadline(), services)
-}
-
 fn provider_callbacks(plan: &PreflightPlan) -> Result<bool, RuntimeFailure> {
     let namespaces = plan
         .requirements()
@@ -167,7 +126,7 @@ fn active_turn_detachment(plan: &PreflightPlan) -> Result<bool, RuntimeFailure> 
         return Ok(false);
     };
     if !matches!(
-        classify_plan(plan)?.assessment(),
+        classify_plan(plan)?,
         InterfaceCompatibilityAssessment::Qualified(_)
     ) {
         return Err(failure(
@@ -244,39 +203,6 @@ fn validate_attachment_plan(
     Ok(true)
 }
 
-fn validate_attachments<'a>(
-    attachments: impl ExactSizeIterator<Item = &'a swallowtail_runtime::AttachmentDescriptor>,
-    services: &HostServices,
-    enabled: bool,
-) -> Result<(), RuntimeFailure> {
-    if (attachments.len() != 0) && !enabled {
-        return Err(failure(
-            "swallowtail.opencode.attachment_plan_mismatch",
-            "OpenCode turn attachment was not authorized by its session plan",
-        ));
-    }
-    if attachments.len() > 1 {
-        return Err(unsupported("more than one turn attachment"));
-    }
-    for attachment in attachments {
-        if attachment.media_type() != "image/png"
-            || attachment.role() != swallowtail_runtime::AttachmentRole::Input
-            || attachment
-                .known_length()
-                .is_some_and(|length| length > 1024 * 1024)
-        {
-            return Err(unsupported("non-PNG or oversized turn attachment"));
-        }
-    }
-    if enabled && services.attachment().is_none() {
-        return Err(failure(
-            "swallowtail.opencode.attachment_service_missing",
-            "OpenCode attachment input requires an attachment service",
-        ));
-    }
-    Ok(())
-}
-
 fn validate_deadline(
     deadline: Option<Deadline>,
     services: &HostServices,
@@ -294,6 +220,51 @@ fn validate_deadline(
                 "OpenCode deadline elapsed before provider work",
             ));
         }
+    }
+    Ok(())
+}
+
+
+fn require_services(services: &HostServices, session: bool) -> Result<(), RuntimeFailure> {
+    if services.blocking_work().is_none()
+        || services.time().is_none()
+        || services.network().is_none()
+        || services.credential().is_none()
+        || (session && (services.task().is_none() || services.working_resource().is_none()))
+    {
+        Err(failure(
+            "swallowtail.opencode.host_services_missing",
+            "OpenCode HTTP required host services are unavailable",
+        ))
+    } else {
+        Ok(())
+    }
+}
+
+fn require_continuity(plan: &PreflightPlan, capability: Capability) -> Result<(), RuntimeFailure> {
+    let requirement = plan
+        .requirements()
+        .capabilities()
+        .find(|requirement| requirement.capability() == capability)
+        .ok_or_else(|| {
+            failure(
+                "swallowtail.opencode.continuity_capability_mismatch",
+                "OpenCode continuity capability does not match its preflight plan",
+            )
+        })?;
+    if capability == Capability::LoadSession
+        && (!requirement.constraints().any(|constraint| {
+            constraint
+                == &CapabilityConstraint::ReplayMaximumItems(CONTINUITY_MAXIMUM_ITEMS as u32)
+        }) || !requirement.constraints().any(|constraint| {
+            constraint
+                == &CapabilityConstraint::ReplayMaximumBytes(CONTINUITY_MAXIMUM_BYTES as u64)
+        }))
+    {
+        return Err(failure(
+            "swallowtail.opencode.continuity_capability_mismatch",
+            "OpenCode continuity bounds do not match its preflight plan",
+        ));
     }
     Ok(())
 }

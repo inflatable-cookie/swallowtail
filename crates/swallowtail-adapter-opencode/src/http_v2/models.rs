@@ -1,14 +1,17 @@
-use super::{Attachment, Location, ReadControl, get, malformed};
+use super::{Attachment, Location, Read, ReadControl, binding_mismatch, finish, get, malformed};
+use crate::access::AccessLeases;
 use crate::failure::failure;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::Duration;
 use swallowtail_core::{
     IntegrationFamilyId, ModelCatalogEntry, ModelCatalogObservations, ModelId, ModelMetadata,
     ModelTokenLimits, PreflightPlan, ProviderId,
 };
-use swallowtail_runtime::{HostServices, RuntimeFailure, ScopeId, WorkingResourceRef};
+use swallowtail_runtime::{Deadline, HostServices, RuntimeFailure, ScopeId, WorkingResourceRef};
 
 pub(crate) struct ModelCatalogue {
+    directory: String,
     models: BTreeMap<(String, String), Model>,
 }
 
@@ -17,7 +20,7 @@ struct Model {
     variants: BTreeSet<String>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Eq, PartialEq, Serialize)]
 pub(crate) struct ModelRef {
     id: String,
     #[serde(rename = "providerID")]
@@ -26,7 +29,21 @@ pub(crate) struct ModelRef {
     variant: Option<String>,
 }
 
+impl ModelRef {
+    pub(super) fn matches_current(&self, current: &Self) -> bool {
+        // The shipped server canonicalizes an omitted variant to "default".
+        self.id == current.id
+            && self.provider_id == current.provider_id
+            && self.variant.as_deref().unwrap_or("default")
+                == current.variant.as_deref().unwrap_or("default")
+    }
+}
+
 impl ModelCatalogue {
+    pub(crate) fn directory(&self) -> &str {
+        &self.directory
+    }
+
     pub(crate) fn entries(&self) -> impl ExactSizeIterator<Item = &ModelCatalogEntry> {
         self.models.values().map(|model| &model.entry)
     }
@@ -69,26 +86,122 @@ impl Attachment {
     ) -> Result<ModelCatalogue, RuntimeFailure> {
         let (catalogue, _) = self
             .read(plan, resource, scope, services, control, async |read| {
-                let directory = read.directory()?;
-                let (catalogue, _) = read
-                    .get::<Located<Vec<WireModel>>>(
-                        get("/api/model")
-                            .with_query("location[directory]", directory)
-                            .with_query("types", "chat"),
-                    )
-                    .await?;
-                catalogue.location.check(directory)?;
-                let (default, _) = read
-                    .get::<Located<Option<WireModel>>>(
-                        get("/api/model/default").with_query("location[directory]", directory),
-                    )
-                    .await?;
-                default.location.check(directory)?;
-                ModelCatalogue::project(catalogue.data, default.data)
+                read.model_catalogue(Some(read.directory()?)).await
             })
             .await?;
         Ok(catalogue)
     }
+
+    pub(crate) async fn server_models(
+        &self,
+        scope: ScopeId,
+        services: &HostServices,
+        control: ReadControl<'_>,
+    ) -> Result<ModelCatalogue, RuntimeFailure> {
+        self.check_binding(&self.plan, services)?;
+        control.check(services)?;
+        let mut access = AccessLeases::acquire(&self.plan, scope.clone(), services, None).await?;
+        let read = Read {
+            endpoint: &access.endpoint,
+            directory: None,
+            scope,
+            services,
+            control,
+        };
+        let result = async {
+            if !self.matches_endpoint(read.endpoint) {
+                return Err(binding_mismatch());
+            }
+            read.verify_version().await?;
+            read.model_catalogue(None).await
+        }
+        .await;
+        finish(result, access.release(services).await)
+    }
+}
+
+impl Read<'_> {
+    async fn model_catalogue(
+        &self,
+        directory: Option<&str>,
+    ) -> Result<ModelCatalogue, RuntimeFailure> {
+        let located = |route: &str| match directory {
+            Some(directory) => get(route).with_query("location[directory]", directory),
+            None => get(route),
+        };
+        self.await_plugins(located("/api/plugin"), directory)
+            .await?;
+        let (catalogue, _) = self
+            .get::<Located<Vec<WireModel>>>(located("/api/model").with_query("types", "chat"))
+            .await?;
+        let (default, _) = self
+            .get::<Located<Option<WireModel>>>(located("/api/model/default"))
+            .await?;
+        let directory = directory.unwrap_or(&catalogue.location.directory);
+        if !directory.starts_with('/') {
+            return Err(binding_mismatch());
+        }
+        catalogue.location.check(directory)?;
+        default.location.check(directory)?;
+        ModelCatalogue::project(directory.to_owned(), catalogue.data, default.data)
+    }
+
+    async fn await_plugins(
+        &self,
+        request: swallowtail_transport_http::HttpRequest,
+        directory: Option<&str>,
+    ) -> Result<(), RuntimeFailure> {
+        let time = self.services.time().ok_or_else(|| {
+            failure(
+                "swallowtail.opencode.v2.time_service_missing",
+                "Plugin settlement requires host time",
+            )
+        })?;
+        let limit = time.now().saturating_add_duration(Duration::from_secs(5));
+        let limit = self
+            .control
+            .deadline
+            .map_or(limit, |deadline| limit.min(deadline.instant()));
+        let read = Read {
+            control: ReadControl {
+                deadline: Some(Deadline::at(limit)),
+                ..self.control
+            },
+            endpoint: self.endpoint,
+            directory: self.directory,
+            scope: self.scope.clone(),
+            services: self.services,
+        };
+        loop {
+            let (plugins, _) = read
+                .get::<Located<Vec<PluginInfo>>>(request.clone())
+                .await?;
+            if let Some(directory) = directory {
+                plugins.location.check(directory)?;
+            }
+            if !plugins.data.is_empty() {
+                return Ok(());
+            }
+            let next = time
+                .now()
+                .saturating_add_duration(Duration::from_millis(25))
+                .min(limit);
+            time.wait_until(Deadline::at(next)).await;
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct PluginInfo {
+    #[serde(rename = "state")]
+    _state: PluginState,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "status", rename_all = "lowercase")]
+enum PluginState {
+    Active,
+    Failed,
 }
 
 #[derive(Deserialize)]
@@ -128,7 +241,11 @@ struct Variant {
 }
 
 impl ModelCatalogue {
-    fn project(rows: Vec<WireModel>, default: Option<WireModel>) -> Result<Self, RuntimeFailure> {
+    fn project(
+        directory: String,
+        rows: Vec<WireModel>,
+        default: Option<WireModel>,
+    ) -> Result<Self, RuntimeFailure> {
         let default_key = default.as_ref().map(|row| (&row.provider_id, &row.id));
         let mut models = BTreeMap::new();
         for row in rows {
@@ -175,7 +292,7 @@ impl ModelCatalogue {
                 ));
             }
         }
-        Ok(Self { models })
+        Ok(Self { directory, models })
     }
 }
 

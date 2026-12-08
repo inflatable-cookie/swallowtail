@@ -70,7 +70,7 @@ pub(super) fn validate_probe(
     Ok(())
 }
 
-pub(super) fn health_failure(error: RuntimeFailure) -> PreparationFailure {
+pub(super) fn info_failure(error: RuntimeFailure) -> PreparationFailure {
     let stage = match error.diagnostic().code() {
         "swallowtail.opencode.version_invalid" => PreparationStage::VersionParse,
         "swallowtail.opencode.version_unsupported" => PreparationStage::CompatibilityClassification,

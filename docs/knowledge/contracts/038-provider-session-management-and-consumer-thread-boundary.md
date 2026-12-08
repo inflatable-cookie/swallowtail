@@ -225,31 +225,18 @@ versions remain visible and unverified.
 
 ### OpenCode HTTP/SSE
 
-The qualified attached OpenCode `1.14.48..=1.18.18` range exposes
-`DELETE /session/{sessionID}` at every supported point. Exact tagged schema,
-handler, removal-core, middleware, and test evidence qualifies:
+Exact OpenCode `2.4.5` exposes `DELETE /api/session/{sessionID}` and
+reports successful deletion with HTTP 204. Swallowtail requires caller
+inactivity and checks the exact session and active map before dispatch.
+The underlying endpoint can interrupt a racing execution, so callers
+close their handles and exclude concurrent activation while deleting.
 
-- `true` after provider-declared session-data deletion
-- `ProviderDataDeleted`, never `ProviderHardDeleted`
-- `ProviderDefinedDescendants` because the provider recursively deletes child
-  sessions before the selected target
-- `404` provider rejection for a missing or repeated target; absence is not
-  reported as already-deleted success
-- optional server Basic authentication with `401` rejection when configured
-- unconfirmed provider truth for 5xx, disconnect, cancellation, or deadline
-  after dispatch
+Deletion reports `ProviderDataDeleted` with
+`ProviderDefinedDescendants`. A missing target fails before dispatch.
+A disconnect, deadline, or ambiguous response after dispatch stays
+unconfirmed. Closing a local handle leaves the attached server running.
+[Shipped qualification](../../research/504-opencode-http-2-4-5-qualification.md).
 
-The provider route has no busy guard. Releases `1.14.51` and later add
-background-job cancellation during deletion, but no supported release proves
-safe active-handle management. Swallowtail therefore requires the bound
-target to be inactive across the full range.
-
-This classification covers OpenCode-declared session, message, history, and
-provider-defined descendant data. It does not claim secure erasure, deletion
-of provider API service data, account analytics, logs, or backups, or
-ownership of the attached server. Stable releases newer than `1.18.18` remain
-visible and unverified under Contract 029; they do not extend the guaranteed
-range.
 
 ### Kimi Code Local Server
 

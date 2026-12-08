@@ -41,7 +41,7 @@ existing cancellation behavior.
 
 `OpenCodeSessionProfileInput::with_active_turn_detachment()` selects the first
 production mapping. It is available only for read-only interactive sessions on
-the qualified `opencode.http` range.
+qualified OpenCode `2.4.5`.
 
 The selected plan binds:
 
@@ -50,7 +50,7 @@ The selected plan binds:
 - the exact OpenCode instance, route, model, resource, and access posture
 - `SessionResumeBinding` persistence and session-scoped reconciliation
 
-The driver closes and joins its SSE client without issuing `/abort`, another
+The driver closes and joins its SSE client without interrupting the provider session, another
 prompt, a callback answer, load, resume, import, status, or deletion request.
 The external OpenCode server and provider session remain outside Swallowtail's
 ownership.
@@ -76,7 +76,7 @@ profile. The shape of a detachment is fixed regardless of route:
 ```rust
 // Select a callback-free, durable profile before dispatch.
 let prepared_session = opencode.prepare_session(
-    OpenCodeSessionProfileInput::new(/* model, resource, instructions */)
+    OpenCodeSessionProfileInput::new(request_id, model, resource)
         .with_active_turn_detachment(),
 )?;
 let handle = prepared_session.open_session(services).await?;
@@ -98,5 +98,5 @@ effigy check:examples
 effigy qa:docs
 ```
 
-Live controlled shutdown against an attached OpenCode server remains a
-separately operator-gated probe, never deterministic acceptance.
+The shipped proof closes the detached handle, observes active provider work,
+then reconciles the completed turn by its inbox reference.

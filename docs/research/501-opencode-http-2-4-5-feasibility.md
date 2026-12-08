@@ -4,7 +4,9 @@ OpenCode 2.4.5 has the attached-server, session, and replay primitives needed
 for most of the specialised route. Its shipped session APIs lack the
 harness-validated inline JSON Schema input required by
 [Contract 040](../knowledge/contracts/040-generation-control-application-and-enforcement.md#structured-output).
-That gap blocks the structured-run path and the v2 cutover.
+That gap blocks structured runs. On 2026-12-07 Tom approved the v2
+cutover with structured runs classified as a provider limitation until an
+official release ships inline schema input. [Qualification](504-opencode-http-2-4-5-qualification.md).
 
 ## Exact artifact
 
@@ -101,8 +103,8 @@ scope on records that carry it and keep provider IDs and opaque data out of
 public diagnostics. For an interrupted stream, reconcile read-only first.
 Interrupt, delete and close retain separate meanings.
 
-Before a cutover, obtain a shipped inline-schema path with proven harness
-enforcement, zero schema retries, and unambiguous terminal and replay
+Reopen structured runs after a release ships inline schema input with proven
+harness enforcement, zero schema retries, and unambiguous terminal and replay
 evidence. Treat schema loss under recovery as a refusal. Ordinary prompt
 instructions, the decisions API and local post-validation cannot provide
 the existing enforcement source. A change to that guarantee requires
@@ -114,3 +116,11 @@ migration is independent.
 [Pinned server session handlers](https://github.com/anomalyco/opencode/blob/6e474f60d61ae1fd2863b4bd00a7a0c5bf783d37/packages/server/src/handlers/session.ts) ·
 [Pinned generation handlers](https://github.com/anomalyco/opencode/blob/6e474f60d61ae1fd2863b4bd00a7a0c5bf783d37/packages/server/src/handlers/generate.ts) ·
 [Pinned native session event schemas](https://github.com/anomalyco/opencode/blob/6e474f60d61ae1fd2863b4bd00a7a0c5bf783d37/packages/schema/src/session-event.ts)
+
+## Feature-matrix findings
+
+| Route | Feature | Kind | Shipped finding |
+| --- | --- | --- | --- |
+| `opencode.http` | `structured_run` | `provider_limitation` | No session execution surface accepts inline JSON Schema and a retry limit. |
+| `opencode.http` | `structured_output` | `provider_limitation` | Prompt and generation expose text and files without a schema or validated output record. |
+| `opencode.http` | `reasoning_selection` | `provider_limitation` | A variant can set arbitrary settings, headers, and body. The catalogue does not classify generic variants as portable reasoning modes. |

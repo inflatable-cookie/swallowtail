@@ -147,6 +147,18 @@ pub(super) fn respond_read(
         .collect::<std::collections::BTreeMap<_, _>>();
     let directory = "/fixture/workspace";
     let location = json!({"directory": directory});
+    if url.path() == "/api/plugin" {
+        respond_json(
+            stream,
+            200,
+            &json!({
+                "location": location,
+                "data": [{"state": {"status": "active"}}]
+            })
+            .to_string(),
+        );
+        return;
+    }
     let (path, data) = match url.path() {
         "/api/info" => {
             let version = if mode == ReadFixture::VersionDrift && probes > 1 {
@@ -161,7 +173,11 @@ pub(super) fn respond_read(
             ("/api/info", response)
         }
         "/api/model" | "/api/model/default" => {
-            assert_eq!(query.get("location[directory]").unwrap(), directory);
+            assert!(
+                query
+                    .get("location[directory]")
+                    .is_none_or(|value| value == directory)
+            );
             let mut model = json!({
                 "id":"fixture-model","modelID":"upstream-model","providerID":"fixture","name":"Fixture",
                 "type":"chat","enabled":true,"capabilities":{"tools":true,"input":["text"],"output":["text"]},

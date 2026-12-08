@@ -91,13 +91,11 @@ No normal internal edge points upward. Workspace paths keep the source tag
 self-contained. Compatible version requirements preserve coordinated package
 identity without claiming registry availability.
 
-No adapter depends on `swallowtail-host-local`. A route that needs local
-facilities binds them through provider-neutral runtime ports —
+Adapters bind shared local facilities through runtime ports such as
 `RegisteredToolCourierService` for the mediated-stdio courier and
-`FrozenGuardedNodeCapture` plus `ExpectedSource` for a frozen guarded capture —
-and the host composition, not the adapter, owns the concrete local behavior.
-`swallowtail-host-local` stays an adapter dev-dependency for tests that compose
-a real local host.
+`FrozenGuardedNodeCapture` plus `ExpectedSource` for a frozen guarded capture.
+The owned OpenCode HTTP entry depends on `swallowtail-host-local` for binary
+approval and sandboxed process lifecycle on Darwin arm64.
 
 Release metadata, dependency topology, and semantic API checks distinguish the
 20-package current source and its 23-route inventory from the immutable

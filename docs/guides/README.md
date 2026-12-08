@@ -26,6 +26,7 @@ contracts or architecture.
 - [Grok Build Prepared Integration](grok-build-prepared-integration.md)
 - [Kimi Code Prepared Integration](kimi-prepared-integration.md)
 - [Kiro ACP Prepared Integration](kiro-acp-prepared-integration.md)
+- [Oh My Pi ACP Prepared Integration](oh-my-pi-acp-prepared-integration.md)
 - [OpenAI-Compatible Prepared Integration](openai-compatible-prepared-integration.md)
 - [Observable Activity](observable-activity.md)
 - [Ordinary Operation Lifecycle](ordinary-operation-lifecycle.md)

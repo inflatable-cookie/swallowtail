@@ -10,7 +10,7 @@ fn cursor_descriptor_binds_exact_calendar_builds_and_subscription_profile() {
     assert_eq!(CURSOR.route_id(), "cursor-agent.acp");
     assert_eq!(CURSOR.executable_name(), "cursor-agent");
     assert_eq!(CURSOR.release_axis(), "cursor-agent.release-date");
-    assert_eq!(CURSOR.latest_qualified_release(), "2026-10-01");
+    assert_eq!(CURSOR.latest_qualified_release(), Some("2026-10-01"));
     assert_eq!(CURSOR.http_mcp_server_name(), None);
     assert_eq!(CURSOR.install_guidance(), None);
 
@@ -45,7 +45,9 @@ fn cursor_descriptor_binds_exact_calendar_builds_and_subscription_profile() {
     );
     assert!(profile.credential_reference().is_none());
 
-    let claim = CURSOR.compatibility_claim();
+    let claim = CURSOR
+        .compatibility_claim()
+        .expect("cursor compatibility claim");
     assert_eq!(claim.id().as_str(), "cursor-agent.acp.release-window-3");
     for (raw, date) in [
         ("2026.07.01-41b2de7", "2026-07-01"),
@@ -100,7 +102,7 @@ fn grok_descriptor_binds_exact_runtime_builds_claims_and_cached_token_auth() {
     assert_eq!(GROK.route_id(), "grok-build.acp");
     assert_eq!(GROK.executable_name(), "grok");
     assert_eq!(GROK.release_axis(), "grok-build.executable");
-    assert_eq!(GROK.latest_qualified_release(), "1.0.46");
+    assert_eq!(GROK.latest_qualified_release(), Some("1.0.46"));
     assert_eq!(GROK.http_mcp_server_name(), None);
 
     let guidance = GROK.install_guidance().expect("grok install guidance");
@@ -140,7 +142,9 @@ fn grok_descriptor_binds_exact_runtime_builds_claims_and_cached_token_auth() {
         SupportAuthority::ProviderSupported
     );
 
-    let claim = GROK.compatibility_claim();
+    let claim = GROK
+        .compatibility_claim()
+        .expect("grok compatibility claim");
     assert_eq!(claim.id().as_str(), "grok-build.acp.executable-window-2");
     for (output, expected_version, expected_status) in [
         (
@@ -230,7 +234,7 @@ fn kimi_descriptor_preserves_authority_cap_exclusions_and_agent_identity() {
     assert_eq!(KIMI.route_id(), "kimi-code.acp");
     assert_eq!(KIMI.executable_name(), "kimi");
     assert_eq!(KIMI.release_axis(), "kimi-code.executable");
-    assert_eq!(KIMI.latest_qualified_release(), "0.38.0");
+    assert_eq!(KIMI.latest_qualified_release(), Some("0.38.0"));
     assert_eq!(KIMI.http_mcp_server_name(), None);
 
     let descriptor = KIMI.driver_descriptor();
@@ -257,7 +261,9 @@ fn kimi_descriptor_preserves_authority_cap_exclusions_and_agent_identity() {
         SupportAuthority::IntegrationMaintainerSupported
     );
 
-    let claim = KIMI.compatibility_claim();
+    let claim = KIMI
+        .compatibility_claim()
+        .expect("kimi compatibility claim");
     assert_eq!(claim.id().as_str(), "kimi.acp.executable-window-5");
     assert!(matches!(
         claim.assess(&InterfaceVersion::new("0.28.1").expect("ver")),

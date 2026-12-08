@@ -71,7 +71,7 @@ Run only the relevant static truth:
 - `effigy qa:docs` for docs
 - `effigy qa:routes` for route, lifecycle, feature, or activity matrices
 - `effigy format:check` for Rust formatting across the workspace
-- `effigy format:check:current-claude-agent-acp` for a read-only format check
+- `effigy format:check` for a read-only workspace format check
   of the Claude Agent adapter package
 - `effigy format:package <pkg>...` for Rust formatting of one to four exact
   workspace packages; runs `cargo fmt` for that scope only. The check-only

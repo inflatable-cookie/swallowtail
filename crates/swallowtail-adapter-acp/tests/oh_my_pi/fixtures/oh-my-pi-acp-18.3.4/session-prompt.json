@@ -1,0 +1,62 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 3,
+    "method": "session/prompt",
+    "params": {
+      "sessionId": "01a254b2-85f4-7304-b1e8-7cafe4c3f3cd",
+      "prompt": [
+        { "type": "text", "text": "Say hello." }
+      ]
+    }
+  },
+  "updates": [
+    {
+      "sessionUpdate": "available_commands_update",
+      "availableCommands": [
+        { "name": "model", "description": "Show current model selection" },
+        { "name": "compact", "description": "Compact the conversation", "input": { "hint": "[soft|remote|snapcompact] [focus]" } }
+      ]
+    },
+    {
+      "sessionUpdate": "session_info_update",
+      "updatedAt": "2026-12-08T08:45:55.790Z"
+    },
+    {
+      "sessionUpdate": "agent_message_chunk",
+      "messageId": "731bffbf-e5af-48de-8b0a-e9ab2a463da8",
+      "content": { "type": "text", "text": "Hello " }
+    },
+    {
+      "sessionUpdate": "agent_message_chunk",
+      "messageId": "731bffbf-e5af-48de-8b0a-e9ab2a463da8",
+      "content": { "type": "text", "text": "from omp fake." }
+    },
+    {
+      "sessionUpdate": "usage_update",
+      "size": 32768,
+      "used": 11
+    },
+    {
+      "sessionUpdate": "session_info_update",
+      "updatedAt": "2026-12-08T08:46:15.566Z"
+    }
+  ],
+  "result": {
+    "stopReason": "end_turn",
+    "usage": {
+      "inputTokens": 11,
+      "outputTokens": 4,
+      "totalTokens": 15
+    }
+  },
+  "expected_output": "Hello from omp fake.",
+  "observed_against": {
+    "executable": "omp",
+    "version": "18.3.4",
+    "executable_sha256": "10a79c56fc459245eac41d5b4318cd7fce88a1dea294d00593859346ada7aa8a",
+    "transport": "local 127.0.0.1 loopback fake OpenAI-compatible SSE server",
+    "isolated_home": true,
+    "live_provider_turn": false
+  }
+}

@@ -162,7 +162,7 @@ fn applicability(neighbour: bool) -> ConsumerRouteApplicability {
         .with_execution_layers([ExecutionLayer::HarnessInteraction])
         .with_operation_shapes([OperationShape::InteractiveSession])
         .with_required_host_services(DriverRole::InteractiveSession, SERVICES)
-        .with_interface_compatibility(GOOSE.compatibility_claim())
+        .with_interface_compatibility(GOOSE.compatibility_claim().expect("goose claim"))
     } else {
         GOOSE.driver_descriptor()
     };

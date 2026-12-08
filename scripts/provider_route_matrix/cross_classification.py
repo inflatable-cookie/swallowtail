@@ -247,6 +247,25 @@ def load_matrix(root: Path, matrix: Path) -> tuple[list[dict[str, str]], list[st
                 evidence_packet(root, ref, route, feature)
             if row[feature].strip().casefold() == "withheld" and kind != "producer_gap":
                 fail(f"{route} {feature} is withheld but is not a producer_gap")
+        if "no qualified release" in row["guaranteed_version_posture"].casefold():
+            claimed_available = [
+                feature
+                for feature in (
+                    "interactive_session",
+                    "structured_run",
+                    "realtime_media_session",
+                    "streaming_events",
+                    "cancellation_or_interruption",
+                    "working_resource",
+                    "prepared_facade",
+                )
+                if feature in row and row[feature].strip().casefold() == "yes"
+            ]
+            if claimed_available:
+                fail(
+                    f"{route} has no qualified release and cannot report "
+                    f"available features: {claimed_available}"
+                )
         reasons = producer_gap_reasons(row["notes"], route)
         producer_features = {feature for feature, kind in kinds.items() if kind == "producer_gap"}
         if set(reasons) != producer_features:

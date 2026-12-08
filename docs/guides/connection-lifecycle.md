@@ -208,7 +208,6 @@ after this handoff; this facade does not start a session.
 Compile-tested Contract 057 examples:
 
 - [Codex app-server](../../crates/swallowtail-adapter-codex/examples/connection_lifecycle.rs)
-- [Claude Agent ACP](../../crates/swallowtail-adapter-claude-agent/examples/connection_lifecycle.rs)
 
 Realized addable-route sequences:
 

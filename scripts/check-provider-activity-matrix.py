@@ -17,6 +17,7 @@ from provider_route_matrix.route_inventory import (  # noqa: E402
     production_routes as inventory_production_routes,
 )
 MATRIX = REPO_ROOT / "docs/guides/provider-solution-activity-matrix.csv"
+FEATURE_MATRIX = REPO_ROOT / "docs/guides/provider-solution-feature-matrix.csv"
 ROUTE_MATRIX = REPO_ROOT / "docs/guides/provider-route-matrix.md"
 HARNESS_INVENTORY = (
     REPO_ROOT
@@ -280,13 +281,26 @@ def main() -> None:
             f"missing={missing}, extra={extra}, changed={changed}"
         )
 
-    if len(rows) != 27:
-        raise SystemExit("provider activity matrix must contain exactly 27 rows")
+    if len(rows) != 24:
+        raise SystemExit("provider activity matrix must contain exactly 24 rows")
     counts = Counter(row["activity_profile"] for row in rows)
-    if counts != Counter({"available": 19, "unavailable": 1, "not-applicable": 7}):
+    if counts != Counter({"available": 16, "unavailable": 2, "not-applicable": 6}):
         raise SystemExit(
             f"provider activity dispositions changed: {dict(counts)}"
         )
+
+    unqualified_routes: set[str] = set()
+    with FEATURE_MATRIX.open(newline="", encoding="utf-8") as feature_source:
+        for feature_row in csv.DictReader(feature_source):
+            posture = feature_row["guaranteed_version_posture"].casefold()
+            if "no qualified release" in posture:
+                for route_id in re.split(r"\s*(?:;|\+)\s*", feature_row["route_id"]):
+                    unqualified_routes.add(route_id)
+    for row in rows:
+        if row["route_id"] in unqualified_routes and row["activity_profile"] == "available":
+            raise SystemExit(
+                f"{row['route_id']} has no qualified release and cannot report activity_profile=available"
+            )
 
     order = [
         (

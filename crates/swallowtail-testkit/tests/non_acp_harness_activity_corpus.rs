@@ -14,9 +14,6 @@ const OPENCODE_GAP: &str = include_str!(
 const KIMI_LOCAL_ACTIVITY: &str = include_str!(
     "fixtures/provider-evidence/swallowtail-adapter-kimi/tests/fixtures/kimi-local-server-0.28.1-0.29.0/activity.jsonl"
 );
-const CLAUDE_COMPLETE: &str = include_str!(
-    "fixtures/provider-evidence/swallowtail-adapter-claude-agent/tests/fixtures/claude-code-2.1.220/headless-tools.jsonl"
-);
 const GEMINI_COMPLETE: &str = include_str!(
     "fixtures/provider-evidence/swallowtail-adapter-gemini/tests/fixtures/gemini-headless-0.51.0-0.52.0/success.jsonl"
 );
@@ -25,9 +22,6 @@ const KIMI_COMPLETE: &str = include_str!(
 );
 const KIMI_LOCAL_MALFORMED: &str = include_str!(
     "fixtures/provider-evidence/swallowtail-adapter-kimi/tests/fixtures/kimi-local-server-0.28.1-0.29.0/ws-malformed-activity.json"
-);
-const CLAUDE_MALFORMED: &str = include_str!(
-    "fixtures/provider-evidence/swallowtail-adapter-claude-agent/tests/fixtures/claude-code-2.1.220/headless-malformed.jsonl"
 );
 const GEMINI_MALFORMED: &str = include_str!(
     "fixtures/provider-evidence/swallowtail-adapter-gemini/tests/fixtures/gemini-headless-0.51.0-0.52.0/malformed.jsonl"
@@ -44,7 +38,7 @@ fn inventory_accounts_for_the_retained_non_acp_corpus_routes() {
         "044-observable-agent-activity-and-disclosure"
     );
     let routes = inventory["routes"].as_array().expect("routes are an array");
-    assert_eq!(routes.len(), 4);
+    assert_eq!(routes.len(), 3);
 
     let ids: BTreeSet<_> = routes
         .iter()
@@ -53,7 +47,6 @@ fn inventory_accounts_for_the_retained_non_acp_corpus_routes() {
     assert_eq!(
         ids,
         BTreeSet::from([
-            "claude-code.headless",
             "kimi-code.headless",
             "kimi.local-server",
             "opencode.http-sse",
@@ -94,20 +87,20 @@ fn inventory_accounts_for_the_retained_non_acp_corpus_routes() {
     let all_routes = inventory["fixture_classes"]["unknown"]
         .as_array()
         .expect("unknown coverage is an array");
-    assert_eq!(all_routes.len(), 4);
+    assert_eq!(all_routes.len(), 3);
     assert_eq!(
         inventory["fixture_classes"]["malformed"]
             .as_array()
             .expect("malformed coverage is an array")
             .len(),
-        4
+        3
     );
     assert_eq!(
         inventory["fixture_classes"]["failure"]
             .as_array()
             .expect("failure coverage is an array")
             .len(),
-        4
+        3
     );
 }
 
@@ -152,10 +145,6 @@ fn server_and_rpc_corpora_freeze_native_lifecycle_and_ownership_boundaries() {
 
 #[test]
 fn headless_corpora_preserve_completion_only_evidence() {
-    let claude = json_lines(CLAUDE_COMPLETE);
-    assert!(types(&claude).contains("assistant"));
-    assert!(!CLAUDE_COMPLETE.contains("\"type\":\"stream_event\""));
-
     let gemini = json_lines(GEMINI_COMPLETE);
     assert!(types(&gemini).contains("message"));
     assert!(types(&gemini).contains("tool_use"));
@@ -200,7 +189,7 @@ fn exact_opencode_release_window_and_malformed_cases_are_machine_checked() {
             })
     );
 
-    for malformed in [KIMI_LOCAL_MALFORMED, CLAUDE_MALFORMED, KIMI_MALFORMED] {
+    for malformed in [KIMI_LOCAL_MALFORMED, KIMI_MALFORMED] {
         assert!(
             malformed
                 .lines()

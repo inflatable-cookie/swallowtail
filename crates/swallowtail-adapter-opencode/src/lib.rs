@@ -1,13 +1,12 @@
-//! OpenCode harness integrations for Swallowtail.
+//! OpenCode attached HTTP/SSE harness integration for Swallowtail.
 //!
-//! `opencode.http` is the attached HTTP/SSE family. `opencode.acp` is a
-//! separate ACP stdio family on `opencode.executable`. They are not flattened.
+//! `opencode.http` is the attached HTTP/SSE family. OpenCode 2 native ACP
+//! (`opencode.acp`) lives in `swallowtail-adapter-acp`.
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
 mod access;
-mod acp;
 mod activity;
 mod consumer_route_projection;
 mod driver;
@@ -18,16 +17,6 @@ mod prepared_profile;
 mod selection;
 mod transport;
 
-pub use acp::{
-    OPENCODE_ACP_AXIS, OPENCODE_ACP_BASELINE_VERSION, OPENCODE_ACP_EXECUTABLE_NAME,
-    OPENCODE_ACP_HOST_ACCOUNT_AUDIENCE, OPENCODE_ACP_HTTP_MCP_PLACEMENT,
-    OPENCODE_ACP_LATEST_QUALIFIED_VERSION, OPENCODE_ACP_MCP_SERVER_NAME, OpenCodeAcpDriver,
-    OpenCodeAcpEncodedMcpServers, OpenCodeAcpPreparationInput, OpenCodeAcpPreparationProbe,
-    OpenCodeAcpPreparedIntegration, OpenCodeAcpPreparedSession, OpenCodeAcpRemoteMcpPlacement,
-    OpenCodeAcpRemoteMcpTransport, OpenCodeAcpSessionProfileInput, OpenCodeAcpStdioMcpServer,
-    opencode_acp_binding, opencode_acp_claim, opencode_acp_descriptor,
-    opencode_acp_host_account_access_profile, prepare_opencode_acp,
-};
 pub use driver::{OpenCodeHttpDriver, opencode_http_descriptor};
 pub use prepared::{
     OpenCodePreparationInput, OpenCodePreparationProbe, OpenCodePreparedIntegration,

@@ -244,7 +244,7 @@ against the selected artifact. An external plugin would change the
 `--pure` boundary. A transcript filter or ambient config promise cannot
 close the gap.
 
-The [test-only admission and settlement model](../../../crates/swallowtail-adapter-opencode/tests/acp_recovery_design.rs)
+The test-only admission and settlement model (preserved at `v0.7.1` in `crates/swallowtail-adapter-opencode/tests/acp_recovery_design.rs`)
 checks exact opt-in, configuration drift, refusal by the ordinary process
 service, recovery budgets, same-turn evidence, cancellation and join order.
 Its typed signals are synthetic. They establish no shipped support.

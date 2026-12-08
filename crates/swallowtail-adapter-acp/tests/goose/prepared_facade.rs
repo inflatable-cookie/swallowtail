@@ -16,7 +16,7 @@ use swallowtail_testkit::assert_prepared_operation_evidence_matches_plan;
 #[test]
 fn prepared_permission_cancellation_observes_interrupted_tool_and_cleanup() {
     let host_id = ExecutionHostId::new("fixture.prepared.permission").expect("host");
-    let discovery = DiscoveryHost::new(GOOSE.latest_qualified_release());
+    let discovery = DiscoveryHost::new(GOOSE.latest_qualified_release().expect("goose qualified"));
     let operation = FixtureHost::new(&GOOSE, Scenario::Permission);
     let mut preparation_services = discovery.services(host_id.clone());
     preparation_services = preparation_services.with_working_resource(

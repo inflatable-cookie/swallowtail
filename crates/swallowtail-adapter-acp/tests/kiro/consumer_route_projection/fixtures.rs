@@ -48,7 +48,7 @@ pub(super) fn prepared_with(
     status: AccessStatus,
 ) -> Result<AcpPreparedIntegration, swallowtail_runtime::PreparationFailure> {
     let host_id = ExecutionHostId::new("fixture.projection.local").expect("host id is valid");
-    let discovery = DiscoveryHost::new(KIRO.latest_qualified_release());
+    let discovery = DiscoveryHost::new(KIRO.latest_qualified_release().expect("kiro qualified"));
     let operation = FixtureHost::new(&KIRO, Scenario::Success);
     let services = discovery.services(host_id.clone()).with_working_resource(
         operation

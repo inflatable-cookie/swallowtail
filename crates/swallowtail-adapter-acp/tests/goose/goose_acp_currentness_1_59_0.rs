@@ -562,8 +562,11 @@ fn selected_classification_digest_is_independent_of_object_order() {
 
 #[test]
 fn current_stable_is_qualified_and_only_a_later_stable_is_unverified() {
-    let claim = GOOSE.compatibility_claim();
-    assert_eq!(GOOSE.latest_qualified_release(), "1.59.0");
+    let claim = GOOSE.compatibility_claim().expect("goose claim");
+    assert_eq!(
+        GOOSE.latest_qualified_release().expect("goose qualified"),
+        "1.59.0"
+    );
     assert_eq!(claim.latest_qualified().as_str(), "1.59.0");
     for version in ["1.58.0", "1.58.1", "1.59.0"] {
         assert!(

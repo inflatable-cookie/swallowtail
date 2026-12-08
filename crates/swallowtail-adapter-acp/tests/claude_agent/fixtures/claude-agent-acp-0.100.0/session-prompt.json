@@ -1,0 +1,37 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 3,
+    "method": "session/prompt",
+    "params": {
+      "sessionId": "claude-acp-0-100-0-session",
+      "prompt": [
+        { "type": "text", "text": "private fixture prompt" }
+      ]
+    }
+  },
+  "updates": [
+    {
+      "sessionUpdate": "agent_thought_chunk",
+      "messageId": "00000000-0000-4000-8000-000000000012",
+      "content": { "type": "text", "text": "Claude readable thought update." }
+    },
+    {
+      "sessionUpdate": "agent_message_chunk",
+      "messageId": "00000000-0000-4000-8000-000000000011",
+      "content": { "type": "text", "text": "Claude display text." }
+    },
+    {
+      "sessionUpdate": "usage_update",
+      "used": 2400,
+      "size": 200000
+    }
+  ],
+  "result": {
+    "stopReason": "end_turn"
+  },
+  "expected_output": "Claude display text.",
+  "source": "crates/swallowtail-adapter-claude-agent/tests/fixtures/claude-agent-acp-0.100.0/protocol.json and claude-agent-acp-v0.53.0-v0.61.0/activity.jsonl",
+  "live_acp_initialize": false,
+  "live_provider_turn": false
+}

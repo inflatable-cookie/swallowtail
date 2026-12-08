@@ -43,13 +43,13 @@ fn frozen_identity_keeps_acp_separate_from_serve_and_with_builtin() {
     assert_eq!(protocol["allow_always_unselected"], true);
     assert_eq!(protocol["auto_mode_unselected"], true);
 
-    let claim = GOOSE.compatibility_claim();
-    let version =
-        InterfaceVersion::new(GOOSE.latest_qualified_release()).expect("qualified version");
+    let claim = GOOSE.compatibility_claim().expect("goose claim");
+    let version = InterfaceVersion::new(GOOSE.latest_qualified_release().expect("goose qualified"))
+        .expect("qualified version");
     assert!(claim.assess(&version).is_permitted());
     assert!(
         GOOSE
-            .release_binding(GOOSE.latest_qualified_release())
+            .release_binding(GOOSE.latest_qualified_release().expect("goose qualified"))
             .is_some()
     );
 }

@@ -21,7 +21,10 @@ fn frozen_identity_keeps_acp_separate_from_headless_cloud_and_content_field() {
     // The frozen 2.18.1 corpus stays as historical baseline identity; the
     // qualified claim is now exact 2.21.4 (see fixtures/kiro-acp-2.21.4).
     assert_eq!(identity["official"]["version"], "2.18.1");
-    assert_eq!(KIRO.latest_qualified_release(), "2.21.4");
+    assert_eq!(
+        KIRO.latest_qualified_release().expect("kiro qualified"),
+        "2.21.4"
+    );
     assert_eq!(
         identity["identity_decision"]["flatten_onto_kiro_headless"],
         false
@@ -60,12 +63,12 @@ fn frozen_identity_keeps_acp_separate_from_headless_cloud_and_content_field() {
     );
     assert_eq!(protocol["permission"]["allow_always_unselected"], true);
 
-    let claim = KIRO.compatibility_claim();
-    let version =
-        InterfaceVersion::new(KIRO.latest_qualified_release()).expect("qualified version");
+    let claim = KIRO.compatibility_claim().expect("kiro claim");
+    let version = InterfaceVersion::new(KIRO.latest_qualified_release().expect("kiro qualified"))
+        .expect("qualified version");
     assert!(claim.assess(&version).is_permitted());
     assert!(
-        KIRO.release_binding(KIRO.latest_qualified_release())
+        KIRO.release_binding(KIRO.latest_qualified_release().expect("kiro qualified"))
             .is_some()
     );
 }

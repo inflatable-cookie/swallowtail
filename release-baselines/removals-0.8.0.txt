@@ -62,3 +62,5 @@ package	swallowtail-adapter-cline	2026-12-08	Operator ruling: generic ACP (M2a) 
 package	swallowtail-adapter-copilot-cli	2026-12-08	Operator ruling: generic ACP (M2a) replaces the dedicated package
 package	swallowtail-adapter-deepagents	2026-12-08	Operator ruling: generic ACP (M2a) replaces the dedicated package
 package	swallowtail-adapter-gemini	2026-12-08	Operator ruling: generic ACP (M2a) replaces the dedicated package
+route	claude-code.headless	2026-12-08	Cut per docs/knowledge/architecture/route-dispositions.md (operator ruling)
+route	claude-code.response-only	2026-12-08	Cut per docs/knowledge/architecture/route-dispositions.md (operator ruling)

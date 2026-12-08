@@ -1,0 +1,22 @@
+{
+  "executable": "omp",
+  "version": "18.3.4",
+  "executable_sha256": "10a79c56fc459245eac41d5b4318cd7fce88a1dea294d00593859346ada7aa8a",
+  "selected_generic_acp_methods": [
+    "initialize",
+    "session/new",
+    "session/prompt",
+    "session/cancel"
+  ],
+  "observed_surface": {
+    "session/set_mode": { "result": {}, "notifications": ["current_mode_update", "config_option_update"] },
+    "session/set_config_option": { "result_keys": ["configOptions"], "config_ids": ["mode", "thinking"], "notifications": ["current_mode_update", "config_option_update"] },
+    "session/list": { "result_keys": ["sessions"], "session_keys": ["sessionId", "cwd", "updatedAt", "_meta"] },
+    "session/fork": { "result_keys": ["sessionId", "configOptions"], "notifications": ["available_commands_update", "session_info_update"] },
+    "session/resume": { "result_keys": ["configOptions"] },
+    "session/load": { "result_keys": ["configOptions"] },
+    "session/close": { "result": {} },
+    "session/delete": { "error_code": -32603, "details": "Unknown ACP ext method: session/delete" }
+  },
+  "live_provider_turn": false
+}

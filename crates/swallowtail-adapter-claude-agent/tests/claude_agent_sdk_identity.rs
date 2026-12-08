@@ -173,27 +173,19 @@ fn the_route_binds_package_native_segments_and_exact_axes_with_node_window() {
     );
     assert_eq!(node_claim.exclusions().len(), 0);
     // The SDK wrapper and the native binary it delivers are coupled but never
-    // equal, and neither is the Claude Code axis.
+    // equal.
     assert_ne!(CLAUDE_AGENT_SDK_VERSION, CLAUDE_AGENT_SDK_NATIVE_VERSION);
     assert_eq!(CLAUDE_AGENT_SDK_NATIVE_VERSION, "2.1.337");
     assert_eq!(CLAUDE_AGENT_SDK_VERSION, "0.3.337");
-    assert_eq!(
-        swallowtail_adapter_claude_agent::CLAUDE_CODE_HEADLESS_LATEST_QUALIFIED_VERSION,
-        "2.1.317",
-        "the Claude Code window is observed separately from the SDK pin"
-    );
-    // Both families may sit on the same version string by their own evidence;
-    // the SDK stays QualifiedOnly on exact package/native pairs while the
-    // Claude Code claims stay AllowUnverified, so no qualification transfers.
-    assert_ne!(
+    // The SDK descriptor carries no Claude Code headless axis.
+    assert!(
         descriptor
             .interface_compatibility(
                 &swallowtail_core::InterfaceVersionAxis::new("claude-code.headless-stream-json")
                     .expect("valid axis")
             )
-            .map(swallowtail_core::InterfaceCompatibilityClaim::newer_version_posture),
-        Some(swallowtail_core::InterfaceNewerVersionPosture::QualifiedOnly),
-        "the headless claim must not inherit the SDK QualifiedOnly posture"
+            .is_none(),
+        "the SDK descriptor must not carry the retired Claude Code headless axis"
     );
 }
 
@@ -1501,7 +1493,7 @@ fn tool_admission_uses_a_route_local_namespace() {
         "claude-agent-sdk/can-use-tool"
     );
     assert_ne!(
-        claude_agent_sdk_tool_admission_namespace(),
-        swallowtail_adapter_claude_agent::claude_agent_permission_namespace()
+        claude_agent_sdk_tool_admission_namespace().as_str(),
+        "acp/session-permission"
     );
 }

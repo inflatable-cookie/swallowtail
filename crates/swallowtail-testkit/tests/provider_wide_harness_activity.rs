@@ -11,7 +11,7 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
         "044-observable-agent-activity-and-disclosure"
     );
     let routes = inventory["routes"].as_array().expect("routes are an array");
-    assert_eq!(routes.len(), 18);
+    assert_eq!(routes.len(), 17);
 
     let ids = routes
         .iter()
@@ -22,8 +22,6 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
         BTreeSet::from([
             "claude-agent.acp",
             "claude-agent.sdk",
-            "claude-code.headless",
-            "claude-code.response-only",
             "cline.acp",
             "codex.app-server",
             "codex.exec",
@@ -35,6 +33,7 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
             "grok-build.acp",
             "kimi-code.acp",
             "kiro.acp",
+            "oh-my-pi.acp",
             "opencode.acp",
             "opencode.http",
             "pi.sdk-sidecar",
@@ -52,7 +51,7 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
         }
         let expected_unknown_posture = if matches!(
             route["id"].as_str(),
-            Some("claude-agent.sdk" | "claude-code.response-only" | "pi.sdk-sidecar")
+            Some("claude-agent.sdk" | "opencode.acp" | "pi.sdk-sidecar")
         ) {
             "fail-closed"
         } else {
@@ -79,7 +78,12 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
             .as_array()
             .expect("prepared profiles are an array")
         {
-            assert_eq!(profile["availability"], "available");
+            let expected_availability = if route["id"].as_str() == Some("opencode.acp") {
+                "unavailable"
+            } else {
+                "available"
+            };
+            assert_eq!(profile["availability"], expected_availability);
             let key = (
                 route["id"].as_str().expect("route id is text"),
                 profile["operation"]
@@ -90,11 +94,12 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
         }
     }
 
-    assert_eq!(profiles.len(), 19);
+    assert_eq!(profiles.len(), 17);
     for expected in [
-        ("claude-agent.acp", "structured-run"),
         ("claude-agent.acp", "interactive-session"),
         ("cursor-agent.acp", "interactive-session"),
+        ("oh-my-pi.acp", "interactive-session"),
+        ("opencode.acp", "interactive-session"),
         ("grok-build.acp", "interactive-session"),
         ("kimi-code.acp", "interactive-session"),
         ("opencode.http", "interactive-session"),
@@ -129,7 +134,6 @@ fn catalogue_and_management_roles_are_not_misreported_as_ordinary_activity() {
     assert_eq!(
         classified,
         BTreeSet::from([
-            ("claude-agent.acp", "provider-session-management"),
             ("codex.app-server", "model-catalogue"),
             ("codex.app-server", "provider-session-management"),
             ("opencode.http", "model-catalogue"),

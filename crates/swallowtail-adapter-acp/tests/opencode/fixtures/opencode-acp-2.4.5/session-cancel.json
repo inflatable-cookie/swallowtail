@@ -1,0 +1,54 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "method": "session/cancel",
+    "params": {
+      "sessionId": "ses_opencode_2_4_5_fixture"
+    }
+  },
+  "pre_cancel_updates": [
+    {
+      "sessionUpdate": "agent_message_chunk",
+      "messageId": "msg_254cff952001LpXLzLcrpF46dx",
+      "content": { "type": "text", "text": "partial " }
+    }
+  ],
+  "post_cancel_updates": [
+    {
+      "sessionUpdate": "session_info_update",
+      "_meta": {
+        "opencode/retry": {
+          "attempt": 2,
+          "nextRetryAt": "2026-12-08T08:40:48.200Z",
+          "error": {
+            "type": "provider.invalid-output",
+            "message": "OpenAI Chat stream ended without finish_reason",
+            "status": 200
+          }
+        }
+      }
+    }
+  ],
+  "result": {
+    "stopReason": "cancelled",
+    "_meta": {
+      "opencode/retry": {
+        "attempt": 2,
+        "nextRetryAt": "2026-12-08T08:40:48.200Z",
+        "error": {
+          "type": "provider.invalid-output",
+          "message": "OpenAI Chat stream ended without finish_reason",
+          "status": 200
+        }
+      }
+    }
+  },
+  "observed_against": {
+    "executable": "opencode",
+    "version": "2.4.5",
+    "executable_sha256": "946d56e33f6887931a8b4a77169084ac9efe8da5865d3f4f5b71cfb9f38d726d",
+    "transport": "local 127.0.0.1 loopback fake OpenAI-compatible SSE server",
+    "isolated_home": true,
+    "live_provider_turn": false
+  }
+}

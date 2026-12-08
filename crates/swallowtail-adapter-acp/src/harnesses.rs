@@ -10,7 +10,10 @@ use swallowtail_acp_client::{
     StopReasonPolicy, default_permission_namespace,
 };
 use swallowtail_core::{
-    EntitlementMetering, InterfaceNewerVersionPosture, SafeDiagnostic, SupportAuthority,
+    EntitlementMetering, InterfaceBehaviorRevision, InterfaceCompatibilityClaim,
+    InterfaceCompatibilityClaimId, InterfaceNewerVersionPosture, InterfaceSupportStatus,
+    InterfaceVersion, InterfaceVersionAxis, InterfaceVersionBinding, InterfaceVersionScheme,
+    InterfaceVersionSegment, SafeDiagnostic, SupportAuthority,
 };
 use swallowtail_runtime::{RuntimeFailure, installed_probe_codes};
 
@@ -326,8 +329,8 @@ pub static GOOSE: AcpHarness = AcpHarness {
         executable: GOOSE_RELEASES.executable,
         probe_args: &["--version"],
         axis: GOOSE_RELEASES.axis,
-        latest_qualified: GOOSE_RELEASES.latest_qualified(),
-        claim: || GOOSE_RELEASES.claim(),
+        latest_qualified: Some(GOOSE_RELEASES.latest_qualified()),
+        claim: Some(|| GOOSE_RELEASES.claim()),
         bind: |value| GOOSE_RELEASES.bind(value),
         parse_stdout: |stdout| GOOSE_RELEASES.parse_stdout(stdout),
     },
@@ -413,8 +416,8 @@ pub static KIRO: AcpHarness = AcpHarness {
         executable: KIRO_RELEASES.executable,
         probe_args: &["--version"],
         axis: KIRO_RELEASES.axis,
-        latest_qualified: KIRO_RELEASES.latest_qualified(),
-        claim: || KIRO_RELEASES.claim(),
+        latest_qualified: Some(KIRO_RELEASES.latest_qualified()),
+        claim: Some(|| KIRO_RELEASES.claim()),
         bind: |value| KIRO_RELEASES.bind(value),
         parse_stdout: |stdout| KIRO_RELEASES.parse_stdout(stdout),
     },
@@ -504,8 +507,8 @@ pub static CLINE: AcpHarness = AcpHarness {
         executable: CLINE_WINDOW.executable,
         probe_args: &["--version"],
         axis: CLINE_WINDOW.axis,
-        latest_qualified: CLINE_WINDOW.latest_qualified(),
-        claim: || CLINE_WINDOW.claim(),
+        latest_qualified: Some(CLINE_WINDOW.latest_qualified()),
+        claim: Some(|| CLINE_WINDOW.claim()),
         bind: |value| CLINE_WINDOW.bind(value),
         parse_stdout: |stdout| CLINE_WINDOW.parse_stdout(stdout),
     },
@@ -593,8 +596,8 @@ pub static DEEPAGENTS: AcpHarness = AcpHarness {
         executable: DEEPAGENTS_WINDOW.executable,
         probe_args: &["--version"],
         axis: DEEPAGENTS_WINDOW.axis,
-        latest_qualified: DEEPAGENTS_WINDOW.latest_qualified(),
-        claim: || DEEPAGENTS_WINDOW.claim(),
+        latest_qualified: Some(DEEPAGENTS_WINDOW.latest_qualified()),
+        claim: Some(|| DEEPAGENTS_WINDOW.claim()),
         bind: |value| DEEPAGENTS_WINDOW.bind(value),
         parse_stdout: |stdout| DEEPAGENTS_WINDOW.parse_stdout(stdout),
     },
@@ -672,8 +675,8 @@ pub static COPILOT_CLI: AcpHarness = AcpHarness {
         executable: COPILOT_CLI_RELEASES.executable,
         probe_args: &["--version"],
         axis: COPILOT_CLI_RELEASES.axis,
-        latest_qualified: COPILOT_CLI_RELEASES.latest_qualified(),
-        claim: || COPILOT_CLI_RELEASES.claim(),
+        latest_qualified: Some(COPILOT_CLI_RELEASES.latest_qualified()),
+        claim: Some(|| COPILOT_CLI_RELEASES.claim()),
         bind: |value| COPILOT_CLI_RELEASES.bind(value),
         parse_stdout: |stdout| COPILOT_CLI_RELEASES.parse_stdout(stdout),
     },
@@ -771,8 +774,8 @@ pub static GEMINI_CLI: AcpHarness = AcpHarness {
         executable: GEMINI_CLI_WINDOW.executable,
         probe_args: &["--version"],
         axis: GEMINI_CLI_WINDOW.axis,
-        latest_qualified: GEMINI_CLI_WINDOW.latest_qualified(),
-        claim: || GEMINI_CLI_WINDOW.claim(),
+        latest_qualified: Some(GEMINI_CLI_WINDOW.latest_qualified()),
+        claim: Some(|| GEMINI_CLI_WINDOW.claim()),
         bind: |value| GEMINI_CLI_WINDOW.bind(value),
         parse_stdout: |stdout| GEMINI_CLI_WINDOW.parse_stdout(stdout),
     },
@@ -813,6 +816,320 @@ fn gemini_cli_auth_error(message: &str) -> Option<RuntimeFailure> {
             "Gemini CLI",
             "auth_required",
             " requires completed authentication before session work"
+        ))
+    } else {
+        None
+    }
+}
+
+const CLAUDE_AGENT_AXIS: &str = "claude-agent.acp-adapter";
+const CLAUDE_AGENT_LATEST_QUALIFIED: &str = "0.100.0";
+
+fn claude_agent_claim() -> InterfaceCompatibilityClaim {
+    let axis = InterfaceVersionAxis::new(CLAUDE_AGENT_AXIS).expect("static Claude Agent axis");
+    let id = InterfaceCompatibilityClaimId::new("claude-agent.acp.generic-window-1")
+        .expect("static Claude Agent claim id");
+    let behavior = InterfaceBehaviorRevision::new("claude-agent.acp.stdio-v1")
+        .expect("static Claude Agent behavior");
+    // Preserve the unguarded 0.53.0..=0.100.0 release claims (excluding 0.58.0).
+    // Guarded 0.101.0..=0.113.0 points (Research 493 binding rulings: silent MCP drop refusal,
+    // RemoteControlAtStartup veto, plugin-command.js execFile denial) and later points fail closed
+    // under QualifiedOnly because the checked-process guard was retired with the specialised route.
+    InterfaceCompatibilityClaim::new(
+        id,
+        axis,
+        InterfaceVersionScheme::Semantic,
+        InterfaceNewerVersionPosture::QualifiedOnly,
+        [
+            InterfaceVersionSegment::new(
+                InterfaceVersion::new("0.53.0").expect("static version"),
+                InterfaceVersion::new("0.65.0").expect("static version"),
+                behavior.clone(),
+                InterfaceSupportStatus::Deprecated,
+            ),
+            InterfaceVersionSegment::new(
+                InterfaceVersion::new("0.66.0").expect("static version"),
+                InterfaceVersion::new(CLAUDE_AGENT_LATEST_QUALIFIED).expect("static version"),
+                behavior,
+                InterfaceSupportStatus::Maintained,
+            ),
+        ],
+        [InterfaceVersion::new("0.58.0").expect("static exclusion")],
+    )
+    .expect("static Claude Agent generic ACP claim is valid")
+}
+
+fn bind_stable_semver(axis: &str, value: &str) -> Option<InterfaceVersionBinding> {
+    if value.is_empty() || value.len() > 32 || value.trim() != value {
+        return None;
+    }
+    let parsed = semver::Version::parse(value).ok()?;
+    if !parsed.pre.is_empty() || !parsed.build.is_empty() {
+        return None;
+    }
+    let axis = InterfaceVersionAxis::new(axis).ok()?;
+    let version = InterfaceVersion::new(value).ok()?;
+    Some(InterfaceVersionBinding::new(axis, version))
+}
+
+fn bind_claude_agent(value: &str) -> Option<InterfaceVersionBinding> {
+    bind_stable_semver(CLAUDE_AGENT_AXIS, value)
+}
+
+/// Narrower generic ACP descriptor for Zed's `claude-agent-acp` adapter.
+///
+/// The specialised guarded Claude Agent ACP route (checked guarded launches,
+/// custom callbacks and replay, structured runs, provider-data deletion, and
+/// live HTTP MCP honouring) is retired. This descriptor preserves the unguarded
+/// `0.53.0..=0.100.0` release claims (excluding `0.58.0`) on the narrowed
+/// generic ACP surface and fails closed on `0.101.0..=0.113.0` (Research 493
+/// guarded rulings) and newer releases until equivalent constraints are proven.
+pub static CLAUDE_AGENT: AcpHarness = AcpHarness {
+    route: "claude-agent.acp",
+    driver_id: "swallowtail.claude-agent.acp",
+    family: "claude-agent",
+    label: "Claude Agent",
+    scope_prefix: "claude-agent-acp",
+    arguments: &[],
+    agent_info: AgentInfo::Required {
+        name: "@agentclientprotocol/claude-agent-acp",
+    },
+    post_initialize_auth: None,
+    install_guidance: None,
+    required_auth_method: None,
+    supports_plan_mode: false,
+    access: AccessPolicy::maintainer_subscription(
+        "api.anthropic.com",
+        "local-subscription",
+        "claude-agent-prepared-ambient-acp",
+    ),
+    version: VersionProbe {
+        executable: "claude-agent-acp",
+        probe_args: &["--version"],
+        axis: CLAUDE_AGENT_AXIS,
+        latest_qualified: Some(CLAUDE_AGENT_LATEST_QUALIFIED),
+        claim: Some(claude_agent_claim),
+        bind: bind_claude_agent,
+        parse_stdout: parse_claude_agent_stdout,
+    },
+    probe_codes: installed_probe_codes!("swallowtail.claude-agent"),
+    http_mcp: Some(http_mcp!(
+        "swallowtail.claude-agent.acp",
+        "Claude Agent",
+        "swallowtail-claude-agent-acp",
+        &[AcpMcpGate::InitializeAdvertisementUnproven]
+    )),
+    diagnostics: diagnostics!(
+        "swallowtail.claude-agent.acp",
+        "claude-agent.acp",
+        "claude-agent-acp",
+        "Claude Agent",
+        claude_agent_auth_error
+    ),
+    stop_reason_policy: StopReasonPolicy::Standard,
+    auth_required_stop: None,
+    code: |failure| route_code!("swallowtail.claude-agent.acp", failure),
+    content_unsupported: || {
+        route_failure!(
+            "swallowtail.claude-agent.acp",
+            "Claude Agent",
+            "content_unsupported",
+            " returned unsupported ACP content"
+        )
+    },
+};
+
+fn parse_claude_agent_stdout(output: &[u8]) -> Option<InterfaceVersionBinding> {
+    let output = std::str::from_utf8(output).ok()?;
+    let exact = output.strip_suffix('\n').unwrap_or(output);
+    if exact.bytes().any(|byte| byte.is_ascii_whitespace()) {
+        return None;
+    }
+    bind_claude_agent(exact)
+}
+
+fn claude_agent_auth_error(message: &str) -> Option<RuntimeFailure> {
+    if message == "auth_required"
+        || message.contains("Authentication required")
+        || message.contains("not authenticated")
+    {
+        Some(route_failure!(
+            "swallowtail.claude-agent.acp",
+            "Claude Agent",
+            "auth_required",
+            " requires host-owned credentials before ACP work"
+        ))
+    } else {
+        None
+    }
+}
+
+const OPENCODE_AXIS: &str = "opencode.executable";
+
+/// OpenCode 2 native ACP over the host-approved `opencode acp` entry point.
+///
+/// Fails closed with no qualified release under Contract 042 because shipped
+/// OpenCode `2.4.5` retries internally without pre-launch suppression
+/// (`lane:reframe-0-8`).
+pub static OPENCODE: AcpHarness = AcpHarness {
+    route: "opencode.acp",
+    driver_id: "swallowtail.opencode.acp",
+    family: "opencode",
+    label: "OpenCode",
+    scope_prefix: "opencode-acp",
+    arguments: &["acp"],
+    agent_info: AgentInfo::Required { name: "OpenCode" },
+    post_initialize_auth: None,
+    install_guidance: None,
+    required_auth_method: None,
+    supports_plan_mode: false,
+    access: AccessPolicy::local(
+        "opencode.acp.host-account",
+        "host-account",
+        "opencode-prepared-ambient-acp",
+    ),
+    version: VersionProbe {
+        executable: "opencode",
+        probe_args: &["--version"],
+        axis: OPENCODE_AXIS,
+        latest_qualified: None,
+        claim: None,
+        bind: |value| bind_stable_semver(OPENCODE_AXIS, value),
+        parse_stdout: parse_opencode_stdout,
+    },
+    probe_codes: installed_probe_codes!("swallowtail.opencode.acp"),
+    http_mcp: Some(http_mcp!(
+        "swallowtail.opencode.acp",
+        "OpenCode",
+        "swallowtail-opencode-acp",
+        &[]
+    )),
+    diagnostics: diagnostics!(
+        "swallowtail.opencode.acp",
+        "opencode.acp",
+        "opencode-acp",
+        "OpenCode",
+        opencode_auth_error
+    ),
+    stop_reason_policy: StopReasonPolicy::Standard,
+    auth_required_stop: None,
+    code: |failure| route_code!("swallowtail.opencode.acp", failure),
+    content_unsupported: || {
+        route_failure!(
+            "swallowtail.opencode.acp",
+            "OpenCode",
+            "content_unsupported",
+            " returned unsupported ACP content"
+        )
+    },
+};
+
+fn parse_opencode_stdout(output: &[u8]) -> Option<InterfaceVersionBinding> {
+    let output = std::str::from_utf8(output).ok()?;
+    let exact = output.strip_suffix('\n').unwrap_or(output);
+    let exact = exact
+        .strip_prefix("opencode v")
+        .or_else(|| exact.strip_prefix("opencode "))
+        .unwrap_or(exact);
+    bind_stable_semver(OPENCODE_AXIS, exact)
+}
+
+fn opencode_auth_error(message: &str) -> Option<RuntimeFailure> {
+    if message == "auth_required"
+        || message.contains("not authenticated")
+        || message.contains("unauthorized")
+    {
+        Some(route_failure!(
+            "swallowtail.opencode.acp",
+            "OpenCode",
+            "auth_required",
+            " requires host-owned credentials before ACP work"
+        ))
+    } else {
+        None
+    }
+}
+
+const OH_MY_PI_RELEASES: SemanticReleases = SemanticReleases {
+    executable: "omp",
+    axis: "oh-my-pi.package",
+    claim_id: "oh-my-pi.acp.package-window-1",
+    behavior: "oh-my-pi.acp.stdio-v1",
+    qualified: &["18.3.4"],
+    newer: InterfaceNewerVersionPosture::QualifiedOnly,
+};
+
+/// Oh My Pi ACP over the host-approved `omp acp` entry point.
+pub static OH_MY_PI: AcpHarness = AcpHarness {
+    route: "oh-my-pi.acp",
+    driver_id: "swallowtail.oh-my-pi.acp",
+    family: "oh-my-pi",
+    label: "Oh My Pi",
+    scope_prefix: "oh-my-pi-acp",
+    arguments: &["acp"],
+    agent_info: AgentInfo::Required { name: "oh-my-pi" },
+    post_initialize_auth: None,
+    install_guidance: None,
+    required_auth_method: None,
+    supports_plan_mode: false,
+    access: AccessPolicy::local(
+        "oh-my-pi.local-account",
+        "local-account",
+        "oh-my-pi-prepared-ambient-acp",
+    ),
+    version: VersionProbe {
+        executable: OH_MY_PI_RELEASES.executable,
+        probe_args: &["--version"],
+        axis: OH_MY_PI_RELEASES.axis,
+        latest_qualified: Some(OH_MY_PI_RELEASES.latest_qualified()),
+        claim: Some(|| OH_MY_PI_RELEASES.claim()),
+        bind: |value| bind_stable_semver(OH_MY_PI_RELEASES.axis, value),
+        parse_stdout: parse_oh_my_pi_stdout,
+    },
+    probe_codes: installed_probe_codes!("swallowtail.oh-my-pi"),
+    http_mcp: Some(http_mcp!(
+        "swallowtail.oh-my-pi.acp",
+        "Oh My Pi",
+        "swallowtail-oh-my-pi-acp",
+        &[]
+    )),
+    diagnostics: diagnostics!(
+        "swallowtail.oh-my-pi.acp",
+        "oh-my-pi.acp",
+        "oh-my-pi-acp",
+        "Oh My Pi",
+        oh_my_pi_auth_error
+    ),
+    stop_reason_policy: StopReasonPolicy::Standard,
+    auth_required_stop: None,
+    code: |failure| route_code!("swallowtail.oh-my-pi.acp", failure),
+    content_unsupported: || {
+        route_failure!(
+            "swallowtail.oh-my-pi.acp",
+            "Oh My Pi",
+            "content_unsupported",
+            " returned unsupported ACP content"
+        )
+    },
+};
+
+fn parse_oh_my_pi_stdout(output: &[u8]) -> Option<InterfaceVersionBinding> {
+    let output = std::str::from_utf8(output).ok()?;
+    let exact = output.strip_suffix('\n').unwrap_or(output);
+    let exact = exact.strip_prefix("omp/").unwrap_or(exact);
+    bind_stable_semver(OH_MY_PI_RELEASES.axis, exact)
+}
+
+fn oh_my_pi_auth_error(message: &str) -> Option<RuntimeFailure> {
+    if message == "auth_required"
+        || message.contains("not authenticated")
+        || message.contains("API key")
+    {
+        Some(route_failure!(
+            "swallowtail.oh-my-pi.acp",
+            "Oh My Pi",
+            "auth_required",
+            " requires host-owned credentials before ACP work"
         ))
     } else {
         None

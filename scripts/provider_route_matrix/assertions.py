@@ -1,16 +1,15 @@
-if len(residual_feature_classifications) != 42:
+if len(residual_feature_classifications) != 44:
     raise SystemExit(
-        "residual feature starting inventory must contain exactly 42 cells"
+        "residual feature starting inventory must contain exactly 44 cells"
     )
 if Counter(residual_feature_classifications.values()) != Counter(
     {
         "interface_axis_not_runtime_ordered": 1,
-        "exact_release_only": 6,
-        "contract_or_corpus_required": 1,
+        "exact_release_only": 9,
         "operation_shape_not_applicable": 16,
-        "no_provider_billing_boundary": 9,
+        "no_provider_billing_boundary": 10,
         "selected_surface_absence": 6,
-        "non_authoritative_cost_evidence": 3,
+        "non_authoritative_cost_evidence": 2,
     }
 ):
     raise SystemExit("residual feature classification counts changed")
@@ -41,7 +40,7 @@ for cell, classification in residual_feature_classifications.items():
         )
 if Counter(
     residual_feature_values[cell] for cell in residual_feature_classifications
-) != Counter({"Not applicable": 26, "No": 16}):
+) != Counter({"Not applicable": 27, "No": 17}):
     raise SystemExit("residual feature final counts changed")
 
 provider_retention_values = {
@@ -54,14 +53,13 @@ provider_retention_values = {
         "owned_remote_resource_cleanup",
     ]
 }
-if len(provider_retention_classifications) != 63:
-    raise SystemExit("provider-retention starting inventory must contain 63 cells")
+if len(provider_retention_classifications) != 64:
+    raise SystemExit("provider-retention starting inventory must contain 64 cells")
 if Counter(provider_retention_classifications.values()) != Counter(
     {
-        "operation_shape_not_applicable": 19,
-        "upstream_unsupported": 41,
+        "operation_shape_not_applicable": 15,
+        "upstream_unsupported": 47,
         "selected_surface_absence": 2,
-        "ready_existing_contract": 1,
     }
 ):
     raise SystemExit("provider-retention classification counts changed")
@@ -84,7 +82,7 @@ provider_retention_final_counts = Counter(
     provider_retention_values[cell] for cell in provider_retention_classifications
 )
 if provider_retention_final_counts != Counter(
-    {"Not applicable": 19, "No": 43, "Yes": 1}
+    {"Not applicable": 15, "No": 49}
 ):
     raise SystemExit(
         "provider-retention final counts changed: "
@@ -146,8 +144,8 @@ if len(working_resource_write_classifications) != 15:
 if Counter(working_resource_write_classifications.values()) != Counter(
     {
         "operation_shape_not_applicable": 2,
-        "selected_surface_absence": 8,
-        "upstream_unsupported": 5,
+        "selected_surface_absence": 10,
+        "upstream_unsupported": 3,
     }
 ):
     raise SystemExit("working-resource/write classification counts changed")
@@ -207,8 +205,8 @@ generation_control_no_cells = {
     for feature in ["output_token_limit", "reasoning_selection", "structured_output"]
     if row[feature] == "No"
 }
-if len(generation_control_no_cells) != 45:
-    raise SystemExit("generation-control inventory must contain exactly 45 No cells")
+if len(generation_control_no_cells) != 47:
+    raise SystemExit("generation-control inventory must contain exactly 47 No cells")
 if generation_control_no_cells != set(generation_control_classifications):
     raise SystemExit("generation-control No classifications changed")
 
@@ -224,8 +222,8 @@ input_callback_no_cells = {
     ]
     if row[feature] == "No"
 }
-if len(input_callback_no_cells) != 75:
-    raise SystemExit("input/callback inventory must contain exactly 75 No cells")
+if len(input_callback_no_cells) != 77:
+    raise SystemExit("input/callback inventory must contain exactly 77 No cells")
 if input_callback_no_cells != set(input_callback_classifications):
     raise SystemExit("input/callback No classifications changed")
 
@@ -235,8 +233,8 @@ session_continuity_no_cells = {
     for feature in ["load_session", "resume_session", "native_session_close"]
     if row[feature] == "No"
 }
-if len(session_continuity_no_cells) != 40:
-    raise SystemExit("session-continuity inventory must contain exactly 40 No cells")
+if len(session_continuity_no_cells) != 43:
+    raise SystemExit("session-continuity inventory must contain exactly 43 No cells")
 if session_continuity_no_cells != set(session_continuity_classifications):
     raise SystemExit("session-continuity No classifications changed")
 
@@ -261,14 +259,14 @@ for row in rows:
         classification_counts[classification] += 1
 if classification_counts != Counter(
     {
-        "non_authoritative_cost_evidence": 3,
+        "non_authoritative_cost_evidence": 2,
         "recovery_admission_pending": 6,
-        "upstream_unsupported": 97,
-        "contract_or_corpus_required": 44,
-        "missing_shared_contract_or_currentness_evidence": 11,
-        "exact_release_only": 6,
-        "selected_surface_absence": 105,
-        "operation_shape_not_applicable": 4,
+        "upstream_unsupported": 99,
+        "contract_or_corpus_required": 39,
+        "missing_shared_contract_or_currentness_evidence": 13,
+        "exact_release_only": 9,
+        "selected_surface_absence": 127,
+        "operation_shape_not_applicable": 1,
         "composite_partial_only": 6,
         "upstream_ordering_blocked": 1,
         "shared_contract_and_corpus_required": 1,
@@ -281,5 +279,5 @@ if classification_counts != Counter(
 route_ids = [
     route for row in rows for route in re.split(r"\s*(?:;|\+)\s*", row["route_id"])
 ]
-if len(route_ids) != 19 or len(set(route_ids)) != 19:
-    raise SystemExit("provider solution matrix must cover 19 unique route identities")
+if len(route_ids) != 18 or len(set(route_ids)) != 18:
+    raise SystemExit("provider solution matrix must cover 18 unique route identities")

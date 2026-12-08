@@ -8,9 +8,12 @@ descriptors are [Goose](goose-acp-prepared-integration.md) (`goose.acp`),
 [Copilot CLI](copilot-cli-acp-prepared-integration.md) (`copilot-cli.acp`),
 [Gemini CLI](gemini-cli-prepared-integration.md) (`gemini-cli.acp`),
 [Cursor Agent](cursor-prepared-integration.md) (`cursor-agent.acp`),
-[Grok Build](grok-build-prepared-integration.md) (`grok-build.acp`), and
-[Kimi Code](kimi-prepared-integration.md) (`kimi-code.acp`). Each keeps its own
-driver identity, version axis, qualified releases, and access profile.
+[Grok Build](grok-build-prepared-integration.md) (`grok-build.acp`),
+[Kimi Code](kimi-prepared-integration.md) (`kimi-code.acp`),
+[Claude Agent](claude-agent-prepared-integration.md) (`claude-agent.acp`),
+[OpenCode](opencode-acp-prepared-integration.md) (`opencode.acp`), and
+[Oh My Pi](oh-my-pi-acp-prepared-integration.md) (`oh-my-pi.acp`). Each keeps
+its own driver identity, version axis, qualified releases, and access profile.
 
 ## Prepare and open
 

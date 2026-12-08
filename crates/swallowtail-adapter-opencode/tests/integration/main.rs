@@ -8,12 +8,3 @@ mod http_support;
 
 #[path = "../opencode_http_v2_selected_path.rs"]
 mod opencode_http_v2_selected_path;
-
-#[path = "../acp_suite.rs"]
-mod acp_suite;
-
-#[path = "../acp_prepared_facade.rs"]
-mod acp_prepared_facade;
-
-#[path = "../opencode_acp_1_19_5_delta_ledger.rs"]
-mod opencode_acp_1_19_5_delta_ledger;

@@ -1,7 +1,5 @@
 claude-agent.acp
 claude-agent.sdk
-claude-code.headless
-claude-code.response-only
 cline.acp
 codex.app-server
 codex.exec
@@ -13,6 +11,7 @@ goose.acp
 grok-build.acp
 kimi-code.acp
 kiro.acp
+oh-my-pi.acp
 openai-compatible.chat
 opencode.acp
 opencode.http

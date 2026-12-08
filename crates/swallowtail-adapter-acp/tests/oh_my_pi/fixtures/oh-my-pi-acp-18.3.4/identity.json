@@ -1,0 +1,10 @@
+{
+  "axis": "oh-my-pi.package",
+  "version": "18.3.4",
+  "observed_utc_date": "2026-12-08",
+  "platform": "darwin-arm64",
+  "executable": "omp",
+  "version_stdout": "omp/18.3.4\n",
+  "arguments": ["acp"],
+  "executable_sha256": "10a79c56fc459245eac41d5b4318cd7fce88a1dea294d00593859346ada7aa8a"
+}

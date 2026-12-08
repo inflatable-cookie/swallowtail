@@ -1,6 +1,6 @@
-if len(residual_feature_classifications) != 48:
+if len(residual_feature_classifications) != 49:
     raise SystemExit(
-        "residual feature starting inventory must contain exactly 48 cells"
+        "residual feature starting inventory must contain exactly 49 cells"
     )
 if Counter(residual_feature_classifications.values()) != Counter(
     {
@@ -9,7 +9,7 @@ if Counter(residual_feature_classifications.values()) != Counter(
         "contract_or_corpus_required": 1,
         "operation_shape_not_applicable": 18,
         "no_provider_billing_boundary": 10,
-        "selected_surface_absence": 7,
+        "selected_surface_absence": 8,
         "non_authoritative_cost_evidence": 3,
     }
 ):
@@ -41,7 +41,7 @@ for cell, classification in residual_feature_classifications.items():
         )
 if Counter(
     residual_feature_values[cell] for cell in residual_feature_classifications
-) != Counter({"Not applicable": 30, "No": 18}):
+) != Counter({"Not applicable": 30, "No": 19}):
     raise SystemExit("residual feature final counts changed")
 
 provider_retention_values = {
@@ -236,8 +236,8 @@ input_callback_no_cells = {
     ]
     if row[feature] == "No"
 }
-if len(input_callback_no_cells) != 82:
-    raise SystemExit("input/callback inventory must contain exactly 82 No cells")
+if len(input_callback_no_cells) != 85:
+    raise SystemExit("input/callback inventory must contain exactly 85 No cells")
 if input_callback_no_cells != set(input_callback_classifications):
     raise SystemExit("input/callback No classifications changed")
 
@@ -247,8 +247,8 @@ session_continuity_no_cells = {
     for feature in ["load_session", "resume_session", "native_session_close"]
     if row[feature] == "No"
 }
-if len(session_continuity_no_cells) != 44:
-    raise SystemExit("session-continuity inventory must contain exactly 44 No cells")
+if len(session_continuity_no_cells) != 46:
+    raise SystemExit("session-continuity inventory must contain exactly 46 No cells")
 if session_continuity_no_cells != set(session_continuity_classifications):
     raise SystemExit("session-continuity No classifications changed")
 
@@ -274,11 +274,12 @@ for row in rows:
 if classification_counts != Counter(
     {
         "non_authoritative_cost_evidence": 3,
+        "recovery_admission_pending": 6,
         "upstream_unsupported": 102,
-        "contract_or_corpus_required": 44,
+        "contract_or_corpus_required": 46,
         "missing_shared_contract_or_currentness_evidence": 11,
         "exact_release_only": 7,
-        "selected_surface_absence": 115,
+        "selected_surface_absence": 116,
         "operation_shape_not_applicable": 12,
         "composite_partial_only": 6,
         "upstream_ordering_blocked": 1,

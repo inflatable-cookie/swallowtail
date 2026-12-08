@@ -1,4 +1,5 @@
 no_classification_overrides = {
+    **{(feature, "opencode.http"): "recovery_admission_pending" for feature in ["streaming_events", "usage_evidence", "cancellation_or_interruption"]},
     (
         "usage_evidence",
         "kimi-code.acp",
@@ -80,6 +81,7 @@ generation_control_classifications = {
 }
 
 input_callback_classifications = {
+    **{(feature, "opencode.http"): "recovery_admission_pending" for feature in ["attachments", "permission_exchange", "question_exchange"]},
     ("attachments", "openai-compatible.chat"): "selected_surface_absence",
     ("consumer_tool_exchange", "openai-compatible.chat"): "selected_surface_absence",
     ("external_search", "openai-compatible.chat"): "selected_surface_absence",
@@ -165,6 +167,8 @@ input_callback_classifications = {
 }
 
 session_continuity_classifications = {
+    ("load_session", "opencode.http"): "contract_or_corpus_required",
+    ("resume_session", "opencode.http"): "contract_or_corpus_required",
     ("load_session", "claude-agent.sdk"): "selected_surface_absence",
     ("resume_session", "claude-agent.sdk"): "selected_surface_absence",
     ("load_session", "cline.headless"): "operation_shape_not_applicable",

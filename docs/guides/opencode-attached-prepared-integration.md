@@ -1,5 +1,9 @@
 # OpenCode Attached Prepared Integration
 
+Interactive open, load, and resume refuse the default `Prohibited` recovery
+posture before session effects. `ManagedAllowed` qualification is pending
+(`lane:opencode-2`). Shared preparation and read-only roles remain available.
+
 Use the prepared facade to connect to an operator-managed OpenCode HTTP
 server. Swallowtail observes and invokes the selected service. It does not
 start, stop, configure, authenticate, update, or recover the server.
@@ -7,8 +11,8 @@ New to the shared vocabulary? Read [Key Concepts](key-concepts.md).
 
 The route is `opencode.http` in `swallowtail-adapter-opencode`, with driver ID
 `swallowtail.opencode.http`. Use it for an already running OpenCode server when
-the application needs HTTP/SSE catalogue, session, import, history
-pages, reconciliation, callbacks, or inactive-session delete. Reject it when the
+the application needs catalogue, import, history pages, reconciliation, or
+inactive-session delete. Interactive sessions are currently refused. Reject it when the
 application must own server startup or shutdown, requires ACP, or cannot
 provide an approved endpoint and delegated credential lease.
 
@@ -39,9 +43,8 @@ the exact server binding and compatibility assessment, access provenance, and
 the low-level driver escape hatch.
 
 Operation plans additionally bind task, time, HTTP, credential, attachment,
-and working-resource services as needed. Default sessions are read-only.
-Callback-enabled operations explicitly select ambient read-write authority.
-Neither posture is a sandbox or host-containment claim.
+and working-resource services as needed. Ambient access is not a sandbox or
+host-containment claim.
 
 ## Version Posture
 
@@ -55,8 +58,7 @@ and filesystem paths grant no authority.
 ## Catalogue
 
 `prepare_catalogue` accepts a request identity and optional deadline. It reads
-the attached server's default location. Session opening checks the model in the
-resolved working-resource location. The route waits for the location's initial
+the attached server's default location. The route waits for the location's initial
 plugin inventory before reading `/api/model` and `/api/model/default`.
 It offers enabled chat models and verifies the default against that snapshot.
 
@@ -64,52 +66,12 @@ An OpenCode variant is native configuration. The shipped proof confirms an
 exact configured variant applies its reasoning setting to the selected model
 transport. The route exposes no portable reasoning selection.
 
-## Read-Only Session
+## Interactive Sessions
 
-`prepare_session` requires a request identity, explicit provider and model
-route, working-resource reference, and optional deadline. It derives:
-
-- external-attached service ownership
-- ambient-host isolation posture
-- ambient OpenCode configuration
-- read-only working-resource access
-- exact provider, model, route, endpoint target, and server version
-
-`OpenCodePreparedSession::open_session` returns the unchanged interactive
-session handle. Provider session identity, directory affinity, SSE ordering,
-turn interruption, deadline behavior, and credential and resource cleanup
-remain operation-scoped on the existing low-level lifecycle. Qualified
-sessions support exact load with bounded oldest-first replay and exact resume
-without replay. Closing a turn or session does not stop or dispose the
-attached OpenCode service.
-
-Call `with_image_attachments()` before preparation if later turns may carry at
-most one PNG of declared size no greater than one MiB. The host materializes
-the opaque reference within the prepared attachment and working-resource
-bounds; the consumer does not pass provider-native image data.
-
-`OpenCodeSessionProfileInput::with_provider_callbacks()` enables the qualified
-callback subset. Ordered OpenCode questions project into common typed harness
-user input. Permission requests remain exact OpenCode extensions because
-their one-shot authorization semantics are provider-specific. The consumer
-answers both through the same correlated callback exchange.
-
-Take each turn's events, optional callback exchange, and terminal outcome
-immediately and poll them concurrently. Responses are exactly once and scoped
-to the requesting turn. Cancellation interrupts only that turn. Close the turn
-and session to join local work while preserving the external server and
-provider session; terminal and cleanup truth remain separate.
-
-`OpenCodeSessionProfileInput::with_active_turn_detachment()` instead selects a
-durable, callback-free session profile for controlled application shutdown.
-Its active turn handle exposes `OperationDetachmentControl`. Request
-detachment, await the local `Detached` terminal outcome, then consume ordinary
-turn and session close. This joins the SSE client and leaves the provider
-session running. Persist the resume binding and the turn handle’s provider
-turn reference for reconciliation after restart.
-[Provider Operation Detachment](provider-operation-detachment.md).
-
-Detachment and provider callbacks are mutually exclusive.
+`prepare_session` still builds a session profile, but open, load, and resume
+refuse before session effects until managed recovery admission is qualified.
+The prior wire proof covers callbacks, PNG input, interruption, detachment,
+and replay; it does not authorize prompting while admission is unavailable.
 
 ## External Session Catalogue And Import
 
@@ -123,11 +85,8 @@ availability. Pagination cursors remain bound to the exact catalogue plan.
 catalogue plus an explicit model route and the same working resource. Import
 repeats the exact identity, lookup, directory, title, update-time, server
 revision, root, archive, and idle-status checks before issuing a normal
-`SessionResumeBinding`. The consumer then calls the existing prepared
-`load_session` to receive bounded replay or `resume_session` to continue
-without replay. Both require the provider's stored permission rules to
-match the selected callback posture. Import and history are read-only and
-remain available for a session whose rules prevent interactive attachment.
+`SessionResumeBinding`. Import and history remain available, but interactive
+load and resume refuse pending recovery admission.
 
 Child, active, archived, changed, or missing sessions issue no import
 binding. The catalogue cursor is bound to the logical plan and resolved
@@ -152,9 +111,8 @@ For an interrupted attached turn, build
 turn, optional provider turn, bounds, and deadline. Then call
 `prepare_session_reconciliation` and `reconcile`. The read-only operation
 classifies retained session state without prompting, aborting, answering a
-callback, or granting attachment or management authority. A settled result
-may compose with the matching prepared session through
-`prepare_settled_session_restoration`; active or ambiguous work stays
+callback, or granting attachment or management authority. A settled result may form a restoration plan, but interactive attachment
+still refuses pending recovery admission; active or ambiguous work stays
 observational. Pass the handle’s exact inbox reference to attribute a terminal result. Without
 it, reconciliation reports session-scoped observations.
 

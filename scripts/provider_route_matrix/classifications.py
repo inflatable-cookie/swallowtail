@@ -280,6 +280,7 @@ residual_selected_surface_absence = {
     }
 } | {
     ("interactive_session", "cline.headless"),
+    ("interactive_session", "opencode.http"),
 }
 residual_non_authoritative_cost = {
     ("billed_cost_evidence", route)

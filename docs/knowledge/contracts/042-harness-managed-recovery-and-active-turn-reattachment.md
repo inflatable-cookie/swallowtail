@@ -85,7 +85,10 @@ effects. Tom ruled on 2026-12-07 that `opencode.http` refuses
 requires. Admission returns only through a `ManagedAllowed` qualification
 with a bounded attempt maximum proved before the send, exact retry evidence,
 and no prompt, callback or session replay. v0.8.0 stays held until that
-qualification lands.
+qualification lands. Catalogue, history, reconciliation, import, and
+deletion roles send no model requests and are outside this admission rule. Shared
+preparation remains available for them. Prompting roles require a separate
+prepared entry binding recovery selection before discovery (swallowtail#328).
 
 ### OpenCode ACP recovery design
 

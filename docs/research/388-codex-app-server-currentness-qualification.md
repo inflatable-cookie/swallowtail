@@ -141,7 +141,7 @@ classify that release implication. No other currentness stop remains open.
 
 - [Official npm package](https://www.npmjs.com/package/%40openai/codex)
 - [GitHub release `rust-v0.161.0`](https://github.com/openai/codex/releases/tag/rust-v0.161.0)
-- [Contract 023: Codex trust, workspace, managed network and policy rulings](../knowledge/contracts/023-harness-operation-isolation-and-native-boundary.md#codex-app-server-managed-policy-qualification)
+- [Codex trust, workspace, managed network and policy rulings](../guides/codex-prepared-integration.md#codex-app-server-managed-policy-qualification)
 - [Contract 029 Upgrade Workflow](../knowledge/contracts/029-interface-version-qualification-and-compatibility.md#upgrade-workflow)
 - [Contract 036 source-only patch compatibility](../knowledge/contracts/036-crate-release-and-compatibility-boundary.md)
 - [Currentness checkpoint procedure](../knowledge/operations/version-currentness-checkpoint.md)

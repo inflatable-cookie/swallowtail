@@ -89,6 +89,6 @@ This qualification does not implement session loading.
 - [Cline source commit bound by package provenance](https://github.com/cline/cline/tree/071e1b25b48f9ef5dff7fc32085e6a16f02bf02e)
 - [Contract 029](../knowledge/contracts/029-interface-version-qualification-and-compatibility.md)
 - [Version-currentness procedure](../knowledge/operations/version-currentness-checkpoint.md)
-- [Cline ACP integration guide](../guides/cline-acp-prepared-integration.md)
+- [Cline ACP integration guide](../guides/generic-acp-prepared-integration.md#cline-clineacp)
 - [Research 397](397-cline-acp-3-0-70-identity-and-qualification.md)
 - [Cline ACP 3.0.74 evidence](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-cline/tests/fixtures/cline-acp-3.0.74/README.md)

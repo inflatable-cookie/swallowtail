@@ -38,20 +38,20 @@ conflicts or when you are qualifying a new claim.
 | --- | --- | --- | --- |
 | `codex.exec` | [Codex](codex-prepared-integration.md) | [prepared discovery](../../crates/swallowtail-adapter-codex/examples/prepared_discovery.rs) | complete |
 | `codex.app-server` | [Codex](codex-prepared-integration.md) | [prepared discovery](../../crates/swallowtail-adapter-codex/examples/prepared_discovery.rs) | complete |
-| `claude-agent.acp` | [Claude Agent generic ACP (M2)](claude-agent-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_claude_agent_acp.rs) | complete |
+| `claude-agent.acp` | [Claude Agent generic ACP (M2)](generic-acp-prepared-integration.md#claude-agent-claude-agentacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_claude_agent_acp.rs) | complete |
 | `claude-agent.sdk` | [Claude Agent SDK sidecar](claude-agent-sdk-prepared-integration.md) | [prepared SDK sidecar](../../crates/swallowtail-adapter-claude-agent/examples/prepared_claude_agent_sdk.rs) | complete |
-| `cursor-agent.acp` | [Cursor generic ACP (M2)](cursor-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_cursor_acp.rs) | complete |
-| `gemini-cli.acp` | [Gemini CLI generic ACP (M2)](gemini-cli-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_gemini_acp.rs) | complete |
-| `grok-build.acp` | [Grok Build generic ACP (M2)](grok-build-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_grok_build_acp.rs) | complete |
-| `kimi-code.acp` | [Kimi Code generic ACP (M2)](kimi-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_kimi_code_acp.rs) | complete |
-| `cline.acp` | [Cline generic ACP (M2)](cline-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_cline_acp.rs) | complete |
-| `goose.acp` | [Goose generic ACP (M1)](goose-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_goose_acp.rs) | complete |
-| `kiro.acp` | [Kiro generic ACP (M1)](kiro-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_kiro_acp.rs) | complete |
-| `deepagents.acp` | [Deep Agents generic ACP (M2)](deepagents-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_deepagents_acp.rs) | complete |
-| `copilot-cli.acp` | [Copilot CLI generic ACP (M2)](copilot-cli-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_copilot_cli_acp.rs) | complete |
+| `cursor-agent.acp` | [Cursor generic ACP (M2)](generic-acp-prepared-integration.md#cursor-agent-cursor-agentacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_cursor_acp.rs) | complete |
+| `gemini-cli.acp` | [Gemini CLI generic ACP (M2)](generic-acp-prepared-integration.md#gemini-cli-gemini-cliacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_gemini_acp.rs) | complete |
+| `grok-build.acp` | [Grok Build generic ACP (M2)](generic-acp-prepared-integration.md#grok-build-grok-buildacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_grok_build_acp.rs) | complete |
+| `kimi-code.acp` | [Kimi Code generic ACP (M2)](generic-acp-prepared-integration.md#kimi-code-kimi-codeacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_kimi_code_acp.rs) | complete |
+| `cline.acp` | [Cline generic ACP (M2)](generic-acp-prepared-integration.md#cline-clineacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_cline_acp.rs) | complete |
+| `goose.acp` | [Goose generic ACP (M1)](generic-acp-prepared-integration.md#goose-gooseacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_goose_acp.rs) | complete |
+| `kiro.acp` | [Kiro generic ACP (M1)](generic-acp-prepared-integration.md#kiro-kiroacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_kiro_acp.rs) | complete |
+| `deepagents.acp` | [Deep Agents generic ACP (M2)](generic-acp-prepared-integration.md#deep-agents-deepagentsacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_deepagents_acp.rs) | complete |
+| `copilot-cli.acp` | [Copilot CLI generic ACP (M2)](generic-acp-prepared-integration.md#copilot-cli-copilot-cliacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_copilot_cli_acp.rs) | complete |
 | `pi.sdk-sidecar` | [Pi SDK sidecar](pi-sdk-sidecar-prepared-integration.md) | [prepared SDK sidecar](../../crates/swallowtail-adapter-pi/examples/prepared_pi_sdk_sidecar.rs) | complete |
-| `opencode.acp` | [OpenCode generic ACP (M2)](opencode-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_opencode_acp.rs) | complete |
-| `oh-my-pi.acp` | [Oh My Pi generic ACP (M2)](oh-my-pi-acp-prepared-integration.md) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_oh_my_pi_acp.rs) | complete |
+| `opencode.acp` | [OpenCode generic ACP (M2)](generic-acp-prepared-integration.md#opencode-opencodeacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_opencode_acp.rs) | complete |
+| `oh-my-pi.acp` | [Oh My Pi generic ACP (M2)](generic-acp-prepared-integration.md#oh-my-pi-oh-my-piacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_oh_my_pi_acp.rs) | complete |
 | `opencode.http` | [OpenCode](opencode-attached-prepared-integration.md) | [prepared attached](../../crates/swallowtail-adapter-opencode/examples/prepared_opencode_attached.rs) | complete |
 | `openai-compatible.chat` | [OpenAI-Compatible Chat](openai-compatible-prepared-integration.md) | [prepared chat](../../crates/swallowtail-adapter-openai-compatible/examples/prepared_chat.rs) | complete |
 
@@ -61,7 +61,6 @@ conflicts or when you are qualifying a new claim.
 | --- | --- | --- | --- |
 | route and configured-instance selection | `model_catalog`, `pre_session_model_catalogue`, `prepared_facade`, `configured_provider_instance_catalogue` | [selection and preparation](provider-selection-and-preparation.md) | complete |
 | ordinary operation shapes | `structured_run`, `interactive_session` | [ordinary lifecycle](ordinary-operation-lifecycle.md) | complete |
-| realtime sessions | `realtime_media_session`, `planned_connection_rollover` | [realtime routes](realtime-prepared-integration.md) | complete |
 | events and accounting | `streaming_events`, `usage_evidence`, `billed_cost_evidence` | [ordinary lifecycle](ordinary-operation-lifecycle.md), [observable activity](observable-activity.md) | complete |
 | generation controls | `output_token_limit`, `reasoning_selection`, `structured_output` | [generation controls and input authority](generation-controls-and-input-authority.md) | complete |
 | inputs and authority | `attachments`, `consumer_tool_exchange`, `registered_tools`, `client_mcp_servers`, `permission_exchange`, `persistent_permission_grants`, `question_exchange`, `working_resource`, `bounded_workspace_text_write`, `external_search` | [generation controls and input authority](generation-controls-and-input-authority.md) | complete |
@@ -70,7 +69,7 @@ conflicts or when you are qualifying a new claim.
 | session continuation | `load_session`, `resume_session`, `persistent_session_posture`, native close | [provider state and resources](provider-state-and-resource-lifecycle.md) | complete |
 | provider history browse | `provider_session_history` | [session history pages](provider-session-history.md) | complete |
 | external session discovery | `provider_session_catalogue`, `provider_session_import` | [session import](provider-session-import.md) | complete |
-| retained work and restart | `retained_background_execution`, `stream_reattachment`, `provider_managed_recovery`, `working_state_restoration` | [provider state and resources](provider-state-and-resource-lifecycle.md), [restoration](working-state-restoration.md) | complete |
+| retained work and restart | `stream_reattachment`, `provider_managed_recovery`, `working_state_restoration` | [provider state and resources](provider-state-and-resource-lifecycle.md), [restoration](working-state-restoration.md) | complete |
 | provider management and cleanup | `provider_session_archive`, `provider_session_restore`, `provider_session_delete`, `native_session_close`, `owned_remote_resource_cleanup`, `owned_runtime_lifecycle` | [provider state and resources](provider-state-and-resource-lifecycle.md) | complete |
 | activity, plans, tasks, and child work | `observable_activity`, `plan_mode`, `task_lists`, `subagent_topology`, `subagent_control` | [observable activity](observable-activity.md), [activity matrix](provider-solution-activity-matrix.md) | complete |
 | failures | `failure_classification`; exact diagnostics, preparation, terminal, activity, and cleanup failures | [portable failure handling](portable-failure-handling.md) | complete |

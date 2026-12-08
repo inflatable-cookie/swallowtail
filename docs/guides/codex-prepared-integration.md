@@ -524,3 +524,80 @@ effigy check:examples
 
 Authenticated Codex prompts, destructive lifecycle calls, and account checks
 are optional operator-gated evidence, never deterministic acceptance.
+
+## Codex Trust, Workspace And Managed Network Changes
+
+Tom, 2026-10-07: "Yeah that's fine", accepting separate provider-free
+`codex.app-server` and `codex.exec` adaptations for the following upstream
+changes discovered in the pre-v0.5.2 sweep:
+
+- both routes may accept skipped automatic persisted trust for projectless
+  working directories; Swallowtail must not restore that persistence;
+- app-server may accept path normalization and linked `.git` read-only
+  protections within approved writable roots; Swallowtail must not bypass
+  those protections or expand consumer-approved access;
+- exec may honour host-managed application network restrictions, including
+  system and macOS MDM allowlists; Swallowtail must not disable or weaken them
+  with `ignore_managed_requirements`.
+
+This is adaptation authority, not qualification evidence. Each route needs
+its own frozen source and deterministic regression proof before a claim
+moves. Prove projectless and marked-directory startup, app-server root and
+alias boundaries, and exec allowed/denied network-policy outcomes as
+applicable. Preserve read-only defaults, existing qualified points, and honest
+failure projection. A provider restriction is not proof of process containment
+or a new isolation posture.
+
+Return any unproven boundary, further authority change, consumer-contract
+narrowing, or public API/lifecycle change for a separate ruling. This authority
+includes no live provider turns, credentials, installations, host or workflow
+mutation, or release/tag action. The exec findings are retained in
+[Research 370](../research/370-codex-exec-currentness-stop.md); app-server
+has a separate evidence record and qualification path.
+
+### Codex App-Server Protected AWS Directory
+
+Tom, 2026-10-07: "Approve", accepting Codex app-server `0.159.0`'s
+read-only protection for an existing top-level `.aws` directory inside the
+consumer-approved writable root. Document that exact version-specific
+workspace-write limitation; do not add a write exception or bypass the
+protection. Upstream protects AWS configuration because it can select
+executable credential helpers.
+
+Preserve earlier qualified behaviour and segments, read-only defaults, and
+the approved-root boundary. Qualification must prove ordinary root writes,
+protected `.aws` write denial, no access expansion, and honest failure
+projection, alongside the previously authorized startup/alias proofs and
+remaining per-hop semantic review. Name any necessary behaviour revision
+from that evidence. This accepts the specified consumer-visible limitation;
+it does not settle Contract 036 patch compatibility or waive any release
+gate. Further authority changes, consumer narrowing, public API/lifecycle
+changes, or live-proof needs still return for a separate ruling. The existing
+exclusions on live work, credentials, host/workflow mutation and release/tag
+actions remain in force.
+
+## Codex App-Server Managed Policy Qualification
+
+Tom ruled on 2026-10-08, answering “Accept and approve all” to decision
+`d9a1fe6e-6481-433c-b643-ada177613e07` in the seven-decision batch.
+Provider-free qualification may accept these selected upstream boundaries:
+
+- managed model-provider revalidation can refuse `model/list` or `turn/start`,
+  including retained threads;
+- unresolved home-relative denials and invalid deny globs fail closed without
+  materializing write grants;
+- safe-to-replay bootstrap GET requests may fall back to the host system proxy,
+  subject to applicable provider-network policy;
+- explicitly configured Windows MxC may be inherited only within the approved
+  host/resource and managed-policy boundary, without automatic setup or a
+  stronger isolation claim;
+- `application.network` restricts provider/API HTTP independently of the tool
+  sandbox's `networkAccess=false`.
+
+Each path requires exact selected-route proof, truthful refusal and joined
+cleanup, with no bypass or access expansion. Source-only Windows evidence does
+not qualify runtime isolation. Preserve older qualified points and document
+justified private milestones. Further narrowing, public API/lifecycle changes,
+unpreserved authority or live-proof needs return for a separate ruling.
+Contract 036 patch compatibility, including the protected `.aws` limitation,
+remains a separate assessment.

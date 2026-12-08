@@ -133,7 +133,7 @@ those resources explicitly.
 The Claude Agent ACP route needs the separately pinned
 `@agentclientprotocol/claude-agent-acp` npm sidecar. A Rust source tag does not
 contain `node_modules`; follow the
-[Claude Agent guide](docs/guides/claude-agent-prepared-integration.md) for the
+[Generic ACP guide](docs/guides/generic-acp-prepared-integration.md#claude-agent-claude-agentacp) for the
 application-local sidecar boundary. The native `claude -p` route is separate
 and does not use that sidecar.
 

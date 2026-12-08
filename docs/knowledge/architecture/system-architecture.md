@@ -119,7 +119,7 @@ does not gain another.
 | Provider session catalogue and explicit import | runtime, adapters | [046](../contracts/046-provider-session-catalogue-and-explicit-import.md) |
 | Interrupted work reconciliation and restoration | runtime, adapters | [048](../contracts/048-cross-process-active-operation-reconciliation.md), [050](../contracts/050-working-state-restoration-facade.md) |
 | Controlled operation detachment | runtime, adapters | [049](../contracts/049-controlled-shutdown-active-operation-detachment.md) |
-| Retention, recovery, and cleanup truth | core, runtime, adapters | [021](../contracts/021-provider-owned-background-run-and-temporary-retention-boundary.md), [025](../contracts/025-provider-owned-direct-conversation-and-deletion-boundary.md), [042](../contracts/042-harness-managed-recovery-and-active-turn-reattachment.md) |
+| Retention, recovery, and cleanup truth | core, runtime, adapters | [042](../contracts/042-harness-managed-recovery-and-active-turn-reattachment.md) |
 | Portable failure classification | core, runtime | [051](../contracts/051-portable-failure-classification.md) |
 | Opt-in debug observation | runtime, host-local sink, adapters | [053](../contracts/053-opt-in-debug-observation.md) |
 | Learned idioms and route-path opt-in | idioms, runtime | [055](../contracts/055-pluggable-learned-idioms.md), [056](../contracts/056-route-path-idioms-opt-in.md) |

@@ -41,6 +41,8 @@ effigy test --plan
   same scope
 - `effigy format:package <pkg>...` — exact-package fmt for one to
   four workspace packages; never the whole workspace
+- `effigy check:current <pkg>` / `effigy lint:current <pkg>` — locked
+  all-target compile check or warnings-denied clippy for one currentness crate
 - `effigy qa:docs` — docs, link, index and guide checks
 - `effigy qa:routes` — route, feature and activity matrix checks
 - `effigy validate:oxide-routing` — selector routing inventory and hermetic

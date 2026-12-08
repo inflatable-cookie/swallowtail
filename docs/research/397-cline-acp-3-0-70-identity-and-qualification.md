@@ -103,5 +103,5 @@ implement session loading.
 - [Contract 029](../knowledge/contracts/029-interface-version-qualification-and-compatibility.md)
 - [Contract 036](../knowledge/contracts/release.md)
 - [Version-currentness procedure](../knowledge/operations/version-currentness-checkpoint.md)
-- [Cline ACP integration guide](../guides/cline-acp-prepared-integration.md)
+- [Cline ACP integration guide](../guides/generic-acp-prepared-integration.md#cline-clineacp)
 - [Cline ACP 3.0.55 baseline evidence](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-cline/tests/fixtures/cline-acp-3.0.55/README.md)

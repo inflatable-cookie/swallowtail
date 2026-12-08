@@ -94,8 +94,6 @@ These routes may load or attach sessions, but they do **not** advertise
 | --- | --- |
 | `claude-agent.acp` | History today only rides `session/load`, which attaches a live control-capable handle. Contract 054 forbids wrapping load as history. |
 | `kimi-code.acp` | Same class: attach-path `session/load` is not a control-free history wire. |
-| `kimi-code.headless` | No retained session history surface. |
-| `kimi-code.local-server` | Reconciliation returns empty replay; no transcript history wire. |
 
 Do not derive history support from load, resume, catalogue, import, or
 reconciliation. Research

@@ -223,24 +223,22 @@ because both drivers use the same executable.
 
 ## Harness Route Profiles
 
-All 13 production harness routes expose `Available` activity for every
-ordinary structured-run or interactive-session profile they support. There
-is no provider-wide promise that a given kind or lifecycle phase exists:
-missing kinds remain `Unavailable` inside that exact route profile.
+16 of the 17 production harness routes expose `Available` activity for every
+ordinary structured-run or interactive-session profile they support;
+`opencode.acp` currently fails closed at preparation under Contract 042
+(`Unavailable`). There is no provider-wide promise that a given kind or
+lifecycle phase exists: missing kinds remain `Unavailable` inside that exact
+route profile.
 
 | Route | Ordinary prepared profiles | Selected fidelity and exact thinness |
 | --- | --- | --- |
 | `codex.app-server` | interactive session | version-segmented native item lifecycle; older provider-unspecified assistant items remain identity-only |
 | `codex.exec` | structured run | completion-oriented assistant and reasoning; command, search, MCP, task, warning, collaboration, and unknown activity only where qualified |
-| `claude-agent.acp` | structured run, interactive session | ACP assistant, readable thought, plan, and provider-tool lifecycle; raw tool bodies excluded |
-| `gemini-cli.acp` | interactive session | assistant and provider-tool lifecycle; operational thought-channel warnings do not become reasoning summaries |
-| `kimi-code.acp` | interactive session | assistant, readable thought, plan, and provider-tool lifecycle |
-| `kimi-code.local-server` | structured run, interactive session | cursor-admitted turn, step, assistant, thought, tool, shell, subagent, task, compaction, retry, warning, and unknown lifecycle |
+| `claude-agent.sdk` | interactive session | SDK sidecar assistant output and provider-owned tool lifecycle; raw sidecar wire frames excluded |
+| `pi.sdk-sidecar` | interactive session | SDK sidecar assistant output, tool lifecycle, and replay-ordered items; raw sidecar frames excluded |
 | `opencode.http` | interactive session | Owned OpenCode 2.4.5 SSE assistant output, reasoning progress and provider-owned tool lifecycle. Gateway retry evidence is a separate provider observation. |
-| `claude-code.headless` | structured run | completion-only assistant and provider-tool records; no selected partial or readable-reasoning channel |
-| `claude-code.response-only` | structured run | one completion-only final assistant record; tools and unknown stream events fail closed |
-| `gemini-cli.headless` | structured run | assistant updates plus completion-only correlated tool records; tool parameters and output excluded |
-| `kimi-code.headless` | structured run | completion-only assistant and correlated tool records; retry is namespaced activity and resume prose is metadata |
+| `claude-agent.acp`, `cline.acp`, `copilot-cli.acp`, `cursor-agent.acp`, `deepagents.acp`, `gemini-cli.acp`, `goose.acp`, `grok-build.acp`, `kimi-code.acp`, `kiro.acp`, `oh-my-pi.acp` | interactive session | generic ACP v1 assistant, readable thought, provider-owned tool, and unknown activity bounded by each descriptor's wire evidence; plan and raw tool bodies excluded |
+| `opencode.acp` | interactive session (`Unavailable`) | `2.4.5` fails closed under Contract 042 before building an activity profile |
 
 Catalogue and provider-session-management operations remain `NotApplicable`
 to ordinary agent activity. They retain their existing typed catalogue,

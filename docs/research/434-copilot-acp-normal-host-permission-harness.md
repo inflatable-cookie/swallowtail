@@ -2,7 +2,7 @@
 
 This is a fake-only preparation for one exact Darwin ARM64 Copilot CLI ACP
 permission observation at `1.0.93`. It follows Tom's normal-host direction in
-[Contract 023](../knowledge/contracts/023-harness-operation-isolation-and-native-boundary.md#copilot-normal-host-proof-direction).
+[Contract 023 (v0.7.1)](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/knowledge/contracts/023-harness-operation-isolation-and-native-boundary.md#copilot-normal-host-proof-direction).
 The preparation ran no vendor artifact, original ACP session, prompt, login,
 or provider request. The original-enabled and preparation-execution flags in
 the reviewed plan are both `false`; no prompt or invocation allowance was

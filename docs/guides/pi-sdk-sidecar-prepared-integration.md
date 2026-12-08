@@ -181,13 +181,12 @@ binding, bounded fixtures, and route-matrix coverage.
 ## Deterministic Validation
 
 ```sh
-effigy format:current-pi-sdk-sidecar
+effigy format:package swallowtail-adapter-pi
+effigy check:current swallowtail-adapter-pi
+effigy lint:current swallowtail-adapter-pi
 effigy validate:current-pi-sdk-sidecar
 effigy validate:current-pi-sdk-sidecar-node
-effigy check:current-pi-sdk-sidecar
-effigy format:pi-replay-cleanup
 effigy validate:pi-replay-cleanup
-effigy check:pi-replay-cleanup
 ```
 
 The `pi-replay-cleanup` proofs occupy an owned tree on the fake host, reap
@@ -197,3 +196,48 @@ Host-local stays `RootOnly`.
 Run the sidecar proofs with an approved Node `22.23.2` or `22.23.3` on
 `PATH`. They run the actual assets against an owned fake SDK and use no
 provider credentials or provider calls.
+
+## Pi SDK Node Bundled TLS Roots
+
+Tom's 2026-10-08 chat answer “approve” to decision
+`1e7a9fff-9472-4e5b-93db-250779aa5c8e` accepts Node `22.23.3`'s shipped
+bundled TLS-root update as a version-specific provider trust boundary for the
+Pi SDK Node axis. Preserve exact `22.23.2`, the approved Pi package, wire and
+sidecar-source tuple, host environment and normal certificate/hostname
+verification. Do not restore removed roots, inject CAs, disable verification
+or change proxy, authentication or network policy.
+
+Before qualification, prove exact root identities/removals and selected Pi
+HTTP/TLS trust-source and failure paths through bounded task-owned offline
+fixtures, and complete the remaining Node-hop semantic review. No actual
+provider endpoint compatibility or live evidence follows from root inventories
+or fake fixtures. Custom/system trust needs, affected required endpoints,
+further authority or public-contract narrowing return for a separate ruling.
+No real credentials, provider traffic, installation, host mutation or tag
+approval is included. This axis belongs to the separate currentness minor;
+Claude's Node proof does not qualify Pi's provider-HTTP trust path.
+
+## Pi Sidecar Replay Failure And Cleanup Repair
+
+Tom answered “Approve” on 2026-10-09 to decision
+`21daeebe-1d60-4dfe-8f5b-7bac5c6ab685`, authorizing a bounded repair of the
+recurring late-replay load failure and cleanup hang.
+
+A `replay_item` after the `session_replay` response is a protocol failure.
+The pump may still hold the armed collector (`replay_incomplete` count
+mismatch) or the load path may already have taken it (`replay_unexpected`).
+Pump shutdown and command registration share the pending lock, so a later
+`state` command cannot register after that drain and wait for a pump that
+will never answer. Fake-child controls force both orderings without a sleep
+race. Load returns no handle; process, resource, and credential cleanup still
+join. The fake host occupies its exact owned tree on start; wait reaps that
+tree and attests `OwnedTreeEmpty`. Proofs assert that empty tree and
+attestation, not only wait/resource/credential order. Host-local remains
+`RootOnly`; real-host cleanup classification is unchanged.
+
+Raising CI timeouts, skipping the failing test, weakening assertions or
+waiting for lower machine load does not establish correctness. Keep provider
+versions, compatibility claims, public API, permissions and lifecycle
+promises unchanged. Any required change to those boundaries returns for a
+separate ruling. No vendor execution, live provider work, credentials,
+installation, host mutation or release authority is included.

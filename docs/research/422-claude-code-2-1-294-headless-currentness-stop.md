@@ -81,5 +81,5 @@ existing claim. Research 374 remains unchanged.
 - [GitHub `v2.1.294` release](https://github.com/anthropics/claude-code/releases/tag/v2.1.294)
 - [Claude Code release channels](https://code.claude.com/docs/en/setup#configure-release-channel)
 - [Contract 029](../knowledge/contracts/029-interface-version-qualification-and-compatibility.md)
-- [Contract 023, Claude Code Headless Safety And Stream Adaptation](../knowledge/contracts/023-harness-operation-isolation-and-native-boundary.md#claude-code-headless-safety-and-stream-adaptation)
+- [Contract 023, Claude Code Headless Safety And Stream Adaptation (v0.7.1)](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/knowledge/contracts/023-harness-operation-isolation-and-native-boundary.md#claude-code-headless-safety-and-stream-adaptation)
 - [Research 374](./374-claude-code-2-1-293-headless-currentness-stop.md)

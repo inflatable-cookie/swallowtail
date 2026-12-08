@@ -139,9 +139,9 @@ def portable_feature_inventory() -> set[str]:
             "cross_ref immediately before notes"
         )
     feature_headers = headers[len(FEATURE_METADATA_HEADERS) : -3]
-    if len(feature_headers) != 39:
+    if len(feature_headers) != 36:
         raise CoverageFailure(
-            f"provider solution feature matrix contains {len(feature_headers)} feature columns instead of 39"
+            f"provider solution feature matrix contains {len(feature_headers)} feature columns instead of 36"
         )
     duplicates = sorted(
         feature for feature, count in Counter(feature_headers).items() if count > 1

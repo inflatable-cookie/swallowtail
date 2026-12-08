@@ -1,61 +1,26 @@
 retained_execution_classifications = {
-    ("retained_background_execution", "openai-compatible.chat"): "operation_shape_not_applicable",
     ("stream_reattachment", "openai-compatible.chat"): "operation_shape_not_applicable",
     ("provider_managed_recovery", "openai-compatible.chat"): "operation_shape_not_applicable",
     (
         "provider_managed_recovery",
         "cursor-agent.acp",
     ): "upstream_unsupported",
-    (
-        "retained_background_execution",
-        "claude-agent.sdk",
-    ): "operation_shape_not_applicable",
     ("stream_reattachment", "claude-agent.sdk"): "operation_shape_not_applicable",
     ("provider_managed_recovery", "claude-agent.sdk"): "selected_surface_absence",
-    (
-        "retained_background_execution",
-        "claude-agent.acp",
-    ): "operation_shape_not_applicable",
     ("stream_reattachment", "claude-agent.acp"): "operation_shape_not_applicable",
     ("provider_managed_recovery", "claude-agent.acp"): "upstream_unsupported",
-    ("retained_background_execution", "oh-my-pi.acp"): "operation_shape_not_applicable",
     ("stream_reattachment", "oh-my-pi.acp"): "operation_shape_not_applicable",
     ("provider_managed_recovery", "oh-my-pi.acp"): "upstream_unsupported",
-    (
-        "retained_background_execution",
-        "pi.sdk-sidecar",
-    ): "operation_shape_not_applicable",
     ("stream_reattachment", "pi.sdk-sidecar"): "operation_shape_not_applicable",
     ("provider_managed_recovery", "pi.sdk-sidecar"): "upstream_unsupported",
-    (
-        "retained_background_execution",
-        "gemini-cli.acp",
-    ): "operation_shape_not_applicable",
-    (
-        "stream_reattachment",
-        "gemini-cli.acp",
-    ): "operation_shape_not_applicable",
-    (
-        "provider_managed_recovery",
-        "gemini-cli.acp",
-    ): "upstream_unsupported",
-    (
-        "retained_background_execution",
-        "kimi-code.acp",
-    ): "operation_shape_not_applicable",
-    (
-        "stream_reattachment",
-        "kimi-code.acp",
-    ): "operation_shape_not_applicable",
+    ("stream_reattachment", "gemini-cli.acp"): "operation_shape_not_applicable",
+    ("provider_managed_recovery", "gemini-cli.acp"): "upstream_unsupported",
+    ("stream_reattachment", "kimi-code.acp"): "operation_shape_not_applicable",
     (
         "provider_managed_recovery",
         "kimi-code.acp",
     ): "shared_contract_and_corpus_required",
     (
-        "retained_background_execution",
-        "codex.app-server; codex.exec",
-    ): "operation_shape_not_applicable",
-    (
         "stream_reattachment",
         "codex.app-server; codex.exec",
     ): "operation_shape_not_applicable",
@@ -63,42 +28,16 @@ retained_execution_classifications = {
         "provider_managed_recovery",
         "codex.app-server; codex.exec",
     ): "upstream_unsupported",
-    (
-        "retained_background_execution",
-        "opencode.http",
-    ): "operation_shape_not_applicable",
     ("stream_reattachment", "opencode.http"): "upstream_unsupported",
     ("provider_managed_recovery", "opencode.http"): "upstream_unsupported",
-    (
-        "retained_background_execution",
-        "grok-build.acp",
-    ): "operation_shape_not_applicable",
-    (
-        "stream_reattachment",
-        "grok-build.acp",
-    ): "operation_shape_not_applicable",
-    (
-        "provider_managed_recovery",
-        "grok-build.acp",
-    ): "upstream_unsupported",
-    ("retained_background_execution", "cline.acp"): "operation_shape_not_applicable",
+    ("stream_reattachment", "grok-build.acp"): "operation_shape_not_applicable",
+    ("provider_managed_recovery", "grok-build.acp"): "upstream_unsupported",
     ("stream_reattachment", "cline.acp"): "operation_shape_not_applicable",
     ("provider_managed_recovery", "cline.acp"): "upstream_unsupported",
-    (
-        "retained_background_execution",
-        "copilot-cli.acp",
-    ): "operation_shape_not_applicable",
-    ("retained_background_execution", "opencode.acp"): "operation_shape_not_applicable",
     ("stream_reattachment", "copilot-cli.acp"): "operation_shape_not_applicable",
     ("stream_reattachment", "opencode.acp"): "operation_shape_not_applicable",
     ("provider_managed_recovery", "copilot-cli.acp"): "upstream_unsupported",
     ("provider_managed_recovery", "opencode.acp"): "upstream_unsupported",
-    ("retained_background_execution", "goose.acp"): "operation_shape_not_applicable",
-    ("retained_background_execution", "kiro.acp"): "operation_shape_not_applicable",
-    (
-        "retained_background_execution",
-        "deepagents.acp",
-    ): "operation_shape_not_applicable",
     ("stream_reattachment", "goose.acp"): "operation_shape_not_applicable",
     ("stream_reattachment", "kiro.acp"): "operation_shape_not_applicable",
     ("stream_reattachment", "deepagents.acp"): "operation_shape_not_applicable",
@@ -150,33 +89,9 @@ owned_runtime_not_applicable = {
     "codex.app-server; codex.exec",
     "opencode.http",
 }
-rollover_not_applicable = {
-    "openai-compatible.chat",
-    "cline.acp",
-    "copilot-cli.acp",
-    "opencode.acp",
-    "goose.acp",
-    "kiro.acp",
-    "deepagents.acp",
-    "cursor-agent.acp",
-    "claude-agent.acp",
-    "oh-my-pi.acp",
-    "pi.sdk-sidecar",
-    "gemini-cli.acp",
-    "grok-build.acp",
-    "kimi-code.acp",
-    "codex.app-server; codex.exec",
-    "opencode.http",
-}
 runtime_rollover_classifications = {
-    **{
-        ("owned_runtime_lifecycle", route): "operation_shape_not_applicable"
-        for route in owned_runtime_not_applicable
-    },
-    **{
-        ("planned_connection_rollover", route): "operation_shape_not_applicable"
-        for route in rollover_not_applicable
-    },
+    ("owned_runtime_lifecycle", route): "operation_shape_not_applicable"
+    for route in owned_runtime_not_applicable
 }
 
 residual_interface_not_runtime_ordered = {
@@ -198,29 +113,6 @@ residual_exact_release_only = {
 residual_contract_or_corpus = set()
 residual_operation_not_applicable = {
     ("interactive_session", "openai-compatible.chat"),
-    ("realtime_media_session", "openai-compatible.chat"),
-} | {
-    ("interactive_session", route)
-    for route in {
-    }
-} | {
-    ("realtime_media_session", route)
-    for route in {
-        "claude-agent.acp",
-        "oh-my-pi.acp",
-        "pi.sdk-sidecar",
-        "gemini-cli.acp",
-        "kimi-code.acp",
-        "codex.app-server; codex.exec",
-        "opencode.http",
-        "grok-build.acp",
-        "cline.acp",
-        "copilot-cli.acp",
-        "opencode.acp",
-        "goose.acp",
-        "kiro.acp",
-        "deepagents.acp",
-    }
 }
 residual_no_provider_billing = {
     ("billed_cost_evidence", route)

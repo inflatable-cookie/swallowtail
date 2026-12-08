@@ -148,3 +148,50 @@ producer can close the gate by enforcing one selected step bound before
 resends and exposing the effective bound and exact safe timing on a
 correlated wire surface. A host-enforced alternative needs its own approval
 for pre-send custody, the alternate bound and available timing evidence.
+
+## Host-gateway ruling and feasibility
+
+Tom chose the host-enforced alternative on 2026-12-08. The owned prompting
+entry must bind `ManagedAllowed`, prove launch and configuration custody,
+and enforce a caller-visible ceiling at its only provider egress point.
+The default is three total provider requests per prompt. The gateway
+supplies the attempt count and the native event supplies the next-retry
+timestamp. The attached entry stays read-only. The release hold continues
+until the owned entry qualifies.
+
+The exact artifact ignored a conflicting project config when started with
+`OPENCODE_CONFIG_PROJECT_DISABLE=1` and an owned inline configuration. Its
+configuration inventory showed only the owned document. The registered
+agent inventory omitted the disabled title agent. Against the loopback
+provider, the gateway received four requests, forwarded the first three, and
+rejected the fourth with HTTP 400. The server then reported failure. This
+establishes feasibility for the confined fixture.
+
+## Owned route proof
+
+The shipped selector checks the exact executable and OpenAPI digests. It
+exercises the Rust prepared entry with a conflicting project document and
+the owned launch in a fresh directory. The production IPv4 loopback rule
+admits a socket at the gateway port and refuses a second loopback listener.
+A separate exact-binary redirect probe also reached only the configured
+gateway port.
+
+The Rust gateway counts each authorized dispatch before forwarding. It uses
+a fresh HTTP/1.1 connection per dispatch with redirects and automatic
+expectation resends disabled. A transport failure can consume a slot even
+when no model response arrives. The adapter compares each native scheduling
+record with the active inbox, assistant step, durable sequence and HTTP
+failure previously recorded by the gateway. The provider error text,
+response body and identifiers stay private.
+
+| Owned case | Upstream requests | Result |
+| --- | ---: | --- |
+| HTTP 500 once, then success | 2 | Retry after request 1, then complete |
+| HTTP 500 throughout | 3 | Three native schedules observed. The fourth dispatch was refused before upstream. |
+| Interrupt during the first retry wait | 1 | Cancelled |
+| Deadline during the first retry wait | 1 | Timed out |
+| PNG, permission and form callbacks | 3 | Completed with exact disjoint step usage |
+
+The attached entry refused prompting. The owned fixture confirmed turn
+settlement and closed the gateway and child before removing the launch
+directory. The proof used synthetic credentials and a loopback model.

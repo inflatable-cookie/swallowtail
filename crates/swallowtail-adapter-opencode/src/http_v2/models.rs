@@ -30,6 +30,14 @@ pub(crate) struct ModelRef {
 }
 
 impl ModelRef {
+    pub(crate) fn configured(provider_id: String, id: String) -> Self {
+        Self {
+            id,
+            provider_id,
+            variant: None,
+        }
+    }
+
     pub(super) fn matches_current(&self, current: &Self) -> bool {
         // The shipped server canonicalizes an omitted variant to "default".
         self.id == current.id
@@ -103,6 +111,7 @@ impl Attachment {
         let mut access = AccessLeases::acquire(&self.plan, scope.clone(), services, None).await?;
         let read = Read {
             endpoint: &access.endpoint,
+            auth: None,
             directory: None,
             scope,
             services,
@@ -168,6 +177,7 @@ impl Read<'_> {
                 ..self.control
             },
             endpoint: self.endpoint,
+            auth: self.auth,
             directory: self.directory,
             scope: self.scope.clone(),
             services: self.services,

@@ -65,6 +65,22 @@ class Model(Handler):
             if isinstance(user, str)
             else next(part["text"] for part in user if part["type"] == "text")
         )
+        owned = self.headers.get("Authorization") == "Bearer fixture-provider-key"
+        if owned:
+            assert body.get("tools"), "title generation must stay disabled on the owned route"
+        if text in ("retry succeed", "retry exhaust", "retry cancel", "retry deadline"):
+            assert self.headers.get("Authorization") == "Bearer fixture-provider-key"
+            requests = self.server.retry_requests.setdefault(text, [])
+            requests.append(body)
+            assert requests[0] == body
+            if text == "retry succeed" and len(requests) > 1:
+                self.stream_text("Recovered fixture reply")
+            else:
+                self.send_response(500)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(b'{"error":{"message":"private synthetic retry marker"}}')
+            return
         if not body.get("tools"):
             self.stream_text("Fixture title")
             return
@@ -372,7 +388,7 @@ def prove_native(port, workspace, model):
     call(port, "/api/info")
 
 
-def run_prepared(port, fixture, workspace):
+def run_prepared(port, fixture, workspace, model_port):
     with listener(Gateway) as gateway:
         gateway.upstream = port
         gateway.model_switches = []
@@ -380,6 +396,7 @@ def run_prepared(port, fixture, workspace):
             "SWALLOWTAIL_OPENCODE_FIXTURE_ENDPOINT": f"http://127.0.0.1:{gateway.server_port}",
             "SWALLOWTAIL_OPENCODE_FIXTURE_ROOT": str(fixture),
             "SWALLOWTAIL_OPENCODE_FIXTURE_WORKSPACE": str(workspace),
+            "SWALLOWTAIL_OPENCODE_FIXTURE_UPSTREAM": f"http://127.0.0.1:{model_port}",
         }
         command = [
             "bash",
@@ -436,14 +453,21 @@ def main():
         with listener(Model) as model:
             model.fixture = fixture
             model.effects = set()
+            model.retry_requests = {}
             with opencode(executable, fixture, workspace, model.server_port) as port:
                 openapi = call(port, "/openapi.json")
                 assert (
                     hashlib.sha256(openapi).hexdigest() == identity["openapi"]["sha256"]
                 )
-                run_prepared(port, fixture, workspace)
+                run_prepared(port, fixture, workspace, model.server_port)
                 prove_native(port, workspace, model)
                 assert {"variant", "form", "png"} <= model.effects
+                assert {case: len(requests) for case, requests in model.retry_requests.items()} == {
+                    "retry succeed": 2,
+                    "retry exhaust": 3,
+                    "retry cancel": 1,
+                    "retry deadline": 1,
+                }
                 call(port, "/api/info")
     print("OpenCode 2.4.5 shipped-artifact qualification passed")
 

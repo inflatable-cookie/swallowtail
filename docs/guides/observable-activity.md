@@ -236,7 +236,7 @@ missing kinds remain `Unavailable` inside that exact route profile.
 | `gemini-cli.acp` | interactive session | assistant and provider-tool lifecycle; operational thought-channel warnings do not become reasoning summaries |
 | `kimi-code.acp` | interactive session | assistant, readable thought, plan, and provider-tool lifecycle |
 | `kimi-code.local-server` | structured run, interactive session | cursor-admitted turn, step, assistant, thought, tool, shell, subagent, task, compaction, retry, warning, and unknown lifecycle |
-| `opencode.http` | interactive session | OpenCode 2.4.5 SSE assistant output, reasoning progress, and provider-owned tool lifecycle |
+| `opencode.http` | interactive session | Owned OpenCode 2.4.5 SSE assistant output, reasoning progress and provider-owned tool lifecycle. Gateway retry evidence is a separate provider observation. |
 | `claude-code.headless` | structured run | completion-only assistant and provider-tool records; no selected partial or readable-reasoning channel |
 | `claude-code.response-only` | structured run | one completion-only final assistant record; tools and unknown stream events fail closed |
 | `gemini-cli.headless` | structured run | assistant updates plus completion-only correlated tool records; tool parameters and output excluded |

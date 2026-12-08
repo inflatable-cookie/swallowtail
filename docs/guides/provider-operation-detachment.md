@@ -39,24 +39,10 @@ existing cancellation behavior.
 
 ## OpenCode
 
-`OpenCodeSessionProfileInput::with_active_turn_detachment()` selects the first
-production mapping. It is available only for read-only interactive sessions on
-qualified OpenCode `2.4.5`.
-
-The selected plan binds:
-
-- `ActiveOperationDetachment` with `ActiveTurn` scope
-- durable provider-session preservation
-- the exact OpenCode instance, route, model, resource, and access posture
-- `SessionResumeBinding` persistence and session-scoped reconciliation
-
-The driver closes and joins its SSE client without interrupting the provider session, another
-prompt, a callback answer, load, resume, import, status, or deletion request.
-The external OpenCode server and provider session remain outside Swallowtail's
-ownership.
-
-Callback-enabled sessions and structured runs cannot select detachment. Their
-callback or delete-on-close lifecycles do not survive this boundary.
+The earlier attached interaction proved native detachment on OpenCode 2.4.5.
+The current attached entry admits read-only reconciliation. The owned
+`ManagedAllowed` entry keeps its server tied to the session and refuses
+active-turn detachment. [OpenCode prepared entries](opencode-attached-prepared-integration.md).
 
 ## Other Routes
 

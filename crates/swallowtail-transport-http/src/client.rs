@@ -2,7 +2,7 @@ use crate::TransportError;
 use crate::request::{HttpRequest, Method, SecretHeader};
 use crate::response::HttpResponse;
 use crate::stream::{BodyDecoder, ChannelSender, StreamError, StreamItem, Subscription, channel};
-use curl::easy::{Easy, List};
+use curl::easy::{Easy, HttpVersion, List};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::pin::Pin;
@@ -147,6 +147,12 @@ fn configure(
     easy.follow_location(false)
         .map_err(|_| TransportError::Transport)?;
     easy.proxy("").map_err(|_| TransportError::Transport)?;
+    if request.single_dispatch_http1() {
+        easy.http_version(HttpVersion::V11)
+            .and_then(|()| easy.fresh_connect(true))
+            .and_then(|()| easy.forbid_reuse(true))
+            .map_err(|_| TransportError::Transport)?;
+    }
     if let Some(timeout) = request.effective_connect_timeout() {
         easy.connect_timeout(timeout)
             .map_err(|_| TransportError::Transport)?;
@@ -162,10 +168,18 @@ fn configure(
     request.validate_headers()?;
     let mut headers = List::new();
     for (name, value) in request.headers() {
-        append_header(&mut headers, &format!("{name}: {value}"))?;
+        if !request.single_dispatch_http1() || !name.eq_ignore_ascii_case("expect") {
+            append_header(&mut headers, &format!("{name}: {value}"))?;
+        }
+    }
+    if request.single_dispatch_http1() {
+        // A 417 response to Curl's default Expect header can trigger a resend.
+        append_header(&mut headers, "Expect:")?;
     }
     for secret in request.secret_headers() {
-        append_secret_header(&mut headers, secret)?;
+        if !request.single_dispatch_http1() || !secret.name().eq_ignore_ascii_case("expect") {
+            append_secret_header(&mut headers, secret)?;
+        }
     }
     easy.http_headers(headers)
         .map_err(|_| TransportError::Transport)?;

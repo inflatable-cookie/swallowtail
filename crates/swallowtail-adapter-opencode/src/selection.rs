@@ -36,16 +36,25 @@ pub fn opencode_server_binding(value: &str) -> Option<InterfaceVersionBinding> {
 /// Returns the exact qualified OpenCode HTTP/SSE compatibility point.
 #[must_use]
 pub fn opencode_http_claim() -> InterfaceCompatibilityClaim {
+    http_claim("opencode.http.server-v2", "opencode.http-sse.v2")
+}
+
+pub(crate) fn opencode_owned_http_claim() -> InterfaceCompatibilityClaim {
+    http_claim(
+        "opencode.http.owned-server-v2",
+        "opencode.http-sse.v2.host-gateway",
+    )
+}
+
+fn http_claim(claim_id: &str, behavior: &str) -> InterfaceCompatibilityClaim {
     InterfaceCompatibilityClaim::new(
-        InterfaceCompatibilityClaimId::new("opencode.http.server-v2")
-            .expect("static claim id is valid"),
+        InterfaceCompatibilityClaimId::new(claim_id).expect("static claim id is valid"),
         axis(),
         InterfaceVersionScheme::Semantic,
         InterfaceNewerVersionPosture::QualifiedOnly,
         [InterfaceVersionSegment::exact(
             InterfaceVersion::new(OPENCODE_BASELINE_VERSION).expect("static version is valid"),
-            InterfaceBehaviorRevision::new("opencode.http-sse.v2")
-                .expect("static behavior revision is valid"),
+            InterfaceBehaviorRevision::new(behavior).expect("static behavior revision is valid"),
             InterfaceSupportStatus::Maintained,
         )],
         [],

@@ -45,6 +45,7 @@ pub fn swallowtail_transport_http::HttpRequest::with_header(self, impl core::con
 pub fn swallowtail_transport_http::HttpRequest::with_query(self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
 pub const fn swallowtail_transport_http::HttpRequest::with_response_limit(self, usize) -> Self
 pub fn swallowtail_transport_http::HttpRequest::with_secret_header(self, swallowtail_transport_http::SecretHeader) -> Self
+pub const fn swallowtail_transport_http::HttpRequest::with_single_dispatch_http1(self) -> Self
 pub const fn swallowtail_transport_http::HttpRequest::with_transfer_timeout(self, core::time::Duration) -> Self
 pub const fn swallowtail_transport_http::HttpRequest::without_connect_timeout(self) -> Self
 pub struct swallowtail_transport_http::HttpResponse

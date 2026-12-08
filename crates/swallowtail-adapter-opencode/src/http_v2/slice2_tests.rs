@@ -2039,7 +2039,10 @@ fn v2_callback_hub_dropped_respond_future_cancels_worker_and_drains() {
         let (hub, mut exchange) = super::callbacks::V2CallbackHub::new(
             test_scope("drop-future"),
             "ses_created".to_owned(),
-            server.endpoint().to_owned(),
+            crate::managed::ControlEndpoint {
+                url: server.endpoint().to_owned(),
+                auth: None,
+            },
             env.services.clone(),
         );
         let turn_id = RuntimeTurnId::new("drop-turn").unwrap();

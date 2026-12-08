@@ -2,14 +2,14 @@
 mod callbacks;
 mod deletion;
 mod events;
-mod models;
+pub(crate) mod models;
 mod reconciliation;
 mod replay;
 mod sessions;
 mod turn;
 
 pub(crate) use replay::ReplayRequest;
-pub(crate) use turn::V2SessionConfig;
+pub(crate) use turn::{V2SessionConfig, V2SessionHandle};
 
 use crate::access::AccessLeases;
 use crate::driver::{Interrupt, OnInterrupt, race_controls};
@@ -77,6 +77,7 @@ impl Attachment {
         let mut access = AccessLeases::acquire(&plan, scope.clone(), services, None).await?;
         let read = Read {
             endpoint: &access.endpoint,
+            auth: None,
             directory: access.directory.as_deref(),
             scope,
             services,
@@ -106,6 +107,7 @@ impl Attachment {
             AccessLeases::acquire(plan, scope.clone(), services, Some((resource, &policy))).await?;
         let read = Read {
             endpoint: &access.endpoint,
+            auth: None,
             directory: access.directory.as_deref(),
             scope,
             services,
@@ -177,6 +179,7 @@ fn check_plan(plan: &PreflightPlan, services: &HostServices) -> Result<(), Runti
 
 struct Read<'a> {
     endpoint: &'a str,
+    auth: Option<&'a swallowtail_transport_http::SecretHeader>,
     directory: Option<&'a str>,
     scope: ScopeId,
     services: &'a HostServices,
@@ -205,6 +208,10 @@ impl Read<'_> {
         let deadline = time.map(|(service, deadline)| service.wait_until(deadline));
         let abort = Arc::new(AtomicBool::new(false));
         let transport = HttpTransport::new();
+        let request = match self.auth {
+            Some(auth) => request.with_secret_header(auth.clone()),
+            None => request,
+        };
         let work = transport.execute(
             self.scope.clone(),
             self.endpoint,
@@ -275,7 +282,7 @@ impl EventSubscription {
 
 pub(super) fn subscribe_events(
     scope: ScopeId,
-    endpoint: &str,
+    endpoint: &crate::managed::ControlEndpoint,
     services: &HostServices,
     cancelled: Arc<AtomicBool>,
 ) -> Result<EventSubscription, RuntimeFailure> {
@@ -285,8 +292,8 @@ pub(super) fn subscribe_events(
     let subscription = HttpTransport::new()
         .subscribe(
             scope,
-            endpoint,
-            request,
+            &endpoint.url,
+            endpoint.request(request),
             SseDecoder::default(),
             services,
             cancelled,

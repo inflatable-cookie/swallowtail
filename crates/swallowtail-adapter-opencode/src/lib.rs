@@ -12,6 +12,8 @@ mod consumer_route_projection;
 mod driver;
 mod failure;
 mod http_v2;
+mod managed;
+pub use managed::{OpenCodeOwnedPreparedSession, OpenCodeOwnedTarget, prepare_opencode_owned};
 mod prepared;
 mod prepared_profile;
 mod selection;

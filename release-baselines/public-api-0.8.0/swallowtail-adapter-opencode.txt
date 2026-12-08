@@ -30,6 +30,14 @@ pub struct swallowtail_adapter_opencode::OpenCodeModelSelection
 impl swallowtail_adapter_opencode::OpenCodeModelSelection
 pub const fn swallowtail_adapter_opencode::OpenCodeModelSelection::new(swallowtail_core::runtime_identity::ModelRouteId, swallowtail_core::runtime_identity::ModelRouteRevision, swallowtail_core::model::ProviderId, swallowtail_core::model::ModelId) -> Self
 pub fn swallowtail_adapter_opencode::OpenCodeModelSelection::with_catalogue_entry(self, swallowtail_core::model::ModelCatalogEntry) -> Self
+pub struct swallowtail_adapter_opencode::OpenCodeOwnedPreparedSession
+impl swallowtail_adapter_opencode::OpenCodeOwnedPreparedSession
+pub const fn swallowtail_adapter_opencode::OpenCodeOwnedPreparedSession::maximum_requests(&self) -> core::num::nonzero::NonZeroU32
+pub async fn swallowtail_adapter_opencode::OpenCodeOwnedPreparedSession::open_session(self, swallowtail_runtime::host_registry::HostServices) -> core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::handles::InteractiveSessionHandle>, swallowtail_runtime::failure::RuntimeFailure>
+pub const fn swallowtail_adapter_opencode::OpenCodeOwnedPreparedSession::plan(&self) -> &swallowtail_core::preflight::PreflightPlan
+pub struct swallowtail_adapter_opencode::OpenCodeOwnedTarget
+impl swallowtail_adapter_opencode::OpenCodeOwnedTarget
+pub fn swallowtail_adapter_opencode::OpenCodeOwnedTarget::from_local_host(&swallowtail_host_local::host::LocalProcessHost, &swallowtail_runtime::host_reference::ExecutableRef, std::path::PathBuf) -> core::result::Result<Self, swallowtail_runtime::preparation::PreparationFailure>
 pub struct swallowtail_adapter_opencode::OpenCodePreparationInput
 impl swallowtail_adapter_opencode::OpenCodePreparationInput
 pub const fn swallowtail_adapter_opencode::OpenCodePreparationInput::new(swallowtail_core::runtime_identity::ConfiguredInstanceId, swallowtail_core::runtime_identity::InstanceRevision, swallowtail_core::runtime_identity::ExecutionHostId, swallowtail_core::runtime_identity::InstanceTargetRef, swallowtail_core::access::AccessProfile, swallowtail_runtime::prepared_access::PreparedAccessEvidence) -> Self
@@ -198,6 +206,7 @@ pub fn swallowtail_adapter_opencode::opencode_http_claim() -> swallowtail_core::
 pub fn swallowtail_adapter_opencode::opencode_http_descriptor() -> swallowtail_core::registration::DriverDescriptor
 pub fn swallowtail_adapter_opencode::opencode_server_binding(&str) -> core::option::Option<swallowtail_core::interface_version::InterfaceVersionBinding>
 pub async fn swallowtail_adapter_opencode::prepare_opencode_attached(swallowtail_adapter_opencode::OpenCodePreparationInput, swallowtail_adapter_opencode::OpenCodePreparationProbe, swallowtail_runtime::host_registry::HostServices) -> core::result::Result<swallowtail_adapter_opencode::OpenCodePreparedIntegration, swallowtail_runtime::preparation::PreparationFailure>
+pub fn swallowtail_adapter_opencode::prepare_opencode_owned(swallowtail_adapter_opencode::OpenCodePreparationInput, swallowtail_adapter_opencode::OpenCodeOwnedTarget, swallowtail_adapter_opencode::OpenCodePreparationProbe, swallowtail_adapter_opencode::OpenCodeSessionProfileInput, swallowtail_runtime::operation_policy::ProviderRecoveryPolicy, core::option::Option<core::num::nonzero::NonZeroU32>, &swallowtail_runtime::host_registry::HostServices) -> core::result::Result<swallowtail_adapter_opencode::OpenCodeOwnedPreparedSession, swallowtail_runtime::preparation::PreparationFailure>
 pub type swallowtail_adapter_opencode::OpenCodePreparedRunFuture = swallowtail_runtime::async_types::BoxFuture<'static, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::handles::RunHandle>, swallowtail_runtime::failure::RuntimeFailure>>
 pub type swallowtail_adapter_opencode::OpenCodePreparedSessionFuture = swallowtail_runtime::async_types::BoxFuture<'static, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::handles::InteractiveSessionHandle>, swallowtail_runtime::failure::RuntimeFailure>>
 pub type swallowtail_adapter_opencode::OpenCodePreparedSessionLoadFuture = swallowtail_runtime::async_types::BoxFuture<'static, core::result::Result<swallowtail_runtime::roles::LoadedSession, swallowtail_runtime::failure::RuntimeFailure>>

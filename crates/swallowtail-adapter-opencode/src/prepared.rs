@@ -10,7 +10,9 @@ mod probe;
 mod validation;
 
 use instance::configured_instance;
-pub(crate) use instance::{all_capabilities, working_resource_capability};
+pub(crate) use instance::{
+    all_capabilities, image_attachment_capability, working_resource_capability,
+};
 pub(crate) use observation::ApprovedEndpoint;
 pub use observation::OpenCodePreparedServerObservation;
 use std::collections::BTreeSet;
@@ -26,12 +28,12 @@ use swallowtail_runtime::{
 #[derive(Clone, Debug, Eq, PartialEq)]
 /// Inputs that bind one attached OpenCode server before its health probe.
 pub struct OpenCodePreparationInput {
-    instance_id: ConfiguredInstanceId,
-    instance_revision: InstanceRevision,
-    execution_host_id: ExecutionHostId,
-    endpoint_target: InstanceTargetRef,
-    access_profile: AccessProfile,
-    access_evidence: PreparedAccessEvidence,
+    pub(crate) instance_id: ConfiguredInstanceId,
+    pub(crate) instance_revision: InstanceRevision,
+    pub(crate) execution_host_id: ExecutionHostId,
+    pub(crate) endpoint_target: InstanceTargetRef,
+    pub(crate) access_profile: AccessProfile,
+    pub(crate) access_evidence: PreparedAccessEvidence,
 }
 
 impl OpenCodePreparationInput {
@@ -59,9 +61,9 @@ impl OpenCodePreparationInput {
 #[derive(Clone, Debug)]
 /// Caller-owned scope, deadline, and cancellation controls for the server probe.
 pub struct OpenCodePreparationProbe {
-    scope_id: ScopeId,
-    deadline: Deadline,
-    cancellation: DiscoveryCancellation,
+    pub(crate) scope_id: ScopeId,
+    pub(crate) deadline: Deadline,
+    pub(crate) cancellation: DiscoveryCancellation,
 }
 
 impl OpenCodePreparationProbe {

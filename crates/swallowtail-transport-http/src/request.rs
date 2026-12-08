@@ -136,6 +136,7 @@ pub struct HttpRequest {
     transfer_timeout: Option<Duration>,
     emit_headers: bool,
     header_filter: Option<fn(&str) -> bool>,
+    single_dispatch_http1: bool,
 }
 
 impl HttpRequest {
@@ -154,6 +155,7 @@ impl HttpRequest {
             transfer_timeout: None,
             emit_headers: false,
             header_filter: None,
+            single_dispatch_http1: false,
         }
     }
 
@@ -228,6 +230,20 @@ impl HttpRequest {
     pub const fn capture_headers(mut self, filter: fn(&str) -> bool) -> Self {
         self.header_filter = Some(filter);
         self
+    }
+
+    /// Uses a fresh HTTP/1.1 connection without automatic expectation negotiation.
+    ///
+    /// An adapter enforcing a pre-send request budget can select this path to
+    /// exclude stale-connection, multiplexed-stream and expectation resends.
+    #[must_use]
+    pub const fn with_single_dispatch_http1(mut self) -> Self {
+        self.single_dispatch_http1 = true;
+        self
+    }
+
+    pub(crate) const fn single_dispatch_http1(&self) -> bool {
+        self.single_dispatch_http1
     }
 
     /// Resolves the endpoint and route into one absolute request URL.

@@ -2,18 +2,18 @@ expected_no_counts = Counter(
     {
         "unverified_newer_allowed": 10,
         "structured_run": 15,
-        "interactive_session": 2,
-        "streaming_events": 2,
-        "cancellation_or_interruption": 2,
-        "usage_evidence": 13,
+        "interactive_session": 1,
+        "streaming_events": 1,
+        "cancellation_or_interruption": 1,
+        "usage_evidence": 12,
         "billed_cost_evidence": 7,
         "output_token_limit": 16,
         "reasoning_selection": 15,
         "structured_output": 16,
-        "attachments": 15,
+        "attachments": 14,
         "consumer_tool_exchange": 16,
-        "permission_exchange": 15,
-        "question_exchange": 15,
+        "permission_exchange": 14,
+        "question_exchange": 14,
         "load_session": 14,
         "resume_session": 14,
         "provider_session_catalogue": 2,
@@ -22,7 +22,7 @@ expected_no_counts = Counter(
         "bounded_workspace_text_write": 15,
         "external_search": 16,
         "stream_reattachment": 1,
-        "provider_managed_recovery": 16,
+        "provider_managed_recovery": 15,
         "provider_session_archive": 13,
         "provider_session_restore": 13,
         "provider_session_delete": 12,
@@ -49,10 +49,10 @@ audited_value_counts = Counter(
 )
 if audited_value_counts != Counter(
     {
-        "Yes": 98,
+        "Yes": 107,
         "Caller-supplied": 12,
-        "Not applicable": 145,
-        "No": 304,
+        "Not applicable": 144,
+        "No": 296,
         "Session-negotiated": 1,
         "Partial": 1,
     }
@@ -64,5 +64,5 @@ if actual_no_counts != expected_no_counts:
     raise SystemExit(
         f"provider solution No inventory changed: {dict(actual_no_counts)}"
     )
-if len(no_cells) != 304 or len(no_cells) != len(set(no_cells)):
-    raise SystemExit("provider solution No inventory must contain 304 unique cells")
+if len(no_cells) != 296 or len(no_cells) != len(set(no_cells)):
+    raise SystemExit("provider solution No inventory must contain 296 unique cells")

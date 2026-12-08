@@ -34,13 +34,15 @@ for cell, classification in residual_feature_classifications.items():
         if classification in residual_not_applicable
         else "No"
     )
+    if cell == ("interactive_session", "opencode.http"):
+        expected_value = "Yes"
     if residual_feature_values.get(cell) != expected_value:
         raise SystemExit(
             f"residual feature final disposition changed: {cell} expected {expected_value}"
         )
 if Counter(
     residual_feature_values[cell] for cell in residual_feature_classifications
-) != Counter({"Not applicable": 27, "No": 17}):
+) != Counter({"Not applicable": 27, "No": 16, "Yes": 1}):
     raise SystemExit("residual feature final counts changed")
 
 provider_retention_values = {
@@ -117,6 +119,8 @@ for cell, classification in retained_execution_classifications.items():
         if classification == "operation_shape_not_applicable"
         else "No"
     )
+    if cell == ("provider_managed_recovery", "opencode.http"):
+        expected = "Yes"
     if retained_execution_values.get(cell) != expected:
         raise SystemExit(
             f"retained-execution final disposition changed: {cell} expected {expected}"
@@ -125,7 +129,7 @@ retained_execution_final_counts = Counter(
     retained_execution_values[cell] for cell in retained_execution_classifications
 )
 if retained_execution_final_counts != Counter(
-    {"Not applicable": 32, "No": 17}
+    {"Not applicable": 32, "No": 16, "Yes": 1}
 ):
     raise SystemExit(
         "retained-execution final counts changed: "
@@ -189,6 +193,8 @@ for cell, classification in runtime_rollover_classifications.items():
     expected = (
         "Not applicable" if classification == "operation_shape_not_applicable" else "No"
     )
+    if cell == ("owned_runtime_lifecycle", "opencode.http"):
+        expected = "Yes"
     if runtime_rollover_values.get(cell) != expected:
         raise SystemExit(
             "runtime-ownership/rollover final disposition changed: "
@@ -196,7 +202,7 @@ for cell, classification in runtime_rollover_classifications.items():
         )
 if Counter(
     runtime_rollover_values[cell] for cell in runtime_rollover_classifications
-) != Counter({"Not applicable": 32}):
+) != Counter({"Not applicable": 31, "Yes": 1}):
     raise SystemExit("runtime-ownership/rollover final counts changed")
 
 generation_control_no_cells = {
@@ -222,9 +228,13 @@ input_callback_no_cells = {
     ]
     if row[feature] == "No"
 }
-if len(input_callback_no_cells) != 77:
-    raise SystemExit("input/callback inventory must contain exactly 77 No cells")
-if input_callback_no_cells != set(input_callback_classifications):
+if len(input_callback_no_cells) != 74:
+    raise SystemExit("input/callback inventory must contain exactly 74 No cells")
+owned_opencode_inputs = {
+    (feature, "opencode.http")
+    for feature in ("attachments", "permission_exchange", "question_exchange")
+}
+if input_callback_no_cells != set(input_callback_classifications) - owned_opencode_inputs:
     raise SystemExit("input/callback No classifications changed")
 
 session_continuity_no_cells = {
@@ -260,12 +270,11 @@ for row in rows:
 if classification_counts != Counter(
     {
         "non_authoritative_cost_evidence": 2,
-        "recovery_admission_pending": 6,
-        "upstream_unsupported": 99,
+        "upstream_unsupported": 98,
         "contract_or_corpus_required": 39,
         "missing_shared_contract_or_currentness_evidence": 13,
         "exact_release_only": 9,
-        "selected_surface_absence": 127,
+        "selected_surface_absence": 126,
         "operation_shape_not_applicable": 1,
         "composite_partial_only": 6,
         "upstream_ordering_blocked": 1,

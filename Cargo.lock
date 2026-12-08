@@ -2171,7 +2171,9 @@ dependencies = [
  "futures-core",
  "futures-executor",
  "futures-util",
+ "getrandom 0.4.3",
  "hex",
+ "httparse",
  "semver",
  "serde",
  "serde_json",
@@ -2182,6 +2184,7 @@ dependencies = [
  "swallowtail-testkit",
  "swallowtail-transport-http",
  "url",
+ "zeroize",
 ]
 
 [[package]]

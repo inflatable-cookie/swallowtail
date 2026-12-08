@@ -58,8 +58,6 @@ updater=$scratch/updater
 mkdir -p "$seed/docs/research"
 git_test "$seed" init -q -b main
 write_record "$seed" 100-seed.md
-write_record "$seed" 328-goose-acp-1-50-1-failure-binding-reopen.md
-write_record "$seed" 328-qoder-headless-1-1-54-identity.md
 write_record "$seed" 337-opencode-acp-1-18-32-identity.md
 write_record "$seed" 337-opencode-acp-unavailable-cells.tsv
 git_test "$seed" add docs
@@ -68,7 +66,7 @@ git_test "$scratch" clone -q --bare "$seed" "$canonical"
 git_test "$scratch" clone -q "$canonical" "$worker"
 git_test "$scratch" clone -q "$canonical" "$updater"
 
-# Same-slug companions and the exact historical 328 and 337 pairs remain valid.
+# Same-slug companions and the exact historical 337 pair remain valid.
 write_record "$worker" 101-companion.md
 write_record "$worker" 101-companion.tsv
 write_record "$worker" 101-companion.csv
@@ -93,10 +91,10 @@ expect_failure 'working tree research number 102' \
   "${checker[@]}" --root "$worker" --local-base main
 rm "$worker/docs/research/102-first.md" \
   "$worker/docs/research/102-second.csv"
-write_record "$worker" 328-unlisted-third-record.md
-expect_failure 'working tree research number 328' \
+write_record "$worker" 337-unlisted-third-record.md
+expect_failure 'working tree research number 337' \
   "${checker[@]}" --root "$worker" --local-base main
-rm "$worker/docs/research/328-unlisted-third-record.md"
+rm "$worker/docs/research/337-unlisted-third-record.md"
 rm "$worker/docs/research/337-opencode-acp-unavailable-cells.tsv"
 write_record "$worker" 337-opencode-unlisted-cells.tsv
 expect_failure 'working tree research number 337' \

@@ -26,12 +26,6 @@ SCRIPT_ROOT = Path(__file__).resolve().parent.parent
 NUMBERED_NAME = re.compile(r"^(?P<number>\d{3})-(?P<slug>.+)\.(?:md|tsv|csv|json)$")
 RESEARCH_PATH = re.compile(r"^docs/research/(?P<name>[^/]+)$")
 ALLOWLISTED_COLLISIONS = {
-    "328": frozenset(
-        {
-            "goose-acp-1-50-1-failure-binding-reopen",
-            "qoder-headless-1-1-54-identity",
-        }
-    ),
     "337": frozenset(
         {
             "opencode-acp-1-18-32-identity",

@@ -2,7 +2,8 @@ use crate::{AcpDriver, failure::RouteFailure};
 use swallowtail_core::DiscoveryOutcome;
 use swallowtail_runtime::{
     BoxFuture, DiscoveryDriver, DiscoveryRequest, HostServices,
-    InstalledExecutableDiscoveryRequest, RuntimeFailure, probe_installed_executable_version,
+    InstalledExecutableDiscoveryRequest, RuntimeFailure,
+    probe_installed_executable_version_with_arguments,
 };
 
 impl DiscoveryDriver for AcpDriver {
@@ -29,10 +30,11 @@ impl DiscoveryDriver for AcpDriver {
     ) -> BoxFuture<'_, Result<DiscoveryOutcome, RuntimeFailure>> {
         let harness = self.harness;
         Box::pin(async move {
-            let outcome = probe_installed_executable_version(
+            let outcome = probe_installed_executable_version_with_arguments(
                 request,
                 services,
                 harness.compatibility_claim(),
+                harness.version.probe_args,
                 harness.version.parse_stdout,
                 harness.probe_codes,
                 harness.label,

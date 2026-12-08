@@ -69,6 +69,7 @@ static DATED: AcpHarness = AcpHarness {
     },
     version: VersionProbe {
         executable: "fixture-dated",
+        probe_args: &["--version"],
         axis: RELEASE_AXIS,
         latest_qualified: RELEASE_DATE,
         claim: dated_claim,

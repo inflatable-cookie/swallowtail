@@ -10,7 +10,7 @@ use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, Ordering},
 };
-use swallowtail_core::{CancellationScope, ExecutionHostId, SessionRef};
+use swallowtail_core::{CancellationScope, ExecutionHostId, SafeDiagnostic, SessionRef};
 use swallowtail_runtime::{
     BoxFuture, CancellationAcknowledgement, CancellationControl, CleanupOutcome, CredentialLease,
     HostServices, InteractiveSessionHandle, JoinedTask, NegotiatedSessionModelOptions, RequestId,
@@ -436,7 +436,13 @@ impl InteractiveSessionHandle for AcpSessionHandle {
                 let credential_cleanup = match self.credential.take() {
                     Some(credential) => match self.services.credential() {
                         Some(service) => service.release(credential).await,
-                        None => CleanupOutcome::Failed((diagnostics.resource_release_failed)()),
+                        None => CleanupOutcome::Failed(SafeDiagnostic::new(
+                            "swallowtail.acp.credential_release_failed",
+                            format!(
+                                "{} credential service disappeared before lease release",
+                                diagnostics.route_name
+                            ),
+                        )),
                     },
                     None => CleanupOutcome::NotApplicable,
                 };

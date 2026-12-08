@@ -57,6 +57,7 @@ pub static KIMI: AcpHarness = AcpHarness {
     },
     version: VersionProbe {
         executable: "kimi",
+        probe_args: &["--version"],
         axis: KIMI_AXIS,
         latest_qualified: KIMI_LATEST_QUALIFIED,
         claim: kimi_acp_claim,

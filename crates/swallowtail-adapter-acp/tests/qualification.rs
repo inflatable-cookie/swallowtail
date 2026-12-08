@@ -21,6 +21,7 @@ struct QualificationCase {
     harness: &'static AcpHarness,
     probe_stdout: &'static str,
     exact_release: &'static str,
+    expected_probe_args: &'static [&'static str],
     expected_args: &'static [&'static str],
     credential_ref: Option<&'static str>,
     expect_authenticate_method: Option<&'static str>,
@@ -32,6 +33,7 @@ fn goose_qualification_scenario_against_fake() {
         harness: &GOOSE,
         probe_stdout: "goose 1.59.0",
         exact_release: "1.59.0",
+        expected_probe_args: &["--version"],
         expected_args: &["acp"],
         credential_ref: None,
         expect_authenticate_method: None,
@@ -44,6 +46,7 @@ fn kiro_qualification_scenario_against_fake() {
         harness: &KIRO,
         probe_stdout: "kiro-cli 2.21.4",
         exact_release: "2.21.4",
+        expected_probe_args: &["--version"],
         expected_args: &["acp"],
         credential_ref: None,
         expect_authenticate_method: None,
@@ -56,6 +59,7 @@ fn cursor_qualification_scenario_against_fake() {
         harness: &CURSOR,
         probe_stdout: "2026.10.01-14929f9",
         exact_release: "2026-10-01",
+        expected_probe_args: &["--version"],
         expected_args: &["acp"],
         credential_ref: None,
         expect_authenticate_method: None,
@@ -68,6 +72,7 @@ fn grok_qualification_scenario_against_fake() {
         harness: &GROK,
         probe_stdout: "grok 1.0.46 (2765805b9442) [stable]",
         exact_release: "1.0.46",
+        expected_probe_args: &["--no-auto-update", "--version"],
         expected_args: &["--no-auto-update", "agent", "stdio"],
         credential_ref: Some("qualification.grok.oauth"),
         expect_authenticate_method: Some("cached_token"),
@@ -80,6 +85,7 @@ fn kimi_qualification_scenario_against_fake() {
         harness: &KIMI,
         probe_stdout: "0.38.0",
         exact_release: "0.38.0",
+        expected_probe_args: &["--version"],
         expected_args: &["acp"],
         credential_ref: Some("qualification.kimi.oauth"),
         expect_authenticate_method: None,
@@ -150,7 +156,7 @@ fn qualify_against_fake(case: &QualificationCase) {
 
     assert_eq!(
         discovery.observed_process().expect("probe").arguments,
-        ["--version"]
+        case.expected_probe_args
     );
     assert_eq!(operation.joins(), 1, "version probe joined");
     assert_eq!(prepared.harness().route_id(), harness.route_id());

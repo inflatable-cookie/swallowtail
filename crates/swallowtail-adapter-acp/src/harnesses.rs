@@ -310,6 +310,7 @@ pub static GOOSE: AcpHarness = AcpHarness {
     ),
     version: VersionProbe {
         executable: GOOSE_RELEASES.executable,
+        probe_args: &["--version"],
         axis: GOOSE_RELEASES.axis,
         latest_qualified: GOOSE_RELEASES.latest_qualified(),
         claim: || GOOSE_RELEASES.claim(),
@@ -392,6 +393,7 @@ pub static KIRO: AcpHarness = AcpHarness {
     ),
     version: VersionProbe {
         executable: KIRO_RELEASES.executable,
+        probe_args: &["--version"],
         axis: KIRO_RELEASES.axis,
         latest_qualified: KIRO_RELEASES.latest_qualified(),
         claim: || KIRO_RELEASES.claim(),

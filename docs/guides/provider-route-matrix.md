@@ -248,15 +248,6 @@ delete.
 | `openai-compatible.chat` | `not-applicable` | `no` | `not-applicable` | `not-applicable` | `not-applicable` | `not-applicable` | exact endpoint qualification is separate | joins request work and releases any credential lease |
 <!-- provider-session-lifecycle-matrix:end -->
 
-An ACP session can receive local-server archive/restore authority only through
-the typed binding-import operation. Source authority, execution host,
-executable version, state root, endpoint target, access profile, and observed
-session must agree. A raw session id is insufficient.
-
-Close the interactive handle before archive or restore. Handle close preserves
-provider state; archive and restore are separate consumer-directed effects.
-Kimi exposes no qualified hard-delete operation on either route.
-
 Codex archive guarantees only `TargetOnly`. Its qualified delete segment
 reports `ProviderHardDeleted` with `ProviderDefinedDescendants`. Claude Agent
 and OpenCode report `ProviderDataDeleted` with

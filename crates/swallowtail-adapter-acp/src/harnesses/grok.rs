@@ -105,6 +105,7 @@ pub static GROK: AcpHarness = AcpHarness {
     },
     version: VersionProbe {
         executable: "grok",
+        probe_args: &["--no-auto-update", "--version"],
         axis: GROK_AXIS,
         latest_qualified: GROK_LATEST_QUALIFIED,
         claim: grok_acp_claim,

@@ -64,6 +64,7 @@ pub static CURSOR: AcpHarness = AcpHarness {
     },
     version: VersionProbe {
         executable: "cursor-agent",
+        probe_args: &["--version"],
         axis: CURSOR_AXIS,
         latest_qualified: CURSOR_LATEST_QUALIFIED,
         claim: cursor_acp_claim,

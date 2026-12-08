@@ -8,7 +8,7 @@ appear throughout.
 ## Routes, Drivers, And Adapters
 
 - **Provider route** — one exact, named way Swallowtail talks to a provider,
-  such as `codex.exec` or `gemini.live`. A route is a specific driver plus a
+  such as `codex.exec` or `codex.app-server`. A route is a specific driver plus a
   specific transport. Everything else in Swallowtail hangs off a route id, and
   no capability transfers between routes. The [provider route
   matrix](provider-route-matrix.md) is the authoritative inventory.

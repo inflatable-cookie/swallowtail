@@ -88,39 +88,20 @@ Failure-path emissions only. Happy-path wire spam is not enabled.
 | Installed discovery probe | `HostProcess` / `InterfaceVersion` / `Cleanup` on probe outcomes; route label is the adapter solution string |
 | Plan-family host-service readiness | `Lifecycle` when required host services are missing (`prepared.plan`) |
 
-### Installed harness and RPC
+### Installed harness
 
 | Route | When |
 | --- | --- |
 | `codex.app-server` | Malformed-inbound: `WireInbound`, `ProtocolParse`, `StderrRing` |
 | `codex.exec` | Stream/process decode and process failures |
-| `claude-agent.acp` | Pump decode/dispatch/read failures; turn-local `fail` |
-| `cursor-agent.acp` | Pump transport/parse failures |
-| `gemini-cli.acp` | Pump transport/parse failures |
-| `grok-build.acp` | Pump transport/parse failures |
-| `kimi-code.acp` | Pump transport/parse failures |
+| Generic ACP descriptors (`swallowtail-adapter-acp`) | Pump transport/parse failures |
 
-### Headless stream-json
-
-| Route | When |
-| --- | --- |
-| `cursor-agent.headless` | Decode/process failures |
-| `claude-code.headless` | Decode/process failures |
-| `gemini-cli.headless` | Decode/process failures |
-| `kimi-code.headless` | Decode/process failures |
-
-### Hosted, attached, realtime, remote
+### Attached and remote
 
 | Route | When |
 | --- | --- |
 | `opencode.http` | HTTP transport/decode/map failures |
-| `kimi-code.local-server` | WebSocket transport/decode failures |
-| `gemini.live` | WebSocket transport/decode failures |
 | `acp.remote` (transport) | Connect and worker failures |
-
-Catalogue-only installed harnesses that only fail in discovery/prep
-(`cursor-agent.catalogue`, `grok-build.catalogue`, and similar) are covered by
-the shared installed-discovery and plan-family emitters above.
 
 ## Example
 

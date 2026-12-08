@@ -156,11 +156,13 @@ Interrupted-turn recovery is classified separately because session-scoped
 observation, exact-turn terminal proof, history-only recovery, and live stream
 reattachment are not equivalent. See the
 [reconciliation guide](provider-operation-reconciliation.md) and
-[working-state restoration guide](working-state-restoration.md). Every prepared interactive harness route exposes one static post-restart
-action: `codex.app-server` and `opencode.http` reconcile; `pi.sdk-sidecar`
-recovers with bounded replay; `claude-agent.sdk` attaches or replaces per its
-session profile; generic ACP descriptors create a context-losing replacement.
-Swallowtail does not restart one-prompt operations.
+[working-state restoration guide](working-state-restoration.md). Only
+`codex.app-server`, `opencode.http`, and the generic ACP descriptors map the
+prepared working-state restoration facade: `codex.app-server` and
+`opencode.http` reconcile, and generic ACP descriptors create a context-losing
+replacement. `pi.sdk-sidecar` and `claude-agent.sdk` remain on their own
+load/resume paths rather than mapping that facade, and unmapped routes fail
+during preparation. Swallowtail does not restart one-prompt operations.
 
 ## Attached Chat Completions
 

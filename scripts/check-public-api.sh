@@ -38,7 +38,9 @@ if ! rustup run "$release_toolchain" rustc --version >/dev/null 2>&1; then
   exit 1
 fi
 
-release_actual_dir=$(mktemp -d)
+release_tmp_root=${TMPDIR:-/tmp}
+release_tmp_root=${release_tmp_root%/}
+release_actual_dir=$(mktemp -d "${release_tmp_root}/swallowtail-public-api.XXXXXXXX")
 trap 'rm -rf "$release_actual_dir"' EXIT
 
 bash scripts/generate-public-api-baseline.sh "$release_actual_dir"

@@ -6,7 +6,9 @@ cd "$format_repo_root"
 
 format_real_bash=$(command -v bash)
 format_real_cargo=$(command -v cargo)
-format_work=$(mktemp -d)
+format_tmp_root=${TMPDIR:-/tmp}
+format_tmp_root=${format_tmp_root%/}
+format_work=$(mktemp -d "${format_tmp_root}/swallowtail-format-selectors.XXXXXXXX")
 trap 'rm -rf "$format_work"' EXIT
 
 format_shim="$format_work/shim"

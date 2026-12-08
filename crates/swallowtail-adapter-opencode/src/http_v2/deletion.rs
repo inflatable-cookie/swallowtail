@@ -68,13 +68,13 @@ impl Attachment {
         )
         .await?;
 
+        let matched = self.matches_endpoint(&access.endpoint)
+            && access
+                .resource
+                .as_ref()
+                .is_some_and(|lease| lease.scope() == &scope);
         let result = async {
-            if self.endpoint != access.endpoint
-                || access
-                    .resource
-                    .as_ref()
-                    .is_none_or(|lease| lease.scope() != &scope)
-            {
+            if !matched {
                 return Err(binding_mismatch());
             }
             if cancelled_or_expired(agreement, cancellation, services)? {
@@ -84,7 +84,8 @@ impl Attachment {
                 ));
             }
             let read = Read {
-                access: &access,
+                endpoint: &access.endpoint,
+                directory: access.directory.as_deref(),
                 scope: scope.clone(),
                 services,
                 control: ReadControl {

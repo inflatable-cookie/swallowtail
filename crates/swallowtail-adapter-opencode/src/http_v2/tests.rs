@@ -11,11 +11,12 @@ use swallowtail_runtime::*;
 #[path = "../../tests/http_support/mod.rs"]
 #[allow(
     dead_code,
-    reason = "the crate integration target exercises the v1 fixture modes"
+    reason = "the integration target also exercises the schema refusal fixture"
 )]
 pub(super) mod http_support;
 
-use http_support::{FixtureServer, ReadFixture, StreamFixture, ThreadServices};
+use super::test_services::ThreadServices;
+use http_support::{FixtureServer, ReadFixture, StreamFixture};
 
 const DIRECTORY: &str = "/fixture/workspace";
 
@@ -72,26 +73,21 @@ impl Fixture {
     async fn first_page(
         &self,
         attachment: &Attachment,
-    ) -> Result<super::sessions::CataloguePage, ProviderSessionOperationFailure> {
+    ) -> Result<ProviderSessionCatalogueOutcome, ProviderSessionOperationFailure> {
         let request =
             ProviderSessionCatalogueRequest::from_plan(request("list"), &self.catalogue, None)
                 .expect("first-page request");
         attachment
-            .list_sessions(&self.catalogue, &request, None, &self.services)
+            .list_sessions(&self.catalogue, &request, &self.services)
             .await
     }
 
     async fn import(
         &self,
         attachment: &Attachment,
-        page: &super::sessions::CataloguePage,
+        page: &ProviderSessionCatalogueOutcome,
     ) -> Result<ProviderSessionImportOutcome, ProviderSessionOperationFailure> {
-        let candidate = page
-            .outcome()
-            .candidates()
-            .next()
-            .expect("fixture candidate")
-            .clone();
+        let candidate = page.candidates().next().expect("fixture candidate").clone();
         let session =
             SessionPlanAgreement::from_plan(&self.import).expect("exact import agreement");
         let plan = ProviderSessionImportPlan::new(
@@ -103,7 +99,7 @@ impl Fixture {
         let request = ProviderSessionImportRequest::from_plan(request("import"), &plan)
             .expect("import request");
         attachment
-            .import_session(&plan, &request, page, &self.services)
+            .import_session(&plan, &request, &self.services)
             .await
     }
 
@@ -146,7 +142,7 @@ fn v2_reads_emit_an_exact_binding_and_load_bounded_chronological_replay() {
         assert!(models.select(&provider, &id, Some("DEEP-REVIEW")).is_err());
 
         let first = fixture.first_page(&attachment).await.unwrap();
-        let cursor = first.outcome().next_cursor().unwrap().clone();
+        let cursor = first.next_cursor().unwrap().clone();
         assert!(!format!("{cursor:?}").contains("catalogue+opaque"));
         let next = ProviderSessionCatalogueRequest::from_plan(
             request("next"),
@@ -154,18 +150,12 @@ fn v2_reads_emit_an_exact_binding_and_load_bounded_chronological_replay() {
             Some(cursor),
         )
         .unwrap();
-        assert!(
-            attachment
-                .list_sessions(&fixture.catalogue, &next, None, &fixture.services)
-                .await
-                .is_err()
-        );
         let last = attachment
-            .list_sessions(&fixture.catalogue, &next, Some(&first), &fixture.services)
+            .list_sessions(&fixture.catalogue, &next, &fixture.services)
             .await
             .unwrap();
-        assert_eq!(last.outcome().candidates().len(), 0);
-        assert!(last.outcome().next_cursor().is_none());
+        assert_eq!(last.candidates().len(), 0);
+        assert!(last.next_cursor().is_none());
 
         let imported = fixture.import(&attachment, &first).await.unwrap();
         assert_eq!(
@@ -304,7 +294,7 @@ fn v2_execution_rechecks_version_and_the_host_approved_endpoint() {
         let error = fixture.models(&attachment).await.err().unwrap();
         assert_eq!(
             error.diagnostic().code(),
-            "swallowtail.opencode.v2.version_mismatch"
+            "swallowtail.opencode.version_unsupported"
         );
         assert_eq!(fixture.server.requests(), ["GET /api/info HTTP/1.1"; 2]);
         fixture.server.shutdown();
@@ -338,7 +328,7 @@ fn v2_reads_reject_cross_directory_rows_and_changed_imports() {
         let mut active = Fixture::new(ReadFixture::ActiveImport);
         let attachment = active.probe().await;
         let listed = active.first_page(&attachment).await.unwrap();
-        let candidate = listed.outcome().candidates().next().unwrap();
+        let candidate = listed.candidates().next().unwrap();
         assert_eq!(
             candidate.import_availability(),
             ProviderSessionImportAvailability::Available
@@ -621,7 +611,7 @@ fn fixture_plans(
         InstanceOwnership::ExternalAttached,
         access_id.clone(),
         authority,
-        ProtocolFacadeId::new("fixture-opencode-http-v2").unwrap(),
+        ProtocolFacadeId::new(crate::selection::HTTP_FACADE_ID).unwrap(),
         InstancePolicyId::new("read").unwrap(),
         capabilities.clone(),
     )

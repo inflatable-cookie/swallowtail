@@ -7,7 +7,6 @@ use swallowtail_runtime::{
 const MAXIMUM_IMAGE_BYTES: u64 = 1024 * 1024;
 
 pub(crate) struct FilePart {
-    pub(crate) media_type: String,
     pub(crate) filename: &'static str,
     pub(crate) data_url: String,
 }
@@ -31,7 +30,6 @@ pub(crate) async fn prepare(
     let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
     Ok((
         Some(FilePart {
-            media_type: media_type.clone(),
             filename: "approved-image.png",
             data_url: format!("data:{media_type};base64,{encoded}"),
         }),

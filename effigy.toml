@@ -829,11 +829,6 @@ run = "SWALLOWTAIL_LIVE_GROK=1 bash scripts/oxide-rust.sh test -p swallowtail-ad
 group = "Probe"
 description = "Live probe classifying the installed Grok Build binary (live authority)."
 
-[tasks."probe:opencode-installed"]
-run = "bash scripts/oxide-rust.sh test -p swallowtail-adapter-opencode --features live-probes --test integration -- --ignored --exact installed_probe::installed_opencode_health_and_schema_match_the_frozen_subset"
-group = "Probe"
-description = "Live probe of the installed OpenCode health and schema subset (live authority)."
-
 [tasks."probe:kimi-installed"]
 run = "bash scripts/oxide-rust.sh test -p swallowtail-adapter-kimi --features live-probes --test integration -- --ignored --exact live_installed_probe::pinned_kimi_code_cli_is_installed_when_live_probe_is_enabled"
 group = "Probe"
@@ -1089,12 +1084,6 @@ platform = "any"
 group = "Currentness"
 description = "Check the OpenCode ACP currentness crates through Oxide (locked, all targets)."
 
-[tasks."check:current-opencode-http"]
-run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-opencode"
-platform = "any"
-group = "Currentness"
-description = "Check the OpenCode HTTP currentness crates through Oxide (locked, all targets)."
-
 [tasks."check:current-pi-rpc"]
 run = "bash scripts/oxide-rust.sh check --locked --all-targets -p swallowtail-adapter-pi"
 platform = "any"
@@ -1278,11 +1267,11 @@ platform = "any"
 group = "Currentness"
 description = "Run the OpenCode ACP currentness nextest suites through Oxide."
 
-[tasks."validate:current-opencode-http"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-opencode --lib --test integration -E 'test(/^opencode_http_1_18_35_delta_ledger::/) | test(/^opencode_http_1_19_4_delta_ledger::/) | test(/^opencode_http_1_19_(5_delta_ledger|6_evidence)::/) | test(/^(activity|selection|driver|protocol)::tests::/) | test(/^protocol_suite::(opencode_http_1_18_[0-9]+_delta_ledger|protocol_fixtures|session_import_corpus|session_continuity_corpus|usage_corpus)::/) | test(/^runtime_suite::(conformance|deletion_range|http_driver|prepared_facade)::/)'"
-platform = "any"
+[tasks."validate:opencode-http-v2-shipped"]
+run = "python3 scripts/qualify-opencode-http-v2.py"
+platform = "macos"
 group = "Currentness"
-description = "Run the OpenCode HTTP currentness nextest suites through Oxide."
+description = "Qualify the exact OpenCode 2.4.5 Darwin arm64 server against a loopback model and the production prepared route."
 
 [tasks."validate:current-pi-sdk-sidecar-node"]
 # The process proof uses the caller's exact qualified Node binary on PATH.

@@ -1,7 +1,7 @@
 mod server;
 
 use super::models::ModelRef;
-use super::tests::http_support::ThreadServices;
+use super::test_services::ThreadServices;
 use super::turn::V2SessionConfig;
 use super::{Attachment, ReadControl, VERSION};
 use futures_executor::block_on;
@@ -158,7 +158,7 @@ impl TestEnv {
             InstanceOwnership::ExternalAttached,
             access_id.clone(),
             authority,
-            ProtocolFacadeId::new("fixture-opencode-http-v2").unwrap(),
+            ProtocolFacadeId::new(crate::selection::HTTP_FACADE_ID).unwrap(),
             InstancePolicyId::new("slice2").unwrap(),
             capabilities.clone(),
         )
@@ -288,6 +288,8 @@ impl TestEnv {
             active_turn_detachment,
             resume_binding: None,
             private_session_id: None,
+            directory: DIRECTORY.to_owned(),
+            deadline: None,
         }
     }
 }
@@ -1195,6 +1197,88 @@ fn v2_cancellation_interrupts_without_resuming_queued_work() {
 }
 
 #[test]
+fn v2_rejects_unproven_resume_permissions_and_rechecks_before_prompt() {
+    block_on(async {
+        let mut server = V2TestServer::start(V2ServerState::default());
+        let env = TestEnv::new(server.endpoint());
+        let attachment = env.probe().await;
+        let session = attachment
+            .open_session(
+                env.session_config("retain-callbacks", false, true, false),
+                env.services.clone(),
+            )
+            .await
+            .unwrap();
+        let binding = session.resume_binding().unwrap().clone();
+        let sid = binding.provider_session_ref().as_provider_value();
+        assert_eq!(
+            Box::new(session)
+                .close(close_session_req(), env.services.clone())
+                .await,
+            CleanupOutcome::Clean
+        );
+
+        let mut detachment = env.session_config("resume-detached", false, false, true);
+        detachment.resume_binding = Some(binding.clone());
+        let error = attachment
+            .open_session(detachment, env.services.clone())
+            .await
+            .err()
+            .expect("callback-bearing session cannot resume in detachable posture");
+        assert_eq!(
+            error.diagnostic().code(),
+            "swallowtail.opencode.v2.session_permissions_mismatch"
+        );
+
+        let original_rules = server.with_state(|s| s.sessions[sid].rules.clone());
+        let mut callbacks = env.session_config("resume-callbacks", false, true, false);
+        callbacks.resume_binding = Some(binding.clone());
+        for rules in [
+            None,
+            Some(json!([{"action":"*","resource":"*","effect":"allow"}])),
+        ] {
+            server.with_state(|s| s.sessions.get_mut(sid).unwrap().rules = rules);
+            let mut config = env.session_config("resume-unproven", false, true, false);
+            config.resume_binding = Some(binding.clone());
+            let error = attachment
+                .open_session(config, env.services.clone())
+                .await
+                .err()
+                .expect("missing or permissive policy cannot establish mediation");
+            assert_eq!(
+                error.diagnostic().code(),
+                "swallowtail.opencode.v2.session_permissions_mismatch"
+            );
+        }
+        server.with_state(|s| s.sessions.get_mut(sid).unwrap().rules = original_rules);
+        let mut resumed = attachment
+            .open_session(callbacks, env.services.clone())
+            .await
+            .unwrap();
+        server.with_state(|s| s.sessions.get_mut(sid).unwrap().rules = None);
+        let error = resumed
+            .start_turn(turn_request("policy-drift", "unused"), env.services.clone())
+            .await
+            .err()
+            .expect("policy drift must fail before starting a turn");
+        assert_eq!(
+            error.diagnostic().code(),
+            "swallowtail.opencode.v2.session_permissions_mismatch"
+        );
+        assert!(
+            !server
+                .requests()
+                .iter()
+                .any(|(route, _)| route.ends_with("/prompt"))
+        );
+        Box::new(resumed)
+            .close(close_session_req(), env.services.clone())
+            .await;
+        server.shutdown();
+    });
+}
+
+#[test]
 fn v2_callback_free_detachment_continues_remotely_and_reconciles_to_completion() {
     block_on(async {
         let sid = "ses_created";
@@ -1394,6 +1478,30 @@ fn v2_reconciliation_fails_closed_on_waiting_restart_newer_activity_and_snapshot
             .await
             .unwrap();
         assert_eq!(out.state(), InterruptedTurnState::WaitingForProviderInput);
+
+        server.with_state(|s| {
+            s.messages.remove(sid);
+        });
+        let out = attachment
+            .reconcile_session(&exact_plan, &req, &env.services)
+            .await
+            .unwrap();
+        assert_eq!(out.state(), InterruptedTurnState::Unknown);
+
+        server.with_state(|s| {
+            s.messages.insert(
+                sid.to_owned(),
+                vec![
+                    json!({"type":"idle","id":"msg_settled","time":{"created":11},"outcome":"succeeded"}),
+                    json!({"type":"user","id":"msg_t1","time":{"created":10},"text":"prior turn"}),
+                ],
+            );
+        });
+        let out = attachment
+            .reconcile_session(&exact_plan, &req, &env.services)
+            .await
+            .unwrap();
+        assert_eq!(out.state(), InterruptedTurnState::Unknown);
 
         // 1b. Active newer turn (latest user message msg_t2 != msg_t1) -> Unknown!
         server.with_state(|s| {

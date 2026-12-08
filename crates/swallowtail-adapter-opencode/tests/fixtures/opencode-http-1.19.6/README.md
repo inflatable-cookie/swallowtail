@@ -1,4 +1,4 @@
-# OpenCode HTTP 1.19.6 evidence
+# Shared OpenCode 1.19.5 and 1.19.6 identity evidence
 
 [Research 486](../../../../../docs/research/486-opencode-http-1-19-6-identity.md)
 explains the stop on `opencode.server`.
@@ -14,10 +14,5 @@ explains the stop on `opencode.server`.
   observations. Canonical paths and encodings follow Research 464.
   `source-delta-1.19.6.tsv` accounts for each changed tag-tree path in the
   second hop. Research 464 retains the first hop's detailed inventory.
-- `overflow-recovery.sse` is a synthetic, source-derived stream. The fixture
-  server uses it to demonstrate how the existing adapter settles when it
-  receives an overflow event before later usage and idle.
-
-The ledgers describe artifact identity and static inspection. The synthetic
-stream exercises Swallowtail's behavior. It supplies no upstream execution
-evidence.
+The ledgers are retained by the separate OpenCode ACP claim. The 1.x
+HTTP client and its synthetic protocol fixtures are retired.

@@ -8,11 +8,17 @@ mod replay;
 mod sessions;
 mod turn;
 
+pub(crate) use replay::ReplayRequest;
+pub(crate) use turn::V2SessionConfig;
+
 use crate::access::AccessLeases;
 use crate::driver::{Interrupt, OnInterrupt, race_controls};
 use crate::failure::failure;
 use crate::opencode_server_binding;
-use crate::protocol::SseDecoder;
+use crate::prepared::ApprovedEndpoint;
+use crate::selection::{
+    HTTP_DRIVER_ID, HTTP_FACADE_ID, OPENCODE_LATEST_QUALIFIED_VERSION, classify_plan,
+};
 use crate::transport::transport_failure;
 use serde::{Deserialize, de::DeserializeOwned};
 use std::future::Future;
@@ -20,28 +26,44 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::task::{Context, Poll};
 use swallowtail_core::{
-    CredentialMechanism, ExtensionNamespace, InstanceOwnership, PreflightPlan, ResourceAccess,
-    SessionAccessPolicy,
+    CredentialMechanism, ExtensionNamespace, InstanceOwnership, InterfaceCompatibilityAssessment,
+    InterfaceVersionBinding, PreflightPlan, ResourceAccess, SessionAccessPolicy,
 };
 use swallowtail_runtime::{
     CleanupOutcome, Deadline, HostServices, ImmediateCancellation, RuntimeFailure, ScopeId,
     WorkingResourceRef,
 };
 use swallowtail_transport_http::{
-    HttpRequest, HttpResponse, HttpTransport, Method, StreamError, StreamItem as SharedStreamItem,
-    Subscription as SharedSubscription, TransportError,
+    HttpRequest, HttpResponse, HttpTransport, Method, SseDecodeError, SseDecoder, SseFrame,
+    StreamError, StreamItem as SharedStreamItem, Subscription as SharedSubscription,
+    TransportError,
 };
 
-const VERSION: &str = "2.4.5";
+const VERSION: &str = OPENCODE_LATEST_QUALIFIED_VERSION;
 const RESPONSE_LIMIT: usize = 4 * 1024 * 1024;
 const CURSOR_LIMIT: usize = 4096;
 
 pub(crate) struct Attachment {
     plan: PreflightPlan,
-    endpoint: String,
+    endpoint: Option<ApprovedEndpoint>,
 }
 
 impl Attachment {
+    pub(crate) fn for_plan(
+        plan: PreflightPlan,
+        endpoint: Option<ApprovedEndpoint>,
+    ) -> Result<Self, RuntimeFailure> {
+        classify_plan(&plan)?;
+        Ok(Self { plan, endpoint })
+    }
+
+    fn matches_endpoint(&self, endpoint: &str) -> bool {
+        self.endpoint
+            .as_ref()
+            .is_none_or(|expected| expected.matches(endpoint))
+    }
+
+    #[cfg(test)]
     /// Observes the reported version of the approved target. Artifact custody
     /// is established by the frozen evidence, outside this version probe.
     pub(crate) async fn probe(
@@ -54,7 +76,8 @@ impl Attachment {
         control.check(services)?;
         let mut access = AccessLeases::acquire(&plan, scope.clone(), services, None).await?;
         let read = Read {
-            access: &access,
+            endpoint: &access.endpoint,
+            directory: access.directory.as_deref(),
             scope,
             services,
             control,
@@ -63,7 +86,7 @@ impl Attachment {
         finish(result, access.release(services).await)?;
         Ok(Self {
             plan,
-            endpoint: access.endpoint,
+            endpoint: Some(ApprovedEndpoint::new(access.endpoint)),
         })
     }
 
@@ -82,18 +105,19 @@ impl Attachment {
         let mut access =
             AccessLeases::acquire(plan, scope.clone(), services, Some((resource, &policy))).await?;
         let read = Read {
-            access: &access,
+            endpoint: &access.endpoint,
+            directory: access.directory.as_deref(),
             scope,
             services,
             control,
         };
+        let matched = self.matches_endpoint(&access.endpoint)
+            && access
+                .resource
+                .as_ref()
+                .is_some_and(|lease| lease.scope() == &read.scope);
         let result = async {
-            if self.endpoint != access.endpoint
-                || access
-                    .resource
-                    .as_ref()
-                    .is_none_or(|lease| lease.scope() != &read.scope)
-            {
+            if !matched {
                 return Err(binding_mismatch());
             }
             read.verify_version().await?;
@@ -135,6 +159,8 @@ fn check_plan(plan: &PreflightPlan, services: &HostServices) -> Result<(), Runti
     );
     if plan.credential_mechanism() != &delegated
         || plan.execution_host_id() != services.execution_host_id()
+        || plan.driver_identity().id().as_str() != HTTP_DRIVER_ID
+        || plan.protocol_facade_id().as_str() != HTTP_FACADE_ID
         || plan.ownership() != InstanceOwnership::ExternalAttached
         || !plan.interface_versions().any(|binding| binding == &version)
         || plan
@@ -150,7 +176,8 @@ fn check_plan(plan: &PreflightPlan, services: &HostServices) -> Result<(), Runti
 }
 
 struct Read<'a> {
-    access: &'a AccessLeases,
+    endpoint: &'a str,
+    directory: Option<&'a str>,
     scope: ScopeId,
     services: &'a HostServices,
     control: ReadControl<'a>,
@@ -158,38 +185,14 @@ struct Read<'a> {
 
 impl Read<'_> {
     fn directory(&self) -> Result<&str, RuntimeFailure> {
-        self.access
-            .directory
-            .as_deref()
+        self.directory
             .filter(|directory| directory.starts_with('/'))
             .ok_or_else(binding_mismatch)
     }
 
     async fn verify_version(&self) -> Result<(), RuntimeFailure> {
-        #[derive(Deserialize)]
-        struct Info {
-            version: String,
-            #[serde(rename = "pid")]
-            _pid: u64,
-            #[serde(rename = "urls")]
-            _urls: Vec<String>,
-            #[serde(rename = "paths")]
-            _paths: Paths,
-        }
-
-        #[derive(Deserialize)]
-        struct Paths {
-            #[serde(rename = "tmp")]
-            _tmp: String,
-        }
-
-        let (info, _) = self.get::<Info>(get("/api/info")).await?;
-        if info.version != VERSION {
-            return Err(failure(
-                "swallowtail.opencode.v2.version_mismatch",
-                "OpenCode server did not report the exact pinned v2 version",
-            ));
-        }
+        let response = self.execute_raw(info_request()).await?;
+        observe_info(&response)?;
         Ok(())
     }
 
@@ -204,7 +207,7 @@ impl Read<'_> {
         let transport = HttpTransport::new();
         let work = transport.execute(
             self.scope.clone(),
-            &self.access.endpoint,
+            self.endpoint,
             request,
             self.services,
             Arc::clone(&abort),
@@ -243,7 +246,7 @@ impl Read<'_> {
     }
 }
 
-pub(super) struct EventSubscription(SharedSubscription<Vec<u8>, RuntimeFailure>);
+pub(super) struct EventSubscription(SharedSubscription<SseFrame, SseDecodeError>);
 
 impl EventSubscription {
     pub(super) async fn close(self) -> Result<(), RuntimeFailure> {
@@ -257,7 +260,7 @@ impl EventSubscription {
         loop {
             match self.0.poll_next(context) {
                 Poll::Ready(Some(Ok(SharedStreamItem::Body(event)))) => {
-                    return Poll::Ready(Some(Ok(event)));
+                    return Poll::Ready(Some(Ok(event.into_parts().1)));
                 }
                 Poll::Ready(Some(Ok(SharedStreamItem::Headers(_)))) => {}
                 Poll::Ready(Some(Err(error))) => {
@@ -358,10 +361,10 @@ pub(super) async fn complete_before_deadline<T>(
     }
 }
 
-fn stream_failure(error: StreamError<RuntimeFailure>) -> RuntimeFailure {
+fn stream_failure(error: StreamError<SseDecodeError>) -> RuntimeFailure {
     match error {
         StreamError::Transport(error) => transport_failure(error),
-        StreamError::Decode(error) => error,
+        StreamError::Decode(_) => malformed(),
         StreamError::Status { .. } => failure(
             "swallowtail.opencode.v2.sse_http_failed",
             "OpenCode v2 SSE subscription failed",
@@ -432,6 +435,56 @@ impl Location {
             Err(binding_mismatch())
         }
     }
+}
+
+pub(crate) fn info_request() -> HttpRequest {
+    get("/api/info")
+}
+
+pub(crate) fn observe_info(
+    response: &HttpResponse,
+) -> Result<(InterfaceVersionBinding, InterfaceCompatibilityAssessment), RuntimeFailure> {
+    if matches!(response.status, 401 | 403) {
+        return Err(failure(
+            "swallowtail.opencode.v2.delegated_access_denied",
+            "OpenCode refused the host-delegated access",
+        ));
+    }
+    if response.status != 200 {
+        return Err(malformed());
+    }
+    #[derive(Deserialize)]
+    struct Info {
+        version: String,
+        #[serde(rename = "pid")]
+        _pid: u64,
+        #[serde(rename = "urls")]
+        _urls: Vec<String>,
+        #[serde(rename = "paths")]
+        _paths: Paths,
+    }
+
+    #[derive(Deserialize)]
+    struct Paths {
+        #[serde(rename = "tmp")]
+        _tmp: String,
+    }
+
+    let info: Info = serde_json::from_slice(&response.body).map_err(|_| malformed())?;
+    let binding = opencode_server_binding(&info.version).ok_or_else(|| {
+        failure(
+            "swallowtail.opencode.version_invalid",
+            "OpenCode returned an invalid server version",
+        )
+    })?;
+    let compatibility = crate::opencode_http_claim().assess(binding.version());
+    if !compatibility.is_permitted() || info.version != VERSION {
+        return Err(failure(
+            "swallowtail.opencode.version_unsupported",
+            "OpenCode server did not report the exact qualified v2 version",
+        ));
+    }
+    Ok((binding, compatibility))
 }
 
 fn get(path: impl Into<String>) -> HttpRequest {
@@ -516,3 +569,9 @@ fn malformed() -> RuntimeFailure {
 mod slice2_tests;
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod shipped_test;
+
+#[cfg(test)]
+mod test_services;

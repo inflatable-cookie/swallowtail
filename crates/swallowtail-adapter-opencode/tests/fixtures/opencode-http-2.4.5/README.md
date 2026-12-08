@@ -35,3 +35,19 @@ payloads are authored fixtures.
 The read-path fake checks its authored responses against the retained read
 schemas. The delegated-access test keeps synthetic Basic auth in a host
 gateway and exercises the private client through the shared HTTP transport.
+
+## Shipped run
+
+[Research 504](../../../../../docs/research/504-opencode-http-2-4-5-qualification.md)
+records the selected behavior on the packaged executable. Extract the Darwin
+arm64 release ZIP and supply the binary to the selector. The harness checks
+both executable and OpenAPI digests.
+
+```sh
+SWALLOWTAIL_OPENCODE_V2_EXECUTABLE=/path/to/extracted/opencode \
+  effigy validate:opencode-http-v2-shipped
+```
+
+The selector starts a fresh loopback fake model and an isolated, sandboxed
+server. It runs the production prepared route through a host gateway and
+checks native variant forwarding and private-session and descendant cleanup.

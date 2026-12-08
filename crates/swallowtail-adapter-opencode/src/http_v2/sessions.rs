@@ -3,7 +3,9 @@ use super::{
     validate_cursor,
 };
 use crate::failure::failure;
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use swallowtail_core::{
     ProviderSessionActivityState, ProviderSessionDisplayContent, ProviderSessionImportAvailability,
@@ -18,39 +20,19 @@ use swallowtail_runtime::{
     validate_provider_session_catalogue_execution, validate_provider_session_import_execution,
 };
 
-pub(crate) struct CataloguePage {
-    endpoint: String,
-    directory: String,
-    outcome: ProviderSessionCatalogueOutcome,
-}
-
-impl CataloguePage {
-    pub(crate) const fn outcome(&self) -> &ProviderSessionCatalogueOutcome {
-        &self.outcome
-    }
-}
-
 impl Attachment {
     pub(crate) async fn list_sessions(
         &self,
         plan: &ProviderSessionCataloguePlan,
         request: &ProviderSessionCatalogueRequest,
-        previous: Option<&CataloguePage>,
         services: &HostServices,
-    ) -> Result<CataloguePage, ProviderSessionOperationFailure> {
+    ) -> Result<ProviderSessionCatalogueOutcome, ProviderSessionOperationFailure> {
         use ProviderSessionOperationFailureStage::{BeforeDispatch, CatalogueDispatch};
 
         validate_provider_session_catalogue_execution(plan, request, services)?;
-        match (request.cursor(), previous) {
-            (None, None) => {}
-            (Some(cursor), Some(page))
-                if page.outcome.next_cursor() == Some(cursor) && page.endpoint == self.endpoint => {
-            }
-            _ => return Err(operation_failure(BeforeDispatch, binding_mismatch())),
-        }
         let scope = scope("catalogue", request.request_id())
             .map_err(|error| operation_failure(BeforeDispatch, error))?;
-        let ((candidates, next, directory), cleanup) = self
+        let ((candidates, next), cleanup) = self
             .read(
                 plan.preflight(),
                 plan.agreement().scope().working_resource_ref(),
@@ -62,14 +44,20 @@ impl Attachment {
                 },
                 async |read| {
                     let directory = read.directory()?;
-                    if previous.is_some_and(|page| page.directory != directory) {
-                        return Err(binding_mismatch());
-                    }
+                    let scope_key = scope_key(read.endpoint, directory);
                     let limit = plan.agreement().bounds().maximum_page_size().get();
                     let cursor = request.cursor();
+                    let native_cursor = cursor
+                        .map(|cursor| {
+                            cursor
+                                .as_provider_value()
+                                .strip_prefix(&scope_key)
+                                .ok_or_else(binding_mismatch)
+                        })
+                        .transpose()?;
                     let mut query = get("/api/session").with_query("limit", limit.to_string());
-                    query = match cursor {
-                        Some(cursor) => query.with_query("cursor", cursor.as_provider_value()),
+                    query = match native_cursor {
+                        Some(cursor) => query.with_query("cursor", cursor),
                         None => query
                             .with_query("order", "desc")
                             .with_query("directory", directory),
@@ -83,7 +71,7 @@ impl Attachment {
                             next,
                             plan.agreement().bounds().maximum_cursor_bytes().get() as usize,
                         )?;
-                        if cursor.is_some_and(|cursor| cursor.as_provider_value() == next) {
+                        if native_cursor.is_some_and(|cursor| cursor == next) {
                             return Err(malformed());
                         }
                     }
@@ -102,10 +90,9 @@ impl Attachment {
                         .enumerate()
                         .map(|(index, row)| {
                             let ordinal = u64::from(seen) + index as u64;
-                            let id = ProviderSessionCandidateId::new(format!(
-                                "opencode-v2-candidate-{ordinal}"
-                            ))
-                            .map_err(|_| malformed())?;
+                            let id =
+                                ProviderSessionCandidateId::new(format!("{scope_key}{ordinal}"))
+                                    .map_err(|_| malformed())?;
                             let activity = row.activity(&active);
                             let availability = row.availability(activity);
                             let display = ProviderSessionDisplayContent::new(row.title, None)
@@ -121,25 +108,22 @@ impl Attachment {
                             )
                         })
                         .collect::<Result<Vec<_>, _>>()?;
-                    Ok((candidates, page.cursor.next, directory.to_owned()))
+                    let next = page
+                        .cursor
+                        .next
+                        .map(|cursor| format!("{scope_key}{cursor}"));
+                    Ok((candidates, next))
                 },
             )
             .await
             .map_err(|error| operation_failure(CatalogueDispatch, error))?;
-        Ok(CataloguePage {
-            endpoint: self.endpoint.clone(),
-            directory,
-            outcome: ProviderSessionCatalogueOutcome::new(
-                plan, request, candidates, next, cleanup,
-            )?,
-        })
+        ProviderSessionCatalogueOutcome::new(plan, request, candidates, next, cleanup)
     }
 
     pub(crate) async fn import_session(
         &self,
         plan: &ProviderSessionImportPlan,
         request: &ProviderSessionImportRequest,
-        source: &CataloguePage,
         services: &HostServices,
     ) -> Result<ProviderSessionImportOutcome, ProviderSessionOperationFailure> {
         use ProviderSessionOperationFailureStage::{BeforeDispatch, ImportRevalidation};
@@ -148,8 +132,6 @@ impl Attachment {
         let candidate = plan.agreement().candidate();
         if plan.agreement().session().access_policy()
             != &SessionAccessPolicy::ambient_harness(ResourceAccess::Read)
-            || source.endpoint != self.endpoint
-            || !source.outcome.candidates().any(|row| row == candidate)
         {
             return Err(operation_failure(BeforeDispatch, binding_mismatch()));
         }
@@ -167,7 +149,8 @@ impl Attachment {
                     deadline: plan.agreement().deadline(),
                 },
                 async |read| {
-                    if source.directory != read.directory()? {
+                    let scope_key = scope_key(read.endpoint, read.directory()?);
+                    if !candidate.candidate_id().as_str().starts_with(&scope_key) {
                         return Err(binding_mismatch());
                     }
                     let row = read.session(request.provider_session_ref()).await?;
@@ -198,9 +181,21 @@ impl Attachment {
     }
 }
 
+// The runtime binds tokens to the logical plan. Include the resolved target and
+// location because a provider cursor can override the resource filter.
+fn scope_key(endpoint: &str, directory: &str) -> String {
+    let mut digest = Sha256::new();
+    digest.update(endpoint);
+    digest.update([0]);
+    digest.update(directory);
+    format!("{}:", URL_SAFE_NO_PAD.encode(digest.finalize()))
+}
+
 #[derive(Deserialize)]
 pub(super) struct Session {
     pub(super) id: String,
+    pub(super) model: Option<super::models::ModelRef>,
+    pub(super) permissions: Option<serde_json::Value>,
     title: Option<String>,
     #[serde(rename = "parentID")]
     parent_id: Option<String>,

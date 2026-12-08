@@ -1,13 +1,13 @@
 expected_no_counts = Counter(
     {
-        "unverified_newer_allowed": 6,
-        "structured_run": 9,
+        "unverified_newer_allowed": 7,
+        "structured_run": 10,
         "interactive_session": 2,
         "usage_evidence": 10,
         "billed_cost_evidence": 10,
         "output_token_limit": 19,
-        "reasoning_selection": 12,
-        "structured_output": 19,
+        "reasoning_selection": 13,
+        "structured_output": 20,
         "attachments": 17,
         "consumer_tool_exchange": 19,
         "permission_exchange": 16,
@@ -46,10 +46,10 @@ audited_value_counts = Counter(
 )
 if audited_value_counts != Counter(
     {
-        "Yes": 189,
+        "Yes": 184,
         "Caller-supplied": 10,
-        "Not applicable": 176,
-        "No": 314,
+        "Not applicable": 177,
+        "No": 318,
         "Session-negotiated": 2,
         "Partial": 2,
     }
@@ -61,5 +61,5 @@ if actual_no_counts != expected_no_counts:
     raise SystemExit(
         f"provider solution No inventory changed: {dict(actual_no_counts)}"
     )
-if len(no_cells) != 314 or len(no_cells) != len(set(no_cells)):
-    raise SystemExit("provider solution No inventory must contain 314 unique cells")
+if len(no_cells) != 318 or len(no_cells) != len(set(no_cells)):
+    raise SystemExit("provider solution No inventory must contain 318 unique cells")

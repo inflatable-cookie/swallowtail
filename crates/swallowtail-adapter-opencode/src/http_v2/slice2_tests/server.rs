@@ -87,6 +87,7 @@ pub(super) struct SessionRecord {
     pub(super) idle: Option<u64>,
     pub(super) outcome: Option<String>,
     pub(super) tokens: Value,
+    pub(super) rules: Option<Value>,
 }
 
 impl SessionRecord {
@@ -101,6 +102,7 @@ impl SessionRecord {
             idle: None,
             outcome: None,
             tokens: json!({"input":0,"output":0,"reasoning":0,"cache":{"read":0,"write":0}}),
+            rules: None,
         }
     }
 
@@ -122,6 +124,9 @@ impl SessionRecord {
         obj.insert("projectID".to_owned(), json!("fixture"));
         obj.insert("cost".to_owned(), json!(0));
         obj.insert("tokens".to_owned(), self.tokens.clone());
+        if let Some(rules) = &self.rules {
+            obj.insert("permissions".to_owned(), rules.clone());
+        }
         if let Some(outcome) = &self.outcome {
             obj.insert("outcome".to_owned(), json!(outcome));
         }
@@ -332,7 +337,8 @@ fn handle_connection(
             let dir = req["location"]["directory"]
                 .as_str()
                 .unwrap_or("/fixture/workspace");
-            let record = SessionRecord::new(&id, dir);
+            let mut record = SessionRecord::new(&id, dir);
+            record.rules = req.get("permissions").cloned();
             let data = json!({ "data": record.to_json() });
             guard.sessions.insert(id, record);
             assert_response_schema(selected_schema(), "/api/session", "post", "200", &data);
@@ -484,6 +490,16 @@ fn handle_session_route(
             guard.active.insert((*session_id).to_owned());
             if let Some(events) = guard.prompt_events.pop_front() {
                 for event in events {
+                    if matches!(
+                        event["type"].as_str(),
+                        Some(
+                            "session.execution.succeeded"
+                                | "session.execution.failed"
+                                | "session.execution.interrupted"
+                        )
+                    ) {
+                        guard.active.remove(*session_id);
+                    }
                     guard.live_events.push_back(event);
                 }
                 condvar.notify_all();

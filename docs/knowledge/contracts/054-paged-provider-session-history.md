@@ -123,7 +123,7 @@ Routes that advertise history today:
 | Route | Snapshot | Notes |
 | --- | --- | --- |
 | `codex.app-server` | bounded `thread/read(includeTurns: true)` | first proof; synthetic newest-first pages; ambient working resource |
-| `opencode.http` | ascending `session_messages` via shared load-replay helper | synthetic pages; ambient working resource; same qualified-server gate as import/reconcile |
+| `opencode.http` | descending `/api/session/{sessionID}/message` via shared replay helper | opaque body cursors; ambient working resource; exact 2.4.5 |
 | `alibaba.conversations` (retained) | ascending conversation items walk shared with load | synthetic pages; resource-free; no live handle |
 
 Shared rules for those mappings:

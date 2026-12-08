@@ -1,16 +1,18 @@
 use super::callbacks::V2CallbackHub;
+#[cfg(test)]
+use super::delete;
 use super::events::{InterruptReason, V2Event, parse_event};
 use super::models::ModelRef;
 use super::sessions::{Session, session_path};
 use super::{
     Attachment, Data, EventSubscription, ReadControl, binding_mismatch, complete_before_deadline,
-    delete, malformed, post, subscribe_events,
+    malformed, post, subscribe_events,
 };
 use crate::access::AccessLeases;
 use crate::activity::OpenCodeActivityProjection;
+use crate::activity::{ActivityEvent, ToolStatus};
 use crate::driver::input;
 use crate::failure::failure;
-use crate::protocol::{Event as ActivityEvent, ToolStatus};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -42,7 +44,9 @@ pub(crate) struct V2SessionConfig {
     pub(crate) request_id: RequestId,
     pub(crate) runtime_session_id: RuntimeSessionId,
     pub(crate) plan: PreflightPlan,
+    pub(crate) deadline: Option<Deadline>,
     pub(crate) resource: WorkingResourceRef,
+    pub(crate) directory: String,
     pub(crate) model: ModelRef,
     pub(crate) image_attachments: bool,
     pub(crate) provider_callbacks: bool,
@@ -76,6 +80,11 @@ impl Attachment {
             .session_access_policy()
             .cloned()
             .unwrap_or_else(|| SessionAccessPolicy::ambient_harness(ResourceAccess::Read));
+        let control = ReadControl {
+            cancellation: None,
+            deadline: config.deadline,
+        };
+        control.check(&services)?;
         let open_scope = scope("session", config.request_id.as_str())?;
         let mut access = AccessLeases::acquire(
             &config.plan,
@@ -84,7 +93,7 @@ impl Attachment {
             Some((&config.resource, &policy)),
         )
         .await?;
-        if self.endpoint != access.endpoint
+        if !self.matches_endpoint(&access.endpoint)
             || access
                 .resource
                 .as_ref()
@@ -95,36 +104,38 @@ impl Attachment {
         }
         let result = async {
             let read = super::Read {
-                access: &access,
+                endpoint: &access.endpoint,
+                directory: access.directory.as_deref(),
                 scope: open_scope.clone(),
                 services: &services,
-                control: ReadControl::default(),
+                control,
             };
             read.verify_version().await?;
             let directory = read.directory()?.to_owned();
+            if directory != config.directory {
+                return Err(binding_mismatch());
+            }
             let (provider_session_id, resume_binding) = match config.resume_binding {
                 Some(binding) => {
                     if !binding.matches_attachment(&config.plan, &config.resource, &policy) {
                         return Err(binding_mismatch());
                     }
                     let session = read.session(binding.provider_session_ref()).await?;
-                    let body = serde_json::to_vec(&json!({"model": &config.model}))
-                        .map_err(|_| malformed())?;
-                    let switch_path =
-                        format!("{}/model", session_path(binding.provider_session_ref())?);
-                    let response = read.execute_raw(post(switch_path, Some(body))).await?;
-                    if response.status != 204 {
+                    if read.active().await?.contains_key(&session.id) {
                         return Err(failure(
-                            "swallowtail.opencode.v2.model_switch_failed",
-                            "OpenCode v2 rejected session model switch",
+                            "swallowtail.opencode.v2.session_active",
+                            "OpenCode v2 cannot attach while the provider session is active",
                         ));
                     }
+                    check_permissions(&session, config.provider_callbacks)?;
                     (session.id, binding)
                 }
                 None => {
                     let mut body = json!({
                         "location": { "directory": directory },
                         "model": &config.model,
+                        "title": "Swallowtail session",
+                        "permissions": permissions(config.provider_callbacks),
                     });
                     if let Some(private_id) = &config.private_session_id {
                         if !is_valid_session_id(private_id) {
@@ -200,14 +211,38 @@ impl Attachment {
             endpoint: access.endpoint.clone(),
             services,
             access: Some(access),
+            model: config.model,
             active,
             cancellation,
             image_attachments: config.image_attachments,
             provider_callbacks: config.provider_callbacks,
             active_turn_detachment: config.active_turn_detachment,
+            #[cfg(test)]
             owned_private_session_id: config.private_session_id,
         })
     }
+}
+
+fn permissions(callbacks: bool) -> Value {
+    json!([
+        {"action": "*", "resource": "*", "effect": if callbacks { "ask" } else { "deny" }},
+        {"action": "read", "resource": "*", "effect": "allow"},
+        {"action": "glob", "resource": "*", "effect": "allow"},
+        {"action": "grep", "resource": "*", "effect": "allow"},
+        {"action": "question", "resource": "*", "effect": if callbacks { "allow" } else { "deny" }}
+    ])
+}
+
+fn check_permissions(session: &Session, callbacks: bool) -> Result<(), RuntimeFailure> {
+    // Rules are ordered. An empty or missing ruleset leaves the provider's
+    // defaults in control, and a different ruleset can override mediation.
+    if session.permissions.as_ref() == Some(&permissions(callbacks)) {
+        return Ok(());
+    }
+    Err(failure(
+        "swallowtail.opencode.v2.session_permissions_mismatch",
+        "OpenCode v2 session permissions do not match the selected callback posture",
+    ))
 }
 
 struct ActiveTurn {
@@ -260,17 +295,20 @@ pub(crate) struct V2SessionHandle {
     endpoint: String,
     services: HostServices,
     access: Option<AccessLeases>,
+    model: ModelRef,
     active: ActiveSlot,
     cancellation: Arc<V2SessionCancellation>,
     image_attachments: bool,
     provider_callbacks: bool,
     active_turn_detachment: bool,
+    #[cfg(test)]
     owned_private_session_id: Option<String>,
 }
 
 impl V2SessionHandle {
     /// Closes this handle and deletes the operation-private session it created,
     /// confirming HTTP 204 cleanup while leaving the attached server intact.
+    #[cfg(test)]
     pub(crate) async fn close_private(mut self) -> Result<CleanupOutcome, RuntimeFailure> {
         let Some(private_id) = self.owned_private_session_id.clone() else {
             let _ = self.stop_active_turn().await;
@@ -404,7 +442,43 @@ impl InteractiveSessionHandle for V2SessionHandle {
                     "OpenCode v2 session already has an active turn",
                 ));
             }
-            let inbox_id = make_inbox_id(request.turn_id())?;
+            let inbox_id = make_inbox_id(request.turn_id());
+            let read = super::Read {
+                endpoint: &self.endpoint,
+                directory: Some(&self.directory),
+                scope: turn_scope.clone(),
+                services: &services,
+                control: ReadControl {
+                    cancellation: None,
+                    deadline: request.deadline(),
+                },
+            };
+            read.verify_version().await?;
+            let provider_ref = self.resume_binding.provider_session_ref();
+            let session = read.session(provider_ref).await?;
+            if read.active().await?.contains_key(&session.id) {
+                return Err(failure(
+                    "swallowtail.opencode.v2.session_active",
+                    "OpenCode v2 cannot start a turn on an already active provider session",
+                ));
+            }
+            check_permissions(&session, self.provider_callbacks)?;
+            if !session
+                .model
+                .as_ref()
+                .is_some_and(|current| self.model.matches_current(current))
+            {
+                let body =
+                    serde_json::to_vec(&json!({"model": &self.model})).map_err(|_| malformed())?;
+                let switch_path = format!("{}/model", session_path(provider_ref)?);
+                let response = read.execute_raw(post(switch_path, Some(body))).await?;
+                if response.status != 204 {
+                    return Err(failure(
+                        "swallowtail.opencode.v2.model_switch_failed",
+                        "OpenCode v2 rejected session model switch",
+                    ));
+                }
+            }
             let provider_turn_ref = TurnRef::new(inbox_id.clone()).map_err(|_| malformed())?;
             let (event_sender, event_stream) = runtime_event_channel(EVENT_CAPACITY)?;
             let events_dropped = Arc::new(AtomicBool::new(false));
@@ -921,7 +995,7 @@ async fn wait_for_sse_connected(
             TurnSignal::Failure(error) => return Err(error),
             TurnSignal::Data(data) => match parse_event(&data, session_id)? {
                 V2Event::Connected => return Ok(()),
-                V2Event::Foreign | V2Event::Ignored => {}
+                V2Event::Foreign | V2Event::Ignored | V2Event::Unknown(_) => {}
                 _ => {}
             },
         }
@@ -1019,6 +1093,20 @@ async fn pump_turn(pump: V2TurnPump) {
             }
             TurnSignal::Data(data) => match parse_event(&data, &cancellation.session_id) {
                 Ok(V2Event::Connected | V2Event::Foreign | V2Event::Ignored) => {}
+                Ok(V2Event::Unknown(name)) => {
+                    if let Err(error) = project_activity(
+                        &mut activity,
+                        &events,
+                        &mut sequence,
+                        &ActivityEvent::Unknown(name),
+                    ) {
+                        let abort = cancellation.request_bounded().await;
+                        break (
+                            TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
+                            cleanup_from_result(abort.map(|_| ())),
+                        );
+                    }
+                }
                 Ok(V2Event::SessionUsageUpdated) => {
                     // Session-cumulative usage must never be imported into turn usage.
                 }
@@ -1093,11 +1181,7 @@ async fn pump_turn(pump: V2TurnPump) {
                         &mut activity,
                         &events,
                         &mut sequence,
-                        &ActivityEvent::OutputDelta {
-                            message_id: assistant_message_id,
-                            part_id,
-                            text: delta.clone(),
-                        },
+                        &ActivityEvent::Output { part_id },
                     ) {
                         let abort = cancellation.request_bounded().await;
                         break (
@@ -1130,11 +1214,7 @@ async fn pump_turn(pump: V2TurnPump) {
                         &mut activity,
                         &events,
                         &mut sequence,
-                        &ActivityEvent::OutputSnapshot {
-                            message_id: assistant_message_id,
-                            part_id,
-                            text: text.clone(),
-                        },
+                        &ActivityEvent::Output { part_id },
                     ) {
                         let abort = cancellation.request_bounded().await;
                         break (
@@ -1169,7 +1249,6 @@ async fn pump_turn(pump: V2TurnPump) {
                         &events,
                         &mut sequence,
                         &ActivityEvent::ReasoningSnapshot {
-                            message_id: assistant_message_id,
                             part_id,
                             text: delta.clone(),
                         },
@@ -1206,7 +1285,6 @@ async fn pump_turn(pump: V2TurnPump) {
                         &events,
                         &mut sequence,
                         &ActivityEvent::ReasoningSnapshot {
-                            message_id: assistant_message_id,
                             part_id,
                             text: text.clone(),
                         },
@@ -1345,12 +1423,24 @@ async fn pump_turn(pump: V2TurnPump) {
                     if let Err(diagnostic) = accumulate_usage(
                         &mut usage,
                         &mut usage_step_ids,
-                        assistant_message_id,
+                        assistant_message_id.clone(),
                         observed,
                     ) {
                         let abort = cancellation.request_bounded().await;
                         break (
                             TerminalStatus::RuntimeFailed(diagnostic),
+                            cleanup_from_result(abort.map(|_| ())),
+                        );
+                    }
+                    if let Err(error) = project_activity(
+                        &mut activity,
+                        &events,
+                        &mut sequence,
+                        &ActivityEvent::StepFinished(assistant_message_id),
+                    ) {
+                        let abort = cancellation.request_bounded().await;
+                        break (
+                            TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
                             cleanup_from_result(abort.map(|_| ())),
                         );
                     }
@@ -1720,22 +1810,21 @@ fn validate_turn(
     Ok(())
 }
 
-fn make_inbox_id(turn_id: &RuntimeTurnId) -> Result<String, RuntimeFailure> {
+fn make_inbox_id(turn_id: &RuntimeTurnId) -> String {
     let raw = turn_id.as_str();
-    let sanitized: String = raw
-        .bytes()
-        .map(|byte| {
-            if byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-') {
-                char::from(byte)
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    if sanitized.is_empty() {
-        return Err(malformed());
+    // Keep admissible caller identities exact. Hash names that the wire
+    // cannot faithfully carry so different raw IDs cannot alias via sanitization.
+    if raw.len() <= 240
+        && raw
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+    {
+        format!("msg_{raw}")
+    } else {
+        use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+        use sha2::{Digest, Sha256};
+        format!("msg_~{}", URL_SAFE_NO_PAD.encode(Sha256::digest(raw)))
     }
-    Ok(format!("msg_{sanitized}"))
 }
 
 fn is_valid_session_id(id: &str) -> bool {

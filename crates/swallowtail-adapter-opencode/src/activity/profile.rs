@@ -15,38 +15,27 @@ pub(crate) fn activity_profile(
         .behavior_revision()
         .cloned()
         .ok_or_else(version_failure)?;
-    let thin = behavior_revision.as_str() == "opencode.http-sse.surface-04";
-    let mut kinds = vec![kind(
-        ActivityKindClass::AssistantMessage,
-        ActivityLifecycleFidelity::UpdateAndCompletion,
-        [],
-        ActivityDisclosure::IdentityAndLifecycleOnly,
-    )?];
-    if !thin {
-        kinds.extend([
-            kind(
-                ActivityKindClass::ReasoningSummary,
-                ActivityLifecycleFidelity::UpdateAndCompletion,
-                [ActivityContentStream::ReasoningSummaryText],
-                ActivityDisclosure::ProviderDisplayContent,
-            )?,
-            kind(
-                ActivityKindClass::ProviderOwnedTool,
-                ActivityLifecycleFidelity::CompleteLifecycle,
-                [],
-                ActivityDisclosure::ProviderDisplayContent,
-            )?,
-            kind(
-                ActivityKindClass::Task,
-                ActivityLifecycleFidelity::CompletionOnly,
-                [],
-                ActivityDisclosure::IdentityAndLifecycleOnly,
-            )?,
-        ]);
-    }
-    kinds.extend([
+    let kinds = [
         kind(
-            ActivityKindClass::WarningOrError,
+            ActivityKindClass::AssistantMessage,
+            ActivityLifecycleFidelity::UpdateAndCompletion,
+            [],
+            ActivityDisclosure::IdentityAndLifecycleOnly,
+        )?,
+        kind(
+            ActivityKindClass::ReasoningSummary,
+            ActivityLifecycleFidelity::UpdateAndCompletion,
+            [ActivityContentStream::ReasoningSummaryText],
+            ActivityDisclosure::ProviderDisplayContent,
+        )?,
+        kind(
+            ActivityKindClass::ProviderOwnedTool,
+            ActivityLifecycleFidelity::CompleteLifecycle,
+            [],
+            ActivityDisclosure::ProviderDisplayContent,
+        )?,
+        kind(
+            ActivityKindClass::Task,
             ActivityLifecycleFidelity::CompletionOnly,
             [],
             ActivityDisclosure::IdentityAndLifecycleOnly,
@@ -57,7 +46,7 @@ pub(crate) fn activity_profile(
             [],
             ActivityDisclosure::IdentityAndLifecycleOnly,
         )?,
-    ]);
+    ];
     ObservableActivityProfile::available(
         [ActivityInterfaceBasis::new(
             prepared.server().binding().axis().clone(),

@@ -495,12 +495,8 @@
    "id": "opencode.http",
    "driver": "swallowtail.opencode.http",
    "transport": "http-sse",
-   "qualified": "1.14.48..=1.18.4 with published gaps excluded",
+   "qualified": "2.4.5",
    "prepared_profiles": [
-    {
-     "operation": "structured-run",
-     "availability": "available"
-    },
     {
      "operation": "interactive-session",
      "availability": "available"
@@ -513,8 +509,6 @@
    ],
    "unknown_posture": "preserve-namespaced",
    "exact_absences": [
-    "1.14.51 tool activity",
-    "1.14.51 reasoning activity",
     "callback-as-tool activity"
    ]
   },

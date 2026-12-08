@@ -1,0 +1,452 @@
+"""Run the OpenCode HTTP proof against the pinned macOS arm64 executable."""
+
+import base64
+import contextlib
+import hashlib
+import http.client
+import http.server
+import json
+import os
+from pathlib import Path
+import platform
+import signal
+import socket
+import subprocess
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+IDENTITY = Path(
+    "crates/swallowtail-adapter-opencode/tests/fixtures/opencode-http-2.4.5/identity.json"
+)
+PASSWORD = "swallowtail-fixture-only"
+AUTHORIZATION = "Basic " + base64.b64encode(f"opencode:{PASSWORD}".encode()).decode()
+QUESTIONS = [
+    {
+        "header": "Colour",
+        "question": "Pick a colour",
+        "options": [{"label": name, "description": name} for name in ("Red", "Blue")],
+    },
+    {
+        "header": "Shapes",
+        "question": "Pick shapes",
+        "multiple": True,
+        "options": [
+            {"label": name, "description": name} for name in ("Circle", "Square")
+        ],
+    },
+]
+USAGE = {"prompt_tokens": 13, "completion_tokens": 5, "total_tokens": 18}
+OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+
+class Model(Handler):
+    def do_POST(self):
+        assert self.path == "/v1/chat/completions"
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        assert body["model"] == "fixture-model"
+        assert body["stream"] and body["stream_options"]["include_usage"]
+        messages = body["messages"]
+        user = next(
+            message["content"]
+            for message in reversed(messages)
+            if message["role"] == "user"
+        )
+        text = (
+            user
+            if isinstance(user, str)
+            else next(part["text"] for part in user if part["type"] == "text")
+        )
+        if not body.get("tools"):
+            self.stream_text("Fixture title")
+            return
+
+        if text == "variant":
+            assert body["reasoning_effort"] == "high"
+            self.server.effects.add("variant")
+        if text == "interactive callbacks":
+            if isinstance(user, list):
+                assert any(
+                    part["type"] == "image_url"
+                    and part["image_url"]["url"].startswith("data:image/png;base64,")
+                    for part in user
+                )
+                self.server.effects.add("png")
+            results = [
+                message["content"] for message in messages if message["role"] == "tool"
+            ]
+            if not results:
+                self.stream_tool(
+                    "write", {"path": "approved.txt", "content": "fixture\n"}
+                )
+                return
+            if len(results) == 1:
+                assert "approved.txt" in str(results[0])
+                self.stream_tool("question", {"questions": QUESTIONS})
+                return
+            assert "Blue" in str(results[-1])
+            assert "Square, Circle" in str(results[-1])
+            self.server.effects.add("form")
+        if text in ("cancel", "detach"):
+            self.stream_text(f"{text} started", hold=text)
+        else:
+            self.stream_text("Fixture reply")
+
+    def begin(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+
+    def chunk(self, delta, reason=None, usage=None):
+        chunk = {
+            "id": "chatcmpl-fixture",
+            "object": "chat.completion.chunk",
+            "created": 1,
+            "model": "fixture-model",
+            "choices": [{"index": 0, "delta": delta, "finish_reason": reason}],
+        }
+        if usage is not None:
+            chunk["usage"] = usage
+        self.wfile.write(f"data: {json.dumps(chunk)}\n\n".encode())
+        self.wfile.flush()
+
+    def finish_stream(self, reason):
+        self.chunk({}, reason, USAGE)
+        self.wfile.write(b"data: [DONE]\n\n")
+        self.wfile.flush()
+
+    def stream_tool(self, name, arguments):
+        self.begin()
+        self.chunk(
+            {
+                "role": "assistant",
+                "tool_calls": [
+                    {
+                        "index": 0,
+                        "id": f"call_{name}",
+                        "type": "function",
+                        "function": {"name": name, "arguments": json.dumps(arguments)},
+                    }
+                ],
+            }
+        )
+        self.finish_stream("tool_calls")
+
+    def stream_text(self, text, hold=None):
+        self.begin()
+        self.chunk({"role": "assistant", "content": text})
+        if hold is not None:
+            release = self.server.fixture / f"release-{hold}"
+            wait_until(release.is_file, timeout=35)
+        try:
+            self.finish_stream("stop")
+        except (BrokenPipeError, ConnectionResetError):
+            if hold != "cancel":
+                raise
+
+
+class Gateway(Handler):
+    def forward(self):
+        # The adapter binds the delegated lease and this host-approved audience.
+        # The gateway owns synthetic Basic authentication.
+        assert self.headers.get("Authorization") is None
+        if self.command == "POST" and self.path.endswith("/model"):
+            self.server.model_switches.append(self.path)
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        headers = {"Authorization": AUTHORIZATION}
+        for header in ("Content-Type", "Accept"):
+            if header in self.headers:
+                headers[header] = self.headers[header]
+        upstream = http.client.HTTPConnection(
+            "127.0.0.1", self.server.upstream, timeout=35
+        )
+        try:
+            upstream.request(
+                self.command, self.path, body=body or None, headers=headers
+            )
+            response = upstream.getresponse()
+            self.send_response(response.status)
+            for header in ("Content-Type", "Content-Length"):
+                if header in response.headers:
+                    self.send_header(header, response.headers[header])
+            self.end_headers()
+            if response.status >= 400:
+                error = response.read()
+                print(
+                    f"Fixture upstream rejected {self.command} {self.path}: {response.status} {error!r}",
+                    flush=True,
+                )
+                self.wfile.write(error)
+                return
+            while chunk := response.read1(65536):
+                self.wfile.write(chunk)
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, http.client.IncompleteRead):
+            pass
+        finally:
+            upstream.close()
+
+    do_GET = do_POST = do_DELETE = forward
+
+
+@contextlib.contextmanager
+def listener(handler):
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        worker = threading.Thread(target=server.serve_forever)
+        worker.start()
+        try:
+            yield server
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+def wait_until(read, timeout=12):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        result = read()
+        if result:
+            return result
+        time.sleep(0.025)
+    raise TimeoutError("OpenCode fixture did not reach the expected state")
+
+
+def call(port, route, payload=None, *, method=None, authenticated=True, expected=200):
+    headers = {"Content-Type": "application/json"}
+    if authenticated:
+        headers["Authorization"] = AUTHORIZATION
+    body = json.dumps(payload).encode() if payload is not None else None
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{port}{route}",
+        body,
+        headers,
+        method=method,
+    )
+    try:
+        with OPENER.open(request, timeout=5) as response:
+            assert response.status == expected, (route, response.status, expected)
+            return response.read()
+    except urllib.error.HTTPError as error:
+        if error.code == 503 and route == "/api/info":
+            raise urllib.error.URLError("server is starting") from error
+        assert error.code == expected, (route, error.code, expected)
+        return error.read()
+
+
+def read(port, route):
+    return json.loads(call(port, route))["data"]
+
+
+def write_config(workspace, model_port):
+    model = {
+        "modelID": "fixture-model",
+        "capabilities": {"tools": True, "input": ["text", "image"], "output": ["text"]},
+        "limit": {"context": 32768, "output": 8192},
+        "variants": [{"id": "deep", "settings": {"reasoningEffort": "high"}}],
+    }
+    config = {
+        "model": "fixture/coder",
+        "providers": {
+            "fixture": {
+                "name": "Fixture",
+                "package": "@opencode/ai/providers/openai-compatible",
+                "settings": {"baseURL": f"http://127.0.0.1:{model_port}/v1"},
+                "models": {"coder": model},
+            },
+        },
+    }
+    config_file = workspace / "opencode.json"
+    config_file.write_text(json.dumps(config))
+    return config_file
+
+
+@contextlib.contextmanager
+def opencode(executable, fixture, workspace, model_port):
+    home_dir = fixture / "home"
+    home_dir.mkdir()
+    env = {
+        "HOME": str(home_dir),
+        "PATH": "/usr/bin:/bin",
+        "TMPDIR": str(fixture),
+        "OPENCODE_CONFIG": str(write_config(workspace, model_port)),
+        "OPENCODE_DISABLE_AUTOUPDATE": "1",
+        "OPENCODE_DISABLE_MODELS_FETCH": "1",
+        "OPENCODE_SERVER_PASSWORD": PASSWORD,
+    }
+    with socket.socket() as reservation:
+        reservation.bind(("127.0.0.1", 0))
+        port = reservation.getsockname()[1]
+    profile = f"""(version 1)
+(allow default)
+(deny network*)
+(allow network-bind (local ip "localhost:{port}"))
+(allow network-inbound (local ip "localhost:{port}"))
+(allow network-outbound (remote ip "localhost:{model_port}"))
+"""
+    command = [
+        "/usr/bin/sandbox-exec",
+        "-p",
+        profile,
+        str(executable),
+        "serve",
+        "--hostname",
+        "127.0.0.1",
+        "--port",
+        str(port),
+    ]
+    with (
+        (fixture / "server.log").open("w") as log,
+        subprocess.Popen(
+            command,
+            env=env,
+            cwd=workspace,
+            stdout=log,
+            stderr=log,
+        ) as server,
+    ):
+
+        def info():
+            if server.poll() is not None:
+                raise RuntimeError(f"OpenCode serve exited with {server.returncode}")
+            try:
+                return json.loads(call(port, "/api/info"))
+            except urllib.error.URLError:
+                return None
+
+        try:
+            reported = wait_until(info)
+            assert reported["version"] == "2.4.5"
+            assert reported["pid"] == server.pid
+            call(port, "/api/info", authenticated=False, expected=401)
+            yield port
+        finally:
+            server.terminate()
+            try:
+                server.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait()
+
+
+def prove_native(port, workspace, model):
+    import_id = "ses_swallowtail_private_fixture"
+    model_ref = {"id": "coder", "providerID": "fixture", "variant": "deep"}
+    query = urllib.parse.urlencode({"location[directory]": str(workspace)})
+    wait_until(lambda: read(port, f"/api/plugin?{query}"))
+    row = next(
+        item for item in read(port, f"/api/model?{query}") if item["id"] == "coder"
+    )
+    assert row["variants"] == [{"id": "deep", "settings": {"reasoningEffort": "high"}}]
+    create = {
+        "id": import_id,
+        "location": {"directory": str(workspace)},
+        "model": {"id": "coder", "providerID": "fixture"},
+    }
+    initial = json.loads(call(port, "/api/session", create))["data"]
+    assert initial["id"] == import_id
+    assert initial["model"] == {**create["model"], "variant": "default"}
+    assert (
+        json.loads(call(port, "/api/session", {**create, "title": "Ignored"}))["data"]
+        == initial
+    )
+    route = f"/api/session/{import_id}"
+    call(port, route + "/model", {"model": model_ref}, expected=204)
+    assert read(port, route)["model"] == model_ref
+    call(port, route + "/prompt", {"text": "variant", "id": "msg_swallowtail_variant"})
+    wait_until(lambda: read(port, route).get("outcome") == "succeeded")
+    assert "variant" in model.effects
+    child = json.loads(call(port, "/api/session", {"parentID": import_id}))["data"][
+        "id"
+    ]
+    call(port, route, method="DELETE", expected=204)
+    call(port, route, expected=404)
+    call(port, f"/api/session/{child}", expected=404)
+    call(port, "/api/info")
+
+
+def run_prepared(port, fixture, workspace):
+    with listener(Gateway) as gateway:
+        gateway.upstream = port
+        gateway.model_switches = []
+        env = os.environ | {
+            "SWALLOWTAIL_OPENCODE_FIXTURE_ENDPOINT": f"http://127.0.0.1:{gateway.server_port}",
+            "SWALLOWTAIL_OPENCODE_FIXTURE_ROOT": str(fixture),
+            "SWALLOWTAIL_OPENCODE_FIXTURE_WORKSPACE": str(workspace),
+        }
+        command = [
+            "bash",
+            "scripts/oxide-rust.sh",
+            "test",
+            "--locked",
+            "-p",
+            "swallowtail-adapter-opencode",
+            "--lib",
+            "http_v2::shipped_test::prepared_route_on_exact_binary",
+            "--",
+            "--ignored",
+            "--exact",
+            "--nocapture",
+        ]
+        with subprocess.Popen(command, env=env, start_new_session=True) as test:
+            try:
+                status = test.wait(timeout=240)
+                if status:
+                    raise SystemExit(status)
+                assert not gateway.model_switches, (
+                    "default sessions should preserve the selected model"
+                )
+            finally:
+                if test.poll() is None:
+                    os.killpg(test.pid, signal.SIGKILL)
+                    test.wait()
+                for reason in ("cancel", "detach"):
+                    (fixture / f"release-{reason}").touch()
+
+
+def main():
+    if not __debug__:
+        raise SystemExit("Qualification requires Python assertions")
+    if (platform.system(), platform.machine()) != ("Darwin", "arm64"):
+        raise SystemExit("Qualification requires the pinned Darwin arm64 artifact")
+    binary = os.environ.get("SWALLOWTAIL_OPENCODE_V2_EXECUTABLE")
+    if not binary:
+        raise SystemExit(
+            "Set SWALLOWTAIL_OPENCODE_V2_EXECUTABLE to the extracted official v2.4.5 executable"
+        )
+    executable = Path(binary).resolve(strict=True)
+    identity = json.loads(IDENTITY.read_text())
+    digest = hashlib.sha256()
+    with executable.open("rb") as executable_bytes:
+        while chunk := executable_bytes.read(1024 * 1024):
+            digest.update(chunk)
+    # Compare the downloaded bytes before starting any OpenCode process.
+    assert digest.hexdigest() == identity["github_release"]["executable_sha256"]
+    with tempfile.TemporaryDirectory(prefix="swallowtail-opencode-v2-") as directory:
+        fixture = Path(directory)
+        workspace = fixture / "workspace"
+        workspace.mkdir()
+        with listener(Model) as model:
+            model.fixture = fixture
+            model.effects = set()
+            with opencode(executable, fixture, workspace, model.server_port) as port:
+                openapi = call(port, "/openapi.json")
+                assert (
+                    hashlib.sha256(openapi).hexdigest() == identity["openapi"]["sha256"]
+                )
+                run_prepared(port, fixture, workspace)
+                prove_native(port, workspace, model)
+                assert {"variant", "form", "png"} <= model.effects
+                call(port, "/api/info")
+    print("OpenCode 2.4.5 shipped-artifact qualification passed")
+
+
+if __name__ == "__main__":
+    main()

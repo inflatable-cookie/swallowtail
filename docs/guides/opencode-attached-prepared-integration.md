@@ -7,7 +7,7 @@ New to the shared vocabulary? Read [Key Concepts](key-concepts.md).
 
 The route is `opencode.http` in `swallowtail-adapter-opencode`, with driver ID
 `swallowtail.opencode.http`. Use it for an already running OpenCode server when
-the application needs HTTP/SSE catalogue, run, session, import, history
+the application needs HTTP/SSE catalogue, session, import, history
 pages, reconciliation, callbacks, or inactive-session delete. Reject it when the
 application must own server startup or shutdown, requires ACP, or cannot
 provide an approved endpoint and delegated credential lease.
@@ -30,7 +30,7 @@ fallback.
 Call `prepare_opencode_attached` with `OpenCodePreparationInput`,
 `OpenCodePreparationProbe`, and the selected host services. Preparation
 authorizes only the opaque endpoint target, acquires and releases one scoped
-delegated credential lease, and observes exact `GET /global/health` output.
+delegated credential lease, and observes exact `GET /api/info` output.
 It performs no catalogue request, session creation, prompt, inference, or
 attached-service lifecycle action.
 
@@ -45,44 +45,24 @@ Neither posture is a sandbox or host-containment claim.
 
 ## Version Posture
 
-The guaranteed server window is `1.14.48` through `1.19.5` across the
-qualified release segments and exact exclusions. Maintained
-`opencode.http-sse.surface-19` covers `1.18.11..=1.18.35` and
-`1.19.0..=1.19.4`. Exact `1.19.5` uses `opencode.http-sse.surface-20`
-for its observed message lifecycle. Unpublished `1.18.36` is incompatible.
-
-Later stable releases may proceed as visibly unverified through the latest
-qualified behavior. Exact `1.19.6` remains `UnverifiedNewer`. Swallowtail
-rejects interactive session open, load, resume, and structured runs for
-that version before endpoint, credential, or working-resource access.
-Model catalogue discovery remains available.
-
-The shipped schema tool accepted a string where the schema required an
-integer. After overflow and compaction, the resumed model call dropped
-the schema and settled as text. Bounded replay and lookup of the original
-schema message both returned HTTP 400.
-[Shipped behavior evidence](../research/498-opencode-http-1-19-6-schema-fidelity.md).
-
-Catalogue and session operations repeat the health check and require the exact
-prepared version. Session creation must report that same release. Endpoint or
-version drift fails instead of selecting another server or behavior.
+The attached route qualifies exact OpenCode `2.4.5` on `opencode.server`.
+The 1.x HTTP segment retires with this facade. Preparation accepts the exact
+qualified release and binds the host-approved endpoint. Operations recheck
+`GET /api/info` before using the selected wire. The advertised server URLs
+and filesystem paths grant no authority.
+[Shipped qualification evidence](../research/504-opencode-http-2-4-5-qualification.md).
 
 ## Catalogue
 
-`prepare_catalogue` accepts only a request identity and optional deadline. It
-derives a model-catalogue plan without a provider, model route, or session
-access policy.
+`prepare_catalogue` accepts a request identity and optional deadline. It reads
+the attached server's default location. Session opening checks the model in the
+resolved working-resource location. The route waits for the location's initial
+plugin inventory before reading `/api/model` and `/api/model/default`.
+It offers enabled chat models and verifies the default against that snapshot.
 
-`OpenCodePreparedCatalogue::list_models` delegates to the existing
-`GET /provider` operation. Catalogue entries are observations from the
-selected OpenCode service. They do not prove access, entitlement, model
-availability, or route selection.
-
-On `1.19.5`, an attached server configured for GitLab can advertise
-workflow models discovered for its project. It dispatches their workflows
-and owns downstream OAuth refresh and optional direct-access caching.
-Workflow usage reflects the estimates returned by OpenCode. The delegated
-Swallowtail credential lease authorizes the OpenCode endpoint.
+An OpenCode variant is native configuration. The shipped proof confirms an
+exact configured variant applies its reasoning setting to the selected model
+transport. The route exposes no portable reasoning selection.
 
 ## Read-Only Session
 
@@ -93,7 +73,6 @@ route, working-resource reference, and optional deadline. It derives:
 - ambient-host isolation posture
 - ambient OpenCode configuration
 - read-only working-resource access
-- prohibited provider-owned durable session state by default
 - exact provider, model, route, endpoint target, and server version
 
 `OpenCodePreparedSession::open_session` returns the unchanged interactive
@@ -125,14 +104,12 @@ provider session; terminal and cleanup truth remain separate.
 durable, callback-free session profile for controlled application shutdown.
 Its active turn handle exposes `OperationDetachmentControl`. Request
 detachment, await the local `Detached` terminal outcome, then consume ordinary
-turn and session close. This joins the SSE client without `/abort` while the
-external server and provider session remain preserved. Persist the resume
-binding before dispatch and reconcile it after restart. See
+turn and session close. This joins the SSE client and leaves the provider
+session running. Persist the resume binding and the turn handle’s provider
+turn reference for reconciliation after restart.
 [Provider Operation Detachment](provider-operation-detachment.md).
 
-Detachment and provider callbacks are mutually exclusive. Structured runs
-remain temporary and delete their private session on close, so they do not
-expose detachment.
+Detachment and provider callbacks are mutually exclusive.
 
 ## External Session Catalogue And Import
 
@@ -144,17 +121,17 @@ availability. Pagination cursors remain bound to the exact catalogue plan.
 
 `prepare_session_import` accepts only an available candidate from that
 catalogue plus an explicit model route and the same working resource. Import
-repeats the exact health, lookup, directory, title, update-time, server
+repeats the exact identity, lookup, directory, title, update-time, server
 revision, root, archive, and idle-status checks before issuing a normal
 `SessionResumeBinding`. The consumer then calls the existing prepared
 `load_session` to receive bounded replay or `resume_session` to continue
-without replay.
+without replay. Both require the provider's stored permission rules to
+match the selected callback posture. Import and history are read-only and
+remain available for a session whose rules prevent interactive attachment.
 
-Import support is guaranteed only for the qualified published segments from
-`1.14.48` through `1.19.5`. Visible unverified-newer servers do not inherit
-it. Unpublished `1.18.36` is incompatible. Child, active,
-archived, incompatible, missing-status, changed, or missing sessions issue no
-binding.
+Child, active, archived, changed, or missing sessions issue no import
+binding. The catalogue cursor is bound to the logical plan and resolved
+endpoint and directory.
 
 The catalogue is not synchronization. A provider reference is not attachment
 authority, and a consumer must not construct a binding from a raw OpenCode
@@ -178,7 +155,8 @@ classifies retained session state without prompting, aborting, answering a
 callback, or granting attachment or management authority. A settled result
 may compose with the matching prepared session through
 `prepare_settled_session_restoration`; active or ambiguous work stays
-observational. This is qualified only on the maintained version range.
+observational. Pass the handle’s exact inbox reference to attribute a terminal result. Without
+it, reconciliation reports session-scoped observations.
 
 For newest-first history browse without attaching a handle, build
 `OpenCodeSessionHistoryInput` with that exact binding, model, history id,
@@ -186,38 +164,15 @@ page/cursor/snapshot bounds, and optional deadline. Then call
 `prepare_session_history` and `page_history`. Older pages use
 `older_page_request` plus `page`. The path walks session messages through the
 same replay helper as reconciliation, slices portable pages in-process, and
-issues no prompt, abort, status observation, or management call. Unverified
-newer servers do not prepare history. See
+uses read-only session and message operations. See
 [Provider Session History Pages](provider-session-history.md).
 
 ## Structured Run
 
-`prepare_run` requires a request identity, explicit provider and model route,
-content, working-resource reference, and optional deadline. It derives a
-separate `StructuredRun` plan with temporary provider retention and exact
-operation-owned session deletion.
-
-Optional `OpenCodeRunProfileInput` controls are one bounded PNG, provider
-callbacks, a catalogue-supported model reasoning variant, and one inline JSON
-Schema 2020-12 object. Reasoning and schema require the exact bound
-`ModelCatalogEntry`; structured output uses zero hidden retries. The route
-does not infer support from a model name.
-
-`OpenCodePreparedRun::start_run` creates one private provider session,
-subscribes to its exact SSE terminal stream, submits one prompt, closes the
-turn, deletes only that session, then releases the working-resource and
-credential leases. The terminal outcome reports session deletion as confirmed
-or unconfirmed independently from provider completion and cleanup.
-
-The run exposes no provider run, interactive handle, resume binding, or
-provider-session management binding. It never starts, stops, updates, or
-recovers the attached OpenCode server.
-
-`OpenCodeRunProfileInput::with_provider_callbacks()` enables the same typed
-question and provider-specific permission subset for the structured run.
-
-Drain events, callbacks, and terminal concurrently. Deletion confirmation and
-local cleanup remain independent from model completion.
+OpenCode 2.4.5 lacks inline JSON Schema input and a schema retry control.
+Structured-run preparation fails before dispatch. The limitation is reopened
+when a shipped API provides the required input.
+[Research 501](../research/501-opencode-http-2-4-5-feasibility.md).
 
 ## Delete, Failures, And Unsupported Capabilities
 
@@ -234,7 +189,7 @@ Handle failures through portable classification and retain the exact
 frames, server logs, question text, permission display, or provider prose to
 infer retry, auth, terminal, or cleanup truth.
 
-OpenCode exposes no archive, restore, native close, external search,
+The prepared route exposes no archive, restore, native close, external search,
 consumer-tool exchange, output-token limit, billed-cost evidence, provider
 managed retry, owned server lifecycle, or public subagent control. New claims
 require an exact server surface, qualified release evidence, prepared-plan and
@@ -261,5 +216,10 @@ effigy validate:focused swallowtail-adapter-opencode
 effigy check:examples
 ```
 
-No live server, credential use, prompt, import, reconciliation, or delete is
-required. Operator live checks must remain separately gated.
+The unit suite uses fakes. The shipped-artifact proof runs the digest-checked
+Darwin arm64 executable with an isolated home and a loopback-only model.
+
+```sh
+SWALLOWTAIL_OPENCODE_V2_EXECUTABLE=/path/to/extracted/opencode \
+  effigy validate:opencode-http-v2-shipped
+```

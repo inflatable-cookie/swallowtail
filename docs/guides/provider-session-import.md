@@ -13,7 +13,7 @@ The complete production profile exists on exactly three routes:
 | --- | --- | --- | --- | --- |
 | `codex.app-server` | prepared cwd-scoped thread catalogue | read-before-bind exact revalidation | ordinary `load_session` | ordinary `resume_session` |
 | `kimi-code.acp` | prepared resource/state-root ACP catalogue | repeat-list exact revalidation | ordinary `load_session` | ordinary `resume_session` |
-| `opencode.http` | prepared directory/status HTTP catalogue | health/lookup/status exact revalidation | ordinary `load_session` | ordinary `resume_session` |
+| `opencode.http` | prepared directory-scoped v2 HTTP catalogue | identity, lookup, and activity revalidation | ordinary `load_session` | ordinary `resume_session` |
 
 Another transport from the same provider does not inherit support. In
 particular, Codex exec and Kimi headless do not become import routes.

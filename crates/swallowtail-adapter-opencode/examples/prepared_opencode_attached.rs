@@ -1,16 +1,20 @@
+//! Prepared operations on an externally managed OpenCode 2.4.5 HTTP server.
+
 use swallowtail_adapter_opencode::{
     OpenCodeCatalogueProfileInput, OpenCodeModelSelection, OpenCodePreparedCatalogue,
     OpenCodePreparedDelete, OpenCodePreparedIntegration, OpenCodePreparedSession,
     OpenCodePreparedSessionCatalogue, OpenCodePreparedSessionImport, OpenCodeSessionCatalogueInput,
     OpenCodeSessionManagementInput, OpenCodeSessionProfileInput,
+    OpenCodeSessionReconciliationInput,
 };
 use swallowtail_core::{
-    ModelId, ModelRouteId, ModelRouteRevision, ProviderId, ProviderSessionCatalogueBounds,
+    ModelId, ModelRouteId, ModelRouteRevision, ProviderId, ProviderSessionCatalogueBounds, TurnRef,
 };
 use swallowtail_runtime::{
     HostServices, LoadedSession, PreparationFailure, ProviderSessionCandidate,
     ProviderSessionCatalogueId, ProviderSessionCatalogueOutcome, ProviderSessionImportOutcome,
-    ProviderSessionManagementBinding, RequestId, RuntimeFailure, WorkingResourceRef,
+    ProviderSessionManagementBinding, ProviderSessionReconciliationOutcome, RequestId,
+    RuntimeFailure, WorkingResourceRef,
 };
 
 pub fn catalogue(
@@ -117,6 +121,20 @@ pub async fn resume_imported_session(
     session
         .resume_session(request_id, imported.binding().clone(), services)
         .map_err(|failure| RuntimeFailure::new(failure.diagnostic().safe().clone()))?
+        .await
+}
+
+/// Reconciles a detached turn from its retained session and exact inbox reference.
+pub async fn reconcile_detached_turn(
+    prepared: &OpenCodePreparedIntegration,
+    input: OpenCodeSessionReconciliationInput,
+    provider_turn: TurnRef,
+    services: HostServices,
+) -> Result<ProviderSessionReconciliationOutcome, RuntimeFailure> {
+    prepared
+        .prepare_session_reconciliation(input.with_provider_turn_ref(provider_turn))
+        .map_err(|failure| RuntimeFailure::new(failure.diagnostic().safe().clone()))?
+        .reconcile(services)
         .await
 }
 

@@ -16,6 +16,7 @@ no_classification_overrides = {
     ("structured_run", "cline.acp"): "selected_surface_absence",
     ("structured_run", "copilot-cli.acp"): "selected_surface_absence",
     ("structured_run", "opencode.acp"): "selected_surface_absence",
+    ("structured_run", "opencode.http"): "upstream_unsupported",
     ("structured_run", "goose.acp"): "selected_surface_absence",
     ("structured_run", "kiro.acp"): "selected_surface_absence",
     ("structured_run", "deepagents.acp"): "selected_surface_absence",
@@ -75,6 +76,8 @@ generation_control_classifications = {
     ("structured_output", "kimi-code.local-server"): "upstream_unsupported",
     ("output_token_limit", "codex.app-server; codex.exec"): "upstream_unsupported",
     ("output_token_limit", "opencode.http"): "upstream_unsupported",
+    ("reasoning_selection", "opencode.http"): "selected_surface_absence",
+    ("structured_output", "opencode.http"): "upstream_unsupported",
     ("output_token_limit", "grok-build.catalogue + grok-build.acp"): "upstream_unsupported",
     ("reasoning_selection", "grok-build.catalogue + grok-build.acp"): "contract_or_corpus_required",
     ("structured_output", "grok-build.catalogue + grok-build.acp"): "upstream_unsupported",
@@ -301,4 +304,4 @@ provider_retention_classifications[
 ] = "ready_existing_contract"
 provider_retention_classifications[
     ("owned_remote_resource_cleanup", "opencode.http")
-] = "realized_matrix_false_negative"
+] = "operation_shape_not_applicable"

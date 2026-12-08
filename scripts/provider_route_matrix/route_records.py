@@ -1,5 +1,5 @@
 structured = Counter(row["structured_run"] for row in rows)
-if structured != Counter({"Yes": 6, "No": 13}):
+if structured != Counter({"Yes": 4, "No": 13}):
     raise SystemExit(
         f"provider solution structured_run dispositions changed: {dict(structured)}"
     )
@@ -13,9 +13,6 @@ structured_by_route = {
     row["route_id"]: row["structured_run"]
     for row in rows
 }
-if structured_by_route.get("gemini.live") != "No":
-    raise SystemExit("Gemini Live must remain structured No")
-
 permission_by_route = {
     row["route_id"]: row["permission_exchange"]
     for row in rows

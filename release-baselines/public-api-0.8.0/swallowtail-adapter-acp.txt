@@ -7,6 +7,7 @@ pub swallowtail_adapter_acp::AcpMcpGate::InitializeAdvertisementUnproven
 pub struct swallowtail_adapter_acp::AcpDriver
 impl swallowtail_adapter_acp::AcpDriver
 pub const fn swallowtail_adapter_acp::AcpDriver::new(&'static swallowtail_adapter_acp::AcpHarness, swallowtail_runtime::host_reference::EnvironmentRef) -> Self
+pub fn swallowtail_adapter_acp::AcpDriver::with_credential_reference(self, swallowtail_core::runtime_identity::CredentialRef) -> Self
 pub fn swallowtail_adapter_acp::AcpDriver::with_http_mcp_placement(self, swallowtail_adapter_acp::AcpMcpPlacement) -> core::result::Result<Self, swallowtail_runtime::failure::RuntimeFailure>
 impl swallowtail_runtime::roles::DiscoveryDriver for swallowtail_adapter_acp::AcpDriver
 pub fn swallowtail_adapter_acp::AcpDriver::discover(&self, swallowtail_runtime::roles::DiscoveryRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<alloc::vec::Vec<swallowtail_core::registration::discovery::DiscoveryOutcome>, swallowtail_runtime::failure::RuntimeFailure>>
@@ -78,9 +79,15 @@ pub fn swallowtail_adapter_acp::AcpPreparedSession::prepare_working_state_restor
 pub const fn swallowtail_adapter_acp::AcpPreparedSession::request(&self) -> &swallowtail_runtime::roles::OpenSessionRequest
 pub struct swallowtail_adapter_acp::AcpSessionProfileInput
 impl swallowtail_adapter_acp::AcpSessionProfileInput
+pub const fn swallowtail_adapter_acp::AcpSessionProfileInput::harness_mode(&self) -> core::option::Option<swallowtail_core::harness_mode::HarnessMode>
 pub const fn swallowtail_adapter_acp::AcpSessionProfileInput::new(swallowtail_runtime::identity::RequestId, swallowtail_runtime::host_reference::WorkingResourceRef) -> Self
+pub const fn swallowtail_adapter_acp::AcpSessionProfileInput::with_harness_mode(self, swallowtail_core::harness_mode::HarnessMode) -> Self
 pub fn swallowtail_adapter_acp::AcpSessionProfileInput::with_http_mcp_placement(self, swallowtail_adapter_acp::AcpMcpPlacement) -> Self
+pub static swallowtail_adapter_acp::CLINE: swallowtail_adapter_acp::AcpHarness
+pub static swallowtail_adapter_acp::COPILOT_CLI: swallowtail_adapter_acp::AcpHarness
 pub static swallowtail_adapter_acp::CURSOR: swallowtail_adapter_acp::AcpHarness
+pub static swallowtail_adapter_acp::DEEPAGENTS: swallowtail_adapter_acp::AcpHarness
+pub static swallowtail_adapter_acp::GEMINI_CLI: swallowtail_adapter_acp::AcpHarness
 pub static swallowtail_adapter_acp::GOOSE: swallowtail_adapter_acp::AcpHarness
 pub static swallowtail_adapter_acp::GROK: swallowtail_adapter_acp::AcpHarness
 pub static swallowtail_adapter_acp::KIMI: swallowtail_adapter_acp::AcpHarness

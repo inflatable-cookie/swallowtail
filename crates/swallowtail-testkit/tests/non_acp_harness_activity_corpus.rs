@@ -44,7 +44,7 @@ fn inventory_accounts_for_the_retained_non_acp_corpus_routes() {
         "044-observable-agent-activity-and-disclosure"
     );
     let routes = inventory["routes"].as_array().expect("routes are an array");
-    assert_eq!(routes.len(), 5);
+    assert_eq!(routes.len(), 4);
 
     let ids: BTreeSet<_> = routes
         .iter()
@@ -54,7 +54,6 @@ fn inventory_accounts_for_the_retained_non_acp_corpus_routes() {
         ids,
         BTreeSet::from([
             "claude-code.headless",
-            "gemini-cli.headless",
             "kimi-code.headless",
             "kimi.local-server",
             "opencode.http-sse",
@@ -95,20 +94,20 @@ fn inventory_accounts_for_the_retained_non_acp_corpus_routes() {
     let all_routes = inventory["fixture_classes"]["unknown"]
         .as_array()
         .expect("unknown coverage is an array");
-    assert_eq!(all_routes.len(), 5);
+    assert_eq!(all_routes.len(), 4);
     assert_eq!(
         inventory["fixture_classes"]["malformed"]
             .as_array()
             .expect("malformed coverage is an array")
             .len(),
-        5
+        4
     );
     assert_eq!(
         inventory["fixture_classes"]["failure"]
             .as_array()
             .expect("failure coverage is an array")
             .len(),
-        5
+        4
     );
 }
 

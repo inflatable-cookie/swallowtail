@@ -52,30 +52,11 @@ remains on tag `v0.7.1` and in [Research 354](../research/354-kimi-code-local-se
 
 ## Q-006 — Should Cline ACP expose its advertised `session/load` operation?
 
-Status: open
+Status: answered 2026-12-08
+Answer: not on the generic ACP descriptor (`lane:reframe-0-8`, M2a). `cline.acp` moved onto `swallowtail-adapter-acp` (`CLINE` descriptor), which exposes one bounded interactive session without per-harness `session/load` or resume mapping. `cline.acp load_session` is classified as `producer_gap` (`lane:reframe-0-8`) in the feature matrix.
 Asked: 2026-10-08
-Gate owner: Tom, Swallowtail operator
 
-Research 397 confirms that Cline advertises and implements ACP `session/load`.
-The qualified Swallowtail route creates a new session and sends one bounded
-prompt, but has no public load or resume mapping. This qualification preserves
-that surface and adds no public operation.
-
-Decision tree:
-
-- If exact Cline artifact evidence shows that its advertised load cannot meet
-  the `load_session` cell under the approved route, classify the cell as
-  `provider_limitation` and cite that frozen evidence.
-- If Cline supports the required load semantics and Swallowtail lacks the
-  mapping, classify the cell as `producer_gap` and give the exact Queue lane
-  key that will build it.
-- Keep the cell `evidence_pending` while the gate owner has not established
-  which condition applies; keep this question open until the matrix cites one
-  of those outcomes.
-
-Evidence gate scope:
-
-- `cline.acp load_session`
+Research 397 confirmed that Cline advertises and implements ACP `session/load`. Under the v0.8 reframe, `cline.acp` is a generic ACP descriptor and carries no route-specific load/resume mapping.
 
 <a id="q-007"></a>
 ## Q-007 — Does the consumed Copilot no-child original initialize stand under decision e05b517f?
@@ -90,6 +71,7 @@ The brief named archive `98640ca0…`; the executed pairing is executable
 `df347f…` with archive `f254651a…`. The stop-rule breach is not erased.
 Future identity mismatches still stop. Initialize was not reached; startup
 cause unknown. Parent 119 and the exact `1.0.80` claim are unchanged.
+Retired with `swallowtail-adapter-copilot-cli` in M2a (`copilot-cli.acp` now runs on the `COPILOT_CLI` descriptor in `swallowtail-adapter-acp`).
 
 <a id="q-008"></a>
 ## Q-008 — How should the frozen Copilot host-permission runner meet the Python format check?
@@ -108,6 +90,7 @@ selectors instead, so there is no subject left to reformat, exempt or rebind.
 Frozen plans, authority, fake-pass, original records and consumed guards, and
 the retained research records, stay byte-for-byte unchanged. No formatting
 decision was made, and no historical evidence was rewritten.
+Retired with `swallowtail-adapter-copilot-cli` in M2a (`copilot-cli.acp` now runs on the `COPILOT_CLI` descriptor in `swallowtail-adapter-acp`).
 
 ## Q-009 — How should `claude-agent.sdk` qualify past `0.3.317`?
 

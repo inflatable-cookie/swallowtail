@@ -4,7 +4,28 @@ pub(crate) mod prepared;
 use crate::support::{FixtureHost, Scenario, close_session, selection, selection_with_access};
 use futures_executor::block_on;
 use futures_util::StreamExt;
-use swallowtail_adapter_acp::{AcpDriver, AcpHarness, AcpMcpPlacement, GOOSE, KIRO};
+use swallowtail_adapter_acp::{
+    AcpHarness, AcpMcpPlacement, CLINE, COPILOT_CLI, DEEPAGENTS, GEMINI_CLI, GOOSE, KIRO,
+};
+
+const ALL_HARNESSES: [&AcpHarness; 6] = [
+    &GOOSE,
+    &KIRO,
+    &CLINE,
+    &DEEPAGENTS,
+    &COPILOT_CLI,
+    &GEMINI_CLI,
+];
+
+pub(crate) fn expected_arguments(harness: &AcpHarness) -> &'static [&'static str] {
+    match harness.route_id() {
+        "goose.acp" | "kiro.acp" => &["acp"],
+        "cline.acp" | "gemini-cli.acp" => &["--acp"],
+        "deepagents.acp" => &[],
+        "copilot-cli.acp" => &["--acp", "--stdio"],
+        other => panic!("unexpected route {other}"),
+    }
+}
 use swallowtail_core::{ExecutionHostId, ResourceAccess};
 use swallowtail_runtime::{
     CleanupOutcome, Deadline, InteractiveSessionDriver, MonotonicInstant, OpenSessionRequest,
@@ -14,7 +35,7 @@ use swallowtail_runtime::{
 
 #[test]
 fn success_turn_uses_acp_only_and_joins_cleanup() {
-    for harness in [&GOOSE, &KIRO] {
+    for harness in ALL_HARNESSES {
         success_turn_uses_acp_only_and_joins_cleanup_for(harness);
     }
 }
@@ -24,7 +45,7 @@ fn success_turn_uses_acp_only_and_joins_cleanup_for(harness: &'static AcpHarness
     let selected = selection(harness, host_id.clone());
     let host = FixtureHost::new(harness, Scenario::Success);
     let services = host.services(host_id);
-    let driver = AcpDriver::new(
+    let driver = selected.driver(
         harness,
         swallowtail_runtime::EnvironmentRef::new("acp.fixture.isolated")
             .expect("valid environment"),
@@ -85,7 +106,7 @@ fn success_turn_uses_acp_only_and_joins_cleanup_for(harness: &'static AcpHarness
     assert!(!format!("{events:?}").contains("private fixture prompt"));
     assert!(!format!("{outcome:?}").contains("fixture response"));
     let observed = host.observed_process();
-    assert_eq!(observed.arguments, ["acp"]);
+    assert_eq!(observed.arguments, expected_arguments(harness));
     assert!(
         !observed
             .arguments
@@ -125,7 +146,7 @@ fn success_turn_uses_acp_only_and_joins_cleanup_for(harness: &'static AcpHarness
 
 #[test]
 fn read_write_plan_still_launches_acp_without_enabling_callbacks() {
-    for harness in [&GOOSE, &KIRO] {
+    for harness in ALL_HARNESSES {
         read_write_plan_still_launches_acp_without_enabling_callbacks_for(harness);
     }
 }
@@ -135,7 +156,7 @@ fn read_write_plan_still_launches_acp_without_enabling_callbacks_for(harness: &'
     let selected = selection_with_access(harness, host_id.clone(), ResourceAccess::ReadWrite);
     let host = FixtureHost::new(harness, Scenario::Success);
     let services = host.services(host_id);
-    let driver = AcpDriver::new(
+    let driver = selected.driver(
         harness,
         swallowtail_runtime::EnvironmentRef::new("acp.fixture.isolated")
             .expect("valid environment"),
@@ -161,7 +182,10 @@ fn read_write_plan_still_launches_acp_without_enabling_callbacks_for(harness: &'
             .expect("terminal outcome is available"),
     );
     assert_eq!(outcome.status(), &TerminalStatus::Completed);
-    assert_eq!(host.observed_process().arguments, ["acp"]);
+    assert_eq!(
+        host.observed_process().arguments,
+        expected_arguments(harness)
+    );
     assert!(
         !host
             .observed_process()
@@ -184,7 +208,7 @@ fn read_write_plan_still_launches_acp_without_enabling_callbacks_for(harness: &'
 
 #[test]
 fn unexpected_write_callback_is_rejected_before_host_mutation() {
-    for harness in [&GOOSE, &KIRO] {
+    for harness in ALL_HARNESSES {
         unexpected_write_callback_is_rejected_before_host_mutation_for(harness);
     }
 }
@@ -211,7 +235,7 @@ fn unexpected_write_callback_is_rejected_before_host_mutation_for(harness: &'sta
 
 #[test]
 fn active_turn_cancellation_waits_for_cancelled_prompt_result() {
-    for harness in [&GOOSE, &KIRO] {
+    for harness in ALL_HARNESSES {
         active_turn_cancellation_waits_for_cancelled_prompt_result_for(harness);
     }
 }
@@ -234,7 +258,7 @@ fn active_turn_cancellation_waits_for_cancelled_prompt_result_for(harness: &'sta
 
 #[test]
 fn disconnect_fails_the_turn_and_session_close_still_joins_cleanup() {
-    for harness in [&GOOSE, &KIRO] {
+    for harness in ALL_HARNESSES {
         disconnect_fails_the_turn_and_session_close_still_joins_cleanup_for(harness);
     }
 }
@@ -258,7 +282,7 @@ fn disconnect_fails_the_turn_and_session_close_still_joins_cleanup_for(
 
 #[test]
 fn malformed_and_version_mismatch_fail_before_prompt() {
-    for harness in [&GOOSE, &KIRO] {
+    for harness in ALL_HARNESSES {
         malformed_and_version_mismatch_fail_before_prompt_for(harness);
     }
 }
@@ -273,7 +297,7 @@ fn malformed_and_version_mismatch_fail_before_prompt_for(harness: &'static AcpHa
         let selected = selection(harness, host_id.clone());
         let host = FixtureHost::new(harness, scenario);
         let services = host.services(host_id);
-        let driver = AcpDriver::new(
+        let driver = selected.driver(
             harness,
             swallowtail_runtime::EnvironmentRef::new("acp.fixture.isolated")
                 .expect("valid environment"),
@@ -308,7 +332,7 @@ fn malformed_and_version_mismatch_fail_before_prompt_for(harness: &'static AcpHa
 
 #[test]
 fn oversized_update_fails_closed_and_still_joins() {
-    for harness in [&GOOSE, &KIRO] {
+    for harness in ALL_HARNESSES {
         oversized_update_fails_closed_and_still_joins_for(harness);
     }
 }
@@ -331,7 +355,7 @@ fn oversized_update_fails_closed_and_still_joins_for(harness: &'static AcpHarnes
 
 #[test]
 fn session_deadline_is_rejected_before_spawn() {
-    for harness in [&GOOSE, &KIRO] {
+    for harness in ALL_HARNESSES {
         session_deadline_is_rejected_before_spawn_for(harness);
     }
 }
@@ -341,7 +365,7 @@ fn session_deadline_is_rejected_before_spawn_for(harness: &'static AcpHarness) {
     let selected = selection(harness, host_id.clone());
     let host = FixtureHost::new(harness, Scenario::Success);
     let services = host.services(host_id);
-    let driver = AcpDriver::new(
+    let driver = selected.driver(
         harness,
         swallowtail_runtime::EnvironmentRef::new("acp.fixture.isolated")
             .expect("valid environment"),
@@ -365,7 +389,10 @@ fn session_deadline_is_rejected_before_spawn_for(harness: &'static AcpHarness) {
     };
     assert_eq!(
         error.diagnostic().code(),
-        format!("swallowtail.{}.unsupported", harness.route_id())
+        format!(
+            "{}.unsupported",
+            harness.driver_descriptor().identity().id().as_str()
+        )
     );
     assert!(!host.process_started());
     assert_eq!(host.releases(), 0);
@@ -373,7 +400,10 @@ fn session_deadline_is_rejected_before_spawn_for(harness: &'static AcpHarness) {
 
 #[test]
 fn http_mcp_is_admitted_on_session_new_and_keeps_values_verbatim() {
-    for harness in [&GOOSE, &KIRO] {
+    for harness in ALL_HARNESSES
+        .into_iter()
+        .filter(|harness| harness.http_mcp_server_name().is_some())
+    {
         http_mcp_is_admitted_on_session_new_and_keeps_values_verbatim_for(harness);
     }
 }
@@ -390,13 +420,14 @@ fn http_mcp_is_admitted_on_session_new_and_keeps_values_verbatim_for(harness: &'
         CANARY_URL,
         vec![("Authorization".to_owned(), CANARY_HEADER.to_owned())],
     );
-    let driver = AcpDriver::new(
-        harness,
-        swallowtail_runtime::EnvironmentRef::new("acp.fixture.isolated")
-            .expect("valid environment"),
-    )
-    .with_http_mcp_placement(admitted)
-    .expect("route-owned http placement is admitted");
+    let driver = selected
+        .driver(
+            harness,
+            swallowtail_runtime::EnvironmentRef::new("acp.fixture.isolated")
+                .expect("valid environment"),
+        )
+        .with_http_mcp_placement(admitted)
+        .expect("route-owned http placement is admitted");
     let session = block_on(driver.open_session(
         selected.plan,
         OpenSessionRequest::new(
@@ -440,7 +471,7 @@ pub(crate) fn open(
     let selected = selection(harness, host_id.clone());
     let host = FixtureHost::new(harness, scenario);
     let services = host.services(host_id);
-    let driver = AcpDriver::new(
+    let driver = selected.driver(
         harness,
         swallowtail_runtime::EnvironmentRef::new("acp.fixture.isolated")
             .expect("valid environment"),

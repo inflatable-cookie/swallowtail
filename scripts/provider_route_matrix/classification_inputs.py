@@ -6,13 +6,11 @@ no_classification_overrides = {
     ): "upstream_unsupported",
     ("usage_evidence", "grok-build.acp"): "contract_or_corpus_required",
     ("usage_evidence", "cline.acp"): "selected_surface_absence",
-    ("usage_evidence", "cline.headless"): "selected_surface_absence",
     ("usage_evidence", "copilot-cli.acp"): "selected_surface_absence",
     ("usage_evidence", "opencode.acp"): "selected_surface_absence",
     ("usage_evidence", "goose.acp"): "selected_surface_absence",
     ("usage_evidence", "kiro.acp"): "selected_surface_absence",
     ("usage_evidence", "deepagents.acp"): "selected_surface_absence",
-    ("structured_run", "gemini.live"): "operation_shape_not_applicable",
     ("structured_run", "cline.acp"): "selected_surface_absence",
     ("structured_run", "copilot-cli.acp"): "selected_surface_absence",
     ("structured_run", "opencode.acp"): "selected_surface_absence",
@@ -34,9 +32,6 @@ generation_control_classifications = {
     ("output_token_limit", "cline.acp"): "selected_surface_absence",
     ("reasoning_selection", "cline.acp"): "selected_surface_absence",
     ("structured_output", "cline.acp"): "selected_surface_absence",
-    ("output_token_limit", "cline.headless"): "selected_surface_absence",
-    ("reasoning_selection", "cline.headless"): "selected_surface_absence",
-    ("structured_output", "cline.headless"): "selected_surface_absence",
     ("output_token_limit", "copilot-cli.acp"): "selected_surface_absence",
     ("output_token_limit", "opencode.acp"): "selected_surface_absence",
     ("reasoning_selection", "copilot-cli.acp"): "selected_surface_absence",
@@ -64,10 +59,9 @@ generation_control_classifications = {
     ("structured_output", "claude-code.headless; claude-code.response-only"): "upstream_unsupported",
     ("output_token_limit", "pi.sdk-sidecar"): "upstream_unsupported",
     ("structured_output", "pi.sdk-sidecar"): "upstream_unsupported",
-    ("output_token_limit", "gemini-cli.acp + gemini-cli.headless"): "contract_or_corpus_required",
-    ("reasoning_selection", "gemini-cli.acp + gemini-cli.headless"): "contract_or_corpus_required",
-    ("structured_output", "gemini-cli.acp + gemini-cli.headless"): "upstream_unsupported",
-    ("structured_output", "gemini.live"): "upstream_unsupported",
+    ("output_token_limit", "gemini-cli.acp"): "contract_or_corpus_required",
+    ("reasoning_selection", "gemini-cli.acp"): "contract_or_corpus_required",
+    ("structured_output", "gemini-cli.acp"): "upstream_unsupported",
     ("output_token_limit", "kimi-code.acp"): "upstream_unsupported",
     ("reasoning_selection", "kimi-code.acp"): "selected_surface_absence",
     ("structured_output", "kimi-code.acp"): "upstream_unsupported",
@@ -94,11 +88,6 @@ input_callback_classifications = {
     ("permission_exchange", "cline.acp"): "selected_surface_absence",
     ("question_exchange", "cline.acp"): "selected_surface_absence",
     ("external_search", "cline.acp"): "selected_surface_absence",
-    ("attachments", "cline.headless"): "selected_surface_absence",
-    ("consumer_tool_exchange", "cline.headless"): "selected_surface_absence",
-    ("permission_exchange", "cline.headless"): "selected_surface_absence",
-    ("question_exchange", "cline.headless"): "selected_surface_absence",
-    ("external_search", "cline.headless"): "selected_surface_absence",
     ("attachments", "copilot-cli.acp"): "selected_surface_absence",
     ("attachments", "opencode.acp"): "selected_surface_absence",
     ("consumer_tool_exchange", "copilot-cli.acp"): "selected_surface_absence",
@@ -140,14 +129,10 @@ input_callback_classifications = {
     ("permission_exchange", "pi.sdk-sidecar"): "operation_shape_not_applicable",
     ("question_exchange", "pi.sdk-sidecar"): "selected_surface_absence",
     ("external_search", "pi.sdk-sidecar"): "upstream_unsupported",
-    ("attachments", "gemini-cli.acp + gemini-cli.headless"): "composite_partial_only",
-    ("consumer_tool_exchange", "gemini-cli.acp + gemini-cli.headless"): "composite_partial_only",
-    ("permission_exchange", "gemini-cli.acp + gemini-cli.headless"): "contract_or_corpus_required",
-    ("external_search", "gemini-cli.acp + gemini-cli.headless"): "contract_or_corpus_required",
-    ("attachments", "gemini.live"): "operation_shape_not_applicable",
-    ("consumer_tool_exchange", "gemini.live"): "contract_or_corpus_required",
-    ("permission_exchange", "gemini.live"): "upstream_unsupported",
-    ("external_search", "gemini.live"): "contract_or_corpus_required",
+    ("attachments", "gemini-cli.acp"): "composite_partial_only",
+    ("consumer_tool_exchange", "gemini-cli.acp"): "composite_partial_only",
+    ("permission_exchange", "gemini-cli.acp"): "contract_or_corpus_required",
+    ("external_search", "gemini-cli.acp"): "contract_or_corpus_required",
     ("attachments", "kimi-code.acp"): "composite_partial_only",
     ("consumer_tool_exchange", "kimi-code.acp"): "composite_partial_only",
     ("permission_exchange", "kimi-code.acp"): "composite_partial_only",
@@ -160,8 +145,7 @@ input_callback_classifications = {
     ("permission_exchange", "grok-build.acp"): "upstream_unsupported",
     ("external_search", "grok-build.acp"): "contract_or_corpus_required",
     ("question_exchange", "claude-code.headless; claude-code.response-only"): "contract_or_corpus_required",
-    ("question_exchange", "gemini-cli.acp + gemini-cli.headless"): "contract_or_corpus_required",
-    ("question_exchange", "gemini.live"): "upstream_unsupported",
+    ("question_exchange", "gemini-cli.acp"): "contract_or_corpus_required",
     ("question_exchange", "kimi-code.acp"): "composite_partial_only",
     ("question_exchange", "grok-build.acp"): "upstream_unsupported",
 }
@@ -171,9 +155,6 @@ session_continuity_classifications = {
     ("resume_session", "opencode.http"): "contract_or_corpus_required",
     ("load_session", "claude-agent.sdk"): "selected_surface_absence",
     ("resume_session", "claude-agent.sdk"): "selected_surface_absence",
-    ("load_session", "cline.headless"): "operation_shape_not_applicable",
-    ("resume_session", "cline.headless"): "operation_shape_not_applicable",
-    ("native_session_close", "cline.headless"): "operation_shape_not_applicable",
     ("load_session", "cline.acp"): "contract_or_corpus_required",
     ("resume_session", "cline.acp"): "contract_or_corpus_required",
     ("native_session_close", "cline.acp"): "upstream_unsupported",
@@ -199,12 +180,9 @@ session_continuity_classifications = {
     ("resume_session", "claude-code.headless; claude-code.response-only"): "operation_shape_not_applicable",
     ("native_session_close", "claude-code.headless; claude-code.response-only"): "operation_shape_not_applicable",
     ("native_session_close", "pi.sdk-sidecar"): "selected_surface_absence",
-    ("load_session", "gemini-cli.acp + gemini-cli.headless"): "upstream_ordering_blocked",
-    ("resume_session", "gemini-cli.acp + gemini-cli.headless"): "upstream_unsupported",
-    ("native_session_close", "gemini-cli.acp + gemini-cli.headless"): "upstream_unsupported",
-    ("load_session", "gemini.live"): "operation_shape_not_applicable",
-    ("resume_session", "gemini.live"): "operation_shape_not_applicable",
-    ("native_session_close", "gemini.live"): "operation_shape_not_applicable",
+    ("load_session", "gemini-cli.acp"): "upstream_ordering_blocked",
+    ("resume_session", "gemini-cli.acp"): "upstream_unsupported",
+    ("native_session_close", "gemini-cli.acp"): "upstream_unsupported",
     ("load_session", "kimi-code.acp"): "selected_surface_absence",
     ("resume_session", "kimi-code.acp"): "selected_surface_absence",
     ("native_session_close", "kimi-code.acp"): "upstream_unsupported",
@@ -216,11 +194,9 @@ session_continuity_classifications = {
 }
 provider_retention_not_applicable = {
     "openai-compatible.chat",
-    "cline.headless",
     "claude-code.headless; claude-code.response-only",
     "pi.sdk-sidecar",
     "claude-agent.sdk",
-    "gemini.live",
 }
 owned_cleanup_not_applicable = provider_retention_not_applicable | {
     "codex.app-server; codex.exec",
@@ -234,7 +210,7 @@ for feature in ["provider_session_archive", "provider_session_restore"]:
         )
     for route in [
         "claude-agent.acp",
-        "gemini-cli.acp + gemini-cli.headless",
+        "gemini-cli.acp",
         "grok-build.acp",
         "cline.acp",
         "copilot-cli.acp",
@@ -266,7 +242,7 @@ for route in [
         "upstream_unsupported"
     )
 provider_retention_classifications[
-    ("provider_session_delete", "gemini-cli.acp + gemini-cli.headless")
+    ("provider_session_delete", "gemini-cli.acp")
 ] = "selected_surface_absence"
 for route in owned_cleanup_not_applicable:
     provider_retention_classifications[("owned_remote_resource_cleanup", route)] = (
@@ -286,8 +262,8 @@ for route in [
         "upstream_unsupported"
     )
 provider_retention_classifications[
-    ("owned_remote_resource_cleanup", "gemini-cli.acp + gemini-cli.headless")
-] = "separate_transport_and_corpus_required"
+    ("owned_remote_resource_cleanup", "gemini-cli.acp")
+] = "selected_surface_absence"
 provider_retention_classifications[
     ("owned_remote_resource_cleanup", "claude-agent.acp")
 ] = "ready_existing_contract"

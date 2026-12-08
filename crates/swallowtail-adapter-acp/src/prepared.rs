@@ -151,7 +151,7 @@ impl AcpPreparedIntegration {
     /// Creates the low-level ACP driver as an explicit escape hatch.
     pub fn low_level_driver(&self) -> AcpDriver {
         AcpDriver::new(self.harness, self.environment.clone())
-            .with_credential_reference(self.access_profile.credential_reference().cloned())
+            .with_optional_credential_reference(self.access_profile.credential_reference().cloned())
     }
 
     /// Rejects host or executable drift from the prepared target.
@@ -309,7 +309,7 @@ fn configured_instance(
         input.access_profile.support_authority(),
         ProtocolFacadeId::new(PROTOCOL_FACADE_ID).expect("static ACP facade is valid"),
         InstancePolicyId::new(harness.access.policy_id).expect("static ACP policy is valid"),
-        session::advertised_capabilities(),
+        session::advertised_capabilities(None),
     )
     .with_interface_versions([observation.version().clone()])
     .with_harness_configuration_posture(HarnessConfigurationPosture::Ambient))

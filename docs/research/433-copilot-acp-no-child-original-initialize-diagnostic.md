@@ -66,17 +66,17 @@ Harness and launcher identities match the reviewed 432 inputs:
   `ae2b93434590b820bd3e7cd823fba74b49f1a83e7e61f68917b4f6f8bb9bef5f`
 
 Append-only records under
-[`copilot-cli-acp-no-child-diagnostic/`](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-no-child-diagnostic/):
+[`copilot-cli-acp-no-child-diagnostic/`](https://github.com/inflatable-cookie/swallowtail/tree/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-no-child-diagnostic/):
 
-- [`authority-record.json`](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-no-child-diagnostic/authority-record.json)
+- [`authority-record.json`](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-no-child-diagnostic/authority-record.json)
   SHA-256 `69b08c5f06a751bd165403a9e58623d092fedb6c2448881fd9e4dcf371678cb5`,
   `execution_authorized: true`
-- [`original-profile-proof-record.json`](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-no-child-diagnostic/original-profile-proof-record.json)
+- [`original-profile-proof-record.json`](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-no-child-diagnostic/original-profile-proof-record.json)
   SHA-256 `70e89cd67c58f44f3d737ba60169f7349acb07edf42e8fdbcd5d6654befd929d`
-- [`attempt-record.json`](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-no-child-diagnostic/attempt-record.json)
+- [`attempt-record.json`](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-no-child-diagnostic/attempt-record.json)
   SHA-256 `422ce490b300bfb615510b0ac1beb028f06fa910cb24c838f01f6528e22f9d52`,
   fsynced exclusive before original start at `2026-10-09T22:03:34Z`
-- [`execution-record.json`](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-no-child-diagnostic/execution-record.json)
+- [`execution-record.json`](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-no-child-diagnostic/execution-record.json)
   SHA-256 `13d5d017a2e3af6e9d76c0ebf5f9152cbf064e7729c72421fd48a613e26482fd`,
   completed at `2026-10-09T22:03:37Z`
 

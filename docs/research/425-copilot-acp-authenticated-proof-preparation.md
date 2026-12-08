@@ -86,9 +86,9 @@ permission behavior. The original three-attempt allowance was not used.
 
 ## Reusable execution plan
 
-[`authenticated-proof-plan.json`](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-offline-proof/authenticated-proof-plan.json)
+[`authenticated-proof-plan.json`](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-offline-proof/authenticated-proof-plan.json)
 is validated by
-[`authenticated-proof-plan.schema.json`](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-offline-proof/authenticated-proof-plan.schema.json).
+[`authenticated-proof-plan.schema.json`](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-offline-proof/authenticated-proof-plan.schema.json).
 It contains one pre-execution record template per exact version, the account
 access reference, entitlement state, Auto candidate and model policy,
 credential mechanism status, audience list status, containment, benign action,

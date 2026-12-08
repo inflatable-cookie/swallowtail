@@ -125,9 +125,9 @@ Research 417 pins Gemini CLI `0.63.0` to source commit
 `573846625af9e93b3b968e0e0b86bb093a4c9b16` and tree manifest
 `fbb5d78fd631e4a53e26a62284f8c15d5d90a1ef2743d4d79a5517218dfc6e51`. The
 selected authority hashes remain in the
-[frozen authority fixture](../../../crates/swallowtail-adapter-gemini/tests/fixtures/gemini-cli-headless-authority-0.63.0/authority-evidence.json);
+[frozen authority fixture](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-gemini/tests/fixtures/gemini-cli-headless-authority-0.63.0/authority-evidence.json);
 the complete path hashes are in the
-[frozen source inventory](../../../crates/swallowtail-adapter-gemini/tests/fixtures/gemini-cli-0.63.0/source-tree-inventory.json).
+[frozen source inventory](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-gemini/tests/fixtures/gemini-cli-0.63.0/source-tree-inventory.json).
 The additional files below are read-only source analysis against that same
 tree. Their hashes are from that inventory.
 
@@ -725,7 +725,7 @@ layout, bounded diagnostics, one-shot records and owned-root stop/join.
 
 [Research 432](../../research/432-copilot-acp-no-child-initialize-diagnostic.md)
 records the fake-only result and its exact identities in the
-[preparation record](../../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-no-child-diagnostic/preparation-record.json).
+[preparation record](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-no-child-diagnostic/preparation-record.json).
 On macOS 26.6.2 build `25G83` arm64, the imported runtime-profile closure is
 the single `dyld-support.sb` file recorded by role, size and digest. The
 replayable profile denies `process-fork` after the import, grants `process-exec`

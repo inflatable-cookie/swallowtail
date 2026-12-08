@@ -2,31 +2,10 @@
   "fixture_schema": 1,
   "evidence_checked": "2026-07-29",
   "contract": "044-observable-agent-activity-and-disclosure",
-  "route_count": 2,
+  "route_count": 1,
   "ordinary_text_profile_count": 1,
-  "not_applicable_operation_count": 3,
+  "not_applicable_operation_count": 1,
   "routes": [
-    {
-      "id": "gemini.live",
-      "driver": "swallowtail.gemini.live",
-      "transport": "realtime-websocket",
-      "qualified": "gemini-live-preview-2026-07-22",
-      "ordinary_profiles": [],
-      "non_activity_operations": [
-        {
-          "operation": "realtime-media-session",
-          "applicability": "not-applicable",
-          "reason": "audio, transcript, activity commit, rollover, and response lifecycle remain Contract 026 media events; selected route has no tools"
-        }
-      ],
-      "reasoning_boundary": "selected route exposes no ordinary readable reasoning channel",
-      "fixtures": {
-        "positive": "swallowtail-adapter-gemini/tests/fixtures/gemini-live-2026-07-22/server-audio.json",
-        "unknown": "swallowtail-adapter-gemini/tests/fixtures/gemini-live-2026-07-22/server-unknown.json",
-        "malformed": "swallowtail-adapter-gemini/tests/fixtures/gemini-live-2026-07-22/server-malformed.json",
-        "failure": "swallowtail-adapter-gemini/tests/fixtures/gemini-live-2026-07-22/server-failure.json"
-      }
-    },
     {
       "id": "openai-compatible.chat",
       "driver": "swallowtail.openai-compatible.chat",
@@ -58,13 +37,7 @@
       }
     }
   ],
-  "auxiliary_catalogues": [
-    {
-      "id": "gemini.models",
-      "applicability": "not-applicable",
-      "reason": "catalogue observations are not agent activity"
-    }
-  ],
+  "auxiliary_catalogues": [],
   "selected_text_mapping_order": [
     "openai-compatible.chat"
   ]

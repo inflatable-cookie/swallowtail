@@ -17,8 +17,8 @@ The official `@github/copilot` npm `latest` and
 `2026-10-10T13:59:23Z`. Both prerelease tags resolved to `1.0.96-2`. The exact
 wrapper and Darwin ARM64 artifacts, signatures, complete file trees, and
 published times for `1.0.80` through `1.0.95` are in the
-[artifact hop ledger](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-currentness-1.0.95/artifact-hop-ledger.json).
-The test fixture's [README](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-currentness-1.0.95/README.md)
+[artifact hop ledger](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-currentness-1.0.95/artifact-hop-ledger.json).
+The test fixture's [README](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-currentness-1.0.95/README.md)
 describes the method and stop.
 
 The current wrapper tarball SHA-256 is

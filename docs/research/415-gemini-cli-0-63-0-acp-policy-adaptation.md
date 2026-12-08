@@ -32,7 +32,7 @@ was executed.
 | `0.63.0` | 2026-10-06T20:58:43.642Z | `97a6edfc10645463b517f0518d46a8c72efbdc12558a9a948607f726284a0420` | `573846625af9e93b3b968e0e0b86bb093a4c9b16` / `a6a023123538ba75eb8412528b9942d0de8917e3` | `75903470f15719bc061df6c2792cc55274494f7c25efdb7a864c50f5913bf917` | `5aee9ecb65b0b821e36a12f6e9e837301636de1a849a5a8bcc9c2b2620bbd72e` | `c9d66e50a0fe098a32486360308e558c472809da276caf2aac2769d8f10571c2` | `61babb895286b69a6112d7eab3f61aa0e2370ad6c1693a08badae8f64d9dd287` |
 
 Research 372 and the frozen fixture
-[`gemini-cli-acp-0.63.0`](../../crates/swallowtail-adapter-gemini/tests/fixtures/gemini-cli-acp-0.63.0/)
+[`gemini-cli-acp-0.63.0`](https://github.com/inflatable-cookie/swallowtail/tree/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-gemini/tests/fixtures/gemini-cli-acp-0.63.0/)
 retain complete npm file hashes, complete source-tree hashes, exact changed
 path sets, and source classifications for both published hops after `0.61.0`.
 The regression recomputes those sets and validates the full published chain:
@@ -114,5 +114,5 @@ authorize a release, tag, publication, provider operation, or host mutation.
 - Official [GitHub stable releases](https://github.com/google-gemini/gemini-cli/releases)
   and [`v0.63.0` release](https://github.com/google-gemini/gemini-cli/releases/tag/v0.63.0)
 - [Research 372: original identity and stop ledger](./372-gemini-cli-0-63-0-acp-currentness-stop.md)
-- [Gemini ACP selection](../../crates/swallowtail-adapter-gemini/src/selection.rs)
-  and [provider-free route regressions](../../crates/swallowtail-adapter-gemini/tests/gemini_cli_0_63_0_acp_policy.rs)
+- [Gemini ACP selection](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-gemini/src/selection.rs)
+  and [provider-free route regressions](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-gemini/tests/gemini_cli_0_63_0_acp_policy.rs)

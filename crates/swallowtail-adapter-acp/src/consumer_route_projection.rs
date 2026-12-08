@@ -3,14 +3,14 @@
 use crate::AcpPreparedSession;
 use crate::mcp::HTTP_MCP_PLACEMENT;
 use swallowtail_core::{
-    AccessStatus, Capability, CredentialState, EndpointAuthorization, EntitlementState,
-    PreflightPlan, RuntimeReadiness,
+    AccessStatus, Capability, CapabilityConstraint, CredentialState, EndpointAuthorization,
+    EntitlementState, HarnessMode, PreflightPlan, RuntimeReadiness,
 };
 use swallowtail_runtime::{
     ConsumerRouteActorPosture, ConsumerRouteApplicability, ConsumerRouteAvailability,
-    ConsumerRouteControlValue, ConsumerRouteEnumerableValue, ConsumerRouteEnumeratedValues,
-    ConsumerRouteEvidenceStrength, ConsumerRouteFeatureId, ConsumerRouteLifecycle,
-    ConsumerRouteMutationAuthority, ConsumerRouteNamespacedExtension,
+    ConsumerRouteControlId, ConsumerRouteControlValue, ConsumerRouteEnumerableValue,
+    ConsumerRouteEnumeratedValues, ConsumerRouteEvidenceStrength, ConsumerRouteFeatureId,
+    ConsumerRouteLifecycle, ConsumerRouteMutationAuthority, ConsumerRouteNamespacedExtension,
     ConsumerRouteOmissionSemantics, ConsumerRouteProjectionContribution,
     ConsumerRouteProjectionFailure, ConsumerRouteProjectionRow, ConsumerRouteProjectionSourceId,
     ConsumerRouteProjectionSourceIdentity, ConsumerRouteProjectionSourceKind,
@@ -19,7 +19,8 @@ use swallowtail_runtime::{
 };
 
 const MCP_PLACEMENT_SEMANTIC_ID: &str = "mcp.placement";
-const MCP_PLACEMENT_VERSION: &str = "acp-v1";
+const HARNESS_MODE_CONTROL_SEMANTIC_ID: &str = "control.harness-mode";
+const ACP_EXTENSION_VERSION: &str = "acp-v1";
 
 impl AcpPreparedSession {
     /// Emits only the interactive-session truth this prepared session proves.
@@ -29,6 +30,7 @@ impl AcpPreparedSession {
     ) -> Result<ConsumerRouteProjectionContribution, ConsumerRouteProjectionFailure> {
         SessionProjection::new(self.plan(), source_id)
             .with_prepared_capabilities()
+            .with_harness_mode(self)?
             .with_mcp_placement(self)?
             .build()
     }
@@ -40,6 +42,7 @@ struct SessionProjection<'a> {
     source: ConsumerRouteProjectionSourceIdentity,
     availability: ConsumerRouteAvailability,
     selection: Vec<ConsumerRouteProjectionRow>,
+    session_start: Vec<ConsumerRouteProjectionRow>,
     active_session: Vec<ConsumerRouteProjectionRow>,
 }
 
@@ -54,6 +57,7 @@ impl<'a> SessionProjection<'a> {
             ),
             availability: availability(plan.access_status()),
             selection: Vec::new(),
+            session_start: Vec::new(),
             active_session: Vec::new(),
         }
     }
@@ -113,6 +117,61 @@ impl<'a> SessionProjection<'a> {
         self
     }
 
+    fn with_harness_mode(
+        mut self,
+        session: &AcpPreparedSession,
+    ) -> Result<Self, ConsumerRouteProjectionFailure> {
+        let Some(mode) = self
+            .plan
+            .requirements()
+            .capabilities()
+            .find(|requirement| requirement.capability() == Capability::HarnessModeSelection)
+            .and_then(|requirement| {
+                requirement
+                    .constraints()
+                    .find_map(|constraint| match constraint {
+                        CapabilityConstraint::HarnessMode(mode) => Some(*mode),
+                        _ => None,
+                    })
+            })
+        else {
+            return Ok(self);
+        };
+        if mode != HarnessMode::Plan {
+            return Ok(self);
+        }
+        let control = ConsumerRouteControlId::Namespaced(ConsumerRouteNamespacedExtension::new(
+            session.harness().route_id(),
+            ACP_EXTENSION_VERSION,
+            HARNESS_MODE_CONTROL_SEMANTIC_ID,
+        )?);
+        let values =
+            ConsumerRouteEnumeratedValues::new([ConsumerRouteEnumerableValue::new("plan")?])?;
+        self.session_start.push(
+            self.row(
+                ConsumerRouteRowIdentity::Control(control),
+                ConsumerRouteSourceClass::AdapterPreparedInput,
+                ConsumerRouteLifecycle::SessionStartOnly,
+            )
+            .with_actor_posture(ConsumerRouteActorPosture::ConsumerSelectable)
+            .with_mutation_authority(ConsumerRouteMutationAuthority::PreparedSessionStart(
+                self.source.id().clone(),
+            ))
+            .with_state_support(
+                ConsumerRouteStateSupport::descriptor_only()
+                    .with_requested()
+                    .with_prepared()
+                    .with_pending(),
+            )
+            .with_control_value(ConsumerRouteControlValue::new(
+                ConsumerRouteValueKind::AcknowledgedEnumeration,
+                ConsumerRouteValueDomain::Enumerated(values),
+                ConsumerRouteOmissionSemantics::PreservesRouteBehavior,
+            )),
+        );
+        Ok(self)
+    }
+
     fn with_mcp_placement(
         mut self,
         session: &AcpPreparedSession,
@@ -129,7 +188,7 @@ impl<'a> SessionProjection<'a> {
         let identity = ConsumerRouteRowIdentity::Feature(ConsumerRouteFeatureId::Namespaced(
             ConsumerRouteNamespacedExtension::new(
                 session.harness().route_id(),
-                MCP_PLACEMENT_VERSION,
+                ACP_EXTENSION_VERSION,
                 MCP_PLACEMENT_SEMANTIC_ID,
             )?,
         ));
@@ -159,7 +218,7 @@ impl<'a> SessionProjection<'a> {
             self.applicability,
             [self.source],
             self.selection,
-            [],
+            self.session_start,
             self.active_session,
         )
     }

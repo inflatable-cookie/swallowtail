@@ -235,4 +235,4 @@ Worker delivery under g04.086 cards 242-243:
 
 ## Evidence
 
-- [plan-mode-evidence.json](../../crates/swallowtail-adapter-cline/tests/fixtures/cline-acp-3.0.55/plan-mode-evidence.json)
+- [plan-mode-evidence.json](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-cline/tests/fixtures/cline-acp-3.0.55/plan-mode-evidence.json)

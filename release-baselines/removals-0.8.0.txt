@@ -55,3 +55,10 @@ route	kimi-code.local-server	2026-12-07	Cut per docs/knowledge/architecture/rout
 package	swallowtail-adapter-cursor	2026-12-07	Operator ruling: generic ACP (M2) replaces the dedicated package
 package	swallowtail-adapter-grok	2026-12-07	Operator ruling: generic ACP (M2) replaces the dedicated package
 package	swallowtail-adapter-kimi	2026-12-07	Operator ruling: generic ACP (M2) replaces the dedicated package
+route	cline.headless	2026-12-08	Cut per docs/knowledge/architecture/route-dispositions.md (removed with swallowtail-adapter-cline in M2a)
+route	gemini-cli.headless	2026-12-08	Cut per docs/knowledge/architecture/route-dispositions.md (removed with swallowtail-adapter-gemini in M2a)
+route	gemini.live	2026-12-08	Cut per docs/knowledge/architecture/route-dispositions.md (removed with swallowtail-adapter-gemini in M2a)
+package	swallowtail-adapter-cline	2026-12-08	Operator ruling: generic ACP (M2a) replaces the dedicated package
+package	swallowtail-adapter-copilot-cli	2026-12-08	Operator ruling: generic ACP (M2a) replaces the dedicated package
+package	swallowtail-adapter-deepagents	2026-12-08	Operator ruling: generic ACP (M2a) replaces the dedicated package
+package	swallowtail-adapter-gemini	2026-12-08	Operator ruling: generic ACP (M2a) replaces the dedicated package

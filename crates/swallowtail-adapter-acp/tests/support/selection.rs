@@ -1,6 +1,21 @@
 pub struct FixtureSelection {
     pub plan: PreflightPlan,
     pub resource: WorkingResourceRef,
+    pub credential: Option<swallowtail_core::CredentialRef>,
+}
+
+impl FixtureSelection {
+    pub fn driver(
+        &self,
+        harness: &'static AcpHarness,
+        environment: swallowtail_runtime::EnvironmentRef,
+    ) -> AcpDriver {
+        let driver = AcpDriver::new(harness, environment);
+        match &self.credential {
+            Some(credential) => driver.with_credential_reference(credential.clone()),
+            None => driver,
+        }
+    }
 }
 
 pub fn selection(harness: &AcpHarness, host: ExecutionHostId) -> FixtureSelection {
@@ -32,9 +47,24 @@ pub fn selection_with_access(
             ],
         ),
     ]);
-    let version_binding =
-        harness.release_binding(harness.latest_qualified_release())
-            .expect("fixture version is valid");
+    let version_binding = harness
+        .release_binding(harness.latest_qualified_release())
+        .expect("fixture version is valid");
+    let base_access = harness.access_profile(access_id.clone());
+    let authority = base_access.support_authority();
+    let (access, credential, credential_state) = if base_access.credential_mechanism()
+        == &swallowtail_core::CredentialMechanism::ApiKey
+    {
+        let cred =
+            swallowtail_core::CredentialRef::new("acp.fixture.api-key").expect("valid credential");
+        (
+            base_access.with_credential_reference(cred.clone()),
+            Some(cred),
+            CredentialState::Ready,
+        )
+    } else {
+        (base_access, None, CredentialState::NotRequired)
+    };
     let instance = ConfiguredInstance::new(
         instance_id.clone(),
         InstanceRevision::new("fixture-revision").expect("valid revision"),
@@ -43,40 +73,43 @@ pub fn selection_with_access(
         InstanceTargetRef::new("acp.fixture.executable").expect("valid target"),
         InstanceOwnership::HostOwnedEphemeral,
         access_id.clone(),
-        SupportAuthority::ProviderSupported,
+        authority,
         ProtocolFacadeId::new("acp-v1").expect("valid facade"),
         InstancePolicyId::new("acp.fixture.isolated").expect("valid policy"),
         capabilities.clone(),
     )
     .with_interface_versions([version_binding.clone()])
     .with_harness_configuration_posture(HarnessConfigurationPosture::Ambient);
-    let access = harness.access_profile(access_id.clone());
     let status = AccessStatus::new(
         access_id.clone(),
-        CredentialState::NotRequired,
+        credential_state,
         EntitlementState::Available,
         EndpointAuthorization::Allowed,
         RuntimeReadiness::Ready,
-        SupportAuthority::ProviderSupported,
+        authority,
     );
+    let mut host_services = vec![
+        swallowtail_core::HostServiceKind::Task,
+        swallowtail_core::HostServiceKind::Process,
+        swallowtail_core::HostServiceKind::WorkingResource,
+    ];
+    if credential.is_some() {
+        host_services.push(swallowtail_core::HostServiceKind::Credential);
+    }
     let requirements = OperationRequirements::new(
         ExecutionLayer::HarnessInteraction,
         OperationShape::InteractiveSession,
         DriverRole::InteractiveSession,
         host,
         AccessRequirement::new(access_id)
-            .with_credential_states([CredentialState::NotRequired])
+            .with_credential_states([credential_state])
             .with_entitlement_states([EntitlementState::Available])
             .with_endpoint_authorizations([EndpointAuthorization::Allowed])
             .with_runtime_readiness([RuntimeReadiness::Ready])
-            .with_support_authorities([SupportAuthority::ProviderSupported]),
+            .with_support_authorities([authority]),
     )
     .with_ownership_modes([InstanceOwnership::HostOwnedEphemeral])
-    .with_host_services([
-        swallowtail_core::HostServiceKind::Task,
-        swallowtail_core::HostServiceKind::Process,
-        swallowtail_core::HostServiceKind::WorkingResource,
-    ])
+    .with_host_services(host_services.iter().copied())
     .with_capabilities(capabilities.iter().map(|(capability, constraints)| {
         CapabilityRequirement::new(capability, constraints.iter().cloned())
     }))
@@ -85,20 +118,11 @@ pub fn selection_with_access(
     .with_harness_configuration_posture(HarnessConfigurationPosture::Ambient)
     .with_session_access_policy(SessionAccessPolicy::ambient_harness(resource_access))
     .with_session_provider_state_policy(SessionProviderStatePolicy::Prohibited);
-    let context = PreflightContext::new(
-        &descriptor,
-        &instance,
-        &access,
-        &status,
-        [
-            swallowtail_core::HostServiceKind::Task,
-            swallowtail_core::HostServiceKind::Process,
-            swallowtail_core::HostServiceKind::WorkingResource,
-        ],
-    );
+    let context = PreflightContext::new(&descriptor, &instance, &access, &status, host_services);
     let plan = preflight(&context, &requirements).expect("ACP fixture preflight succeeds");
     FixtureSelection {
         plan,
         resource: WorkingResourceRef::new("acp.fixture.workspace").expect("valid resource"),
+        credential,
     }
 }

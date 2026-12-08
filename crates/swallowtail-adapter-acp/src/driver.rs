@@ -1,19 +1,23 @@
 use crate::{AcpHarness, AcpMcpPlacement, failure::RouteFailure};
 use serde_json::json;
-use std::sync::Arc;
-use swallowtail_acp_client::{AcpSessionOpenContext, AcpTransport, open_acp_session};
+use std::sync::{Arc, Mutex};
+use swallowtail_acp_client::{
+    AcpConnectionHooks, AcpSessionOpenContext, AcpTransport, StandardAcpHooks,
+    open_acp_session_with_hooks,
+};
 use swallowtail_core::{
-    CredentialRef, HarnessConfigurationPosture, HarnessIsolation, InterfaceVersionBinding,
-    PreflightPlan, ResourceRepresentation,
+    CredentialRef, HarnessConfigurationPosture, HarnessIsolation, HarnessMode,
+    InterfaceVersionBinding, PreflightPlan, ResourceRepresentation,
 };
 use swallowtail_protocol_acp::{DEFAULT_MAX_BUFFER_BYTES, DEFAULT_MAX_FRAME_BYTES, FramingLimits};
 use swallowtail_runtime::{
     BoxFuture, CredentialLease, EnvironmentRef, ExecutableRef, HostServices,
-    InteractiveSessionDriver, InteractiveSessionHandle, OpenSessionRequest, ProcessHandle,
-    ProcessRequest, ResourceLease, ResumeSessionRequest, RuntimeFailure, ScopeId,
-    validate_session_resource_lease,
+    InteractiveSessionDriver, InteractiveSessionHandle, NegotiatedSessionModelOptions,
+    OpenSessionRequest, ProcessHandle, ProcessRequest, ResourceLease, ResumeSessionRequest,
+    RuntimeFailure, ScopeId, validate_session_resource_lease,
 };
 
+mod negotiation;
 mod validation;
 
 const RECEIVE_FRAMING_LIMITS: FramingLimits =
@@ -39,7 +43,17 @@ impl AcpDriver {
         }
     }
 
-    pub(crate) fn with_credential_reference(mut self, reference: Option<CredentialRef>) -> Self {
+    /// Binds an opaque host-owned credential reference for descriptors that require one.
+    #[must_use]
+    pub fn with_credential_reference(mut self, reference: CredentialRef) -> Self {
+        self.credential_reference = Some(reference);
+        self
+    }
+
+    pub(crate) fn with_optional_credential_reference(
+        mut self,
+        reference: Option<CredentialRef>,
+    ) -> Self {
         self.credential_reference = reference;
         self
     }
@@ -251,7 +265,17 @@ impl AcpDriver {
         let transport = AcpTransport::stdio(process, RECEIVE_FRAMING_LIMITS);
         let harness = self.harness;
         let http_mcp = self.http_mcp.clone();
-        open_acp_session(
+        let requested_mode = request.options().harness_mode();
+        let plan_guard = (requested_mode == Some(HarnessMode::Plan))
+            .then(|| Arc::new(negotiation::PlanModeGuardHooks::new(harness)));
+        let hooks: Arc<dyn AcpConnectionHooks> = match &plan_guard {
+            Some(guard) => Arc::clone(guard) as Arc<dyn AcpConnectionHooks>,
+            None => Arc::new(StandardAcpHooks),
+        };
+        let negotiated_models: Arc<Mutex<Option<NegotiatedSessionModelOptions>>> =
+            Arc::new(Mutex::new(None));
+        let captured_models = Arc::clone(&negotiated_models);
+        let session = open_acp_session_with_hooks(
             transport,
             AcpSessionOpenContext {
                 scope,
@@ -261,6 +285,7 @@ impl AcpDriver {
                 services: services.clone(),
                 config: harness.session_config(),
             },
+            hooks,
             move |connection| async move {
                 let initialize = connection.initialize().await?;
                 harness.validate_initialize(&initialize, &selected)?;
@@ -273,16 +298,41 @@ impl AcpDriver {
                     let _ = connection.request("authenticate", params).await?;
                 }
                 let mcp_servers = harness.production_mcp_servers(http_mcp.as_ref())?;
-                connection
-                    .request(
+                let new_session_id = connection.allocate_request_id();
+                if let Some(guard) = &plan_guard {
+                    guard.watch_new_session_response(new_session_id);
+                }
+                let response = connection
+                    .request_with_id(
+                        new_session_id,
                         "session/new",
                         json!({"cwd": cwd, "mcpServers": mcp_servers}),
                     )
-                    .await
-                    .and_then(|response| harness.parse_new_session(&response))
+                    .await?;
+                let session_id = harness.parse_new_session(&response)?;
+                let models = negotiation::parse_negotiated_model_options(&response)?;
+                if let Some(guard) = plan_guard {
+                    negotiation::negotiate_plan_mode(
+                        harness,
+                        &connection,
+                        &guard,
+                        &session_id,
+                        &response,
+                    )
+                    .await?;
+                }
+                *captured_models
+                    .lock()
+                    .expect("negotiated model options lock poisoned") = models;
+                Ok(session_id)
             },
         )
-        .await
+        .await?;
+        let models = negotiated_models
+            .lock()
+            .expect("negotiated model options lock poisoned")
+            .take();
+        Ok(session.with_negotiated_model_options(models))
     }
 }
 
@@ -294,14 +344,24 @@ async fn release_credential(services: &HostServices, credential: Option<Credenti
 
 #[cfg(test)]
 mod tests {
-    use crate::{GOOSE, KIRO};
+    use crate::{CLINE, COPILOT_CLI, DEEPAGENTS, GEMINI_CLI, GOOSE, KIRO};
     use serde_json::json;
+    use std::future::Future;
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
     use swallowtail_acp_client::{AcpTurnSink, ActiveTurn};
-    use swallowtail_runtime::RuntimeTurnId;
+    use swallowtail_runtime::{RuntimeTurnId, TerminalStatus};
 
     #[test]
     fn non_text_agent_content_reports_content_unsupported() {
-        for harness in [&GOOSE, &KIRO] {
+        for harness in [
+            &GOOSE,
+            &KIRO,
+            &CLINE,
+            &DEEPAGENTS,
+            &COPILOT_CLI,
+            &GEMINI_CLI,
+        ] {
             let (turn, _events, _terminal) = ActiveTurn::new(
                 RuntimeTurnId::new("acp-non-text").expect("valid turn id"),
                 "sess-1".to_owned(),
@@ -319,8 +379,36 @@ mod tests {
                 .expect_err("non-text content must fail");
             assert_eq!(
                 err.diagnostic().code(),
-                format!("swallowtail.{}.content_unsupported", harness.route_id())
+                format!("{}.content_unsupported", harness.driver_id)
             );
+        }
+    }
+
+    #[test]
+    fn cline_extended_stop_reasons_map_to_provider_failed() {
+        for (stop_reason, expected_code) in [
+            ("auth_required", "swallowtail.cline.acp.auth_required"),
+            ("max_turn_requests", "swallowtail.cline.acp.prompt_stopped"),
+            ("refusal", "swallowtail.cline.acp.prompt_stopped"),
+        ] {
+            let (turn, _events, terminal) = ActiveTurn::new(
+                RuntimeTurnId::new("cline-stop-reason").expect("valid turn id"),
+                "sess-1".to_owned(),
+                CLINE.session_config().turn_config,
+            )
+            .expect("turn creates");
+            turn.finish_prompt(stop_reason);
+            let waker = Waker::noop();
+            let mut cx = Context::from_waker(waker);
+            let Poll::Ready(outcome) = pin!(terminal).poll(&mut cx) else {
+                panic!("terminal outcome must be ready immediately after finish_prompt");
+            };
+            match outcome.status() {
+                TerminalStatus::ProviderFailed(diag) => {
+                    assert_eq!(diag.code(), expected_code, "stop_reason={stop_reason}");
+                }
+                other => panic!("expected ProviderFailed for {stop_reason}, got {other:?}"),
+            }
         }
     }
 
@@ -328,6 +416,11 @@ mod tests {
     fn identity_must_match_when_required_or_returned() {
         let goose = GOOSE.release_binding("1.59.0").expect("version");
         let kiro = KIRO.release_binding("2.21.4").expect("version");
+        let cline = CLINE.release_binding("3.0.74").expect("version");
+        let deepagents = DEEPAGENTS.release_binding("0.1.34").expect("version");
+        let copilot = COPILOT_CLI.release_binding("1.0.80").expect("version");
+        let gemini = GEMINI_CLI.release_binding("0.63.0").expect("version");
+
         assert!(GOOSE.validate_initialize(&json!({}), &goose).is_err());
         assert!(KIRO.validate_initialize(&json!({}), &kiro).is_ok());
         assert!(
@@ -354,6 +447,96 @@ mod tests {
         assert!(
             KIRO.validate_initialize(&json!({"agentInfo": {"name": "goose"}}), &kiro)
                 .is_err()
+        );
+
+        // Cline requires exact agentInfo name + version.
+        assert!(CLINE.validate_initialize(&json!({}), &cline).is_err());
+        assert!(
+            CLINE
+                .validate_initialize(
+                    &json!({"agentInfo": {"name": "cline", "version": "3.0.74"}}),
+                    &cline
+                )
+                .is_ok()
+        );
+        assert!(
+            CLINE
+                .validate_initialize(
+                    &json!({"agentInfo": {"name": "cline", "version": "3.0.70"}}),
+                    &cline
+                )
+                .is_err()
+        );
+
+        // Deep Agents ignores constructor-default agentInfo.version (0.0.1), checks name.
+        assert!(
+            DEEPAGENTS
+                .validate_initialize(&json!({}), &deepagents)
+                .is_ok()
+        );
+        assert!(
+            DEEPAGENTS
+                .validate_initialize(
+                    &json!({"agentInfo": {"name": "deepagents-acp", "version": "0.0.1"}}),
+                    &deepagents
+                )
+                .is_ok()
+        );
+        assert!(
+            DEEPAGENTS
+                .validate_initialize(&json!({"agentInfo": {"name": "other"}}), &deepagents)
+                .is_err()
+        );
+        assert!(
+            DEEPAGENTS
+                .validate_initialize(
+                    &json!({"agentInfo": {"name": "deepagents-acp", "version": 123}}),
+                    &deepagents
+                )
+                .is_err()
+        );
+
+        // Copilot CLI checks version when present; absent agentInfo is accepted.
+        assert!(
+            COPILOT_CLI
+                .validate_initialize(&json!({}), &copilot)
+                .is_ok()
+        );
+        assert!(
+            COPILOT_CLI
+                .validate_initialize(
+                    &json!({"agentInfo": {"name": "anything", "version": "1.0.80"}}),
+                    &copilot
+                )
+                .is_ok()
+        );
+        assert!(
+            COPILOT_CLI
+                .validate_initialize(&json!({"agentInfo": {"version": "1.0.81"}}), &copilot)
+                .is_err()
+        );
+
+        // Gemini CLI requires exact agentInfo + gemini-api-key authMethod.
+        assert!(
+            GEMINI_CLI
+                .validate_initialize(
+                    &json!({
+                        "agentInfo": {"name": "gemini-cli", "version": "0.63.0"},
+                        "authMethods": [{"id": "gemini-api-key"}]
+                    }),
+                    &gemini
+                )
+                .is_ok()
+        );
+        let missing_auth = GEMINI_CLI
+            .validate_initialize(
+                &json!({"agentInfo": {"name": "gemini-cli", "version": "0.63.0"}}),
+                &gemini,
+            )
+            .expect_err("gemini-api-key authMethod must be required");
+        assert_eq!(
+            missing_auth.diagnostic().code(),
+            "swallowtail.gemini.acp.api_key_unavailable"
         );
     }
 }

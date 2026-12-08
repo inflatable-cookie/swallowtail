@@ -4,7 +4,7 @@ use crate::mcp::AcpMcpGate;
 use crate::selection::VersionProbe;
 use std::fmt;
 use swallowtail_acp_client::{
-    AcpDiagnostics, AcpMcpDiagnostics, AcpSessionConfig, ActiveTurnConfig,
+    AcpDiagnostics, AcpMcpDiagnostics, AcpSessionConfig, ActiveTurnConfig, StopReasonPolicy,
 };
 use swallowtail_core::{
     AdapterId, AdapterIdentity, AdapterVersion, DiscoveryAction, DriverDescriptor, DriverRole,
@@ -18,6 +18,8 @@ use swallowtail_runtime::{InstalledProbeCodes, RuntimeFailure};
 pub(crate) enum AgentInfo {
     Required { name: &'static str },
     MatchWhenPresent { name: &'static str },
+    MatchNameWhenPresent { name: &'static str },
+    MatchVersionWhenPresent,
     MetaAgentVersion,
 }
 
@@ -44,11 +46,15 @@ pub struct AcpHarness {
     pub(crate) agent_info: AgentInfo,
     pub(crate) post_initialize_auth: Option<PostInitializeAuth>,
     pub(crate) install_guidance: Option<InstallGuidance>,
+    pub(crate) required_auth_method: Option<&'static str>,
+    pub(crate) supports_plan_mode: bool,
     pub(crate) access: AccessPolicy,
     pub(crate) version: VersionProbe,
     pub(crate) probe_codes: InstalledProbeCodes,
     pub(crate) http_mcp: Option<HttpMcp>,
     pub(crate) diagnostics: AcpDiagnostics,
+    pub(crate) stop_reason_policy: StopReasonPolicy,
+    pub(crate) auth_required_stop: Option<fn() -> SafeDiagnostic>,
     pub(crate) code: fn(RouteFailure) -> &'static str,
     pub(crate) content_unsupported: fn() -> RuntimeFailure,
 }
@@ -139,10 +145,13 @@ impl AcpHarness {
     }
 
     pub(crate) fn session_config(&self) -> AcpSessionConfig {
-        AcpSessionConfig::new(self.scope_prefix, self.diagnostics).with_turn_config(
-            ActiveTurnConfig::new(self.diagnostics)
-                .with_content_unsupported(self.content_unsupported),
-        )
+        let mut turn = ActiveTurnConfig::new(self.diagnostics)
+            .with_content_unsupported(self.content_unsupported)
+            .with_stop_reason_policy(self.stop_reason_policy);
+        if let Some(auth_required_stop) = self.auth_required_stop {
+            turn = turn.with_auth_required_stop(auth_required_stop);
+        }
+        AcpSessionConfig::new(self.scope_prefix, self.diagnostics).with_turn_config(turn)
     }
 }
 

@@ -23,6 +23,11 @@ use swallowtail_runtime::{
 const MAXIMUM_PENDING_REQUESTS: usize = 32;
 const MAXIMUM_ABANDONED_REQUESTS: usize = 256;
 
+type ResponseDelivery = (
+    oneshot::Sender<Result<Value, RuntimeFailure>>,
+    Result<Value, RuntimeFailure>,
+);
+
 /// Disposition returned by [`AcpConnectionHooks::on_session_update`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SessionUpdateDisposition {
@@ -100,6 +105,7 @@ impl AcpConnectionHooks for StandardAcpHooks {}
 
 struct PendingState {
     closed: bool,
+    close_error: Option<RuntimeFailure>,
     requests: BTreeMap<u64, oneshot::Sender<Result<Value, RuntimeFailure>>>,
     abandoned: BTreeSet<u64>,
 }
@@ -173,6 +179,7 @@ impl AcpConnection {
             next_id: AtomicU64::new(1),
             pending: Mutex::new(PendingState {
                 closed: false,
+                close_error: None,
                 requests: BTreeMap::new(),
                 abandoned: BTreeSet::new(),
             }),
@@ -287,7 +294,10 @@ impl AcpConnection {
         {
             let mut pending = self.pending.lock().expect("ACP pending lock poisoned");
             if pending.closed {
-                return Err((self.diagnostics.connection_closed)());
+                return Err(pending
+                    .close_error
+                    .clone()
+                    .unwrap_or_else(self.diagnostics.connection_closed));
             }
             pending.prune_canceled();
             if pending.requests.len() >= MAXIMUM_PENDING_REQUESTS
@@ -439,9 +449,14 @@ impl AcpConnection {
         loop {
             match reader.next_batch(&self.diagnostics).await {
                 Ok(ReadStep::Messages(messages)) => {
+                    let mut deliveries = Vec::new();
                     for message in messages {
-                        if let Err(error) = self.dispatch(message).await {
+                        if let Err(error) = self.dispatch(message, &mut deliveries).await {
                             self.emit_protocol_debug(&error, "acp.pump.dispatch");
+                            self.close_and_fail_pending(Some(error.clone()), error.clone());
+                            for (sender, _) in deliveries.drain(..) {
+                                let _ = sender.send(Err(error.clone()));
+                            }
                             transport_failure = Some(error);
                             break;
                         }
@@ -449,11 +464,15 @@ impl AcpConnection {
                     if transport_failure.is_some() {
                         break;
                     }
+                    for (sender, result) in deliveries {
+                        let _ = sender.send(result);
+                    }
                     self.hooks.on_batch_complete();
                 }
                 Ok(ReadStep::EndOfStream) => break,
                 Err((stage, error)) => {
                     self.emit_protocol_debug(&error, stage);
+                    self.close_and_fail_pending(Some(error.clone()), error.clone());
                     transport_failure = Some(error);
                     break;
                 }
@@ -467,6 +486,7 @@ impl AcpConnection {
             transport_failure = Some(error);
         }
         *self.cleanup.lock().expect("ACP cleanup lock poisoned") = Some(cleanup);
+        let explicit_failure = transport_failure.clone();
         let error = transport_failure.unwrap_or_else(|| (self.diagnostics.connection_ended)());
         self.hooks.on_transport_ended(&error).await;
         if let Some(turn) = self
@@ -478,25 +498,36 @@ impl AcpConnection {
         {
             turn.fail(&error);
         }
-        self.close_and_fail_pending(error);
+        self.close_and_fail_pending(explicit_failure, error);
     }
 
     /// Atomically marks the connection closed and fails all pending request waiters.
-    fn close_and_fail_pending(&self, error: RuntimeFailure) {
+    fn close_and_fail_pending(
+        &self,
+        close_error: Option<RuntimeFailure>,
+        pending_error: RuntimeFailure,
+    ) {
         let pending = {
             let mut state = self.pending.lock().expect("ACP pending lock poisoned");
             state.closed = true;
+            if state.close_error.is_none() {
+                state.close_error = close_error;
+            }
             state.abandoned.clear();
             std::mem::take(&mut state.requests)
         };
         for (_, sender) in pending {
-            let _ = sender.send(Err(error.clone()));
+            let _ = sender.send(Err(pending_error.clone()));
         }
     }
 
-    async fn dispatch(&self, message: Message) -> Result<(), RuntimeFailure> {
+    async fn dispatch(
+        &self,
+        message: Message,
+        deliveries: &mut Vec<ResponseDelivery>,
+    ) -> Result<(), RuntimeFailure> {
         match message {
-            Message::Response { id, result } => self.dispatch_response(id, result),
+            Message::Response { id, result } => self.dispatch_response(id, result, deliveries),
             Message::Notification { method, params } => {
                 self.dispatch_notification(&method, &params)
             }
@@ -510,6 +541,7 @@ impl AcpConnection {
         &self,
         id: Value,
         result: Result<Value, RpcError>,
+        deliveries: &mut Vec<ResponseDelivery>,
     ) -> Result<(), RuntimeFailure> {
         let id = id.as_u64().ok_or_else(self.diagnostics.malformed)?;
         let sender = {
@@ -524,8 +556,10 @@ impl AcpConnection {
         };
         self.hooks.on_response(id, &result);
         if let Some(sender) = sender {
-            let _ =
-                sender.send(result.map_err(|error| (self.diagnostics.classify_rpc_error)(&error)));
+            deliveries.push((
+                sender,
+                result.map_err(|error| (self.diagnostics.classify_rpc_error)(&error)),
+            ));
         }
         Ok(())
     }

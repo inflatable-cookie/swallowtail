@@ -261,4 +261,4 @@ prompt-free activation evidence without treating selection as containment.
 
 ## Evidence
 
-- [sandbox-evidence.json](../../crates/swallowtail-adapter-gemini/tests/fixtures/gemini-cli-headless-0.56.0-sandbox/sandbox-evidence.json)
+- [sandbox-evidence.json](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-gemini/tests/fixtures/gemini-cli-headless-0.56.0-sandbox/sandbox-evidence.json)

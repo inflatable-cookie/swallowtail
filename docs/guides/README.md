@@ -16,7 +16,6 @@ contracts or architecture.
 - [Codex Prepared Integration](codex-prepared-integration.md)
 - [Connection Lifecycle](connection-lifecycle.md)
 - [Cline ACP Prepared Integration](cline-acp-prepared-integration.md)
-- [Cline Headless Prepared Integration](cline-headless-prepared-integration.md)
 - [Copilot CLI ACP Prepared Integration](copilot-cli-acp-prepared-integration.md)
 - [Cursor Prepared Integration](cursor-prepared-integration.md)
 - [Deep Agents ACP Prepared Integration](deepagents-acp-prepared-integration.md)

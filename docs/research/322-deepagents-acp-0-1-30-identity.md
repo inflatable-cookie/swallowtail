@@ -155,7 +155,7 @@ and no argv change. No range, second exact point, exclusion entry, or
 unverified-newer posture is added. The stale ACP registry `0.1.7` entry and
 the constructor-default `agentInfo.version` `0.0.1` stay outside the claim.
 The new evidence corpus is
-[`deepagents-acp-0.1.30`](../../crates/swallowtail-adapter-deepagents/tests/fixtures/deepagents-acp-0.1.30/)
+[`deepagents-acp-0.1.30`](https://github.com/inflatable-cookie/swallowtail/tree/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-deepagents/tests/fixtures/deepagents-acp-0.1.30/)
 with the mutation-sensitive assertions in
 the per-hop `deepagents_acp_0_1_30_delta_ledger` test, which Wave 1C retired
 when the crate's version-identity suite moved to one table-driven integration

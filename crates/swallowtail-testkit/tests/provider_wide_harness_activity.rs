@@ -11,7 +11,7 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
         "044-observable-agent-activity-and-disclosure"
     );
     let routes = inventory["routes"].as_array().expect("routes are an array");
-    assert_eq!(routes.len(), 20);
+    assert_eq!(routes.len(), 18);
 
     let ids = routes
         .iter()
@@ -25,14 +25,12 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
             "claude-code.headless",
             "claude-code.response-only",
             "cline.acp",
-            "cline.headless",
             "codex.app-server",
             "codex.exec",
             "copilot-cli.acp",
             "cursor-agent.acp",
             "deepagents.acp",
             "gemini-cli.acp",
-            "gemini-cli.headless",
             "goose.acp",
             "grok-build.acp",
             "kimi-code.acp",
@@ -92,7 +90,7 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
         }
     }
 
-    assert_eq!(profiles.len(), 21);
+    assert_eq!(profiles.len(), 19);
     for expected in [
         ("claude-agent.acp", "structured-run"),
         ("claude-agent.acp", "interactive-session"),
@@ -134,7 +132,6 @@ fn catalogue_and_management_roles_are_not_misreported_as_ordinary_activity() {
             ("claude-agent.acp", "provider-session-management"),
             ("codex.app-server", "model-catalogue"),
             ("codex.app-server", "provider-session-management"),
-            ("gemini-cli.headless", "provider-session-management"),
             ("opencode.http", "model-catalogue"),
             ("opencode.http", "provider-session-management"),
             ("pi.sdk-sidecar", "model-catalogue"),

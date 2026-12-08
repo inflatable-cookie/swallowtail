@@ -49,6 +49,8 @@ pub static CURSOR: AcpHarness = AcpHarness {
     agent_info: AgentInfo::MatchWhenPresent { name: "cursor" },
     post_initialize_auth: None,
     install_guidance: None,
+    required_auth_method: None,
+    supports_plan_mode: false,
     access: AccessPolicy {
         audience: "cursor-agent.subscription",
         profile_label: "subscription",
@@ -81,6 +83,8 @@ pub static CURSOR: AcpHarness = AcpHarness {
         no_cursor_auth_error
     ),
     code: |failure| route_code!("swallowtail.cursor-agent.acp", failure),
+    stop_reason_policy: swallowtail_acp_client::StopReasonPolicy::Standard,
+    auth_required_stop: None,
     content_unsupported: || {
         route_failure!(
             "swallowtail.cursor-agent.acp",

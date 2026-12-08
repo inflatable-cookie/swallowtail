@@ -94,7 +94,7 @@ this task's authority.
 
 ## Retained implementation
 
-- [Corrected attempt proposal](../../crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-host-permission-proof/corrected-attempt-proposal.json), SHA-256 `1e42dcf2188bedeeb8bd5b0e0505b4303c864a0063b2e1f47deb94c1b951717e`.
+- [Corrected attempt proposal](https://github.com/inflatable-cookie/swallowtail/blob/45bfa5c9f7d62b956935d215a53b7b4fb40927aa/crates/swallowtail-adapter-copilot-cli/tests/fixtures/copilot-cli-acp-host-permission-proof/corrected-attempt-proposal.json), SHA-256 `1e42dcf2188bedeeb8bd5b0e0505b4303c864a0063b2e1f47deb94c1b951717e`.
 - Proposal schema SHA-256 `bb0d15d1251c385f68b0365180595a9c4944054d13fed958e96375819a13729c`.
 - Runner SHA-256 `838beb490b903aafb46580e4ccde74d614a3f2bd326a754755548431ecf4a316`.
 - The retained Research 435 attempt and observation hashes remain

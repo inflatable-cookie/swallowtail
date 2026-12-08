@@ -1,16 +1,17 @@
 use super::AcpPreparedIntegration;
-use crate::{AcpDriver, AcpHarness, AcpMcpPlacement};
+use crate::{AcpDriver, AcpHarness, AcpMcpPlacement, failure::RouteFailure};
 use swallowtail_core::{
     CancellationScope, Capability, CapabilityConstraint, CapabilityProfile, CapabilityRequirement,
-    ConfiguredInstance, DriverRole, ExecutionLayer, HarnessConfigurationPosture, HarnessIsolation,
-    HostServiceKind, OperationRequirements, OperationShape, PreflightContext, PreflightPlan,
-    ResourceAccess, ResourceRepresentation, SessionProviderStatePolicy, preflight,
+    ConfiguredInstance, Diagnostic, DriverRole, ExecutionLayer, HarnessConfigurationPosture,
+    HarnessIsolation, HarnessMode, HostServiceKind, OperationRequirements, OperationShape,
+    PreflightContext, PreflightPlan, ResourceAccess, ResourceRepresentation,
+    SessionProviderStatePolicy, preflight,
 };
 use swallowtail_runtime::{
     BoxFuture, HostServices, InteractiveSessionDriver, InteractiveSessionHandle,
     OpenSessionRequest, PreparationFailure, PreparationStage, PreparedOperationEvidence,
     PreparedWorkingStateRestoration, RequestId, RuntimeFailure, RuntimeTurnId, SessionAccessPolicy,
-    WorkingResourceRef,
+    SessionOptions, WorkingResourceRef,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -19,6 +20,7 @@ pub struct AcpSessionProfileInput {
     request_id: RequestId,
     working_resource: WorkingResourceRef,
     http_mcp: Option<AcpMcpPlacement>,
+    harness_mode: Option<HarnessMode>,
 }
 
 impl AcpSessionProfileInput {
@@ -29,6 +31,7 @@ impl AcpSessionProfileInput {
             request_id,
             working_resource,
             http_mcp: None,
+            harness_mode: None,
         }
     }
 
@@ -37,6 +40,19 @@ impl AcpSessionProfileInput {
     pub fn with_http_mcp_placement(mut self, server: AcpMcpPlacement) -> Self {
         self.http_mcp = Some(server);
         self
+    }
+
+    /// Requests one bounded ACP harness mode for this session.
+    #[must_use]
+    pub const fn with_harness_mode(mut self, harness_mode: HarnessMode) -> Self {
+        self.harness_mode = Some(harness_mode);
+        self
+    }
+
+    /// Returns the requested harness mode, if one was selected.
+    #[must_use]
+    pub const fn harness_mode(&self) -> Option<HarnessMode> {
+        self.harness_mode
     }
 }
 
@@ -57,7 +73,22 @@ impl AcpPreparedIntegration {
         input: AcpSessionProfileInput,
     ) -> Result<AcpPreparedSession, PreparationFailure> {
         let activity = super::activity::profile(self.harness(), self.observation())?;
-        let capabilities = super::activity::with_activity(advertised_capabilities(), &activity);
+        if let Some(mode) = input.harness_mode
+            && (!self.harness().supports_plan_mode || mode != HarnessMode::Plan)
+        {
+            return Err(PreparationFailure::new(
+                PreparationStage::Preflight,
+                Diagnostic::new(self.harness().diagnostic(
+                    RouteFailure::PreparationHarnessModeUnsupported,
+                    format!(
+                        "{} ACP does not support the requested harness mode",
+                        self.harness().label
+                    ),
+                )),
+            ));
+        }
+        let capabilities =
+            super::activity::with_activity(advertised_capabilities(input.harness_mode), &activity);
         let instance = instance_with_capabilities(self.instance(), capabilities.clone());
         let mut host_services = vec![
             HostServiceKind::Task,
@@ -100,8 +131,11 @@ impl AcpPreparedIntegration {
                 swallowtail_core::Diagnostic::new(error.diagnostic().clone()),
             )
         })?;
-        let request =
+        let mut request =
             OpenSessionRequest::from_plan(&plan, input.request_id, input.working_resource, None)?;
+        if let Some(mode) = input.harness_mode {
+            request = request.with_options(SessionOptions::default().with_harness_mode(mode));
+        }
         Ok(AcpPreparedSession {
             harness: self.harness(),
             evidence: PreparedOperationEvidence::from_plan_with_activity_profile(
@@ -180,12 +214,12 @@ impl AcpPreparedSession {
     }
     fn bound_driver(&self) -> AcpDriver {
         AcpDriver::new(self.harness, self.environment.clone())
-            .with_credential_reference(self.plan().credential_reference().cloned())
+            .with_optional_credential_reference(self.plan().credential_reference().cloned())
     }
 }
 
-pub(super) fn advertised_capabilities() -> CapabilityProfile {
-    CapabilityProfile::new([
+pub(super) fn advertised_capabilities(harness_mode: Option<HarnessMode>) -> CapabilityProfile {
+    let mut requirements = vec![
         CapabilityRequirement::new(Capability::InteractiveSession, []),
         CapabilityRequirement::new(Capability::StreamingEvents, []),
         CapabilityRequirement::new(
@@ -201,7 +235,14 @@ pub(super) fn advertised_capabilities() -> CapabilityProfile {
                 CapabilityConstraint::ResourceRepresentation(ResourceRepresentation::Filesystem),
             ],
         ),
-    ])
+    ];
+    if let Some(mode) = harness_mode {
+        requirements.push(CapabilityRequirement::new(
+            Capability::HarnessModeSelection,
+            [CapabilityConstraint::HarnessMode(mode)],
+        ));
+    }
+    CapabilityProfile::new(requirements)
 }
 
 fn instance_with_capabilities(

@@ -79,11 +79,7 @@ Opt-in adapters:
 
 - `swallowtail-adapter-acp`
 - `swallowtail-adapter-claude-agent`
-- `swallowtail-adapter-cline`
 - `swallowtail-adapter-codex`
-- `swallowtail-adapter-copilot-cli`
-- `swallowtail-adapter-deepagents`
-- `swallowtail-adapter-gemini`
 - `swallowtail-adapter-openai-compatible`
 - `swallowtail-adapter-opencode`
 - `swallowtail-adapter-pi`
@@ -107,14 +103,16 @@ The [Chat consolidation](../architecture/route-dispositions.md#chat-route-identi
 removes four more adapters and introduces one package and one route.
 
 Generic ACP (M1) replaces `swallowtail-adapter-goose` and
-`swallowtail-adapter-kiro` with `swallowtail-adapter-acp`. Generic ACP (M2b)
-replaces `swallowtail-adapter-cursor`, `swallowtail-adapter-grok`, and
+`swallowtail-adapter-kiro` with `swallowtail-adapter-acp`. Generic ACP (M2a
+and M2b) replaces `swallowtail-adapter-cline`, `swallowtail-adapter-deepagents`,
+`swallowtail-adapter-copilot-cli`, `swallowtail-adapter-gemini`,
+`swallowtail-adapter-cursor`, `swallowtail-adapter-grok`, and
 `swallowtail-adapter-kimi` with descriptors on `swallowtail-adapter-acp` and
-removes the cut `cursor-agent.catalogue`, `cursor-agent.headless`,
-`grok-build.catalogue`, `kimi-code.headless`, and `kimi-code.local-server`
-routes. Retained route IDs and their qualified release evidence carry over.
-All removed packages and cut routes are listed in
-`release-baselines/removals-0.8.0.txt`.
+removes the cut `cline.headless`, `gemini-cli.headless`, `gemini.live`,
+`cursor-agent.catalogue`, `cursor-agent.headless`, `grok-build.catalogue`,
+`kimi-code.headless`, and `kimi-code.local-server` routes. Retained route IDs
+and their qualified release evidence carry over. All removed packages and cut
+routes are listed in `release-baselines/removals-0.8.0.txt`.
 
 There is no umbrella crate or intentionally private implementation crate.
 Every package remains separately selectable. Selecting one grants no authority

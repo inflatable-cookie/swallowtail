@@ -1,0 +1,482 @@
+use super::gateway::Gateway;
+use crate::driver::{OnInterrupt, race_with_wait};
+use crate::failure::failure;
+use base64::{Engine, engine::general_purpose::STANDARD};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::fs::{self, DirBuilder, File, OpenOptions};
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+use swallowtail_host_local::{LocalExecutableLaunch, LocalProcessHost, LocalProcessLimits};
+use swallowtail_runtime::{
+    Deadline, DiscoveryCancellation, EnvironmentRef, ExecutableRef, HostServices, ProcessHandle,
+    ProcessOutputStream, ProcessRequest, ProcessService, RuntimeFailure, ScopeId,
+    WorkingResourceRef,
+};
+use swallowtail_transport_http::{HttpRequest, HttpTransport, Method, SecretHeader};
+use zeroize::Zeroizing;
+
+const ARTIFACT_SHA256: &str = "946d56e33f6887931a8b4a77169084ac9efe8da5865d3f4f5b71cfb9f38d726d";
+const ARTIFACT_BYTES: u64 = 235_846_720;
+
+#[derive(Clone)]
+pub(crate) struct ControlEndpoint {
+    pub(crate) url: String,
+    pub(crate) auth: Option<SecretHeader>,
+}
+
+impl ControlEndpoint {
+    pub(crate) fn request(&self, request: HttpRequest) -> HttpRequest {
+        match &self.auth {
+            Some(auth) => request.with_secret_header(auth.clone()),
+            None => request,
+        }
+    }
+}
+
+pub(super) struct LaunchInput<'a> {
+    pub(super) artifact: &'a Path,
+    pub(super) scratch_root: &'a Path,
+    pub(super) directory: &'a str,
+    pub(super) model_id: &'a str,
+    pub(super) provider_id: &'a str,
+    pub(super) upstream_endpoint: String,
+    pub(super) upstream_auth: SecretHeader,
+    pub(super) image: bool,
+    pub(super) allow_write: bool,
+    pub(super) scope: ScopeId,
+    pub(super) deadline: Deadline,
+    pub(super) cancellation: &'a DiscoveryCancellation,
+}
+
+pub(super) struct OwnedServer {
+    pub(super) gateway: Gateway,
+    process: Option<Box<dyn ProcessHandle>>,
+    root: LaunchRoot,
+}
+
+impl OwnedServer {
+    pub(super) async fn launch(
+        input: LaunchInput<'_>,
+        services: &HostServices,
+    ) -> Result<(Self, ControlEndpoint), RuntimeFailure> {
+        let clock = services.time().ok_or_else(refusal)?;
+        if clock.now() >= input.deadline.instant() || input.cancellation.is_requested() {
+            return Err(refusal());
+        }
+        let root = LaunchRoot::new(input.scratch_root)?;
+        let home = root.0.join("home");
+        let scratch = root.0.join("tmp");
+        fs::create_dir(&home).map_err(|_| refusal())?;
+        fs::create_dir(&scratch).map_err(|_| refusal())?;
+        let executable = root.capture(input.artifact).map_err(|_| {
+            failure(
+                "swallowtail.opencode.managed.artifact_rejected",
+                "OpenCode executable could not be captured with the exact artifact digest",
+            )
+        })?;
+        let gateway_token = token()?;
+        let password = token()?;
+        let gateway = Gateway::start(
+            input.upstream_endpoint.clone(),
+            input.upstream_auth.clone(),
+            input.model_id.to_owned(),
+            gateway_token.clone(),
+            services.clone(),
+            input.scope.clone(),
+        )?;
+        let config = config(&input, gateway.port(), &gateway_token);
+        let profile = profile(&root.0, input.directory, gateway.port(), input.allow_write)?;
+        let exe_ref = ExecutableRef::new("opencode-owned-seatbelt").map_err(|_| refusal())?;
+        let env_ref = EnvironmentRef::new("opencode-owned-environment").map_err(|_| refusal())?;
+        let cwd_ref = WorkingResourceRef::new("opencode-owned-directory").map_err(|_| refusal())?;
+        let host = LocalProcessHost::builder(LocalProcessLimits::default())
+            .approve_executable_launch(
+                exe_ref.clone(),
+                LocalExecutableLaunch::new("/usr/bin/sandbox-exec").with_prefix_arguments([
+                    "-p".into(),
+                    profile.into(),
+                    executable.into_os_string(),
+                ]),
+            )
+            .approve_environment(
+                env_ref.clone(),
+                [
+                    ("HOME".into(), home.into_os_string()),
+                    ("TMPDIR".into(), scratch.into_os_string()),
+                    ("PATH".into(), "/usr/bin:/bin".into()),
+                    ("OPENCODE_CONFIG_CONTENT".into(), config.to_string().into()),
+                    ("OPENCODE_CONFIG_PROJECT_DISABLE".into(), "1".into()),
+                    ("OPENCODE_DISABLE_CLAUDE_CODE".into(), "1".into()),
+                    ("OPENCODE_DISABLE_AUTOUPDATE".into(), "1".into()),
+                    ("OPENCODE_DISABLE_MODELS_FETCH".into(), "1".into()),
+                    ("OPENCODE_SERVER_PASSWORD".into(), password.as_str().into()),
+                ],
+            )
+            .approve_working_resource(cwd_ref.clone(), input.directory)
+            .build();
+        let request = ProcessRequest::new(exe_ref)
+            .with_arguments(["serve", "--hostname", "127.0.0.1", "--port", "0"].map(str::to_owned))
+            .with_environment([env_ref])
+            .with_working_resource(cwd_ref);
+        if clock.now() >= input.deadline.instant() || input.cancellation.is_requested() {
+            return Err(refusal());
+        }
+        let process = host.start(input.scope.clone(), request).await?;
+        let mut server = Self {
+            gateway,
+            process: Some(process),
+            root,
+        };
+        let readiness_abort = Arc::new(AtomicBool::new(false));
+        let race = race_with_wait(
+            read_control_endpoint(
+                server.process.as_deref().expect("owned process started"),
+                &password,
+            ),
+            Some(input.cancellation.wait_requested()),
+            Some(clock.wait_until(input.deadline)),
+            &readiness_abort,
+            OnInterrupt::Abandon,
+        )
+        .await;
+        let endpoint = race.value.unwrap_or(Err(failure(
+            "swallowtail.opencode.managed.readiness_interrupted",
+            "OpenCode managed process did not become ready within the selected controls",
+        )));
+        match endpoint {
+            Ok(endpoint) => Ok((server, endpoint)),
+            Err(error) => {
+                let _ = server.close().await;
+                Err(error)
+            }
+        }
+    }
+
+    pub(super) async fn close(&mut self) -> Result<(), RuntimeFailure> {
+        let gateway = self.gateway.close().await;
+        if let Some(process) = self.process.take() {
+            let stop = process.force_stop().await;
+            let wait = process.wait().await;
+            let directory = fs::remove_dir_all(&self.root.0).map_err(|_| refusal());
+            stop?;
+            wait?;
+            directory?;
+        }
+        gateway
+    }
+}
+
+async fn read_control_endpoint(
+    process: &dyn ProcessHandle,
+    password: &str,
+) -> Result<ControlEndpoint, RuntimeFailure> {
+    let mut output = Vec::new();
+    while let Some(chunk) = process.read_output().await? {
+        if chunk.stream() != ProcessOutputStream::Stdout {
+            continue;
+        }
+        output.extend_from_slice(chunk.bytes());
+        if output.len() > 4096 {
+            return Err(refusal());
+        }
+        if let Some(line_end) = output.iter().rposition(|byte| *byte == b'\n') {
+            for line in output[..line_end].split(|byte| *byte == b'\n') {
+                if let Some(value) = line.strip_prefix(b"server listening on http://127.0.0.1:") {
+                    let port = std::str::from_utf8(value)
+                        .ok()
+                        .and_then(|raw| raw.trim_end().parse::<u16>().ok())
+                        .filter(|port| *port != 0)
+                        .ok_or_else(refusal)?;
+                    let auth = SecretHeader::new(
+                        "authorization",
+                        format!("Basic {}", STANDARD.encode(format!("opencode:{password}"))),
+                    )
+                    .map_err(|_| refusal())?;
+                    return Ok(ControlEndpoint {
+                        url: format!("http://127.0.0.1:{port}"),
+                        auth: Some(auth),
+                    });
+                }
+            }
+            output.drain(..=line_end);
+        }
+    }
+    Err(failure(
+        "swallowtail.opencode.managed.readiness_missing",
+        "OpenCode managed process exited without its loopback endpoint",
+    ))
+}
+
+pub(super) async fn verify_config(
+    endpoint: &ControlEndpoint,
+    directory: &str,
+    scope: ScopeId,
+    services: &HostServices,
+    cancel: Arc<AtomicBool>,
+) -> Result<(), RuntimeFailure> {
+    let get = |path| {
+        endpoint.request(
+            HttpRequest::new(Method::Get, path).with_query("location[directory]", directory),
+        )
+    };
+    let transport = HttpTransport::new();
+    let time = services.time().ok_or_else(refusal)?;
+    loop {
+        if cancel.load(Ordering::SeqCst) {
+            return Err(refusal());
+        }
+        let response = transport
+            .execute(
+                scope.clone(),
+                &endpoint.url,
+                get("/api/plugin"),
+                services,
+                Arc::clone(&cancel),
+            )
+            .await
+            .map_err(|_| refusal())?;
+        let plugins: Value = serde_json::from_slice(&response.body).map_err(|_| refusal())?;
+        if response.status != 200 {
+            return Err(refusal());
+        }
+        if plugins
+            .get("data")
+            .and_then(Value::as_array)
+            .is_some_and(|plugins| !plugins.is_empty())
+        {
+            break;
+        }
+        let deadline = Deadline::at(
+            time.now()
+                .saturating_add_duration(Duration::from_millis(25)),
+        );
+        time.wait_until(deadline).await;
+    }
+    let response = transport
+        .execute(
+            scope.clone(),
+            &endpoint.url,
+            get("/api/config"),
+            services,
+            Arc::clone(&cancel),
+        )
+        .await
+        .map_err(|_| refusal())?;
+    let rows: Vec<Value> = serde_json::from_slice(&response.body).map_err(|_| refusal())?;
+    let document = rows
+        .iter()
+        .filter(|row| row.get("type").and_then(Value::as_str) == Some("document"))
+        .collect::<Vec<_>>();
+    if response.status != 200
+        || rows.len() != 2
+        || document.len() != 1
+        || document[0].get("path").is_some()
+        || document[0]
+            .pointer("/info/agents/title/disabled")
+            .and_then(Value::as_bool)
+            != Some(true)
+    {
+        return Err(failure(
+            "swallowtail.opencode.managed.config_rejected",
+            "OpenCode effective configuration did not match the owned launch",
+        ));
+    }
+    let response = transport
+        .execute(scope, &endpoint.url, get("/api/agent"), services, cancel)
+        .await
+        .map_err(|_| refusal())?;
+    let agents: Value = serde_json::from_slice(&response.body).map_err(|_| refusal())?;
+    if response.status != 200
+        || agents
+            .get("data")
+            .and_then(Value::as_array)
+            .is_none_or(|agents| {
+                agents.is_empty()
+                    || agents
+                        .iter()
+                        .any(|agent| agent.get("id").and_then(Value::as_str) == Some("title"))
+            })
+    {
+        return Err(failure(
+            "swallowtail.opencode.managed.title_not_suppressed",
+            "OpenCode effective agent inventory did not confirm title suppression",
+        ));
+    }
+    Ok(())
+}
+
+fn config(input: &LaunchInput<'_>, port: u16, token: &str) -> Value {
+    let model = format!("{}/{}", input.provider_id, input.model_id);
+    let media = if input.image {
+        json!(["text", "image"])
+    } else {
+        json!(["text"])
+    };
+    json!({
+        "model": model,
+        "agents": {"title": {"disabled": true}},
+        "compaction": {"auto": false},
+        "providers": {
+            input.provider_id: {
+                "name": input.provider_id,
+                "package": "@opencode/ai/providers/openai-compatible",
+                "settings": {
+                    "baseURL": format!("http://127.0.0.1:{port}/v1"),
+                    "apiKey": token,
+                    "transport": "http"
+                },
+                "models": {
+                    input.model_id: {
+                        "modelID": input.model_id,
+                        "capabilities": {"tools": true, "input": media, "output": ["text"]},
+                        "limit": {"context": 32768, "output": 8192}
+                    }
+                }
+            }
+        }
+    })
+}
+
+fn profile(
+    root: &Path,
+    directory: &str,
+    port: u16,
+    allow_write: bool,
+) -> Result<String, RuntimeFailure> {
+    let root = root.to_str().ok_or_else(refusal)?;
+    // JSON's quoted, escaped string subset is also a Seatbelt string literal
+    // for the paths admitted by the local launch.
+    let quote = |path: &str| {
+        if path.chars().any(char::is_control) {
+            return Err(refusal());
+        }
+        serde_json::to_string(path).map_err(|_| refusal())
+    };
+    let root = quote(root)?;
+    let write = if allow_write {
+        format!("(allow file-write* (subpath {}))", quote(directory)?)
+    } else {
+        String::new()
+    };
+    Ok(format!(
+        r#"(version 1)
+(allow default)
+(deny network*)
+(deny process-fork)
+(deny mach-lookup)
+(deny file-read* (subpath "/Library/Application Support/opencode") (subpath "/Library/Managed Preferences"))
+(deny file-write*)
+(allow file-write* (subpath {root}))
+{write}
+(allow network-bind (local ip "localhost:*"))
+(allow network-inbound (local ip "localhost:*"))
+(allow network-outbound (remote tcp4 "localhost:{port}"))"#
+    ))
+}
+
+struct LaunchRoot(PathBuf);
+
+impl LaunchRoot {
+    fn new(base: &Path) -> Result<Self, RuntimeFailure> {
+        let root = base
+            .canonicalize()
+            .map_err(|_| refusal())?
+            .join(format!("opencode-{}", token()?.as_str()));
+        let mut builder = DirBuilder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            builder.mode(0o700);
+        }
+        builder.create(&root).map_err(|_| refusal())?;
+        Ok(Self(root))
+    }
+
+    fn capture(&self, artifact: &Path) -> Result<PathBuf, RuntimeFailure> {
+        let source = File::open(artifact).map_err(|_| refusal())?;
+        if source.metadata().map_err(|_| refusal())?.len() != ARTIFACT_BYTES {
+            return Err(refusal());
+        }
+        let target = self.0.join("opencode");
+        let mut output = OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(&target)
+            .map_err(|_| refusal())?;
+        let mut input = source.take(ARTIFACT_BYTES + 1);
+        let mut digest = Sha256::new();
+        let mut buffer = vec![0; 1024 * 1024];
+        loop {
+            let count = input.read(&mut buffer).map_err(|_| refusal())?;
+            if count == 0 {
+                break;
+            }
+            let chunk = &buffer[..count];
+            digest.update(chunk);
+            output.write_all(chunk).map_err(|_| refusal())?;
+        }
+        if hex::encode(digest.finalize()) != ARTIFACT_SHA256 {
+            return Err(refusal());
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            output
+                .set_permissions(fs::Permissions::from_mode(0o500))
+                .map_err(|_| refusal())?;
+        }
+        Ok(target)
+    }
+}
+
+impl Drop for LaunchRoot {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn token() -> Result<Zeroizing<String>, RuntimeFailure> {
+    let mut value = Zeroizing::new([0; 24]);
+    getrandom::fill(value.as_mut()).map_err(|_| refusal())?;
+    Ok(Zeroizing::new(
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(value.as_ref()),
+    ))
+}
+
+fn refusal() -> RuntimeFailure {
+    failure(
+        "swallowtail.opencode.managed.launch_refused",
+        "OpenCode managed launch evidence could not be verified",
+    )
+}
+
+#[cfg(test)]
+pub(crate) fn prove_gateway_egress(root: &Path) {
+    use std::net::TcpListener;
+    use std::process::Command;
+
+    let gateway = TcpListener::bind("127.0.0.1:0").unwrap();
+    let other = TcpListener::bind("127.0.0.1:0").unwrap();
+    let allowed_port = gateway.local_addr().unwrap().port();
+    let blocked_port = other.local_addr().unwrap().port();
+    let profile = profile(root, root.to_str().unwrap(), allowed_port, false).unwrap();
+    let connect = |port: u16| {
+        Command::new("/usr/bin/sandbox-exec")
+            .args(["-p", &profile, "/usr/bin/nc", "-G", "1", "-z", "127.0.0.1"])
+            .arg(port.to_string())
+            .env_clear()
+            .output()
+            .unwrap()
+    };
+    assert!(connect(allowed_port).status.success());
+    assert!(!connect(blocked_port).status.success());
+    other.set_nonblocking(true).unwrap();
+    assert_eq!(
+        other.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+}

@@ -15,6 +15,7 @@ swallowtail-adapter-openai-compatible	swallowtail-protocol-openai-chat	^0.8.0
 swallowtail-adapter-openai-compatible	swallowtail-runtime	^0.8.0
 swallowtail-adapter-openai-compatible	swallowtail-transport-http	^0.8.0
 swallowtail-adapter-opencode	swallowtail-core	^0.8.0
+swallowtail-adapter-opencode	swallowtail-host-local	^0.8.0
 swallowtail-adapter-opencode	swallowtail-runtime	^0.8.0
 swallowtail-adapter-opencode	swallowtail-transport-http	^0.8.0
 swallowtail-adapter-pi	swallowtail-core	^0.8.0

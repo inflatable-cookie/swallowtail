@@ -259,7 +259,7 @@ impl OpenCodeModelSelection {
         self
     }
 
-    pub(super) fn into_parts(
+    pub(crate) fn into_parts(
         self,
     ) -> (
         ModelRouteId,
@@ -380,7 +380,7 @@ impl OpenCodeSessionProfileInput {
         self
     }
 
-    pub(super) fn into_parts(
+    pub(crate) fn into_parts(
         self,
     ) -> (
         RequestId,

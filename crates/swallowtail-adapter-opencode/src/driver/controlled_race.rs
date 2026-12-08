@@ -41,9 +41,24 @@ pub(crate) async fn race_controls<T, F>(
 where
     F: Future<Output = T>,
 {
+    race_with_wait(
+        work,
+        cancellation.map(swallowtail_runtime::ImmediateCancellation::wait_requested),
+        deadline,
+        abort,
+        on_interrupt,
+    )
+    .await
+}
+
+pub(crate) async fn race_with_wait<T>(
+    work: impl Future<Output = T>,
+    mut cancellation_wait: Option<swallowtail_runtime::BoxFuture<'_, ()>>,
+    mut deadline: Option<swallowtail_runtime::BoxFuture<'static, swallowtail_runtime::DeadlineObservation>>,
+    abort: &AtomicBool,
+    on_interrupt: OnInterrupt,
+) -> Race<T> {
     let mut work = std::pin::pin!(work);
-    let mut cancellation_wait = cancellation.map(swallowtail_runtime::ImmediateCancellation::wait_requested);
-    let mut deadline = deadline;
     let mut interrupt = None;
     let value = poll_fn(|context| {
         if let Poll::Ready(value) = work.as_mut().poll(context) {

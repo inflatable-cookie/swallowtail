@@ -13,6 +13,7 @@ use crate::activity::OpenCodeActivityProjection;
 use crate::activity::{ActivityEvent, ToolStatus};
 use crate::driver::input;
 use crate::failure::failure;
+use crate::managed::{ControlEndpoint, ManagedSession, PromptBudget, RetryEvidence};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -29,11 +30,11 @@ use swallowtail_runtime::{
     CallbackExchange, CallbackOperationId, CancellationAcknowledgement, CancellationControl,
     CleanupOutcome, Deadline, DeadlineObservation, HostServices, InteractiveSessionHandle,
     JoinedTask, OperationContent, OperationDetachmentAcknowledgement, OperationDetachmentControl,
-    OperationDetachmentScope, ProviderObservation, RequestId, RuntimeEvent, RuntimeEventKind,
-    RuntimeEventSender, RuntimeEventStream, RuntimeFailure, RuntimeSessionId, RuntimeTurnId,
-    ScopeId, SessionCleanupRequest, SessionResumeBinding, TerminalOutcome, TerminalOutcomeSender,
-    TerminalStatus, TokenUsage, TurnHandle, TurnRequest, WorkingResourceRef, runtime_event_channel,
-    terminal_outcome_channel,
+    OperationDetachmentScope, ProviderManagedRecoveryObservation, ProviderObservation, RequestId,
+    RuntimeEvent, RuntimeEventKind, RuntimeEventSender, RuntimeEventStream, RuntimeFailure,
+    RuntimeSessionId, RuntimeTurnId, ScopeId, SessionCleanupRequest, SessionResumeBinding,
+    TerminalOutcome, TerminalOutcomeSender, TerminalStatus, TokenUsage, TurnHandle, TurnRequest,
+    WorkingResourceRef, runtime_event_channel, terminal_outcome_channel,
 };
 use swallowtail_transport_http::HttpTransport;
 
@@ -102,9 +103,37 @@ impl Attachment {
             let _ = access.release(&services).await;
             return Err(binding_mismatch());
         }
+        let endpoint = ControlEndpoint {
+            url: access.endpoint.clone(),
+            auth: None,
+        };
+        V2SessionHandle::open_bound(config, services, access, endpoint, None).await
+    }
+}
+
+impl V2SessionHandle {
+    pub(crate) async fn open_bound(
+        config: V2SessionConfig,
+        services: HostServices,
+        mut access: AccessLeases,
+        endpoint: ControlEndpoint,
+        mut managed: Option<ManagedSession>,
+    ) -> Result<Self, RuntimeFailure> {
+        let policy = config
+            .plan
+            .requirements()
+            .session_access_policy()
+            .cloned()
+            .unwrap_or_else(|| SessionAccessPolicy::ambient_harness(ResourceAccess::Read));
+        let open_scope = scope("session", config.request_id.as_str())?;
+        let control = ReadControl {
+            cancellation: None,
+            deadline: config.deadline,
+        };
         let result = async {
             let read = super::Read {
-                endpoint: &access.endpoint,
+                endpoint: &endpoint.url,
+                auth: endpoint.auth.as_ref(),
                 directory: access.directory.as_deref(),
                 scope: open_scope.clone(),
                 services: &services,
@@ -193,6 +222,9 @@ impl Attachment {
         let (directory, provider_session_id, resume_binding) = match result {
             Ok(values) => values,
             Err(error) => {
+                if let Some(owner) = managed.as_mut() {
+                    let _ = owner.close().await;
+                }
                 let _ = access.release(&services).await;
                 return Err(error);
             }
@@ -208,7 +240,7 @@ impl Attachment {
             resume_binding,
             provider_session_id,
             directory,
-            endpoint: access.endpoint.clone(),
+            endpoint,
             services,
             access: Some(access),
             model: config.model,
@@ -217,6 +249,7 @@ impl Attachment {
             image_attachments: config.image_attachments,
             provider_callbacks: config.provider_callbacks,
             active_turn_detachment: config.active_turn_detachment,
+            managed,
             #[cfg(test)]
             owned_private_session_id: config.private_session_id,
         })
@@ -292,7 +325,7 @@ pub(crate) struct V2SessionHandle {
     resume_binding: SessionResumeBinding,
     provider_session_id: String,
     directory: String,
-    endpoint: String,
+    endpoint: ControlEndpoint,
     services: HostServices,
     access: Option<AccessLeases>,
     model: ModelRef,
@@ -301,6 +334,7 @@ pub(crate) struct V2SessionHandle {
     image_attachments: bool,
     provider_callbacks: bool,
     active_turn_detachment: bool,
+    managed: Option<ManagedSession>,
     #[cfg(test)]
     owned_private_session_id: Option<String>,
 }
@@ -336,8 +370,9 @@ impl V2SessionHandle {
         let response = HttpTransport::new()
             .execute(
                 delete_scope,
-                &self.endpoint,
-                delete(format!("/api/session/{private_id}")),
+                &self.endpoint.url,
+                self.endpoint
+                    .request(delete(format!("/api/session/{private_id}"))),
                 &self.services,
                 cancelled,
             )
@@ -444,7 +479,8 @@ impl InteractiveSessionHandle for V2SessionHandle {
             }
             let inbox_id = make_inbox_id(request.turn_id());
             let read = super::Read {
-                endpoint: &self.endpoint,
+                endpoint: &self.endpoint.url,
+                auth: self.endpoint.auth.as_ref(),
                 directory: Some(&self.directory),
                 scope: turn_scope.clone(),
                 services: &services,
@@ -468,6 +504,9 @@ impl InteractiveSessionHandle for V2SessionHandle {
                 .as_ref()
                 .is_some_and(|current| self.model.matches_current(current))
             {
+                if self.managed.is_some() {
+                    return Err(binding_mismatch());
+                }
                 let body =
                     serde_json::to_vec(&json!({"model": &self.model})).map_err(|_| malformed())?;
                 let switch_path = format!("{}/model", session_path(provider_ref)?);
@@ -543,6 +582,10 @@ impl InteractiveSessionHandle for V2SessionHandle {
                 (None, None)
             };
             let detachment_stream = Arc::clone(&stream_cancelled);
+            let budget = self
+                .managed
+                .as_ref()
+                .map(|owner| owner.new_budget(request.deadline()));
             let cancellation = Arc::new(V2TurnCancellation {
                 scope: turn_scope.clone(),
                 session_id: self.provider_session_id.clone(),
@@ -551,6 +594,7 @@ impl InteractiveSessionHandle for V2SessionHandle {
                 stream_cancelled: Arc::clone(&stream_cancelled),
                 requested: AtomicBool::new(false),
                 callbacks: callback_hub.clone(),
+                budget: budget.clone(),
             });
             let detachment = self.active_turn_detachment.then(|| {
                 Arc::new(V2TurnDetachment {
@@ -621,6 +665,9 @@ impl InteractiveSessionHandle for V2SessionHandle {
                 }
             };
             let prompt_path = format!("/api/session/{}/prompt", self.provider_session_id);
+            if let (Some(owner), Some(budget)) = (&self.managed, budget) {
+                owner.arm(budget);
+            }
             let prompt_cancelled = Arc::new(AtomicBool::new(false));
             let prompt_req_cancelled = Arc::clone(&prompt_cancelled);
             let prompt_response = complete_before_deadline(
@@ -628,8 +675,8 @@ impl InteractiveSessionHandle for V2SessionHandle {
                     HttpTransport::new()
                         .execute(
                             turn_scope.clone(),
-                            &self.endpoint,
-                            post(prompt_path, Some(prompt_body)),
+                            &self.endpoint.url,
+                            self.endpoint.request(post(prompt_path, Some(prompt_body))),
                             &services,
                             prompt_req_cancelled,
                         )
@@ -700,17 +747,31 @@ impl InteractiveSessionHandle for V2SessionHandle {
 
     fn close(
         mut self: Box<Self>,
-        _request: SessionCleanupRequest,
-        _services: HostServices,
+        request: SessionCleanupRequest,
+        services: HostServices,
     ) -> BoxFuture<'static, CleanupOutcome> {
-        Box::pin(async move {
+        let owned = self.managed.is_some();
+        let host = self.resume_binding.execution_host_id().clone();
+        let cleanup = Box::pin(async move {
             let turn_cleanup = self.stop_active_turn().await;
+            let owned_cleanup = match self.managed.take() {
+                Some(mut owner) => cleanup_from_result(owner.close().await),
+                None => CleanupOutcome::NotApplicable,
+            };
             let access_cleanup = match self.access.take() {
                 Some(mut access) => access.release(&self.services).await,
                 None => CleanupOutcome::NotApplicable,
             };
-            CleanupOutcome::merge(turn_cleanup, access_cleanup)
-        })
+            CleanupOutcome::merge(
+                CleanupOutcome::merge(turn_cleanup, owned_cleanup),
+                access_cleanup,
+            )
+        });
+        if owned {
+            swallowtail_runtime::bound_session_cleanup(host, request, services, cleanup)
+        } else {
+            cleanup
+        }
     }
 }
 
@@ -782,11 +843,12 @@ impl TurnHandle for V2TurnHandle {
 struct V2TurnCancellation {
     scope: ScopeId,
     session_id: String,
-    endpoint: String,
+    endpoint: ControlEndpoint,
     services: HostServices,
     stream_cancelled: Arc<AtomicBool>,
     requested: AtomicBool,
     callbacks: Option<V2CallbackHub>,
+    budget: Option<Arc<PromptBudget>>,
 }
 
 impl V2TurnCancellation {
@@ -799,6 +861,9 @@ impl V2TurnCancellation {
         interrupt_deadline: Option<Deadline>,
     ) -> Result<CancellationAcknowledgement, RuntimeFailure> {
         let already = self.requested.swap(true, Ordering::SeqCst);
+        if let Some(budget) = &self.budget {
+            budget.close();
+        }
         self.stream_cancelled.store(true, Ordering::SeqCst);
         if let Some(callbacks) = &self.callbacks {
             callbacks.abandon(CallbackAbandonment::TurnCancelled);
@@ -814,8 +879,8 @@ impl V2TurnCancellation {
                 HttpTransport::new()
                     .execute(
                         self.scope.clone(),
-                        &self.endpoint,
-                        post(path, None),
+                        &self.endpoint.url,
+                        self.endpoint.request(post(path, None)),
                         &self.services,
                         interrupt_req_cancelled,
                     )
@@ -1048,9 +1113,40 @@ async fn pump_turn(pump: V2TurnPump) {
     let mut usage_step_ids = BTreeSet::new();
     let mut tool_names: BTreeMap<String, String> = BTreeMap::new();
     let mut activity = OpenCodeActivityProjection::new(turn_id);
+    let mut retry_evidence = RetryEvidence::default();
 
     let status = loop {
-        match next_signal(&mut subscription, &mut deadline_wait).await {
+        let signal = next_signal(&mut subscription, &mut deadline_wait).await;
+        if let TurnSignal::Data(data) = &signal
+            && let Some(budget) = &cancellation.budget
+        {
+            let evidence =
+                retry_evidence.observe(data, &cancellation.session_id, &inbox_id, budget);
+            let projected = match evidence {
+                Ok(Some(observation)) => {
+                    let event = RuntimeEventKind::ProviderObservation(
+                        ProviderObservation::ManagedRecovery(observation),
+                    );
+                    match events.send(RuntimeEvent::new(sequence, event)) {
+                        Ok(()) => {
+                            sequence += 1;
+                            continue;
+                        }
+                        Err(error) => Err(error),
+                    }
+                }
+                Ok(None) => Ok(()),
+                Err(error) => Err(error),
+            };
+            if let Err(error) = projected {
+                let abort = cancellation.request_bounded().await;
+                break (
+                    TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
+                    cleanup_from_result(abort.map(|_| ())),
+                );
+            }
+        }
+        match signal {
             TurnSignal::Deadline => {
                 let abort = cancellation.request_bounded().await;
                 break (
@@ -1552,6 +1648,19 @@ async fn pump_turn(pump: V2TurnPump) {
                     }
                 }
                 Ok(V2Event::ExecutionSucceeded) => {
+                    if cancellation
+                        .budget
+                        .as_ref()
+                        .is_some_and(|budget| budget.exhausted())
+                    {
+                        break (
+                            TerminalStatus::RuntimeFailed(SafeDiagnostic::new(
+                                "swallowtail.opencode.managed.settlement_invalid",
+                                "OpenCode reported success after the gateway rejected a provider request",
+                            )),
+                            CleanupOutcome::Clean,
+                        );
+                    }
                     if usage.is_some() {
                         break (TerminalStatus::Completed, CleanupOutcome::Clean);
                     }
@@ -1564,6 +1673,31 @@ async fn pump_turn(pump: V2TurnPump) {
                     );
                 }
                 Ok(V2Event::ExecutionFailed) => {
+                    if let Some(budget) = &cancellation.budget
+                        && budget.exhausted()
+                    {
+                        let event = RuntimeEventKind::ProviderObservation(
+                            ProviderObservation::ManagedRecovery(
+                                ProviderManagedRecoveryObservation::BudgetExhausted {
+                                    maximum_requests: budget.maximum(),
+                                },
+                            ),
+                        );
+                        if let Err(error) = events.send(RuntimeEvent::new(sequence, event)) {
+                            break (
+                                TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
+                                CleanupOutcome::Clean,
+                            );
+                        }
+                        sequence += 1;
+                        break (
+                            TerminalStatus::ProviderFailed(SafeDiagnostic::new(
+                                "swallowtail.opencode.managed.budget_exhausted",
+                                "OpenCode model gateway refused a request beyond the prompt budget",
+                            )),
+                            CleanupOutcome::Clean,
+                        );
+                    }
                     break (
                         TerminalStatus::ProviderFailed(SafeDiagnostic::new(
                             "swallowtail.opencode.v2.provider_failed",
@@ -1595,6 +1729,10 @@ async fn pump_turn(pump: V2TurnPump) {
         }
     };
 
+    if let Some(budget) = &cancellation.budget {
+        budget.close();
+        budget.join().await;
+    }
     let stream_cleanup = cleanup_from_result(subscription.close().await);
     let callback_cleanup = match &callback_hub {
         Some(callbacks) => {

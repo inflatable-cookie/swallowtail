@@ -261,8 +261,8 @@ pub use provider_instance_catalogue::{
 pub use provider_observation::{
     BilledCostObservation, BilledCostSemantics, BilledCostSource, Currency,
     DirectAttemptFinishObservation, DirectAttemptUsageObservation, ProviderFinishReason,
-    ProviderObservation, QuotaObservation, QuotaState, RateLimitKind, RateLimitObservation,
-    TokenUsage,
+    ProviderManagedRecoveryObservation, ProviderObservation, QuotaObservation, QuotaState,
+    RateLimitKind, RateLimitObservation, TokenUsage,
 };
 pub use provider_operation_checkpoint::{
     PersistedProviderOperationCheckpoint, ProviderOperationCheckpoint,

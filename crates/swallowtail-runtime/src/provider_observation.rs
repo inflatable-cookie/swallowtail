@@ -340,6 +340,27 @@ impl BilledCostObservation {
     }
 }
 
+/// Ordered evidence from a harness whose model dispatches are bounded before send.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ProviderManagedRecoveryObservation {
+    /// The harness scheduled recovery after a request counted at the dispatch boundary.
+    RetryScheduled {
+        /// Request ordinal counted by the enforcing boundary, starting at one.
+        after_request: u32,
+        /// Total requests authorized for this submitted prompt.
+        maximum_requests: u32,
+        /// The harness's next-retry timestamp, in Unix epoch milliseconds.
+        next_retry_at_unix_ms: u64,
+        /// Ordered native record position within the selected provider aggregate.
+        provider_sequence: u64,
+    },
+    /// The enforcing boundary refused a request before it could reach the provider.
+    BudgetExhausted {
+        /// Total requests already admitted for the prompt.
+        maximum_requests: u32,
+    },
+}
+
 /// Portable provider metadata observed during an operation.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ProviderObservation {
@@ -355,6 +376,8 @@ pub enum ProviderObservation {
     RateLimit(RateLimitObservation),
     /// Provider quota state.
     Quota(QuotaObservation),
+    /// Safe retry timing and gateway budget evidence for a managed prompt.
+    ManagedRecovery(ProviderManagedRecoveryObservation),
     /// Representation-aware correlation with a provider request.
     RequestCorrelation(ProviderRequestRef),
 }

@@ -2,6 +2,7 @@ use super::events::{V2FormFieldKind, V2FormOption, V2FormRequest, V2PermissionRe
 use super::{complete_before_deadline, delete, execute_tracked, post};
 use crate::driver::callback::permission_namespace;
 use crate::failure::failure;
+use crate::managed::ControlEndpoint;
 use futures_core::Stream;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -70,7 +71,7 @@ struct ResponseContext {
     state: Arc<Mutex<State>>,
     scope: ScopeId,
     session_id: String,
-    endpoint: String,
+    endpoint: ControlEndpoint,
     services: HostServices,
     cancelled: Arc<AtomicBool>,
 }
@@ -79,7 +80,7 @@ impl V2CallbackHub {
     pub(super) fn new(
         scope: ScopeId,
         session_id: String,
-        endpoint: String,
+        endpoint: ControlEndpoint,
         services: HostServices,
     ) -> (Self, CallbackExchange) {
         let cancelled = Arc::new(AtomicBool::new(false));
@@ -454,8 +455,8 @@ impl CallbackResponder for ResponseContext {
             };
             let response = execute_tracked(
                 self.scope.clone(),
-                self.endpoint.clone(),
-                request,
+                self.endpoint.url.clone(),
+                self.endpoint.request(request),
                 &self.services,
                 request_cancelled,
                 worker_guard,

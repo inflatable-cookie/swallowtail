@@ -88,15 +88,10 @@ explicit owner. Detachment never manufactures an owner.
 
 ## First Production Mapping
 
-`opencode.http` implements active-turn detachment for explicitly selected
-read-only interactive sessions on exact OpenCode `2.4.5`. The profile
-requires durable provider-session preservation and a persisted
-`SessionResumeBinding`. Persist the handle’s provider inbox reference for
-exact terminal reconciliation.
-
-Detachment stops and joins the local SSE attachment. The OpenCode server
-and provider session continue under the existing external owner. The
-detachment profile is callback-free.
+The prior `opencode.http` attached interaction proved callback-free local
+SSE close and exact inbox reconciliation on OpenCode 2.4.5. The owned
+prompting entry uses the gateway agreement and keeps the foreground server
+tied to its session. [OpenCode admission](042-harness-managed-recovery-and-active-turn-reattachment.md#opencode-http).
 
 ## Kimi Local-Server Mapping
 

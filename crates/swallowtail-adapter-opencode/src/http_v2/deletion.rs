@@ -85,6 +85,7 @@ impl Attachment {
             }
             let read = Read {
                 endpoint: &access.endpoint,
+                auth: None,
                 directory: access.directory.as_deref(),
                 scope: scope.clone(),
                 services,

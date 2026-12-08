@@ -70,9 +70,10 @@ disconnects or repeated events.
 ### OpenCode HTTP
 
 On 2026-12-07 Tom ended 1.x HTTP qualification and selected OpenCode 2.
-The v2 route qualifies callback-free local detachment and read-only
-reconciliation through its regular session API. Managed provider recovery
-and stream reattachment are outside the qualified v2 claim.
+The attached entry qualifies read-only reconciliation through its regular
+session API. The callback-free detachment mapping belongs to the earlier
+attached interactive profile. The owned prompting entry has managed provider
+recovery and keeps the foreground server coupled to the session.
 [Research 501](../../research/501-opencode-http-2-4-5-feasibility.md) records
 the missing structured-output input and the boundaries of volatile SSE.
 
@@ -89,6 +90,23 @@ qualification lands. Catalogue, history, reconciliation, import, and
 deletion roles send no model requests and are outside this admission rule. Shared
 preparation remains available for them. Prompting roles require a separate
 prepared entry binding recovery selection before discovery (swallowtail#328).
+
+On 2026-12-08 Tom chose a Swallowtail-owned launch and host-enforced budget
+for exact OpenCode 2.4.5. The attached entry stays read-only. The new prompting
+entry binds an explicit `ManagedAllowed` agreement before discovery. The
+launch owns the isolated configuration and home, proves that project
+configuration cannot supersede them for the selected directory, and suppresses
+native title generation.
+
+All provider requests must cross the same host gateway. Its caller-visible
+budget defaults to three total provider requests per submitted prompt. The
+gateway counts requests before forwarding, refuses the first excess request,
+and supplies exact evidence for failed settlement. OpenCode's ordered native
+next-retry timestamp supplies timing evidence. Attempt numbers come from
+the gateway. Any provider path outside that enforcement boundary blocks
+qualification. The v0.8.0 hold continues until the owned path qualifies.
+[Research 506](../../research/506-opencode-http-2-4-5-retry-queue.md) records
+the native evidence and the host-gateway proof.
 
 ### OpenCode ACP recovery design
 

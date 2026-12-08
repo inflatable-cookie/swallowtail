@@ -66,7 +66,7 @@ fn serve(responder: impl FnOnce(TcpStream) + Send + 'static) -> String {
     endpoint
 }
 
-fn read_request(stream: &mut TcpStream) {
+fn read_request(stream: &mut TcpStream) -> Vec<u8> {
     let mut request = Vec::new();
     let mut chunk = [0u8; 1024];
     while !request.windows(4).any(|window| window == b"\r\n\r\n") {
@@ -75,6 +75,7 @@ fn read_request(stream: &mut TcpStream) {
             Ok(read) => request.extend_from_slice(&chunk[..read]),
         }
     }
+    request
 }
 
 fn write_all(stream: &mut TcpStream, bytes: &[u8]) {
@@ -146,6 +147,30 @@ fn unary_exchange_returns_the_bounded_response() {
         response.headers.get("x-request-id").map(String::as_str),
         Some("fixture-id")
     );
+}
+
+#[test]
+fn single_dispatch_delivers_417_without_expectation_resend() {
+    let endpoint = serve(|mut stream| {
+        let request = String::from_utf8(read_request(&mut stream)).unwrap();
+        assert!(request.starts_with("POST /route HTTP/1.1\r\n"));
+        assert!(!request.to_ascii_lowercase().contains("\r\nexpect:"));
+        write_all(
+            &mut stream,
+            b"HTTP/1.1 417 Expectation Failed\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        );
+    });
+    let response = HttpTransport::new()
+        .execute_blocking(
+            &endpoint,
+            HttpRequest::new(Method::Post, "/route")
+                .with_single_dispatch_http1()
+                .with_header("Expect", "100-continue")
+                .with_body(b"fixture payload".to_vec()),
+            &cancelled(),
+        )
+        .expect("the first provider response must reach the caller");
+    assert_eq!(response.status, 417);
 }
 
 #[test]

@@ -17,6 +17,7 @@ next one above the highest on main.
 
 ## Research Records
 
+- [506 OpenCode 2.4.5 HTTP retry queue](./506-opencode-http-2-4-5-retry-queue.md) — traces the separate retry schedules, full retry wire records, and title-agent configuration.
 - [505 Claude Agent SDK 0.3.337 identity](./505-claude-agent-sdk-0-3-337-identity.md) — freezes all 15 official wrapper/native hops above 0.3.322, including the external MCP initialize default from 0.3.333.
 - [504 OpenCode 2.4.5 HTTP shipped qualification](./504-opencode-http-2-4-5-qualification.md) — exact v2 executable and prepared route against a loopback model.
 - [503 Compatible Chat facade evidence](./503-compatible-chat-facade-evidence.md) — fake-endpoint qualification of `openai-compatible.chat` across the four endpoint descriptors.

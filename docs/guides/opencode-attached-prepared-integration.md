@@ -1,22 +1,12 @@
-# OpenCode Attached Prepared Integration
+# OpenCode HTTP Prepared Integration
 
-Interactive open, load, and resume refuse the default `Prohibited` recovery
-posture before session effects. `ManagedAllowed` qualification is pending
-(`lane:opencode-2`). Shared preparation and read-only roles remain available.
+`opencode.http` uses two prepared entries in `swallowtail-adapter-opencode`.
+`prepare_opencode_attached` reads an approved external server and provides a
+separate inactive-delete operation. `prepare_opencode_owned` launches the
+frozen OpenCode 2.4.5 Darwin arm64 binary for prompting with explicit
+`ProviderRecoveryPolicy::ManagedAllowed`. Both use `swallowtail.opencode.http`.
 
-Use the prepared facade to connect to an operator-managed OpenCode HTTP
-server. Swallowtail observes and invokes the selected service. It does not
-start, stop, configure, authenticate, update, or recover the server.
-New to the shared vocabulary? Read [Key Concepts](key-concepts.md).
-
-The route is `opencode.http` in `swallowtail-adapter-opencode`, with driver ID
-`swallowtail.opencode.http`. Use it for an already running OpenCode server when
-the application needs catalogue, import, history pages, reconciliation, or
-inactive-session delete. Interactive sessions are currently refused. Reject it when the
-application must own server startup or shutdown, requires ACP, or cannot
-provide an approved endpoint and delegated credential lease.
-
-## Explicit Inputs
+## Attached Inputs
 
 Preparation requires:
 
@@ -66,12 +56,31 @@ An OpenCode variant is native configuration. The shipped proof confirms an
 exact configured variant applies its reasoning setting to the selected model
 transport. The route exposes no portable reasoning selection.
 
-## Interactive Sessions
+## Owned Interactive Sessions
 
-`prepare_session` still builds a session profile, but open, load, and resume
-refuse before session effects until managed recovery admission is qualified.
-The prior wire proof covers callbacks, PNG input, interruption, detachment,
-and replay; it does not authorize prompting while admission is unavailable.
+Prepare one new session with an `OpenCodeOwnedTarget` from the local host's
+approved executable and private storage root. Supply the caller's working
+resource, model route, startup deadline and cancellation control. The owned
+access profile uses a host-approved Chat Completions origin and API-key lease.
+Select `ManagedAllowed` and optionally pass a positive request maximum. The
+default is three total provider requests per prompt, including the first
+request and ordinary model steps after callbacks.
+
+The launch checks the executable digest, uses an isolated home, disables
+project config discovery and title generation, and verifies the effective
+configuration after plugin activation. A local network sandbox permits the
+process to contact only the gateway. The gateway forwards to the approved
+provider audience and holds the API key.
+
+`ProviderObservation::ManagedRecovery` reports the gateway's request count
+and the native next-retry timestamp. An excess request is refused before
+forwarding and the turn settles as failed. Close joins the active turn and
+gateway, stops the owned server and releases local access.
+
+PNG input and permission or form exchanges are explicit session options.
+Owned sessions are ephemeral. Load, resume, detachment and reattachment stay
+unavailable. The attached entry always refuses open, load and resume.
+[Exact retry evidence](../research/506-opencode-http-2-4-5-retry-queue.md).
 
 ## External Session Catalogue And Import
 
@@ -86,7 +95,7 @@ catalogue plus an explicit model route and the same working resource. Import
 repeats the exact identity, lookup, directory, title, update-time, server
 revision, root, archive, and idle-status checks before issuing a normal
 `SessionResumeBinding`. Import and history remain available, but interactive
-load and resume refuse pending recovery admission.
+load and resume refuse under the attached admission policy.
 
 Child, active, archived, changed, or missing sessions issue no import
 binding. The catalogue cursor is bound to the logical plan and resolved
@@ -112,7 +121,7 @@ turn, optional provider turn, bounds, and deadline. Then call
 `prepare_session_reconciliation` and `reconcile`. The read-only operation
 classifies retained session state without prompting, aborting, answering a
 callback, or granting attachment or management authority. A settled result may form a restoration plan, but interactive attachment
-still refuses pending recovery admission; active or ambiguous work stays
+still refuses under the attached admission policy; active or ambiguous work stays
 observational. Pass the handle’s exact inbox reference to attribute a terminal result. Without
 it, reconciliation reports session-scoped observations.
 
@@ -134,8 +143,8 @@ when a shipped API provides the required input.
 
 ## Delete, Failures, And Unsupported Capabilities
 
-An interactive handle exposes an opaque management binding. After closing the
-handle, pass that binding to `prepare_delete_session`; a raw OpenCode session
+Use an exact external session management binding with
+`prepare_delete_session`; a raw OpenCode session
 ID cannot authorize deletion. The typed effect reports provider-data deletion
 with provider-defined descendant scope. Unknown, active, drifted,
 cross-instance, and cross-resource bindings fail closed. Unverified-newer
@@ -147,9 +156,9 @@ Handle failures through portable classification and retain the exact
 frames, server logs, question text, permission display, or provider prose to
 infer retry, auth, terminal, or cleanup truth.
 
-The prepared route exposes no archive, restore, native close, external search,
-consumer-tool exchange, output-token limit, billed-cost evidence, provider
-managed retry, owned server lifecycle, or public subagent control. New claims
+The prepared route exposes no archive, restore, native session close, external
+search, consumer-tool exchange, output-token limit, billed-cost evidence or
+public subagent control. New claims
 require an exact server surface, qualified release evidence, prepared-plan and
 access binding, bounded fixtures, lifecycle tests, and route-matrix coverage.
 

@@ -63,7 +63,7 @@ addable-route handoff. Recover the old interfaces and frozen evidence from
 | `codex.exec` | 1 | Soundcheck | consumer route | nothing | retained |
 | `claude-agent.sdk` | 1 | Bovine | consumer route; registered tools and Longhorn MCP carrier | nothing | retained |
 | `pi.sdk-sidecar` | 1 | none | core route choice; only Pi route with qualified load/resume | nothing | retained |
-| `opencode.http` | 1 | none | core route choice | Exact `2.4.5` on `opencode.server`. Structured runs are a [provider limitation](../../research/501-opencode-http-2-4-5-feasibility.md). Internal provider retry refuses `Prohibited` ([Contract 042](../contracts/042-harness-managed-recovery-and-active-turn-reattachment.md#opencode-http)). | `ManagedAllowed` qualification pending; v0.8.0 held |
+| `opencode.http` | 1 | none | core route choice | Exact `2.4.5` on `opencode.server`. Structured runs are a [provider limitation](../../research/501-opencode-http-2-4-5-feasibility.md). Owned interactive sessions require `ManagedAllowed` and a pre-send gateway budget ([Contract 042](../contracts/042-harness-managed-recovery-and-active-turn-reattachment.md#opencode-http)). | Owned Darwin arm64 prompting, attached non-prompting roles. v0.8.0 held pending qualification. |
 | `goose.acp` | ACP | none | thin ACP harness | none | generic ACP (M1) |
 | `kiro.acp` | ACP | none | thin ACP harness | none | generic ACP (M1), with the Contract 023 owner-state boundary |
 | `cline.acp` | ACP | none | thin ACP harness | post-open active-session consumer-route projection rows (wire-acknowledged plan state and model observation; `producer_gap`, `lane:reframe-0-8`); upstream `session/load` (`producer_gap`, `lane:reframe-0-8`, Q-006) | generic ACP (M2) |

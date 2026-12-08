@@ -115,7 +115,7 @@ impl AccessLeases {
     /// Resolves the session working resource and binds its directory. Every
     /// failure past the credential acquisition releases that credential lease
     /// through the caller's `release`.
-    async fn attach_resource(
+    pub(crate) async fn attach_resource(
         &mut self,
         scope: ScopeId,
         services: &HostServices,

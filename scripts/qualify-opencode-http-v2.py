@@ -65,6 +65,22 @@ class Model(Handler):
             if isinstance(user, str)
             else next(part["text"] for part in user if part["type"] == "text")
         )
+        owned = self.headers.get("Authorization") == "Bearer fixture-provider-key"
+        if owned:
+            assert body.get("tools"), "title generation must stay disabled on the owned route"
+        if text in ("retry succeed", "retry exhaust", "retry cancel", "retry deadline"):
+            assert self.headers.get("Authorization") == "Bearer fixture-provider-key"
+            requests = self.server.retry_requests.setdefault(text, [])
+            requests.append(body)
+            assert requests[0] == body
+            if text == "retry succeed" and len(requests) > 1:
+                self.stream_text("Recovered fixture reply")
+            else:
+                self.send_response(500)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(b'{"error":{"message":"private synthetic retry marker"}}')
+            return
         if not body.get("tools"):
             self.stream_text("Fixture title")
             return
@@ -95,10 +111,7 @@ class Model(Handler):
             assert "Blue" in str(results[-1])
             assert "Square, Circle" in str(results[-1])
             self.server.effects.add("form")
-        if text in ("cancel", "detach"):
-            self.stream_text(f"{text} started", hold=text)
-        else:
-            self.stream_text("Fixture reply")
+        self.stream_text("Fixture reply")
 
     def begin(self):
         self.send_response(200)
@@ -140,17 +153,10 @@ class Model(Handler):
         )
         self.finish_stream("tool_calls")
 
-    def stream_text(self, text, hold=None):
+    def stream_text(self, text):
         self.begin()
         self.chunk({"role": "assistant", "content": text})
-        if hold is not None:
-            release = self.server.fixture / f"release-{hold}"
-            wait_until(release.is_file, timeout=35)
-        try:
-            self.finish_stream("stop")
-        except (BrokenPipeError, ConnectionResetError):
-            if hold != "cancel":
-                raise
+        self.finish_stream("stop")
 
 
 class Gateway(Handler):
@@ -158,8 +164,8 @@ class Gateway(Handler):
         # The adapter binds the delegated lease and this host-approved audience.
         # The gateway owns synthetic Basic authentication.
         assert self.headers.get("Authorization") is None
-        if self.command == "POST" and self.path.endswith("/model"):
-            self.server.model_switches.append(self.path)
+        if self.command == "POST":
+            self.server.posts.append(self.path)
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         headers = {"Authorization": AUTHORIZATION}
         for header in ("Content-Type", "Accept"):
@@ -372,14 +378,36 @@ def prove_native(port, workspace, model):
     call(port, "/api/info")
 
 
-def run_prepared(port, fixture, workspace):
+def seed_attached_session(port, workspace):
+    session_id = "ses_swallowtail_attached_fixture"
+    turn_id = "msg_swallowtail_attached_history"
+    query = urllib.parse.urlencode({"location[directory]": str(workspace)})
+    wait_until(lambda: read(port, f"/api/plugin?{query}"))
+    create = {
+        "id": session_id,
+        "title": "Attached history fixture",
+        "location": {"directory": str(workspace)},
+        "model": {"id": "coder", "providerID": "fixture"},
+    }
+    assert json.loads(call(port, "/api/session", create))["data"]["id"] == session_id
+    route = f"/api/session/{session_id}"
+    call(port, route + "/prompt", {"text": "attached fixture history", "id": turn_id})
+    wait_until(lambda: read(port, route).get("outcome") == "succeeded")
+    return session_id, turn_id
+
+
+def run_prepared(port, fixture, workspace, model_port):
+    session_id, turn_id = seed_attached_session(port, workspace)
     with listener(Gateway) as gateway:
         gateway.upstream = port
-        gateway.model_switches = []
+        gateway.posts = []
         env = os.environ | {
             "SWALLOWTAIL_OPENCODE_FIXTURE_ENDPOINT": f"http://127.0.0.1:{gateway.server_port}",
             "SWALLOWTAIL_OPENCODE_FIXTURE_ROOT": str(fixture),
             "SWALLOWTAIL_OPENCODE_FIXTURE_WORKSPACE": str(workspace),
+            "SWALLOWTAIL_OPENCODE_FIXTURE_UPSTREAM": f"http://127.0.0.1:{model_port}",
+            "SWALLOWTAIL_OPENCODE_FIXTURE_ATTACHED_SESSION": session_id,
+            "SWALLOWTAIL_OPENCODE_FIXTURE_ATTACHED_TURN": turn_id,
         }
         command = [
             "bash",
@@ -400,15 +428,12 @@ def run_prepared(port, fixture, workspace):
                 status = test.wait(timeout=240)
                 if status:
                     raise SystemExit(status)
-                assert not gateway.model_switches, (
-                    "default sessions should preserve the selected model"
-                )
+                assert not gateway.posts, ("Unexpected attached POSTs", gateway.posts)
             finally:
                 if test.poll() is None:
                     os.killpg(test.pid, signal.SIGKILL)
                     test.wait()
-                for reason in ("cancel", "detach"):
-                    (fixture / f"release-{reason}").touch()
+        call(port, f"/api/session/{session_id}", expected=404)
 
 
 def main():
@@ -434,16 +459,22 @@ def main():
         workspace = fixture / "workspace"
         workspace.mkdir()
         with listener(Model) as model:
-            model.fixture = fixture
             model.effects = set()
+            model.retry_requests = {}
             with opencode(executable, fixture, workspace, model.server_port) as port:
                 openapi = call(port, "/openapi.json")
                 assert (
                     hashlib.sha256(openapi).hexdigest() == identity["openapi"]["sha256"]
                 )
-                run_prepared(port, fixture, workspace)
+                run_prepared(port, fixture, workspace, model.server_port)
                 prove_native(port, workspace, model)
                 assert {"variant", "form", "png"} <= model.effects
+                assert {case: len(requests) for case, requests in model.retry_requests.items()} == {
+                    "retry succeed": 2,
+                    "retry exhaust": 3,
+                    "retry cancel": 1,
+                    "retry deadline": 1,
+                }
                 call(port, "/api/info")
     print("OpenCode 2.4.5 shipped-artifact qualification passed")
 

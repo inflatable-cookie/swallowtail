@@ -506,10 +506,19 @@ pub swallowtail_runtime::ProviderFinishReason::ContentFiltered
 pub swallowtail_runtime::ProviderFinishReason::InsufficientResources
 pub swallowtail_runtime::ProviderFinishReason::Length
 pub swallowtail_runtime::ProviderFinishReason::Stop
+pub enum swallowtail_runtime::ProviderManagedRecoveryObservation
+pub swallowtail_runtime::ProviderManagedRecoveryObservation::BudgetExhausted
+pub swallowtail_runtime::ProviderManagedRecoveryObservation::BudgetExhausted::maximum_requests: u32
+pub swallowtail_runtime::ProviderManagedRecoveryObservation::RetryScheduled
+pub swallowtail_runtime::ProviderManagedRecoveryObservation::RetryScheduled::after_request: u32
+pub swallowtail_runtime::ProviderManagedRecoveryObservation::RetryScheduled::maximum_requests: u32
+pub swallowtail_runtime::ProviderManagedRecoveryObservation::RetryScheduled::next_retry_at_unix_ms: u64
+pub swallowtail_runtime::ProviderManagedRecoveryObservation::RetryScheduled::provider_sequence: u64
 pub enum swallowtail_runtime::ProviderObservation
 pub swallowtail_runtime::ProviderObservation::BilledCost(swallowtail_runtime::BilledCostObservation)
 pub swallowtail_runtime::ProviderObservation::DirectAttemptFinish(swallowtail_runtime::DirectAttemptFinishObservation)
 pub swallowtail_runtime::ProviderObservation::DirectAttemptUsage(swallowtail_runtime::DirectAttemptUsageObservation)
+pub swallowtail_runtime::ProviderObservation::ManagedRecovery(swallowtail_runtime::ProviderManagedRecoveryObservation)
 pub swallowtail_runtime::ProviderObservation::Quota(swallowtail_runtime::QuotaObservation)
 pub swallowtail_runtime::ProviderObservation::RateLimit(swallowtail_runtime::RateLimitObservation)
 pub swallowtail_runtime::ProviderObservation::RequestCorrelation(swallowtail_core::provider_reference::ProviderRequestRef)

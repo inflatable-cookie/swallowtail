@@ -8,9 +8,10 @@ use swallowtail_core::{
 };
 use swallowtail_protocol_acp::{DEFAULT_MAX_BUFFER_BYTES, DEFAULT_MAX_FRAME_BYTES, FramingLimits};
 use swallowtail_runtime::{
-    BoxFuture, EnvironmentRef, ExecutableRef, HostServices, InteractiveSessionDriver,
-    InteractiveSessionHandle, OpenSessionRequest, ProcessHandle, ProcessRequest, ResourceLease,
-    ResumeSessionRequest, RuntimeFailure, ScopeId, validate_session_resource_lease,
+    BoxFuture, CredentialLease, EnvironmentRef, ExecutableRef, HostServices,
+    InteractiveSessionDriver, InteractiveSessionHandle, OpenSessionRequest, ProcessHandle,
+    ProcessRequest, ResourceLease, ResumeSessionRequest, RuntimeFailure, ScopeId,
+    validate_session_resource_lease,
 };
 
 mod validation;
@@ -108,12 +109,52 @@ impl InteractiveSessionDriver for AcpDriver {
                 request.request_id().as_str()
             ))
             .map_err(|_| self.harness.malformed())?;
+            let credential = if self.harness.access.requires_credential_reference {
+                let credential_service = services
+                    .credential()
+                    .cloned()
+                    .expect("validated credential service");
+                let credential_ref = plan
+                    .credential_reference()
+                    .expect("validated credential reference")
+                    .clone();
+                let lease = credential_service
+                    .acquire(
+                        scope.clone(),
+                        credential_ref.clone(),
+                        plan.endpoint_audience().clone(),
+                    )
+                    .await?;
+                if lease.scope() != &scope
+                    || lease.reference() != &credential_ref
+                    || lease.audience() != plan.endpoint_audience()
+                    || !matches!(lease, CredentialLease::Delegated(_))
+                {
+                    let _ = credential_service.release(lease).await;
+                    return Err(self.harness.failure(
+                        RouteFailure::CredentialLeaseRejected,
+                        format!(
+                            "{} ACP requires a matching delegated credential lease",
+                            self.harness.label
+                        ),
+                    ));
+                }
+                Some(lease)
+            } else {
+                None
+            };
             let resource_service = services
                 .working_resource()
                 .cloned()
                 .expect("validated working-resource service");
-            let resource_access = self.session_resource_access(&plan)?;
-            let resource = resource_service
+            let resource_access = match self.session_resource_access(&plan) {
+                Ok(access) => access,
+                Err(error) => {
+                    release_credential(&services, credential).await;
+                    return Err(error);
+                }
+            };
+            let resource = match resource_service
                 .resolve(
                     scope.clone(),
                     request
@@ -123,23 +164,33 @@ impl InteractiveSessionDriver for AcpDriver {
                     resource_access,
                     ResourceRepresentation::Filesystem,
                 )
-                .await?;
+                .await
+            {
+                Ok(resource) => resource,
+                Err(error) => {
+                    release_credential(&services, credential).await;
+                    return Err(error);
+                }
+            };
             if let Err(error) = validate_session_resource_lease(
                 request.access_policy(),
                 request.working_resource().expect("validated resource"),
                 &resource,
             ) {
                 let _ = resource_service.release(resource).await;
+                release_credential(&services, credential).await;
                 return Err(error);
             }
             let result = self
                 .start_session(&plan, &request, &services, scope, resource, selected)
                 .await;
             match result {
-                Ok(session) => Ok(Box::new(session) as Box<dyn InteractiveSessionHandle>),
+                Ok(session) => Ok(Box::new(session.with_credential_lease(credential))
+                    as Box<dyn InteractiveSessionHandle>),
                 Err(pair) => {
                     let (error, resource) = *pair;
                     let _ = resource_service.release(resource).await;
+                    release_credential(&services, credential).await;
                     Err(error)
                 }
             }
@@ -213,6 +264,14 @@ impl AcpDriver {
             move |connection| async move {
                 let initialize = connection.initialize().await?;
                 harness.validate_initialize(&initialize, &selected)?;
+                if let Some(auth) = harness.post_initialize_auth {
+                    let params = if auth.headless_meta {
+                        json!({"methodId": auth.method_id, "_meta": {"headless": true}})
+                    } else {
+                        json!({"methodId": auth.method_id})
+                    };
+                    let _ = connection.request("authenticate", params).await?;
+                }
                 let mcp_servers = harness.production_mcp_servers(http_mcp.as_ref())?;
                 connection
                     .request(
@@ -224,6 +283,12 @@ impl AcpDriver {
             },
         )
         .await
+    }
+}
+
+async fn release_credential(services: &HostServices, credential: Option<CredentialLease>) {
+    if let (Some(service), Some(lease)) = (services.credential(), credential) {
+        let _ = service.release(lease).await;
     }
 }
 

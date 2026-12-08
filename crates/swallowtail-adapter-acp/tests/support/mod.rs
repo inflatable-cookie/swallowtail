@@ -12,18 +12,19 @@ use std::{
 use swallowtail_core::{
     AccessProfileId, AccessRequirement, AccessStatus, Capability, CapabilityConstraint,
     CapabilityProfile, CapabilityRequirement, ConfiguredInstance, ConfiguredInstanceId,
-    CredentialState, DriverRole, EndpointAuthorization, EntitlementState, ExecutionHostId,
-    ExecutionLayer, HarnessConfigurationPosture, HarnessIsolation, InstanceOwnership,
-    InstancePolicyId, InstanceRevision, InstanceTargetRef, OperationRequirements, OperationShape,
-    PreflightContext, PreflightPlan, ProtocolFacadeId, ResourceAccess, ResourceRepresentation,
-    RuntimeReadiness, SessionAccessPolicy, SessionProviderStatePolicy, SupportAuthority, preflight,
+    CredentialRef, CredentialState, DriverRole, EndpointAudience, EndpointAuthorization,
+    EntitlementState, ExecutionHostId, ExecutionLayer, HarnessConfigurationPosture,
+    HarnessIsolation, InstanceOwnership, InstancePolicyId, InstanceRevision, InstanceTargetRef,
+    OperationRequirements, OperationShape, PreflightContext, PreflightPlan, ProtocolFacadeId,
+    ResourceAccess, ResourceRepresentation, RuntimeReadiness, SessionAccessPolicy,
+    SessionProviderStatePolicy, SupportAuthority, preflight,
 };
 use swallowtail_runtime::{
-    BoxFuture, CleanupOutcome, Deadline, DeadlineObservation, HostServices,
-    InteractiveSessionHandle, JoinedTask, MonotonicInstant, ProcessExit, ProcessHandle,
-    ProcessInputChunk, ProcessOutputChunk, ProcessOutputStream, ProcessRequest, ProcessService,
-    ResourceLease, RuntimeFailure, ScopeId, ScopedTaskService, SessionCleanupRequest, TimeService,
-    WorkingResourceRef, WorkingResourceService,
+    BoxFuture, CleanupOutcome, CredentialLease, CredentialService, Deadline, DeadlineObservation,
+    DelegatedCredential, HostServices, InteractiveSessionHandle, JoinedTask, MonotonicInstant,
+    ProcessExit, ProcessHandle, ProcessInputChunk, ProcessOutputChunk, ProcessOutputStream,
+    ProcessRequest, ProcessService, ResourceLease, RuntimeFailure, ScopeId, ScopedTaskService,
+    SessionCleanupRequest, TimeService, WorkingResourceRef, WorkingResourceService,
 };
 
 pub mod discovery;
@@ -35,6 +36,8 @@ pub struct FixtureHost {
     agent: Arc<SharedAgent>,
     process: Arc<Mutex<Option<ObservedProcess>>>,
     releases: Arc<AtomicUsize>,
+    credential_acquires: Arc<AtomicUsize>,
+    credential_releases: Arc<AtomicUsize>,
     joins: Arc<AtomicUsize>,
     resource_access: Arc<Mutex<Option<ResourceAccess>>>,
 }
@@ -55,6 +58,8 @@ impl FixtureHost {
             }),
             process: Arc::new(Mutex::new(None)),
             releases: Arc::new(AtomicUsize::new(0)),
+            credential_acquires: Arc::new(AtomicUsize::new(0)),
+            credential_releases: Arc::new(AtomicUsize::new(0)),
             joins: Arc::new(AtomicUsize::new(0)),
             resource_access: Arc::new(Mutex::new(None)),
         }
@@ -65,6 +70,7 @@ impl FixtureHost {
             .with_time(Arc::new(FixtureTime))
             .with_task(Arc::new(ThreadTaskService(Arc::clone(&self.joins))))
             .with_process(Arc::new(self.clone()))
+            .with_credential(Arc::new(self.clone()))
             .with_working_resource(Arc::new(self.clone()))
     }
 
@@ -85,6 +91,14 @@ impl FixtureHost {
 
     pub fn releases(&self) -> usize {
         self.releases.load(Ordering::SeqCst)
+    }
+
+    pub fn credential_acquires(&self) -> usize {
+        self.credential_acquires.load(Ordering::SeqCst)
+    }
+
+    pub fn credential_releases(&self) -> usize {
+        self.credential_releases.load(Ordering::SeqCst)
     }
 
     pub fn joins(&self) -> usize {
@@ -184,6 +198,27 @@ impl WorkingResourceService for FixtureHost {
     fn release(&self, _lease: ResourceLease) -> BoxFuture<'static, CleanupOutcome> {
         self.releases.fetch_add(1, Ordering::SeqCst);
         Box::pin(async { CleanupOutcome::NotApplicable })
+    }
+}
+
+impl CredentialService for FixtureHost {
+    fn acquire(
+        &self,
+        scope: ScopeId,
+        reference: CredentialRef,
+        audience: EndpointAudience,
+    ) -> BoxFuture<'static, Result<CredentialLease, RuntimeFailure>> {
+        self.credential_acquires.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            Ok(CredentialLease::Delegated(DelegatedCredential::new(
+                scope, reference, audience,
+            )))
+        })
+    }
+
+    fn release(&self, _lease: CredentialLease) -> BoxFuture<'static, CleanupOutcome> {
+        self.credential_releases.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async { CleanupOutcome::Clean })
     }
 }
 

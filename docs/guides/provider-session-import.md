@@ -53,7 +53,6 @@ new provider session for the same local thread.
 The route-specific, compile-tested prepared examples are:
 
 - [Codex browse, import, and load](../../crates/swallowtail-adapter-codex/examples/prepared_discovery.rs)
-- [Kimi ACP browse, import, load, and resume](../../crates/swallowtail-adapter-kimi/examples/prepared_acp.rs)
 - [OpenCode browse, import, load, and resume](../../crates/swallowtail-adapter-opencode/examples/prepared_opencode_attached.rs)
 
 ## Consumer Boundary

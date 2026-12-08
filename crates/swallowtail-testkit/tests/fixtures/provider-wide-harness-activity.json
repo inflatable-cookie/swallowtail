@@ -204,9 +204,9 @@
   },
   {
    "id": "cursor-agent.acp",
-   "driver": "swallowtail.cursor-agent.acp",
+   "driver": "swallowtail.goose.acp",
    "transport": "acp-v1-stdio",
-   "qualified": "2026.07.01-41b2de7",
+   "qualified": "1.46.0",
    "prepared_profiles": [
     {
      "operation": "interactive-session",
@@ -219,42 +219,8 @@
    "exact_absences": [
     "raw tool input",
     "raw tool output",
-    "child topology"
-   ]
-  },
-  {
-   "id": "cursor-agent.catalogue",
-   "driver": "swallowtail.cursor-agent.catalogue",
-   "transport": "cursor-cli-models-stdio",
-   "qualified": "2026.07.01-41b2de7",
-   "prepared_profiles": [],
-   "unavailable_operations": [],
-   "not_applicable_operations": [
-    "model-catalogue"
-   ],
-   "unknown_posture": "preserve-namespaced",
-   "exact_absences": [
-    "ordinary agent activity"
-   ]
-  },
-  {
-   "id": "cursor-agent.headless",
-   "driver": "swallowtail.cursor-agent.headless",
-   "transport": "cursor-stream-json-stdio",
-   "qualified": "2026.07.01-41b2de7",
-   "prepared_profiles": [
-    {
-     "operation": "structured-run",
-     "availability": "available"
-    }
-   ],
-   "unavailable_operations": [],
-   "not_applicable_operations": [],
-   "unknown_posture": "preserve-namespaced",
-   "exact_absences": [
-    "raw tool input",
-    "raw tool output",
-    "child topology"
+    "child topology",
+    "public load or resume"
    ]
   },
   {
@@ -343,48 +309,9 @@
   },
   {
    "id": "grok-build.acp",
-   "driver": "swallowtail.grok-build.acp",
+   "driver": "swallowtail.goose.acp",
    "transport": "acp-v1-stdio",
-   "qualified": "0.2.114",
-   "prepared_profiles": [
-    {
-     "operation": "structured-run",
-     "availability": "available"
-    },
-    {
-     "operation": "interactive-session",
-     "availability": "available"
-    }
-   ],
-   "unavailable_operations": [],
-   "not_applicable_operations": [],
-   "unknown_posture": "preserve-namespaced",
-   "exact_absences": [
-    "hidden reasoning",
-    "consumer tool exchange",
-    "raw provider payload"
-   ]
-  },
-  {
-   "id": "grok-build.catalogue",
-   "driver": "swallowtail.grok-build.catalogue",
-   "transport": "grok-cli-models-stdio",
-   "qualified": "1.0.25",
-   "prepared_profiles": [],
-   "unavailable_operations": [],
-   "not_applicable_operations": [
-    "model-catalogue"
-   ],
-   "unknown_posture": "preserve-namespaced",
-   "exact_absences": [
-    "ordinary agent activity"
-   ]
-  },
-  {
-   "id": "kimi-code.acp",
-   "driver": "swallowtail.kimi.acp",
-   "transport": "acp-v1-stdio",
-   "qualified": "0.28.1 and 0.29.0..=0.29.2",
+   "qualified": "1.46.0",
    "prepared_profiles": [
     {
      "operation": "interactive-session",
@@ -397,17 +324,18 @@
    "exact_absences": [
     "raw tool input",
     "raw tool output",
-    "provider-session management activity"
+    "child topology",
+    "public load or resume"
    ]
   },
   {
-   "id": "kimi-code.headless",
-   "driver": "swallowtail.kimi.headless",
-   "transport": "strict-lf-jsonl-stdio",
-   "qualified": "0.29.0..=0.29.2",
+   "id": "kimi-code.acp",
+   "driver": "swallowtail.goose.acp",
+   "transport": "acp-v1-stdio",
+   "qualified": "1.46.0",
    "prepared_profiles": [
     {
-     "operation": "structured-run",
+     "operation": "interactive-session",
      "availability": "available"
     }
    ],
@@ -415,37 +343,10 @@
    "not_applicable_operations": [],
    "unknown_posture": "preserve-namespaced",
    "exact_absences": [
-    "started activity",
-    "updated activity",
-    "readable reasoning",
-    "resume prose activity"
-   ]
-  },
-  {
-   "id": "kimi-code.local-server",
-   "driver": "swallowtail.kimi.local-server",
-   "transport": "http-websocket-v2",
-   "qualified": "0.28.1 and 0.29.0..=0.29.2",
-   "prepared_profiles": [
-    {
-     "operation": "structured-run",
-     "availability": "available"
-    },
-    {
-     "operation": "interactive-session",
-     "availability": "available"
-    }
-   ],
-   "unavailable_operations": [],
-   "not_applicable_operations": [
-    "model-catalogue",
-    "provider-session-management"
-   ],
-   "unknown_posture": "preserve-namespaced",
-   "exact_absences": [
-    "assistant provider item identity beyond turn and offset",
-    "hidden reasoning",
-    "callback-as-tool activity"
+    "raw tool input",
+    "raw tool output",
+    "child topology",
+    "public load or resume"
    ]
   },
   {

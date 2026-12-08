@@ -96,9 +96,9 @@ changes 17 and adds or removes none, with an identical ACP SDK chunk; later
 hops change 47, 42, 19, then 98 files. Darwin deltas are larger because chunk
 names move. Full path lists, selected-file digests, and path-set digests are
 frozen in
-[`cursor-agent-acp-headless-2026.10.22/identity.json`](../../crates/swallowtail-adapter-cursor/tests/fixtures/cursor-agent-acp-headless-2026.10.22/identity.json)
+[`cursor-agent-acp-headless-2026.10.22/identity.json`](../../crates/swallowtail-adapter-acp/tests/cursor/fixtures/cursor-agent-acp-headless-2026.10.22/identity.json)
 and
-[`dist-inventory.json`](../../crates/swallowtail-adapter-cursor/tests/fixtures/cursor-agent-acp-headless-2026.10.22/dist-inventory.json).
+[`dist-inventory.json`](../../crates/swallowtail-adapter-acp/tests/cursor/fixtures/cursor-agent-acp-headless-2026.10.22/dist-inventory.json).
 The ledger is not a semantic changelog.
 
 ## Selected surfaces
@@ -175,7 +175,7 @@ It is not a terminal unsupported disposition.
    on both platforms. Preserve observational callbacks and blocked replay;
    do not infer a new permission or lifecycle capability.
 3. **Executing runtime and feeding code.**
-   [`runtime-impact.json`](../../crates/swallowtail-adapter-cursor/tests/fixtures/cursor-agent-acp-headless-2026.10.22/runtime-impact.json)
+   [`runtime-impact.json`](../../crates/swallowtail-adapter-acp/tests/cursor/fixtures/cursor-agent-acp-headless-2026.10.22/runtime-impact.json)
    binds fourteen bundled Node observations to the existing hop digests.
    Embedded build metadata identifies Darwin `v26.8.1` to `v26.12.1` and
    Linux `v24.5.0` to `v24.22.1`; these are static metadata, not executed

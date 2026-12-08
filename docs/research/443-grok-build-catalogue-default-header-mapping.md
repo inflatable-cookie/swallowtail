@@ -26,7 +26,7 @@ on any of them.
 
 ## Artifact corpus
 
-The [1.0.70 selection corpus](../../crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.70-catalogue/README.md)
+The [1.0.70 selection corpus](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.70-catalogue/README.md)
 freezes every compared point `1.0.30` through `1.0.70`:
 
 - registry `dist-tags`, published times, source commit identifiers where the

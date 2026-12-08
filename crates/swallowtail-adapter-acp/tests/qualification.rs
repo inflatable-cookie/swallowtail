@@ -3,13 +3,13 @@ use crate::support::{FixtureHost, Scenario, close_session, discovery::DiscoveryH
 use futures_executor::block_on;
 use futures_util::StreamExt;
 use swallowtail_adapter_acp::{
-    AcpHarness, AcpPreparationInput, AcpPreparationProbe, AcpSessionProfileInput, GOOSE, KIRO,
-    prepare_acp,
+    AcpHarness, AcpPreparationInput, AcpPreparationProbe, AcpSessionProfileInput, CURSOR, GOOSE,
+    GROK, KIMI, KIRO, prepare_acp,
 };
 use swallowtail_core::{
-    AccessProfileId, AccessStatus, ConfiguredInstanceId, CredentialState, EndpointAuthorization,
-    EntitlementState, ExecutionHostId, InstalledExecutableCompatibility, InstanceRevision,
-    InterfaceVersionAxis, ResourceAccess, RuntimeReadiness, SupportAuthority,
+    AccessProfileId, AccessStatus, ConfiguredInstanceId, CredentialRef, CredentialState,
+    EndpointAuthorization, EntitlementState, ExecutionHostId, InstalledExecutableCompatibility,
+    InstanceRevision, InterfaceVersionAxis, ResourceAccess, RuntimeReadiness,
 };
 use swallowtail_runtime::{
     CleanupOutcome, Deadline, DiscoveryCancellation, EnvironmentRef, ExecutableRef,
@@ -17,17 +17,83 @@ use swallowtail_runtime::{
     RuntimeEventKind, ScopeId, TerminalStatus, WorkingResourceRef,
 };
 
+struct QualificationCase {
+    harness: &'static AcpHarness,
+    probe_stdout: &'static str,
+    exact_release: &'static str,
+    expected_probe_args: &'static [&'static str],
+    expected_args: &'static [&'static str],
+    credential_ref: Option<&'static str>,
+    expect_authenticate_method: Option<&'static str>,
+}
+
 #[test]
 fn goose_qualification_scenario_against_fake() {
-    qualify_against_fake(&GOOSE, "1.59.0");
+    qualify_against_fake(&QualificationCase {
+        harness: &GOOSE,
+        probe_stdout: "goose 1.59.0",
+        exact_release: "1.59.0",
+        expected_probe_args: &["--version"],
+        expected_args: &["acp"],
+        credential_ref: None,
+        expect_authenticate_method: None,
+    });
 }
 
 #[test]
 fn kiro_qualification_scenario_against_fake() {
-    qualify_against_fake(&KIRO, "2.21.4");
+    qualify_against_fake(&QualificationCase {
+        harness: &KIRO,
+        probe_stdout: "kiro-cli 2.21.4",
+        exact_release: "2.21.4",
+        expected_probe_args: &["--version"],
+        expected_args: &["acp"],
+        credential_ref: None,
+        expect_authenticate_method: None,
+    });
 }
 
-fn qualify_against_fake(harness: &'static AcpHarness, exact_release: &str) {
+#[test]
+fn cursor_qualification_scenario_against_fake() {
+    qualify_against_fake(&QualificationCase {
+        harness: &CURSOR,
+        probe_stdout: "2026.10.01-14929f9",
+        exact_release: "2026-10-01",
+        expected_probe_args: &["--version"],
+        expected_args: &["acp"],
+        credential_ref: None,
+        expect_authenticate_method: None,
+    });
+}
+
+#[test]
+fn grok_qualification_scenario_against_fake() {
+    qualify_against_fake(&QualificationCase {
+        harness: &GROK,
+        probe_stdout: "grok 1.0.46 (2765805b9442) [stable]",
+        exact_release: "1.0.46",
+        expected_probe_args: &["--no-auto-update", "--version"],
+        expected_args: &["--no-auto-update", "agent", "stdio"],
+        credential_ref: Some("qualification.grok.oauth"),
+        expect_authenticate_method: Some("cached_token"),
+    });
+}
+
+#[test]
+fn kimi_qualification_scenario_against_fake() {
+    qualify_against_fake(&QualificationCase {
+        harness: &KIMI,
+        probe_stdout: "0.38.0",
+        exact_release: "0.38.0",
+        expected_probe_args: &["--version"],
+        expected_args: &["acp"],
+        credential_ref: Some("qualification.kimi.oauth"),
+        expect_authenticate_method: None,
+    });
+}
+
+fn qualify_against_fake(case: &QualificationCase) {
+    let harness = case.harness;
     let host_id = ExecutionHostId::new("qualification.host").expect("host");
     let executable = ExecutableRef::new(format!("/fixture/bin/{}", harness.executable_name()))
         .expect("approved executable");
@@ -35,10 +101,21 @@ fn qualify_against_fake(harness: &'static AcpHarness, exact_release: &str) {
         EnvironmentRef::new("qualification.delegated-environment").expect("environment");
     let resource = WorkingResourceRef::new("qualification.workspace").expect("resource");
     let access_id = AccessProfileId::new("qualification.host-owned").expect("profile");
-    let discovery = DiscoveryHost::new(&format!("{} {exact_release}", harness.executable_name()));
+    let mut access_profile = harness.access_profile(access_id);
+    let credential_state = match case.credential_ref {
+        Some(reference) => {
+            access_profile = access_profile
+                .with_credential_reference(CredentialRef::new(reference).expect("credential"));
+            CredentialState::Ready
+        }
+        None => CredentialState::NotRequired,
+    };
+    let effective_access_id = access_profile.id().clone();
+    let authority = access_profile.support_authority();
+    let discovery = DiscoveryHost::new(case.probe_stdout);
 
     // The probe and the operation use the same approved host and executable.
-    let operation = FixtureHost::with_version(harness, Scenario::Success, exact_release);
+    let operation = FixtureHost::with_version(harness, Scenario::Success, case.exact_release);
     let services = operation.services(host_id.clone());
     let prepared = block_on(prepare_acp(
         harness,
@@ -51,14 +128,14 @@ fn qualify_against_fake(harness: &'static AcpHarness, exact_release: &str) {
                 InterfaceVersionAxis::new(harness.release_axis()).expect("axis"),
             ),
             environment.clone(),
-            harness.access_profile(access_id.clone()),
+            access_profile,
             PreparedAccessEvidence::caller_asserted(AccessStatus::new(
-                access_id,
-                CredentialState::NotRequired,
+                effective_access_id,
+                credential_state,
                 EntitlementState::Available,
                 EndpointAuthorization::Allowed,
                 RuntimeReadiness::Ready,
-                SupportAuthority::ProviderSupported,
+                authority,
             )),
         ),
         AcpPreparationProbe::new(
@@ -79,25 +156,28 @@ fn qualify_against_fake(harness: &'static AcpHarness, exact_release: &str) {
 
     assert_eq!(
         discovery.observed_process().expect("probe").arguments,
-        ["--version"]
+        case.expected_probe_args
     );
     assert_eq!(operation.joins(), 1, "version probe joined");
     assert_eq!(prepared.harness().route_id(), harness.route_id());
     assert_eq!(
         prepared.observation().version().version().as_str(),
-        exact_release
+        case.exact_release
     );
     assert!(matches!(
         prepared.observation().compatibility(),
         InstalledExecutableCompatibility::Qualified(_)
     ));
-    assert!(prepared.access_profile().credential_reference().is_none());
+    assert_eq!(
+        prepared.access_profile().credential_reference().is_some(),
+        case.credential_ref.is_some()
+    );
 
     // Use fresh handles so cancellation is observed on a genuinely pending prompt.
     for (host, expected_status, request) in [
         (operation, TerminalStatus::Completed, "completion"),
         (
-            FixtureHost::with_version(harness, Scenario::Cancellation, exact_release),
+            FixtureHost::with_version(harness, Scenario::Cancellation, case.exact_release),
             TerminalStatus::Cancelled,
             "cancel",
         ),
@@ -113,7 +193,7 @@ fn qualify_against_fake(harness: &'static AcpHarness, exact_release: &str) {
         let mut handle = block_on(session.open_session(services.clone())).expect("session");
         let observed = host.observed_process();
         assert_eq!(observed.executable, executable);
-        assert_eq!(observed.arguments, ["acp"]);
+        assert_eq!(observed.arguments, case.expected_args);
         assert_eq!(
             observed.environment.as_slice(),
             std::slice::from_ref(&environment)
@@ -153,16 +233,39 @@ fn qualify_against_fake(harness: &'static AcpHarness, exact_release: &str) {
         }
         let writes = host.writes();
         assert!(writes.iter().any(|message| {
+            message["method"] == "initialize"
+                && message["params"]["clientCapabilities"]["terminal"] == serde_json::json!(false)
+        }));
+        if let Some(method_id) = case.expect_authenticate_method {
+            assert!(writes.iter().any(|message| {
+                message["method"] == "authenticate"
+                    && message["params"]["methodId"] == method_id
+                    && message["params"]["_meta"]["headless"] == serde_json::json!(true)
+            }));
+        } else {
+            assert!(
+                !writes
+                    .iter()
+                    .any(|message| message["method"] == "authenticate")
+            );
+        }
+        assert!(writes.iter().any(|message| {
             message["method"] == "session/new"
                 && message["params"]["cwd"] == "/private/fixture"
                 && message["params"]["mcpServers"] == serde_json::json!([])
         }));
+        if let Some(reference) = case.credential_ref {
+            assert!(!format!("{writes:?}").contains(reference));
+        }
         assert_eq!(block_on(turn.close()), CleanupOutcome::NotApplicable);
         assert_eq!(
             block_on(close_session(handle, services)),
             CleanupOutcome::Clean
         );
         assert_eq!(host.releases(), 1);
+        let expected_credentials = usize::from(case.credential_ref.is_some());
+        assert_eq!(host.credential_acquires(), expected_credentials);
+        assert_eq!(host.credential_releases(), expected_credentials);
         assert_eq!(host.process_waits(), 1);
         assert_eq!(host.joins() - joins_before, 2, "prompt and pump joined");
     }

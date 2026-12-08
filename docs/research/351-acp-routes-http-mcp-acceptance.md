@@ -53,7 +53,7 @@ Cline
 (`apps/cli/src/acp/acpAgent.ts`
 `248092d41e330ef1898f98b99d35c6713574a7b9305d95601177c07e64db9e71`),
 Grok
-[1.0.41](../../crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.41/identity.json)
+[1.0.41](../../crates/swallowtail-adapter-acp/tests/grok/fixtures/grok-1.0.41/identity.json)
 (darwin-arm64 executable
 `9c844eb13365180787d9ad22b2b3748a024be8e1ed845253cc114781b31c591d`).
 

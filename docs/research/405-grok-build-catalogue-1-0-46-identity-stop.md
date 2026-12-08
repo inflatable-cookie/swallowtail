@@ -19,7 +19,7 @@ The selected-channel ledger is every published stable hop from `1.0.31`
 through `1.0.46` after the exact `1.0.30` ceiling. `1.0.50` remains excluded
 as alpha.
 
-The [identity corpus](../../crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.46-catalogue/identity.json)
+The [identity corpus](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.46-catalogue/identity.json)
 freezes the wrapper and Darwin ARM64 platform package identities, publication
 times, source commit identifiers where published, npm SRI and SHA-1 values,
 and locally computed tarball SHA-256 values for all seventeen compared
@@ -28,7 +28,7 @@ the registry's published integrity and SHA-1. The selected runtime target is
 Darwin ARM64 because of the worker environment; the installed host executable
 was not invoked or rechecked.
 
-The [complete shipped-file inventory](../../crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.46-catalogue/dist-inventory.json)
+The [complete shipped-file inventory](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.46-catalogue/dist-inventory.json)
 shows five wrapper files and four Darwin ARM64 package files at every point.
 For each hop, only wrapper `package.json` changes; its launcher and install
 scripts are byte-identical. The platform package changes `package.json` and
@@ -38,7 +38,7 @@ exact changed/identical path sets.
 
 ## Catalogue-path evidence
 
-The [runtime surface ledger](../../crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.46-catalogue/runtime-surface.json)
+The [runtime surface ledger](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.46-catalogue/runtime-surface.json)
 records each decompressed executable's digest and size, selected static
 catalogue and authentication signals, and both embedded `default_models.json`
 documents. The two embedded documents stay byte-identical at every compared

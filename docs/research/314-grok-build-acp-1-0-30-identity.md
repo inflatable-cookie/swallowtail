@@ -54,7 +54,7 @@ courier stay independently bounded and were not exercised.
 Executable, source revision, and model-document values are SHA-256 prefixes;
 the full digests, published timestamps, wrapper/platform integrity, and
 tarball digests are frozen in the
-[1.0.30 identity corpus](../../crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.30/identity.json).
+[1.0.30 identity corpus](../../crates/swallowtail-adapter-acp/tests/grok/fixtures/grok-1.0.30/identity.json).
 
 | Version | Published | git head | Executable | Model document |
 | --- | --- | --- | --- | --- |
@@ -182,6 +182,6 @@ host update, or downloaded-artifact execution was used.
 - npm `@xai-official/grok` packument and `darwin-arm64` platform packument,
   official tarballs and published `sha1`/`sha512` integrity
 - frozen
-  `crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.30/{identity,protocol,dist-inventory}.json`
+  `crates/swallowtail-adapter-acp/tests/grok/fixtures/grok-1.0.30/{identity,protocol,dist-inventory}.json`
 - public mirror [`xai-org/grok-build`](https://github.com/xai-org/grok-build)
   (`main` `37949780c144` at 2026-09-09), discovery only

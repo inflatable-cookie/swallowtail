@@ -1,5 +1,5 @@
 structured = Counter(row["structured_run"] for row in rows)
-if structured != Counter({"Yes": 10, "No": 10}):
+if structured != Counter({"Yes": 6, "No": 13}):
     raise SystemExit(
         f"provider solution structured_run dispositions changed: {dict(structured)}"
     )
@@ -15,12 +15,6 @@ structured_by_route = {
 }
 if structured_by_route.get("gemini.live") != "No":
     raise SystemExit("Gemini Live must remain structured No")
-for route in [
-    "kimi-code.acp + kimi-code.headless",
-    "kimi-code.local-server",
-]:
-    if structured_by_route.get(route) != "Yes":
-        raise SystemExit(f"Kimi structured solution is not realized: {route}")
 
 permission_by_route = {
     row["route_id"]: row["permission_exchange"]
@@ -33,7 +27,7 @@ question_by_route = {
     row["route_id"]: row["question_exchange"]
     for row in rows
 }
-for route in ["kimi-code.local-server", "codex.app-server; codex.exec", "opencode.http"]:
+for route in ["claude-agent.acp", "codex.app-server; codex.exec", "opencode.http"]:
     if question_by_route.get(route) != "Yes":
         raise SystemExit(f"typed question exchange is not realized: {route}")
 

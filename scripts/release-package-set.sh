@@ -46,11 +46,8 @@ release_stage_4=(
   swallowtail-adapter-cline
   swallowtail-adapter-codex
   swallowtail-adapter-copilot-cli
-  swallowtail-adapter-cursor
   swallowtail-adapter-deepagents
   swallowtail-adapter-gemini
-  swallowtail-adapter-grok
-  swallowtail-adapter-kimi
   swallowtail-adapter-openai-compatible
   swallowtail-adapter-opencode
   swallowtail-adapter-pi

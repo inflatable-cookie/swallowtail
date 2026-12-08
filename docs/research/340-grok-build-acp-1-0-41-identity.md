@@ -56,9 +56,9 @@ Executable, source revision, and model-document values are SHA-256
 prefixes of the compared `linux-x64` artifacts. Full digests, published
 timestamps, wrapper/platform integrity, tarball digests, and the
 darwin-arm64 cross-check live in the frozen corpora
-[`grok-1.0.40`](../../crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.40/identity.json)
+[`grok-1.0.40`](../../crates/swallowtail-adapter-acp/tests/grok/fixtures/grok-1.0.40/identity.json)
 and
-[`grok-1.0.41`](../../crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.41/identity.json).
+[`grok-1.0.41`](../../crates/swallowtail-adapter-acp/tests/grok/fixtures/grok-1.0.41/identity.json).
 
 | Version | Published | git head | Linux-x64 executable | Model document |
 | --- | --- | --- | --- | --- |
@@ -163,9 +163,9 @@ install, host update, or downloaded-artifact execution was used.
   platform packuments, official tarballs and published `sha1`/`sha512`
   integrity
 - frozen
-  `crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.40/{identity,protocol,dist-inventory}.json`
+  `crates/swallowtail-adapter-acp/tests/grok/fixtures/grok-1.0.40/{identity,protocol,dist-inventory}.json`
 - frozen
-  `crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.41/{identity,protocol,dist-inventory}.json`
+  `crates/swallowtail-adapter-acp/tests/grok/fixtures/grok-1.0.41/{identity,protocol,dist-inventory}.json`
 - Research 314 darwin-arm64 `1.0.30` identity, reproduced
 - public mirror [`xai-org/grok-build`](https://github.com/xai-org/grok-build),
   discovery only (empty releases/tags)

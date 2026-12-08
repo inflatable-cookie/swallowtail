@@ -5,6 +5,7 @@ use swallowtail_runtime::RuntimeFailure;
 /// Installed release identity supplied by a descriptor.
 pub(crate) struct VersionProbe {
     pub executable: &'static str,
+    pub probe_args: &'static [&'static str],
     pub axis: &'static str,
     pub latest_qualified: &'static str,
     pub claim: fn() -> InterfaceCompatibilityClaim,

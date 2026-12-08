@@ -106,7 +106,7 @@ pub fn parse_semantic_version_binding(
     ))
 }
 
-/// Runs one bounded installed-executable version probe to a classified outcome.
+/// Runs one bounded installed-executable version probe with `--version`.
 ///
 /// Validates host services and the target axis, spawns the probe on the host
 /// task service, captures bounded stdout under the deadline and cancellation
@@ -116,6 +116,31 @@ pub async fn probe_installed_executable_version(
     request: InstalledExecutableDiscoveryRequest,
     services: HostServices,
     claim: InterfaceCompatibilityClaim,
+    parse: impl Fn(&[u8]) -> Option<InterfaceVersionBinding> + Send + 'static,
+    codes: InstalledProbeCodes,
+    solution: &'static str,
+) -> Result<DiscoveryOutcome, RuntimeFailure> {
+    probe_installed_executable_version_with_arguments(
+        request,
+        services,
+        claim,
+        &["--version"],
+        parse,
+        codes,
+        solution,
+    )
+    .await
+}
+
+/// Runs one bounded installed-executable version probe with exact `arguments`.
+///
+/// Use this when a provider executable requires extra flags (such as
+/// `--no-auto-update`) during version discovery to prevent side effects.
+pub async fn probe_installed_executable_version_with_arguments(
+    request: InstalledExecutableDiscoveryRequest,
+    services: HostServices,
+    claim: InterfaceCompatibilityClaim,
+    arguments: &'static [&'static str],
     parse: impl Fn(&[u8]) -> Option<InterfaceVersionBinding> + Send + 'static,
     codes: InstalledProbeCodes,
     solution: &'static str,
@@ -147,8 +172,16 @@ pub async fn probe_installed_executable_version(
     let task = match task_service.spawn(
         scope,
         Box::pin(async move {
-            let result =
-                probe_process(&request, probe_services, claim, parse, codes, solution).await;
+            let result = probe_process(
+                &request,
+                probe_services,
+                claim,
+                arguments,
+                parse,
+                codes,
+                solution,
+            )
+            .await;
             let _ = sender.send(result);
         }),
     ) {
@@ -176,6 +209,7 @@ async fn probe_process(
     request: &InstalledExecutableDiscoveryRequest,
     services: HostServices,
     claim: InterfaceCompatibilityClaim,
+    arguments: &'static [&'static str],
     parse: impl Fn(&[u8]) -> Option<InterfaceVersionBinding>,
     codes: InstalledProbeCodes,
     solution: &'static str,
@@ -193,7 +227,7 @@ async fn probe_process(
             .start(
                 request.scope_id().clone(),
                 ProcessRequest::new(request.target().executable().clone())
-                    .with_arguments(["--version".to_owned()]),
+                    .with_arguments(arguments.iter().map(|argument| (*argument).to_owned())),
             ),
         &mut deadline,
         &mut cancelled,
@@ -878,6 +912,88 @@ mod tests {
         let outcome = DiscoveryOutcome::new(DiscoveryStatus::Malformed, Some(diagnostic));
         let mapped = probe_outcome_failure(&outcome, "fixture.rejected", "fixture rejected");
         assert_eq!(mapped.diagnostic().safe().code(), "fixture.exact");
+    }
+
+    #[test]
+    fn probe_with_arguments_forwards_exact_argv_to_process_service() {
+        let observed = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        struct RecordingProcess {
+            observed: Arc<std::sync::Mutex<Vec<String>>>,
+        }
+        impl crate::ProcessHandle for RecordingProcess {
+            fn write_stdin(
+                &self,
+                _chunk: crate::ProcessInputChunk,
+            ) -> crate::BoxFuture<'_, Result<(), RuntimeFailure>> {
+                Box::pin(std::future::ready(Ok(())))
+            }
+            fn close_stdin(&self) -> crate::BoxFuture<'_, Result<(), RuntimeFailure>> {
+                Box::pin(std::future::ready(Ok(())))
+            }
+            fn read_output(
+                &self,
+            ) -> crate::BoxFuture<'_, Result<Option<crate::ProcessOutputChunk>, RuntimeFailure>>
+            {
+                Box::pin(std::future::ready(Ok(None)))
+            }
+            fn request_stop(&self) -> crate::BoxFuture<'_, Result<(), RuntimeFailure>> {
+                Box::pin(std::future::ready(Ok(())))
+            }
+            fn force_stop(&self) -> crate::BoxFuture<'_, Result<(), RuntimeFailure>> {
+                Box::pin(std::future::ready(Ok(())))
+            }
+            fn wait(&self) -> crate::BoxFuture<'_, Result<crate::ProcessExit, RuntimeFailure>> {
+                Box::pin(std::future::ready(Ok(crate::ProcessExit::new(
+                    true,
+                    Some(0),
+                ))))
+            }
+        }
+        impl crate::ProcessService for RecordingProcess {
+            fn start(
+                &self,
+                _scope: crate::ScopeId,
+                request: crate::ProcessRequest,
+            ) -> crate::BoxFuture<'static, Result<Box<dyn crate::ProcessHandle>, RuntimeFailure>>
+            {
+                *self.observed.lock().expect("observed lock") =
+                    request.arguments().map(str::to_owned).collect();
+                Box::pin(std::future::ready(Ok(Box::new(RecordingProcess {
+                    observed: Arc::clone(&self.observed),
+                })
+                    as Box<dyn crate::ProcessHandle>)))
+            }
+        }
+
+        let services = HostServices::new(host_id())
+            .with_task(Arc::new(InlineTask))
+            .with_time(Arc::new(LateDeadline))
+            .with_process(Arc::new(RecordingProcess {
+                observed: Arc::clone(&observed),
+            }));
+        let outcome = block(Box::pin(
+            super::probe_installed_executable_version_with_arguments(
+                fixture_request(),
+                services,
+                fixture_claim(),
+                &["--no-auto-update", "--version"],
+                |_| {
+                    Some(swallowtail_core::InterfaceVersionBinding::new(
+                        axis(),
+                        InterfaceVersion::new("1.0.0").expect("version"),
+                    ))
+                },
+                fixture_codes(),
+                "Fixture harness",
+            ),
+        ))
+        .expect("probe succeeds");
+
+        assert_eq!(outcome.status(), DiscoveryStatus::Discovered);
+        assert_eq!(
+            *observed.lock().expect("observed lock"),
+            vec!["--no-auto-update".to_owned(), "--version".to_owned()]
+        );
     }
 
     fn fixture_codes() -> InstalledProbeCodes {

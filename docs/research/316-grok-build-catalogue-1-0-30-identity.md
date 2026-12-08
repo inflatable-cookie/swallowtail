@@ -57,7 +57,7 @@ is recorded separately.
 
 Executable, brotli payload, and model-document values are SHA-256; the full
 digests, published timestamps, and per-hop literal counts are frozen in the
-[1.0.30 catalogue identity corpus](../../crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.30-catalogue/identity.json).
+[1.0.30 catalogue identity corpus](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.30-catalogue/identity.json).
 
 | Version | Published | git head | Executable | Brotli | Model document |
 | --- | --- | --- | --- | --- | --- |
@@ -138,7 +138,7 @@ inference, or tool dispatch occurred, stdin was closed, and cleanup joined.
 The stdout byte count and SHA-256 reproduce the accepted Research 306
 `1.0.25` capsule exactly, and no retry was performed. The redacted capsule is
 frozen at
-`crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.30-catalogue/live-capsule.json`
+`crates/swallowtail-adapter-acp/tests/grok/fixtures/grok-1.0.30-catalogue/live-capsule.json`
 (schema `swallowtail.grok.catalogue.live-capsule.v4`, task `g05.067`). The live
 listing owns membership, order, and default.
 
@@ -153,5 +153,5 @@ every historical corpus stay independently bounded.
   official tarballs and published integrity
 - installed `1.0.30` `--help` argv-grammar exits only
 - frozen
-  `crates/swallowtail-adapter-grok/tests/fixtures/grok-1.0.30-catalogue/{identity.json,live-capsule.json}`
+  `crates/swallowtail-adapter-acp/tests/grok/fixtures/grok-1.0.30-catalogue/{identity.json,live-capsule.json}`
 - Research 305, 306, and 314; g05.052 and g05.053

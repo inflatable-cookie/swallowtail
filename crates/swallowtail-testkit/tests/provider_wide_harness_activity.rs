@@ -11,7 +11,7 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
         "044-observable-agent-activity-and-disclosure"
     );
     let routes = inventory["routes"].as_array().expect("routes are an array");
-    assert_eq!(routes.len(), 25);
+    assert_eq!(routes.len(), 20);
 
     let ids = routes
         .iter()
@@ -30,17 +30,12 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
             "codex.exec",
             "copilot-cli.acp",
             "cursor-agent.acp",
-            "cursor-agent.catalogue",
-            "cursor-agent.headless",
             "deepagents.acp",
             "gemini-cli.acp",
             "gemini-cli.headless",
             "goose.acp",
             "grok-build.acp",
-            "grok-build.catalogue",
             "kimi-code.acp",
-            "kimi-code.headless",
-            "kimi-code.local-server",
             "kiro.acp",
             "opencode.acp",
             "opencode.http",
@@ -97,14 +92,13 @@ fn every_production_harness_route_has_exact_prepared_activity_truth() {
         }
     }
 
-    assert_eq!(profiles.len(), 26);
+    assert_eq!(profiles.len(), 21);
     for expected in [
         ("claude-agent.acp", "structured-run"),
         ("claude-agent.acp", "interactive-session"),
-        ("grok-build.acp", "structured-run"),
+        ("cursor-agent.acp", "interactive-session"),
         ("grok-build.acp", "interactive-session"),
-        ("kimi-code.local-server", "structured-run"),
-        ("kimi-code.local-server", "interactive-session"),
+        ("kimi-code.acp", "interactive-session"),
         ("opencode.http", "interactive-session"),
     ] {
         assert!(
@@ -140,11 +134,7 @@ fn catalogue_and_management_roles_are_not_misreported_as_ordinary_activity() {
             ("claude-agent.acp", "provider-session-management"),
             ("codex.app-server", "model-catalogue"),
             ("codex.app-server", "provider-session-management"),
-            ("cursor-agent.catalogue", "model-catalogue"),
-            ("grok-build.catalogue", "model-catalogue"),
             ("gemini-cli.headless", "provider-session-management"),
-            ("kimi-code.local-server", "model-catalogue"),
-            ("kimi-code.local-server", "provider-session-management"),
             ("opencode.http", "model-catalogue"),
             ("opencode.http", "provider-session-management"),
             ("pi.sdk-sidecar", "model-catalogue"),

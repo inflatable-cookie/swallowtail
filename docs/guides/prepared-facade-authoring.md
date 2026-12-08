@@ -189,7 +189,7 @@ impl <Route>PreparedExec {
 
 The three representative compile-tested examples show the real shape:
 
-- [Kimi ACP](../../crates/swallowtail-adapter-kimi/examples/prepared_acp.rs)
+- [Kimi Code generic ACP](../../crates/swallowtail-adapter-acp/examples/prepared_kimi_code_acp.rs)
 - [OpenAI-compatible chat](../../crates/swallowtail-adapter-openai-compatible/examples/prepared_chat.rs)
 
 ## Validation

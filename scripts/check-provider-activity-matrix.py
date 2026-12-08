@@ -198,20 +198,6 @@ POSITIVE_TOPOLOGY = {
         "provider_collaboration_actions": "profile-dependent",
         "operator_control": "unavailable",
     },
-    ("kimi-code.local-server", "interactive-session"): {
-        "subagent_observation": "parent-and-metadata",
-        "subagent_parentage": "operation",
-        "child_activity_attribution": "unavailable",
-        "provider_collaboration_actions": "unavailable",
-        "operator_control": "unavailable",
-    },
-    ("kimi-code.local-server", "structured-run"): {
-        "subagent_observation": "parent-and-metadata",
-        "subagent_parentage": "operation",
-        "child_activity_attribution": "unavailable",
-        "provider_collaboration_actions": "unavailable",
-        "operator_control": "unavailable",
-    },
 }
 
 
@@ -294,10 +280,10 @@ def main() -> None:
             f"missing={missing}, extra={extra}, changed={changed}"
         )
 
-    if len(rows) != 41:
-        raise SystemExit("provider activity matrix must contain exactly 41 rows")
+    if len(rows) != 32:
+        raise SystemExit("provider activity matrix must contain exactly 32 rows")
     counts = Counter(row["activity_profile"] for row in rows)
-    if counts != Counter({"available": 26, "unavailable": 1, "not-applicable": 14}):
+    if counts != Counter({"available": 21, "unavailable": 1, "not-applicable": 10}):
         raise SystemExit(
             f"provider activity dispositions changed: {dict(counts)}"
         )

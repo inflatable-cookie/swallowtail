@@ -87,7 +87,7 @@ The package inventory has 543, 545, and 541 files at `0.43.0`, `0.43.1`, and
 each `2.x` point respectively. The full npm and tagged-source per-hop trees,
 all changed paths, selected source hashes, bundle oracles, and static policy
 marker counts are in
-[`tests/fixtures/kimi-code-2.1.1/`](../../crates/swallowtail-adapter-kimi/tests/fixtures/kimi-code-2.1.1/).
+[`tests/fixtures/kimi-code-2.1.1/`](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/crates/swallowtail-adapter-kimi/tests/fixtures/kimi-code-2.1.1/).
 
 ## Outcome
 

@@ -8,16 +8,24 @@ use swallowtail_acp_client::{
 };
 use swallowtail_core::{
     AdapterId, AdapterIdentity, AdapterVersion, DiscoveryAction, DriverDescriptor, DriverRole,
-    ExecutionLayer, HostServiceKind, IntegrationFamilyId, OperationShape, SafeDiagnostic,
-    TransportFamilyId,
+    ExecutionLayer, HostServiceKind, InstallGuidance, IntegrationFamilyId, OperationShape,
+    SafeDiagnostic, TransportFamilyId,
 };
 use swallowtail_runtime::{InstalledProbeCodes, RuntimeFailure};
 
 /// Validation of the ACP initialize response against the installed identity.
 #[derive(Clone, Copy)]
 pub(crate) enum AgentInfo {
-    Required,
-    MatchWhenPresent,
+    Required { name: &'static str },
+    MatchWhenPresent { name: &'static str },
+    MetaAgentVersion,
+}
+
+/// Optional post-initialize ACP `authenticate` handshake.
+#[derive(Clone, Copy)]
+pub(crate) struct PostInitializeAuth {
+    pub method_id: &'static str,
+    pub headless_meta: bool,
 }
 
 pub(crate) struct HttpMcp {
@@ -34,6 +42,8 @@ pub struct AcpHarness {
     pub(crate) scope_prefix: &'static str,
     pub(crate) arguments: &'static [&'static str],
     pub(crate) agent_info: AgentInfo,
+    pub(crate) post_initialize_auth: Option<PostInitializeAuth>,
+    pub(crate) install_guidance: Option<InstallGuidance>,
     pub(crate) access: AccessPolicy,
     pub(crate) version: VersionProbe,
     pub(crate) probe_codes: InstalledProbeCodes,
@@ -62,9 +72,23 @@ impl AcpHarness {
         self.version.axis
     }
 
+    /// Returns frozen install guidance when this descriptor carries one.
+    #[must_use]
+    pub const fn install_guidance(&self) -> Option<InstallGuidance> {
+        self.install_guidance
+    }
+
     /// Describes this harness's exact discovery and interactive session roles.
     #[must_use]
     pub fn driver_descriptor(&self) -> DriverDescriptor {
+        let mut session_services = vec![
+            HostServiceKind::Task,
+            HostServiceKind::Process,
+            HostServiceKind::WorkingResource,
+        ];
+        if self.access.requires_credential_reference {
+            session_services.push(HostServiceKind::Credential);
+        }
         DriverDescriptor::new(
             AdapterIdentity::new(
                 AdapterId::new(self.driver_id).expect("static adapter id is valid"),
@@ -77,14 +101,7 @@ impl AcpHarness {
         .with_roles([DriverRole::Discovery, DriverRole::InteractiveSession])
         .with_execution_layers([ExecutionLayer::HarnessInteraction])
         .with_operation_shapes([OperationShape::InteractiveSession])
-        .with_required_host_services(
-            DriverRole::InteractiveSession,
-            [
-                HostServiceKind::Task,
-                HostServiceKind::Process,
-                HostServiceKind::WorkingResource,
-            ],
-        )
+        .with_required_host_services(DriverRole::InteractiveSession, session_services)
         .with_required_host_services(
             DriverRole::Discovery,
             [

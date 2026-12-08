@@ -82,16 +82,16 @@ Each package in the working 0.8 line is independently selectable.
 | Portable contracts and execution | `swallowtail-core`, `swallowtail-runtime` |
 | Host integration, idioms, and conformance | `swallowtail-host-local`, `swallowtail-idioms`, `swallowtail-testkit` |
 | Protocols and transport | `swallowtail-acp-client`, `swallowtail-protocol-acp`, `swallowtail-protocol-openai-chat`, `swallowtail-transport-acp-remote`, `swallowtail-transport-http` |
-| Installed agent harnesses | `swallowtail-adapter-acp`, `swallowtail-adapter-claude-agent`, `swallowtail-adapter-cline`, `swallowtail-adapter-codex`, `swallowtail-adapter-copilot-cli`, `swallowtail-adapter-cursor`, `swallowtail-adapter-deepagents`, `swallowtail-adapter-grok`, `swallowtail-adapter-kimi`, `swallowtail-adapter-opencode`, `swallowtail-adapter-pi` |
+| Installed agent harnesses | `swallowtail-adapter-acp`, `swallowtail-adapter-claude-agent`, `swallowtail-adapter-cline`, `swallowtail-adapter-codex`, `swallowtail-adapter-copilot-cli`, `swallowtail-adapter-deepagents`, `swallowtail-adapter-opencode`, `swallowtail-adapter-pi` |
 | Attached Chat Completions | `swallowtail-adapter-openai-compatible` |
 | Hosted API | `swallowtail-adapter-gemini` |
 
 Some packages expose several explicitly separate routes. For example, the
-Gemini adapter contains installed CLI and hosted Live integrations; the Kimi
-adapter contains ACP, headless, and local-server routes. Package selection does
-not make every route or capability in that package available.
+Gemini adapter contains installed CLI and hosted Live integrations. Package
+selection does not make every route or capability in that package available.
 
-On the open 0.8 line, `goose.acp` and `kiro.acp` use the
+On the open 0.8 line, `goose.acp`, `kiro.acp`, `cursor-agent.acp`,
+`grok-build.acp`, and `kimi-code.acp` use the
 [generic ACP adapter](docs/guides/generic-acp-prepared-integration.md).
 
 ## Integration Shape

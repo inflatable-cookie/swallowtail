@@ -93,38 +93,70 @@ impl SharedAgent {
                         }
                     }),
                 ),
-                _ => Self::enqueue(
-                    &mut state,
-                    json!({
-                        "jsonrpc": "2.0",
-                        "id": id,
-                        "result": {
-                            "protocolVersion": 1,
-                            "agentCapabilities": {
-                                "loadSession": true,
-                                "promptCapabilities": {
-                                    "image": true,
-                                    "audio": false,
-                                    "embeddedContext": true
-                                },
-                                "mcpCapabilities": { "http": true },
-                                "sessionCapabilities": {
-                                    "list": {},
-                                    "close": {}
-                                }
+                _ => {
+                    let mut result = json!({
+                        "protocolVersion": 1,
+                        "agentCapabilities": {
+                            "loadSession": true,
+                            "promptCapabilities": {
+                                "image": true,
+                                "audio": false,
+                                "embeddedContext": true
                             },
-                            "authMethods": [
-                                {
-                                    "id": "goose-provider",
-                                    "name": "Configure Provider",
-                                    "description": "Run `goose configure` to set up your AI provider and API key"
-                                }
-                            ],
-                            "agentInfo": {"name": self.harness.executable_name(), "version": self.version}
+                            "mcpCapabilities": { "http": true },
+                            "sessionCapabilities": {
+                                "list": {},
+                                "close": {}
+                            }
+                        },
+                        "authMethods": [
+                            {
+                                "id": if self.harness.route_id() == "grok-build.acp" {
+                                    "cached_token"
+                                } else {
+                                    "goose-provider"
+                                },
+                                "name": "Configure Provider",
+                                "description": "Provider authentication method"
+                            }
+                        ]
+                    });
+                    match self.harness.route_id() {
+                        "grok-build.acp" => {
+                            result["_meta"] = json!({"agentVersion": self.version});
                         }
-                    }),
-                ),
+                        "cursor-agent.acp" => {}
+                        "kimi-code.acp" => {
+                            result["agentInfo"] = json!({
+                                "name": "Kimi Code CLI",
+                                "version": self.version
+                            });
+                        }
+                        _ => {
+                            result["agentInfo"] = json!({
+                                "name": self.harness.executable_name(),
+                                "version": self.version
+                            });
+                        }
+                    }
+                    Self::enqueue(
+                        &mut state,
+                        json!({
+                            "jsonrpc": "2.0",
+                            "id": id,
+                            "result": result
+                        }),
+                    );
+                }
             },
+            Some("authenticate") if self.harness.route_id() == "grok-build.acp" => Self::enqueue(
+                &mut state,
+                json!({
+                    "jsonrpc": "2.0",
+                    "id": id,
+                    "result": {}
+                }),
+            ),
             Some("session/new") => match self.scenario {
                 Scenario::AuthRequired => Self::enqueue(
                     &mut state,

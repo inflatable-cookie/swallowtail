@@ -1,30 +1,30 @@
 expected_no_counts = Counter(
     {
-        "unverified_newer_allowed": 7,
-        "structured_run": 10,
+        "unverified_newer_allowed": 8,
+        "structured_run": 13,
         "interactive_session": 2,
         "usage_evidence": 10,
         "billed_cost_evidence": 9,
-        "output_token_limit": 18,
-        "reasoning_selection": 12,
-        "structured_output": 19,
-        "attachments": 17,
+        "output_token_limit": 17,
+        "reasoning_selection": 14,
+        "structured_output": 18,
+        "attachments": 16,
         "consumer_tool_exchange": 18,
         "permission_exchange": 15,
         "question_exchange": 15,
         "load_session": 14,
-        "resume_session": 13,
-        "provider_session_catalogue": 6,
-        "provider_session_import": 6,
-        "bounded_workspace_text_write": 14,
-        "external_search": 19,
+        "resume_session": 14,
+        "provider_session_catalogue": 4,
+        "provider_session_import": 4,
+        "bounded_workspace_text_write": 15,
+        "external_search": 18,
         "stream_reattachment": 2,
-        "provider_managed_recovery": 17,
+        "provider_managed_recovery": 18,
         "provider_session_archive": 12,
         "provider_session_restore": 12,
-        "provider_session_delete": 11,
-        "native_session_close": 17,
-        "owned_remote_resource_cleanup": 9,
+        "provider_session_delete": 10,
+        "native_session_close": 16,
+        "owned_remote_resource_cleanup": 8,
     }
 )
 actual_no_counts = Counter()
@@ -46,12 +46,12 @@ audited_value_counts = Counter(
 )
 if audited_value_counts != Counter(
     {
-        "Yes": 174,
-        "Caller-supplied": 10,
+        "Yes": 142,
+        "Caller-supplied": 13,
         "Not applicable": 168,
-        "No": 304,
-        "Session-negotiated": 2,
-        "Partial": 2,
+        "No": 302,
+        "Session-negotiated": 1,
+        "Partial": 1,
     }
 ):
     raise SystemExit(
@@ -61,5 +61,5 @@ if actual_no_counts != expected_no_counts:
     raise SystemExit(
         f"provider solution No inventory changed: {dict(actual_no_counts)}"
     )
-if len(no_cells) != 304 or len(no_cells) != len(set(no_cells)):
-    raise SystemExit("provider solution No inventory must contain 304 unique cells")
+if len(no_cells) != 302 or len(no_cells) != len(set(no_cells)):
+    raise SystemExit("provider solution No inventory must contain 302 unique cells")

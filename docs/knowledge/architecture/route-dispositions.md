@@ -7,7 +7,7 @@ Updated: 2026-12-08
 ## Purpose
 
 Retained-surface register for the v0.8 reframe ([vision](../vision.md#integration-ecosystem)).
-One row per production route in `release-baselines/production-routes-0.7.0.txt`.
+One row per production route in `release-baselines/production-routes-0.7.1.txt`.
 Each route change carries API, matrix, docs and behaviour proof.
 Removals land under `lane:reframe-0-8`.
 Cut routes stay recoverable from tag `v0.7.1`.

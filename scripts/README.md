@@ -77,8 +77,8 @@ Release-preparation scripts:
 - `generate-public-api-baseline.sh` — generate the reviewed semantic Rust API
   inventory with pinned `cargo-public-api` and nightly versions
 - `check-public-api.sh` — compare the live API to `public-api-<current>` and
-  forbid removals from immutable `public-api-<previous>`. Historical tagged
-  directories stay immutable
+  forbid removals from immutable `public-api-<previous>`. Older baselines are
+  recovered from their tags
 - `check-provider-route-matrix.sh` — production route, lifecycle, feature,
   anchored frozen-evidence cross-classification, producer-gap plan-lane and
   reason guards, evidence-pending question guards, and activity matrices against current and

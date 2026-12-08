@@ -1,6 +1,19 @@
 # Release Baselines
 
-Two public-API directory roles:
+The tree keeps only the baselines a gate or script reads. Older versions are
+recovered from their tags, for example
+`git show v0.6.0:release-baselines/production-routes-0.6.0.txt`.
+
+| File | Reader |
+| --- | --- |
+| `public-api-<current>`, `public-api-<previous>` | `effigy package:api`, package metadata, consumer front door |
+| `production-routes-<current>.txt`, `production-routes-<previous>.txt` | `effigy qa:routes`, consumer front door |
+| `production-routes-0.3.3.txt`, `production-routes-0.5.4.txt` | frozen route-behavior ledger check in `effigy qa:routes` |
+| `internal-dependencies-<current>.tsv`, `internal-dependencies-<previous>.tsv` | package metadata reads current; previous pairs with it |
+| `removals-<current>.txt` | route, front door and public-API gates |
+| `rust-toolchains-0.7.0.env` | MSRV and toolchain gates |
+
+## Public API Roles
 
 - `public-api-<current>` is the working baseline. It matches
   `workspace.package.version` and absorbs additive API between tags.
@@ -17,20 +30,13 @@ Do not recreate `public-api-unreleased`. Additive API lands in
 
 Every version-labelled file records the immutable tagged source for its own
 version. Compare it with the tag named by that version, never with a moving
-branch: `production-routes-0.1.1.txt` was created by the `v0.2.0` preparation,
-so its owning record is `v0.2.0`; every other file here first appears in the
-tag it labels. `v0.5.2`, `v0.5.3` and `v0.5.4` were tagged on `release/v0.5`,
-so their directories exist here as `release/v0.5` evidence; `main` restores
-them from those tags instead of regenerating them.
+branch.
 
-Route inventories (`production-routes-<version>.txt`) and internal dependency
-graphs (`internal-dependencies-<version>.tsv`) follow the same current /
-previous pairing. Historical freeze-audit files stay as named evidence; they
-are not the working or immutable public-API roles.
-
-The four gate scripts and `scripts/check-consumer-front-door.py` derive current
-and previous from `Cargo.toml` and these directories. Release prepare does not
+The gate scripts and `scripts/check-consumer-front-door.py` derive current and
+previous from `Cargo.toml` and these directories. Release prepare does not
 repoint them.
+
+## Removal Lists
 
 `removals-<version>.txt` is the reviewed removal list for a new minor line.
 It names each tagged route or package the line drops, with the ruling date and

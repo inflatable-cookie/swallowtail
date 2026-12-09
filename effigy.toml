@@ -368,6 +368,7 @@ description = "Run whole-package nextest and clippy for one to four named packag
 [tasks."validate:selectors:test"]
 run = [
   "bash scripts/tests/validation-selectors.sh",
+  "bash scripts/tests/pinned-ruff.sh",
   "python3 scripts/check-nextest-filters.py",
 ]
 group = "Routing"
@@ -423,9 +424,9 @@ description = "Shellcheck every maintained shell script and git hook at the pinn
 visibility = "public"
 
 [tasks."lint:python"]
-run = "bash scripts/check-script-lint.sh python"
+run = "bash scripts/ensure-pinned-ruff.sh -- bash scripts/check-script-lint.sh python"
 group = "Lint"
-description = "Ruff-lint the Python scripts at the pinned version (ruff.toml)."
+description = "Ruff-lint the Python scripts at the pinned version, provisioning a local venv when needed."
 visibility = "public"
 
 [tasks."lint:workflows"]

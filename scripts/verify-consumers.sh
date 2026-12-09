@@ -41,8 +41,15 @@ proof_common_dir=$(cd "$(git rev-parse --git-common-dir)" && pwd)
 proof_projects_root=${SWALLOWTAIL_CONSUMER_PROJECTS_ROOT:-$(dirname "$(dirname "$proof_common_dir")")}
 proof_host=$(rustc -vV | sed -n 's/^host: //p')
 
-proof_tmp_root=${TMPDIR:-/tmp}
+# The proof builds three cold consumer workspaces, so its scratch root must
+# not default to TMPDIR: a small test temp (the Nucleus barge-ram root is
+# 2 GiB) cannot hold the builds, and under an Oxide lease TMPDIR is slot
+# scratch whose bytes count against the Oxide pool. The default root sits
+# beside the sibling checkouts, on their volume;
+# SWALLOWTAIL_CONSUMER_PROOF_ROOT overrides it.
+proof_tmp_root=${SWALLOWTAIL_CONSUMER_PROOF_ROOT:-$proof_projects_root}
 proof_tmp_root=${proof_tmp_root%/}
+mkdir -p "$proof_tmp_root"
 proof_tmp=$(mktemp -d "${proof_tmp_root}/swallowtail-consumer-proof.XXXXXXXX")
 trap 'rm -rf "$proof_tmp"' EXIT
 

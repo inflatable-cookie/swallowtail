@@ -296,7 +296,16 @@ this project's shared slot, and the run removes only the directory it created:
 - `verify-source-consumer.sh` (`package:source-consumer`) generates a consumer
   workspace and lock outside this checkout;
 - `verify-consumers.sh` (`proof:consumers`) clones the real consumers at their
-  pinned revisions into a temporary root and patches them onto this tree;
+  pinned revisions into a run-owned root beside the sibling checkouts and
+  patches them onto this tree. The root is not `TMPDIR`: three cold consumer
+  builds are tens of GiB, a small test temp (the Nucleus barge-ram root is
+  2 GiB) cannot hold them, and under an Oxide lease `TMPDIR` is slot scratch
+  that counts against the Oxide pool. `SWALLOWTAIL_CONSUMER_PROOF_ROOT`
+  overrides the location. The selector's two Swallowtail-side nextest steps
+  name no nextest profile (`--ignore-default-filter` with the explicit
+  consumer filter and test binary): an explicit `--profile` is configuration
+  Oxide cannot model, so those steps would lease an unknown-setting slot
+  instead of the shared test slot and can be refused when the pool is full;
 - `verify-lease-api-fixture.sh` (`check:lease-api-fixture`) compiles the
   released lease API from a temporary external consumer;
 

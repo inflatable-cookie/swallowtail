@@ -41,6 +41,32 @@ fn decoder_rejects_incomplete_and_oversized_frames() {
 }
 
 #[test]
+fn decoder_bounds_individual_frames_in_large_reads() {
+    let frame = b"{\"jsonrpc\":\"2.0\",\"method\":\"ping\"}\n";
+    let limits = FramingLimits::new(frame.len() - 1, frame.len() - 1);
+    let mut decoder = NdjsonDecoder::new(limits);
+    assert_eq!(decoder.push(&frame.repeat(20)).unwrap().len(), 20);
+    decoder.finish().unwrap();
+
+    let mut oversized = frame.to_vec();
+    oversized.insert(frame.len() - 1, b' ');
+    assert_eq!(
+        NdjsonDecoder::new(limits)
+            .push(&oversized)
+            .unwrap_err()
+            .kind(),
+        ProtocolErrorKind::FrameLimitExceeded
+    );
+    let mut small_buffer = NdjsonDecoder::new(FramingLimits::new(frame.len(), 4));
+    assert_eq!(small_buffer.push(frame).unwrap().len(), 1);
+    let mut buffered = NdjsonDecoder::new(FramingLimits::new(frame.len(), 4));
+    assert_eq!(
+        buffered.push(b"12345").unwrap_err().kind(),
+        ProtocolErrorKind::BufferLimitExceeded
+    );
+}
+
+#[test]
 fn configured_decoder_accepts_a_frame_above_the_shared_default() {
     let mut frame = serde_json::to_vec(&json!({
         "jsonrpc": "2.0",

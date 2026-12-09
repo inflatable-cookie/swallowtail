@@ -2027,6 +2027,192 @@ fn v2_callback_free_session_refuses_permission_request_and_interrupts() {
     });
 }
 
+fn delete_requests(server: &V2TestServer) -> Vec<String> {
+    server
+        .requests()
+        .into_iter()
+        .filter(|(route, _)| route.starts_with("DELETE "))
+        .map(|(route, _)| route)
+        .collect()
+}
+
+async fn open_error_code(
+    attachment: &Attachment,
+    env: &TestEnv,
+    name: &str,
+    private_session_id: Option<&str>,
+) -> String {
+    let mut config = env.session_config(name, false, false, false);
+    config.private_session_id = private_session_id.map(str::to_owned);
+    match attachment.open_session(config, env.services.clone()).await {
+        Ok(_) => panic!("open must fail for {name}"),
+        Err(error) => error.diagnostic().code().to_owned(),
+    }
+}
+
+#[test]
+fn v2_open_reclaims_its_created_session_when_the_location_check_fails() {
+    block_on(async {
+        let mut server = V2TestServer::start(V2ServerState {
+            override_create_directory: Some("/fixture/elsewhere".to_owned()),
+            ..Default::default()
+        });
+        let env = TestEnv::new(server.endpoint());
+        let attachment = env.probe().await;
+        let err = match attachment
+            .open_session(
+                env.session_config("open_location", false, false, false),
+                env.services.clone(),
+            )
+            .await
+        {
+            Ok(_) => panic!("a session created in another directory must be refused"),
+            Err(error) => error,
+        };
+        assert_eq!(
+            err.diagnostic().code(),
+            super::binding_mismatch().diagnostic().code(),
+            "a confirmed reclaim keeps the open's own failure"
+        );
+        assert_eq!(
+            delete_requests(&server),
+            ["DELETE /api/session/ses_created"]
+        );
+        server.with_state(|s| assert!(!s.sessions.contains_key("ses_created")));
+        server.shutdown();
+    });
+}
+
+#[test]
+fn v2_open_reports_an_unconfirmed_reclaim_instead_of_dropping_it() {
+    block_on(async {
+        let mut server = V2TestServer::start(V2ServerState {
+            override_create_directory: Some("/fixture/elsewhere".to_owned()),
+            delete_status_override: Some(500),
+            ..Default::default()
+        });
+        let env = TestEnv::new(server.endpoint());
+        let attachment = env.probe().await;
+        let code = open_error_code(&attachment, &env, "open_failed_delete", None).await;
+        assert_eq!(
+            code,
+            "swallowtail.opencode.v2.session_open_cleanup_unconfirmed"
+        );
+        assert_eq!(
+            delete_requests(&server),
+            ["DELETE /api/session/ses_created"]
+        );
+        server.shutdown();
+    });
+}
+
+#[test]
+fn v2_open_does_not_delete_a_session_whose_id_cannot_be_addressed() {
+    block_on(async {
+        let mut server = V2TestServer::start(V2ServerState {
+            override_create_id: Some("ses bad/id".to_owned()),
+            ..Default::default()
+        });
+        let env = TestEnv::new(server.endpoint());
+        let attachment = env.probe().await;
+        let code = open_error_code(&attachment, &env, "open_unaddressable", None).await;
+        assert_eq!(
+            code,
+            "swallowtail.opencode.v2.session_open_cleanup_unconfirmed"
+        );
+        assert!(
+            delete_requests(&server).is_empty(),
+            "an unsafe session ID must never reach a DELETE path"
+        );
+        server.shutdown();
+    });
+}
+
+#[test]
+fn v2_open_never_deletes_a_session_it_did_not_request_under_a_private_id() {
+    block_on(async {
+        let mut server = V2TestServer::start(V2ServerState {
+            override_create_id: Some("ses_foreign".to_owned()),
+            ..Default::default()
+        });
+        let env = TestEnv::new(server.endpoint());
+        let attachment = env.probe().await;
+        let code = open_error_code(&attachment, &env, "open_foreign", Some("ses_priv_owned")).await;
+        assert_eq!(
+            code,
+            "swallowtail.opencode.v2.private_session_ownership_mismatch"
+        );
+        assert!(delete_requests(&server).is_empty());
+        server.shutdown();
+    });
+}
+
+#[test]
+fn v2_expired_provider_request_leaves_no_queued_callback_and_keeps_its_id_reserved() {
+    block_on(async {
+        let mut server = V2TestServer::start(V2ServerState::default());
+        let env = TestEnv::new(server.endpoint());
+        let (hub, mut exchange) = super::callbacks::V2CallbackHub::new(
+            test_scope("expire-queued"),
+            "ses_created".to_owned(),
+            crate::managed::ControlEndpoint {
+                url: server.endpoint().to_owned(),
+                auth: None,
+            },
+            env.services.clone(),
+        );
+        let turn_id = RuntimeTurnId::new("expire-turn").unwrap();
+        let permission = |id: &str| super::events::V2PermissionRequest {
+            id: id.to_owned(),
+            action: "bash".to_owned(),
+            resources: vec!["echo".to_owned()],
+        };
+        for (sequence, id) in [(1, "per_expired"), (2, "per_live")] {
+            hub.enqueue_permission(
+                CallbackOperationId::Turn(turn_id.clone()),
+                sequence,
+                None,
+                permission(id),
+            )
+            .unwrap();
+        }
+        hub.expire_provider_request("per_expired");
+
+        // Poll without blocking: the expired request must be gone from the queue,
+        // and only the live request may remain.
+        let mut requests = exchange.take_requests().unwrap();
+        let waker = futures_util::task::noop_waker();
+        let mut context = std::task::Context::from_waker(&waker);
+        let live = match requests.poll_next_unpin(&mut context) {
+            std::task::Poll::Ready(Some(Ok(request))) => request,
+            _ => panic!("the live provider request must still be queued"),
+        };
+        assert_eq!(
+            live.provider_request_ref(),
+            Some(&ProviderRequestRef::new("per_live").unwrap())
+        );
+        assert!(
+            requests.poll_next_unpin(&mut context).is_pending(),
+            "the expired request must not stay queued"
+        );
+
+        // The provider ID stays reserved for the turn, so a replay is refused.
+        let replay = hub
+            .enqueue_permission(
+                CallbackOperationId::Turn(turn_id),
+                3,
+                None,
+                permission("per_expired"),
+            )
+            .unwrap_err();
+        assert_eq!(
+            replay.diagnostic().code(),
+            "swallowtail.opencode.v2.callback_provider_id_reused"
+        );
+        server.shutdown();
+    });
+}
+
 #[test]
 fn v2_callback_hub_dropped_respond_future_cancels_worker_and_drains() {
     block_on(async {

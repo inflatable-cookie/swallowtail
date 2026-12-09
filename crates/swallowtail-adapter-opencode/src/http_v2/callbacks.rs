@@ -213,15 +213,27 @@ impl V2CallbackHub {
     }
 
     /// Removes a pending callback when the server reports it was already
-    /// replied to or cancelled/expired out of band.
+    /// replied to or cancelled/expired out of band. A request for it that is
+    /// still queued is dropped too, so the consumer never sees a request it
+    /// cannot answer. The provider ID stays reserved for this hub's turn, so a
+    /// replayed ID is still refused.
     pub(super) fn expire_provider_request(&self, provider_id: &str) {
         let mut state = self
             .state
             .lock()
             .expect("OpenCode v2 callback lock poisoned");
+        let expired: BTreeSet<CallbackId> = state
+            .pending
+            .iter()
+            .filter(|(_, pending)| pending.provider_id == provider_id)
+            .map(|(callback_id, _)| callback_id.clone())
+            .collect();
         state
             .pending
-            .retain(|_, pending| pending.provider_id != provider_id);
+            .retain(|callback_id, _| !expired.contains(callback_id));
+        state
+            .requests
+            .retain(|request| !expired.contains(request.callback_id()));
     }
 
     pub(super) fn abandon(&self, reason: CallbackAbandonment) {

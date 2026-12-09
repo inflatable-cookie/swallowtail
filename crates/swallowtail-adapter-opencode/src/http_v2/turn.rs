@@ -1,12 +1,10 @@
 use super::callbacks::V2CallbackHub;
-#[cfg(test)]
-use super::delete;
 use super::events::{InterruptReason, V2Event, parse_event};
 use super::models::ModelRef;
 use super::sessions::{Session, session_path};
 use super::{
     Attachment, Data, EventSubscription, ReadControl, binding_mismatch, complete_before_deadline,
-    malformed, post, subscribe_events,
+    delete, malformed, post, subscribe_events,
 };
 use crate::access::AccessLeases;
 use crate::activity::OpenCodeActivityProjection;
@@ -41,6 +39,7 @@ use swallowtail_transport_http::HttpTransport;
 
 const EVENT_CAPACITY: usize = 256;
 const INTERRUPT_CLEANUP_BUDGET: Duration = Duration::from_millis(500);
+const OPEN_CLEANUP_BUDGET: Duration = Duration::from_millis(1000);
 
 pub(crate) struct V2SessionConfig {
     pub(crate) request_id: RequestId,
@@ -131,6 +130,7 @@ impl V2SessionHandle {
             cancellation: None,
             deadline: config.deadline,
         };
+        let mut created = Created::Nothing;
         let result = async {
             let read = super::Read {
                 endpoint: &endpoint.url,
@@ -182,6 +182,10 @@ impl V2SessionHandle {
                             "OpenCode v2 refused session creation",
                         ));
                     }
+                    // The server has created a session from here on. Every later
+                    // failure reclaims it, except where its ID cannot be addressed
+                    // safely or it is not the session this open asked for.
+                    created = Created::from_body(&response.body);
                     let Data { data }: Data<Session> =
                         serde_json::from_slice(&response.body).map_err(|_| malformed())?;
                     data.location.check(&directory)?;
@@ -191,6 +195,7 @@ impl V2SessionHandle {
                     if let Some(expected_private) = &config.private_session_id
                         && &data.id != expected_private
                     {
+                        created = Created::Foreign;
                         return Err(failure(
                             "swallowtail.opencode.v2.private_session_ownership_mismatch",
                             "OpenCode v2 returned a different session ID than the requested private session",
@@ -224,11 +229,23 @@ impl V2SessionHandle {
         let (directory, provider_session_id, resume_binding, version) = match result {
             Ok(values) => values,
             Err(error) => {
+                // Delete before the managed server or the leases go away, so the
+                // reclaim still reaches the server that holds the session.
+                let cleanup = match created {
+                    Created::Nothing | Created::Foreign => CleanupOutcome::NotApplicable,
+                    Created::Unaddressable => CleanupOutcome::Failed(SafeDiagnostic::new(
+                        "swallowtail.opencode.v2.session_open_unaddressable",
+                        "OpenCode v2 created a session without a safe ID to delete",
+                    )),
+                    Created::Session(session_id) => {
+                        delete_created_session(&endpoint, &session_id, open_scope, &services).await
+                    }
+                };
                 if let Some(owner) = managed.as_mut() {
                     let _ = owner.close().await;
                 }
                 let _ = access.release(&services).await;
-                return Err(error);
+                return Err(open_failure(error, &cleanup));
             }
         };
         let active: ActiveSlot = Arc::new(Mutex::new(None));
@@ -256,6 +273,98 @@ impl V2SessionHandle {
             #[cfg(test)]
             owned_private_session_id: config.private_session_id,
         })
+    }
+}
+
+/// What a failed open must reclaim on the server.
+enum Created {
+    /// The create was refused or never answered, so nothing was created.
+    Nothing,
+    /// The server created this session under an ID that is safe to address.
+    Session(String),
+    /// The server answered with no usable session ID, so nothing can be addressed.
+    Unaddressable,
+    /// The server created a session under an ID this open did not request. It may
+    /// belong to someone else, so it is refused and never deleted.
+    Foreign,
+}
+
+impl Created {
+    fn from_body(body: &[u8]) -> Self {
+        let session_id = serde_json::from_slice::<Value>(body)
+            .ok()
+            .and_then(|value| {
+                value
+                    .pointer("/data/id")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+            });
+        match session_id {
+            Some(session_id) if is_valid_session_id(&session_id) => Self::Session(session_id),
+            _ => Self::Unaddressable,
+        }
+    }
+}
+
+/// Deletes a session this open created. The delete is bounded by its own budget
+/// and returns its outcome, so the caller can report it rather than drop it.
+async fn delete_created_session(
+    endpoint: &ControlEndpoint,
+    session_id: &str,
+    scope: ScopeId,
+    services: &HostServices,
+) -> CleanupOutcome {
+    let Some(time) = services.time() else {
+        return CleanupOutcome::Failed(SafeDiagnostic::new(
+            "swallowtail.opencode.v2.session_open_cleanup_time_missing",
+            "Bounded OpenCode v2 session cleanup requires a time service",
+        ));
+    };
+    let deadline = Deadline::at(time.now().saturating_add_duration(OPEN_CLEANUP_BUDGET));
+    let cancelled = Arc::new(AtomicBool::new(false));
+    let response = complete_before_deadline(
+        async {
+            HttpTransport::new()
+                .execute(
+                    scope,
+                    &endpoint.url,
+                    endpoint.request(delete(format!("/api/session/{session_id}"))),
+                    services,
+                    Arc::clone(&cancelled),
+                )
+                .await
+                .map_err(crate::transport::transport_failure)
+        },
+        Some(deadline),
+        services,
+        Arc::clone(&cancelled),
+        "swallowtail.opencode.v2.session_open_cleanup_timed_out",
+        "OpenCode v2 session cleanup did not finish within its bound",
+    )
+    .await;
+    match response {
+        Ok(response) if response.status == 204 => CleanupOutcome::Clean,
+        Ok(_) => CleanupOutcome::Failed(SafeDiagnostic::new(
+            "swallowtail.opencode.v2.session_open_cleanup_unconfirmed",
+            "OpenCode v2 did not confirm deletion of the session its failed open created",
+        )),
+        Err(error) => CleanupOutcome::Failed(error.diagnostic().clone()),
+    }
+}
+
+/// Keeps the open's own failure unless reclaiming its session was not confirmed.
+/// Then the caller learns that a session may remain, and which failure caused it.
+fn open_failure(error: RuntimeFailure, cleanup: &CleanupOutcome) -> RuntimeFailure {
+    match cleanup.diagnostic() {
+        None => error,
+        Some(diagnostic) => failure(
+            "swallowtail.opencode.v2.session_open_cleanup_unconfirmed",
+            format!(
+                "OpenCode v2 open failed ({}) and the session it created was not confirmed deleted ({})",
+                error.diagnostic().code(),
+                diagnostic.code()
+            ),
+        ),
     }
 }
 

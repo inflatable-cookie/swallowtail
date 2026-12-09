@@ -203,9 +203,8 @@ pub(super) async fn websocket_hanging_connect_fails_within_deadline() {
         let _ = accepted_tx.send(());
         let _ = release_rx.await;
     });
-    let clock = super::host::ManualClock::new(100);
-    let time: Arc<dyn swallowtail_runtime::TimeService> =
-        Arc::new(super::host::ManualClockHandle(Arc::clone(&clock)));
+    let clock = Arc::new(swallowtail_testkit::FakeClock::at(100));
+    let time: Arc<dyn swallowtail_runtime::TimeService> = clock.clone();
     let deadline = Deadline::at(MonotonicInstant::from_ticks(200));
     let endpoint = Url::parse(&format!("ws://{address}/acp")).unwrap();
     let (_commands, command_rx, event_tx, _events, ready_tx, _ready_rx) = channels().await;
@@ -246,9 +245,8 @@ pub(super) async fn websocket_silent_peer_fails_within_deadline() {
         // Hold the connection open without answering any message.
         let _ = release_rx.await;
     });
-    let clock = super::host::ManualClock::new(100);
-    let time: Arc<dyn swallowtail_runtime::TimeService> =
-        Arc::new(super::host::ManualClockHandle(Arc::clone(&clock)));
+    let clock = Arc::new(swallowtail_testkit::FakeClock::at(100));
+    let time: Arc<dyn swallowtail_runtime::TimeService> = clock.clone();
     let deadline = Deadline::at(MonotonicInstant::from_ticks(200));
     let endpoint = Url::parse(&format!("ws://{address}/acp")).unwrap();
     let (mut commands, command_rx, event_tx, _events, ready_tx, ready_rx) = channels().await;
@@ -466,9 +464,8 @@ pub(super) async fn websocket_deadline_close_uses_grace_after_elapsed_deadline()
     // actually receives the WebSocket Close frame under a controlled clock.
     for send_command in [false, true] {
         let (endpoint, server) = termination_server(false).await;
-        let clock = super::host::ManualClock::new(100);
-        let time: Arc<dyn swallowtail_runtime::TimeService> =
-            Arc::new(super::host::ManualClockHandle(Arc::clone(&clock)));
+        let clock = Arc::new(swallowtail_testkit::FakeClock::at(100));
+        let time: Arc<dyn swallowtail_runtime::TimeService> = clock.clone();
         let deadline = Deadline::at(MonotonicInstant::from_ticks(200));
         let (mut commands, command_rx, event_tx, _events, ready_tx, ready_rx) = channels().await;
         let worker = tokio::spawn(crate::websocket::run(

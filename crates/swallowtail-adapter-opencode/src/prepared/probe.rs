@@ -178,25 +178,11 @@ mod tests {
         InstanceRevision, InstanceTargetRef, RuntimeReadiness, SupportAuthority,
     };
     use swallowtail_runtime::{
-        AuthorizedEndpoint, BlockingJob, BlockingWorkService, BoxFuture, CleanupOutcome,
-        CredentialLease, CredentialService, Deadline, DeadlineObservation, DiscoveryCancellation,
-        EndpointRef, HostServices, MonotonicInstant, NetworkGrant, NetworkPolicyService,
-        PreparationStage, PreparedAccessEvidence, RuntimeFailure, ScopeId, TimeService,
+        AuthorizedEndpoint, BlockingJob, BlockingWorkService, BoxFuture, Deadline,
+        DiscoveryCancellation, HostServices, MonotonicInstant, PreparationStage,
+        PreparedAccessEvidence, RuntimeFailure, ScopeId,
     };
-
-    struct PastClock;
-
-    impl TimeService for PastClock {
-        fn now(&self) -> MonotonicInstant {
-            MonotonicInstant::from_ticks(10)
-        }
-
-        fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-            Box::pin(async move {
-                DeadlineObservation::new(deadline, MonotonicInstant::from_ticks(u64::MAX))
-            })
-        }
-    }
+    use swallowtail_testkit::{FakeClock, FakeCredentialService, FakeNetworkService};
 
     struct UnusedBlocking;
 
@@ -207,56 +193,6 @@ mod tests {
             _job: BlockingJob,
         ) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
             Box::pin(std::future::pending())
-        }
-    }
-
-    struct StalledNetwork;
-
-    impl NetworkPolicyService for StalledNetwork {
-        fn authorize(
-            &self,
-            _scope: ScopeId,
-            _endpoint: EndpointRef,
-            _audience: EndpointAudience,
-        ) -> BoxFuture<'static, Result<NetworkGrant, RuntimeFailure>> {
-            Box::pin(std::future::pending())
-        }
-    }
-
-    struct OkNetwork;
-
-    impl NetworkPolicyService for OkNetwork {
-        fn authorize(
-            &self,
-            scope: ScopeId,
-            endpoint: EndpointRef,
-            audience: EndpointAudience,
-        ) -> BoxFuture<'static, Result<NetworkGrant, RuntimeFailure>> {
-            Box::pin(async move {
-                Ok(NetworkGrant::new(
-                    scope,
-                    endpoint,
-                    audience,
-                    AuthorizedEndpoint::new("http://127.0.0.1:4096").expect("valid endpoint"),
-                ))
-            })
-        }
-    }
-
-    struct StalledCredential;
-
-    impl CredentialService for StalledCredential {
-        fn acquire(
-            &self,
-            _scope: ScopeId,
-            _reference: CredentialRef,
-            _audience: EndpointAudience,
-        ) -> BoxFuture<'static, Result<CredentialLease, RuntimeFailure>> {
-            Box::pin(std::future::pending())
-        }
-
-        fn release(&self, _lease: CredentialLease) -> BoxFuture<'static, CleanupOutcome> {
-            Box::pin(async { CleanupOutcome::Clean })
         }
     }
 
@@ -296,10 +232,10 @@ mod tests {
     fn stalled_network_authorize_is_abandoned_at_probe_deadline() {
         let host_id = ExecutionHostId::new("opencode.stalled.network").expect("valid host id");
         let services = HostServices::new(host_id.clone())
-            .with_time(Arc::new(PastClock))
+            .with_time(Arc::new(FakeClock::immediate_at(10)))
             .with_blocking_work(Arc::new(UnusedBlocking))
-            .with_network(Arc::new(StalledNetwork))
-            .with_credential(Arc::new(StalledCredential));
+            .with_network(Arc::new(FakeNetworkService::pending()))
+            .with_credential(Arc::new(FakeCredentialService::pending()));
         let probe = OpenCodePreparationProbe::new(
             ScopeId::new("opencode.probe.stalled-net").expect("valid scope"),
             Deadline::at(MonotonicInstant::from_ticks(100)),
@@ -322,10 +258,12 @@ mod tests {
     fn stalled_credential_acquire_is_abandoned_at_probe_deadline() {
         let host_id = ExecutionHostId::new("opencode.stalled.credential").expect("valid host id");
         let services = HostServices::new(host_id.clone())
-            .with_time(Arc::new(PastClock))
+            .with_time(Arc::new(FakeClock::immediate_at(10)))
             .with_blocking_work(Arc::new(UnusedBlocking))
-            .with_network(Arc::new(OkNetwork))
-            .with_credential(Arc::new(StalledCredential));
+            .with_network(Arc::new(FakeNetworkService::authorizing(
+                AuthorizedEndpoint::new("http://127.0.0.1:4096").expect("valid endpoint"),
+            )))
+            .with_credential(Arc::new(FakeCredentialService::pending()));
         let probe = OpenCodePreparationProbe::new(
             ScopeId::new("opencode.probe.stalled-cred").expect("valid scope"),
             Deadline::at(MonotonicInstant::from_ticks(100)),

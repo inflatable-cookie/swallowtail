@@ -19,9 +19,6 @@ swallowtail-core.workspace = true
 swallowtail-idioms.workspace = true
 swallowtail-runtime.workspace = true
 
-[dev-dependencies]
-serde_json.workspace = true
-
 [lints]
 workspace = true
 

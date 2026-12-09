@@ -293,89 +293,27 @@ mod tests {
     #[test]
     fn abort_with_refused_force_stop_and_open_stdout_does_not_hang() {
         use swallowtail_core::{ExecutionHostId, SafeDiagnostic};
-        use swallowtail_runtime::{
-            BoxFuture, HostServices, JoinedTask, ProcessExit, ProcessHandle, ProcessInputChunk,
-            ProcessOutputChunk, ScopedTaskService,
-        };
-
-        struct RefusingOpenStdout;
-
-        impl ProcessHandle for RefusingOpenStdout {
-            fn write_stdin(
-                &self,
-                _: ProcessInputChunk,
-            ) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn read_output(
-                &self,
-            ) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-                Box::pin(std::future::pending())
-            }
-            fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async {
-                    Err(RuntimeFailure::new(SafeDiagnostic::new(
-                        "test.force_stop_refused",
-                        "force stop refused",
-                    )))
-                })
-            }
-            fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-                Box::pin(std::future::pending())
-            }
-        }
-
-        struct JoinOnDropThread(Option<std::thread::JoinHandle<()>>);
-        impl Drop for JoinOnDropThread {
-            fn drop(&mut self) {
-                if let Some(handle) = self.0.take() {
-                    let _ = handle.join();
-                }
-            }
-        }
-        impl JoinedTask for JoinOnDropThread {
-            fn join(mut self: Box<Self>) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
-                let handle = self.0.take();
-                Box::pin(async move {
-                    if let Some(handle) = handle {
-                        let _ = handle.join();
-                    }
-                    Ok(())
-                })
-            }
-        }
-
-        struct ThreadTaskService;
-        impl ScopedTaskService for ThreadTaskService {
-            fn spawn(
-                &self,
-                _scope: ScopeId,
-                task: BoxFuture<'static, ()>,
-            ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
-                Ok(Box::new(JoinOnDropThread(Some(std::thread::spawn(
-                    move || {
-                        block_on(task);
-                    },
-                )))))
-            }
-        }
+        use swallowtail_runtime::{HostServices, ProcessHandle};
+        use swallowtail_testkit::{FakeTaskService, ScriptedProcess};
 
         block_on(async {
             let plan = bounded_workspace_plan();
             let services = HostServices::new(
                 ExecutionHostId::new("codex.open.refused-cancel").expect("host id"),
             );
-            let process: Arc<dyn ProcessHandle> = Arc::new(RefusingOpenStdout);
+            let process: Arc<dyn ProcessHandle> = Arc::new(
+                ScriptedProcess::new()
+                    .with_open_output()
+                    .with_force_stop_error(RuntimeFailure::new(SafeDiagnostic::new(
+                        "test.force_stop_refused",
+                        "force stop refused",
+                    )))
+                    .with_wait_pending(),
+            );
             let connection = RpcConnection::new(process, services.clone());
             let pump_connection = Arc::clone(&connection);
             let task = AppServerTask::spawn(
-                Arc::new(ThreadTaskService),
+                Arc::new(FakeTaskService::threaded().with_join_on_drop()),
                 ScopeId::new("codex-open-refused-cancel").unwrap(),
                 Box::pin(async move { pump_connection.pump().await }),
             )

@@ -1,6 +1,6 @@
 use crate::{
-    ConformanceAssertion, ConformanceReport, PreflightFixtureCase, RuntimePreflightFixture,
-    SyntheticProfile,
+    PreflightFixtureCase, RuntimePreflightFixture, SyntheticContractCheck, SyntheticProfile,
+    SyntheticProfileReport,
 };
 use swallowtail_core::{HarnessIsolation, PreflightDimension, SafeDiagnostic};
 use swallowtail_runtime::{
@@ -8,16 +8,13 @@ use swallowtail_runtime::{
     StreamReattachmentPolicy, TerminalStatus, validate_harness_isolation_policy,
 };
 
-pub(crate) fn run() -> ConformanceReport {
-    let mut report = ConformanceReport::new(SyntheticProfile::OneShotStructuredCli);
+pub(crate) fn run() -> SyntheticProfileReport {
+    let mut report = SyntheticProfileReport::new(SyntheticProfile::OneShotStructuredCli);
     assert_isolation_binding();
-    report.record(ConformanceAssertion::AmbientHarnessAuthority);
-
     assert_retention_policy();
-    report.record(ConformanceAssertion::DurableRetentionExplicit);
-
     assert_native_and_host_causes_are_distinct();
-    report.record(ConformanceAssertion::NativeBudgetIndependent);
+    report.record(SyntheticContractCheck::PersistentSessionContract);
+    report.record(SyntheticContractCheck::HarnessPolicyAndVersion);
     report
 }
 

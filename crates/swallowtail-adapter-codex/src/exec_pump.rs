@@ -288,65 +288,23 @@ mod tests {
         use super::force_cleanup;
         use std::sync::Arc;
         use swallowtail_core::ExecutionHostId;
-        use swallowtail_runtime::{
-            BoxFuture, Deadline, DeadlineObservation, HostServices, MonotonicInstant, ProcessExit,
-            ProcessHandle, ProcessInputChunk, ProcessOutputChunk, RuntimeFailure, TimeService,
-        };
+        use swallowtail_runtime::{HostServices, RuntimeFailure};
+        use swallowtail_testkit::{FakeClock, ScriptedProcess};
 
-        struct RefusingHungWaitProcess;
-
-        impl ProcessHandle for RefusingHungWaitProcess {
-            fn write_stdin(
-                &self,
-                _: ProcessInputChunk,
-            ) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn read_output(
-                &self,
-            ) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-                Box::pin(std::future::pending())
-            }
-            fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async {
-                    Err(RuntimeFailure::new(SafeDiagnostic::new(
-                        "test.force_stop_refused",
-                        "force stop refused",
-                    )))
-                })
-            }
-            fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-                Box::pin(std::future::pending())
-            }
-        }
-
-        struct PastClock;
-
-        impl TimeService for PastClock {
-            fn now(&self) -> MonotonicInstant {
-                MonotonicInstant::from_ticks(0)
-            }
-            fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-                Box::pin(async move {
-                    DeadlineObservation::new(deadline, MonotonicInstant::from_ticks(u64::MAX))
-                })
-            }
-        }
+        let refusing_hung_wait = ScriptedProcess::new()
+            .with_open_output()
+            .with_force_stop_error(RuntimeFailure::new(SafeDiagnostic::new(
+                "test.force_stop_refused",
+                "force stop refused",
+            )))
+            .with_wait_pending();
 
         let services_with_time = HostServices::new(
             ExecutionHostId::new("codex.exec.cleanup-budget-test").expect("host id"),
         )
-        .with_time(Arc::new(PastClock));
-        let outcome = futures_executor::block_on(force_cleanup(
-            &RefusingHungWaitProcess,
-            &services_with_time,
-        ));
+        .with_time(Arc::new(FakeClock::immediate_at(0)));
+        let outcome =
+            futures_executor::block_on(force_cleanup(&refusing_hung_wait, &services_with_time));
         assert!(matches!(
             outcome,
             CleanupOutcome::Failed(ref diag) if diag.code() == "swallowtail.codex.exec.process_cleanup_failed"
@@ -355,80 +313,30 @@ mod tests {
         let services_without_time = HostServices::new(
             ExecutionHostId::new("codex.exec.cleanup-notime-test").expect("host id"),
         );
-        let outcome_without_time = futures_executor::block_on(force_cleanup(
-            &RefusingHungWaitProcess,
-            &services_without_time,
-        ));
+        let outcome_without_time =
+            futures_executor::block_on(force_cleanup(&refusing_hung_wait, &services_without_time));
         assert!(matches!(
             outcome_without_time,
             CleanupOutcome::Failed(ref diag) if diag.code() == "swallowtail.codex.exec.process_cleanup_failed"
         ));
 
-        struct PendingStopProcess;
-
-        impl ProcessHandle for PendingStopProcess {
-            fn write_stdin(
-                &self,
-                _: ProcessInputChunk,
-            ) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn read_output(
-                &self,
-            ) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-                Box::pin(std::future::pending())
-            }
-            fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(std::future::pending())
-            }
-            fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-                Box::pin(std::future::pending())
-            }
-        }
-
-        struct AcceptedStopHungWaitProcess;
-
-        impl ProcessHandle for AcceptedStopHungWaitProcess {
-            fn write_stdin(
-                &self,
-                _: ProcessInputChunk,
-            ) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn read_output(
-                &self,
-            ) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-                Box::pin(std::future::pending())
-            }
-            fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-                Box::pin(std::future::pending())
-            }
-        }
+        let pending_stop = ScriptedProcess::new()
+            .with_open_output()
+            .with_force_stop_pending()
+            .with_wait_pending();
+        let accepted_stop_hung_wait_process = ScriptedProcess::new()
+            .with_open_output()
+            .with_wait_pending();
 
         let pending_stop_outcome =
-            futures_executor::block_on(force_cleanup(&PendingStopProcess, &services_with_time));
+            futures_executor::block_on(force_cleanup(&pending_stop, &services_with_time));
         assert!(matches!(
             pending_stop_outcome,
             CleanupOutcome::Failed(ref diag) if diag.code() == "swallowtail.codex.exec.process_cleanup_failed"
         ));
 
         let accepted_stop_hung_wait = futures_executor::block_on(force_cleanup(
-            &AcceptedStopHungWaitProcess,
+            &accepted_stop_hung_wait_process,
             &services_with_time,
         ));
         assert!(matches!(
@@ -437,14 +345,14 @@ mod tests {
         ));
 
         let pending_stop_without_time =
-            futures_executor::block_on(force_cleanup(&PendingStopProcess, &services_without_time));
+            futures_executor::block_on(force_cleanup(&pending_stop, &services_without_time));
         assert!(matches!(
             pending_stop_without_time,
             CleanupOutcome::Failed(ref diag) if diag.code() == "swallowtail.codex.exec.process_cleanup_failed"
         ));
 
         let accepted_stop_hung_wait_without_time = futures_executor::block_on(force_cleanup(
-            &AcceptedStopHungWaitProcess,
+            &accepted_stop_hung_wait_process,
             &services_without_time,
         ));
         assert!(matches!(

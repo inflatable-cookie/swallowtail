@@ -69,89 +69,22 @@ fn sidecar_spawn_deadline_escalates_failed_abort_to_close_and_force_stop() {
     use crate::sidecar::connection::SidecarConnection;
     use crate::sidecar::turn::SidecarActiveTurn;
     use std::sync::Arc;
-    use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+    use std::sync::atomic::AtomicU32;
     use swallowtail_core::ExecutionHostId;
     use swallowtail_runtime::{
-        Deadline, DeadlineObservation, HostServices, MonotonicInstant, ProcessExit, ProcessHandle,
-        ProcessInputChunk, ProcessOutputChunk, RuntimeTurnId, ScopeId, ScopedTaskService,
-        TerminalStatus, TimeService,
+        Deadline, HostServices, MonotonicInstant, ProcessHandle, RuntimeTurnId, TerminalStatus,
     };
 
-    struct RefusingAbortProcess {
-        force_stops: AtomicUsize,
-    }
-
-    impl ProcessHandle for RefusingAbortProcess {
-        fn write_stdin(&self, _: ProcessInputChunk) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async {
-                Err(RuntimeFailure::new(SafeDiagnostic::new(
-                    "fixture.abort_write_failed",
-                    "abort write failed",
-                )))
-            })
-        }
-        fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-        fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-            Box::pin(async { Ok(None) })
-        }
-        fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-        fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            self.force_stops.fetch_add(1, Ordering::SeqCst);
-            Box::pin(async { Ok(()) })
-        }
-        fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-            Box::pin(async { Ok(ProcessExit::new(true, Some(0))) })
-        }
-    }
-
-    struct FixedClock;
-    impl TimeService for FixedClock {
-        fn now(&self) -> MonotonicInstant {
-            MonotonicInstant::from_ticks(0)
-        }
-        fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-            Box::pin(std::future::ready(DeadlineObservation::new(
-                deadline,
-                deadline.instant(),
-            )))
-        }
-    }
-
-    struct InlineTaskService;
-    struct InlineTask(Option<BoxFuture<'static, ()>>);
-    impl JoinedTask for InlineTask {
-        fn join(mut self: Box<Self>) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
-            let fut = self.0.take();
-            Box::pin(async move {
-                if let Some(fut) = fut {
-                    fut.await;
-                }
-                Ok(())
-            })
-        }
-    }
-    impl ScopedTaskService for InlineTaskService {
-        fn spawn(
-            &self,
-            _scope: ScopeId,
-            task: BoxFuture<'static, ()>,
-        ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
-            Ok(Box::new(InlineTask(Some(task))))
-        }
-    }
-
-    let process = Arc::new(RefusingAbortProcess {
-        force_stops: AtomicUsize::new(0),
-    });
+    let process = Arc::new(
+        swallowtail_testkit::ScriptedProcess::new().with_write_stdin_error(RuntimeFailure::new(
+            SafeDiagnostic::new("fixture.abort_write_failed", "abort write failed"),
+        )),
+    );
     let services = HostServices::new(
         ExecutionHostId::new("pi.sidecar.deadline-escalate").expect("host id is valid"),
     )
-    .with_task(Arc::new(InlineTaskService))
-    .with_time(Arc::new(FixedClock));
+    .with_task(Arc::new(swallowtail_testkit::FakeTaskService::inline()))
+    .with_time(Arc::new(swallowtail_testkit::FakeClock::immediate_at(0)));
     let connection = SidecarConnection::new(
         Arc::clone(&process) as Arc<dyn ProcessHandle>,
         services.clone(),
@@ -178,7 +111,7 @@ fn sidecar_spawn_deadline_escalates_failed_abort_to_close_and_force_stop() {
     futures_executor::block_on(task.join()).expect("deadline task joins");
 
     assert_eq!(
-        process.force_stops.load(Ordering::SeqCst),
+        process.force_stop_calls(),
         1,
         "failed sidecar deadline abort must escalate to force_stop"
     );
@@ -196,91 +129,23 @@ fn sidecar_unacknowledged_prompt_and_abort_do_not_hang_and_invalidate_connection
     use crate::sidecar::connection::SidecarConnection;
     use crate::sidecar::driver::handle::SessionCancellation;
     use crate::sidecar::turn::SidecarActiveTurn;
-    use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+    use std::sync::atomic::AtomicU32;
     use std::sync::{Arc, Mutex};
     use swallowtail_core::{
         ConfiguredInstanceId, ExecutionHostId, ModelId, ModelRouteId, SessionAccessPolicy,
         SessionRef,
     };
     use swallowtail_runtime::{
-        Deadline, DeadlineObservation, HostServices, InteractiveSessionHandle, MonotonicInstant,
-        OperationContent, ProcessExit, ProcessHandle, ProcessInputChunk, ProcessOutputChunk,
-        RequestId, RuntimeSessionId, RuntimeTurnId, ScopeId, ScopedTaskService,
-        SessionResumeBinding, TerminalStatus, TimeService, TurnRequest, WorkingResourceRef,
+        Deadline, HostServices, InteractiveSessionHandle, MonotonicInstant, OperationContent,
+        ProcessHandle, RequestId, RuntimeSessionId, RuntimeTurnId, SessionResumeBinding,
+        TerminalStatus, TurnRequest, WorkingResourceRef,
     };
 
-    struct SilentProcess {
-        writes: AtomicUsize,
-        force_stops: AtomicUsize,
-    }
-
-    impl ProcessHandle for SilentProcess {
-        fn write_stdin(&self, _: ProcessInputChunk) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            self.writes.fetch_add(1, Ordering::SeqCst);
-            Box::pin(async { Ok(()) })
-        }
-        fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-        fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-            Box::pin(std::future::pending())
-        }
-        fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-        fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            self.force_stops.fetch_add(1, Ordering::SeqCst);
-            Box::pin(async { Ok(()) })
-        }
-        fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-            Box::pin(async { Ok(ProcessExit::new(true, Some(0))) })
-        }
-    }
-
-    struct FixedClock;
-    impl TimeService for FixedClock {
-        fn now(&self) -> MonotonicInstant {
-            MonotonicInstant::from_ticks(0)
-        }
-        fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-            Box::pin(std::future::ready(DeadlineObservation::new(
-                deadline,
-                deadline.instant(),
-            )))
-        }
-    }
-
-    struct InlineTaskService;
-    struct InlineTask(Option<BoxFuture<'static, ()>>);
-    impl JoinedTask for InlineTask {
-        fn join(mut self: Box<Self>) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
-            let fut = self.0.take();
-            Box::pin(async move {
-                if let Some(fut) = fut {
-                    fut.await;
-                }
-                Ok(())
-            })
-        }
-    }
-    impl ScopedTaskService for InlineTaskService {
-        fn spawn(
-            &self,
-            _scope: ScopeId,
-            task: BoxFuture<'static, ()>,
-        ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
-            Ok(Box::new(InlineTask(Some(task))))
-        }
-    }
-
     let host = ExecutionHostId::new("pi.sidecar.unack-prompt").expect("host id");
-    let process = Arc::new(SilentProcess {
-        writes: AtomicUsize::new(0),
-        force_stops: AtomicUsize::new(0),
-    });
+    let process = Arc::new(swallowtail_testkit::ScriptedProcess::new().with_open_output());
     let services = HostServices::new(host.clone())
-        .with_task(Arc::new(InlineTaskService))
-        .with_time(Arc::new(FixedClock));
+        .with_task(Arc::new(swallowtail_testkit::FakeTaskService::inline()))
+        .with_time(Arc::new(swallowtail_testkit::FakeClock::immediate_at(0)));
     let connection = SidecarConnection::new(
         Arc::clone(&process) as Arc<dyn ProcessHandle>,
         services.clone(),
@@ -321,13 +186,9 @@ fn sidecar_unacknowledged_prompt_and_abort_do_not_hang_and_invalidate_connection
         err.diagnostic().code(),
         "swallowtail.pi.sdk-sidecar.prompt_timed_out"
     );
+    assert_eq!(process.written_stdin().len(), 1, "prompt write succeeded");
     assert_eq!(
-        process.writes.load(Ordering::SeqCst),
-        1,
-        "prompt write succeeded"
-    );
-    assert_eq!(
-        process.force_stops.load(Ordering::SeqCst),
+        process.force_stop_calls(),
         1,
         "timed-out sidecar prompt must force-stop the uncertain process"
     );
@@ -346,10 +207,7 @@ fn sidecar_unacknowledged_prompt_and_abort_do_not_hang_and_invalidate_connection
 
     // Active sidecar turn deadline fires, abort write succeeds but is never
     // acknowledged: spawn_deadline bounds the wait, closes, and force-stops.
-    let process2 = Arc::new(SilentProcess {
-        writes: AtomicUsize::new(0),
-        force_stops: AtomicUsize::new(0),
-    });
+    let process2 = Arc::new(swallowtail_testkit::ScriptedProcess::new().with_open_output());
     let connection2 = SidecarConnection::new(
         Arc::clone(&process2) as Arc<dyn ProcessHandle>,
         services.clone(),
@@ -373,13 +231,9 @@ fn sidecar_unacknowledged_prompt_and_abort_do_not_hang_and_invalidate_connection
     )
     .expect("deadline task spawns");
     futures_executor::block_on(task.join()).expect("deadline task joins without hanging");
+    assert_eq!(process2.written_stdin().len(), 1, "abort write succeeded");
     assert_eq!(
-        process2.writes.load(Ordering::SeqCst),
-        1,
-        "abort write succeeded"
-    );
-    assert_eq!(
-        process2.force_stops.load(Ordering::SeqCst),
+        process2.force_stop_calls(),
         1,
         "unacknowledged sidecar deadline abort must escalate to force_stop"
     );
@@ -394,7 +248,7 @@ fn sidecar_dropping_pending_start_turn_on_join_on_drop_host_finishes_cleanup_wit
     use super::PiSdkSidecarSessionHandle;
     use crate::sidecar::connection::SidecarConnection;
     use crate::sidecar::driver::handle::SessionCancellation;
-    use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+    use std::sync::atomic::AtomicU32;
     use std::sync::{Arc, Mutex};
     use std::task::{Context, Poll, Waker};
     use swallowtail_core::{
@@ -402,88 +256,18 @@ fn sidecar_dropping_pending_start_turn_on_join_on_drop_host_finishes_cleanup_wit
         SessionRef,
     };
     use swallowtail_runtime::{
-        Deadline, DeadlineObservation, HostServices, InteractiveSessionHandle, MonotonicInstant,
-        OperationContent, ProcessExit, ProcessHandle, ProcessInputChunk, ProcessOutputChunk,
-        RequestId, RuntimeSessionId, RuntimeTurnId, ScopeId, ScopedTaskService,
-        SessionCleanupRequest, SessionResumeBinding, TimeService, TurnRequest, WorkingResourceRef,
+        Deadline, HostServices, InteractiveSessionHandle, MonotonicInstant, OperationContent,
+        ProcessHandle, RequestId, RuntimeSessionId, RuntimeTurnId, SessionCleanupRequest,
+        SessionResumeBinding, TurnRequest, WorkingResourceRef,
     };
 
-    struct SilentProcess {
-        writes: AtomicUsize,
-    }
-    impl ProcessHandle for SilentProcess {
-        fn write_stdin(&self, _: ProcessInputChunk) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            self.writes.fetch_add(1, Ordering::SeqCst);
-            Box::pin(async { Ok(()) })
-        }
-        fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-        fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-            Box::pin(std::future::pending())
-        }
-        fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-        fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-        fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-            Box::pin(async { Ok(ProcessExit::new(true, Some(0))) })
-        }
-    }
-
-    struct PendingClock;
-    impl TimeService for PendingClock {
-        fn now(&self) -> MonotonicInstant {
-            MonotonicInstant::from_ticks(0)
-        }
-        fn wait_until(&self, _: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-            Box::pin(std::future::pending())
-        }
-    }
-
-    struct JoinOnDropThread(Option<std::thread::JoinHandle<()>>);
-    impl Drop for JoinOnDropThread {
-        fn drop(&mut self) {
-            if let Some(handle) = self.0.take() {
-                let _ = handle.join();
-            }
-        }
-    }
-    impl JoinedTask for JoinOnDropThread {
-        fn join(mut self: Box<Self>) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
-            let handle = self.0.take();
-            Box::pin(async move {
-                if let Some(handle) = handle {
-                    let _ = handle.join();
-                }
-                Ok(())
-            })
-        }
-    }
-    struct JoinOnDropTaskService;
-    impl ScopedTaskService for JoinOnDropTaskService {
-        fn spawn(
-            &self,
-            _scope: ScopeId,
-            task: BoxFuture<'static, ()>,
-        ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
-            Ok(Box::new(JoinOnDropThread(Some(std::thread::spawn(
-                move || {
-                    futures_executor::block_on(task);
-                },
-            )))))
-        }
-    }
-
     let host = ExecutionHostId::new("pi.sidecar.drop-pending-start").expect("host id");
-    let process = Arc::new(SilentProcess {
-        writes: AtomicUsize::new(0),
-    });
+    let process = Arc::new(swallowtail_testkit::ScriptedProcess::new().with_open_output());
     let services = HostServices::new(host.clone())
-        .with_task(Arc::new(JoinOnDropTaskService))
-        .with_time(Arc::new(PendingClock));
+        .with_task(Arc::new(
+            swallowtail_testkit::FakeTaskService::threaded().with_join_on_drop(),
+        ))
+        .with_time(Arc::new(swallowtail_testkit::FakeClock::default()));
     let connection = SidecarConnection::new(
         Arc::clone(&process) as Arc<dyn ProcessHandle>,
         services.clone(),
@@ -523,7 +307,7 @@ fn sidecar_dropping_pending_start_turn_on_join_on_drop_host_finishes_cleanup_wit
         let waker = Waker::noop();
         let mut cx = Context::from_waker(waker);
         assert!(matches!(fut.as_mut().poll(&mut cx), Poll::Pending));
-        assert_eq!(process.writes.load(Ordering::SeqCst), 1);
+        assert_eq!(process.written_stdin().len(), 1);
     }
 
     let cleanup = futures_executor::block_on(Box::new(session).close(
@@ -545,10 +329,10 @@ fn sidecar_already_expired_prompt_deadline_makes_zero_writes_and_keeps_session_u
         SessionRef,
     };
     use swallowtail_runtime::{
-        Deadline, DeadlineObservation, HostServices, InteractiveSessionHandle, MonotonicInstant,
-        OperationContent, ProcessExit, ProcessHandle, ProcessInputChunk, ProcessOutputChunk,
-        ProcessOutputStream, RequestId, RuntimeSessionId, RuntimeTurnId, ScopeId,
-        ScopedTaskService, SessionResumeBinding, TimeService, TurnRequest, WorkingResourceRef,
+        Deadline, HostServices, InteractiveSessionHandle, MonotonicInstant, OperationContent,
+        ProcessExit, ProcessHandle, ProcessInputChunk, ProcessOutputChunk, ProcessOutputStream,
+        RequestId, RuntimeSessionId, RuntimeTurnId, SessionResumeBinding, TurnRequest,
+        WorkingResourceRef,
     };
 
     struct RespondingProcess {
@@ -590,39 +374,6 @@ fn sidecar_already_expired_prompt_deadline_makes_zero_writes_and_keeps_session_u
         }
     }
 
-    struct AtTenClock;
-    impl TimeService for AtTenClock {
-        fn now(&self) -> MonotonicInstant {
-            MonotonicInstant::from_ticks(10)
-        }
-        fn wait_until(&self, _: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-            Box::pin(std::future::pending())
-        }
-    }
-
-    struct InlineTaskService;
-    struct InlineTask(Option<BoxFuture<'static, ()>>);
-    impl JoinedTask for InlineTask {
-        fn join(mut self: Box<Self>) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
-            let fut = self.0.take();
-            Box::pin(async move {
-                if let Some(fut) = fut {
-                    fut.await;
-                }
-                Ok(())
-            })
-        }
-    }
-    impl ScopedTaskService for InlineTaskService {
-        fn spawn(
-            &self,
-            _scope: ScopeId,
-            task: BoxFuture<'static, ()>,
-        ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
-            Ok(Box::new(InlineTask(Some(task))))
-        }
-    }
-
     let host = ExecutionHostId::new("pi.sidecar.expired-deadline").expect("host id");
     let process = Arc::new(RespondingProcess {
         writes: AtomicUsize::new(0),
@@ -637,8 +388,8 @@ fn sidecar_already_expired_prompt_deadline_makes_zero_writes_and_keeps_session_u
         written: std::sync::Condvar::new(),
     });
     let services = HostServices::new(host.clone())
-        .with_task(Arc::new(InlineTaskService))
-        .with_time(Arc::new(AtTenClock));
+        .with_task(Arc::new(swallowtail_testkit::FakeTaskService::inline()))
+        .with_time(Arc::new(swallowtail_testkit::FakeClock::at(10)));
     let connection = SidecarConnection::new(
         Arc::clone(&process) as Arc<dyn ProcessHandle>,
         services.clone(),
@@ -708,9 +459,9 @@ fn sidecar_deadline_abort_after_deferred_settlement_resolves_timed_out() {
     use std::sync::{Arc, Condvar, Mutex};
     use swallowtail_core::ExecutionHostId;
     use swallowtail_runtime::{
-        BoxFuture, Deadline, DeadlineObservation, HostServices, JoinedTask, MonotonicInstant,
-        ProcessExit, ProcessHandle, ProcessInputChunk, ProcessOutputChunk, ProcessOutputStream,
-        RuntimeFailure, RuntimeTurnId, ScopeId, ScopedTaskService, TerminalStatus, TimeService,
+        BoxFuture, Deadline, DeadlineObservation, HostServices, MonotonicInstant, ProcessExit,
+        ProcessHandle, ProcessInputChunk, ProcessOutputChunk, ProcessOutputStream, RuntimeFailure,
+        RuntimeTurnId, ScopedTaskService, TerminalStatus, TimeService,
     };
 
     struct HeldAbortProcess {
@@ -797,35 +548,12 @@ fn sidecar_deadline_abort_after_deferred_settlement_resolves_timed_out() {
         }
     }
 
-    struct ThreadTaskService;
-    struct ThreadJoinedTask(Option<std::thread::JoinHandle<()>>);
-    impl JoinedTask for ThreadJoinedTask {
-        fn join(mut self: Box<Self>) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
-            let handle = self.0.take();
-            Box::pin(async move {
-                if let Some(handle) = handle {
-                    let _ = handle.join();
-                }
-                Ok(())
-            })
-        }
-    }
-    impl ScopedTaskService for ThreadTaskService {
-        fn spawn(
-            &self,
-            _scope: ScopeId,
-            task: BoxFuture<'static, ()>,
-        ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
-            let handle = std::thread::spawn(move || futures_executor::block_on(task));
-            Ok(Box::new(ThreadJoinedTask(Some(handle))))
-        }
-    }
-
     let (fire_tx, fire_rx) = futures_channel::oneshot::channel();
     let time: Arc<dyn TimeService> = Arc::new(TriggeredTime {
         fire_rx: Mutex::new(Some(fire_rx)),
     });
-    let task_service: Arc<dyn ScopedTaskService> = Arc::new(ThreadTaskService);
+    let task_service: Arc<dyn ScopedTaskService> =
+        Arc::new(swallowtail_testkit::FakeTaskService::threaded());
     let host = ExecutionHostId::new("pi.sidecar.deferred-deadline").expect("host id");
     let services = HostServices::new(host)
         .with_task(task_service)
@@ -1003,12 +731,11 @@ fn sidecar_long_caller_ids_produce_bounded_wire_command_ids() {
         SessionAccessPolicy, SessionRef,
     };
     use swallowtail_runtime::{
-        Deadline, DeadlineObservation, HarnessCommandAcknowledgement, HarnessCommandId,
-        HarnessScheduledMessage, HostServices, InteractiveSessionHandle, MonotonicInstant,
-        OperationContent, ProcessExit, ProcessHandle, ProcessInputChunk, ProcessOutputChunk,
-        ProcessOutputStream, RequestId, RuntimeSessionId, RuntimeTurnId, ScopeId,
-        ScopedTaskService, SessionCleanupRequest, SessionResumeBinding, TimeService, TurnRequest,
-        WorkingResourceRef,
+        Deadline, HarnessCommandAcknowledgement, HarnessCommandId, HarnessScheduledMessage,
+        HostServices, InteractiveSessionHandle, MonotonicInstant, OperationContent, ProcessExit,
+        ProcessHandle, ProcessInputChunk, ProcessOutputChunk, ProcessOutputStream, RequestId,
+        RuntimeSessionId, RuntimeTurnId, ScopedTaskService, SessionCleanupRequest,
+        SessionResumeBinding, TurnRequest, WorkingResourceRef,
     };
 
     struct EchoingWireProcess {
@@ -1103,53 +830,6 @@ fn sidecar_long_caller_ids_produce_bounded_wire_command_ids() {
         }
     }
 
-    struct PendingClock;
-    impl TimeService for PendingClock {
-        fn now(&self) -> MonotonicInstant {
-            MonotonicInstant::from_ticks(0)
-        }
-        fn wait_until(&self, _: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-            Box::pin(std::future::pending())
-        }
-    }
-
-    struct ReadyClock;
-    impl TimeService for ReadyClock {
-        fn now(&self) -> MonotonicInstant {
-            MonotonicInstant::from_ticks(0)
-        }
-        fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-            Box::pin(std::future::ready(DeadlineObservation::new(
-                deadline,
-                deadline.instant(),
-            )))
-        }
-    }
-
-    struct ThreadTaskService;
-    struct ThreadJoinedTask(Option<std::thread::JoinHandle<()>>);
-    impl JoinedTask for ThreadJoinedTask {
-        fn join(mut self: Box<Self>) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
-            let handle = self.0.take();
-            Box::pin(async move {
-                if let Some(handle) = handle {
-                    let _ = handle.join();
-                }
-                Ok(())
-            })
-        }
-    }
-    impl ScopedTaskService for ThreadTaskService {
-        fn spawn(
-            &self,
-            _scope: ScopeId,
-            task: BoxFuture<'static, ()>,
-        ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
-            let handle = std::thread::spawn(move || futures_executor::block_on(task));
-            Ok(Box::new(ThreadJoinedTask(Some(handle))))
-        }
-    }
-
     let long_request_id = "r".repeat(160);
     let long_turn_id = "t".repeat(160);
     let long_steer_id = "s".repeat(160);
@@ -1157,17 +837,23 @@ fn sidecar_long_caller_ids_produce_bounded_wire_command_ids() {
 
     let host = ExecutionHostId::new("pi.sidecar.long-ids").expect("host id");
     let process = Arc::new(EchoingWireProcess::new());
+    let task_service = Arc::new(swallowtail_testkit::FakeTaskService::threaded());
     let services = HostServices::new(host.clone())
-        .with_task(Arc::new(ThreadTaskService))
-        .with_time(Arc::new(PendingClock));
+        .with_task(task_service.clone())
+        .with_time(Arc::new(swallowtail_testkit::FakeClock::default()));
     let connection = SidecarConnection::new(
         Arc::clone(&process) as Arc<dyn ProcessHandle>,
         services.clone(),
     );
     let pump_conn = Arc::clone(&connection);
-    let pump_task = Box::new(ThreadJoinedTask(Some(std::thread::spawn(move || {
-        futures_executor::block_on(pump_conn.pump());
-    }))));
+    let pump_task = task_service
+        .spawn(
+            ScopeId::new("pi.sidecar.long-ids.pump").expect("scope"),
+            Box::pin(async move {
+                pump_conn.pump().await;
+            }),
+        )
+        .expect("pump task spawns");
 
     let active: super::ActiveSlot = Arc::new(Mutex::new(None));
     let binding = SessionResumeBinding::new(
@@ -1248,8 +934,8 @@ fn sidecar_long_caller_ids_produce_bounded_wire_command_ids() {
     // 2. Also exercise `deadline-abort` with a >128-byte turn ID.
     let deadline_process = Arc::new(EchoingWireProcess::new());
     let deadline_services = HostServices::new(host)
-        .with_task(Arc::new(ThreadTaskService))
-        .with_time(Arc::new(ReadyClock));
+        .with_task(task_service.clone())
+        .with_time(Arc::new(swallowtail_testkit::FakeClock::immediate_at(0)));
     let deadline_conn = SidecarConnection::new(
         Arc::clone(&deadline_process) as Arc<dyn ProcessHandle>,
         deadline_services.clone(),
@@ -1313,16 +999,21 @@ fn sidecar_long_caller_ids_produce_bounded_wire_command_ids() {
     let mixed_host = ExecutionHostId::new("pi.sidecar.mixed-ids").expect("host id");
     let mixed_process = Arc::new(EchoingWireProcess::new());
     let mixed_services = HostServices::new(mixed_host.clone())
-        .with_task(Arc::new(ThreadTaskService))
-        .with_time(Arc::new(PendingClock));
+        .with_task(task_service.clone())
+        .with_time(Arc::new(swallowtail_testkit::FakeClock::default()));
     let mixed_conn = SidecarConnection::new(
         Arc::clone(&mixed_process) as Arc<dyn ProcessHandle>,
         mixed_services.clone(),
     );
     let pump_mixed_conn = Arc::clone(&mixed_conn);
-    let mixed_pump_task = Box::new(ThreadJoinedTask(Some(std::thread::spawn(move || {
-        futures_executor::block_on(pump_mixed_conn.pump());
-    }))));
+    let mixed_pump_task = task_service
+        .spawn(
+            ScopeId::new("pi.sidecar.mixed-ids.pump").expect("scope"),
+            Box::pin(async move {
+                pump_mixed_conn.pump().await;
+            }),
+        )
+        .expect("mixed pump task spawns");
     let mixed_active: super::ActiveSlot = Arc::new(Mutex::new(None));
     let mixed_binding = SessionResumeBinding::new(
         SessionRef::new("sidecar-mixed-ids").expect("session ref"),
@@ -1358,22 +1049,14 @@ fn sidecar_long_caller_ids_produce_bounded_wire_command_ids() {
     // Short turn `"w-1"` first fails local startup (`spawn_deadline` refused),
     // which must NOT consume its caller turn ID; retrying `"w-1"` once local
     // startup succeeds must dispatch and finish cleanly.
-    struct RefusingTaskService;
-    impl ScopedTaskService for RefusingTaskService {
-        fn spawn(
-            &self,
-            _scope: ScopeId,
-            _task: BoxFuture<'static, ()>,
-        ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
-            Err(RuntimeFailure::new(SafeDiagnostic::new(
+    let failing_startup_services = HostServices::new(mixed_session.execution_host_id.clone())
+        .with_task(Arc::new(swallowtail_testkit::FakeTaskService::failing(
+            RuntimeFailure::new(SafeDiagnostic::new(
                 "fixture.spawn_refused",
                 "fixture refuses deadline task spawn",
-            )))
-        }
-    }
-    let failing_startup_services = HostServices::new(mixed_session.execution_host_id.clone())
-        .with_task(Arc::new(RefusingTaskService))
-        .with_time(Arc::new(PendingClock));
+            )),
+        )))
+        .with_time(Arc::new(swallowtail_testkit::FakeClock::default()));
     let failed_short_req = TurnRequest::new(
         RuntimeTurnId::new("w-1").expect("short turn id"),
         OperationContent::new("short").expect("content"),
@@ -1392,30 +1075,9 @@ fn sidecar_long_caller_ids_produce_bounded_wire_command_ids() {
 
     // If the deadline elapses during local preparation (before `run_before_deadline`
     // polls the prompt command), the caller turn ID must still remain unconsumed.
-    struct AdvancingClock {
-        calls: std::sync::atomic::AtomicUsize,
-    }
-    impl TimeService for AdvancingClock {
-        fn now(&self) -> MonotonicInstant {
-            let call = self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            if call == 0 {
-                MonotonicInstant::from_ticks(0)
-            } else {
-                MonotonicInstant::from_ticks(100)
-            }
-        }
-        fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-            Box::pin(std::future::ready(DeadlineObservation::new(
-                deadline,
-                MonotonicInstant::from_ticks(100),
-            )))
-        }
-    }
     let expiring_services = HostServices::new(mixed_session.execution_host_id.clone())
-        .with_task(Arc::new(ThreadTaskService))
-        .with_time(Arc::new(AdvancingClock {
-            calls: std::sync::atomic::AtomicUsize::new(0),
-        }));
+        .with_task(task_service)
+        .with_time(Arc::new(swallowtail_testkit::FakeClock::stepping(0, 100)));
     let expiring_req = TurnRequest::new(
         RuntimeTurnId::new("w-1").expect("short turn id"),
         OperationContent::new("short").expect("content"),

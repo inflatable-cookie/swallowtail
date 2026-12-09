@@ -23,38 +23,10 @@ use std::time::{Duration, Instant};
 use swallowtail_core::ExecutionHostId;
 use swallowtail_host_local::{LocalHostServices, LocalProcessHost, LocalProcessLimits};
 use swallowtail_runtime::{
-    BoxFuture, Deadline, DeadlineBound, DeadlineObservation, HostServices, JoinedTask,
-    MonotonicInstant, ReapedTask, ScopeId, TaskEvidence, TaskOwner, TimeService,
+    BoxFuture, Deadline, DeadlineBound, HostServices, JoinedTask, MonotonicInstant, ReapedTask,
+    ScopeId, TaskEvidence, TaskOwner,
 };
-
-/// A clock whose deadline is always already observed, so the bound is the only
-/// thing that can end a wait here.
-struct ElapsedTime;
-
-impl TimeService for ElapsedTime {
-    fn now(&self) -> MonotonicInstant {
-        MonotonicInstant::from_ticks(u64::MAX)
-    }
-
-    fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-        Box::pin(async move {
-            DeadlineObservation::new(deadline, MonotonicInstant::from_ticks(u64::MAX))
-        })
-    }
-}
-
-/// A clock whose deadline is never observed, so only the task can end a wait.
-struct ParkedTime;
-
-impl TimeService for ParkedTime {
-    fn now(&self) -> MonotonicInstant {
-        MonotonicInstant::from_ticks(0)
-    }
-
-    fn wait_until(&self, _: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-        Box::pin(std::future::pending())
-    }
-}
+use swallowtail_testkit::FakeClock;
 
 /// A task that only ends when the test releases it.
 #[derive(Default)]
@@ -117,7 +89,7 @@ fn unreserved_stalled_task(services: &HostServices, gate: &Arc<Gate>) -> Box<dyn
 
 fn bound() -> DeadlineBound {
     DeadlineBound::new(
-        Arc::new(ElapsedTime),
+        Arc::new(FakeClock::immediate_at(u64::MAX)),
         Deadline::at(MonotonicInstant::from_ticks(1)),
     )
 }
@@ -169,7 +141,7 @@ fn dropping_a_pending_bounded_join_hands_the_live_task_to_its_host() {
     let task = stalled_task(local.services(), &gate);
     let owned = ReapedTask::for_host(local.services(), host_id(), scope(), task);
     let bound = DeadlineBound::new(
-        Arc::new(ParkedTime),
+        Arc::new(FakeClock::default()),
         Deadline::at(MonotonicInstant::from_ticks(1)),
     );
 

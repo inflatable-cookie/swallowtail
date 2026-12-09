@@ -169,6 +169,8 @@ pub struct FakeClock {
 
 struct FakeClockState {
     ticks: u64,
+    immediate_deadlines: bool,
+    step_on_now: u64,
     next_waiter_id: u64,
     waiters: Vec<FakeClockWaiter>,
 }
@@ -177,6 +179,8 @@ impl Default for FakeClockState {
     fn default() -> Self {
         Self {
             ticks: 0,
+            immediate_deadlines: false,
+            step_on_now: 0,
             next_waiter_id: 1,
             waiters: Vec::new(),
         }
@@ -196,6 +200,36 @@ impl FakeClock {
         Self {
             state: Arc::new(Mutex::new(FakeClockState {
                 ticks,
+                immediate_deadlines: false,
+                step_on_now: 0,
+                next_waiter_id: 1,
+                waiters: Vec::new(),
+            })),
+        }
+    }
+
+    /// Creates a clock at `ticks` whose [`TimeService::wait_until`] futures resolve immediately.
+    #[must_use]
+    pub fn immediate_at(ticks: u64) -> Self {
+        Self {
+            state: Arc::new(Mutex::new(FakeClockState {
+                ticks,
+                immediate_deadlines: true,
+                step_on_now: 0,
+                next_waiter_id: 1,
+                waiters: Vec::new(),
+            })),
+        }
+    }
+
+    /// Creates a clock at `start` that advances by `step` ticks on each [`TimeService::now`] call.
+    #[must_use]
+    pub fn stepping(start: u64, step: u64) -> Self {
+        Self {
+            state: Arc::new(Mutex::new(FakeClockState {
+                ticks: start,
+                immediate_deadlines: false,
+                step_on_now: step,
                 next_waiter_id: 1,
                 waiters: Vec::new(),
             })),
@@ -208,22 +242,45 @@ impl FakeClock {
             let mut state = self.state.lock().expect("fake clock lock");
             let current = state.ticks.saturating_add(ticks);
             state.ticks = current;
-            let mut ready = Vec::new();
-            let mut pending = Vec::with_capacity(state.waiters.len());
-            for waiter in state.waiters.drain(..) {
-                if waiter.deadline.instant().ticks() <= current {
-                    ready.push(waiter.waker);
-                } else {
-                    pending.push(waiter);
-                }
-            }
-            state.waiters = pending;
-            ready
+            drain_expired_waiters(&mut state, current)
         };
         for waker in ready_wakers {
             waker.wake();
         }
     }
+
+    /// Advances the clock to at least `ticks` and wakes any expired waits.
+    pub fn advance_to(&self, ticks: u64) {
+        let ready_wakers = {
+            let mut state = self.state.lock().expect("fake clock lock");
+            let current = state.ticks.max(ticks);
+            state.ticks = current;
+            drain_expired_waiters(&mut state, current)
+        };
+        for waker in ready_wakers {
+            waker.wake();
+        }
+    }
+
+    /// Returns the number of currently parked [`TimeService::wait_until`] futures.
+    #[must_use]
+    pub fn waiter_count(&self) -> usize {
+        self.state.lock().expect("fake clock lock").waiters.len()
+    }
+}
+
+fn drain_expired_waiters(state: &mut FakeClockState, current: u64) -> Vec<Waker> {
+    let mut ready = Vec::new();
+    let mut pending = Vec::with_capacity(state.waiters.len());
+    for waiter in state.waiters.drain(..) {
+        if waiter.deadline.instant().ticks() <= current {
+            ready.push(waiter.waker);
+        } else {
+            pending.push(waiter);
+        }
+    }
+    state.waiters = pending;
+    ready
 }
 
 struct FakeClockWaitFuture {
@@ -284,10 +341,34 @@ impl Drop for FakeClockWaitFuture {
 
 impl TimeService for FakeClock {
     fn now(&self) -> MonotonicInstant {
-        MonotonicInstant::from_ticks(self.state.lock().expect("fake clock lock").ticks)
+        let (ticks, ready_wakers) = {
+            let mut state = self.state.lock().expect("fake clock lock");
+            let observed = state.ticks;
+            if state.step_on_now > 0 {
+                let next = state.ticks.saturating_add(state.step_on_now);
+                state.ticks = next;
+                let ready = drain_expired_waiters(&mut state, next);
+                (observed, ready)
+            } else {
+                (observed, Vec::new())
+            }
+        };
+        for waker in ready_wakers {
+            waker.wake();
+        }
+        MonotonicInstant::from_ticks(ticks)
     }
 
     fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
+        let immediate = {
+            let state = self.state.lock().expect("fake clock lock");
+            state
+                .immediate_deadlines
+                .then(|| MonotonicInstant::from_ticks(state.ticks).max(deadline.instant()))
+        };
+        if let Some(observed) = immediate {
+            return Box::pin(ready(DeadlineObservation::new(deadline, observed)));
+        }
         Box::pin(FakeClockWaitFuture {
             state: Arc::clone(&self.state),
             deadline,

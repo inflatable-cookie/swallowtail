@@ -1,7 +1,7 @@
 use crate::{
-    CallbackExchangeFixture, CommonContract, ConformanceAssertion, ConformanceReport,
-    ProfilePreflightFixture, RecordedHostCall, RecordingHostServices, RecordingOutcome,
-    SyntheticProfile, poll_immediate, successful_callback_response,
+    CallbackExchangeFixture, CommonContract, ProfilePreflightFixture, RecordedHostCall,
+    RecordingHostServices, RecordingOutcome, SyntheticContractCheck, SyntheticProfile,
+    SyntheticProfileReport, poll_immediate, successful_callback_response,
 };
 use swallowtail_core::{CancellationScope, SessionRef};
 use swallowtail_runtime::{
@@ -11,14 +11,14 @@ use swallowtail_runtime::{
     runtime_event_channel,
 };
 
-pub(crate) fn run() -> ConformanceReport {
+pub(crate) fn run() -> SyntheticProfileReport {
     run_with_common_contract(&CommonContract::prove())
 }
 
 /// Runs this profile, recording an already-proved shared contract.
-pub(crate) fn run_with_common_contract(common: &CommonContract) -> ConformanceReport {
+pub(crate) fn run_with_common_contract(common: &CommonContract) -> SyntheticProfileReport {
     let profile = SyntheticProfile::LongLivedRpcHarness;
-    let mut report = ConformanceReport::new(profile);
+    let mut report = SyntheticProfileReport::new(profile);
     common.record_on(&mut report);
 
     let plan = ProfilePreflightFixture::new(profile)
@@ -121,7 +121,6 @@ pub(crate) fn run_with_common_contract(common: &CommonContract) -> ConformanceRe
     poll_immediate(task.join()).expect("session task joins on close");
     assert_eq!(recording.count(RecordedHostCall::TaskJoin), 1);
 
-    report.record(ConformanceAssertion::SessionLifecycle);
-    report.record(ConformanceAssertion::CallbackExchange);
+    report.record(SyntheticContractCheck::SessionAndCallbackContract);
     report
 }

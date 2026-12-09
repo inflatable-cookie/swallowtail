@@ -1,49 +1,4 @@
 pub mod swallowtail_testkit
-pub enum swallowtail_testkit::ConformanceAssertion
-pub swallowtail_testkit::ConformanceAssertion::AmbientHarnessAuthority
-pub swallowtail_testkit::ConformanceAssertion::AttachedNetworkHarnessLifecycle
-pub swallowtail_testkit::ConformanceAssertion::BoundSelection
-pub swallowtail_testkit::ConformanceAssertion::CallbackExchange
-pub swallowtail_testkit::ConformanceAssertion::CancellationAndTimeoutDistinct
-pub swallowtail_testkit::ConformanceAssertion::CleanupRemainsVisible
-pub swallowtail_testkit::ConformanceAssertion::ClosedCompatibilityWindow
-pub swallowtail_testkit::ConformanceAssertion::CommandAcknowledgement
-pub swallowtail_testkit::ConformanceAssertion::DelegatedAuthentication
-pub swallowtail_testkit::ConformanceAssertion::DirectRunNoResource
-pub swallowtail_testkit::ConformanceAssertion::DirectRunOutputBound
-pub swallowtail_testkit::ConformanceAssertion::DirectSessionNoResource
-pub swallowtail_testkit::ConformanceAssertion::DurableRetentionExplicit
-pub swallowtail_testkit::ConformanceAssertion::ExtensionPolicyExplicit
-pub swallowtail_testkit::ConformanceAssertion::ExternalOwnershipPreserved
-pub swallowtail_testkit::ConformanceAssertion::HarnessConfigurationExact
-pub swallowtail_testkit::ConformanceAssertion::HarnessPolicyExact
-pub swallowtail_testkit::ConformanceAssertion::HarnessScheduling
-pub swallowtail_testkit::ConformanceAssertion::HarnessUiRelay
-pub swallowtail_testkit::ConformanceAssertion::HostTopologyPreserved
-pub swallowtail_testkit::ConformanceAssertion::HostedApiNeedsNoProcess
-pub swallowtail_testkit::ConformanceAssertion::HostedEndpointCredentialBinding
-pub swallowtail_testkit::ConformanceAssertion::InterfaceVersionQualified
-pub swallowtail_testkit::ConformanceAssertion::NativeBudgetIndependent
-pub swallowtail_testkit::ConformanceAssertion::NoImplicitFallback
-pub swallowtail_testkit::ConformanceAssertion::OrderedEvents
-pub swallowtail_testkit::ConformanceAssertion::PersistentSessionLifecycle
-pub swallowtail_testkit::ConformanceAssertion::PreflightBeforeSideEffects
-pub swallowtail_testkit::ConformanceAssertion::ProcessLifecycle
-pub swallowtail_testkit::ConformanceAssertion::Redaction
-pub swallowtail_testkit::ConformanceAssertion::RemoteAcpAffinityScoped
-pub swallowtail_testkit::ConformanceAssertion::RemoteAcpConnectionLifecycle
-pub swallowtail_testkit::ConformanceAssertion::RemoteAcpNoRecovery
-pub swallowtail_testkit::ConformanceAssertion::RemoteAcpVersionAxesSeparate
-pub swallowtail_testkit::ConformanceAssertion::ReplayPhase
-pub swallowtail_testkit::ConformanceAssertion::RequestScopedLeaseLifecycle
-pub swallowtail_testkit::ConformanceAssertion::SchemaTransportOnly
-pub swallowtail_testkit::ConformanceAssertion::ScopedInputs
-pub swallowtail_testkit::ConformanceAssertion::SemanticOverflowFails
-pub swallowtail_testkit::ConformanceAssertion::SessionLifecycle
-pub swallowtail_testkit::ConformanceAssertion::SingleTerminalOutcome
-pub swallowtail_testkit::ConformanceAssertion::StalePlanRejected
-pub swallowtail_testkit::ConformanceAssertion::WorkingResourceCallback
-pub swallowtail_testkit::ConformanceAssertion::WorkingResourceWriteCallback
 pub enum swallowtail_testkit::ObservableActivityFixtureCase
 pub swallowtail_testkit::ObservableActivityFixtureCase::CallbackCorrelation
 pub swallowtail_testkit::ObservableActivityFixtureCase::CompleteLifecycle
@@ -131,6 +86,9 @@ pub swallowtail_testkit::RecordedHostCall::WorkingResourceWriteText
 pub enum swallowtail_testkit::RecordingOutcome
 pub swallowtail_testkit::RecordingOutcome::Fail(swallowtail_core::diagnostic::SafeDiagnostic)
 pub swallowtail_testkit::RecordingOutcome::Succeed
+pub enum swallowtail_testkit::ScriptedOutcome<T>
+pub swallowtail_testkit::ScriptedOutcome::Pending
+pub swallowtail_testkit::ScriptedOutcome::Ready(core::result::Result<T, swallowtail_runtime::failure::RuntimeFailure>)
 pub enum swallowtail_testkit::SessionAccessFixtureCase
 pub swallowtail_testkit::SessionAccessFixtureCase::AmbientMediatedReadWriteWithToolCalls
 pub swallowtail_testkit::SessionAccessFixtureCase::AmbientReadWriteWithToolCalls
@@ -142,6 +100,16 @@ pub swallowtail_testkit::SessionAccessFixtureCase::ReadOnly
 pub swallowtail_testkit::SessionAccessFixtureCase::ReadOnlyWithToolCalls
 pub swallowtail_testkit::SessionAccessFixtureCase::ResourceFree
 pub swallowtail_testkit::SessionAccessFixtureCase::UnboundProviderRequest
+pub enum swallowtail_testkit::SyntheticContractCheck
+pub swallowtail_testkit::SyntheticContractCheck::CancellationAndCleanup
+pub swallowtail_testkit::SyntheticContractCheck::EventAndTerminalChannels
+pub swallowtail_testkit::SyntheticContractCheck::HarnessPolicyAndVersion
+pub swallowtail_testkit::SyntheticContractCheck::PersistentSessionContract
+pub swallowtail_testkit::SyntheticContractCheck::PreflightAndBinding
+pub swallowtail_testkit::SyntheticContractCheck::ProcessServiceContract
+pub swallowtail_testkit::SyntheticContractCheck::RemoteAndAttachedTransport
+pub swallowtail_testkit::SyntheticContractCheck::ScopedHostServices
+pub swallowtail_testkit::SyntheticContractCheck::SessionAndCallbackContract
 pub enum swallowtail_testkit::SyntheticProfile
 pub swallowtail_testkit::SyntheticProfile::AttachedNetworkHarness
 pub swallowtail_testkit::SyntheticProfile::HostedDirectApi
@@ -164,11 +132,6 @@ impl swallowtail_testkit::ClosedSemanticWindowCase
 pub fn swallowtail_testkit::ClosedSemanticWindowCase::new(swallowtail_core::interface_version::InterfaceVersion, swallowtail_core::interface_version::InterfaceVersion) -> Self
 pub fn swallowtail_testkit::ClosedSemanticWindowCase::with_accepted(self, impl core::iter::traits::collect::IntoIterator<Item = swallowtail_core::interface_version::InterfaceVersion>) -> Self
 pub fn swallowtail_testkit::ClosedSemanticWindowCase::with_rejected(self, impl core::iter::traits::collect::IntoIterator<Item = swallowtail_core::interface_version::InterfaceVersion>) -> Self
-pub struct swallowtail_testkit::ConformanceReport
-impl swallowtail_testkit::ConformanceReport
-pub fn swallowtail_testkit::ConformanceReport::covers(&self, swallowtail_testkit::ConformanceAssertion) -> bool
-pub fn swallowtail_testkit::ConformanceReport::passed(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = swallowtail_testkit::ConformanceAssertion> + '_
-pub const fn swallowtail_testkit::ConformanceReport::profile(&self) -> swallowtail_testkit::SyntheticProfile
 pub struct swallowtail_testkit::ConsumerRouteLedgerClaim<'a, T>
 pub swallowtail_testkit::ConsumerRouteLedgerClaim::emitted_by: &'a [&'a str]
 pub swallowtail_testkit::ConsumerRouteLedgerClaim::identity: T
@@ -201,13 +164,90 @@ pub const fn swallowtail_testkit::ExecutionTopologyFixture::instance_target(&sel
 pub fn swallowtail_testkit::ExecutionTopologyFixture::local() -> Self
 pub fn swallowtail_testkit::ExecutionTopologyFixture::remote_authoritative() -> Self
 pub const fn swallowtail_testkit::ExecutionTopologyFixture::working_resource(&self) -> &swallowtail_runtime::host_reference::WorkingResourceRef
+pub struct swallowtail_testkit::FakeBlockingWorkService
+impl swallowtail_testkit::FakeBlockingWorkService
+pub const fn swallowtail_testkit::FakeBlockingWorkService::inline() -> Self
+pub const fn swallowtail_testkit::FakeBlockingWorkService::threaded() -> Self
+impl core::default::Default for swallowtail_testkit::FakeBlockingWorkService
+pub fn swallowtail_testkit::FakeBlockingWorkService::default() -> Self
+impl swallowtail_runtime::host_traits::BlockingWorkService for swallowtail_testkit::FakeBlockingWorkService
+pub fn swallowtail_testkit::FakeBlockingWorkService::run(&self, swallowtail_runtime::identity::ScopeId, swallowtail_runtime::host_traits::BlockingJob) -> swallowtail_runtime::async_types::BoxFuture<'static, core::result::Result<(), swallowtail_runtime::failure::RuntimeFailure>>
 pub struct swallowtail_testkit::FakeClock
 impl swallowtail_testkit::FakeClock
 pub fn swallowtail_testkit::FakeClock::advance(&self, u64)
+pub fn swallowtail_testkit::FakeClock::advance_to(&self, u64)
 pub fn swallowtail_testkit::FakeClock::at(u64) -> Self
+pub fn swallowtail_testkit::FakeClock::immediate_at(u64) -> Self
+pub fn swallowtail_testkit::FakeClock::stepping(u64, u64) -> Self
+pub fn swallowtail_testkit::FakeClock::waiter_count(&self) -> usize
 impl swallowtail_runtime::host_traits::TimeService for swallowtail_testkit::FakeClock
 pub fn swallowtail_testkit::FakeClock::now(&self) -> swallowtail_runtime::time::MonotonicInstant
 pub fn swallowtail_testkit::FakeClock::wait_until(&self, swallowtail_runtime::time::Deadline) -> swallowtail_runtime::async_types::BoxFuture<'static, swallowtail_runtime::time::DeadlineObservation>
+pub struct swallowtail_testkit::FakeCredentialService
+impl swallowtail_testkit::FakeCredentialService
+pub fn swallowtail_testkit::FakeCredentialService::acquire_count(&self) -> usize
+pub fn swallowtail_testkit::FakeCredentialService::assert_settled(&self, usize)
+pub fn swallowtail_testkit::FakeCredentialService::delegated() -> Self
+pub fn swallowtail_testkit::FakeCredentialService::failing(swallowtail_runtime::failure::RuntimeFailure) -> Self
+pub fn swallowtail_testkit::FakeCredentialService::pending() -> Self
+pub fn swallowtail_testkit::FakeCredentialService::release_count(&self) -> usize
+pub fn swallowtail_testkit::FakeCredentialService::secret(impl core::convert::Into<alloc::vec::Vec<u8>>) -> Self
+pub fn swallowtail_testkit::FakeCredentialService::with_acquire_gate(self, alloc::sync::Arc<swallowtail_runtime::reap_guardian::OneShotSignal>) -> Self
+pub fn swallowtail_testkit::FakeCredentialService::with_audience_override(self, swallowtail_core::runtime_identity::EndpointAudience) -> Self
+pub fn swallowtail_testkit::FakeCredentialService::with_release_outcome(self, swallowtail_runtime::outcome::CleanupOutcome) -> Self
+impl core::default::Default for swallowtail_testkit::FakeCredentialService
+pub fn swallowtail_testkit::FakeCredentialService::default() -> Self
+impl swallowtail_runtime::host_traits::CredentialService for swallowtail_testkit::FakeCredentialService
+pub fn swallowtail_testkit::FakeCredentialService::acquire(&self, swallowtail_runtime::identity::ScopeId, swallowtail_core::runtime_identity::CredentialRef, swallowtail_core::runtime_identity::EndpointAudience) -> swallowtail_runtime::async_types::BoxFuture<'static, core::result::Result<swallowtail_runtime::secret::CredentialLease, swallowtail_runtime::failure::RuntimeFailure>>
+pub fn swallowtail_testkit::FakeCredentialService::release(&self, swallowtail_runtime::secret::CredentialLease) -> swallowtail_runtime::async_types::BoxFuture<'static, swallowtail_runtime::outcome::CleanupOutcome>
+pub struct swallowtail_testkit::FakeHost
+impl swallowtail_testkit::FakeHost
+pub fn swallowtail_testkit::FakeHost::advance_time(&self, u64)
+pub const fn swallowtail_testkit::FakeHost::clock(&self) -> &alloc::sync::Arc<swallowtail_testkit::FakeClock>
+pub const fn swallowtail_testkit::FakeHost::credentials(&self) -> &alloc::sync::Arc<swallowtail_testkit::FakeCredentialService>
+pub fn swallowtail_testkit::FakeHost::for_host(swallowtail_core::runtime_identity::ExecutionHostId) -> Self
+pub const fn swallowtail_testkit::FakeHost::network(&self) -> &alloc::sync::Arc<swallowtail_testkit::FakeNetworkService>
+pub fn swallowtail_testkit::FakeHost::new() -> Self
+pub const fn swallowtail_testkit::FakeHost::processes(&self) -> &alloc::sync::Arc<swallowtail_testkit::ScriptedProcessService>
+pub fn swallowtail_testkit::FakeHost::services(&self) -> swallowtail_runtime::host_registry::HostServices
+pub const fn swallowtail_testkit::FakeHost::tasks(&self) -> &alloc::sync::Arc<swallowtail_testkit::FakeTaskService>
+pub fn swallowtail_testkit::FakeHost::with_authorized_endpoint(self, swallowtail_runtime::network::AuthorizedEndpoint) -> Self
+pub fn swallowtail_testkit::FakeHost::with_blocking_work(self, alloc::sync::Arc<swallowtail_testkit::FakeBlockingWorkService>) -> Self
+pub fn swallowtail_testkit::FakeHost::with_clock(self, alloc::sync::Arc<swallowtail_testkit::FakeClock>) -> Self
+pub fn swallowtail_testkit::FakeHost::with_credential_service(self, alloc::sync::Arc<swallowtail_testkit::FakeCredentialService>) -> Self
+pub fn swallowtail_testkit::FakeHost::with_network_service(self, alloc::sync::Arc<swallowtail_testkit::FakeNetworkService>) -> Self
+pub fn swallowtail_testkit::FakeHost::with_process_service(self, alloc::sync::Arc<swallowtail_testkit::ScriptedProcessService>) -> Self
+pub fn swallowtail_testkit::FakeHost::with_task_service(self, alloc::sync::Arc<swallowtail_testkit::FakeTaskService>) -> Self
+impl core::default::Default for swallowtail_testkit::FakeHost
+pub fn swallowtail_testkit::FakeHost::default() -> Self
+pub struct swallowtail_testkit::FakeNetworkService
+impl swallowtail_testkit::FakeNetworkService
+pub fn swallowtail_testkit::FakeNetworkService::authorize_count(&self) -> usize
+pub fn swallowtail_testkit::FakeNetworkService::authorizing(swallowtail_runtime::network::AuthorizedEndpoint) -> Self
+pub fn swallowtail_testkit::FakeNetworkService::failing(swallowtail_runtime::failure::RuntimeFailure) -> Self
+pub fn swallowtail_testkit::FakeNetworkService::pending() -> Self
+pub fn swallowtail_testkit::FakeNetworkService::with_authorize_gate(self, alloc::sync::Arc<swallowtail_runtime::reap_guardian::OneShotSignal>) -> Self
+impl swallowtail_runtime::network::NetworkPolicyService for swallowtail_testkit::FakeNetworkService
+pub fn swallowtail_testkit::FakeNetworkService::authorize(&self, swallowtail_runtime::identity::ScopeId, swallowtail_runtime::host_reference::EndpointRef, swallowtail_core::runtime_identity::EndpointAudience) -> swallowtail_runtime::async_types::BoxFuture<'static, core::result::Result<swallowtail_runtime::network::NetworkGrant, swallowtail_runtime::failure::RuntimeFailure>>
+pub struct swallowtail_testkit::FakeTaskService
+impl swallowtail_testkit::FakeTaskService
+pub fn swallowtail_testkit::FakeTaskService::fail_after(usize, swallowtail_runtime::failure::RuntimeFailure) -> Self
+pub fn swallowtail_testkit::FakeTaskService::failing(swallowtail_runtime::failure::RuntimeFailure) -> Self
+pub fn swallowtail_testkit::FakeTaskService::inline() -> Self
+pub fn swallowtail_testkit::FakeTaskService::joined_count(&self) -> usize
+pub fn swallowtail_testkit::FakeTaskService::reap_wait_all(&self)
+pub fn swallowtail_testkit::FakeTaskService::relinquished_count(&self) -> usize
+pub fn swallowtail_testkit::FakeTaskService::spawn_count(&self) -> usize
+pub fn swallowtail_testkit::FakeTaskService::threaded() -> Self
+pub fn swallowtail_testkit::FakeTaskService::with_execution_host(self, swallowtail_core::runtime_identity::ExecutionHostId) -> Self
+pub const fn swallowtail_testkit::FakeTaskService::with_join_on_drop(self) -> Self
+impl core::default::Default for swallowtail_testkit::FakeTaskService
+pub fn swallowtail_testkit::FakeTaskService::default() -> Self
+impl swallowtail_runtime::host_traits::ScopedTaskService for swallowtail_testkit::FakeTaskService
+pub fn swallowtail_testkit::FakeTaskService::relinquish(&self, &swallowtail_runtime::identity::ScopeId, &mut core::option::Option<alloc::boxed::Box<dyn swallowtail_runtime::host_traits::JoinedTask>>) -> core::result::Result<swallowtail_runtime::host_traits::TaskRelinquishOutcome, swallowtail_runtime::failure::RuntimeFailure>
+pub fn swallowtail_testkit::FakeTaskService::reserve_reap(&self, swallowtail_runtime::identity::ScopeId) -> core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::host_traits::TaskReapReservation>, swallowtail_runtime::failure::RuntimeFailure>
+pub fn swallowtail_testkit::FakeTaskService::spawn(&self, swallowtail_runtime::identity::ScopeId, swallowtail_runtime::async_types::BoxFuture<'static, ()>) -> core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::host_traits::JoinedTask>, swallowtail_runtime::failure::RuntimeFailure>
+pub fn swallowtail_testkit::FakeTaskService::spawn_reapable(&self, alloc::boxed::Box<dyn swallowtail_runtime::host_traits::TaskReapReservation>, swallowtail_runtime::async_types::BoxFuture<'static, ()>) -> core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::host_traits::JoinedTask>, swallowtail_runtime::failure::RuntimeFailure>
 pub struct swallowtail_testkit::ObservableActivityTraceFixture
 impl swallowtail_testkit::ObservableActivityTraceFixture
 pub fn swallowtail_testkit::ObservableActivityTraceFixture::events(&self) -> &[swallowtail_runtime::event::RuntimeEvent]
@@ -245,10 +285,13 @@ pub struct swallowtail_testkit::RecordingHostServices
 impl swallowtail_testkit::RecordingHostServices
 pub fn swallowtail_testkit::RecordingHostServices::advance_time(&self, u64)
 pub fn swallowtail_testkit::RecordingHostServices::calls(&self) -> alloc::vec::Vec<swallowtail_testkit::RecordedHostCall>
+pub const fn swallowtail_testkit::RecordingHostServices::clock(&self) -> &alloc::sync::Arc<swallowtail_testkit::FakeClock>
 pub fn swallowtail_testkit::RecordingHostServices::count(&self, swallowtail_testkit::RecordedHostCall) -> usize
 pub fn swallowtail_testkit::RecordingHostServices::for_host(swallowtail_core::runtime_identity::ExecutionHostId, swallowtail_testkit::RecordingOutcome) -> Self
 pub fn swallowtail_testkit::RecordingHostServices::new(swallowtail_testkit::RecordingOutcome) -> Self
 pub const fn swallowtail_testkit::RecordingHostServices::services(&self) -> &swallowtail_runtime::host_registry::HostServices
+pub fn swallowtail_testkit::RecordingHostServices::with_authorized_endpoint(self, swallowtail_runtime::network::AuthorizedEndpoint) -> Self
+pub fn swallowtail_testkit::RecordingHostServices::with_clock(self, alloc::sync::Arc<swallowtail_testkit::FakeClock>) -> Self
 pub fn swallowtail_testkit::RecordingHostServices::with_sign_in_ports(self) -> Self
 impl core::default::Default for swallowtail_testkit::RecordingHostServices
 pub fn swallowtail_testkit::RecordingHostServices::default() -> Self
@@ -304,6 +347,71 @@ impl core::default::Default for swallowtail_testkit::ScriptedAdmissionPort
 pub fn swallowtail_testkit::ScriptedAdmissionPort::default() -> Self
 impl swallowtail_runtime::registered_tool::admission::ConsumerAdmissionHostService for swallowtail_testkit::ScriptedAdmissionPort
 pub fn swallowtail_testkit::ScriptedAdmissionPort::validate(&self, &swallowtail_runtime::registered_tool::admission::ConsumerAdmissionBinding, swallowtail_runtime::registered_tool::admission::AdmissionPhase) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<swallowtail_runtime::registered_tool::admission::AdmissionVerdict, swallowtail_runtime::failure::RuntimeFailure>>
+pub struct swallowtail_testkit::ScriptedProcess
+impl swallowtail_testkit::ScriptedProcess
+pub fn swallowtail_testkit::ScriptedProcess::close_output(&self)
+pub fn swallowtail_testkit::ScriptedProcess::complete_wait(&self, core::result::Result<swallowtail_runtime::process_io::ProcessExit, swallowtail_runtime::failure::RuntimeFailure>)
+pub fn swallowtail_testkit::ScriptedProcess::force_stop_calls(&self) -> usize
+pub fn swallowtail_testkit::ScriptedProcess::force_stop_signal(&self) -> alloc::sync::Arc<swallowtail_runtime::reap_guardian::OneShotSignal>
+pub fn swallowtail_testkit::ScriptedProcess::new() -> Self
+pub fn swallowtail_testkit::ScriptedProcess::push_output(&self, swallowtail_runtime::process_io::ProcessOutputChunk)
+pub fn swallowtail_testkit::ScriptedProcess::push_output_error(&self, swallowtail_runtime::failure::RuntimeFailure)
+pub fn swallowtail_testkit::ScriptedProcess::push_stderr(&self, impl core::convert::Into<alloc::vec::Vec<u8>>)
+pub fn swallowtail_testkit::ScriptedProcess::push_stdout(&self, impl core::convert::Into<alloc::vec::Vec<u8>>)
+pub fn swallowtail_testkit::ScriptedProcess::read_output_calls(&self) -> usize
+pub fn swallowtail_testkit::ScriptedProcess::request_stop_calls(&self) -> usize
+pub fn swallowtail_testkit::ScriptedProcess::request_stop_signal(&self) -> alloc::sync::Arc<swallowtail_runtime::reap_guardian::OneShotSignal>
+pub fn swallowtail_testkit::ScriptedProcess::stdin_closed(&self) -> bool
+pub fn swallowtail_testkit::ScriptedProcess::wait_calls(&self) -> usize
+pub fn swallowtail_testkit::ScriptedProcess::with_close_output_on_stop(self) -> Self
+pub fn swallowtail_testkit::ScriptedProcess::with_close_stdin_error(self, swallowtail_runtime::failure::RuntimeFailure) -> Self
+pub fn swallowtail_testkit::ScriptedProcess::with_close_stdin_pending(self) -> Self
+pub fn swallowtail_testkit::ScriptedProcess::with_exit(self, swallowtail_runtime::process_io::ProcessExit) -> Self
+pub fn swallowtail_testkit::ScriptedProcess::with_exit_on_force_stop(self, swallowtail_runtime::process_io::ProcessExit) -> Self
+pub fn swallowtail_testkit::ScriptedProcess::with_exit_on_request_stop(self, swallowtail_runtime::process_io::ProcessExit) -> Self
+pub fn swallowtail_testkit::ScriptedProcess::with_force_stop_error(self, swallowtail_runtime::failure::RuntimeFailure) -> Self
+pub fn swallowtail_testkit::ScriptedProcess::with_force_stop_pending(self) -> Self
+pub fn swallowtail_testkit::ScriptedProcess::with_on_write_stdin<F>(self, F) -> Self where F: core::ops::function::Fn(&[u8], &Self) -> core::result::Result<(), swallowtail_runtime::failure::RuntimeFailure> + core::marker::Send + core::marker::Sync + 'static
+pub fn swallowtail_testkit::ScriptedProcess::with_open_output(self) -> Self
+pub fn swallowtail_testkit::ScriptedProcess::with_output_chunks(self, impl core::iter::traits::collect::IntoIterator<Item = swallowtail_runtime::process_io::ProcessOutputChunk>) -> Self
+pub fn swallowtail_testkit::ScriptedProcess::with_output_error(self, swallowtail_runtime::failure::RuntimeFailure) -> Self
+pub fn swallowtail_testkit::ScriptedProcess::with_request_stop_error(self, swallowtail_runtime::failure::RuntimeFailure) -> Self
+pub fn swallowtail_testkit::ScriptedProcess::with_request_stop_pending(self) -> Self
+pub fn swallowtail_testkit::ScriptedProcess::with_stderr(self, impl core::convert::Into<alloc::vec::Vec<u8>>) -> Self
+pub fn swallowtail_testkit::ScriptedProcess::with_stdout(self, impl core::convert::Into<alloc::vec::Vec<u8>>) -> Self
+pub fn swallowtail_testkit::ScriptedProcess::with_stdout_lines<I, S>(self, I) -> Self where I: core::iter::traits::collect::IntoIterator<Item = S>, S: core::convert::AsRef<str>
+pub fn swallowtail_testkit::ScriptedProcess::with_wait_error(self, swallowtail_runtime::failure::RuntimeFailure) -> Self
+pub fn swallowtail_testkit::ScriptedProcess::with_wait_pending(self) -> Self
+pub fn swallowtail_testkit::ScriptedProcess::with_write_stdin_error(self, swallowtail_runtime::failure::RuntimeFailure) -> Self
+pub fn swallowtail_testkit::ScriptedProcess::with_write_stdin_pending(self) -> Self
+pub fn swallowtail_testkit::ScriptedProcess::write_stdin_signal(&self) -> alloc::sync::Arc<swallowtail_runtime::reap_guardian::OneShotSignal>
+pub fn swallowtail_testkit::ScriptedProcess::written_stdin(&self) -> alloc::vec::Vec<alloc::vec::Vec<u8>>
+pub fn swallowtail_testkit::ScriptedProcess::written_stdin_bytes(&self) -> alloc::vec::Vec<u8>
+impl core::default::Default for swallowtail_testkit::ScriptedProcess
+pub fn swallowtail_testkit::ScriptedProcess::default() -> Self
+impl swallowtail_runtime::host_traits::ProcessHandle for swallowtail_testkit::ScriptedProcess
+pub fn swallowtail_testkit::ScriptedProcess::close_stdin(&self) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<(), swallowtail_runtime::failure::RuntimeFailure>>
+pub fn swallowtail_testkit::ScriptedProcess::force_stop(&self) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<(), swallowtail_runtime::failure::RuntimeFailure>>
+pub fn swallowtail_testkit::ScriptedProcess::read_output(&self) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<core::option::Option<swallowtail_runtime::process_io::ProcessOutputChunk>, swallowtail_runtime::failure::RuntimeFailure>>
+pub fn swallowtail_testkit::ScriptedProcess::request_stop(&self) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<(), swallowtail_runtime::failure::RuntimeFailure>>
+pub fn swallowtail_testkit::ScriptedProcess::wait(&self) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<swallowtail_runtime::process_io::ProcessExit, swallowtail_runtime::failure::RuntimeFailure>>
+pub fn swallowtail_testkit::ScriptedProcess::write_stdin(&self, swallowtail_runtime::process_io::ProcessInputChunk) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<(), swallowtail_runtime::failure::RuntimeFailure>>
+pub struct swallowtail_testkit::ScriptedProcessService
+impl swallowtail_testkit::ScriptedProcessService
+pub fn swallowtail_testkit::ScriptedProcessService::failing(swallowtail_runtime::failure::RuntimeFailure) -> Self
+pub fn swallowtail_testkit::ScriptedProcessService::new() -> Self
+pub fn swallowtail_testkit::ScriptedProcessService::pending() -> Self
+pub fn swallowtail_testkit::ScriptedProcessService::push_process(&self, swallowtail_testkit::ScriptedProcess)
+pub fn swallowtail_testkit::ScriptedProcessService::push_start_error(&self, swallowtail_runtime::failure::RuntimeFailure)
+pub fn swallowtail_testkit::ScriptedProcessService::start_count(&self) -> usize
+pub fn swallowtail_testkit::ScriptedProcessService::started_requests(&self) -> alloc::vec::Vec<swallowtail_runtime::process_input::ProcessRequest>
+pub fn swallowtail_testkit::ScriptedProcessService::with_factory<F>(F) -> Self where F: core::ops::function::Fn(swallowtail_runtime::identity::ScopeId, swallowtail_runtime::process_input::ProcessRequest) -> core::result::Result<swallowtail_testkit::ScriptedProcess, swallowtail_runtime::failure::RuntimeFailure> + core::marker::Send + core::marker::Sync + 'static
+pub fn swallowtail_testkit::ScriptedProcessService::with_process(swallowtail_testkit::ScriptedProcess) -> Self
+pub fn swallowtail_testkit::ScriptedProcessService::with_processes(impl core::iter::traits::collect::IntoIterator<Item = swallowtail_testkit::ScriptedProcess>) -> Self
+impl core::default::Default for swallowtail_testkit::ScriptedProcessService
+pub fn swallowtail_testkit::ScriptedProcessService::default() -> Self
+impl swallowtail_runtime::host_traits::ProcessService for swallowtail_testkit::ScriptedProcessService
+pub fn swallowtail_testkit::ScriptedProcessService::start(&self, swallowtail_runtime::identity::ScopeId, swallowtail_runtime::process_input::ProcessRequest) -> swallowtail_runtime::async_types::BoxFuture<'static, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::host_traits::ProcessHandle>, swallowtail_runtime::failure::RuntimeFailure>>
 pub struct swallowtail_testkit::ScriptedRegisteredToolDispatcher
 impl swallowtail_testkit::ScriptedRegisteredToolDispatcher
 pub fn swallowtail_testkit::ScriptedRegisteredToolDispatcher::dispatches(&self) -> usize
@@ -320,6 +428,11 @@ pub fn swallowtail_testkit::SessionAccessPreflightFixture::provider_side_effect_
 pub fn swallowtail_testkit::SessionAccessPreflightFixture::record_provider_side_effect(&self)
 pub fn swallowtail_testkit::SessionAccessPreflightFixture::with_session_plan_echoes(self, swallowtail_core::session_provider_state::SessionProviderStatePolicy, swallowtail_core::harness_configuration::HarnessConfigurationPosture) -> Self
 pub const fn swallowtail_testkit::SessionAccessPreflightFixture::working_resource(&self) -> &swallowtail_runtime::host_reference::WorkingResourceRef
+pub struct swallowtail_testkit::SyntheticProfileReport
+impl swallowtail_testkit::SyntheticProfileReport
+pub fn swallowtail_testkit::SyntheticProfileReport::covers(&self, swallowtail_testkit::SyntheticContractCheck) -> bool
+pub fn swallowtail_testkit::SyntheticProfileReport::passed(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = swallowtail_testkit::SyntheticContractCheck> + '_
+pub const fn swallowtail_testkit::SyntheticProfileReport::profile(&self) -> swallowtail_testkit::SyntheticProfile
 pub struct swallowtail_testkit::UncooperativeRegisteredToolDispatcher
 impl swallowtail_testkit::UncooperativeRegisteredToolDispatcher
 pub fn swallowtail_testkit::UncooperativeRegisteredToolDispatcher::dispatches(&self) -> usize
@@ -369,6 +482,7 @@ pub fn swallowtail_testkit::assert_provider_session_management_contract()
 pub fn swallowtail_testkit::assert_reference_opacity(&swallowtail_core::provider_reference::SessionRef)
 pub fn swallowtail_testkit::assert_registered_tool_conformance(&swallowtail_testkit::ComposeRegisteredToolHost)
 pub fn swallowtail_testkit::assert_successful_preflight_binding()
+pub fn swallowtail_testkit::block_on_fixture<F: core::future::future::Future>(F) -> <F as core::future::future::Future>::Output
 pub fn swallowtail_testkit::conformance_deadline() -> swallowtail_runtime::time::Deadline
 pub fn swallowtail_testkit::conformance_host_id() -> swallowtail_core::runtime_identity::ExecutionHostId
 pub fn swallowtail_testkit::conformance_instance() -> swallowtail_core::runtime_identity::ConfiguredInstanceId
@@ -390,17 +504,17 @@ pub fn swallowtail_testkit::poll_fixture_once<T>(&mut core::pin::Pin<alloc::boxe
 pub fn swallowtail_testkit::poll_immediate<T>(impl core::future::future::Future<Output = T>) -> T
 pub fn swallowtail_testkit::provider_session_catalogue_bounds(u32, u32, u32, u32, u32) -> swallowtail_core::provider_session_catalogue::ProviderSessionCatalogueBounds
 pub fn swallowtail_testkit::remote_acp_requirements(swallowtail_core::remote_acp::RemoteAcpTransport) -> swallowtail_core::remote_acp::RemoteAcpRequirements
-pub fn swallowtail_testkit::run_acp_single_turn_projection_assertions() -> swallowtail_testkit::ConformanceReport
-pub fn swallowtail_testkit::run_all_synthetic_profiles() -> alloc::vec::Vec<swallowtail_testkit::ConformanceReport>
-pub fn swallowtail_testkit::run_attached_network_harness_profile() -> swallowtail_testkit::ConformanceReport
-pub fn swallowtail_testkit::run_harness_configuration_boundary_assertions() -> alloc::vec::Vec<swallowtail_testkit::ConformanceReport>
-pub fn swallowtail_testkit::run_harness_rpc_contract_assertions() -> swallowtail_testkit::ConformanceReport
-pub fn swallowtail_testkit::run_hosted_direct_api_profile() -> swallowtail_testkit::ConformanceReport
-pub fn swallowtail_testkit::run_long_lived_acp_profile() -> swallowtail_testkit::ConformanceReport
-pub fn swallowtail_testkit::run_long_lived_rpc_profile() -> swallowtail_testkit::ConformanceReport
-pub fn swallowtail_testkit::run_one_shot_structured_cli_profile() -> swallowtail_testkit::ConformanceReport
-pub fn swallowtail_testkit::run_persistent_acp_profile() -> swallowtail_testkit::ConformanceReport
-pub fn swallowtail_testkit::run_remote_acp_harness_profile() -> swallowtail_testkit::ConformanceReport
-pub fn swallowtail_testkit::run_structured_harness_native_boundary_assertions() -> swallowtail_testkit::ConformanceReport
+pub fn swallowtail_testkit::run_acp_single_turn_projection_assertions() -> swallowtail_testkit::SyntheticProfileReport
+pub fn swallowtail_testkit::run_all_synthetic_profiles() -> alloc::vec::Vec<swallowtail_testkit::SyntheticProfileReport>
+pub fn swallowtail_testkit::run_attached_network_harness_profile() -> swallowtail_testkit::SyntheticProfileReport
+pub fn swallowtail_testkit::run_harness_configuration_boundary_assertions() -> alloc::vec::Vec<swallowtail_testkit::SyntheticProfileReport>
+pub fn swallowtail_testkit::run_harness_rpc_contract_assertions() -> swallowtail_testkit::SyntheticProfileReport
+pub fn swallowtail_testkit::run_hosted_direct_api_profile() -> swallowtail_testkit::SyntheticProfileReport
+pub fn swallowtail_testkit::run_long_lived_acp_profile() -> swallowtail_testkit::SyntheticProfileReport
+pub fn swallowtail_testkit::run_long_lived_rpc_profile() -> swallowtail_testkit::SyntheticProfileReport
+pub fn swallowtail_testkit::run_one_shot_structured_cli_profile() -> swallowtail_testkit::SyntheticProfileReport
+pub fn swallowtail_testkit::run_persistent_acp_profile() -> swallowtail_testkit::SyntheticProfileReport
+pub fn swallowtail_testkit::run_remote_acp_harness_profile() -> swallowtail_testkit::SyntheticProfileReport
+pub fn swallowtail_testkit::run_structured_harness_native_boundary_assertions() -> swallowtail_testkit::SyntheticProfileReport
 pub fn swallowtail_testkit::successful_callback_response(&swallowtail_runtime::callback::CallbackRequest) -> swallowtail_runtime::callback::CallbackResponse
 pub type swallowtail_testkit::ComposeRegisteredToolHost = dyn core::ops::function::Fn(swallowtail_testkit::RegisteredToolHostSpec) -> swallowtail_runtime::host_registry::HostServices

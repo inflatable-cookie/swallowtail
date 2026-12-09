@@ -10,7 +10,7 @@ use swallowtail_runtime::{
 use swallowtail_transport_http::{HttpRequest, SecretHeader};
 
 pub(crate) struct Access<'a> {
-    endpoint: &'a EndpointDescriptor,
+    transport_base: &'a str,
     services: &'a HostServices,
     lease: Option<CredentialLease>,
 }
@@ -106,6 +106,7 @@ impl<'a> Acquisition<'a> {
 impl<'a> Access<'a> {
     pub async fn acquire(
         endpoint: &'a EndpointDescriptor,
+        transport_base: &'a str,
         plan: &PreflightPlan,
         scope: &ScopeId,
         services: &'a HostServices,
@@ -134,7 +135,7 @@ impl<'a> Access<'a> {
         }
         endpoint.verify_grant(grant.authorized().as_driver_value())?;
         let mut access = Self {
-            endpoint,
+            transport_base,
             services,
             lease: None,
         };
@@ -182,7 +183,7 @@ impl<'a> Access<'a> {
     }
 
     pub fn base_url(&self) -> &str {
-        self.endpoint.transport_base()
+        self.transport_base
     }
 
     pub async fn release(self) -> CleanupOutcome {

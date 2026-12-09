@@ -188,32 +188,6 @@ fn fixture_failure() -> RuntimeFailure {
     ))
 }
 
-struct FailSecondSpawnTaskService {
-    spawns: AtomicUsize,
-    counts: Arc<LifecycleCounts>,
-}
-
-impl ScopedTaskService for FailSecondSpawnTaskService {
-    fn spawn(
-        &self,
-        _scope: ScopeId,
-        task: BoxFuture<'static, ()>,
-    ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
-        if self.spawns.fetch_add(1, Ordering::SeqCst) >= 1 {
-            return Err(fixture_failure());
-        }
-        let (sender, completed) = oneshot::channel();
-        thread::spawn(move || {
-            block_on(task);
-            let _ = sender.send(());
-        });
-        Ok(Box::new(ThreadTask {
-            completed,
-            counts: Arc::clone(&self.counts),
-        }))
-    }
-}
-
 pub(super) async fn full_events_channel_close_does_not_deadlock() {
     let (endpoint, server) = termination_server(true).await;
     let counts = Arc::new(LifecycleCounts::default());
@@ -310,14 +284,14 @@ pub(super) async fn deadline_task_spawn_failure_joins_connection_task() {
     let base = Arc::new(ThreadServices {
         counts: Arc::clone(&counts),
     });
-    let fail_second = Arc::new(FailSecondSpawnTaskService {
-        spawns: AtomicUsize::new(0),
-        counts: Arc::clone(&counts),
-    });
+    let fail_second = Arc::new(swallowtail_testkit::FakeTaskService::fail_after(
+        1,
+        fixture_failure(),
+    ));
     let time = Arc::new(ElapsedTimeService::new());
     let deadline = time.deadline(std::time::Duration::from_secs(5));
     let services = HostServices::new(ExecutionHostId::new("fixture.host.spawn-fail").unwrap())
-        .with_task(fail_second)
+        .with_task(fail_second.clone())
         .with_blocking_work(base.clone())
         .with_time(time)
         .with_network(base);
@@ -335,7 +309,7 @@ pub(super) async fn deadline_task_spawn_failure_joins_connection_task() {
     .err()
     .expect("spawn failure returns Err");
     assert_eq!(err.kind(), RemoteAcpErrorKind::HostServiceMissing);
-    assert_eq!(counts.task_joined.load(Ordering::SeqCst), 1);
+    assert_eq!(fail_second.joined_count(), 1);
     assert_eq!(counts.blocking_completed.load(Ordering::SeqCst), 1);
     drop(server);
 }
@@ -423,52 +397,6 @@ pub(super) async fn connect_timeout_signals_close_and_joins_tasks() {
     let _ = server.await;
 }
 
-/// Deterministic test clock driven explicitly by tests.
-pub(super) struct ManualClock {
-    now: std::sync::atomic::AtomicU64,
-    notify: tokio::sync::Notify,
-}
-
-impl ManualClock {
-    pub(super) fn new(start_ticks: u64) -> Arc<Self> {
-        Arc::new(Self {
-            now: std::sync::atomic::AtomicU64::new(start_ticks),
-            notify: tokio::sync::Notify::new(),
-        })
-    }
-
-    pub(super) fn advance_to(&self, ticks: u64) {
-        self.now.store(ticks, Ordering::SeqCst);
-        self.notify.notify_waiters();
-    }
-}
-
-pub(super) struct ManualClockHandle(pub(super) Arc<ManualClock>);
-
-impl TimeService for ManualClockHandle {
-    fn now(&self) -> MonotonicInstant {
-        MonotonicInstant::from_ticks(self.0.now.load(Ordering::SeqCst))
-    }
-
-    fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-        let clock = Arc::clone(&self.0);
-        let target = deadline.instant().ticks();
-        Box::pin(async move {
-            loop {
-                let notified = clock.notify.notified();
-                let current = clock.now.load(Ordering::SeqCst);
-                if current >= target {
-                    return DeadlineObservation::new(
-                        deadline,
-                        MonotonicInstant::from_ticks(current),
-                    );
-                }
-                notified.await;
-            }
-        })
-    }
-}
-
 pub(super) async fn full_events_channel_delivers_terminal_error_on_next_event() {
     use async_tungstenite::tungstenite::Message as WebSocketMessage;
     use async_tungstenite::tungstenite::handshake::server::{
@@ -548,13 +476,13 @@ pub(super) async fn full_events_channel_delivers_terminal_error_on_next_event() 
     let base = Arc::new(ThreadServices {
         counts: Arc::clone(&counts),
     });
-    let clock = ManualClock::new(100);
+    let clock = Arc::new(swallowtail_testkit::FakeClock::at(100));
     let deadline = Deadline::at(MonotonicInstant::from_ticks(200));
     let services =
         HostServices::new(ExecutionHostId::new("fixture.host.full-events-error").unwrap())
             .with_task(base.clone())
             .with_blocking_work(base.clone())
-            .with_time(Arc::new(ManualClockHandle(Arc::clone(&clock))))
+            .with_time(clock.clone())
             .with_network(base);
     let small_config = TransportConfig {
         endpoint,

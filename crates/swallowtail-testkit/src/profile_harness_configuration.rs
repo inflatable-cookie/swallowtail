@@ -1,7 +1,9 @@
-use crate::{ConformanceAssertion, ConformanceReport, ProfilePreflightFixture, SyntheticProfile};
+use crate::{
+    ProfilePreflightFixture, SyntheticContractCheck, SyntheticProfile, SyntheticProfileReport,
+};
 use swallowtail_core::HarnessConfigurationPosture;
 
-pub(crate) fn run() -> Vec<ConformanceReport> {
+pub(crate) fn run() -> Vec<SyntheticProfileReport> {
     [
         (
             SyntheticProfile::OneShotStructuredCli,
@@ -35,8 +37,8 @@ pub(crate) fn run() -> Vec<ConformanceReport> {
             );
         }
 
-        let mut report = ConformanceReport::new(profile);
-        report.record(ConformanceAssertion::HarnessConfigurationExact);
+        let mut report = SyntheticProfileReport::new(profile);
+        report.record(SyntheticContractCheck::HarnessPolicyAndVersion);
         report
     })
     .collect()

@@ -1,4 +1,4 @@
-use super::{ConformanceAssertion, SyntheticProfile, shared_profiles};
+use super::{SyntheticContractCheck, SyntheticProfile, shared_profiles};
 
 #[test]
 fn profile_adds_network_affinity_version_and_no_recovery_boundaries() {
@@ -8,15 +8,10 @@ fn profile_adds_network_affinity_version_and_no_recovery_boundaries() {
         .find(|report| report.profile() == SyntheticProfile::RemoteAcpHarness)
         .expect("remote ACP profile report exists");
 
-    for assertion in [
-        ConformanceAssertion::SessionLifecycle,
-        ConformanceAssertion::CallbackExchange,
-        ConformanceAssertion::HostTopologyPreserved,
-        ConformanceAssertion::RemoteAcpConnectionLifecycle,
-        ConformanceAssertion::RemoteAcpAffinityScoped,
-        ConformanceAssertion::RemoteAcpNoRecovery,
-        ConformanceAssertion::RemoteAcpVersionAxesSeparate,
+    for check in [
+        SyntheticContractCheck::SessionAndCallbackContract,
+        SyntheticContractCheck::RemoteAndAttachedTransport,
     ] {
-        assert!(remote.covers(assertion), "missing {assertion:?}");
+        assert!(remote.covers(check), "missing {check:?}");
     }
 }

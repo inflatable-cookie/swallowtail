@@ -25,6 +25,7 @@ type ChatSubscription = Subscription<SseRecord, ProtocolError>;
 
 pub(crate) fn start(
     endpoint: &EndpointDescriptor,
+    transport_base: String,
     plan: &PreflightPlan,
     request: &StructuredRunRequest,
     body: Vec<u8>,
@@ -62,6 +63,7 @@ pub(crate) fn start(
     let cleanup = Arc::new(OnceLock::new());
     let work = Exchange {
         endpoint: endpoint.clone(),
+        transport_base,
         plan: plan.clone(),
         body,
         deadline,
@@ -94,6 +96,7 @@ pub(crate) fn start(
 
 struct Exchange {
     endpoint: EndpointDescriptor,
+    transport_base: String,
     plan: PreflightPlan,
     body: Vec<u8>,
     deadline: Option<Deadline>,
@@ -110,6 +113,7 @@ impl Exchange {
         let time = self.services.time().expect("time checked before spawn");
         let access = match Access::acquire(
             &self.endpoint,
+            &self.transport_base,
             &self.plan,
             &self.scope,
             &self.services,

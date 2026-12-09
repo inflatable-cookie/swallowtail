@@ -1,6 +1,10 @@
 use std::collections::BTreeSet;
 
-/// Synthetic provider topology exercised by one common conformance profile.
+/// Synthetic provider topology exercised by one provider-free runtime profile.
+///
+/// Synthetic profiles exercise Swallowtail core vocabulary, preflight rules,
+/// runtime channels, and recording host services with no adapter attached.
+/// Adapter behavior is proved by each adapter crate's own test suite.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum SyntheticProfile {
     /// One bounded CLI invocation per operation.
@@ -19,107 +23,40 @@ pub enum SyntheticProfile {
     HostedDirectApi,
 }
 
-/// Portable invariant proven by a synthetic conformance profile.
+/// Provider-free runtime or vocabulary contract check exercised by a synthetic profile.
+///
+/// Each variant names a runtime-channel, preflight, or host-service invariant
+/// checked without an adapter attached.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub enum ConformanceAssertion {
-    /// Preflight finishes before provider-side effects begin.
-    PreflightBeforeSideEffects,
-    /// Execution uses the exact prepared route and instance selection.
-    BoundSelection,
-    /// Stale preflight evidence is rejected.
-    StalePlanRejected,
-    /// Observable events retain their required ordering.
-    OrderedEvents,
-    /// An operation produces exactly one terminal outcome.
-    SingleTerminalOutcome,
-    /// Semantic event-buffer overflow fails instead of discarding evidence.
-    SemanticOverflowFails,
-    /// Cancellation and deadline expiry remain distinguishable.
-    CancellationAndTimeoutDistinct,
-    /// Cleanup failure or incompleteness remains observable.
-    CleanupRemainsVisible,
-    /// Swallowtail does not claim ownership of externally owned resources.
-    ExternalOwnershipPreserved,
-    /// Sensitive fixture values remain redacted from safe output.
-    Redaction,
-    /// Inputs remain bound to the admitted operation scope.
-    ScopedInputs,
-    /// Structured-output schemas travel through the host schema service only.
-    SchemaTransportOnly,
-    /// Provider extensions require an explicit policy.
-    ExtensionPolicyExplicit,
-    /// Unsupported selection does not silently fall back.
-    NoImplicitFallback,
-    /// Child-process start, stop, wait, and cleanup are observable.
-    ProcessLifecycle,
-    /// Interactive session open, turn, and close ordering is preserved.
-    SessionLifecycle,
-    /// Provider callbacks can be answered through the portable exchange.
-    CallbackExchange,
-    /// Working-resource callback authority remains explicit.
-    WorkingResourceCallback,
-    /// Durable provider session creation and resumption are explicit.
-    PersistentSessionLifecycle,
-    /// Loaded historical transcript is distinct from live events.
-    ReplayPhase,
-    /// Bounded working-resource writes use the callback exchange.
-    WorkingResourceWriteCallback,
-    /// Ambient harness policy is represented rather than inferred.
-    AmbientHarnessAuthority,
-    /// Provider retention is selected explicitly.
-    DurableRetentionExplicit,
-    /// Native harness budget remains distinct from host interruption.
-    NativeBudgetIndependent,
-    /// Delegated authentication remains distinct from secret credentials.
-    DelegatedAuthentication,
-    /// Configured and observed host topology remains exact.
-    HostTopologyPreserved,
-    /// Attached network harnesses are never treated as host-owned processes.
-    AttachedNetworkHarnessLifecycle,
-    /// Hosted APIs do not require process services.
-    HostedApiNeedsNoProcess,
-    /// Hosted endpoints and credentials remain audience-bound.
-    HostedEndpointCredentialBinding,
-    /// Direct structured runs may operate without a working resource.
-    DirectRunNoResource,
-    /// Direct run output remains bounded.
-    DirectRunOutputBound,
-    /// Direct interactive sessions may operate without a working resource.
-    DirectSessionNoResource,
-    /// External interface versions are qualified before use.
-    InterfaceVersionQualified,
-    /// Harness policy matches the prepared selection exactly.
-    HarnessPolicyExact,
-    /// Harness scheduling uses host-scoped work.
-    HarnessScheduling,
-    /// Commands expose explicit acknowledgement state.
-    CommandAcknowledgement,
-    /// Harness UI requests can be relayed to a consumer.
-    HarnessUiRelay,
-    /// Request-scoped leases end with their owning request.
-    RequestScopedLeaseLifecycle,
-    /// Versions outside a closed compatibility window are rejected.
-    ClosedCompatibilityWindow,
-    /// Harness configuration matches the prepared evidence exactly.
-    HarnessConfigurationExact,
-    /// Remote ACP connection open, use, and close are observable.
-    RemoteAcpConnectionLifecycle,
-    /// Remote ACP connection affinity remains operation-scoped.
-    RemoteAcpAffinityScoped,
-    /// Remote ACP transport does not imply provider session recovery.
-    RemoteAcpNoRecovery,
-    /// ACP wire, RFD, transport SDK, and core SDK versions stay distinct.
-    RemoteAcpVersionAxesSeparate,
+pub enum SyntheticContractCheck {
+    /// Preflight rejects invalid or stale plans before side effects and binds the selected instance.
+    PreflightAndBinding,
+    /// Runtime event and terminal channels preserve ordering, single completion, and overflow failure.
+    EventAndTerminalChannels,
+    /// Cancellation, timeout, cleanup visibility, external ownership, and redaction remain distinct.
+    CancellationAndCleanup,
+    /// Scoped inputs, schema transport, and extension policies stay explicit across host calls.
+    ScopedHostServices,
+    /// Synthetic process start, stop, wait, and cleanup calls are observed on the recording host.
+    ProcessServiceContract,
+    /// Synthetic session lifecycle and callback exchange channels preserve request/response ordering.
+    SessionAndCallbackContract,
+    /// Synthetic persistent-session, replay-phase, retention, and delegated-auth vocabulary holds.
+    PersistentSessionContract,
+    /// Synthetic remote ACP, attached network, host topology, and direct-API boundaries hold.
+    RemoteAndAttachedTransport,
+    /// Synthetic interface-version, harness-policy, configuration, scheduling, and UI-relay rules hold.
+    HarnessPolicyAndVersion,
 }
 
-/// Assertions proven by one completed synthetic profile.
+/// Provider-free checks recorded by one completed synthetic profile.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ConformanceReport {
+pub struct SyntheticProfileReport {
     profile: SyntheticProfile,
-    passed: BTreeSet<ConformanceAssertion>,
+    passed: BTreeSet<SyntheticContractCheck>,
 }
 
-impl ConformanceReport {
+impl SyntheticProfileReport {
     pub(crate) fn new(profile: SyntheticProfile) -> Self {
         Self {
             profile,
@@ -127,8 +64,8 @@ impl ConformanceReport {
         }
     }
 
-    pub(crate) fn record(&mut self, assertion: ConformanceAssertion) {
-        self.passed.insert(assertion);
+    pub(crate) fn record(&mut self, check: SyntheticContractCheck) {
+        self.passed.insert(check);
     }
 
     /// Returns the synthetic topology that produced the report.
@@ -137,91 +74,90 @@ impl ConformanceReport {
         self.profile
     }
 
-    /// Returns whether the profile proved one invariant.
+    /// Returns whether the synthetic profile ran one contract check.
     #[must_use]
-    pub fn covers(&self, assertion: ConformanceAssertion) -> bool {
-        self.passed.contains(&assertion)
+    pub fn covers(&self, check: SyntheticContractCheck) -> bool {
+        self.passed.contains(&check)
     }
 
-    /// Iterates over all invariants proved by the profile.
-    pub fn passed(&self) -> impl ExactSizeIterator<Item = ConformanceAssertion> + '_ {
+    /// Iterates over all checks recorded by the synthetic profile.
+    pub fn passed(&self) -> impl ExactSizeIterator<Item = SyntheticContractCheck> + '_ {
         self.passed.iter().copied()
     }
 }
 
 #[must_use]
-/// Runs the one-shot structured CLI conformance profile.
-pub fn run_one_shot_structured_cli_profile() -> ConformanceReport {
+/// Runs the provider-free one-shot structured CLI synthetic profile.
+pub fn run_one_shot_structured_cli_profile() -> SyntheticProfileReport {
     crate::profile_one_shot::run()
 }
 
 #[must_use]
-/// Runs assertions specific to native structured harness boundaries.
-pub fn run_structured_harness_native_boundary_assertions() -> ConformanceReport {
+/// Runs provider-free checks for native structured harness boundaries.
+pub fn run_structured_harness_native_boundary_assertions() -> SyntheticProfileReport {
     crate::profile_harness_native::run()
 }
 
 #[must_use]
-/// Runs the common single-turn ACP activity projection assertions.
-pub fn run_acp_single_turn_projection_assertions() -> ConformanceReport {
+/// Runs provider-free single-turn ACP activity projection checks.
+pub fn run_acp_single_turn_projection_assertions() -> SyntheticProfileReport {
     crate::acp_projection_assertions::run()
 }
 
 #[must_use]
-/// Runs the long-lived RPC harness conformance profile.
-pub fn run_long_lived_rpc_profile() -> ConformanceReport {
+/// Runs the provider-free long-lived RPC harness synthetic profile.
+pub fn run_long_lived_rpc_profile() -> SyntheticProfileReport {
     crate::profile_rpc::run()
 }
 
 #[must_use]
-/// Runs portable harness RPC contract assertions.
-pub fn run_harness_rpc_contract_assertions() -> ConformanceReport {
+/// Runs provider-free harness RPC contract checks.
+pub fn run_harness_rpc_contract_assertions() -> SyntheticProfileReport {
     crate::profile_harness_rpc_contract::run()
 }
 
 #[must_use]
-/// Runs exact harness-configuration boundary profiles.
-pub fn run_harness_configuration_boundary_assertions() -> Vec<ConformanceReport> {
+/// Runs provider-free harness-configuration boundary checks.
+pub fn run_harness_configuration_boundary_assertions() -> Vec<SyntheticProfileReport> {
     crate::profile_harness_configuration::run()
 }
 
 #[must_use]
-/// Runs the long-lived local ACP harness profile.
-pub fn run_long_lived_acp_profile() -> ConformanceReport {
+/// Runs the provider-free long-lived local ACP synthetic profile.
+pub fn run_long_lived_acp_profile() -> SyntheticProfileReport {
     crate::profile_acp::run()
 }
 
 #[must_use]
-/// Runs the durable ACP harness profile.
-pub fn run_persistent_acp_profile() -> ConformanceReport {
+/// Runs the provider-free durable ACP synthetic profile.
+pub fn run_persistent_acp_profile() -> SyntheticProfileReport {
     crate::profile_persistent_acp::run()
 }
 
 #[must_use]
-/// Runs the remote ACP harness profile.
-pub fn run_remote_acp_harness_profile() -> ConformanceReport {
+/// Runs the provider-free remote ACP synthetic profile.
+pub fn run_remote_acp_harness_profile() -> SyntheticProfileReport {
     crate::profile_remote_acp::run()
 }
 
 #[must_use]
-/// Runs the hosted direct-API profile.
-pub fn run_hosted_direct_api_profile() -> ConformanceReport {
+/// Runs the provider-free hosted direct-API synthetic profile.
+pub fn run_hosted_direct_api_profile() -> SyntheticProfileReport {
     crate::profile_hosted::run()
 }
 
 #[must_use]
-/// Runs the attached network harness profile.
-pub fn run_attached_network_harness_profile() -> ConformanceReport {
+/// Runs the provider-free attached network harness synthetic profile.
+pub fn run_attached_network_harness_profile() -> SyntheticProfileReport {
     crate::profile_network_harness::run()
 }
 
 #[must_use]
-/// Runs every primary synthetic conformance profile.
+/// Runs every primary provider-free synthetic profile.
 ///
-/// Profile-independent shared contract assertions are proved once, while each
-/// profile still proves its own `BoundSelection` preflight and profile-specific
-/// boundaries.
-pub fn run_all_synthetic_profiles() -> Vec<ConformanceReport> {
+/// Profile-independent shared checks are run once, while each profile still
+/// exercises its own preflight fixture and profile-specific boundaries.
+pub fn run_all_synthetic_profiles() -> Vec<SyntheticProfileReport> {
     let common = crate::CommonContract::prove();
     vec![
         crate::profile_one_shot::run_with_common_contract(&common),

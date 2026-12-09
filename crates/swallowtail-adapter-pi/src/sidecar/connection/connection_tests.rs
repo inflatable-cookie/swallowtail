@@ -2,55 +2,28 @@ use super::*;
 use crate::sidecar::failure::failure;
 use crate::sidecar::wire::{PiSdkSidecarCommand, PiSdkSidecarRecord, PiSdkSidecarResponse};
 use futures_util::FutureExt;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Barrier};
 use std::thread;
 use swallowtail_core::ExecutionHostId;
-use swallowtail_runtime::{
-    BoxFuture, Deadline, DeadlineObservation, HostServices, MonotonicInstant, ProcessExit,
-    ProcessHandle, ProcessInputChunk, ProcessOutputChunk, RuntimeFailure, TimeService,
-};
-
-struct RegistrationGateProcess {
-    writes: Arc<AtomicUsize>,
-}
-
-impl ProcessHandle for RegistrationGateProcess {
-    fn write_stdin(&self, _chunk: ProcessInputChunk) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        self.writes.fetch_add(1, Ordering::SeqCst);
-        Box::pin(async { Ok(()) })
-    }
-
-    fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(std::future::pending())
-    }
-
-    fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-        Box::pin(std::future::pending())
-    }
-
-    fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(std::future::pending())
-    }
-
-    fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(std::future::pending())
-    }
-
-    fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-        Box::pin(std::future::pending())
-    }
-}
+use swallowtail_runtime::{HostServices, ProcessHandle};
+use swallowtail_testkit::ScriptedProcess;
 
 #[test]
 fn a_pump_failure_between_command_check_and_registration_rejects_the_command() {
-    let writes = Arc::new(AtomicUsize::new(0));
-    let process = RegistrationGateProcess {
-        writes: Arc::clone(&writes),
-    };
+    let process = Arc::new(
+        ScriptedProcess::new()
+            .with_open_output()
+            .with_close_stdin_pending()
+            .with_request_stop_pending()
+            .with_force_stop_pending()
+            .with_wait_pending(),
+    );
     let host =
         ExecutionHostId::new("pi.sdk-sidecar.connection-test").expect("fixture host id is valid");
-    let connection = SidecarConnection::new(Arc::new(process), HostServices::new(host));
+    let connection = SidecarConnection::new(
+        Arc::clone(&process) as Arc<dyn ProcessHandle>,
+        HostServices::new(host),
+    );
     let gate = Arc::new((Barrier::new(2), Barrier::new(2)));
     *connection
         .send_registration_gate
@@ -84,7 +57,7 @@ fn a_pump_failure_between_command_check_and_registration_rejects_the_command() {
         sender.join().expect("command registration worker joins"),
         Err("swallowtail.pi.sdk-sidecar.replay_unexpected".to_owned())
     );
-    assert_eq!(writes.load(Ordering::SeqCst), 0);
+    assert_eq!(process.written_stdin().len(), 0);
     assert!(
         connection
             .pending
@@ -94,74 +67,29 @@ fn a_pump_failure_between_command_check_and_registration_rejects_the_command() {
     );
 }
 
-/// Records the shutdown stages and never answers anything.
-struct SilentProcess {
-    stdin_closed: Arc<AtomicBool>,
-    stop_requested: Arc<AtomicBool>,
-}
-
-impl ProcessHandle for SilentProcess {
-    fn write_stdin(&self, _chunk: ProcessInputChunk) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(async { Ok(()) })
-    }
-
-    fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        self.stdin_closed.store(true, Ordering::SeqCst);
-        Box::pin(async { Ok(()) })
-    }
-
-    fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-        Box::pin(std::future::pending())
-    }
-
-    fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        self.stop_requested.store(true, Ordering::SeqCst);
-        Box::pin(async { Ok(()) })
-    }
-
-    fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(std::future::pending())
-    }
-
-    fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-        Box::pin(std::future::pending())
-    }
-}
-
-struct ImmediateDeadlineClock;
-
-impl TimeService for ImmediateDeadlineClock {
-    fn now(&self) -> MonotonicInstant {
-        MonotonicInstant::from_ticks(0)
-    }
-
-    fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-        assert_eq!(deadline.instant().ticks(), 500_000_000);
-        Box::pin(async move { DeadlineObservation::new(deadline, deadline.instant()) })
-    }
-}
-
-fn silent_connection(
-    stdin_closed: &Arc<AtomicBool>,
-    stop_requested: &Arc<AtomicBool>,
-) -> Arc<SidecarConnection> {
-    let process = SilentProcess {
-        stdin_closed: Arc::clone(stdin_closed),
-        stop_requested: Arc::clone(stop_requested),
-    };
+fn silent_connection() -> (
+    Arc<SidecarConnection>,
+    Arc<swallowtail_testkit::ScriptedProcess>,
+) {
+    let process = Arc::new(
+        swallowtail_testkit::ScriptedProcess::new()
+            .with_open_output()
+            .with_force_stop_pending()
+            .with_wait_pending(),
+    );
     let host =
         ExecutionHostId::new("pi.sdk-sidecar.connection-test").expect("fixture host id is valid");
-    SidecarConnection::new(
-        Arc::new(process),
-        HostServices::new(host).with_time(Arc::new(ImmediateDeadlineClock)),
-    )
+    let connection = SidecarConnection::new(
+        Arc::clone(&process) as Arc<dyn ProcessHandle>,
+        HostServices::new(host)
+            .with_time(Arc::new(swallowtail_testkit::FakeClock::immediate_at(0))),
+    );
+    (connection, process)
 }
 
 #[test]
 fn a_record_that_cannot_be_encoded_leaves_no_pending_slot() {
-    let stdin_closed = Arc::new(AtomicBool::new(false));
-    let stop_requested = Arc::new(AtomicBool::new(false));
-    let connection = silent_connection(&stdin_closed, &stop_requested);
+    let (connection, _process) = silent_connection();
     // One record larger than the protocol's maximum cannot be encoded.
     let oversized = serde_json::json!({"blob": "x".repeat(1024 * 1024 + 1)});
 
@@ -192,17 +120,15 @@ fn a_record_that_cannot_be_encoded_leaves_no_pending_slot() {
 
 #[test]
 fn a_silent_close_command_finishes_without_waiting_for_eof() {
-    let stdin_closed = Arc::new(AtomicBool::new(false));
-    let stop_requested = Arc::new(AtomicBool::new(false));
-    let connection = silent_connection(&stdin_closed, &stop_requested);
+    let (connection, process) = silent_connection();
 
     connection
         .close_session("close:fixture".to_owned(), None)
         .now_or_never()
         .expect("close finishes after the acknowledgement grace expires");
-    assert!(stop_requested.load(Ordering::SeqCst));
+    assert!(process.request_stop_calls() > 0);
     assert!(
-        stdin_closed.load(Ordering::SeqCst),
+        process.stdin_closed(),
         "stdin must close even when the harness never answers close"
     );
     assert!(connection.closed.load(Ordering::SeqCst));
@@ -226,9 +152,7 @@ fn a_silent_close_command_finishes_without_waiting_for_eof() {
 
 #[test]
 fn id_history_bounds_keep_duplicate_detection_and_leave_room_for_close() {
-    let stdin_closed = Arc::new(AtomicBool::new(false));
-    let stop_requested = Arc::new(AtomicBool::new(false));
-    let connection = silent_connection(&stdin_closed, &stop_requested);
+    let (connection, _process) = silent_connection();
 
     for reserve in [
         SidecarConnection::reserve_caller_turn_id,

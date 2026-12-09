@@ -139,9 +139,8 @@ pub(super) async fn http_non_responding_peer_fails_within_deadline() {
         let _ = accepted_tx.send(());
         let _ = release_rx.await;
     });
-    let clock = super::host::ManualClock::new(100);
-    let time: Arc<dyn swallowtail_runtime::TimeService> =
-        Arc::new(super::host::ManualClockHandle(Arc::clone(&clock)));
+    let clock = Arc::new(swallowtail_testkit::FakeClock::at(100));
+    let time: Arc<dyn swallowtail_runtime::TimeService> = clock.clone();
     let deadline = Deadline::at(MonotonicInstant::from_ticks(200));
     let endpoint = Url::parse(&format!("http://{address}/acp")).unwrap();
     let (mut commands, command_rx, event_tx, _events, ready_tx, _ready_rx) = channels().await;
@@ -171,9 +170,8 @@ pub(super) async fn http_deadline_expiry_sends_delete_during_close_grace() {
 
     for send_command in [false, true] {
         let (endpoint, server, evidence) = portability_server().await;
-        let clock = super::host::ManualClock::new(100);
-        let time: Arc<dyn swallowtail_runtime::TimeService> =
-            Arc::new(super::host::ManualClockHandle(Arc::clone(&clock)));
+        let clock = Arc::new(swallowtail_testkit::FakeClock::at(100));
+        let time: Arc<dyn swallowtail_runtime::TimeService> = clock.clone();
         let deadline = Deadline::at(MonotonicInstant::from_ticks(200));
         let (mut commands, command_rx, event_tx, mut events, ready_tx, ready_rx) = channels().await;
         let worker = tokio::spawn(crate::http::run(

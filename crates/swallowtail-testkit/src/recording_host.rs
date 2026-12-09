@@ -154,6 +154,7 @@ struct RecordingService {
     state: Arc<RecordingState>,
     outcome: RecordingOutcome,
     clock: Arc<FakeClock>,
+    authorized_endpoint: String,
 }
 
 impl RecordingService {
@@ -176,12 +177,26 @@ impl RecordingService {
     }
 }
 
-struct RecordingJoinedTask(RecordingService);
+struct RecordingJoinedTask {
+    service: RecordingService,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
 
 impl JoinedTask for RecordingJoinedTask {
     fn join(self: Box<Self>) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
-        let result = self.0.record(RecordedHostCall::TaskJoin);
-        Box::pin(async move { result })
+        let Self { service, thread } = *self;
+        Box::pin(async move {
+            let result = service.record(RecordedHostCall::TaskJoin);
+            if let Some(handle) = thread {
+                handle.join().map_err(|_| {
+                    RuntimeFailure::new(SafeDiagnostic::new(
+                        "swallowtail.testkit.recording_task_panicked",
+                        "RecordingHostServices task panicked",
+                    ))
+                })?;
+            }
+            result
+        })
     }
 }
 
@@ -189,10 +204,20 @@ impl ScopedTaskService for RecordingService {
     fn spawn(
         &self,
         _scope: ScopeId,
-        _task: BoxFuture<'static, ()>,
+        mut task: BoxFuture<'static, ()>,
     ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
         self.record(RecordedHostCall::TaskSpawn)?;
-        Ok(Box::new(RecordingJoinedTask(self.clone())))
+        let mut context = Context::from_waker(Waker::noop());
+        let thread = match Pin::as_mut(&mut task).poll(&mut context) {
+            Poll::Ready(()) => None,
+            Poll::Pending => Some(std::thread::spawn(move || {
+                crate::block_on_fixture(task);
+            })),
+        };
+        Ok(Box::new(RecordingJoinedTask {
+            service: self.clone(),
+            thread,
+        }))
     }
 }
 
@@ -276,15 +301,11 @@ impl NetworkPolicyService for RecordingService {
         endpoint: EndpointRef,
         audience: EndpointAudience,
     ) -> BoxFuture<'static, Result<NetworkGrant, RuntimeFailure>> {
-        let result = self.record(RecordedHostCall::NetworkAuthorize).map(|()| {
-            NetworkGrant::new(
-                scope,
-                endpoint,
-                audience,
-                AuthorizedEndpoint::new("https://recording.invalid/v1")
-                    .expect("recording endpoint is valid"),
-            )
-        });
+        let authorized = AuthorizedEndpoint::new(self.authorized_endpoint.clone())
+            .expect("recording endpoint is valid");
+        let result = self
+            .record(RecordedHostCall::NetworkAuthorize)
+            .map(|()| NetworkGrant::new(scope, endpoint, audience, authorized));
         Box::pin(async move { result })
     }
 }
@@ -519,6 +540,8 @@ pub struct RecordingHostServices {
     state: Arc<RecordingState>,
     outcome: RecordingOutcome,
     clock: Arc<FakeClock>,
+    authorized_endpoint: String,
+    sign_in_ports: bool,
     services: HostServices,
 }
 
@@ -537,45 +560,65 @@ impl RecordingHostServices {
     pub fn for_host(execution_host_id: ExecutionHostId, outcome: RecordingOutcome) -> Self {
         let state = Arc::new(RecordingState::default());
         let clock = Arc::new(FakeClock::at(17));
-        let service = Arc::new(RecordingService {
-            state: Arc::clone(&state),
-            outcome: outcome.clone(),
-            clock: Arc::clone(&clock),
-        });
-        let services = HostServices::new(execution_host_id)
-            .with_task(service.clone())
-            .with_blocking_work(service.clone())
-            .with_time(service.clone())
-            .with_process(service.clone())
-            .with_network(service.clone())
-            .with_credential(service.clone())
-            .with_working_resource(service.clone())
-            .with_working_resource_io(service.clone())
-            .with_attachment(service.clone())
-            .with_schema(service.clone())
-            .with_diagnostic_observer(service);
+        let authorized_endpoint = "https://recording.invalid/v1".to_owned();
+        let services = build_recording_services(
+            execution_host_id,
+            Arc::clone(&state),
+            outcome.clone(),
+            Arc::clone(&clock),
+            authorized_endpoint.clone(),
+            false,
+        );
         Self {
             state,
             outcome,
             clock,
+            authorized_endpoint,
+            sign_in_ports: false,
             services,
         }
+    }
+
+    /// Replaces the recording host clock with an explicit [`FakeClock`].
+    #[must_use]
+    pub fn with_clock(mut self, clock: Arc<FakeClock>) -> Self {
+        self.clock = clock;
+        self.rebuild_services();
+        self
+    }
+
+    /// Sets the endpoint value returned by [`NetworkPolicyService::authorize`].
+    #[must_use]
+    pub fn with_authorized_endpoint(mut self, endpoint: AuthorizedEndpoint) -> Self {
+        self.authorized_endpoint = endpoint.as_driver_value().to_owned();
+        self.rebuild_services();
+        self
     }
 
     /// Registers interactive sign-in ports. Registration does not start sign-in.
     #[must_use]
     pub fn with_sign_in_ports(mut self) -> Self {
-        let service = Arc::new(RecordingService {
-            state: Arc::clone(&self.state),
-            outcome: self.outcome.clone(),
-            clock: Arc::clone(&self.clock),
-        });
-        self.services = self
-            .services
-            .with_url_open(service.clone())
-            .with_loopback_callback(service.clone())
-            .with_device_code_display(service);
+        self.sign_in_ports = true;
+        self.rebuild_services();
         self
+    }
+
+    fn rebuild_services(&mut self) {
+        let host_id = self.services.execution_host_id().clone();
+        self.services = build_recording_services(
+            host_id,
+            Arc::clone(&self.state),
+            self.outcome.clone(),
+            Arc::clone(&self.clock),
+            self.authorized_endpoint.clone(),
+            self.sign_in_ports,
+        );
+    }
+
+    /// Returns the recording host clock.
+    #[must_use]
+    pub const fn clock(&self) -> &Arc<FakeClock> {
+        &self.clock
     }
 
     /// Advances the recording host clock by an exact number of ticks.
@@ -604,6 +647,41 @@ impl RecordingHostServices {
     pub fn count(&self, call: RecordedHostCall) -> usize {
         self.calls().iter().filter(|seen| **seen == call).count()
     }
+}
+
+fn build_recording_services(
+    execution_host_id: ExecutionHostId,
+    state: Arc<RecordingState>,
+    outcome: RecordingOutcome,
+    clock: Arc<FakeClock>,
+    authorized_endpoint: String,
+    sign_in_ports: bool,
+) -> HostServices {
+    let service = Arc::new(RecordingService {
+        state,
+        outcome,
+        clock,
+        authorized_endpoint,
+    });
+    let mut services = HostServices::new(execution_host_id)
+        .with_task(service.clone())
+        .with_blocking_work(service.clone())
+        .with_time(service.clone())
+        .with_process(service.clone())
+        .with_network(service.clone())
+        .with_credential(service.clone())
+        .with_working_resource(service.clone())
+        .with_working_resource_io(service.clone())
+        .with_attachment(service.clone())
+        .with_schema(service.clone())
+        .with_diagnostic_observer(service.clone());
+    if sign_in_ports {
+        services = services
+            .with_url_open(service.clone())
+            .with_loopback_callback(service.clone())
+            .with_device_code_display(service);
+    }
+    services
 }
 
 impl Default for RecordingHostServices {
@@ -710,6 +788,7 @@ mod tests {
                 "Process IO rejected",
             )),
             clock,
+            authorized_endpoint: "https://recording.invalid/v1".to_owned(),
         });
 
         let write_err = poll_immediate(handle.write_stdin(ProcessInputChunk::new(b"x".to_vec())))
@@ -729,6 +808,106 @@ mod tests {
                 RecordedProcessIoCall::CloseStdin,
                 RecordedProcessIoCall::ReadOutput,
             ]
+        );
+    }
+
+    #[test]
+    fn recording_spawn_runs_task_on_join_and_honors_clock_and_endpoint_overrides() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use swallowtail_core::EndpointAudience;
+        use swallowtail_runtime::{AuthorizedEndpoint, EndpointRef, MonotonicInstant};
+
+        let clock = Arc::new(crate::FakeClock::at(99));
+        let endpoint = AuthorizedEndpoint::new("https://custom.fixture.example/v1")
+            .expect("custom endpoint is valid");
+        let recording = RecordingHostServices::default()
+            .with_clock(Arc::clone(&clock))
+            .with_authorized_endpoint(endpoint);
+        let ran = Arc::new(AtomicBool::new(false));
+        let task_ran = Arc::clone(&ran);
+        let task = recording
+            .services()
+            .task()
+            .expect("task service is registered")
+            .spawn(
+                ScopeId::new("run-task").expect("scope is valid"),
+                Box::pin(async move {
+                    task_ran.store(true, Ordering::SeqCst);
+                }),
+            )
+            .expect("spawn succeeds");
+        poll_immediate(task.join()).expect("join succeeds");
+        assert!(ran.load(Ordering::SeqCst));
+
+        assert_eq!(
+            recording.services().time().expect("time registered").now(),
+            MonotonicInstant::from_ticks(99)
+        );
+        clock.advance(5);
+        assert_eq!(
+            recording.services().time().expect("time registered").now(),
+            MonotonicInstant::from_ticks(104)
+        );
+
+        let grant = poll_immediate(
+            recording
+                .services()
+                .network()
+                .expect("network registered")
+                .authorize(
+                    ScopeId::new("net-scope").expect("scope is valid"),
+                    EndpointRef::new("custom-endpoint").expect("endpoint ref is valid"),
+                    EndpointAudience::new("custom.fixture.example").expect("audience is valid"),
+                ),
+        )
+        .expect("authorize succeeds");
+        assert_eq!(
+            grant.authorized().as_driver_value(),
+            "https://custom.fixture.example/v1"
+        );
+    }
+
+    #[test]
+    fn recording_spawn_offloads_pending_task_to_worker_thread_and_awaits_join() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use swallowtail_runtime::OneShotSignal;
+
+        let recording = RecordingHostServices::default();
+        let gate = OneShotSignal::new();
+        let started = Arc::new(AtomicBool::new(false));
+        let completed = Arc::new(AtomicBool::new(false));
+
+        let task_gate = Arc::clone(&gate);
+        let task_started = Arc::clone(&started);
+        let task_completed = Arc::clone(&completed);
+        let task = recording
+            .services()
+            .task()
+            .expect("task service is registered")
+            .spawn(
+                ScopeId::new("offload-pending-task").expect("scope is valid"),
+                Box::pin(async move {
+                    task_started.store(true, Ordering::SeqCst);
+                    task_gate.future().await;
+                    task_completed.store(true, Ordering::SeqCst);
+                }),
+            )
+            .expect("spawn succeeds");
+
+        assert!(
+            started.load(Ordering::SeqCst),
+            "first poll runs synchronously before offloading"
+        );
+        assert!(
+            !completed.load(Ordering::SeqCst),
+            "pending task must remain parked until signalled"
+        );
+
+        gate.trigger();
+        crate::block_on_fixture(task.join()).expect("offloaded worker task joins cleanly");
+        assert!(
+            completed.load(Ordering::SeqCst),
+            "join must await completion of the offloaded worker thread"
         );
     }
 }

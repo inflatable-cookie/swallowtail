@@ -93,7 +93,8 @@ fn prepared_catalogue_and_read_only_session_execute_through_bound_operations() {
     );
 
     let (process, state) = ScriptedAppServer::gate_enforcing(AppServerMode::CompleteTurn);
-    let services = support::host_services(process).with_time(Arc::new(PendingTime));
+    let services = support::host_services(process)
+        .with_time(Arc::new(swallowtail_testkit::FakeClock::default()));
     let mut handle =
         block_on(session.open_session(services.clone())).expect("prepared session opens");
     let turn = block_on(
@@ -159,7 +160,8 @@ fn prepared_on_host(
         DiscoveryCancellation::new(),
     );
     let (process, _) = FakeProcessService::completed(&format!("codex-cli {version}\n"));
-    let mut services = host_services_for(host, process).with_time(Arc::new(PendingTime));
+    let mut services = host_services_for(host, process)
+        .with_time(Arc::new(swallowtail_testkit::FakeClock::default()));
     if optional_services {
         let available = recording.services();
         services = services
@@ -202,18 +204,6 @@ fn tool(name: &str) -> ToolDeclaration {
         "json-schema-2020-12",
     )
     .unwrap()
-}
-
-struct PendingTime;
-
-impl TimeService for PendingTime {
-    fn now(&self) -> MonotonicInstant {
-        MonotonicInstant::from_ticks(0)
-    }
-
-    fn wait_until(&self, _deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-        Box::pin(std::future::pending())
-    }
 }
 
 use std::sync::Arc;

@@ -1,6 +1,6 @@
 use crate::{
-    CommonContract, ConformanceAssertion, ConformanceReport, ProfilePreflightFixture,
-    RecordedHostCall, RecordingHostServices, SyntheticProfile, poll_immediate,
+    CommonContract, ProfilePreflightFixture, RecordedHostCall, RecordingHostServices,
+    SyntheticContractCheck, SyntheticProfile, SyntheticProfileReport, poll_immediate,
 };
 use swallowtail_core::{DriverRole, EndpointAudience, HostServiceKind};
 use swallowtail_runtime::{
@@ -8,14 +8,14 @@ use swallowtail_runtime::{
     ResourceRepresentation, ScopeId, WorkingResourceRef,
 };
 
-pub(crate) fn run() -> ConformanceReport {
+pub(crate) fn run() -> SyntheticProfileReport {
     run_with_common_contract(&CommonContract::prove())
 }
 
 /// Runs this profile, recording an already-proved shared contract.
-pub(crate) fn run_with_common_contract(common: &CommonContract) -> ConformanceReport {
+pub(crate) fn run_with_common_contract(common: &CommonContract) -> SyntheticProfileReport {
     let profile = SyntheticProfile::AttachedNetworkHarness;
-    let mut report = ConformanceReport::new(profile);
+    let mut report = SyntheticProfileReport::new(profile);
     common.record_on(&mut report);
 
     let fixture = ProfilePreflightFixture::new(profile);
@@ -121,7 +121,7 @@ pub(crate) fn run_with_common_contract(common: &CommonContract) -> ConformanceRe
         assert_eq!(recording.count(call), 1);
     }
     assert_eq!(recording.count(RecordedHostCall::ProcessStart), 0);
-    report.record(ConformanceAssertion::DelegatedAuthentication);
-    report.record(ConformanceAssertion::AttachedNetworkHarnessLifecycle);
+    report.record(SyntheticContractCheck::PersistentSessionContract);
+    report.record(SyntheticContractCheck::RemoteAndAttachedTransport);
     report
 }

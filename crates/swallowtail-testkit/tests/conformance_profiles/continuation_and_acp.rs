@@ -8,7 +8,7 @@ fn long_lived_rpc_profile_proves_callback_exchange() {
         .find(|report| report.profile() == SyntheticProfile::LongLivedRpcHarness)
         .expect("RPC profile report exists");
 
-    assert!(rpc.covers(ConformanceAssertion::CallbackExchange));
+    assert!(rpc.covers(SyntheticContractCheck::SessionAndCallbackContract));
 }
 
 #[test]
@@ -19,13 +19,11 @@ fn long_lived_acp_profile_proves_process_callback_and_topology_boundaries() {
         .find(|report| report.profile() == SyntheticProfile::LongLivedAcpHarness)
         .expect("ACP profile report exists");
 
-    for assertion in [
-        ConformanceAssertion::SessionLifecycle,
-        ConformanceAssertion::ProcessLifecycle,
-        ConformanceAssertion::WorkingResourceCallback,
-        ConformanceAssertion::HostTopologyPreserved,
+    for check in [
+        SyntheticContractCheck::SessionAndCallbackContract,
+        SyntheticContractCheck::ProcessServiceContract,
+        SyntheticContractCheck::RemoteAndAttachedTransport,
     ] {
-        assert!(acp.covers(assertion));
+        assert!(acp.covers(check));
     }
-    assert!(!acp.covers(ConformanceAssertion::CallbackExchange));
 }

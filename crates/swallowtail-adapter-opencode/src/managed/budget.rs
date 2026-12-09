@@ -161,21 +161,9 @@ impl Drop for RequestPermit<'_> {
 pub(super) mod tests {
     use super::*;
     use futures_executor::block_on;
-    use std::sync::atomic::AtomicU64;
-    use swallowtail_runtime::{BoxFuture, DeadlineObservation, MonotonicInstant};
+    use swallowtail_runtime::MonotonicInstant;
 
-    #[derive(Default)]
-    pub(crate) struct Clock(AtomicU64);
-
-    impl TimeService for Clock {
-        fn now(&self) -> MonotonicInstant {
-            MonotonicInstant::from_ticks(self.0.load(Ordering::SeqCst))
-        }
-
-        fn wait_until(&self, _deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-            Box::pin(std::future::pending())
-        }
-    }
+    pub(crate) type Clock = swallowtail_testkit::FakeClock;
 
     #[test]
     fn refusal_is_at_admission_and_counts_every_model_step() {
@@ -220,7 +208,7 @@ pub(super) mod tests {
         request.failed(500);
         drop(request);
         assert_eq!(budget.confirm_retry(500), Some(1));
-        clock.0.store(10, Ordering::SeqCst);
+        clock.advance_to(10);
         assert_eq!(budget.admit().err(), Some(Refusal::Stopped));
     }
 }

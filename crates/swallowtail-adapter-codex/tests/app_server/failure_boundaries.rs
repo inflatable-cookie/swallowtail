@@ -1,9 +1,8 @@
 #[test]
 fn callback_wait_ends_when_the_host_deadline_is_observed() {
     let (process, state) = ScriptedAppServer::new(AppServerMode::HoldDynamicToolCall);
-    let clock = ControllableTime::new(0);
-    let services = host_services(process)
-        .with_time(Arc::new(clock.clone()) as Arc<dyn TimeService>);
+    let clock = Arc::new(FakeClock::at(0));
+    let services = host_services(process).with_time(Arc::clone(&clock) as Arc<dyn TimeService>);
     let mut session = block_on(
         driver().open_session(
             app_server_plan_with(

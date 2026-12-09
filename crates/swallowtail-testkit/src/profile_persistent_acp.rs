@@ -1,7 +1,7 @@
 use crate::{
-    CommonContract, ConformanceAssertion, ConformanceReport, ExecutionTopologyFixture,
-    ProfilePreflightFixture, RecordedHostCall, RecordingHostServices, RecordingOutcome,
-    SyntheticProfile, poll_immediate,
+    CommonContract, ExecutionTopologyFixture, ProfilePreflightFixture, RecordedHostCall,
+    RecordingHostServices, RecordingOutcome, SyntheticContractCheck, SyntheticProfile,
+    SyntheticProfileReport, poll_immediate,
 };
 use std::num::NonZeroUsize;
 use swallowtail_core::{
@@ -14,14 +14,14 @@ use swallowtail_runtime::{
     WorkingResourceLocator, WorkingResourceRef, WorkingResourceText, WorkingResourceWriteRequest,
 };
 
-pub(crate) fn run() -> ConformanceReport {
+pub(crate) fn run() -> SyntheticProfileReport {
     run_with_common_contract(&CommonContract::prove())
 }
 
 /// Runs this profile, recording an already-proved shared contract.
-pub(crate) fn run_with_common_contract(common: &CommonContract) -> ConformanceReport {
+pub(crate) fn run_with_common_contract(common: &CommonContract) -> SyntheticProfileReport {
     let profile = SyntheticProfile::PersistentAcpHarness;
-    let mut report = ConformanceReport::new(profile);
+    let mut report = SyntheticProfileReport::new(profile);
     common.record_on(&mut report);
 
     let fixture = ProfilePreflightFixture::new(profile);
@@ -216,14 +216,10 @@ pub(crate) fn run_with_common_contract(common: &CommonContract) -> ConformanceRe
         );
     }
 
-    report.record(ConformanceAssertion::SessionLifecycle);
-    report.record(ConformanceAssertion::ProcessLifecycle);
-    report.record(ConformanceAssertion::PersistentSessionLifecycle);
-    report.record(ConformanceAssertion::ReplayPhase);
-    report.record(ConformanceAssertion::WorkingResourceWriteCallback);
-    report.record(ConformanceAssertion::AmbientHarnessAuthority);
-    report.record(ConformanceAssertion::DelegatedAuthentication);
-    report.record(ConformanceAssertion::HostTopologyPreserved);
+    report.record(SyntheticContractCheck::SessionAndCallbackContract);
+    report.record(SyntheticContractCheck::ProcessServiceContract);
+    report.record(SyntheticContractCheck::PersistentSessionContract);
+    report.record(SyntheticContractCheck::RemoteAndAttachedTransport);
     report
 }
 

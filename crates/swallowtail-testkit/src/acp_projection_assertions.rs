@@ -1,5 +1,5 @@
 use crate::{
-    CallbackExchangeFixture, ConformanceAssertion, ConformanceReport, SyntheticProfile,
+    CallbackExchangeFixture, SyntheticContractCheck, SyntheticProfile, SyntheticProfileReport,
     assert_common_contract,
 };
 use swallowtail_core::{
@@ -12,9 +12,9 @@ use swallowtail_runtime::{
     WorkingResourceRef,
 };
 
-pub(crate) fn run() -> ConformanceReport {
+pub(crate) fn run() -> SyntheticProfileReport {
     let profile = SyntheticProfile::LongLivedAcpHarness;
-    let mut report = ConformanceReport::new(profile);
+    let mut report = SyntheticProfileReport::new(profile);
     assert_common_contract(profile, &mut report);
 
     let policy = OperationPolicy::offline()
@@ -80,8 +80,7 @@ pub(crate) fn run() -> ConformanceReport {
         CancellationAcknowledgement::AlreadyRequested
     );
 
-    report.record(ConformanceAssertion::SessionLifecycle);
-    report.record(ConformanceAssertion::CallbackExchange);
-    report.record(ConformanceAssertion::DurableRetentionExplicit);
+    report.record(SyntheticContractCheck::SessionAndCallbackContract);
+    report.record(SyntheticContractCheck::PersistentSessionContract);
     report
 }

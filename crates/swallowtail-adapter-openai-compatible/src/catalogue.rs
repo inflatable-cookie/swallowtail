@@ -26,6 +26,7 @@ struct Model {
 
 pub(crate) async fn list(
     endpoint: &EndpointDescriptor,
+    transport_base: &str,
     plan: &PreflightPlan,
     request: &ModelCatalogRequest,
     services: &HostServices,
@@ -51,17 +52,25 @@ pub(crate) async fn list(
     {
         return Err(timed_out());
     }
-    let access = Access::acquire(endpoint, plan, &scope, services, request.deadline(), None)
-        .await
-        .map_err(|failure| {
-            let (error, cleanup) = match failure {
-                AccessFailure::Host(error, cleanup) => (error, cleanup),
-                AccessFailure::Stopped(_, cleanup) => (timed_out(), cleanup),
-            };
-            cleanup
-                .diagnostic()
-                .map_or(error, |diagnostic| RuntimeFailure::new(diagnostic.clone()))
-        })?;
+    let access = Access::acquire(
+        endpoint,
+        transport_base,
+        plan,
+        &scope,
+        services,
+        request.deadline(),
+        None,
+    )
+    .await
+    .map_err(|failure| {
+        let (error, cleanup) = match failure {
+            AccessFailure::Host(error, cleanup) => (error, cleanup),
+            AccessFailure::Stopped(_, cleanup) => (timed_out(), cleanup),
+        };
+        cleanup
+            .diagnostic()
+            .map_or(error, |diagnostic| RuntimeFailure::new(diagnostic.clone()))
+    })?;
     let result = async {
         let request_http = access.request(HttpRequest::new(Method::Get, "models"))?;
         let cancelled = Arc::new(AtomicBool::new(false));

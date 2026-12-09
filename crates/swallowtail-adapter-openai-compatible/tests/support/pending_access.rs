@@ -1,79 +1,23 @@
 use super::support;
-use crate::{EndpointDescriptor, EndpointPreset};
 use futures_channel::oneshot;
 use futures_executor::block_on;
 use futures_util::future::{Either, join, select};
-use std::future::{Future, pending, poll_fn};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::future::{Future, pending};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::task::{Poll, Waker};
 use std::time::Duration;
+use swallowtail_adapter_openai_compatible::{EndpointDescriptor, EndpointPreset};
 use swallowtail_core::EndpointAudience;
 use swallowtail_runtime::{
     BlockingJob, BlockingWorkService, BoxFuture, CleanupOutcome, CredentialLease, CredentialRef,
-    CredentialService, Deadline, DeadlineObservation, EndpointRef, ModelCatalogRequest,
-    MonotonicInstant, NetworkGrant, NetworkPolicyService, RequestId, RuntimeFailure, ScopeId,
-    SecretLease, TerminalStatus, TimeService,
+    CredentialService, Deadline, EndpointRef, ModelCatalogRequest, MonotonicInstant, NetworkGrant,
+    NetworkPolicyService, RequestId, RuntimeFailure, ScopeId, SecretLease, TerminalStatus,
+    TimeService,
 };
+use swallowtail_testkit::FakeClock;
 
 const KIMI_BASE: &str = "https://api.moonshot.ai/v1";
 const CALLER_LIMIT: Deadline = Deadline::at(MonotonicInstant::from_ticks(50_000_000));
-
-#[derive(Clone, Default)]
-struct ManualClock(Arc<ClockState>);
-
-#[derive(Default)]
-struct ClockState {
-    ticks: AtomicU64,
-    waiters: Mutex<Vec<Waker>>,
-}
-
-impl ManualClock {
-    fn advance_to(&self, deadline: Deadline) {
-        self.0
-            .ticks
-            .store(deadline.instant().ticks(), Ordering::SeqCst);
-        let waiters = std::mem::take(
-            &mut *self
-                .0
-                .waiters
-                .lock()
-                .expect("manual clock waiters lock poisoned"),
-        );
-        for waiter in waiters {
-            waiter.wake();
-        }
-    }
-}
-
-impl TimeService for ManualClock {
-    fn now(&self) -> MonotonicInstant {
-        MonotonicInstant::from_ticks(self.0.ticks.load(Ordering::SeqCst))
-    }
-
-    fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-        let clock = self.clone();
-        Box::pin(poll_fn(move |context| {
-            let mut waiters = clock
-                .0
-                .waiters
-                .lock()
-                .expect("manual clock waiters lock poisoned");
-            let now = clock.now();
-            if now >= deadline.instant() {
-                Poll::Ready(DeadlineObservation::new(deadline, now))
-            } else {
-                if !waiters
-                    .iter()
-                    .any(|existing| existing.will_wake(context.waker()))
-                {
-                    waiters.push(context.waker().clone());
-                }
-                Poll::Pending
-            }
-        }))
-    }
-}
 
 async fn bounded<F: Future>(watchdog: &dyn TimeService, work: F) -> F::Output {
     let limit = Deadline::at(
@@ -164,7 +108,7 @@ impl BlockingWorkService for NoTransport {
 struct StalledFixture {
     fixture: support::Fixture,
     watchdog: Arc<dyn TimeService>,
-    clock: ManualClock,
+    clock: Arc<FakeClock>,
     entered: oneshot::Receiver<()>,
     stopped: Arc<AtomicBool>,
 }
@@ -177,7 +121,7 @@ fn stalled(stage: Stage) -> StalledFixture {
         dropped: stopped.clone(),
     });
     let credentials: Arc<dyn CredentialService> = match stage {
-        Stage::Network => Arc::new(support::FixtureCredentials::new("api.moonshot.ai")),
+        Stage::Network => Arc::new(support::fixture_credentials()),
         Stage::Credential => pause.clone(),
     };
     let mut fixture = support::prepare_with_credentials(
@@ -188,11 +132,11 @@ fn stalled(stage: Stage) -> StalledFixture {
     if matches!(stage, Stage::Network) {
         fixture.services = fixture.services.with_network(pause);
     }
-    let clock = ManualClock::default();
+    let clock = Arc::new(FakeClock::default());
     let watchdog = fixture.services.time().unwrap().clone();
     fixture.services = fixture
         .services
-        .with_time(Arc::new(clock.clone()))
+        .with_time(clock.clone())
         .with_blocking_work(Arc::new(NoTransport));
     StalledFixture {
         fixture,
@@ -265,7 +209,7 @@ fn deadline_interrupts_pending_run_access() {
                 .await
                 .unwrap();
             bounded(watchdog.as_ref(), entered).await.unwrap();
-            clock.advance_to(CALLER_LIMIT);
+            clock.advance_to(CALLER_LIMIT.instant().ticks());
             let terminal =
                 bounded(watchdog.as_ref(), handle.take_terminal_outcome().unwrap()).await;
             assert_eq!(terminal.status(), &TerminalStatus::TimedOut);
@@ -302,7 +246,7 @@ fn deadline_interrupts_pending_catalogue_access() {
                     watchdog.as_ref(),
                     join(catalogue.list_models(fixture.services.clone()), async {
                         entered.await.unwrap();
-                        clock.advance_to(deadline.unwrap_or(default_limit));
+                        clock.advance_to(deadline.unwrap_or(default_limit).instant().ticks());
                     }),
                 )
                 .await;
@@ -320,7 +264,7 @@ fn deadline_interrupts_pending_catalogue_access() {
 }
 
 struct RacingCredential {
-    clock: ManualClock,
+    clock: Arc<FakeClock>,
     finish_acquire: Mutex<Option<oneshot::Receiver<()>>>,
     release_started: Mutex<Option<oneshot::Sender<()>>>,
     finish_release: Mutex<Option<oneshot::Receiver<()>>>,
@@ -337,7 +281,7 @@ impl CredentialService for RacingCredential {
         let wait = self.finish_acquire.lock().unwrap().take().unwrap();
         Box::pin(async move {
             wait.await.unwrap();
-            clock.advance_to(CALLER_LIMIT);
+            clock.advance_to(CALLER_LIMIT.instant().ticks());
             Ok(CredentialLease::Secret(SecretLease::new(
                 scope,
                 reference,
@@ -362,12 +306,12 @@ impl CredentialService for RacingCredential {
 #[test]
 fn deadline_racing_a_returned_lease_waits_for_its_release() {
     block_on(async {
-        let clock = ManualClock::default();
+        let clock = Arc::new(FakeClock::default());
         let (finish_acquire, acquisition) = oneshot::channel();
         let (release_started, releasing) = oneshot::channel();
         let (finish_release, release) = oneshot::channel();
         let fake = Arc::new(RacingCredential {
-            clock: clock.clone(),
+            clock: Arc::clone(&clock),
             finish_acquire: Mutex::new(Some(acquisition)),
             release_started: Mutex::new(Some(release_started)),
             finish_release: Mutex::new(Some(release)),
@@ -381,7 +325,7 @@ fn deadline_racing_a_returned_lease_waits_for_its_release() {
         let watchdog = fixture.services.time().unwrap().clone();
         let services = fixture
             .services
-            .with_time(Arc::new(clock))
+            .with_time(clock)
             .with_blocking_work(Arc::new(NoTransport));
         let mut handle = run.start_run(services).await.unwrap();
         let mut terminal = handle.take_terminal_outcome().unwrap();

@@ -27,12 +27,11 @@ use swallowtail_core::{
 };
 use swallowtail_host_local::MemoryConnectionLifecycleStore;
 use swallowtail_runtime::{
-    AddableRouteCatalog, BoxFuture, ConfiguredProviderInstanceAdmission,
-    ConfiguredProviderInstanceRecord, ConfiguredProviderInstanceSelectionReadiness,
-    ConfiguredProviderModelCatalogueInput, ConnectionLifecycleStore, Deadline, DeadlineObservation,
-    DiscoveryCancellation, HostServices, InstanceAdmissionRequest,
-    ModelPresentationOverlayFailureKind, MonotonicInstant, PreparedAccessEvidence,
-    PreparedOperationEvidence, ReadinessRefreshRequest, RequestId, ScopeId, TimeService,
+    AddableRouteCatalog, ConfiguredProviderInstanceAdmission, ConfiguredProviderInstanceRecord,
+    ConfiguredProviderInstanceSelectionReadiness, ConfiguredProviderModelCatalogueInput,
+    ConnectionLifecycleStore, Deadline, DiscoveryCancellation, HostServices,
+    InstanceAdmissionRequest, ModelPresentationOverlayFailureKind, MonotonicInstant,
+    PreparedAccessEvidence, PreparedOperationEvidence, ReadinessRefreshRequest, RequestId, ScopeId,
     admit_instance, apply_stored_model_presentation_overlay, observe_authenticated_subject,
     observe_instance_update, refresh_readiness,
 };
@@ -76,7 +75,8 @@ fn ready_access_status(profile: &AccessProfile) -> AccessStatus {
 
 fn services() -> (HostServices, Arc<dyn swallowtail_runtime::ProcessService>) {
     let (process, _) = FakeProcessService::completed("codex-cli 0.145.0\n");
-    let services = host_services_for(host_id(), process.clone()).with_time(Arc::new(PendingTime));
+    let services = host_services_for(host_id(), process.clone())
+        .with_time(Arc::new(swallowtail_testkit::FakeClock::default()));
     (services, process)
 }
 
@@ -193,18 +193,6 @@ fn prepare_still_accepts_the_admitted_identity_and_access_profile() {
     let debug = format!("{prepared:?}");
     assert!(!debug.contains("codex.work.login"));
     assert!(!debug.contains("token"));
-}
-
-struct PendingTime;
-
-impl TimeService for PendingTime {
-    fn now(&self) -> MonotonicInstant {
-        MonotonicInstant::from_ticks(0)
-    }
-
-    fn wait_until(&self, _deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-        Box::pin(std::future::pending())
-    }
 }
 
 fn prepared_route_evidence(

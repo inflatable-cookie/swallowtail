@@ -27,6 +27,11 @@ futures-channel.workspace = true
 futures-executor.workspace = true
 futures-util.workspace = true
 swallowtail-host-local.workspace = true
+swallowtail-testkit.workspace = true
+
+[[test]]
+name = "qualification"
+path = "tests/qualification.rs"
 
 [lints]
 workspace = true

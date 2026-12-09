@@ -1,5 +1,5 @@
 use swallowtail_testkit::{
-    ConformanceAssertion, SyntheticProfile, run_harness_configuration_boundary_assertions,
+    SyntheticContractCheck, SyntheticProfile, run_harness_configuration_boundary_assertions,
 };
 
 #[test]
@@ -14,6 +14,6 @@ fn assertion_pack_covers_both_common_harness_shapes() {
             .iter()
             .find(|report| report.profile() == profile)
             .expect("configuration report exists for harness profile");
-        assert!(report.covers(ConformanceAssertion::HarnessConfigurationExact));
+        assert!(report.covers(SyntheticContractCheck::HarnessPolicyAndVersion));
     }
 }

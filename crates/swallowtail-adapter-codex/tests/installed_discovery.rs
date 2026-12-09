@@ -14,9 +14,9 @@ use swallowtail_core::{
     InstalledExecutableCompatibility, InstanceTargetRef, InterfaceVersionAxis, PreflightPlan,
 };
 use swallowtail_runtime::{
-    BoxFuture, CancellationControl, Deadline, DeadlineObservation, DiscoveryCancellation,
-    DiscoveryDriver, EnvironmentRef, ExecutableRef, InstalledExecutableDiscoveryRequest,
-    InstalledExecutableTarget, MonotonicInstant, RequestId, ScopeId, TimeService,
+    BoxFuture, CancellationControl, Deadline, DiscoveryCancellation, DiscoveryDriver,
+    EnvironmentRef, ExecutableRef, InstalledExecutableDiscoveryRequest, InstalledExecutableTarget,
+    MonotonicInstant, RequestId, ScopeId,
 };
 use swallowtail_testkit::{ExecutionTopologyFixture, RecordingHostServices};
 
@@ -212,7 +212,7 @@ fn local_and_remote_authoritative_hosts_execute_their_own_probe() {
     ] {
         let (process, state) = FakeProcessService::completed(&format!("codex-cli {version}\n"));
         let services = host_services_for(topology.execution_host_id().clone(), process)
-            .with_time(Arc::new(PendingTime));
+            .with_time(Arc::new(swallowtail_testkit::FakeClock::default()));
         let outcome = block_on(exec_driver().discover_installed_executable(
             request_for(
                 topology.execution_host_id().clone(),
@@ -301,22 +301,10 @@ impl Driver {
     }
 }
 
-struct PendingTime;
-
-impl TimeService for PendingTime {
-    fn now(&self) -> MonotonicInstant {
-        MonotonicInstant::from_ticks(0)
-    }
-
-    fn wait_until(&self, _deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-        Box::pin(std::future::pending())
-    }
-}
-
 fn services(
     process: Arc<dyn swallowtail_runtime::ProcessService>,
 ) -> swallowtail_runtime::HostServices {
-    host_services(process).with_time(Arc::new(PendingTime))
+    host_services(process).with_time(Arc::new(swallowtail_testkit::FakeClock::default()))
 }
 
 fn request(cancellation: DiscoveryCancellation) -> InstalledExecutableDiscoveryRequest {

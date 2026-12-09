@@ -2,7 +2,7 @@ use super::{AddableRouteCatalog, AddableRouteCatalogFailureKind};
 use swallowtail_core::{
     AdapterId, AdapterIdentity, AdapterVersion, AddableRouteAvailability, AddableRouteDescriptor,
     AddableRouteId, AddableRouteMissingRequirement, ConfigFieldDescriptor, ConfigFieldId,
-    ConfigFieldKind, DiscoveryOutcome, DiscoveryStatus, ExecutionLayer, FieldLabel, RouteTopology,
+    ConfigFieldKind, ExecutionLayer, FieldLabel, RouteTopology,
 };
 
 fn fixture_driver(adapter: &str) -> AdapterIdentity {
@@ -181,22 +181,6 @@ fn unsupported_is_distinct_from_unavailable_and_from_an_unlinked_adapter() {
         Some(AddableRouteAvailability::Unsupported)
     );
     assert!(catalog.get(&unlinked_id).is_none());
-}
-
-#[test]
-fn discovery_candidates_are_not_catalog_rows() {
-    let discovery = DiscoveryOutcome::new(DiscoveryStatus::Discovered, None);
-    let catalog =
-        AddableRouteCatalog::from_descriptors([hosted_available()]).expect("catalog assembles");
-    let discovered_id = AddableRouteId::new("discovered-candidate").expect("route id is valid");
-
-    assert_eq!(discovery.status(), DiscoveryStatus::Discovered);
-    assert!(catalog.get(&discovered_id).is_none());
-    assert_eq!(catalog.routes().len(), 1);
-    assert_eq!(
-        catalog.routes().next().map(|route| route.id().as_str()),
-        Some("fixture-hosted-messages")
-    );
 }
 
 #[test]

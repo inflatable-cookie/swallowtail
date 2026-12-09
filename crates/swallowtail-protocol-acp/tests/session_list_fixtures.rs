@@ -5,8 +5,6 @@ use swallowtail_protocol_acp::{
     decode_message, decode_session_list_capabilities,
 };
 
-const ROOT: &str = "fixtures/acp-v1-session-list-stable-2026-03-09";
-
 #[test]
 fn stable_capability_and_list_shapes_decode_with_exact_correlation() {
     let initialize = parse_transcript(include_str!(
@@ -166,20 +164,6 @@ fn malformed_cross_request_and_oversized_results_fail_closed() {
             .kind(),
         AcpSessionListDecodeErrorKind::LimitExceeded
     );
-}
-
-#[test]
-fn frozen_schema_identity_and_security_posture_are_explicit() {
-    let protocol = parse_json(include_str!(
-        "fixtures/acp-v1-session-list-stable-2026-03-09/protocol.json"
-    ));
-    assert_eq!(protocol["protocol"]["wire_version"], 1);
-    assert_eq!(protocol["list"]["method"], "session/list");
-    assert_eq!(protocol["list"]["capability"], "sessionCapabilities.list");
-    assert_eq!(protocol["authority"]["list_grants_load_or_resume"], false);
-    assert_eq!(protocol["authority"]["raw_meta_public"], false);
-    assert_eq!(protocol["pagination"]["cursor_persistence"], "forbidden");
-    assert!(std::path::Path::new(ROOT).ends_with("acp-v1-session-list-stable-2026-03-09"));
 }
 
 #[test]

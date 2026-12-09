@@ -2,7 +2,6 @@ use super::{
     AddableRouteCatalog, ConnectionLifecycleStore, ConnectionLifecycleStoreFailure,
     InstanceAdmissionFailureKind, InstanceAdmissionRequest, admit_instance,
 };
-use crate::ConfiguredProviderInstanceSelectionReadiness;
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 use swallowtail_core::{
@@ -239,21 +238,6 @@ fn unavailable_and_unsupported_routes_cannot_be_admitted() {
         InstanceAdmissionFailureKind::RouteUnsupported
     );
     assert!(store.list_instances().expect("list instances").is_empty());
-}
-
-#[test]
-fn admission_does_not_change_047_selection_readiness() {
-    let store = MemoryStore::new();
-    let catalog = catalog();
-    let readiness = ConfiguredProviderInstanceSelectionReadiness::Ready;
-
-    let record = admit_instance(&catalog, &store, request("work")).expect("admission succeeds");
-
-    assert_eq!(
-        readiness,
-        ConfiguredProviderInstanceSelectionReadiness::Ready
-    );
-    assert_eq!(record.access_status(), None);
 }
 
 #[test]

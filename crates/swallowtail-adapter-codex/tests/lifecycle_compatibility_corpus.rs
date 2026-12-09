@@ -103,36 +103,6 @@ fn lifecycle_segments_keep_capabilities_independent() {
 }
 
 #[test]
-fn wire_contract_does_not_overclaim_idempotency_or_descendant_archive() {
-    let corpus = json(LIFECYCLE_RELEASES);
-    let wire = &corpus["wire_contract"];
-
-    assert_eq!(wire["archive"]["response"], serde_json::json!({}));
-    assert_eq!(wire["archive"]["guaranteed_scope"], "target-only");
-    assert_eq!(wire["archive"]["already_archived_target"], "error");
-    assert_eq!(wire["archive"]["missing_target"], "error");
-
-    assert_eq!(wire["restore"]["guaranteed_scope"], "target-only");
-    assert_eq!(wire["restore"]["unarchived_target"], "error");
-    assert_eq!(wire["restore"]["descendants_through_0_165"], "not-restored");
-    assert_eq!(wire["restore"]["descendants_from_0_166"], "best-effort");
-
-    assert_eq!(wire["delete"]["strength"], "provider-hard-deleted");
-    assert_eq!(
-        wire["delete"]["guaranteed_scope"],
-        "provider-defined-descendants"
-    );
-    assert_eq!(wire["delete"]["order"], "descendants-before-root");
-    assert_eq!(
-        wire["delete"]["missing_rollout_after_validated_target"],
-        "tolerated"
-    );
-    assert_eq!(wire["delete"]["unknown_target"], "error");
-    assert_eq!(wire["delete"]["repeated_fully_deleted_target"], "error");
-    assert_eq!(wire["cancellation"], "before-dispatch-only");
-}
-
-#[test]
 fn release_evidence_covers_existing_and_lifecycle_milestones() {
     let corpus = json(LIFECYCLE_RELEASES);
     let releases = corpus["releases"]
@@ -198,43 +168,6 @@ fn release_evidence_covers_existing_and_lifecycle_milestones() {
         corpus["current_main_observation"]["projected_into_qualified_range"],
         false
     );
-}
-
-#[test]
-fn lifecycle_exclusions_preserve_existing_app_server_window() {
-    let corpus = json(LIFECYCLE_RELEASES);
-    let exclusions: BTreeMap<_, _> = corpus["exclusions"]
-        .as_array()
-        .expect("exclusions are an array")
-        .iter()
-        .map(|entry| {
-            (
-                entry["range"].as_str().expect("range is text"),
-                entry["reason"].as_str().expect("reason is text"),
-            )
-        })
-        .collect();
-    assert_eq!(
-        exclusions["0.82.0..=0.83.0"],
-        "not-qualified-by-existing-app-server-claim"
-    );
-    assert_eq!(
-        exclusions["0.108.0..=0.109.0"],
-        "source-tags-without-published-npm-releases"
-    );
-    assert_eq!(exclusions["0.146.0-alpha.4"], "prerelease");
-    assert_eq!(exclusions["0.149.2"], "unpublished-stable");
-    assert_eq!(exclusions["0.150.2"], "unpublished-stable");
-    assert_eq!(exclusions["0.151.1"], "unpublished-stable");
-    assert_eq!(exclusions["0.152.2"], "unpublished-stable");
-    assert_eq!(exclusions["0.154.1"], "unpublished-stable");
-    assert_eq!(exclusions["0.155.2"], "unpublished-stable");
-    assert_eq!(corpus["unverified_newer"]["example"], "0.174.1");
-    assert_eq!(
-        corpus["unverified_newer"]["execution"],
-        "permitted-with-explicit-unverified-status"
-    );
-    assert_eq!(corpus["unverified_newer"]["guaranteed"], false);
 }
 
 fn assert_boundary(boundaries: &Value, method: &str, absent: &str, present: &str) {

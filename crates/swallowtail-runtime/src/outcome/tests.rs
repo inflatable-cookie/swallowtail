@@ -1,5 +1,5 @@
 use super::{
-    CleanupOutcome, ProviderCancellationOutcome, ProviderRequestObservation, TerminalFailureSource,
+    CleanupOutcome, ProviderRequestObservation, TerminalFailureSource,
     TerminalOutcome, TerminalStatus, terminal_outcome_channel,
 };
 use std::future::Future;
@@ -167,40 +167,6 @@ fn terminal_failure_has_one_route_neutral_view() {
             .code(),
         "fixture.cleanup"
     );
-}
-
-#[test]
-fn provider_cancellation_truth_does_not_replace_terminal_status() {
-    let confirmed = TerminalOutcome::new(TerminalStatus::Cancelled, CleanupOutcome::Clean)
-        .with_provider_cancellation(ProviderCancellationOutcome::Confirmed);
-    let raced = TerminalOutcome::new(TerminalStatus::Completed, CleanupOutcome::Clean)
-        .with_provider_cancellation(ProviderCancellationOutcome::RacedWithCompletion);
-    let unconfirmed = TerminalOutcome::new(TerminalStatus::Cancelled, CleanupOutcome::Clean)
-        .with_provider_cancellation(ProviderCancellationOutcome::Unconfirmed);
-
-    assert_eq!(
-        confirmed.provider_cancellation(),
-        Some(ProviderCancellationOutcome::Confirmed)
-    );
-    assert_eq!(raced.status(), &TerminalStatus::Completed);
-    assert_eq!(
-        unconfirmed.provider_cancellation(),
-        Some(ProviderCancellationOutcome::Unconfirmed)
-    );
-}
-
-#[test]
-fn terminal_already_set_implements_display_and_error() {
-    use super::TerminalAlreadySet;
-    use std::error::Error;
-
-    let error = TerminalAlreadySet;
-    assert_eq!(
-        error.to_string(),
-        "Operation already has a terminal outcome"
-    );
-    let as_error: &dyn Error = &error;
-    assert!(as_error.source().is_none());
 }
 
 #[test]

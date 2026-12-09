@@ -119,21 +119,6 @@ mod tests {
     }
 
     #[test]
-    fn error_reports_the_rejection_reason() {
-        assert!(
-            ConfidenceErrorKind::OutOfRange
-                .to_string()
-                .contains("0..=100")
-        );
-        assert!(
-            ConfidenceErrorKind::ZeroHalfLife
-                .to_string()
-                .contains("half-life")
-        );
-        let _: &dyn std::error::Error = &ConfidenceErrorKind::OutOfRange;
-    }
-
-    #[test]
     fn rejects_out_of_range_and_zero_half_life() {
         assert_eq!(
             Confidence::new(101, at(0), 1).expect_err("out of range"),

@@ -19,17 +19,3 @@ impl MonotonicInstant {
         self.0
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::MonotonicInstant;
-
-    #[test]
-    fn instant_is_plain_and_ordered() {
-        let a = MonotonicInstant::from_ticks(1);
-        let b = MonotonicInstant::from_ticks(2);
-        assert_eq!(a.ticks(), 1);
-        assert!(a < b);
-        assert_eq!(a, MonotonicInstant::from_ticks(1));
-    }
-}

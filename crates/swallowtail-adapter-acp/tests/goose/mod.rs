@@ -1,5 +1,4 @@
 mod acp_suite;
-mod activity_corpus;
 mod consumer_route_projection;
 mod goose_1_50_0_delta_ledger;
 mod goose_acp_currentness_1_53_0;

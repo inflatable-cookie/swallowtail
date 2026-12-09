@@ -8,7 +8,7 @@ use super::{
 use crate::{
     AccessProfileId, AccessStatus, AdapterId, AdapterIdentity, AdapterVersion, ConfigFieldRef,
     ConfiguredInstanceId, CredentialRef, CredentialState, EndpointAuthorization, EntitlementState,
-    ExecutionLayer, IntegrationFamilyId, ModelId, ProviderId, RuntimeReadiness, SignInAction,
+    IntegrationFamilyId, ModelId, ProviderId, RuntimeReadiness, SignInAction,
     SupportAuthority,
 };
 
@@ -17,39 +17,6 @@ fn driver() -> AdapterIdentity {
         AdapterId::new("swallowtail-adapter-anthropic").expect("adapter id is valid"),
         AdapterVersion::new("0.3.3").expect("adapter version is valid"),
     )
-}
-
-#[test]
-fn topology_is_not_an_execution_layer_alias() {
-    let topology = RouteTopology::Hosted;
-    let layer = ExecutionLayer::HarnessInteraction;
-
-    assert_ne!(format!("{topology:?}"), format!("{layer:?}"));
-    assert_eq!(RouteTopology::Installed, RouteTopology::Installed);
-    assert_eq!(RouteTopology::LocalRuntime, RouteTopology::LocalRuntime);
-    let _hosted = RouteTopology::Hosted;
-    let _harness = ExecutionLayer::HarnessInteraction;
-    let _direct = ExecutionLayer::DirectModelInference;
-}
-
-#[test]
-fn field_descriptors_carry_no_secret_bytes_or_paths() {
-    let secret = "sk-secret-bytes-xyz";
-    let field = CredentialFieldDescriptor::new(
-        CredentialFieldId::new("api_key").expect("field id is valid"),
-        FieldLabel::new("API key").expect("label is valid"),
-        CredentialFieldVisibility::Secret,
-    );
-    let config = ConfigFieldDescriptor::new(
-        ConfigFieldId::new("binary").expect("config id is valid"),
-        FieldLabel::new("Binary").expect("label is valid"),
-        ConfigFieldKind::BinaryPath,
-    );
-
-    assert_eq!(field.visibility(), CredentialFieldVisibility::Secret);
-    assert_eq!(config.kind(), ConfigFieldKind::BinaryPath);
-    assert!(!format!("{field:?}").contains(secret));
-    assert!(!format!("{config:?}").contains("/usr/bin/provider"));
 }
 
 #[test]

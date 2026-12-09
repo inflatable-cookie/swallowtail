@@ -287,10 +287,12 @@ this project's shared slot, and the run removes only the directory it created:
   `validate:sdk-courier-idle`, `validate:sdk-registered-lifetime`) runs
   workspace nextest, the MSRV floor test, and the courier and SDK validation
   groups under one fresh run-owned `CARGO_TARGET_DIR` plus a build directory
-  inside it.
+  inside it. Its scratch root defaults beside the sibling checkouts, outside
+  `TMPDIR`, so a cold workspace build does not exhaust a small test temp.
+  `SWALLOWTAIL_VALIDATION_SCRATCH_ROOT` overrides that location.
   The outer build and the nested courier build share that target, which this
-  invocation alone owns; the directory is created under the system temp root,
-  marked `.swallowtail-run-owned`, and removed on exit. The build directory is
+  invocation alone owns; the directory is marked `.swallowtail-run-owned` and
+  removed on exit. The build directory is
   inside it for a measured reason: Cargo keeps the compiled test binary in the
   build directory, so a shared build directory keeps a `CARGO_BIN_EXE_*` value
   baked from an earlier run's target path, and three of seven
@@ -299,7 +301,10 @@ this project's shared slot, and the run removes only the directory it created:
   an environment-baked binary path); the route keeps Oxide's lease and
   admission while the fixture builds privately.
 - `verify-affected-packages.sh` (`package:verify-affected`) archives packages
-  and compiles the extracted subset in a temporary root;
+  and compiles the extracted subset in a run-owned root beside the sibling
+  checkouts, outside `TMPDIR`. It shares the
+  `SWALLOWTAIL_VALIDATION_SCRATCH_ROOT` override with the private-target
+  driver;
 - `verify-source-consumer.sh` (`package:source-consumer`) generates a consumer
   workspace and lock outside this checkout;
 - `verify-consumers.sh` (`proof:consumers`) clones the real consumers at their

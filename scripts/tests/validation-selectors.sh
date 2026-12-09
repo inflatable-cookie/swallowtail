@@ -343,7 +343,8 @@ rm -rf "$validation_shim_root"
 
 # Exercise the affected-package driver through a fake Oxide lease. The mktemp
 # shim models BSD's refusal to honor TMPDIR for an unqualified template, while
-# keeping that simulated host temp inside this test's own fixture.
+# keeping that simulated host temp inside this test's own fixture. The driver
+# must use its configured validation root even when TMPDIR points elsewhere.
 validation_driver_fixture=$(mktemp -d "${validation_scratch_base}/affected-driver-fixture.XXXXXXXX")
 validation_cleanup_paths+=("$validation_driver_fixture")
 validation_driver_bin="$validation_driver_fixture/bin"
@@ -433,9 +434,10 @@ EOF
 chmod +x "$validation_driver_bin/oxide" "$validation_driver_bin/cargo" \
   "$validation_driver_bin/mktemp" "$validation_driver_bin/tar"
 
-# An invalid TMPDIR must fail closed even when TMP and TEMP point at usable
-# locations. The fake BSD mktemp would keep any accidental fallback confined
-# to validation_host_temp, where this check also proves none was allocated.
+# An invalid configured scratch root must fail closed even when TMPDIR, TMP and
+# TEMP point at usable locations. The fake BSD mktemp would keep any accidental
+# fallback confined to validation_host_temp, where this check also proves none
+# was allocated.
 validation_invalid_log="$validation_driver_fixture/log-invalid-root"
 mkdir -p "$validation_invalid_log"
 validation_invalid_root="$validation_driver_fixture/missing scratch root"
@@ -443,12 +445,13 @@ if env GITHUB_ACTIONS=false EFFIGY_OXIDE_ESCAPE=oxide \
   VALIDATION_DRIVER_FAIL_CHECK=0 \
   VALIDATION_DRIVER_LOG="$validation_invalid_log" \
   VALIDATION_HOST_TEMP="$validation_host_temp" \
-  TMPDIR="$validation_invalid_root" TMP="$validation_driver_fixture" \
+  SWALLOWTAIL_VALIDATION_SCRATCH_ROOT="$validation_invalid_root" \
+  TMPDIR="$validation_host_temp" TMP="$validation_driver_fixture" \
   TEMP="$validation_driver_fixture" PATH="$validation_driver_bin:$PATH" \
   bash scripts/verify-affected-packages.sh swallowtail-adapter-pi \
     >"$validation_invalid_log/stdout" 2>"$validation_invalid_log/stderr"
 then
-  printf 'affected-package driver accepted a missing supplied TMPDIR\n' >&2
+  printf 'affected-package driver accepted a missing configured scratch root\n' >&2
   exit 1
 fi
 if ! rg -q 'scratch root is not an available writable directory' \
@@ -461,7 +464,7 @@ fi
 [[ ! -e "$validation_invalid_log/mktemp.log" ]]
 [[ ! -e "$validation_invalid_log/extract.log" ]]
 if find "$validation_host_temp" -mindepth 1 -print -quit | rg -q .; then
-  printf 'invalid TMPDIR fell back to the simulated host temp\n' >&2
+  printf 'invalid scratch root fell back to the simulated host temp\n' >&2
   exit 1
 fi
 
@@ -486,8 +489,9 @@ for validation_driver_outcome in success failure acp-remote; do
     "${validation_driver_failure_env[@]}" \
     VALIDATION_DRIVER_LOG="$validation_driver_log" \
     VALIDATION_HOST_TEMP="$validation_host_temp" \
-    TMPDIR="$validation_driver_root/" TMP="$validation_driver_root/" \
-    TEMP="$validation_driver_root/" PATH="$validation_driver_bin:$PATH" \
+    SWALLOWTAIL_VALIDATION_SCRATCH_ROOT="$validation_driver_root/" \
+    TMPDIR="$validation_host_temp" TMP="$validation_host_temp" \
+    TEMP="$validation_host_temp" PATH="$validation_driver_bin:$PATH" \
     bash scripts/verify-affected-packages.sh "$validation_driver_package" \
       >"$validation_driver_log/stdout" 2>"$validation_driver_log/stderr"
   then
@@ -509,6 +513,10 @@ for validation_driver_outcome in success failure acp-remote; do
   [[ ! -e "$validation_driver_root/$(basename "${validation_extract_root%/extracted}")" ]]
   [[ -f "$validation_driver_root/PARENT-SENTINEL" ]]
   [[ -f "$validation_driver_root/SIBLING-SENTINEL" ]]
+  if find "$validation_host_temp" -mindepth 1 -print -quit | rg -q .; then
+    printf 'affected-package driver allocated build scratch under TMPDIR\n' >&2
+    exit 1
+  fi
   if rg -q '^options-only:' "$validation_driver_log/mktemp.log"; then
     printf 'affected-package driver used BSD options-only mktemp\n' >&2
     exit 1

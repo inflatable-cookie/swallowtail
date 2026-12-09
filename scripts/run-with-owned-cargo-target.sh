@@ -10,8 +10,9 @@ set -euo pipefail
 # Each validation selector that builds test fixtures calls this once. The
 # outer test build and the nested courier build share one warm target that
 # belongs to this invocation alone: never the worktree target, never a
-# directory another run owns. The directory is created directly under the
-# system temp root and marked, so the test helper can refuse anything else.
+# directory another run owns. The directory is created beside the sibling
+# checkouts, outside TMPDIR, and marked so the test helper can refuse anything
+# else. SWALLOWTAIL_VALIDATION_SCRATCH_ROOT can select another writable root.
 #
 # Routing: this is a private-target driver, so it enters once through the
 # shared helper's host-tool mode, one `oxide exec --` lease. The commands below
@@ -35,7 +36,16 @@ if [[ ${SWALLOWTAIL_OXIDE_EXEC_CHILD:-} != "1" ]]; then
     --host-tool bash "$route_repo_root/scripts/run-with-owned-cargo-target.sh" "$@"
 fi
 
-target="$(mktemp -d "${TMPDIR:-/tmp}/swallowtail-sdk-courier.XXXXXXXX")"
+target_common_dir=$(cd "$route_repo_root" && cd "$(git rev-parse --git-common-dir)" && pwd)
+target_projects_root=$(dirname "$(dirname "$target_common_dir")")
+target_scratch_root=${SWALLOWTAIL_VALIDATION_SCRATCH_ROOT:-$target_projects_root}
+if [[ ! -d "$target_scratch_root" || ! -w "$target_scratch_root" ]]; then
+  printf 'owned cargo target scratch root is not an available writable directory: %s\n' \
+    "$target_scratch_root" >&2
+  exit 1
+fi
+target_scratch_root=$(cd "$target_scratch_root" && pwd)
+target="$(mktemp -d "$target_scratch_root/swallowtail-sdk-courier.XXXXXXXX")"
 
 cleanup() {
   # Remove only the directory this invocation created.

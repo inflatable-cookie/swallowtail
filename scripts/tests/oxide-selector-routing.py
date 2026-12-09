@@ -787,6 +787,22 @@ def check_scripts(referenced_scripts):
                 # would be overwritten, and an assignment that never happens
                 # leaves the checkout target in place.
                 code = "\n".join(executable_lines(text))
+                if relative in (
+                    "scripts/run-with-owned-cargo-target.sh",
+                    "scripts/verify-affected-packages.sh",
+                ):
+                    for required in (
+                        "git rev-parse --git-common-dir",
+                        "SWALLOWTAIL_VALIDATION_SCRATCH_ROOT",
+                    ):
+                        if required not in code:
+                            fail(
+                                "%s must default its cold build scratch beside "
+                                "the sibling checkouts and allow a scoped root "
+                                "override" % relative
+                            )
+                    if "TMPDIR" in code:
+                        fail("%s must keep cold build scratch out of TMPDIR" % relative)
                 lease_at = code.find("SWALLOWTAIL_OXIDE_EXEC_CHILD")
                 for variable in ("CARGO_TARGET_DIR=", "CARGO_BUILD_BUILD_DIR="):
                     assign_at = code.find(variable)

@@ -584,8 +584,11 @@ description = "Clippy-lint the whole workspace, all targets, with and without de
 visibility = "public"
 
 [tasks."lint:deps"]
+# No `platform`: cargo-machete is a host-provisioned third-party binary
+# (like cargo-deny behind security:dependencies), not part of the toolchain
+# Barge workers provision. A non-local platform would place this on a worker
+# without the binary, where `cargo machete` fails with `no such command`.
 run = "bash scripts/oxide-rust.sh machete"
-platform = "any"
 group = "Lint"
 description = "Fail on unused dependencies across the workspace (cargo-machete)."
 visibility = "public"

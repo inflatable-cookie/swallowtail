@@ -3,7 +3,9 @@ use crate::child::{LocalProcessHandle, LocalProcessParts};
 use crate::host::LocalProcessHost;
 use crate::output::failure;
 use std::io;
-use std::process::{Child, Command, Stdio};
+#[cfg(all(unix, not(target_os = "linux")))]
+use std::process::Child;
+use std::process::{Command, Stdio};
 use swallowtail_runtime::{EXECUTABLE_NOT_FOUND_CODE, ProcessRequest, RuntimeFailure, ScopeId};
 
 #[cfg(unix)]
@@ -39,11 +41,15 @@ impl LocalProcessHost {
         command.envs(launch.bootstrap_environment().iter().cloned());
         self.apply_environment(&mut command, &request)?;
         self.apply_working_resource(&mut command, scope, &request)?;
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "linux")))]
         let mut group_owner = Some(spawn_process_group_owner()?);
+        #[cfg(target_os = "linux")]
+        let mut group_owner = None;
+        #[cfg(target_os = "linux")]
+        command.process_group(0);
         #[cfg(not(unix))]
         let mut group_owner = None;
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "linux")))]
         {
             let group_id = i32::try_from(
                 group_owner
@@ -162,7 +168,7 @@ impl LocalProcessHost {
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "linux")))]
 fn spawn_process_group_owner() -> Result<Child, RuntimeFailure> {
     let mut command = Command::new("/bin/sleep");
     command
@@ -180,7 +186,7 @@ fn spawn_process_group_owner() -> Result<Child, RuntimeFailure> {
     })
 }
 
-fn discard_process_group_owner(owner: Option<Child>) {
+fn discard_process_group_owner(owner: Option<std::process::Child>) {
     if let Some(mut owner) = owner {
         let _ = owner.kill();
         let _ = owner.wait();

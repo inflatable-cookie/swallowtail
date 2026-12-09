@@ -2222,6 +2222,7 @@ dependencies = [
  "futures-lite",
  "getrandom 0.4.3",
  "nix",
+ "rustix",
  "serde",
  "serde_json",
  "sha2",

@@ -85,11 +85,12 @@ impl Future for ExitFuture {
     }
 }
 
-/// Terminates a process tree while its host-owned group owner is still live.
+/// Terminates a process group while its identity is anchored by a child.
 ///
-/// The group owner is the ownership primitive. Its live child handle keeps
-/// the group identity from becoming a reusable numeric target during tree
-/// cleanup. Unix callers never signal a bare process-group number.
+/// Linux holds the root unreaped until after signalling. Other Unix systems
+/// retain a separate live group owner. On macOS, signalling a group containing
+/// only a zombie returns EPERM, indistinguishable from a real permission error;
+/// a live owner makes successful cleanup distinguishable from failure.
 pub(crate) fn terminate_process_tree(
     group_owner: Option<&Child>,
     root_process_id: u32,
@@ -97,13 +98,22 @@ pub(crate) fn terminate_process_tree(
 ) -> Result<(), RuntimeFailure> {
     #[cfg(unix)]
     {
-        let _ = (root_process_id, force);
+        let _ = (group_owner, root_process_id, force);
+        #[cfg(target_os = "linux")]
+        let group_id = i32::try_from(root_process_id).map_err(|_| {
+            failure(
+                "swallowtail.local_process.tree_ownership_unavailable",
+                "Local process tree identity is outside the supported range",
+            )
+        })?;
+        #[cfg(all(unix, not(target_os = "linux")))]
         let owner = group_owner.ok_or_else(|| {
             failure(
                 "swallowtail.local_process.tree_ownership_unavailable",
                 "Local process tree ownership is unavailable",
             )
         })?;
+        #[cfg(all(unix, not(target_os = "linux")))]
         let group_id = i32::try_from(owner.id()).map_err(|_| {
             failure(
                 "swallowtail.local_process.tree_ownership_unavailable",
@@ -115,7 +125,12 @@ pub(crate) fn terminate_process_tree(
         } else {
             Signal::SIGTERM
         };
-        killpg(Pid::from_raw(group_id), signal).map_err(|_| {
+        let result = killpg(Pid::from_raw(group_id), signal);
+        #[cfg(target_os = "linux")]
+        if result == Err(nix::errno::Errno::ESRCH) {
+            return Ok(());
+        }
+        result.map_err(|_| {
             failure(
                 "swallowtail.local_process.tree_termination_failed",
                 "Local process tree could not be terminated",
@@ -166,7 +181,7 @@ pub(crate) fn cleanup_owned_process(
     group_owner: &mut Option<Child>,
 ) -> Result<(), RuntimeFailure> {
     let mut cleanup_error = None;
-    if group_owner.is_some() {
+    if cfg!(target_os = "linux") || group_owner.is_some() {
         if let Err(error) = terminate_process_tree(group_owner.as_ref(), child.id(), true) {
             cleanup_error = Some(error);
             let _ = child.kill();
@@ -199,10 +214,13 @@ pub(crate) fn cleanup_owned_process(
 
 #[cfg(test)]
 mod tests {
+    #[cfg(all(unix, not(target_os = "linux")))]
     use std::process::Command;
 
+    #[cfg(not(target_os = "linux"))]
     use super::terminate_process_tree;
 
+    #[cfg(not(target_os = "linux"))]
     #[test]
     fn tree_termination_requires_a_live_group_owner() {
         let failure = terminate_process_tree(None, 1, true).expect_err("owner is required");
@@ -212,7 +230,7 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "linux")))]
     #[test]
     fn failed_tree_termination_is_reported_without_signalling_a_foreign_group() {
         let mut child = Command::new("/bin/sleep")

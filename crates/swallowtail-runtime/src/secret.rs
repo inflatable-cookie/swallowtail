@@ -1,16 +1,22 @@
 use crate::{CredentialRef, ScopeId};
 use std::fmt;
+use std::sync::Arc;
 use swallowtail_core::EndpointAudience;
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
+
+enum SecretStorage {
+    Owned(Vec<u8>),
+    Shared(Arc<Zeroizing<Vec<u8>>>),
+}
 
 /// Operation-scoped secret bytes bound to one credential reference and audience.
 ///
-/// Formatting is redacted, bytes are cleared on drop, and an optional host
-/// release callback runs exactly once when the lease is dropped.
+/// Formatting is redacted. Owned bytes are cleared on drop; shared bytes are
+/// cleared when their last owner drops. An optional release callback runs once.
 pub struct SecretLease {
     scope: ScopeId,
     reference: CredentialRef,
-    bytes: Vec<u8>,
+    bytes: SecretStorage,
     audience: EndpointAudience,
     release: Option<Box<dyn FnOnce() + Send + 'static>>,
 }
@@ -27,7 +33,24 @@ impl SecretLease {
         Self {
             scope,
             reference,
-            bytes,
+            bytes: SecretStorage::Owned(bytes),
+            audience,
+            release: None,
+        }
+    }
+
+    /// Creates a lease sharing zeroized storage with other authorized leases.
+    #[must_use]
+    pub fn from_shared(
+        scope: ScopeId,
+        reference: CredentialRef,
+        bytes: Arc<Zeroizing<Vec<u8>>>,
+        audience: EndpointAudience,
+    ) -> Self {
+        Self {
+            scope,
+            reference,
+            bytes: SecretStorage::Shared(bytes),
             audience,
             release: None,
         }
@@ -43,7 +66,10 @@ impl SecretLease {
     /// Exposes secret bytes only inside the authorized operation scope.
     #[must_use]
     pub fn expose_secret(&self) -> &[u8] {
-        &self.bytes
+        match &self.bytes {
+            SecretStorage::Owned(bytes) => bytes,
+            SecretStorage::Shared(bytes) => bytes,
+        }
     }
 
     #[must_use]
@@ -67,9 +93,9 @@ impl SecretLease {
 
 impl Drop for SecretLease {
     fn drop(&mut self) {
-        // `Zeroize` for `Vec<u8>` zeroes the spare capacity too and resists
-        // the optimizer proving the write dead, unlike `fill(0)`.
-        self.bytes.zeroize();
+        if let SecretStorage::Owned(bytes) = &mut self.bytes {
+            bytes.zeroize();
+        }
         if let Some(release) = self.release.take() {
             release();
         }
@@ -190,6 +216,7 @@ mod tests {
         atomic::{AtomicUsize, Ordering},
     };
     use swallowtail_core::EndpointAudience;
+    use zeroize::Zeroizing;
 
     #[test]
     fn secret_lease_redacts_and_releases() {
@@ -210,5 +237,26 @@ mod tests {
         assert!(!lease.to_string().contains("raw-secret"));
         drop(lease);
         assert_eq!(releases.load(Ordering::SeqCst), 1);
+    }
+    #[test]
+    fn shared_secret_survives_individual_leases_without_copying() {
+        let bytes = Arc::new(Zeroizing::new(b"shared-secret".to_vec()));
+        let make_lease = || {
+            SecretLease::from_shared(
+                ScopeId::new("scope").unwrap(),
+                CredentialRef::new("credential").unwrap(),
+                Arc::clone(&bytes),
+                EndpointAudience::new("audience").unwrap(),
+            )
+        };
+        let first = make_lease();
+        let second = make_lease();
+        assert_eq!(
+            first.expose_secret().as_ptr(),
+            second.expose_secret().as_ptr()
+        );
+        drop(first);
+        assert_eq!(second.expose_secret(), b"shared-secret");
+        assert_eq!(Arc::strong_count(&bytes), 2);
     }
 }

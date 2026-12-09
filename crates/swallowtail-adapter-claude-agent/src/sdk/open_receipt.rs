@@ -336,7 +336,7 @@ impl ClaudeAgentSdkFailedOpenCleanup {
 /// Observation-derived structured evidence for one failed prepared-route
 /// open.
 ///
-/// The receipt is additive: the returned [`RuntimeFailure`](swallowtail_runtime::RuntimeFailure)
+/// The receipt is additive: the returned [`RuntimeFailure`]
 /// keeps its exact stable route code and message. The `route_code` field is
 /// the underlying open failure's route code; it differs from the returned
 /// diagnostic's code only when the deadline or an unconfirmed cleanup

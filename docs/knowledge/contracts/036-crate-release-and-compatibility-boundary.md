@@ -36,61 +36,10 @@ workspace checkout.
 
 ## Public Package Set
 
-The immutable `v0.1.0` and `v0.1.1` tags contain 27 public source packages.
-`v0.2.0` contains 28, adding the reviewed `swallowtail-adapter-muse` package.
-The `v0.3.0` / `v0.3.1` tags keep those 28 packages and 34 production routes.
-`v0.3.2` adds two reviewed additive packages,
-`swallowtail-adapter-command-code` and `swallowtail-idioms`, for 30 packages
-and 36 production routes.
-`v0.3.3` additionally carries the reviewed additive
-`swallowtail-adapter-deepseek-harness` package and
-`deepseek-harness.jsonrpc` and `deepseek-harness.local-server` routes, plus
-the reviewed additive `swallowtail-adapter-zcode`,
-`swallowtail-adapter-cline`, `swallowtail-adapter-goose`,
-`swallowtail-adapter-copilot-cli`, `swallowtail-adapter-mistral-vibe`,
-`swallowtail-adapter-qoder`,
-`swallowtail-adapter-openhands`, `swallowtail-adapter-kiro`, and
-`swallowtail-adapter-deepagents`. The tag is 40 packages and 47
-production routes. OpenHands Agent Server never reached a production route;
-task 257 removed that package from the current source while every tag that
-the package released keeps its inventory. The additive packages are not part
-of the immutable `v0.3.2` inventories.
-
-Foundations:
-
-- `swallowtail-core`
-- `swallowtail-runtime`
-
-Support:
-
-- `swallowtail-host-local`
-- `swallowtail-idioms`
-- `swallowtail-testkit`
-
-Protocols and transport:
-
-- `swallowtail-acp-client`
-- `swallowtail-protocol-acp`
-- `swallowtail-protocol-openai-chat`
-- `swallowtail-protocol-sse`
-- `swallowtail-transport-acp-remote`
-- `swallowtail-transport-http`
-
-Opt-in adapters:
-
-- `swallowtail-adapter-acp`
-- `swallowtail-adapter-claude-agent`
-- `swallowtail-adapter-codex`
-- `swallowtail-adapter-openai-compatible`
-- `swallowtail-adapter-opencode`
-- `swallowtail-adapter-pi`
-
-The `0.7.0` candidate contains 41 packages and preserves the 51 production
-routes from `v0.6.0`. The immutable `v0.6.0` tag contains 40 packages,
-including the unwired `swallowtail-adapter-openhands` package.
+The [release and package topology](../architecture/release-and-package-topology.md)
+owns the current package roster and historical source inventories.
 
 Tom ruled on 2026-12-07: “remove any existing Antigravity implementation”.
-The 0.8 source inventory contains 16 packages and 18 production routes.
 The [route disposition register](../architecture/route-dispositions.md)
 records the rulings behind the cuts. Tags through `v0.7.1` retain their
 original inventories. The reviewed removals list checks each dropped route

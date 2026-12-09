@@ -323,20 +323,14 @@ did not receive.
 | Route | First placement | Reason and gate |
 | --- | --- | --- |
 | `claude-code` | existing provider-direct private watcher MCP through Contract 060 | released `--mcp-config`/`--strict-mcp-config` carries only `swallowtail-watchers`; reuse proves the common bridge kernel while its closed protocol, operation scope, and omission behavior remain unchanged; it is not generic tool registration |
-| `claude-agent.sdk` | route-local mediated-stdio MCP carrier through the Contract 063 kernel | the accepted Card 318 live gate ran the Swallowtail-owned courier against source-linked Swallowtail `24f88fb8` (Research 301): one exact Allow dispatched once with unchanged `{}` and correlated its `{"ok":true}` result, Deny and the cancellation and stale/foreign controls dispatched zero times, and cleanup joined with no survivors; the qualification is scoped to the exact tuple — SDK `0.3.259`, native `2.1.259` Darwin arm64, Node `22.23.2`, sidecar tag `0.4.4`, private-loopback mediated-stdio, MCP `2025-11-25` — and omission still sends `mcpServers: []`; SSE/HTTP/in-process/managed MCP stay withheld |
+| `claude-agent.sdk` | route-local mediated-stdio MCP carrier through the Contract 063 kernel | the accepted live gate ran the Swallowtail-owned courier against source-linked Swallowtail `24f88fb8` (Research 301): one exact Allow dispatched once with unchanged `{}` and correlated its `{"ok":true}` result, Deny and the cancellation and stale/foreign controls dispatched zero times, and cleanup joined with no survivors; the qualification is scoped to the exact tuple — SDK `0.3.259`, native `2.1.259` Darwin arm64, Node `22.23.2`, sidecar tag `0.4.4`, private-loopback mediated-stdio, MCP `2025-11-25` — and omission still sends `mcpServers: []`; SSE/HTTP/in-process/managed MCP stay withheld |
 | `claude-agent.acp` | consumer-supplied streamable-HTTP entry in ACP `session/new` `mcpServers` under the route-owned name | admitted 2026-09-24 by the Consumer-Supplied HTTP MCP Placement ruling; production wiring is g06.033; live honouring accepted on exact `0.79.0`, `0.81.2`, guarded `0.106.0`, and guarded `0.113.0` (Research 361, 364, 492, 494: connected, listed the tool, completed one call, turn `Completed`, `Clean` cleanup); omission still sends `mcpServers: []`; `sse` stays modelled and unemitted |
 | `codex.app-server` | host-mediated dynamic native tools | this is already the qualified execution seam; observed MCP activity is not registration or result authority; provider-direct MCP needs a separate app-server surface and corpus |
-| `grok-build.acp` | route-local ACP client-MCP courier through the Contract 063 mediated-stdio kernel, scoped to exact maintained `1.0.4..=1.0.5` | the accepted Card 128 live gate ran exact Grok Build `1.0.4` and `1.0.5` each admitting the Swallowtail-owned courier, listing its tools, and completing one registered call (Research 295); the qualification is version-scoped — other executable versions project unqualified rows and a registered open refuses with `version_not_admitted` before any host, lease, or provider work — the consumer Deny stays unrepresented, progress stays undelivered, selected skills stay `NotCarried` for want of any ACP skill input, and omission still sends `mcpServers: []` |
+| `grok-build.acp` | route-local ACP client-MCP courier through the Contract 063 mediated-stdio kernel, scoped to exact maintained `1.0.4..=1.0.5` | the accepted live gate ran exact Grok Build `1.0.4` and `1.0.5` each admitting the Swallowtail-owned courier, listing its tools, and completing one registered call (Research 295); the qualification is version-scoped — other executable versions project unqualified rows and a registered open refuses with `version_not_admitted` before any host, lease, or provider work — the consumer Deny stays unrepresented, progress stays undelivered, selected skills stay `NotCarried` for want of any ACP skill input, and omission still sends `mcpServers: []` |
 | `opencode.acp` | consumer-supplied streamable-HTTP entry in ACP `session/new` `mcpServers`, or one route-owned stdio entry | admitted 2026-09-24 by the Consumer-Supplied HTTP MCP Placement ruling on Research 337 frozen evidence; production wiring is g06.019; live honouring accepted on exact `1.18.18` (Research 349: connected, listed the tool, completed one call, turn `Completed`, `Clean` cleanup); other points stay unqualified for honouring; `--pure` bounds host plugin loading |
 
 The common API must not promise that every route accepts MCP. A route publishes
 the exact attachment or mediation kind through Contract 061.
-
-Card 084 merged through PR 255 at `8a377c1b` after independent exact-head
-review at `f52c48c6`. It is merged but untagged evidence, not released `R`
-behavior and not a reviewed centralized producer contract. The preserved
-`g05-card084-claude-client-mcp` branch at `7cb08b1f` remains archival history,
-not a second lane. Batch C consumes PR 255 rather than recreating it.
 
 ### Context, Instructions, Skills, And References
 
@@ -507,11 +501,10 @@ overflow before work, never silently truncate required content. Tests use
 virtual clocks where feasible.
 
 Protocol versions are an explicit nonempty subset of frozen qualified route
-artifacts; no latest/default negotiation or production route is enabled by
-card114. Provider-free fixtures negotiate an explicitly named test version.
+artifacts; no latest/default negotiation is implied. Provider-free fixtures negotiate an explicitly named test version.
 HTTP carries the registered profile only when its route corpus qualifies it;
 SSE remains withheld until such evidence exists. Native callback mediation can
-consume the same binding without a listener. Card084's stdio SDK support is
+consume the same binding without a listener. Consumer-declared stdio SDK support is
 retained separately; this contract does not pretend it proves HTTP support.
 
 ## Implementation Conformance Oracle
@@ -555,8 +548,7 @@ the scoped lease. Construction cannot choose or start a provider. It composes
 beside existing prepared facades rather than wrapping them in a generic runner.
 Route cards add an optional with_registered_tools(preparation) builder to the
 exact route preparation object; absence preserves all previous behavior.
-Card114 proves this public compositional path with a consumer fixture. Adapter
-builder wiring follows in116/117 only; no current provider support is inferred.
+A consumer fixture proves this public compositional path; adapter support requires separate evidence.
 
 SelectedSkillBundle::new(identity, revision, digest, references, bounds) and
 RequiredReferenceDescriptor identify immutable selected content or opaque host
@@ -567,9 +559,9 @@ transported selected content: it computes the canonical digest (`sha256:` plus
 lowercase hex over the exact bounded transported bytes, after bounds checks)
 and fails on mismatch with the declared digest before provider work; a
 host-reported digest is an input claim, never the verification (ruled
-2026-09-07, card 115 PR 261). Route preparation's optional
+2026-09-07, PR 261). Route preparation's optional
 with_selected_skill_bundle(resolved_bundle) carries it separately from session
-instructions and verbatim TurnRequest. Card115 implements producer vocabulary;
+instructions and verbatim TurnRequest. The kernel implements producer vocabulary;
 route builders and exact transport are the adapter cards' responsibility.
 
 RegisteredToolDispatcher::dispatch receives both RegisteredToolCall and
@@ -582,7 +574,7 @@ BeforeDelivery admission verdict at the serialized admission point; revoked,
 out-of-order or full queues fail explicitly. Publish is asynchronous because
 the live verdict comes from ConsumerAdmissionHostService::validate, itself a
 future; a synchronous publish could only consult a snapshot, which this
-contract rejects (ruled 2026-09-07, card 114 PR 260). The handle cannot cancel another call or extend the
+contract rejects (ruled 2026-09-07, PR 260). The handle cannot cancel another call or extend the
 lease. The kernel owns cancellation signaling and progress queue lifetime;
 terminal close joins dispatch futures and drops the sink only after admission
 is frozen. A dispatcher cannot mint validated tokens or publish on another call.
@@ -605,7 +597,7 @@ uncooperative dispatcher and prove retained ownership plus visible failure.
 
 ## Mediated Stdio Proxy Attachment — 2026-09-07
 
-Promoted from card 116 ATTACH-01 (provider-free planning capsule). Applies to
+Defined by the provider-free attachment proof. Applies to
 providers that consume registered tools only through an MCP stdio server they
 spawn themselves (`claude-agent.sdk` on SDK `0.3.259`).
 
@@ -615,7 +607,7 @@ A Swallowtail-authored courier process, spawned by the provider as its declared
 stdio MCP server, speaks MCP stdio toward the provider and the registered-tool
 loopback profile toward the kernel. It mints nothing. One listener, one lease,
 one generation space, one secret source, and one admission authority remain
-the kernel's. Card 084 consumer-declared servers stay a separate unchanged
+the kernel's. Consumer-declared servers stay a separate unchanged
 path. SSE/HTTP provider transports, in-process, managed, remote, and
 standalone distribution remain withheld.
 
@@ -632,7 +624,7 @@ exclusive under a host-private directory (never the working resource,
 workspace, or any durable configuration), unlinked by its first reader, and
 expired at the ready barrier whether or not read. The provider's argument
 vector carries only the fixed wire tag and the non-authoritative rendezvous
-path; the child environment is the card 084 allowlisted environment with no
+path; the child environment is the host-approved allowlisted environment with no
 `SWALLOWTAIL_*` authority and no runtime-added values. Tool credentials stay
 host-side `CredentialRef`s resolved in the dispatcher. This is the same handoff
 class Contract 060 already uses for the watcher MCP configuration file and is
@@ -669,12 +661,12 @@ absent. When the deadline or an unconfirmed cleanup replaces the returned
 error, the receipt still carries the underlying failure's route code and
 facts. The receipt carries no paths, bearer material, credentials,
 environment values, provider content, or sidecar stderr, and it is never a
-support, qualification, availability, or release claim. The Card 318 passing
+support, qualification, availability, or release claim. The passing
 live capsule (Research 301) has since qualified both Contract 061
 registered-tool cells on the exact tuple; the receipt stays the typed
 producer-evidence surface for any future failed open.
 
-**Bounded MCP-status evidence (claude-agent.sdk).** Card 146 reconciled the
+**Bounded MCP-status evidence (claude-agent.sdk).** The sidecar reconciles the
 exact SDK `0.3.259` status shape with the sidecar projection. The
 `McpServerStatus` declaration (`package/sdk.d.ts:1114-1158`) permits optional
 `serverInfo`, `error`, `config`, `scope`, and `tools` on every row, and the
@@ -687,7 +679,7 @@ rather than collapsing to `mcp_status_invalid`. Raw error text,
 configuration, URLs, headers, paths, and tool descriptions never cross the
 projection, and rows with an undeclared top-level key, unknown status,
 missing/foreign/duplicate names, a non-object entry, or a count mismatch stay
-fail-closed. The Card 145 Desktop diagnostic tuple (Research 297) and the
+fail-closed. The Desktop diagnostic tuple (Research 297) and the
 row-shape corpus are frozen in the adapter's bounded regression fixtures;
 whether a real native row ever carries an undeclared top-level field is the
 one shape the frozen artifacts cannot settle and remains an unresolved live
@@ -708,7 +700,7 @@ generation space, and every existing fixture unchanged.
 `22.23.2`; JSONL v1; proxy wire `swallowtail-registered-tool-mcp-v1`; the
 exact MCP protocol version `2025-11-25`; `private-loopback-http` plus
 `mediated-stdio-proxy`; `strictMcpConfig` true; `settingSources` empty;
-`allowedTools` omitted; one disposable tool. Desktop Card 318 ran that tuple
+`allowedTools` omitted; one disposable tool. The Desktop live gate ran that tuple
 against source-linked Swallowtail `24f88fb8` with no stop condition met:
 exactly four fresh opens and four prompt turns, one correlated Allow dispatch,
 zero control dispatches, and route-qualified degraded cleanup. Research 301

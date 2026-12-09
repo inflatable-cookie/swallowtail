@@ -74,11 +74,8 @@ membership unchanged. Only support-status labels follow the rule:
   `Maintained`
 - every other segment is labeled `Deprecated`
 
-Label-only relabeling of existing claims lands in card 162
-(claim identity and claim-less posture); no claim content changes in this
-decision card. The codex claims (old retained-search behavior as `Deprecated`)
-already conform. The kimi legacy-reasoning segment, currently labeled
-`Maintained`, relabels to `Deprecated` in that card.
+This label-only rule preserves claim identity and content. Older Codex retained-search
+and Kimi legacy-reasoning segments are `Deprecated`.
 
 Segment starts are compatibility milestones. A new milestone is required when
 framing, schema, lifecycle, capability, invocation, authentication, failure,
@@ -408,7 +405,7 @@ own recommended install command, the vendor documentation URL, and the date
 the guidance was frozen. Guidance is descriptive only. It is never executed,
 never inferred from a package manager, and never a classification; a
 present executable carries none. Adapters source it from the vendor page
-they cite. (Amended 2026-09-06 for g05.029 card 088.)
+they cite. (Amended 2026-09-06.)
 
 Contract 057 may derive an instance update observation from these claims and
 from Contract 032 observations. It does not create a second currentness

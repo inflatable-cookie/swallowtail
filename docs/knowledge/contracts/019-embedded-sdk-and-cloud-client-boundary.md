@@ -104,7 +104,7 @@ observed surviving descendant returns `Failed`. Neither outcome may be promoted
 to `Clean`, cached as tree-empty evidence, or used to widen another route or
 platform. Applications may reject the degraded platform posture at selection.
 
-Card 059 found no owned-tree-empty observation within current ordinary
+The investigation found no owned-tree-empty observation within current ordinary
 host-local authority on macOS. The subscription-backed SDK route may therefore
 qualify macOS only under the root-only degraded rule above. A future stronger
 host mechanism may replace that posture after separate evidence; it is not

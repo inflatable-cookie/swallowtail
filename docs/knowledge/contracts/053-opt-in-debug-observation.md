@@ -145,4 +145,4 @@ prohibited in this evidence. The correlated safe code must be the exact code
 raised on the public failure path, and emission never changes that path.
 Contract 020 governs the model identity vocabulary itself; this amendment
 only admits its bounded projection into debug observations. (Promoted with
-g05.029 card 119.)
+the original amendment.)

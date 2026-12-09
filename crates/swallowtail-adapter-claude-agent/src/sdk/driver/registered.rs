@@ -128,7 +128,7 @@ pub(in crate::sdk) async fn prepare_registered(
             .ok_or_else(|| {
                 failure(
                     "swallowtail.claude-agent.sdk.registered_tool.environment_unresolved",
-                    "Claude Agent SDK registered-tool open requires a host-approved card 084 environment",
+                    "Claude Agent SDK registered-tool open requires a host-approved environment",
                 )
             })?,
     )?;

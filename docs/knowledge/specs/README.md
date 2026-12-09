@@ -26,9 +26,6 @@ architecture or contracts; sequencing belongs in Queue lanes.
 - [005 Prepared Consumer Integration](archive/005-prepared-consumer-integration.md)
 - [006 Provider-Wide Prepared And Bound Facades](archive/006-provider-wide-prepared-and-bound-facades.md)
 - [003 Delegated ACP Authentication Activation](archive/003-delegated-acp-authentication-activation.md)
-- [011 Route Readiness And Connection Admission](archive/011-route-readiness-and-connection-admission.md)
-- [012 Consumer Route Feature And Control Projection](archive/012-consumer-route-feature-and-control-projection.md)
-- [013 Bounded Skill Inventory And Effective Visibility](archive/013-bounded-skill-inventory-and-effective-visibility.md)
 
 ## Support
 

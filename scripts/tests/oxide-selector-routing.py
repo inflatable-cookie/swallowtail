@@ -15,6 +15,9 @@ maintained selector and script that reaches Cargo:
 * script - the selector runs one maintained script that owns its route
   (`SCRIPT_CLASSES`), including the private-target and temporary-workspace
   drivers that enter once through the helper's `--host-tool` mode;
+* wrapper - the test-environment provisioner a selector may run before its
+  helper route or maintained script; it never reaches Cargo itself, and the
+  token after it must be the helper or a maintained routed script;
 * delegated - a maintained script that reaches Cargo only by running another
   routed script;
 * genuine - hosted CI, a route whose subject is the pinned original
@@ -67,6 +70,12 @@ RETIRED_RUNNER_ESCAPE = "SWALLOWTAIL_RUST_RUNNER"
 EFFIGY_ESCAPE = "EFFIGY_OXIDE_ESCAPE"
 
 HELPER = "scripts/oxide-rust.sh"
+# A test-environment provisioner a selector may run before its helper route.
+# It only puts the pinned runtime on PATH and then execs its arguments, so it
+# cannot hide a Cargo call: the helper tail behind it is still fully
+# validated, and the wrapper itself is classified below as reaching no Cargo.
+PINNED_NODE_WRAPPER = "scripts/ensure-pinned-node.sh"
+PINNED_NODE_PREFIX = "bash scripts/ensure-pinned-node.sh --"
 ALLOWED_VERBS = (
     "check",
     "clippy",
@@ -118,6 +127,7 @@ SCRIPT_CLASSES = {
     "scripts/verify-lease-api-fixture.sh": "foreign-workspace",
     "scripts/verify-source-consumer.sh": "foreign-workspace",
     "scripts/verify-consumers.sh": "foreign-workspace",
+    "scripts/ensure-pinned-node.sh": "wrapper",
     "scripts/tests/format-selectors.sh": "genuine",
     "scripts/tests/oxide-rust-routing.sh": "fake-proof",
     "scripts/tests/validation-selectors.sh": "switched",
@@ -149,6 +159,10 @@ SCRIPT_REASONS = {
         "keeps plain Cargo"
     ),
     "fake-proof": "hermetic proof of the helper with fake tools only",
+    "wrapper": (
+        "test-environment provisioner: puts the pinned runtime on PATH and "
+        "then execs its arguments; it never reaches Cargo itself"
+    ),
 }
 
 # Routes whose arguments and scope were frozen when they moved to Oxide:
@@ -161,7 +175,7 @@ FROZEN_ROUTES = {
     "package:release-floor": "0cb71d915a9fe88738d5aaa5ce1e2ca84e50aedc931de4c77d409c5afcd50aea",
     "package:source-consumer": "ba60e274b11fcd880914c93f8a9668d54dc3c5755e694cccd8748aa226abc123",
     "package:verify-affected": "7bf8687e2b046979607f0f126b3d9b18a811ed4d4db0fd9cdbefde747a890d27",
-    "test:rust": "ea9de6b4cef08c367ae59bd4981662c2818781253da53ce7c37422e1e826cc2c",
+    "test:rust": "8ecf3bd5e7ba968f949c568622c5deabc10c772f1a486aebad22d9e65e7f0d01",
     "validate:current-claude-agent-sdk-node": "0ff825985b102418cf7c853a18984a6575aae5d437ac6a43f30d8ec7380b7bf5",
     "validate:focused": "c14780de9a78c0e78c9badd6ff76fee8910471c2067691a5fd51c27ac5d7571b",
     "validate:sdk-courier-idle": "e4bdf483c42adbfe9e4ebbc4a61d75b1535ad8f48eadcfb17f6bcce372bd8b7c",
@@ -371,7 +385,7 @@ def helper_prefix_and_tail(command):
     prefix = command[: match.start()]
     tail = command[match.end() :]
     residue = ENV_TOKENS.sub("", prefix).strip()
-    if residue:
+    if residue and residue != PINNED_NODE_PREFIX:
         fail("unsupported prefix before the helper: %r" % command)
     for assignment in ENV_TOKENS.findall(prefix):
         name = assignment.split("=", 1)[0]
@@ -422,6 +436,15 @@ def script_path(command):
         position += 1
         while position < len(words) and ENV_ASSIGNMENT.match(words[position]):
             position += 1
+    while (
+        position + 2 < len(words)
+        and words[position] in ("bash", "sh")
+        and words[position + 1] == PINNED_NODE_WRAPPER
+        and words[position + 2] == "--"
+    ):
+        # A test-environment provisioner precedes the routed script; the
+        # helper invocation behind it is still validated where present.
+        position += 3
     if position + 1 >= len(words):
         return None
     if words[position] not in ("bash", "sh"):
@@ -430,6 +453,30 @@ def script_path(command):
     if not candidate.endswith(".sh"):
         return None
     return candidate
+
+
+def wrapper_tail(command):
+    """The argument words after a leading provisioning-wrapper invocation.
+
+    Returns None when the selector does not start with the wrapper (after
+    any environment assignments), so checks scoped to the wrapper leave
+    every other selector alone.
+    """
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return None
+    position = 0
+    while position < len(words) and ENV_ASSIGNMENT.match(words[position]):
+        position += 1
+    if (
+        position + 3 <= len(words)
+        and words[position] in ("bash", "sh")
+        and words[position + 1] == PINNED_NODE_WRAPPER
+        and words[position + 2] == "--"
+    ):
+        return words[position + 3 :]
+    return None
 
 
 def script_cargo_lines(path):
@@ -524,6 +571,37 @@ def classify_selectors(tasks):
                     "one lease inside the tool" % name
                 )
 
+        for command in strings:
+            tail = wrapper_tail(command)
+            if tail is None:
+                continue
+            if tail[:2] == ["bash", HELPER]:
+                continue
+            if (
+                len(tail) >= 2
+                and tail[0] in ("bash", "sh")
+                and SCRIPT_CLASSES.get(tail[1])
+                in (
+                    "switched",
+                    "delegated",
+                    "host-tool",
+                    "private-build",
+                    "foreign-workspace",
+                )
+            ):
+                continue
+            if tail[:1] == [CARGO_WORD]:
+                fail(
+                    "selector %s hides a Cargo command behind the "
+                    "provisioning wrapper without a helper invocation or a "
+                    "maintained routed script: %r" % (name, command)
+                )
+            fail(
+                "selector %s runs the provisioning wrapper without a helper "
+                "invocation or a maintained routed script behind it: %r"
+                % (name, command)
+            )
+
         if helpers:
             for command in helpers:
                 check_helper_command(command)
@@ -537,6 +615,13 @@ def classify_selectors(tasks):
                 kind = SCRIPT_CLASSES.get(path)
                 if kind is None:
                     continue
+                if kind == "wrapper":
+                    fail(
+                        "selector %s runs %s without a routed script behind "
+                        "it; the wrapper only provisions the test environment, "
+                        "so it must precede a helper invocation or a maintained "
+                        "routed script" % (name, path)
+                    )
                 if kind == "genuine":
                     fail(
                         "selector %s runs %s, which stays a genuine plain-Cargo "
@@ -589,9 +674,17 @@ def check_scripts(referenced_scripts):
         has_helper = HELPER in executable
         has_exec = "oxide exec --" in executable
         cargo_lines = script_cargo_lines(path)
+        expected = SCRIPT_CLASSES.get(relative)
+        if expected == "wrapper":
+            if has_helper or has_exec or cargo_lines:
+                fail(
+                    "%s provisions the test environment before a route, so "
+                    "it must never reach Cargo itself" % relative
+                )
+            observed[relative] = (expected, SCRIPT_REASONS[expected])
+            continue
         if not has_helper and not has_exec and not cargo_lines:
             continue
-        expected = SCRIPT_CLASSES.get(relative)
         if expected is None:
             fail(
                 "maintained script reaches Cargo without a classification: %s"

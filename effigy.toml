@@ -276,7 +276,9 @@ visibility = "internal"
 
 
 [tasks."validate:current-pi-sdk-sidecar"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered --no-fail-fast -p swallowtail-adapter-pi --lib --test integration --test sidecar_driver -E 'binary(sidecar_driver) | test(/pi_sdk_sidecar_identity::|pi_sdk_sidecar_artifact_identity::|selection::tests::/) | test(/protocol::tests::(qualified_corpora_decode|corpus_identity_matches_the_frozen_sidecar_identity)/) | test(/wire::tests::/)'"
+# The sidecar_driver binary embeds the real-Node wire proof, so this selector
+# provisions the pinned Node first; local runs then match CI.
+run = "bash scripts/ensure-pinned-node.sh -- bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered --no-fail-fast -p swallowtail-adapter-pi --lib --test integration --test sidecar_driver -E 'binary(sidecar_driver) | test(/pi_sdk_sidecar_identity::|pi_sdk_sidecar_artifact_identity::|selection::tests::/) | test(/protocol::tests::(qualified_corpora_decode|corpus_identity_matches_the_frozen_sidecar_identity)/) | test(/wire::tests::/)'"
 group = "Currentness"
 description = "Run the Pi SDK sidecar currentness nextest suites through Oxide."
 
@@ -286,7 +288,9 @@ group = "Validate"
 description = "Run the Pi replay-cleanup and sidecar replay tests."
 
 [tasks."test:rust"]
-run = "bash scripts/run-with-owned-cargo-target.sh cargo nextest run --workspace --all-features --locked"
+# The workspace suite embeds the real-Node sidecar wire proof, so this
+# selector provisions the pinned Node first; local runs then match CI.
+run = "bash scripts/ensure-pinned-node.sh -- bash scripts/run-with-owned-cargo-target.sh cargo nextest run --workspace --all-features --locked"
 group = "QA"
 description = "Run the full workspace nextest suite through the owned Cargo target."
 visibility = "public"
@@ -397,6 +401,7 @@ run = [
   "bash -n scripts/check-package-metadata.sh",
   "bash -n scripts/check-public-api.sh",
   "bash -n scripts/check-release-floor.sh",
+  "bash -n scripts/ensure-pinned-node.sh",
   "bash -n scripts/format-packages.sh",
   "bash -n scripts/generate-public-api-baseline.sh",
   "bash -n scripts/oxide-rust.sh",
@@ -619,11 +624,12 @@ group = "Currentness"
 description = "Check OpenCode HTTP exact claims, frozen evidence and selected prepared behavior."
 
 [tasks."validate:current-pi-sdk-sidecar-node"]
-# The process proof uses the caller's exact qualified Node binary on PATH.
+# The process proof needs the pinned Node runtime; this selector provisions it
+# first, so local runs match CI without changing the host default Node.
 run = [
-  "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered -p swallowtail-adapter-pi --lib -E 'test(/sidecar::selection::tests::node_claim_retains_22_23_2_and_qualifies_22_23_3_only/) | test(/sidecar::protocol::tests::(qualified_corpora_decode|corpus_identity_matches_the_frozen_sidecar_identity)/)'",
-  "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered -p swallowtail-adapter-pi --test integration -E 'test(/pi_sdk_sidecar_identity::/)'",
-  "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered -p swallowtail-adapter-pi --test sidecar_driver",
+  "bash scripts/ensure-pinned-node.sh -- bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered -p swallowtail-adapter-pi --lib -E 'test(/sidecar::selection::tests::node_claim_retains_22_23_2_and_qualifies_22_23_3_only/) | test(/sidecar::protocol::tests::(qualified_corpora_decode|corpus_identity_matches_the_frozen_sidecar_identity)/)'",
+  "bash scripts/ensure-pinned-node.sh -- bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered -p swallowtail-adapter-pi --test integration -E 'test(/pi_sdk_sidecar_identity::/)'",
+  "bash scripts/ensure-pinned-node.sh -- bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered -p swallowtail-adapter-pi --test sidecar_driver",
 ]
 group = "Currentness"
 description = "Run the Pi SDK sidecar Node proofs through Oxide on the qualified local runtime."

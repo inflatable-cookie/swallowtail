@@ -7,9 +7,7 @@ use discovery_support::DiscoveryHost;
 use futures_executor::block_on;
 use support::{FixtureHost, Scenario, close_session, selection};
 use swallowtail_adapter_acp::{AcpDriver, AcpMcpGate, AcpMcpPlacement, KIRO};
-use swallowtail_core::{
-    DiscoveryStatus, ExecutionHostId, InterfaceVersionAxis, ResourceAccess,
-};
+use swallowtail_core::{DiscoveryStatus, ExecutionHostId, InterfaceVersionAxis, ResourceAccess};
 use swallowtail_runtime::{
     CleanupOutcome, Deadline, DiscoveryCancellation, DiscoveryDriver, ExecutableRef,
     InstalledExecutableDiscoveryRequest, InstalledExecutableTarget, InteractiveSessionDriver,

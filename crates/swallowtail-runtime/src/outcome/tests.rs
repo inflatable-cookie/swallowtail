@@ -1,6 +1,6 @@
 use super::{
-    CleanupOutcome, ProviderRequestObservation, TerminalFailureSource,
-    TerminalOutcome, TerminalStatus, terminal_outcome_channel,
+    CleanupOutcome, ProviderRequestObservation, TerminalFailureSource, TerminalOutcome,
+    TerminalStatus, terminal_outcome_channel,
 };
 use std::future::Future;
 use std::pin::Pin;

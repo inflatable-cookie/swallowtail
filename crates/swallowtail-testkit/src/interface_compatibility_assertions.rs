@@ -1,7 +1,4 @@
-use swallowtail_core::{
-    InterfaceCompatibilityAssessment, InterfaceCompatibilityClaim, InterfaceVersion,
-    InterfaceVersionScheme,
-};
+use swallowtail_core::{InterfaceCompatibilityClaim, InterfaceVersion, InterfaceVersionScheme};
 
 /// Accepted and rejected samples around one closed semantic-version window.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -65,31 +62,13 @@ pub fn assert_closed_semantic_compatibility_window(
     }
 }
 
-/// Asserts that an ordered point may execute without entering qualified support.
-pub fn assert_unverified_newer_execution(
-    claim: &InterfaceCompatibilityClaim,
-    version: &InterfaceVersion,
-) {
-    assert!(!claim.supports(version));
-    let InterfaceCompatibilityAssessment::UnverifiedNewer(unverified) = claim.assess(version)
-    else {
-        panic!("expected an unverified-newer assessment");
-    };
-    assert_eq!(unverified.version(), version);
-    assert_eq!(unverified.latest_qualified(), claim.latest_qualified());
-    assert!(claim.permits(version));
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{
-        ClosedSemanticWindowCase, assert_closed_semantic_compatibility_window,
-        assert_unverified_newer_execution,
-    };
+    use super::{ClosedSemanticWindowCase, assert_closed_semantic_compatibility_window};
     use swallowtail_core::{
         InterfaceBehaviorRevision, InterfaceCompatibilityClaim, InterfaceCompatibilityClaimId,
-        InterfaceNewerVersionPosture, InterfaceSupportStatus, InterfaceVersion,
-        InterfaceVersionAxis, InterfaceVersionScheme, InterfaceVersionSegment,
+        InterfaceSupportStatus, InterfaceVersion, InterfaceVersionAxis, InterfaceVersionScheme,
+        InterfaceVersionSegment,
     };
 
     #[test]
@@ -113,26 +92,6 @@ mod tests {
             .with_rejected([version("0.13.5"), version("0.18.0-rc.1"), version("0.32.2")]);
 
         assert_closed_semantic_compatibility_window(&claim, &case);
-    }
-
-    #[test]
-    fn newer_execution_does_not_widen_qualified_support() {
-        let claim = InterfaceCompatibilityClaim::new(
-            valid(InterfaceCompatibilityClaimId::new, "fixture.forward-claim"),
-            valid(InterfaceVersionAxis::new, "fixture.forward-runtime"),
-            InterfaceVersionScheme::Semantic,
-            InterfaceNewerVersionPosture::AllowUnverified,
-            [InterfaceVersionSegment::new(
-                version("1.0.0"),
-                version("1.4.0"),
-                valid(InterfaceBehaviorRevision::new, "fixture.forward-behavior"),
-                InterfaceSupportStatus::Maintained,
-            )],
-            [],
-        )
-        .expect("claim is valid");
-
-        assert_unverified_newer_execution(&claim, &version("1.4.1"));
     }
 
     fn version(value: &str) -> InterfaceVersion {

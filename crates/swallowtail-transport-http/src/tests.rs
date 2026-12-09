@@ -1,8 +1,8 @@
 use crate::stream::result_channel;
 use crate::{
-    DEFAULT_EVENT_LIMIT, HttpRequest, HttpTransport, Method, SecretHeader,
-    SseDecodeError, SseDecodeErrorKind, SseDecoder, SseFrame, StreamError, StreamItem,
-    Subscription, TransportError,
+    DEFAULT_EVENT_LIMIT, HttpRequest, HttpTransport, Method, SecretHeader, SseDecodeError,
+    SseDecodeErrorKind, SseDecoder, SseFrame, StreamError, StreamItem, Subscription,
+    TransportError,
 };
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};

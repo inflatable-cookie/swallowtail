@@ -8,8 +8,7 @@ use super::{
 use crate::{
     AccessProfileId, AccessStatus, AdapterId, AdapterIdentity, AdapterVersion, ConfigFieldRef,
     ConfiguredInstanceId, CredentialRef, CredentialState, EndpointAuthorization, EntitlementState,
-    IntegrationFamilyId, ModelId, ProviderId, RuntimeReadiness, SignInAction,
-    SupportAuthority,
+    IntegrationFamilyId, ModelId, ProviderId, RuntimeReadiness, SignInAction, SupportAuthority,
 };
 
 fn driver() -> AdapterIdentity {

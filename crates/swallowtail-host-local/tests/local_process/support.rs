@@ -220,17 +220,26 @@ fn spawn_escaped_descendant() {
 }
 
 /// Spawns an escaped descendant that closes the supervised output pipes. The
-/// PID file lets the parent test prove liveness independently of pipe drain.
+/// PID file lets the parent test prove liveness independently of pipe drain;
+/// the readiness marker ensures `setsid` completes before the fixture exits.
 #[allow(clippy::zombie_processes)]
 fn spawn_escaped_descendant_closed_pipes() {
     let child = std::process::Command::new("/usr/bin/perl")
-        .args(["-e", "use POSIX qw(setsid); setsid() or die; sleep 5;"])
+        .args([
+            "-e",
+            concat!(
+                "use POSIX qw(setsid); setsid() or die; ",
+                "open my $ready, '>', 'escaped-descendant-ready' or die; ",
+                "print {$ready} 'ready'; close $ready or die; sleep 5;",
+            ),
+        ])
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()
         .expect("fixture spawns a pipe-closing escaped descendant");
     std::fs::write("escaped-descendant.pid", child.id().to_string())
         .expect("fixture records escaped descendant pid");
+    await_fixture_file("escaped-descendant-ready");
 }
 
 pub(crate) fn fixture_host(

@@ -46,6 +46,247 @@ pub use swallowtail_runtime::ResourceRepresentation
 pub use swallowtail_runtime::SessionAccessPolicy
 pub use swallowtail_runtime::SessionProviderStatePolicy
 pub use swallowtail_runtime::SubagentControlActionKind
+pub mod swallowtail_runtime::prelude
+pub enum swallowtail_runtime::prelude::CleanupOutcome
+pub swallowtail_runtime::prelude::CleanupOutcome::Clean
+pub swallowtail_runtime::prelude::CleanupOutcome::Degraded(swallowtail_core::diagnostic::SafeDiagnostic)
+pub swallowtail_runtime::prelude::CleanupOutcome::Failed(swallowtail_core::diagnostic::SafeDiagnostic)
+pub swallowtail_runtime::prelude::CleanupOutcome::NotApplicable
+impl swallowtail_runtime::CleanupOutcome
+pub const fn swallowtail_runtime::CleanupOutcome::diagnostic(&self) -> core::option::Option<&swallowtail_core::diagnostic::SafeDiagnostic>
+pub fn swallowtail_runtime::CleanupOutcome::merge(self, Self) -> Self
+pub enum swallowtail_runtime::prelude::PreparationStage
+pub swallowtail_runtime::prelude::PreparationStage::AccessEvidence
+pub swallowtail_runtime::prelude::PreparationStage::BoundedOutput
+pub swallowtail_runtime::prelude::PreparationStage::Cleanup
+pub swallowtail_runtime::prelude::PreparationStage::CompatibilityClassification
+pub swallowtail_runtime::prelude::PreparationStage::Preflight
+pub swallowtail_runtime::prelude::PreparationStage::ProcessExit
+pub swallowtail_runtime::prelude::PreparationStage::ProcessSpawn
+pub swallowtail_runtime::prelude::PreparationStage::TargetSelection
+pub swallowtail_runtime::prelude::PreparationStage::VersionParse
+pub enum swallowtail_runtime::prelude::RuntimeEventKind
+pub swallowtail_runtime::prelude::RuntimeEventKind::Activity(swallowtail_runtime::ActivityObservation)
+pub swallowtail_runtime::prelude::RuntimeEventKind::CallbackRequested(swallowtail_runtime::CallbackId)
+pub swallowtail_runtime::prelude::RuntimeEventKind::DirectToolCallAvailable(swallowtail_runtime::DirectToolCallId)
+pub swallowtail_runtime::prelude::RuntimeEventKind::ExternalSearchProgress
+pub swallowtail_runtime::prelude::RuntimeEventKind::HarnessUiDisplay(swallowtail_runtime::HarnessUiDisplay)
+pub swallowtail_runtime::prelude::RuntimeEventKind::Keepalive
+pub swallowtail_runtime::prelude::RuntimeEventKind::OutputAvailable
+pub swallowtail_runtime::prelude::RuntimeEventKind::OutputDelta
+pub swallowtail_runtime::prelude::RuntimeEventKind::Progress
+pub swallowtail_runtime::prelude::RuntimeEventKind::ProgressSnapshot
+pub swallowtail_runtime::prelude::RuntimeEventKind::ProviderObservation(swallowtail_runtime::ProviderObservation)
+pub swallowtail_runtime::prelude::RuntimeEventKind::ReasoningProgress
+pub swallowtail_runtime::prelude::RuntimeEventKind::Started
+impl swallowtail_runtime::RuntimeEventKind
+pub const fn swallowtail_runtime::RuntimeEventKind::delivery(&self) -> swallowtail_runtime::EventDelivery
+pub enum swallowtail_runtime::prelude::SessionReasoningEffort
+pub swallowtail_runtime::prelude::SessionReasoningEffort::Confirmed(swallowtail_core::model::ReasoningMode)
+pub swallowtail_runtime::prelude::SessionReasoningEffort::Requested(swallowtail_core::model::ReasoningMode)
+impl swallowtail_runtime::SessionReasoningEffort
+pub const fn swallowtail_runtime::SessionReasoningEffort::is_confirmed(&self) -> bool
+pub const fn swallowtail_runtime::SessionReasoningEffort::mode(&self) -> &swallowtail_core::model::ReasoningMode
+pub enum swallowtail_runtime::prelude::TerminalStatus
+pub swallowtail_runtime::prelude::TerminalStatus::Cancelled
+pub swallowtail_runtime::prelude::TerminalStatus::Completed
+pub swallowtail_runtime::prelude::TerminalStatus::Detached
+pub swallowtail_runtime::prelude::TerminalStatus::HostFailed(swallowtail_core::diagnostic::SafeDiagnostic)
+pub swallowtail_runtime::prelude::TerminalStatus::ProviderFailed(swallowtail_core::diagnostic::SafeDiagnostic)
+pub swallowtail_runtime::prelude::TerminalStatus::ProviderRequestObserved(swallowtail_runtime::ProviderRequestObservation)
+pub swallowtail_runtime::prelude::TerminalStatus::RuntimeFailed(swallowtail_core::diagnostic::SafeDiagnostic)
+pub swallowtail_runtime::prelude::TerminalStatus::TimedOut
+impl swallowtail_runtime::TerminalStatus
+pub const fn swallowtail_runtime::TerminalStatus::failure(&self) -> core::option::Option<swallowtail_runtime::TerminalFailure<'_>>
+pub struct swallowtail_runtime::prelude::Deadline(_)
+impl swallowtail_runtime::Deadline
+pub const fn swallowtail_runtime::Deadline::at(swallowtail_runtime::MonotonicInstant) -> Self
+pub const fn swallowtail_runtime::Deadline::instant(self) -> swallowtail_runtime::MonotonicInstant
+pub struct swallowtail_runtime::prelude::DeadlineObservation
+impl swallowtail_runtime::DeadlineObservation
+pub const fn swallowtail_runtime::DeadlineObservation::deadline(self) -> swallowtail_runtime::Deadline
+pub const fn swallowtail_runtime::DeadlineObservation::new(swallowtail_runtime::Deadline, swallowtail_runtime::MonotonicInstant) -> Self
+pub const fn swallowtail_runtime::DeadlineObservation::observed_at(self) -> swallowtail_runtime::MonotonicInstant
+pub struct swallowtail_runtime::prelude::HostServices
+impl swallowtail_runtime::HostServices
+pub fn swallowtail_runtime::HostServices::attachment(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::AttachmentService>>
+pub fn swallowtail_runtime::HostServices::available_kinds(&self) -> alloc::collections::btree::set::BTreeSet<swallowtail_core::runtime_identity::HostServiceKind>
+pub fn swallowtail_runtime::HostServices::blocking_work(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::BlockingWorkService>>
+pub fn swallowtail_runtime::HostServices::credential(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::CredentialService>>
+pub fn swallowtail_runtime::HostServices::device_code_display(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::DeviceCodeDisplayService>>
+pub fn swallowtail_runtime::HostServices::diagnostic_observer(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::DiagnosticObserver>>
+pub fn swallowtail_runtime::HostServices::emit_debug_observation(&self, &swallowtail_runtime::DebugObservation)
+pub fn swallowtail_runtime::HostServices::emit_diagnostic(&self, &swallowtail_core::diagnostic::Diagnostic)
+pub fn swallowtail_runtime::HostServices::emit_failure_debug(&self, swallowtail_runtime::DebugObservationKind, &'static str, &'static str, &'static str, impl core::convert::Into<alloc::string::String>)
+pub const fn swallowtail_runtime::HostServices::execution_host_id(&self) -> &swallowtail_core::runtime_identity::ExecutionHostId
+pub fn swallowtail_runtime::HostServices::idiom_recorder(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_idioms::engine::IdiomSink>>
+pub fn swallowtail_runtime::HostServices::idiom_source(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_idioms::engine::IdiomSource>>
+pub fn swallowtail_runtime::HostServices::loopback_callback(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::LoopbackCallbackService>>
+pub fn swallowtail_runtime::HostServices::network(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::NetworkPolicyService>>
+pub fn swallowtail_runtime::HostServices::new(swallowtail_core::runtime_identity::ExecutionHostId) -> Self
+pub fn swallowtail_runtime::HostServices::process(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::ProcessService>>
+pub fn swallowtail_runtime::HostServices::record_idiom_signal(&self, swallowtail_idioms::record::IdiomSignal)
+pub fn swallowtail_runtime::HostServices::registered_tool_bridge(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::RegisteredToolBridgeHostService>>
+pub fn swallowtail_runtime::HostServices::require_execution_host(&self, &swallowtail_core::runtime_identity::ExecutionHostId) -> core::result::Result<(), swallowtail_runtime::RuntimeFailure>
+pub fn swallowtail_runtime::HostServices::schema(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::SchemaService>>
+pub fn swallowtail_runtime::HostServices::task(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::ScopedTaskService>>
+pub fn swallowtail_runtime::HostServices::time(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::TimeService>>
+pub fn swallowtail_runtime::HostServices::url_open(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::UrlOpenService>>
+pub fn swallowtail_runtime::HostServices::watcher(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::WatcherHostService>>
+pub fn swallowtail_runtime::HostServices::watcher_bridge(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::WatcherBridgeHostService>>
+pub fn swallowtail_runtime::HostServices::with_attachment(self, alloc::sync::Arc<dyn swallowtail_runtime::AttachmentService>) -> Self
+pub fn swallowtail_runtime::HostServices::with_blocking_work(self, alloc::sync::Arc<dyn swallowtail_runtime::BlockingWorkService>) -> Self
+pub fn swallowtail_runtime::HostServices::with_credential(self, alloc::sync::Arc<dyn swallowtail_runtime::CredentialService>) -> Self
+pub fn swallowtail_runtime::HostServices::with_device_code_display(self, alloc::sync::Arc<dyn swallowtail_runtime::DeviceCodeDisplayService>) -> Self
+pub fn swallowtail_runtime::HostServices::with_diagnostic_observer(self, alloc::sync::Arc<dyn swallowtail_runtime::DiagnosticObserver>) -> Self
+pub fn swallowtail_runtime::HostServices::with_idiom_recorder(self, alloc::sync::Arc<dyn swallowtail_idioms::engine::IdiomSink>) -> Self
+pub fn swallowtail_runtime::HostServices::with_idiom_source(self, alloc::sync::Arc<dyn swallowtail_idioms::engine::IdiomSource>) -> Self
+pub fn swallowtail_runtime::HostServices::with_loopback_callback(self, alloc::sync::Arc<dyn swallowtail_runtime::LoopbackCallbackService>) -> Self
+pub fn swallowtail_runtime::HostServices::with_network(self, alloc::sync::Arc<dyn swallowtail_runtime::NetworkPolicyService>) -> Self
+pub fn swallowtail_runtime::HostServices::with_process(self, alloc::sync::Arc<dyn swallowtail_runtime::ProcessService>) -> Self
+pub fn swallowtail_runtime::HostServices::with_registered_tool_bridge(self, alloc::sync::Arc<dyn swallowtail_runtime::RegisteredToolBridgeHostService>) -> Self
+pub fn swallowtail_runtime::HostServices::with_schema(self, alloc::sync::Arc<dyn swallowtail_runtime::SchemaService>) -> Self
+pub fn swallowtail_runtime::HostServices::with_task(self, alloc::sync::Arc<dyn swallowtail_runtime::ScopedTaskService>) -> Self
+pub fn swallowtail_runtime::HostServices::with_time(self, alloc::sync::Arc<dyn swallowtail_runtime::TimeService>) -> Self
+pub fn swallowtail_runtime::HostServices::with_url_open(self, alloc::sync::Arc<dyn swallowtail_runtime::UrlOpenService>) -> Self
+pub fn swallowtail_runtime::HostServices::with_watcher(self, alloc::sync::Arc<dyn swallowtail_runtime::WatcherHostService>) -> Self
+pub fn swallowtail_runtime::HostServices::with_watcher_bridge(self, alloc::sync::Arc<dyn swallowtail_runtime::WatcherBridgeHostService>) -> Self
+pub fn swallowtail_runtime::HostServices::with_working_resource(self, alloc::sync::Arc<dyn swallowtail_runtime::WorkingResourceService>) -> Self
+pub fn swallowtail_runtime::HostServices::with_working_resource_io(self, alloc::sync::Arc<dyn swallowtail_runtime::WorkingResourceIoService>) -> Self
+pub fn swallowtail_runtime::HostServices::working_resource(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::WorkingResourceService>>
+pub fn swallowtail_runtime::HostServices::working_resource_io(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::WorkingResourceIoService>>
+pub struct swallowtail_runtime::prelude::MonotonicInstant(_)
+impl swallowtail_runtime::MonotonicInstant
+pub const fn swallowtail_runtime::MonotonicInstant::from_ticks(u64) -> Self
+pub fn swallowtail_runtime::MonotonicInstant::saturating_add_duration(self, core::time::Duration) -> Self
+pub const fn swallowtail_runtime::MonotonicInstant::ticks(self) -> u64
+pub struct swallowtail_runtime::prelude::OperationContent(_)
+impl swallowtail_runtime::OperationContent
+pub fn swallowtail_runtime::OperationContent::as_str(&self) -> &str
+pub fn swallowtail_runtime::OperationContent::byte_len(&self) -> usize
+pub fn swallowtail_runtime::OperationContent::into_string(self) -> alloc::string::String
+pub fn swallowtail_runtime::OperationContent::new(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, swallowtail_runtime::InputValueRequired>
+impl core::fmt::Debug for swallowtail_runtime::OperationContent
+pub fn swallowtail_runtime::OperationContent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct swallowtail_runtime::prelude::PreparationFailure
+impl swallowtail_runtime::PreparationFailure
+pub fn swallowtail_runtime::PreparationFailure::cause(&self) -> core::option::Option<&Self>
+pub const fn swallowtail_runtime::PreparationFailure::diagnostic(&self) -> &swallowtail_core::diagnostic::Diagnostic
+pub const fn swallowtail_runtime::PreparationFailure::new(swallowtail_runtime::PreparationStage, swallowtail_core::diagnostic::Diagnostic) -> Self
+pub const fn swallowtail_runtime::PreparationFailure::stage(&self) -> swallowtail_runtime::PreparationStage
+pub fn swallowtail_runtime::PreparationFailure::with_cause(self, Self) -> Self
+impl core::error::Error for swallowtail_runtime::PreparationFailure
+pub fn swallowtail_runtime::PreparationFailure::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Display for swallowtail_runtime::PreparationFailure
+pub fn swallowtail_runtime::PreparationFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct swallowtail_runtime::prelude::PreparationProbe
+impl swallowtail_runtime::PreparationProbe
+pub const fn swallowtail_runtime::PreparationProbe::cancellation(&self) -> &swallowtail_runtime::DiscoveryCancellation
+pub const fn swallowtail_runtime::PreparationProbe::deadline(&self) -> swallowtail_runtime::Deadline
+pub fn swallowtail_runtime::PreparationProbe::into_discovery_request(self, swallowtail_core::runtime_identity::ExecutionHostId, swallowtail_runtime::InstalledExecutableTarget) -> swallowtail_runtime::InstalledExecutableDiscoveryRequest
+pub const fn swallowtail_runtime::PreparationProbe::new(swallowtail_runtime::RequestId, swallowtail_runtime::ScopeId, swallowtail_runtime::Deadline, swallowtail_runtime::DiscoveryCancellation) -> Self
+pub const fn swallowtail_runtime::PreparationProbe::request_id(&self) -> &swallowtail_runtime::RequestId
+pub const fn swallowtail_runtime::PreparationProbe::scope_id(&self) -> &swallowtail_runtime::ScopeId
+pub struct swallowtail_runtime::prelude::RequestId(_)
+impl swallowtail_runtime::RequestId
+pub fn swallowtail_runtime::RequestId::as_str(&self) -> &str
+pub fn swallowtail_runtime::RequestId::new(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, swallowtail_runtime::RuntimeIdentityRequired>
+impl core::fmt::Debug for swallowtail_runtime::RequestId
+pub fn swallowtail_runtime::RequestId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct swallowtail_runtime::prelude::RuntimeFailure
+impl swallowtail_runtime::RuntimeFailure
+pub const fn swallowtail_runtime::RuntimeFailure::diagnostic(&self) -> &swallowtail_core::diagnostic::SafeDiagnostic
+pub const fn swallowtail_runtime::RuntimeFailure::new(swallowtail_core::diagnostic::SafeDiagnostic) -> Self
+pub fn swallowtail_runtime::RuntimeFailure::with_failure_classification(self, swallowtail_core::failure::FailureClassification) -> Self
+impl core::convert::From<swallowtail_runtime::RegisteredToolFailure> for swallowtail_runtime::RuntimeFailure
+pub fn swallowtail_runtime::RuntimeFailure::from(swallowtail_runtime::RegisteredToolFailure) -> Self
+impl core::convert::From<swallowtail_runtime::TerminalAlreadySet> for swallowtail_runtime::RuntimeFailure
+pub fn swallowtail_runtime::RuntimeFailure::from(swallowtail_runtime::TerminalAlreadySet) -> Self
+impl core::error::Error for swallowtail_runtime::RuntimeFailure
+impl core::fmt::Display for swallowtail_runtime::RuntimeFailure
+pub fn swallowtail_runtime::RuntimeFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct swallowtail_runtime::prelude::RuntimeSessionId(_)
+impl swallowtail_runtime::RuntimeSessionId
+pub fn swallowtail_runtime::RuntimeSessionId::as_str(&self) -> &str
+pub fn swallowtail_runtime::RuntimeSessionId::new(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, swallowtail_runtime::RuntimeIdentityRequired>
+impl core::fmt::Debug for swallowtail_runtime::RuntimeSessionId
+pub fn swallowtail_runtime::RuntimeSessionId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct swallowtail_runtime::prelude::RuntimeTurnId(_)
+impl swallowtail_runtime::RuntimeTurnId
+pub fn swallowtail_runtime::RuntimeTurnId::as_str(&self) -> &str
+pub fn swallowtail_runtime::RuntimeTurnId::new(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, swallowtail_runtime::RuntimeIdentityRequired>
+impl core::fmt::Debug for swallowtail_runtime::RuntimeTurnId
+pub fn swallowtail_runtime::RuntimeTurnId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct swallowtail_runtime::prelude::ScopeId(_)
+impl swallowtail_runtime::ScopeId
+pub fn swallowtail_runtime::ScopeId::as_str(&self) -> &str
+pub fn swallowtail_runtime::ScopeId::new(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, swallowtail_runtime::RuntimeIdentityRequired>
+impl core::fmt::Debug for swallowtail_runtime::ScopeId
+pub fn swallowtail_runtime::ScopeId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct swallowtail_runtime::prelude::TerminalOutcome
+impl swallowtail_runtime::TerminalOutcome
+pub const fn swallowtail_runtime::TerminalOutcome::cleanup(&self) -> &swallowtail_runtime::CleanupOutcome
+pub const fn swallowtail_runtime::TerminalOutcome::failure(&self) -> core::option::Option<swallowtail_runtime::TerminalFailure<'_>>
+pub const fn swallowtail_runtime::TerminalOutcome::new(swallowtail_runtime::TerminalStatus, swallowtail_runtime::CleanupOutcome) -> Self
+pub const fn swallowtail_runtime::TerminalOutcome::output(&self) -> core::option::Option<&swallowtail_runtime::OperationContent>
+pub const fn swallowtail_runtime::TerminalOutcome::provider_cancellation(&self) -> core::option::Option<swallowtail_runtime::ProviderCancellationOutcome>
+pub const fn swallowtail_runtime::TerminalOutcome::status(&self) -> &swallowtail_runtime::TerminalStatus
+pub fn swallowtail_runtime::TerminalOutcome::with_output(self, swallowtail_runtime::OperationContent) -> Self
+pub const fn swallowtail_runtime::TerminalOutcome::with_provider_cancellation(self, swallowtail_runtime::ProviderCancellationOutcome) -> Self
+pub struct swallowtail_runtime::prelude::TurnRequest
+impl swallowtail_runtime::TurnRequest
+pub fn swallowtail_runtime::TurnRequest::attachments(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = &swallowtail_runtime::AttachmentDescriptor>
+pub const fn swallowtail_runtime::TurnRequest::content(&self) -> &swallowtail_runtime::OperationContent
+pub const fn swallowtail_runtime::TurnRequest::deadline(&self) -> core::option::Option<swallowtail_runtime::Deadline>
+pub fn swallowtail_runtime::TurnRequest::new(swallowtail_runtime::RuntimeTurnId, swallowtail_runtime::OperationContent) -> Self
+pub const fn swallowtail_runtime::TurnRequest::structured_output(&self) -> core::option::Option<&swallowtail_runtime::StructuredOutputDescriptor>
+pub const fn swallowtail_runtime::TurnRequest::turn_id(&self) -> &swallowtail_runtime::RuntimeTurnId
+pub fn swallowtail_runtime::TurnRequest::with_attachments(self, impl core::iter::traits::collect::IntoIterator<Item = swallowtail_runtime::AttachmentDescriptor>) -> Self
+pub const fn swallowtail_runtime::TurnRequest::with_deadline(self, swallowtail_runtime::Deadline) -> Self
+pub fn swallowtail_runtime::TurnRequest::with_structured_output(self, swallowtail_runtime::StructuredOutputDescriptor) -> Self
+pub trait swallowtail_runtime::prelude::CancellationControl: core::marker::Send + core::marker::Sync
+pub fn swallowtail_runtime::prelude::CancellationControl::request(&self) -> swallowtail_runtime::BoxFuture<'_, core::result::Result<swallowtail_runtime::CancellationAcknowledgement, swallowtail_runtime::RuntimeFailure>>
+pub fn swallowtail_runtime::prelude::CancellationControl::scope(&self) -> swallowtail_core::requirement::CancellationScope
+impl swallowtail_runtime::CancellationControl for swallowtail_runtime::DiscoveryCancellation
+pub fn swallowtail_runtime::DiscoveryCancellation::request(&self) -> swallowtail_runtime::BoxFuture<'_, core::result::Result<swallowtail_runtime::CancellationAcknowledgement, swallowtail_runtime::RuntimeFailure>>
+pub fn swallowtail_runtime::DiscoveryCancellation::scope(&self) -> swallowtail_core::requirement::CancellationScope
+impl swallowtail_runtime::CancellationControl for swallowtail_runtime::ImmediateCancellation
+pub fn swallowtail_runtime::ImmediateCancellation::request(&self) -> swallowtail_runtime::BoxFuture<'_, core::result::Result<swallowtail_runtime::CancellationAcknowledgement, swallowtail_runtime::RuntimeFailure>>
+pub fn swallowtail_runtime::ImmediateCancellation::scope(&self) -> swallowtail_core::requirement::CancellationScope
+pub trait swallowtail_runtime::prelude::InteractiveSessionDriver: core::marker::Send + core::marker::Sync
+pub fn swallowtail_runtime::prelude::InteractiveSessionDriver::load_session(&self, swallowtail_core::preflight::PreflightPlan, swallowtail_runtime::LoadSessionRequest, swallowtail_runtime::HostServices) -> swallowtail_runtime::BoxFuture<'_, core::result::Result<swallowtail_runtime::LoadedSession, swallowtail_runtime::RuntimeFailure>>
+pub fn swallowtail_runtime::prelude::InteractiveSessionDriver::open_session(&self, swallowtail_core::preflight::PreflightPlan, swallowtail_runtime::OpenSessionRequest, swallowtail_runtime::HostServices) -> swallowtail_runtime::BoxFuture<'_, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::InteractiveSessionHandle>, swallowtail_runtime::RuntimeFailure>>
+pub fn swallowtail_runtime::prelude::InteractiveSessionDriver::resume_session(&self, swallowtail_core::preflight::PreflightPlan, swallowtail_runtime::ResumeSessionRequest, swallowtail_runtime::HostServices) -> swallowtail_runtime::BoxFuture<'_, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::InteractiveSessionHandle>, swallowtail_runtime::RuntimeFailure>>
+pub trait swallowtail_runtime::prelude::InteractiveSessionHandle: core::marker::Send
+pub fn swallowtail_runtime::prelude::InteractiveSessionHandle::cancellation(&self) -> &dyn swallowtail_runtime::CancellationControl
+pub fn swallowtail_runtime::prelude::InteractiveSessionHandle::close(alloc::boxed::Box<Self>, swallowtail_runtime::SessionCleanupRequest, swallowtail_runtime::HostServices) -> swallowtail_runtime::BoxFuture<'static, swallowtail_runtime::CleanupOutcome>
+pub fn swallowtail_runtime::prelude::InteractiveSessionHandle::management_binding(&self) -> core::option::Option<&swallowtail_runtime::ProviderSessionManagementBinding>
+pub fn swallowtail_runtime::prelude::InteractiveSessionHandle::negotiated_model_options(&self) -> core::option::Option<&swallowtail_runtime::NegotiatedSessionModelOptions>
+pub fn swallowtail_runtime::prelude::InteractiveSessionHandle::provider_session_ref(&self) -> core::option::Option<&swallowtail_core::provider_reference::SessionRef>
+pub fn swallowtail_runtime::prelude::InteractiveSessionHandle::reasoning_effort(&self) -> core::option::Option<swallowtail_runtime::SessionReasoningEffort>
+pub fn swallowtail_runtime::prelude::InteractiveSessionHandle::request_id(&self) -> &swallowtail_runtime::RequestId
+pub fn swallowtail_runtime::prelude::InteractiveSessionHandle::resume_binding(&self) -> core::option::Option<&swallowtail_runtime::SessionResumeBinding>
+pub fn swallowtail_runtime::prelude::InteractiveSessionHandle::session_id(&self) -> &swallowtail_runtime::RuntimeSessionId
+pub fn swallowtail_runtime::prelude::InteractiveSessionHandle::start_turn<'a>(&'a mut self, swallowtail_runtime::TurnRequest, swallowtail_runtime::HostServices) -> swallowtail_runtime::BoxFuture<'a, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::TurnHandle>, swallowtail_runtime::RuntimeFailure>>
+pub trait swallowtail_runtime::prelude::JoinedTask: core::marker::Send
+pub fn swallowtail_runtime::prelude::JoinedTask::is_finished(&self) -> bool
+pub fn swallowtail_runtime::prelude::JoinedTask::join(alloc::boxed::Box<Self>) -> swallowtail_runtime::BoxFuture<'static, core::result::Result<(), swallowtail_runtime::RuntimeFailure>>
+pub fn swallowtail_runtime::prelude::JoinedTask::register_waker(&self, &core::task::wake::Waker)
+pub trait swallowtail_runtime::prelude::TimeService: core::marker::Send + core::marker::Sync
+pub fn swallowtail_runtime::prelude::TimeService::now(&self) -> swallowtail_runtime::MonotonicInstant
+pub fn swallowtail_runtime::prelude::TimeService::wait_until(&self, swallowtail_runtime::Deadline) -> swallowtail_runtime::BoxFuture<'static, swallowtail_runtime::DeadlineObservation>
+pub trait swallowtail_runtime::prelude::TurnHandle: core::marker::Send
+pub fn swallowtail_runtime::prelude::TurnHandle::cancellation(&self) -> &dyn swallowtail_runtime::CancellationControl
+pub fn swallowtail_runtime::prelude::TurnHandle::close(alloc::boxed::Box<Self>) -> swallowtail_runtime::BoxFuture<'static, swallowtail_runtime::CleanupOutcome>
+pub fn swallowtail_runtime::prelude::TurnHandle::detachment(&self) -> core::option::Option<&dyn swallowtail_runtime::OperationDetachmentControl>
+pub fn swallowtail_runtime::prelude::TurnHandle::provider_turn_ref(&self) -> core::option::Option<&swallowtail_core::provider_reference::TurnRef>
+pub fn swallowtail_runtime::prelude::TurnHandle::schedule_harness_message(&mut self, swallowtail_runtime::HarnessScheduledMessage) -> swallowtail_runtime::BoxFuture<'_, core::result::Result<swallowtail_runtime::HarnessCommandResponse, swallowtail_runtime::RuntimeFailure>>
+pub fn swallowtail_runtime::prelude::TurnHandle::take_callbacks(&mut self) -> core::option::Option<swallowtail_runtime::CallbackExchange>
+pub fn swallowtail_runtime::prelude::TurnHandle::take_events(&mut self) -> core::option::Option<swallowtail_runtime::BoxEventStream>
+pub fn swallowtail_runtime::prelude::TurnHandle::take_terminal_outcome(&mut self) -> core::option::Option<swallowtail_runtime::BoxFuture<'static, swallowtail_runtime::TerminalOutcome>>
+pub fn swallowtail_runtime::prelude::TurnHandle::turn_id(&self) -> &swallowtail_runtime::RuntimeTurnId
+pub type swallowtail_runtime::prelude::BoxEventStream = core::pin::Pin<alloc::boxed::Box<(dyn futures_core::stream::Stream<Item = core::result::Result<swallowtail_runtime::RuntimeEvent, swallowtail_runtime::RuntimeFailure>> + core::marker::Send + 'static)>>
+pub type swallowtail_runtime::prelude::BoxFuture<'a, T> = core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = T> + core::marker::Send + 'a)>>
 pub macro swallowtail_runtime::installed_probe_codes!
 pub enum swallowtail_runtime::AccessEvidenceProvenance
 pub swallowtail_runtime::AccessEvidenceProvenance::CallerAsserted
@@ -661,6 +902,12 @@ pub enum swallowtail_runtime::SessionLifecycleOperation
 pub swallowtail_runtime::SessionLifecycleOperation::Load
 pub swallowtail_runtime::SessionLifecycleOperation::Open
 pub swallowtail_runtime::SessionLifecycleOperation::Resume
+pub enum swallowtail_runtime::SessionReasoningEffort
+pub swallowtail_runtime::SessionReasoningEffort::Confirmed(swallowtail_core::model::ReasoningMode)
+pub swallowtail_runtime::SessionReasoningEffort::Requested(swallowtail_core::model::ReasoningMode)
+impl swallowtail_runtime::SessionReasoningEffort
+pub const fn swallowtail_runtime::SessionReasoningEffort::is_confirmed(&self) -> bool
+pub const fn swallowtail_runtime::SessionReasoningEffort::mode(&self) -> &swallowtail_core::model::ReasoningMode
 pub enum swallowtail_runtime::SessionReplayKind
 pub swallowtail_runtime::SessionReplayKind::AgentMessage
 pub swallowtail_runtime::SessionReplayKind::AgentReasoning
@@ -1914,6 +2161,14 @@ impl core::error::Error for swallowtail_runtime::PreparationFailure
 pub fn swallowtail_runtime::PreparationFailure::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Display for swallowtail_runtime::PreparationFailure
 pub fn swallowtail_runtime::PreparationFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct swallowtail_runtime::PreparationProbe
+impl swallowtail_runtime::PreparationProbe
+pub const fn swallowtail_runtime::PreparationProbe::cancellation(&self) -> &swallowtail_runtime::DiscoveryCancellation
+pub const fn swallowtail_runtime::PreparationProbe::deadline(&self) -> swallowtail_runtime::Deadline
+pub fn swallowtail_runtime::PreparationProbe::into_discovery_request(self, swallowtail_core::runtime_identity::ExecutionHostId, swallowtail_runtime::InstalledExecutableTarget) -> swallowtail_runtime::InstalledExecutableDiscoveryRequest
+pub const fn swallowtail_runtime::PreparationProbe::new(swallowtail_runtime::RequestId, swallowtail_runtime::ScopeId, swallowtail_runtime::Deadline, swallowtail_runtime::DiscoveryCancellation) -> Self
+pub const fn swallowtail_runtime::PreparationProbe::request_id(&self) -> &swallowtail_runtime::RequestId
+pub const fn swallowtail_runtime::PreparationProbe::scope_id(&self) -> &swallowtail_runtime::ScopeId
 pub struct swallowtail_runtime::PreparedAccessEvidence
 impl swallowtail_runtime::PreparedAccessEvidence
 pub const fn swallowtail_runtime::PreparedAccessEvidence::caller_asserted(swallowtail_core::access::AccessStatus) -> Self
@@ -3502,6 +3757,7 @@ pub fn swallowtail_runtime::InteractiveSessionHandle::close(alloc::boxed::Box<Se
 pub fn swallowtail_runtime::InteractiveSessionHandle::management_binding(&self) -> core::option::Option<&swallowtail_runtime::ProviderSessionManagementBinding>
 pub fn swallowtail_runtime::InteractiveSessionHandle::negotiated_model_options(&self) -> core::option::Option<&swallowtail_runtime::NegotiatedSessionModelOptions>
 pub fn swallowtail_runtime::InteractiveSessionHandle::provider_session_ref(&self) -> core::option::Option<&swallowtail_core::provider_reference::SessionRef>
+pub fn swallowtail_runtime::InteractiveSessionHandle::reasoning_effort(&self) -> core::option::Option<swallowtail_runtime::SessionReasoningEffort>
 pub fn swallowtail_runtime::InteractiveSessionHandle::request_id(&self) -> &swallowtail_runtime::RequestId
 pub fn swallowtail_runtime::InteractiveSessionHandle::resume_binding(&self) -> core::option::Option<&swallowtail_runtime::SessionResumeBinding>
 pub fn swallowtail_runtime::InteractiveSessionHandle::session_id(&self) -> &swallowtail_runtime::RuntimeSessionId

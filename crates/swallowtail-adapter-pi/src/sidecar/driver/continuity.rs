@@ -96,7 +96,9 @@ impl PiSdkSidecarDriver {
             .await
         {
             Ok((binding, replay_items)) => {
-                let handle = pending.into_handle(&plan, binding).await?;
+                let handle = pending
+                    .into_handle(&plan, binding, request.options.reasoning_mode().cloned())
+                    .await?;
                 Ok(AttachedSession {
                     handle: Box::new(handle),
                     replay: replay_items,

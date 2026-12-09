@@ -94,6 +94,12 @@ fn admitted_modes_prepare_bootstrap_and_confirm_effective_state() {
         let session = block_on(prepared.open_session(services.clone()))
             .unwrap_or_else(|error| panic!("{mode} reasoning session opens: {error:?}"));
         assert_eq!(
+            session.reasoning_effort(),
+            Some(swallowtail_runtime::SessionReasoningEffort::Confirmed(
+                swallowtail_core::ReasoningMode::new(mode).expect("valid reasoning mode"),
+            ))
+        );
+        assert_eq!(
             block_on(close_session(session, services)),
             CleanupOutcome::Clean
         );

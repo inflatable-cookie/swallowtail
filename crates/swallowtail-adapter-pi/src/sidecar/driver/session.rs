@@ -50,6 +50,7 @@ pub(super) struct PiSdkSidecarSessionHandle {
     pub(super) active: ActiveSlot,
     pub(super) completed_prompts: Arc<AtomicU32>,
     pub(super) image_attachments: bool,
+    pub(super) reasoning_mode: Option<swallowtail_core::ReasoningMode>,
 }
 
 impl InteractiveSessionHandle for PiSdkSidecarSessionHandle {
@@ -67,6 +68,12 @@ impl InteractiveSessionHandle for PiSdkSidecarSessionHandle {
 
     fn resume_binding(&self) -> Option<&swallowtail_runtime::SessionResumeBinding> {
         Some(&self.binding)
+    }
+
+    fn reasoning_effort(&self) -> Option<swallowtail_runtime::SessionReasoningEffort> {
+        self.reasoning_mode
+            .clone()
+            .map(swallowtail_runtime::SessionReasoningEffort::Confirmed)
     }
 
     fn start_turn<'a>(

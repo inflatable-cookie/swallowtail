@@ -8,7 +8,8 @@ use futures_executor::block_on;
 use swallowtail_adapter_claude_agent::sdk::{
     ClaudeAgentSdkEffort, ClaudeAgentSdkEffortOutcome, ClaudeAgentSdkSessionProfile,
 };
-use swallowtail_runtime::InteractiveSessionHandle;
+use swallowtail_core::ReasoningMode;
+use swallowtail_runtime::{InteractiveSessionHandle, SessionReasoningEffort};
 
 fn finish_turn(
     session: &mut swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle,
@@ -54,10 +55,22 @@ fn effort_is_confirmed_from_first_turn_init_when_reported() {
         session.effort(),
         ClaudeAgentSdkEffortOutcome::RequestedOnly(ClaudeAgentSdkEffort::High)
     );
+    assert_eq!(
+        session.reasoning_effort(),
+        Some(SessionReasoningEffort::Requested(
+            ReasoningMode::new("high").expect("valid mode")
+        ))
+    );
     finish_turn(&mut session, services);
     assert_eq!(
         session.effort(),
         ClaudeAgentSdkEffortOutcome::Confirmed(ClaudeAgentSdkEffort::High)
+    );
+    assert_eq!(
+        session.reasoning_effort(),
+        Some(SessionReasoningEffort::Confirmed(
+            ReasoningMode::new("high").expect("valid mode")
+        ))
     );
     let _ = block_on(Box::new(session).close(cleanup_request(), cleanup_services));
 }
@@ -98,5 +111,6 @@ fn default_profile_omits_effort_from_the_open_wire() {
         .expect("open command exists");
     assert!(open["params"].get("effort").is_none());
     assert_eq!(session.effort(), ClaudeAgentSdkEffortOutcome::NotRequested);
+    assert_eq!(session.reasoning_effort(), None);
     let _ = block_on(Box::new(session).close(cleanup_request(), cleanup_services));
 }

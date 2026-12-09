@@ -287,6 +287,7 @@ fn sidecar_unacknowledged_prompt_and_abort_do_not_hang_and_invalidate_connection
         active,
         completed_prompts: Arc::new(AtomicU32::new(0)),
         image_attachments: false,
+        reasoning_mode: None,
     };
     let req = TurnRequest::new(
         RuntimeTurnId::new("sidecar-unack-1").expect("turn id"),
@@ -491,6 +492,7 @@ fn sidecar_dropping_pending_start_turn_on_join_on_drop_host_finishes_cleanup_wit
         active,
         completed_prompts: Arc::new(AtomicU32::new(0)),
         image_attachments: false,
+        reasoning_mode: None,
     };
 
     {
@@ -647,6 +649,7 @@ fn sidecar_already_expired_prompt_deadline_makes_zero_writes_and_keeps_session_u
         active,
         completed_prompts: Arc::new(AtomicU32::new(0)),
         image_attachments: false,
+        reasoning_mode: None,
     };
 
     let expired_req = TurnRequest::new(
@@ -920,6 +923,7 @@ fn close_force_stops_an_unresponsive_sidecar_child_and_releases_leases() {
         active,
         completed_prompts: Arc::new(AtomicU32::new(0)),
         image_attachments: false,
+        reasoning_mode: None,
     };
     fixture.assert_escalation(session, services, true);
 }
@@ -1195,6 +1199,7 @@ fn sidecar_long_caller_ids_produce_bounded_wire_command_ids() {
         active,
         completed_prompts: Arc::new(AtomicU32::new(0)),
         image_attachments: false,
+        reasoning_mode: None,
     };
 
     // 1. Prompt, steer, follow_up, abort, and close with >128-byte caller IDs.
@@ -1346,6 +1351,7 @@ fn sidecar_long_caller_ids_produce_bounded_wire_command_ids() {
         active: mixed_active,
         completed_prompts: Arc::new(AtomicU32::new(0)),
         image_attachments: false,
+        reasoning_mode: None,
     };
 
     // Short turn `"w-1"` first fails local startup (`spawn_deadline` refused),

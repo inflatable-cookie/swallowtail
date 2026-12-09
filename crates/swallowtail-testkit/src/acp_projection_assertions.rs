@@ -2,14 +2,13 @@ use crate::{
     CallbackExchangeFixture, ConformanceAssertion, ConformanceReport, SyntheticProfile,
     assert_common_contract,
 };
-use std::sync::atomic::{AtomicBool, Ordering};
 use swallowtail_core::{
     CancellationScope, HarnessConfigurationPosture, HarnessIsolation, ProviderRequestRef,
 };
 use swallowtail_runtime::{
-    BoxFuture, CallbackId, CallbackPayload, CallbackRequest, CallbackResponse, CallbackResult,
-    CancellationAcknowledgement, CancellationControl, OperationContent, OperationPolicy,
-    ProviderRetentionPolicy, RequestId, RuntimeFailure, RuntimeRunId, StructuredRunRequest,
+    CallbackId, CallbackPayload, CallbackRequest, CallbackResponse, CallbackResult,
+    CancellationAcknowledgement, CancellationControl, ImmediateCancellation, OperationContent,
+    OperationPolicy, ProviderRetentionPolicy, RequestId, RuntimeRunId, StructuredRunRequest,
     WorkingResourceRef,
 };
 
@@ -70,7 +69,7 @@ pub(crate) fn run() -> ConformanceReport {
         .expect("correlated callback succeeds once");
     assert!(exchange.respond(response).is_err());
 
-    let cancellation = ProjectionCancellation::default();
+    let cancellation = ImmediateCancellation::new(CancellationScope::StructuredRun);
     assert_eq!(cancellation.scope(), CancellationScope::StructuredRun);
     assert_eq!(
         crate::poll_immediate(cancellation.request()).expect("cancellation succeeds"),
@@ -85,26 +84,4 @@ pub(crate) fn run() -> ConformanceReport {
     report.record(ConformanceAssertion::CallbackExchange);
     report.record(ConformanceAssertion::DurableRetentionExplicit);
     report
-}
-
-#[derive(Default)]
-struct ProjectionCancellation {
-    requested: AtomicBool,
-}
-
-impl CancellationControl for ProjectionCancellation {
-    fn scope(&self) -> CancellationScope {
-        CancellationScope::StructuredRun
-    }
-
-    fn request(&self) -> BoxFuture<'_, Result<CancellationAcknowledgement, RuntimeFailure>> {
-        let prior = self.requested.swap(true, Ordering::SeqCst);
-        Box::pin(async move {
-            Ok(if prior {
-                CancellationAcknowledgement::AlreadyRequested
-            } else {
-                CancellationAcknowledgement::Requested
-            })
-        })
-    }
 }

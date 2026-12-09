@@ -92,6 +92,16 @@ impl InteractiveSessionHandle for ManagedCodexSessionHandle {
         Some(&self.binding)
     }
 
+    fn negotiated_model_options(
+        &self,
+    ) -> Option<&swallowtail_runtime::NegotiatedSessionModelOptions> {
+        self.inner.negotiated_model_options()
+    }
+
+    fn reasoning_effort(&self) -> Option<swallowtail_runtime::SessionReasoningEffort> {
+        self.inner.reasoning_effort()
+    }
+
     fn start_turn<'a>(
         &'a mut self,
         request: TurnRequest,

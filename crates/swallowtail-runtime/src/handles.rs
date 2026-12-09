@@ -7,7 +7,32 @@ use crate::{
     RuntimeRunId, RuntimeSessionId, RuntimeTurnId, SessionCleanupRequest, SessionResumeBinding,
     TerminalOutcome, TurnRequest,
 };
-use swallowtail_core::{SessionRef, TurnRef};
+use swallowtail_core::{ReasoningMode, SessionRef, TurnRef};
+
+/// Reasoning effort selection observed on an open interactive session.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum SessionReasoningEffort {
+    /// Requested by the caller, with no separate provider confirmation yet.
+    Requested(ReasoningMode),
+    /// Confirmed by provider evidence for the active session.
+    Confirmed(ReasoningMode),
+}
+
+impl SessionReasoningEffort {
+    /// Returns the selected portable reasoning mode.
+    #[must_use]
+    pub const fn mode(&self) -> &ReasoningMode {
+        match self {
+            Self::Requested(mode) | Self::Confirmed(mode) => mode,
+        }
+    }
+
+    /// Returns whether provider evidence confirmed the selected reasoning mode.
+    #[must_use]
+    pub const fn is_confirmed(&self) -> bool {
+        matches!(self, Self::Confirmed(_))
+    }
+}
 
 /// Owns one in-flight structured run and its operation-scoped resources.
 ///
@@ -103,6 +128,11 @@ pub trait InteractiveSessionHandle: Send {
     ///
     /// This must not be treated as a side-effect-free pre-session catalogue.
     fn negotiated_model_options(&self) -> Option<&NegotiatedSessionModelOptions> {
+        None
+    }
+    /// Returns the reasoning effort selection active on this session, when
+    /// requested and supported by the route.
+    fn reasoning_effort(&self) -> Option<SessionReasoningEffort> {
         None
     }
     /// Starts one ordinary turn using the supplied host services.

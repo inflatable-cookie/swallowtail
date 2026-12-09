@@ -129,6 +129,12 @@ fn resumed_turn_uses_native_interruption_without_stopping_session() {
             .as_provider_value(),
         "thread-provider-existing"
     );
+    assert_eq!(
+        session.reasoning_effort(),
+        Some(swallowtail_runtime::SessionReasoningEffort::Requested(
+            ReasoningMode::new("low").expect("reasoning mode is valid"),
+        ))
+    );
     let resume = state
         .messages()
         .into_iter()

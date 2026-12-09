@@ -50,9 +50,6 @@ pub fn swallowtail_adapter_acp::AcpMcpPlacement::sse(impl core::convert::Into<al
 pub struct swallowtail_adapter_acp::AcpPreparationInput
 impl swallowtail_adapter_acp::AcpPreparationInput
 pub const fn swallowtail_adapter_acp::AcpPreparationInput::new(swallowtail_core::runtime_identity::ConfiguredInstanceId, swallowtail_core::runtime_identity::InstanceRevision, swallowtail_core::runtime_identity::ExecutionHostId, swallowtail_runtime::installed_executable::InstalledExecutableTarget, swallowtail_runtime::host_reference::EnvironmentRef, swallowtail_core::access::AccessProfile, swallowtail_runtime::prepared_access::PreparedAccessEvidence) -> Self
-pub struct swallowtail_adapter_acp::AcpPreparationProbe
-impl swallowtail_adapter_acp::AcpPreparationProbe
-pub const fn swallowtail_adapter_acp::AcpPreparationProbe::new(swallowtail_runtime::identity::RequestId, swallowtail_runtime::identity::ScopeId, swallowtail_runtime::time::Deadline, swallowtail_runtime::installed_executable::DiscoveryCancellation) -> Self
 pub struct swallowtail_adapter_acp::AcpPreparedIntegration
 impl swallowtail_adapter_acp::AcpPreparedIntegration
 pub const fn swallowtail_adapter_acp::AcpPreparedIntegration::access_evidence(&self) -> &swallowtail_runtime::prepared_access::PreparedAccessEvidence
@@ -96,3 +93,4 @@ pub static swallowtail_adapter_acp::KIRO: swallowtail_adapter_acp::AcpHarness
 pub static swallowtail_adapter_acp::OH_MY_PI: swallowtail_adapter_acp::AcpHarness
 pub static swallowtail_adapter_acp::OPENCODE: swallowtail_adapter_acp::AcpHarness
 pub async fn swallowtail_adapter_acp::prepare_acp(&'static swallowtail_adapter_acp::AcpHarness, swallowtail_adapter_acp::AcpPreparationInput, swallowtail_adapter_acp::AcpPreparationProbe, swallowtail_runtime::host_registry::HostServices) -> core::result::Result<swallowtail_adapter_acp::AcpPreparedIntegration, swallowtail_runtime::preparation::PreparationFailure>
+pub type swallowtail_adapter_acp::AcpPreparationProbe = swallowtail_runtime::installed_executable::PreparationProbe

@@ -16,6 +16,15 @@ impl InteractiveSessionHandle for CodexSessionHandle {
         Some(&self.resume_binding)
     }
 
+    fn reasoning_effort(&self) -> Option<swallowtail_runtime::SessionReasoningEffort> {
+        self.runtime.reasoning_effort.as_deref().map(|effort| {
+            swallowtail_runtime::SessionReasoningEffort::Requested(
+                swallowtail_core::ReasoningMode::new(effort)
+                    .expect("validated Codex reasoning effort is a valid reasoning mode"),
+            )
+        })
+    }
+
     fn start_turn<'a>(
         &'a mut self,
         request: TurnRequest,

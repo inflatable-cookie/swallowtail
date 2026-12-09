@@ -25,6 +25,24 @@ impl InteractiveSessionHandle for CodexSessionHandle {
         })
     }
 
+    fn set_reasoning_effort(
+        &mut self,
+        effort: swallowtail_core::ReasoningMode,
+    ) -> BoxFuture<'_, Result<swallowtail_runtime::SessionReasoningEffort, RuntimeFailure>> {
+        let value = effort.as_str().to_owned();
+        self.runtime.reasoning_effort = Some(value.clone());
+        if let Some(settings) = self
+            .runtime
+            .collaboration_mode
+            .as_mut()
+            .and_then(|mode| mode.get_mut("settings"))
+            .and_then(Value::as_object_mut)
+        {
+            settings.insert("reasoning_effort".to_owned(), Value::String(value));
+        }
+        Box::pin(async move { Ok(swallowtail_runtime::SessionReasoningEffort::Requested(effort)) })
+    }
+
     fn start_turn<'a>(
         &'a mut self,
         request: TurnRequest,

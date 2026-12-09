@@ -105,6 +105,13 @@ impl InteractiveSessionHandle for ManagedOpenCodeSessionHandle {
         self.inner.reasoning_effort()
     }
 
+    fn set_reasoning_effort(
+        &mut self,
+        effort: swallowtail_core::ReasoningMode,
+    ) -> BoxFuture<'_, Result<swallowtail_runtime::SessionReasoningEffort, RuntimeFailure>> {
+        self.inner.set_reasoning_effort(effort)
+    }
+
     fn start_turn<'a>(
         &'a mut self,
         request: TurnRequest,

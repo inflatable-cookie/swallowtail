@@ -135,6 +135,22 @@ pub trait InteractiveSessionHandle: Send {
     fn reasoning_effort(&self) -> Option<SessionReasoningEffort> {
         None
     }
+    /// Selects or updates the reasoning effort for subsequent turns on this
+    /// session, returning the active effort state.
+    ///
+    /// The default implementation reports that mid-session reasoning effort
+    /// selection is unsupported on this route.
+    fn set_reasoning_effort(
+        &mut self,
+        _effort: ReasoningMode,
+    ) -> BoxFuture<'_, Result<SessionReasoningEffort, RuntimeFailure>> {
+        Box::pin(async {
+            Err(RuntimeFailure::new(swallowtail_core::SafeDiagnostic::new(
+                "swallowtail.reasoning_effort_selection_unsupported",
+                "Interactive session does not support changing reasoning effort",
+            )))
+        })
+    }
     /// Starts one ordinary turn using the supplied host services.
     fn start_turn<'a>(
         &'a mut self,

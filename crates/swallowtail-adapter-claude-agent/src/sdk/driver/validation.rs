@@ -114,6 +114,7 @@ pub(super) fn validate_open(
     if has_unsupported_options(request.options()) {
         return Err(unsupported("session options"));
     }
+    let _ = resolve_effective_profile(profile, request.options())?;
     require_capability(plan, Capability::InteractiveSession)?;
     require_capability(plan, Capability::StreamingEvents)?;
     require_capability(plan, Capability::UsageReporting)?;
@@ -232,9 +233,28 @@ fn validate_suppression(plan: &PreflightPlan) -> Result<(), RuntimeFailure> {
     Ok(())
 }
 
+pub(super) fn resolve_effective_profile(
+    profile: crate::sdk::profile::ClaudeAgentSdkSessionProfile,
+    options: &swallowtail_runtime::SessionOptions,
+) -> Result<crate::sdk::profile::ClaudeAgentSdkSessionProfile, RuntimeFailure> {
+    let Some(mode) = options.reasoning_mode() else {
+        return Ok(profile);
+    };
+    let parsed = crate::sdk::profile::ClaudeAgentSdkEffort::parse(mode.as_str())
+        .map_err(|error| RuntimeFailure::new(error.diagnostic().safe().clone()))?;
+    if let Some(existing) = profile.effort()
+        && existing != parsed
+    {
+        return Err(failure(
+            "swallowtail.claude-agent.sdk.effort_conflict",
+            "Claude Agent SDK session reasoning mode conflicts with the profile effort",
+        ));
+    }
+    Ok(profile.with_effort(parsed))
+}
+
 fn has_unsupported_options(options: &swallowtail_runtime::SessionOptions) -> bool {
-    options.reasoning_mode().is_some()
-        || options.harness_mode().is_some()
+    options.harness_mode().is_some()
         || options.developer_instructions().is_some()
         || options.idioms().is_some()
         || options.tools().len() != 0

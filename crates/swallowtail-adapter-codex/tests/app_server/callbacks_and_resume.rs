@@ -135,6 +135,17 @@ fn resumed_turn_uses_native_interruption_without_stopping_session() {
             ReasoningMode::new("low").expect("reasoning mode is valid"),
         ))
     );
+    let updated = block_on(
+        session.set_reasoning_effort(ReasoningMode::new("high").expect("reasoning mode is valid")),
+    )
+    .expect("Codex session supports selecting effort for subsequent turns");
+    assert_eq!(
+        updated,
+        swallowtail_runtime::SessionReasoningEffort::Requested(
+            ReasoningMode::new("high").expect("reasoning mode is valid"),
+        )
+    );
+    assert_eq!(session.reasoning_effort(), Some(updated));
     let resume = state
         .messages()
         .into_iter()
@@ -161,7 +172,7 @@ fn resumed_turn_uses_native_interruption_without_stopping_session() {
             message.get("method").and_then(serde_json::Value::as_str) == Some("turn/start")
         })
         .expect("turn/start was sent");
-    assert_eq!(resumed_turn["params"]["effort"], "low");
+    assert_eq!(resumed_turn["params"]["effort"], "high");
     assert_eq!(
         block_on(turn.cancellation().request()).expect("turn cancellation succeeds"),
         CancellationAcknowledgement::Requested

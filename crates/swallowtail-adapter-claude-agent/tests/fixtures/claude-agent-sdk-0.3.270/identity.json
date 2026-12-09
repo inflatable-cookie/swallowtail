@@ -537,7 +537,7 @@
  },
  "host_observations": {
   "node": "22.23.2",
-  "node_source": "/Users/tom/.local/bin/node (`node --version`)",
+  "node_source": "~/.local/bin/node (`node --version`)",
   "claude_code": "2.1.258",
   "claude_code_note": "installed host Claude identifies only itself; it is not the bundled native target and no host-native crossing is claimed"
  },

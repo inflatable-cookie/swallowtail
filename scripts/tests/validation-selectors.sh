@@ -317,25 +317,6 @@ case ${1:-} in
   generate-lockfile) ;;
   check)
     printf '%s\n' "$*" >>"${VALIDATION_DRIVER_LOG:?}/cargo-check.log"
-    manifest=
-    while (($#)); do
-      if [[ $1 == --manifest-path ]]; then manifest=$2; shift 2; else shift; fi
-    done
-    if [[ $manifest == */swallowtail-transport-acp-remote/Cargo.toml ]]; then
-      fixture_root="${manifest%/swallowtail-transport-acp-remote/Cargo.toml}/swallowtail-protocol-acp/tests/fixtures"
-      fixture_root+="/acp-v1-remote-transport-2.0.0"
-      for fixture in \
-        http-sse-success.jsonl \
-        http-disconnect.sse \
-        websocket-success.jsonl \
-        websocket-disconnect.jsonl
-      do
-        [[ -f "$fixture_root/$fixture" ]] || {
-          printf 'affected-package driver omitted ACP remote fixture: %s\n' "$fixture" >&2
-          exit 43
-        }
-      done
-    fi
     [[ ${VALIDATION_DRIVER_FAIL_CHECK:-0} != 1 ]] || exit 42
     ;;
   *) printf 'unexpected fake cargo arguments: %s\n' "$*" >&2; exit 91 ;;

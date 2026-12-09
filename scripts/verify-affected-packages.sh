@@ -108,21 +108,6 @@ for validation_package in "${validation_packages[@]}"; do
   fi
 done
 
-# The remote transport's lib tests embed four corpora owned by the ACP protocol
-# crate. Keep package archives independent while making those named repository
-# fixtures available when the protocol package is outside this proof batch.
-if validation_package_selected swallowtail-transport-acp-remote &&
-  ! validation_package_selected swallowtail-protocol-acp
-then
-  validation_acp_remote_fixture_source="$validation_repo_root/crates/swallowtail-protocol-acp"
-  validation_acp_remote_fixture_source+="/tests/fixtures/acp-v1-remote-transport-2.0.0"
-  validation_acp_remote_fixture_parent="$validation_tmp/extracted/swallowtail-protocol-acp/tests/fixtures"
-  mkdir -p "$validation_acp_remote_fixture_parent"
-  cp -R \
-    "$validation_acp_remote_fixture_source" \
-    "$validation_acp_remote_fixture_parent/"
-fi
-
 if ! validation_extracted_tree_is_safe \
   "$validation_tmp/extracted" \
   "$validation_repo_root"
@@ -130,15 +115,6 @@ then
   printf 'affected package content audit failed\n' >&2
   exit 1
 fi
-
-# Extracted packages occupy the same position as `crates/<package>`, so a test
-# that embeds workspace evidence through `../../../` resolves against this
-# temporary root. Reproduce only the read-only repository evidence those tests
-# name: the workspace lock and the retained research records. Nothing is
-# copied into a package, and the archive content audit has already run.
-cp "$validation_repo_root/Cargo.lock" "$validation_tmp/Cargo.lock"
-mkdir -p "$validation_tmp/docs"
-cp -R "$validation_repo_root/docs/research" "$validation_tmp/docs/research"
 
 for validation_package in "${validation_packages[@]}"; do
   validation_package_root="$validation_tmp/extracted/$validation_package"

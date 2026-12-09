@@ -122,7 +122,7 @@
     "repository": "https://github.com/agentclientprotocol/typescript-sdk"
   },
   "installed_observation": {
-    "path": "/Users/tom/.opencode/bin/opencode",
+    "path": "~/.opencode/bin/opencode",
     "reported_version": "1.18.18",
     "sha256": "4f5979c2dadb06fbff1335335afaaea274e58f92e79aa43cf2ed98618d555422",
     "bytes": 143182562,

@@ -3,8 +3,5 @@
 # A host path is exempt only when its whole line matches a row here, so a new
 # host path, or a changed or added line in a listed file, fails the audit.
 # Remove a row when its line is replaced; scripts/validation/archive.sh owns the rule.
-swallowtail-adapter-claude-agent/tests/fixtures/claude-agent-sdk-0.3.270/identity.json	  "node_source": "/Users/tom/.local/bin/node (`node --version`)",
 swallowtail-adapter-codex/src/discovery/outcome.rs	            "\u{1b}[31mcmux wrapper failed at /Users/private/bin/codex \
 swallowtail-adapter-codex/tests/prepared.rs	        "\u{1b}[31mcmux wrapper could not start Codex from /Users/private/bin \
-swallowtail-adapter-opencode/tests/fixtures/opencode-1.18.18/identity.json	  "local_executable": "/Users/tom/.opencode/bin/opencode",
-swallowtail-adapter-opencode/tests/fixtures/opencode-acp-1.18.32/identity.json	    "path": "/Users/tom/.opencode/bin/opencode",

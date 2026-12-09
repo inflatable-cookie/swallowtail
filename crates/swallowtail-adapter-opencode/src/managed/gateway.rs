@@ -460,9 +460,9 @@ mod tests {
         let mut client = TcpStream::connect((Ipv4Addr::LOCALHOST, gateway.port())).unwrap();
         client.set_read_timeout(Some(REQUEST_WINDOW)).unwrap();
         client.set_write_timeout(Some(REQUEST_WINDOW)).unwrap();
-        thread::sleep(IO_WAIT * 3);
+        thread::sleep(IO_WAIT + Duration::from_millis(50));
         write!(client, "POST {PATH} HTTP/1.1\r\nAuthorization: Bearer ").unwrap();
-        thread::sleep(IO_WAIT * 2);
+        thread::sleep(IO_WAIT + Duration::from_millis(50));
         write!(
             client,
             "gateway-fixture\r\nContent-Length: {}\r\n\r\n",
@@ -472,7 +472,7 @@ mod tests {
         for (index, chunk) in body.as_bytes().chunks(64 * 1024).enumerate() {
             client.write_all(chunk).unwrap();
             if index == 4 {
-                thread::sleep(IO_WAIT * 2);
+                thread::sleep(IO_WAIT + Duration::from_millis(50));
             }
         }
         let mut response = String::new();
@@ -504,7 +504,7 @@ mod tests {
                 writer.shutdown(std::net::Shutdown::Write).unwrap();
                 result
             });
-            thread::sleep(IO_WAIT * 3);
+            thread::sleep(IO_WAIT + Duration::from_millis(50));
             let mut received = Vec::new();
             reader.read_to_end(&mut received).unwrap();
             transfer.join().unwrap().unwrap();

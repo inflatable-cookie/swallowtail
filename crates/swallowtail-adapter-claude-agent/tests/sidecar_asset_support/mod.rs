@@ -275,25 +275,7 @@ impl SidecarProcess {
         model_evidence_value: Option<String>,
         environment: &[(String, String)],
     ) -> Self {
-        let node = std::env::var("SWALLOWTAIL_CLAUDE_AGENT_SDK_NODE")
-            .unwrap_or_else(|_| "node".to_owned());
-        let version = Command::new(&node)
-            .arg("--version")
-            .output()
-            .unwrap_or_else(|error| {
-                panic!("selected Node executable {node:?} cannot run: {error}")
-            });
-        assert!(
-            version.status.success(),
-            "selected Node executable {node:?} failed --version: {}",
-            String::from_utf8_lossy(&version.stderr)
-        );
-        let node_version = String::from_utf8(version.stdout)
-            .expect("selected Node version is UTF-8")
-            .trim()
-            .strip_prefix('v')
-            .expect("Node --version uses the v-prefixed semantic version")
-            .to_owned();
+        let (node, node_version) = resolved_node_executable();
         let mut command = Command::new(&node);
         command.arg(&entry).env_clear();
         for (name, value) in environment {
@@ -343,7 +325,40 @@ impl SidecarProcess {
             offered: Vec::new(),
         }
     }
+}
 
+fn resolved_node_executable() -> (String, String) {
+    static CACHE: std::sync::Mutex<Option<(String, String)>> = std::sync::Mutex::new(None);
+    let node =
+        std::env::var("SWALLOWTAIL_CLAUDE_AGENT_SDK_NODE").unwrap_or_else(|_| "node".to_owned());
+    let mut guard = CACHE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((cached_node, cached_version)) = guard.as_ref()
+        && cached_node == &node
+    {
+        return (cached_node.clone(), cached_version.clone());
+    }
+    let version = Command::new(&node)
+        .arg("--version")
+        .output()
+        .unwrap_or_else(|error| panic!("selected Node executable {node:?} cannot run: {error}"));
+    assert!(
+        version.status.success(),
+        "selected Node executable {node:?} failed --version: {}",
+        String::from_utf8_lossy(&version.stderr)
+    );
+    let node_version = String::from_utf8(version.stdout)
+        .expect("selected Node version is UTF-8")
+        .trim()
+        .strip_prefix('v')
+        .expect("Node --version uses the v-prefixed semantic version")
+        .to_owned();
+    *guard = Some((node.clone(), node_version.clone()));
+    (node, node_version)
+}
+
+impl SidecarProcess {
     pub fn cwd(&self) -> String {
         self.directory.to_string_lossy().into_owned()
     }

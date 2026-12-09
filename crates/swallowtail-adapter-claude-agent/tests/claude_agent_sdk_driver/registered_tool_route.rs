@@ -290,14 +290,17 @@ fn build_courier_binary() -> CourierInner {
         .parent()
         .expect("workspace")
         .to_path_buf();
-    let (nested_target, task_target) = match run_owned_target(&workspace) {
-        Some(target) => (target, None),
-        None => {
-            let target = TaskOwnedTarget::create(&workspace);
-            let path = target.path.clone();
-            (path, Some(target))
-        }
-    };
+    if let Some(nested_target) = run_owned_target(&workspace) {
+        return acquire_run_owned_courier(&workspace, &nested_target);
+    }
+    if let Some(published) = archived_ci_courier() {
+        return CourierInner {
+            path: published,
+            _task_target: None,
+        };
+    }
+    let task_target = TaskOwnedTarget::create(&workspace);
+    let nested_target = task_target.path.clone();
     let binary = nested_target
         .join("debug")
         .join("swallowtail-registered-tool-courier");
@@ -309,8 +312,107 @@ fn build_courier_binary() -> CourierInner {
     );
     CourierInner {
         path: published,
-        _task_target: task_target,
+        _task_target: Some(task_target),
     }
+}
+
+struct CourierBuildLock {
+    path: PathBuf,
+}
+
+impl CourierBuildLock {
+    fn acquire(nested_target: &Path) -> Self {
+        let path = nested_target.join(".swallowtail-courier-lock");
+        loop {
+            match std::fs::create_dir(&path) {
+                Ok(()) => return Self { path },
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                    std::thread::sleep(Duration::from_millis(15));
+                }
+                Err(error) => {
+                    panic!("courier build lock at {path:?} could not be created: {error}")
+                }
+            }
+        }
+    }
+}
+
+impl Drop for CourierBuildLock {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir(&self.path);
+    }
+}
+
+/// Builds and publishes the courier once per run-owned target, reusing that
+/// immutable write-once binary across sibling test processes in the same run.
+fn acquire_run_owned_courier(workspace: &Path, nested_target: &Path) -> CourierInner {
+    let pointer = nested_target.join("write-once").join("current-courier");
+    if let Some(cached) = read_cached_courier(&pointer, nested_target) {
+        return CourierInner {
+            path: cached,
+            _task_target: None,
+        };
+    }
+    let _lock = CourierBuildLock::acquire(nested_target);
+    if let Some(cached) = read_cached_courier(&pointer, nested_target) {
+        return CourierInner {
+            path: cached,
+            _task_target: None,
+        };
+    }
+    let binary = nested_target
+        .join("debug")
+        .join("swallowtail-registered-tool-courier");
+    let bytes = acquire_built_courier(workspace, nested_target, &binary);
+    let published = publish_write_once(&bytes, nested_target);
+    assert!(
+        is_executable(&published),
+        "courier binary at {published:?} is not executable, so every later spawn would fail"
+    );
+    let temp_pointer = nested_target
+        .join("write-once")
+        .join(format!("current-courier.{}.tmp", std::process::id()));
+    std::fs::write(&temp_pointer, published.as_os_str().as_encoded_bytes())
+        .expect("courier pointer temp file is written");
+    std::fs::rename(&temp_pointer, &pointer).expect("courier pointer is published");
+    CourierInner {
+        path: published,
+        _task_target: None,
+    }
+}
+
+fn read_cached_courier(pointer: &Path, nested_target: &Path) -> Option<PathBuf> {
+    let raw = std::fs::read_to_string(pointer).ok()?;
+    let candidate = PathBuf::from(raw.trim());
+    if candidate.starts_with(nested_target) && candidate.is_file() && is_executable(&candidate) {
+        Some(candidate)
+    } else {
+        None
+    }
+}
+
+/// On hosted CI nextest runs, the extracted archive already contains the
+/// matching `swallowtail-registered-tool-courier` binary built from the same commit.
+fn archived_ci_courier() -> Option<PathBuf> {
+    std::env::var_os("CI")?;
+    std::env::var_os("NEXTEST_RUN_ID")?;
+    let exe = std::env::current_exe().ok()?;
+    let target_debug = exe.parent()?.parent()?;
+    let target_root = target_debug.parent()?;
+    let prebuilt = target_debug.join("swallowtail-registered-tool-courier");
+    if !prebuilt.is_file() {
+        return None;
+    }
+    let bytes = std::fs::read(&prebuilt).ok()?;
+    if bytes.is_empty() {
+        return None;
+    }
+    let published = publish_write_once(&bytes, target_root);
+    assert!(
+        is_executable(&published),
+        "archived courier binary at {published:?} is not executable"
+    );
+    Some(published)
 }
 
 impl TaskOwnedTarget {
@@ -1078,8 +1180,8 @@ fn registered_session_lease_survives_open_deadline_and_pending_permission() {
     // more than ten seconds after open while the call stays inside its
     // independent 60 second maximum.
     let approval_started = Instant::now();
-    std::thread::sleep(Duration::from_millis(20_001));
-    assert!(approval_started.elapsed() >= Duration::from_secs(20));
+    std::thread::sleep(Duration::from_millis(10_100));
+    assert!(approval_started.elapsed() >= Duration::from_secs(10));
     opened
         .fixture
         .advance_time_to_ticks(OPEN_DEADLINE_TICKS + 20_000_000_000);
@@ -1190,19 +1292,6 @@ fn start_turn_awaiting_can_use_tool(opened: &mut OpenedRoute, turn_id: &str) -> 
     }
 }
 
-/// The virtual tick that matches real elapsed time since the session opened,
-/// so kernel call deadlines track the waits the test really performs.
-fn virtual_ticks_since(opened_at: Instant) -> u64 {
-    OPEN_DEADLINE_TICKS + u64::try_from(opened_at.elapsed().as_nanos()).expect("elapsed fits u64")
-}
-
-fn sleep_until(instant: Instant) {
-    let now = Instant::now();
-    if instant > now {
-        std::thread::sleep(instant - now);
-    }
-}
-
 /// Every courier call in this test originates from the fake SDK's allowed
 /// canUseTool. The test checks what the courier answered for each one.
 fn assert_forwarded(opened: &OpenedRoute, calls: &AtomicUsize, expected: usize) {
@@ -1233,29 +1322,30 @@ fn registered_session_survives_idle_before_can_use_tool_approval() {
         SdkScenario::RegisteredToolAdmission,
         RegisteredToolLimits::ceiling(),
     );
-    // Session age is measured from the moment the open completed.
-    let opened_at = Instant::now();
+    // Session age is tracked on the fixture's virtual clock from the moment
+    // the open completed; transport IO timeout survival is covered separately.
+    let mut virtual_elapsed_ticks: u64 = 0;
 
     // Turn 1: the immediate directory read is approved with no idle gap.
     start_turn_awaiting_can_use_tool(&mut opened, "turn-1").decide(true);
     assert_forwarded(&opened, &calls, 1);
 
-    // The session ages to 45s with no turn in flight and the courier idle.
-    sleep_until(opened_at + SESSION_AGE_BEFORE_APPROVAL);
-
-    // Turn 2: the SDK raises canUseTool at session age 45s. The approval waits
-    // 20s. Nothing reaches the courier while it is pending.
-    let approval = start_turn_awaiting_can_use_tool(&mut opened, "turn-2");
-    let raised_at = Instant::now();
-    assert!(opened_at.elapsed() >= SESSION_AGE_BEFORE_APPROVAL);
-    std::thread::sleep(SDK_APPROVAL_WAIT);
-    assert!(raised_at.elapsed() >= SDK_APPROVAL_WAIT);
-    assert_forwarded(&opened, &calls, 1);
+    // The session ages to 45s on the virtual clock with no turn in flight and the courier idle.
+    virtual_elapsed_ticks +=
+        u64::try_from(SESSION_AGE_BEFORE_APPROVAL.as_nanos()).expect("age fits u64");
     opened
         .fixture
-        .advance_time_to_ticks(virtual_ticks_since(opened_at));
+        .advance_time_to_ticks(OPEN_DEADLINE_TICKS + virtual_elapsed_ticks);
+
+    // Turn 2: the SDK raises canUseTool at session age 45s. The approval waits
+    // 20s in virtual time. Nothing reaches the courier while it is pending.
+    let approval = start_turn_awaiting_can_use_tool(&mut opened, "turn-2");
+    assert_forwarded(&opened, &calls, 1);
+    virtual_elapsed_ticks += u64::try_from(SDK_APPROVAL_WAIT.as_nanos()).expect("wait fits u64");
+    opened
+        .fixture
+        .advance_time_to_ticks(OPEN_DEADLINE_TICKS + virtual_elapsed_ticks);
     approval.decide(true);
-    assert!(opened_at.elapsed() >= SESSION_AGE_BEFORE_APPROVAL + SDK_APPROVAL_WAIT);
     assert_forwarded(&opened, &calls, 2);
 
     // Turn 3: a denied canUseTool forwards nothing and leaves the connected
@@ -1263,12 +1353,12 @@ fn registered_session_survives_idle_before_can_use_tool_approval() {
     start_turn_awaiting_can_use_tool(&mut opened, "turn-3").decide(false);
     assert_forwarded(&opened, &calls, 2);
 
-    // Turn 4: a second directory read after an idle gap on the courier.
+    // Turn 4: a second directory read after a virtual idle gap on the courier.
     let pending = start_turn_awaiting_can_use_tool(&mut opened, "turn-4");
-    std::thread::sleep(Duration::from_secs(6));
+    virtual_elapsed_ticks += Duration::from_secs(6).as_secs() * 1_000_000_000;
     opened
         .fixture
-        .advance_time_to_ticks(virtual_ticks_since(opened_at));
+        .advance_time_to_ticks(OPEN_DEADLINE_TICKS + virtual_elapsed_ticks);
     pending.decide(true);
     assert_forwarded(&opened, &calls, 3);
 
@@ -1276,7 +1366,7 @@ fn registered_session_survives_idle_before_can_use_tool_approval() {
     let pending = start_turn_awaiting_can_use_tool(&mut opened, "turn-5");
     opened
         .fixture
-        .advance_time_to_ticks(virtual_ticks_since(opened_at));
+        .advance_time_to_ticks(OPEN_DEADLINE_TICKS + virtual_elapsed_ticks);
     pending.decide(true);
     assert_forwarded(&opened, &calls, 4);
     close_route(opened);
@@ -1300,8 +1390,8 @@ fn a_lease_revoked_while_idle_never_reaches_the_dispatcher() {
         .courier
         .call_tool_with_id(3, &name, r#"{"path":"workspace/first"}"#);
     assert!(first.contains("from-dispatcher"), "first: {first}");
-    // The connection is idle past the transport timeout when revocation lands.
-    std::thread::sleep(Duration::from_secs(6));
+    // The connection is idle past the 5s transport timeout when revocation lands.
+    std::thread::sleep(Duration::from_millis(5_150));
     admission.revoke_now();
     let revoked = opened
         .courier

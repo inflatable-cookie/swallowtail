@@ -51,6 +51,7 @@ pub(super) struct Shared {
     pub(super) changed: Condvar,
     pub(super) credential_acquisitions: AtomicUsize,
     pub(super) cleanup: Mutex<Vec<CleanupEvent>>,
+    pub(super) cleanup_changed: Condvar,
     pub(super) time: Mutex<TimeState>,
     /// Scopes the fixture host accepted for its own reaping, recorded so tests
     /// can tell ownership transfer from a join.
@@ -102,6 +103,7 @@ impl SdkFixtureHost {
                 changed: Condvar::new(),
                 credential_acquisitions: AtomicUsize::new(0),
                 cleanup: Mutex::new(Vec::new()),
+                cleanup_changed: Condvar::new(),
                 time: Mutex::new(TimeState {
                     now: 1_000,
                     fire_through: None,
@@ -380,15 +382,23 @@ impl SdkFixtureHost {
     /// the public future returns can race them.
     pub fn wait_for_cleanup(&self, event: CleanupEvent) {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-        loop {
-            if self.cleanup_events().contains(&event) {
-                return;
-            }
+        let mut events = self
+            .shared
+            .cleanup
+            .lock()
+            .expect("SDK fixture cleanup lock poisoned");
+        while !events.contains(&event) {
+            let remaining = deadline.saturating_duration_since(std::time::Instant::now());
             assert!(
-                std::time::Instant::now() < deadline,
+                !remaining.is_zero(),
                 "host cleanup never recorded {event:?}"
             );
-            std::thread::sleep(std::time::Duration::from_millis(10));
+            let (next, _) = self
+                .shared
+                .cleanup_changed
+                .wait_timeout(events, remaining)
+                .expect("SDK fixture cleanup lock poisoned");
+            events = next;
         }
     }
 

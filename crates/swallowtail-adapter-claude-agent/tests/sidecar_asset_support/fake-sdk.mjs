@@ -7,7 +7,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import {
   closeSync,
-  fsyncSync,
   openSync,
   renameSync,
   writeFileSync,
@@ -51,7 +50,6 @@ function record() {
   const descriptor = openSync(TEMP_OBSERVATIONS, "w");
   try {
     writeSync(descriptor, JSON.stringify(observed));
-    fsyncSync(descriptor);
   } finally {
     closeSync(descriptor);
   }

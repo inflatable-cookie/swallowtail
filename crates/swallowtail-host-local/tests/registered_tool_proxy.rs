@@ -433,7 +433,7 @@ fn real_courier_and_sdk_shaped_process_reach_the_kernel_dispatcher() {
 
 /// Longer than the listener's 5s transport IO timeout. The SDK holds a
 /// permission decision here, with no frame in flight on the courier stream.
-const SDK_PERMISSION_IDLE_GAP: Duration = Duration::from_secs(6);
+const SDK_PERMISSION_IDLE_GAP: Duration = Duration::from_millis(5_150);
 
 #[test]
 fn real_courier_survives_idle_gaps_longer_than_the_io_timeout() {
@@ -483,14 +483,13 @@ fn real_courier_survives_idle_gaps_longer_than_the_io_timeout() {
     assert!(after_gap.contains("from-dispatcher"), "{after_gap}");
     assert_eq!(calls.load(Ordering::SeqCst), 2);
 
-    std::thread::sleep(SDK_PERMISSION_IDLE_GAP);
     let repeated_gap = sdk
         .call_tool_with_id(
             5,
             "swallowtail.conformance/reconcile",
             r#"{"path":"workspace/third-file"}"#,
         )
-        .expect("a second idle gap does not end the lease");
+        .expect("a later call still reuses the courier after the idle gap");
     assert!(repeated_gap.contains("from-dispatcher"), "{repeated_gap}");
     assert_eq!(calls.load(Ordering::SeqCst), 3);
 

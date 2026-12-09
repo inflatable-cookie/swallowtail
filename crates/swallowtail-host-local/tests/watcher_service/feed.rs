@@ -62,20 +62,20 @@ fn silent_fast_watcher_emits_accepted_running_and_terminal() {
 
 #[test]
 fn interleaved_watchers_preserve_host_order_without_regression() {
-    let local = watcher_host("sleep", 4);
+    let local = watcher_host("wait-for-eof", 4);
     let watcher = local.services().watcher().expect("watcher").clone();
     let turn = runtime_turn("turn-interleaved");
     let mut feed = block_on(watcher.open_lifecycle_feed(turn.clone())).expect("feed");
     let first = block_on(watcher.accept_start(
         turn.clone(),
         WatcherRequester::Model,
-        operation_data("sleep-operation"),
+        operation_data("wait-for-eof-operation"),
     ))
     .expect("first starts");
     let second = block_on(watcher.accept_start(
         turn.clone(),
         WatcherRequester::Operator,
-        operation_data("sleep-operation"),
+        operation_data("wait-for-eof-operation"),
     ))
     .expect("second starts");
     block_on(watcher.request_stop(
@@ -134,14 +134,14 @@ fn explicit_close_then_retry_does_not_treat_the_old_subscription_as_current() {
 
 #[test]
 fn stop_and_join_publishes_terminal_for_an_active_watcher() {
-    let local = watcher_host("sleep", 2);
+    let local = watcher_host("wait-for-eof", 2);
     let watcher = local.services().watcher().expect("watcher").clone();
     let turn = runtime_turn("turn-cleanup-terminal");
     let mut feed = block_on(watcher.open_lifecycle_feed(turn.clone())).expect("feed");
     let started = block_on(watcher.accept_start(
         turn.clone(),
         WatcherRequester::Operator,
-        operation_data("sleep-operation"),
+        operation_data("wait-for-eof-operation"),
     ))
     .expect("start");
     let _ = drain_until_count(&mut feed, 2, Duration::from_secs(2));

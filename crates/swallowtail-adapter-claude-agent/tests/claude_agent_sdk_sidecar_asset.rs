@@ -25,113 +25,135 @@ const EVIDENCE_BOUNDS: &str = include_str!("fixtures/claude-agent-sdk/model-evid
 const CARD126_SELECTED_SKILL: &str =
     include_str!("fixtures/claude-agent-sdk-v1/selected-skill-bundle-card126.json");
 
+fn for_each_parallel<T: Sync>(items: &[T], work: impl Fn(usize, &T) + Sync) {
+    let workers = std::thread::available_parallelism()
+        .map_or(4, std::num::NonZeroUsize::get)
+        .clamp(1, items.len().max(1))
+        .min(8);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(|| {
+                loop {
+                    let index = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(item) = items.get(index) else {
+                        break;
+                    };
+                    work(index, item);
+                }
+            });
+        }
+    });
+}
+
 #[test]
 fn all_maintained_pairs_flow_from_prepared_plan_into_the_shipped_sidecar() {
     assert_eq!(ClaudeAgentSdkPackageNativePair::MAINTAINED.len(), 50);
-    for (index, pair) in ClaudeAgentSdkPackageNativePair::MAINTAINED[..12]
-        .iter()
-        .copied()
-        .enumerate()
-    {
-        let host_id = swallowtail_core::ExecutionHostId::new(format!(
-            "claude-agent-sdk.fixture.pair-{index}"
-        ))
-        .expect("fixture host id is valid");
-        let preparation = preparation(host_id.clone());
-        let preparation = if pair == ClaudeAgentSdkPackageNativePair::DEFAULT {
-            preparation
-        } else {
-            preparation.with_package_native_pair(pair)
-        };
-        let prepared = prepare_claude_agent_sdk_session(
-            preparation,
-            swallowtail_runtime::SessionOptions::default(),
-        )
-        .expect("each maintained exact pair prepares");
-        let plan_versions: Vec<_> = prepared
-            .plan()
-            .interface_versions()
-            .map(|binding| (binding.axis().as_str(), binding.version().as_str()))
-            .collect();
-        assert!(plan_versions.contains(&(CLAUDE_AGENT_SDK_PACKAGE_AXIS, pair.package_version())));
-        assert!(plan_versions.contains(&(CLAUDE_AGENT_SDK_NATIVE_AXIS, pair.native_version())));
+    for_each_parallel(
+        &ClaudeAgentSdkPackageNativePair::MAINTAINED[..12],
+        |index, &pair| {
+            let host_id = swallowtail_core::ExecutionHostId::new(format!(
+                "claude-agent-sdk.fixture.pair-{index}"
+            ))
+            .expect("fixture host id is valid");
+            let preparation = preparation(host_id.clone());
+            let preparation = if pair == ClaudeAgentSdkPackageNativePair::DEFAULT {
+                preparation
+            } else {
+                preparation.with_package_native_pair(pair)
+            };
+            let prepared = prepare_claude_agent_sdk_session(
+                preparation,
+                swallowtail_runtime::SessionOptions::default(),
+            )
+            .expect("each maintained exact pair prepares");
+            let plan_versions: Vec<_> = prepared
+                .plan()
+                .interface_versions()
+                .map(|binding| (binding.axis().as_str(), binding.version().as_str()))
+                .collect();
+            assert!(
+                plan_versions.contains(&(CLAUDE_AGENT_SDK_PACKAGE_AXIS, pair.package_version()))
+            );
+            assert!(plan_versions.contains(&(CLAUDE_AGENT_SDK_NATIVE_AXIS, pair.native_version())));
 
-        let listing_host = SdkFixtureHost::new(SdkScenario::SessionListing);
-        let listing = block_on(prepared.list_sessions(listing_host.services(host_id.clone())))
-            .expect("prepared listing carries the selected pair");
-        assert_eq!(listing.len(), 1);
-        let list = listing_host
-            .inputs()
-            .into_iter()
-            .find(|record| record["command"] == "list_sessions")
-            .expect("driver emitted its list launch record");
-        assert_eq!(list["params"]["expectedSdkVersion"], pair.package_version());
-        assert_eq!(
-            list["params"]["expectedNativeVersion"],
-            pair.native_version()
-        );
+            let listing_host = SdkFixtureHost::new(SdkScenario::SessionListing);
+            let listing = block_on(prepared.list_sessions(listing_host.services(host_id.clone())))
+                .expect("prepared listing carries the selected pair");
+            assert_eq!(listing.len(), 1);
+            let list = listing_host
+                .inputs()
+                .into_iter()
+                .find(|record| record["command"] == "list_sessions")
+                .expect("driver emitted its list launch record");
+            assert_eq!(list["params"]["expectedSdkVersion"], pair.package_version());
+            assert_eq!(
+                list["params"]["expectedNativeVersion"],
+                pair.native_version()
+            );
 
-        // Open once through the public prepared facade and capture the exact
-        // private launch message produced by the real driver.
-        let fixture_host = SdkFixtureHost::new(SdkScenario::Complete);
-        let services = fixture_host.services(host_id);
-        let session = block_on(prepared.open_route_session(services.clone()))
-            .expect("prepared facade opens its selected pair");
-        let open = fixture_host
-            .inputs()
-            .into_iter()
-            .find(|record| record["command"] == "open")
-            .expect("driver emitted its open launch record");
-        assert_eq!(open["params"]["expectedSdkVersion"], pair.package_version());
-        assert_eq!(
-            open["params"]["expectedNativeVersion"],
-            pair.native_version()
-        );
-        let cleanup = block_on(Box::new(session).close(cleanup_request(), services));
-        assert!(matches!(
-            cleanup,
-            swallowtail_runtime::CleanupOutcome::Clean
-                | swallowtail_runtime::CleanupOutcome::Degraded(_)
-        ));
+            // Open once through the public prepared facade and capture the exact
+            // private launch message produced by the real driver.
+            let fixture_host = SdkFixtureHost::new(SdkScenario::Complete);
+            let services = fixture_host.services(host_id);
+            let session = block_on(prepared.open_route_session(services.clone()))
+                .expect("prepared facade opens its selected pair");
+            let open = fixture_host
+                .inputs()
+                .into_iter()
+                .find(|record| record["command"] == "open")
+                .expect("driver emitted its open launch record");
+            assert_eq!(open["params"]["expectedSdkVersion"], pair.package_version());
+            assert_eq!(
+                open["params"]["expectedNativeVersion"],
+                pair.native_version()
+            );
+            let cleanup = block_on(Box::new(session).close(cleanup_request(), services));
+            assert!(matches!(
+                cleanup,
+                swallowtail_runtime::CleanupOutcome::Clean
+                    | swallowtail_runtime::CleanupOutcome::Degraded(_)
+            ));
 
-        // Feed that same driver-produced launch configuration to the actual
-        // shipped sidecar, with matching deterministic package and manifest
-        // fixtures. This exercises the baseline and every interior pair.
-        let mut sidecar = SidecarProcess::start_package_native_pair(
-            pair.package_version(),
-            pair.native_version(),
-        );
-        let sidecar_open = sidecar.command("open-1", "open", open["params"].clone());
-        assert_eq!(
-            sidecar_open["success"],
-            true,
-            "the shipped sidecar opens {} / {}: {sidecar_open}",
-            pair.package_version(),
-            pair.native_version()
-        );
-        assert_eq!(sidecar_open["data"]["sdkVersion"], pair.package_version());
-        assert_eq!(sidecar_open["data"]["nativeVersion"], pair.native_version());
-        assert!(sidecar.sdk_was_constructed());
-        let listing = sidecar.command(
-            "list-sessions-1",
-            "list_sessions",
-            json!({
-                "cwd": sidecar.cwd(),
-                "limit": 1000,
-                "offset": 0,
-                "expectedSdkVersion": pair.package_version(),
-                "expectedNativeVersion": pair.native_version(),
-            }),
-        );
-        assert_eq!(
-            listing["success"], true,
-            "list preserves selected pair: {listing}"
-        );
-        assert_eq!(
-            sidecar.command("close-1", "close", json!({"joinBoundMs": 2_000}))["success"],
-            true
-        );
-    }
+            // Feed that same driver-produced launch configuration to the actual
+            // shipped sidecar, with matching deterministic package and manifest
+            // fixtures. This exercises the baseline and every interior pair.
+            let mut sidecar = SidecarProcess::start_package_native_pair(
+                pair.package_version(),
+                pair.native_version(),
+            );
+            let sidecar_open = sidecar.command("open-1", "open", open["params"].clone());
+            assert_eq!(
+                sidecar_open["success"],
+                true,
+                "the shipped sidecar opens {} / {}: {sidecar_open}",
+                pair.package_version(),
+                pair.native_version()
+            );
+            assert_eq!(sidecar_open["data"]["sdkVersion"], pair.package_version());
+            assert_eq!(sidecar_open["data"]["nativeVersion"], pair.native_version());
+            assert!(sidecar.sdk_was_constructed());
+            let listing = sidecar.command(
+                "list-sessions-1",
+                "list_sessions",
+                json!({
+                    "cwd": sidecar.cwd(),
+                    "limit": 1000,
+                    "offset": 0,
+                    "expectedSdkVersion": pair.package_version(),
+                    "expectedNativeVersion": pair.native_version(),
+                }),
+            );
+            assert_eq!(
+                listing["success"], true,
+                "list preserves selected pair: {listing}"
+            );
+            assert_eq!(
+                sidecar.command("close-1", "close", json!({"joinBoundMs": 2_000}))["success"],
+                true
+            );
+        },
+    );
 }
 
 #[test]
@@ -155,10 +177,11 @@ fn assert_pair_bindings(first: &str, last: &str) {
         .expect("first retained pair is maintained");
     let last = ClaudeAgentSdkPackageNativePair::from_package_version(last)
         .expect("last retained pair is maintained");
-    for pair in pairs
+    let selected: Vec<_> = pairs
         .into_iter()
         .filter(|pair| (first..=last).contains(pair))
-    {
+        .collect();
+    for_each_parallel(&selected, |_, &pair| {
         let host_id = swallowtail_core::ExecutionHostId::new(format!(
             "claude-agent-sdk.fixture.new-pair-{}",
             pair.package_version()
@@ -241,7 +264,7 @@ fn assert_pair_bindings(first: &str, last: &str) {
             sidecar.command("close-1", "close", json!({"joinBoundMs": 2_000}))["success"],
             true
         );
-    }
+    });
 }
 
 #[test]
@@ -596,6 +619,7 @@ fn unrelated_ancestor_identity_is_unverifiable_before_sdk_construction() {
 fn model_evidence_bounds_and_controls_match_the_shared_fixture_table() {
     let cases: Value =
         serde_json::from_str(EVIDENCE_BOUNDS).expect("model evidence bounds fixture is valid JSON");
+    let mut work = Vec::new();
     for case in cases
         .as_array()
         .expect("model evidence fixture is an array")
@@ -608,32 +632,34 @@ fn model_evidence_bounds_and_controls_match_the_shared_fixture_table() {
             .expect("fixture repeat is a usize");
         let value = unit.repeat(repeat);
         let valid = case["valid"].as_bool().expect("fixture validity");
-
         for scenario in ["model-evidence-requested", "model-evidence-effective"] {
-            let mut sidecar = SidecarProcess::start_model_evidence_case(scenario, &value);
-            let requested_model = if scenario == "model-evidence-requested" {
-                value.clone()
-            } else {
-                "fixture-requested".to_owned()
-            };
-            let open = sidecar.command(
-                "open-1",
-                "open",
-                json!({"cwd": sidecar.cwd(), "model": requested_model}),
-            );
-            assert_eq!(open["success"], true, "fixture open for {name}/{scenario}");
-            let response = sidecar.command("query-1", "query", json!({"text": "first turn"}));
-            assert_eq!(response["failure"]["code"], "supported_model_rejected");
-            let diagnostic = sidecar.next_diagnostic();
-            assert_eq!(
-                diagnostic.get("evidence").is_some(),
-                valid,
-                "sidecar predicate for {name}/{scenario}"
-            );
-            let close = sidecar.command("close-1", "close", json!({"joinBoundMs": 2_000}));
-            assert_eq!(close["success"], true);
+            work.push((name, value.clone(), valid, scenario));
         }
     }
+    for_each_parallel(&work, |_, (name, value, valid, scenario)| {
+        let mut sidecar = SidecarProcess::start_model_evidence_case(scenario, value);
+        let requested_model = if *scenario == "model-evidence-requested" {
+            value.clone()
+        } else {
+            "fixture-requested".to_owned()
+        };
+        let open = sidecar.command(
+            "open-1",
+            "open",
+            json!({"cwd": sidecar.cwd(), "model": requested_model}),
+        );
+        assert_eq!(open["success"], true, "fixture open for {name}/{scenario}");
+        let response = sidecar.command("query-1", "query", json!({"text": "first turn"}));
+        assert_eq!(response["failure"]["code"], "supported_model_rejected");
+        let diagnostic = sidecar.next_diagnostic();
+        assert_eq!(
+            diagnostic.get("evidence").is_some(),
+            *valid,
+            "sidecar predicate for {name}/{scenario}"
+        );
+        let close = sidecar.command("close-1", "close", json!({"joinBoundMs": 2_000}));
+        assert_eq!(close["success"], true);
+    });
 }
 
 #[test]

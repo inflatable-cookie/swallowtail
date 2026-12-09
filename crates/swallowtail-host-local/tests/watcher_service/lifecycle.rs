@@ -10,7 +10,7 @@ use swallowtail_runtime::{CleanupOutcome, WatcherWaitOptions, WatcherWaitReprese
 
 #[test]
 fn watcher_stop_is_idempotent_and_wait_reports_the_joined_stop() {
-    let local = watcher_host("sleep", 2);
+    let local = watcher_host("wait-for-eof", 2);
     let watcher = local
         .services()
         .watcher()
@@ -20,7 +20,7 @@ fn watcher_stop_is_idempotent_and_wait_reports_the_joined_stop() {
     let watcher_id = block_on(watcher.accept_start(
         turn,
         WatcherRequester::Model,
-        operation_data("sleep-operation"),
+        operation_data("wait-for-eof-operation"),
     ))
     .expect("stoppable watcher starts")
     .watcher_id()
@@ -57,7 +57,7 @@ fn watcher_stop_is_idempotent_and_wait_reports_the_joined_stop() {
 
 #[test]
 fn watcher_operator_stop_is_idempotent_against_the_same_registry() {
-    let local = watcher_host("sleep", 2);
+    let local = watcher_host("wait-for-eof", 2);
     let watcher = local
         .services()
         .watcher()
@@ -67,7 +67,7 @@ fn watcher_operator_stop_is_idempotent_against_the_same_registry() {
     let watcher_id = block_on(watcher.accept_start(
         turn,
         WatcherRequester::Operator,
-        operation_data("sleep-operation"),
+        operation_data("wait-for-eof-operation"),
     ))
     .expect("operator-started watcher starts")
     .watcher_id()
@@ -104,12 +104,12 @@ fn watcher_operator_stop_is_idempotent_against_the_same_registry() {
 
 #[test]
 fn watcher_capacity_and_foreign_stop_fail_closed() {
-    let local = watcher_host("sleep", 1);
+    let local = watcher_host("wait-for-eof", 1);
     let watcher = local
         .services()
         .watcher()
         .expect("local composition includes watcher");
-    let operation = operation_data("sleep-operation");
+    let operation = operation_data("wait-for-eof-operation");
     let turn = runtime_turn("turn-capacity");
     let first =
         block_on(watcher.accept_start(turn.clone(), WatcherRequester::Operator, operation.clone()))
@@ -124,7 +124,7 @@ fn watcher_capacity_and_foreign_stop_fail_closed() {
     let foreign_started = block_on(watcher.accept_start(
         runtime_turn("turn-foreign"),
         WatcherRequester::Model,
-        operation_data("sleep-operation"),
+        operation_data("wait-for-eof-operation"),
     ))
     .expect("foreign turn watcher starts");
     let foreign = block_on(watcher.request_stop(
@@ -159,7 +159,7 @@ fn watcher_capacity_and_foreign_stop_fail_closed() {
 
 #[test]
 fn watcher_stop_and_join_retires_owned_identities() {
-    let local = watcher_host("sleep", 2);
+    let local = watcher_host("wait-for-eof", 2);
     let watcher = local
         .services()
         .watcher()
@@ -169,7 +169,7 @@ fn watcher_stop_and_join_retires_owned_identities() {
     let watcher_id = block_on(watcher.accept_start(
         turn.clone(),
         WatcherRequester::Operator,
-        operation_data("sleep-operation"),
+        operation_data("wait-for-eof-operation"),
     ))
     .expect("managed watcher starts")
     .watcher_id()
@@ -220,7 +220,7 @@ fn watcher_stop_and_join_retires_owned_identities() {
 
 #[test]
 fn watcher_wait_is_pending_before_poll_and_drop_allows_deadline_cleanup() {
-    let local = watcher_host("sleep", 2);
+    let local = watcher_host("wait-for-eof", 2);
     let watcher = local
         .services()
         .watcher()
@@ -230,7 +230,7 @@ fn watcher_wait_is_pending_before_poll_and_drop_allows_deadline_cleanup() {
     let watcher_id = block_on(watcher.accept_start(
         turn.clone(),
         WatcherRequester::Model,
-        operation_data("sleep-operation"),
+        operation_data("wait-for-eof-operation"),
     ))
     .expect("watcher starts")
     .watcher_id()
@@ -256,7 +256,7 @@ fn watcher_wait_is_pending_before_poll_and_drop_allows_deadline_cleanup() {
 
 #[test]
 fn watcher_process_groups_are_foreign_safe() {
-    let local = watcher_host("sleep", 2);
+    let local = watcher_host("wait-for-eof", 2);
     let watcher = local
         .services()
         .watcher()
@@ -266,13 +266,13 @@ fn watcher_process_groups_are_foreign_safe() {
     let first = block_on(watcher.accept_start(
         first_turn.clone(),
         WatcherRequester::Model,
-        operation_data("sleep-operation"),
+        operation_data("wait-for-eof-operation"),
     ))
     .expect("first watcher starts");
     let second = block_on(watcher.accept_start(
         second_turn.clone(),
         WatcherRequester::Model,
-        operation_data("sleep-operation"),
+        operation_data("wait-for-eof-operation"),
     ))
     .expect("second watcher starts");
 

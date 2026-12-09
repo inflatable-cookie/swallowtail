@@ -138,6 +138,8 @@ fn an_inherited_liveness_descriptor_reaches_eof_while_a_descendant_is_alive() {
         if ($pid == 0) {
             close $read;
             close $write;            # drop the inherited liveness descriptor
+            open(STDOUT, '>', '/dev/null') or die "stdout";
+            open(STDERR, '>', '/dev/null') or die "stderr";
             exec('/bin/sleep', '30') or die "exec";
         }
         close $write;                # parent releases its own write end

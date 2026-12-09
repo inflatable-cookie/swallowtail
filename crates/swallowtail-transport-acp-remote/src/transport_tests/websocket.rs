@@ -189,17 +189,24 @@ pub(super) async fn websocket_cancel_and_deadline_close_owned_connection() {
 }
 
 pub(super) async fn websocket_hanging_connect_fails_within_deadline() {
+    use swallowtail_runtime::{Deadline, MonotonicInstant};
+
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
+    let (accepted_tx, accepted_rx) = tokio::sync::oneshot::channel();
+    let (release_tx, release_rx) = tokio::sync::oneshot::channel::<()>();
     let server = tokio::spawn(async move {
         // Accept the TCP connection, hold it open, and never answer the
         // upgrade handshake.
         let (stream, _) = listener.accept().await.unwrap();
         let _open = stream;
-        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        let _ = accepted_tx.send(());
+        let _ = release_rx.await;
     });
-    let time = Arc::new(super::host::ElapsedTimeService::new());
-    let deadline = time.deadline(std::time::Duration::from_millis(500));
+    let clock = super::host::ManualClock::new(100);
+    let time: Arc<dyn swallowtail_runtime::TimeService> =
+        Arc::new(super::host::ManualClockHandle(Arc::clone(&clock)));
+    let deadline = Deadline::at(MonotonicInstant::from_ticks(200));
     let endpoint = Url::parse(&format!("ws://{address}/acp")).unwrap();
     let (_commands, command_rx, event_tx, _events, ready_tx, _ready_rx) = channels().await;
     let worker = tokio::spawn(crate::websocket::run(
@@ -210,18 +217,24 @@ pub(super) async fn websocket_hanging_connect_fails_within_deadline() {
         Some(deadline),
         Some(time),
     ));
+    accepted_rx.await.unwrap();
+    clock.advance_to(200);
     let error = tokio::time::timeout(std::time::Duration::from_secs(5), worker)
         .await
         .expect("hanging WebSocket connect fails within the deadline")
         .unwrap()
         .expect_err("hanging WebSocket connect fails transport");
     assert_eq!(error.kind(), RemoteAcpErrorKind::DeadlineExceeded);
+    let _ = release_tx.send(());
     server.await.unwrap();
 }
 
 pub(super) async fn websocket_silent_peer_fails_within_deadline() {
+    use swallowtail_runtime::{Deadline, MonotonicInstant};
+
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
+    let (release_tx, release_rx) = tokio::sync::oneshot::channel::<()>();
     let server = tokio::spawn(async move {
         let (stream, _) = listener.accept().await.unwrap();
         let _socket = async_tungstenite::tokio::accept_hdr_async(
@@ -231,10 +244,12 @@ pub(super) async fn websocket_silent_peer_fails_within_deadline() {
         .await
         .unwrap();
         // Hold the connection open without answering any message.
-        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        let _ = release_rx.await;
     });
-    let time = Arc::new(super::host::ElapsedTimeService::new());
-    let deadline = time.deadline(std::time::Duration::from_millis(500));
+    let clock = super::host::ManualClock::new(100);
+    let time: Arc<dyn swallowtail_runtime::TimeService> =
+        Arc::new(super::host::ManualClockHandle(Arc::clone(&clock)));
+    let deadline = Deadline::at(MonotonicInstant::from_ticks(200));
     let endpoint = Url::parse(&format!("ws://{address}/acp")).unwrap();
     let (mut commands, command_rx, event_tx, _events, ready_tx, ready_rx) = channels().await;
     let worker = tokio::spawn(crate::websocket::run(
@@ -247,12 +262,15 @@ pub(super) async fn websocket_silent_peer_fails_within_deadline() {
     ));
     ready_rx.await.unwrap().unwrap();
     send(&mut commands, initialize()).await;
+    tokio::task::yield_now().await;
+    clock.advance_to(200);
     let error = tokio::time::timeout(std::time::Duration::from_secs(5), worker)
         .await
         .expect("silent WebSocket peer fails within the deadline")
         .unwrap()
         .expect_err("silent WebSocket peer fails transport");
     assert_eq!(error.kind(), RemoteAcpErrorKind::DeadlineExceeded);
+    let _ = release_tx.send(());
     server.await.unwrap();
 }
 

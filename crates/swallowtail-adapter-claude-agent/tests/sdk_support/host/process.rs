@@ -76,6 +76,7 @@ impl ProcessHandle for SdkFixtureProcess {
                     .lock()
                     .expect("SDK fixture state lock poisoned");
                 state.input.push(value.clone());
+                self.shared.changed.notify_all();
                 let hold_open_rejection = !state.holding
                     && state.hold_open_rejection
                     && self.scenario == super::super::host::SdkScenario::OpenRejected
@@ -256,6 +257,7 @@ impl SdkFixtureProcess {
             .lock()
             .expect("SDK fixture cleanup lock poisoned")
             .push(event);
+        self.shared.cleanup_changed.notify_all();
     }
 
     fn stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {

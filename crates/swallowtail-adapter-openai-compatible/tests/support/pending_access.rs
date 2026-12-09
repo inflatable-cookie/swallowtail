@@ -3,11 +3,10 @@ use crate::{EndpointDescriptor, EndpointPreset};
 use futures_channel::oneshot;
 use futures_executor::block_on;
 use futures_util::future::{Either, join, select};
-use futures_util::task::AtomicWaker;
 use std::future::{Future, pending, poll_fn};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::task::Poll;
+use std::task::{Poll, Waker};
 use std::time::Duration;
 use swallowtail_core::EndpointAudience;
 use swallowtail_runtime::{
@@ -26,7 +25,7 @@ struct ManualClock(Arc<ClockState>);
 #[derive(Default)]
 struct ClockState {
     ticks: AtomicU64,
-    waiter: AtomicWaker,
+    waiters: Mutex<Vec<Waker>>,
 }
 
 impl ManualClock {
@@ -34,7 +33,16 @@ impl ManualClock {
         self.0
             .ticks
             .store(deadline.instant().ticks(), Ordering::SeqCst);
-        self.0.waiter.wake();
+        let waiters = std::mem::take(
+            &mut *self
+                .0
+                .waiters
+                .lock()
+                .expect("manual clock waiters lock poisoned"),
+        );
+        for waiter in waiters {
+            waiter.wake();
+        }
     }
 }
 
@@ -46,11 +54,21 @@ impl TimeService for ManualClock {
     fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
         let clock = self.clone();
         Box::pin(poll_fn(move |context| {
-            clock.0.waiter.register(context.waker());
+            let mut waiters = clock
+                .0
+                .waiters
+                .lock()
+                .expect("manual clock waiters lock poisoned");
             let now = clock.now();
             if now >= deadline.instant() {
                 Poll::Ready(DeadlineObservation::new(deadline, now))
             } else {
+                if !waiters
+                    .iter()
+                    .any(|existing| existing.will_wake(context.waker()))
+                {
+                    waiters.push(context.waker().clone());
+                }
                 Poll::Pending
             }
         }))

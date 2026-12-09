@@ -5,6 +5,7 @@ release_internal_patch_packages=(
   swallowtail-idioms
   swallowtail-protocol-acp
   swallowtail-protocol-openai-chat
+  swallowtail-protocol-sse
   swallowtail-runtime
   swallowtail-testkit
   swallowtail-transport-acp-remote
@@ -24,6 +25,7 @@ done
 release_stage_1=(
   swallowtail-core
   swallowtail-protocol-acp
+  swallowtail-protocol-sse
   swallowtail-protocol-openai-chat
 )
 

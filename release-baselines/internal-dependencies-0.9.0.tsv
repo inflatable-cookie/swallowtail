@@ -23,6 +23,7 @@ swallowtail-adapter-pi	swallowtail-runtime	^0.9.0
 swallowtail-host-local	swallowtail-core	^0.9.0
 swallowtail-host-local	swallowtail-runtime	^0.9.0
 swallowtail-idioms	swallowtail-core	^0.9.0
+swallowtail-protocol-openai-chat	swallowtail-protocol-sse	^0.9.0
 swallowtail-runtime	swallowtail-core	^0.9.0
 swallowtail-runtime	swallowtail-idioms	^0.9.0
 swallowtail-testkit	swallowtail-core	^0.9.0
@@ -30,5 +31,7 @@ swallowtail-testkit	swallowtail-idioms	^0.9.0
 swallowtail-testkit	swallowtail-runtime	^0.9.0
 swallowtail-transport-acp-remote	swallowtail-core	^0.9.0
 swallowtail-transport-acp-remote	swallowtail-protocol-acp	^0.9.0
+swallowtail-transport-acp-remote	swallowtail-protocol-sse	^0.9.0
 swallowtail-transport-acp-remote	swallowtail-runtime	^0.9.0
+swallowtail-transport-http	swallowtail-protocol-sse	^0.9.0
 swallowtail-transport-http	swallowtail-runtime	^0.9.0

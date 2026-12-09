@@ -17,12 +17,12 @@ agent-client-protocol = "=5.6.1"
 async-tungstenite.workspace = true
 cookie_store = { version = "=0.22.1", default-features = false }
 futures-channel.workspace = true
-futures-core.workspace = true
 futures-util = { workspace = true, features = ["sink"] }
 reqwest = { version = "0.13", default-features = false, features = ["http2", "json", "rustls", "stream"] }
 serde_json.workspace = true
 swallowtail-core.workspace = true
 swallowtail-protocol-acp.workspace = true
+swallowtail-protocol-sse.workspace = true
 swallowtail-runtime.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt", "sync", "time"] }
 url.workspace = true

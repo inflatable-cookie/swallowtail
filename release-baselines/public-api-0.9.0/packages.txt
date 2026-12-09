@@ -10,6 +10,7 @@ swallowtail-host-local
 swallowtail-idioms
 swallowtail-protocol-acp
 swallowtail-protocol-openai-chat
+swallowtail-protocol-sse
 swallowtail-runtime
 swallowtail-testkit
 swallowtail-transport-acp-remote

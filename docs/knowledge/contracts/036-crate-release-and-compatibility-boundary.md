@@ -72,6 +72,7 @@ Protocols and transport:
 - `swallowtail-acp-client`
 - `swallowtail-protocol-acp`
 - `swallowtail-protocol-openai-chat`
+- `swallowtail-protocol-sse`
 - `swallowtail-transport-acp-remote`
 - `swallowtail-transport-http`
 

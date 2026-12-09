@@ -157,7 +157,8 @@ async fn send_sse(
 ) {
     let encoded = crate::wire::encode(message, 64 * 1024).unwrap();
     sender
-        .send_data(Bytes::from(format!("data: {encoded}\n\n")))
+        .send_data(Bytes::from(format!(": keep-alive\r\ndata: {encoded}\n\r")))
         .await
         .unwrap();
+    sender.send_data(Bytes::from_static(b"\n")).await.unwrap();
 }

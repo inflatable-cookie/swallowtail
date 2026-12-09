@@ -21,9 +21,10 @@ route; task 257 removed that package from the current source. Immutable
 30 packages and 36 routes. `v0.4.0` kept those 40 packages and added two
 routes, `pi.sdk-sidecar` and `claude-agent.sdk`, for a 49-route inventory.
 `v0.5.4` tags 40 packages and 50 routes, and `v0.6.0` tags 40 packages and 51
-routes by adding the additive `opencode.acp` route. The current source holds
-16 packages and 18 routes after the reviewed removals recorded in
+routes by adding the additive `opencode.acp` route. The immutable `v0.8.0` tag
+holds 16 packages and 18 routes after the reviewed removals in
 [Contract 036](../contracts/036-crate-release-and-compatibility-boundary.md#public-package-set).
+The current source adds the shared SSE codec.
 Historical inventories stay immutable.
 The immutable `v0.1.x` source tags contain 27 packages; `v0.2.0` and later tags
 contain 28 after adding `swallowtail-adapter-muse`. `swallowtail-adapter-command-code`
@@ -51,6 +52,7 @@ Protocols and transport:
 - `swallowtail-acp-client`
 - `swallowtail-protocol-acp`
 - `swallowtail-protocol-openai-chat`
+- `swallowtail-protocol-sse`
 - `swallowtail-transport-acp-remote`
 - `swallowtail-transport-http`
 
@@ -98,7 +100,7 @@ The owned OpenCode HTTP entry depends on `swallowtail-host-local` for binary
 approval and sandboxed process lifecycle on Darwin arm64.
 
 Release metadata, dependency topology, and semantic API checks distinguish the
-16-package current source and its 18-route inventory from the immutable
+17-package current source and its 18-route inventory from the immutable
 40-package, 51-route `v0.6.0` tag, the 40-package, 50-route `v0.5.4` tag, the
 47-route `v0.3.3` tag, and the
 30-package `v0.3.2` source.
@@ -152,12 +154,13 @@ in a Rust source tag.
 ## Candidate Shape
 
 The current package order places
-core and protocols first, idioms before runtime, then host support, testkit,
+core and protocols first, with SSE before the compatible-chat codec.
+Idioms comes before runtime, followed by host support, testkit,
 transport, and adapters. This keeps the
 runtime-to-idioms dependency resolvable from independently packaged source.
 `swallowtail-transport-http` sits beside `swallowtail-transport-acp-remote` in
 that transport stage; every `curl` HTTP/SSE adapter depends on it for its one
-bounded socket, SSE framing, timeout, cancellation and secret-header
+bounded socket, timeout, cancellation and secret-header
 implementation. `swallowtail-acp-client` sits alongside them in that stage and
 owns the shared ACP v1 client engine, activity projection, and HTTP MCP
 placement layer for the generic ACP adapter, abstracted over both stdio
@@ -169,10 +172,10 @@ The candidate is one clean canonical commit plus deterministic evidence:
 
 - exact commit and parent
 - clean worktree
-- 16-package current-source metadata and 34-edge topology, kept distinct from
+- 17-package current-source metadata and 37-edge topology, kept distinct from
   the immutable 41-package `v0.7.1` and `v0.7.0`, 40-package `v0.6.0`, `v0.5.4` and `v0.3.3`, 30-package
   `v0.3.2`, 28-package `v0.2.0` / `v0.3.1` and 27-package `v0.1.x` evidence
-- frozen 16-package current-source semantic API inventory and 18-route
+- frozen 17-package current-source semantic API inventory and 18-route
   inventory; semantic changes compare against the tagged `v0.8.0` baseline
   under Contract 036's minor-release and reviewed-removal rules
 - documented public API

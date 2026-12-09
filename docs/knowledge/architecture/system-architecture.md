@@ -19,8 +19,8 @@ capability cell, or validation recipe; those have other owners.
 
 ## Crate Families And Dependency Direction
 
-The workspace is sixteen current-source packages: one contract kernel, one
-runtime, one shared ACP client engine, three support crates, four protocol and
+The workspace is seventeen current-source packages: one contract kernel, one
+runtime, one shared ACP client engine, three support crates, five protocol and
 transport crates, and six provider adapters. Every adapter carries at
 least one production route; no package exists only as scaffolding. The root
 manifests own the exact roster, version shape, and dependency topology, and
@@ -39,6 +39,7 @@ provider adapters -> swallowtail-protocol-acp | swallowtail-protocol-openai-chat
 ACP adapters -> swallowtail-acp-client -> protocol-acp | transport-acp-remote
 HTTP/SSE adapters -> swallowtail-transport-http -> runtime
 remote ACP operations -> swallowtail-transport-acp-remote -> core/runtime/protocol-acp
+protocol-openai-chat | transport-http | transport-acp-remote -> protocol-sse
 consumer and adapter tests -> swallowtail-testkit -> core/runtime contracts
 ```
 
@@ -75,6 +76,10 @@ consumer and adapter tests -> swallowtail-testkit -> core/runtime contracts
   They classify framing, requests, responses, notifications, events,
   and structured unknowns. They hold no runtime projection and no provider
   policy.
+- **SSE framing.** `swallowtail-protocol-sse` owns incremental record
+  delimiting, raw byte bounds, and LF and CRLF normalization for all three
+  SSE callers. Each caller owns its field grammar, limits, and error
+  classification.
 - **Remote ACP transport.** `swallowtail-transport-acp-remote` owns explicit
   HTTP/SSE or WebSocket selection, connection-private affinity, bounded frames
   and streams, correlation, initialize-version validation, cancellation,
@@ -87,7 +92,7 @@ consumer and adapter tests -> swallowtail-testkit -> core/runtime contracts
   `RemoteAcpConnection`. A stdio-only adapter compiles no remote transport.
 - **Bounded HTTP transport.** `swallowtail-transport-http` owns the one
   provider-neutral `curl` exchange shared by every HTTP/SSE adapter: endpoint
-  resolution, bounded responses and SSE framing, blocking-worker bridging,
+  resolution, bounded responses and SSE field decoding, blocking-worker bridging,
   backpressure that never abandons a live stream, connect and finite-transfer
   timeouts, cancellation on close and drop, and zeroized secret headers.
 - **Test support.** `swallowtail-testkit` depends on core, runtime, and idioms.

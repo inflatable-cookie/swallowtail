@@ -16,7 +16,8 @@ A compatible Chat Completions codec may own only wire structure:
 
 - bounded JSON encoding and decoding for declared common request and response
   fields
-- bounded SSE framing, comments, data records, and `[DONE]`
+- SSE comments, data records, and `[DONE]` over the
+  [shared bounded framer](../architecture/system-architecture.md#crate-families-and-dependency-direction)
 - structural chunk, choice, delta, finish, model, usage, and error envelopes
 - correlation evidence needed by the provider adapter to validate one stream
 

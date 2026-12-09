@@ -46,8 +46,10 @@ Normal validation scripts:
 - `validation/package-scope.sh` — shared exact package argument validation
 - `validation/path.sh` — canonical path resolution for macOS `/var` aliases
 - `validation/archive.sh` — shared archive member, manifest, and content audit
-- `tests/validation-selectors.sh` — deterministic plan and argument failure
-  coverage for the focused selectors
+- `tests/validation-selectors.sh` — filter guard fixtures, plan and argument
+  failure coverage for the focused selectors
+- `check-nextest-filters.py` — check Effigy test predicates against their
+  selected nextest binaries
 - `security:dependencies` — RustSec advisory, allowed-license, and allowed-
   source policy through the repository `deny.toml`
 

@@ -769,3 +769,5 @@ validation_expect_failure \
 rm -rf "$validation_nextest_fixture"
 
 printf 'validation selector argument and archive-scope tests passed\n'
+
+python3 -B scripts/tests/nextest-filters.py

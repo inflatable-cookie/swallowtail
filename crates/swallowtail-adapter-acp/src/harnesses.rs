@@ -13,8 +13,9 @@ use swallowtail_core::{
     EntitlementMetering, InterfaceBehaviorRevision, InterfaceCompatibilityClaim,
     InterfaceCompatibilityClaimId, InterfaceNewerVersionPosture, InterfaceSupportStatus,
     InterfaceVersion, InterfaceVersionAxis, InterfaceVersionBinding, InterfaceVersionScheme,
-    InterfaceVersionSegment, SafeDiagnostic, SupportAuthority,
+    InterfaceVersionSegment, SafeDiagnostic, SemanticVersionPolicy, SupportAuthority,
 };
+use swallowtail_protocol_acp::{ACP_AUTH_REQUIRED, RpcError};
 use swallowtail_runtime::{RuntimeFailure, installed_probe_codes};
 
 mod semantic_releases;
@@ -253,7 +254,7 @@ macro_rules! diagnostics {
                 )
             },
             classify_rpc_error: |error| {
-                $classify(error.message()).unwrap_or_else(|| {
+                $classify(error).unwrap_or_else(|| {
                     route_failure!(
                         $driver,
                         $label,
@@ -361,16 +362,16 @@ pub static GOOSE: AcpHarness = AcpHarness {
     },
 };
 
-fn goose_auth_error(message: &str) -> Option<RuntimeFailure> {
-    if message == "auth_required" {
+fn goose_auth_error(error: &RpcError) -> Option<RuntimeFailure> {
+    if error.code() == ACP_AUTH_REQUIRED {
         Some(route_failure!(
             "swallowtail.goose.acp",
             "Goose",
             "auth_required",
             " requires host-owned credentials before ACP work"
         ))
-    } else if message.contains("Failed to resolve provider")
-        || message.contains("Failed to resolve model")
+    } else if error.message().contains("Failed to resolve provider")
+        || error.message().contains("Failed to resolve model")
     {
         Some(route_failure!(
             "swallowtail.goose.acp",
@@ -452,11 +453,8 @@ pub static KIRO: AcpHarness = AcpHarness {
     },
 };
 
-fn kiro_auth_error(message: &str) -> Option<RuntimeFailure> {
-    if message.contains("not authenticated")
-        || message.contains("sign in")
-        || message.contains("API key")
-    {
+fn kiro_auth_error(error: &RpcError) -> Option<RuntimeFailure> {
+    if error.code() == ACP_AUTH_REQUIRED {
         Some(route_failure!(
             "swallowtail.kiro.acp",
             "Kiro",
@@ -542,8 +540,8 @@ pub static CLINE: AcpHarness = AcpHarness {
     },
 };
 
-fn cline_auth_error(message: &str) -> Option<RuntimeFailure> {
-    if message == "auth_required" {
+fn cline_auth_error(error: &RpcError) -> Option<RuntimeFailure> {
+    if error.code() == ACP_AUTH_REQUIRED {
         Some(route_failure!(
             "swallowtail.cline.acp",
             "Cline",
@@ -623,11 +621,8 @@ pub static DEEPAGENTS: AcpHarness = AcpHarness {
     },
 };
 
-fn deepagents_auth_error(message: &str) -> Option<RuntimeFailure> {
-    if message.contains("not authenticated")
-        || message.contains("sign in")
-        || message.contains("API key")
-    {
+fn deepagents_auth_error(error: &RpcError) -> Option<RuntimeFailure> {
+    if error.code() == ACP_AUTH_REQUIRED {
         Some(route_failure!(
             "swallowtail.deepagents.acp",
             "Deep Agents",
@@ -707,12 +702,8 @@ pub static COPILOT_CLI: AcpHarness = AcpHarness {
     },
 };
 
-fn copilot_cli_auth_error(message: &str) -> Option<RuntimeFailure> {
-    let message = message.to_ascii_lowercase();
-    if message.contains("unauthorized")
-        || message.contains("unauthenticated")
-        || message.contains("not logged in")
-    {
+fn copilot_cli_auth_error(error: &RpcError) -> Option<RuntimeFailure> {
+    if error.code() == ACP_AUTH_REQUIRED {
         Some(route_failure!(
             "swallowtail.copilot-cli.acp",
             "Copilot CLI",
@@ -806,11 +797,8 @@ pub static GEMINI_CLI: AcpHarness = AcpHarness {
     },
 };
 
-fn gemini_cli_auth_error(message: &str) -> Option<RuntimeFailure> {
-    let message = message.to_ascii_lowercase();
-    if message.contains("authentication required")
-        || message.contains("api key is missing or not configured")
-    {
+fn gemini_cli_auth_error(error: &RpcError) -> Option<RuntimeFailure> {
+    if error.code() == ACP_AUTH_REQUIRED {
         Some(route_failure!(
             "swallowtail.gemini.acp",
             "Gemini CLI",
@@ -864,15 +852,13 @@ fn claude_agent_claim() -> InterfaceCompatibilityClaim {
 }
 
 fn bind_stable_semver(axis: &str, value: &str) -> Option<InterfaceVersionBinding> {
-    if value.is_empty() || value.len() > 32 || value.trim() != value {
+    if value.len() > 32 {
         return None;
     }
-    let parsed = semver::Version::parse(value).ok()?;
-    if !parsed.pre.is_empty() || !parsed.build.is_empty() {
-        return None;
-    }
+    let version =
+        InterfaceVersion::parse_semantic(value, SemanticVersionPolicy::StableWithoutBuildMetadata)
+            .ok()?;
     let axis = InterfaceVersionAxis::new(axis).ok()?;
-    let version = InterfaceVersion::new(value).ok()?;
     Some(InterfaceVersionBinding::new(axis, version))
 }
 
@@ -952,11 +938,8 @@ fn parse_claude_agent_stdout(output: &[u8]) -> Option<InterfaceVersionBinding> {
     bind_claude_agent(exact)
 }
 
-fn claude_agent_auth_error(message: &str) -> Option<RuntimeFailure> {
-    if message == "auth_required"
-        || message.contains("Authentication required")
-        || message.contains("not authenticated")
-    {
+fn claude_agent_auth_error(error: &RpcError) -> Option<RuntimeFailure> {
+    if error.code() == ACP_AUTH_REQUIRED {
         Some(route_failure!(
             "swallowtail.claude-agent.acp",
             "Claude Agent",
@@ -1038,11 +1021,8 @@ fn parse_opencode_stdout(output: &[u8]) -> Option<InterfaceVersionBinding> {
     bind_stable_semver(OPENCODE_AXIS, exact)
 }
 
-fn opencode_auth_error(message: &str) -> Option<RuntimeFailure> {
-    if message == "auth_required"
-        || message.contains("not authenticated")
-        || message.contains("unauthorized")
-    {
+fn opencode_auth_error(error: &RpcError) -> Option<RuntimeFailure> {
+    if error.code() == ACP_AUTH_REQUIRED {
         Some(route_failure!(
             "swallowtail.opencode.acp",
             "OpenCode",
@@ -1124,11 +1104,8 @@ fn parse_oh_my_pi_stdout(output: &[u8]) -> Option<InterfaceVersionBinding> {
     bind_stable_semver(OH_MY_PI_RELEASES.axis, exact)
 }
 
-fn oh_my_pi_auth_error(message: &str) -> Option<RuntimeFailure> {
-    if message == "auth_required"
-        || message.contains("not authenticated")
-        || message.contains("API key")
-    {
+fn oh_my_pi_auth_error(error: &RpcError) -> Option<RuntimeFailure> {
+    if error.code() == ACP_AUTH_REQUIRED {
         Some(route_failure!(
             "swallowtail.oh-my-pi.acp",
             "Oh My Pi",

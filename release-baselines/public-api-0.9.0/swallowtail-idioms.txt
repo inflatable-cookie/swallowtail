@@ -1,9 +1,9 @@
 pub mod swallowtail_idioms
 pub enum swallowtail_idioms::IdiomConstraint
-pub swallowtail_idioms::IdiomConstraint::Command(swallowtail_idioms::BoundedText)
-pub swallowtail_idioms::IdiomConstraint::File(swallowtail_idioms::BoundedText)
-pub swallowtail_idioms::IdiomConstraint::Text(swallowtail_idioms::BoundedText)
-pub swallowtail_idioms::IdiomConstraint::Tool(swallowtail_idioms::BoundedText)
+pub swallowtail_idioms::IdiomConstraint::Command(swallowtail_idioms::BoundedText<DEFAULT_MAX_PATTERN_BYTES>)
+pub swallowtail_idioms::IdiomConstraint::File(swallowtail_idioms::BoundedText<DEFAULT_MAX_PATTERN_BYTES>)
+pub swallowtail_idioms::IdiomConstraint::Text(swallowtail_idioms::BoundedText<DEFAULT_MAX_PATTERN_BYTES>)
+pub swallowtail_idioms::IdiomConstraint::Tool(swallowtail_idioms::BoundedText<DEFAULT_MAX_PATTERN_BYTES>)
 impl swallowtail_idioms::IdiomConstraint
 pub fn swallowtail_idioms::IdiomConstraint::command(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, swallowtail_idioms::IdiomError>
 pub fn swallowtail_idioms::IdiomConstraint::file(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, swallowtail_idioms::IdiomError>
@@ -15,19 +15,11 @@ pub swallowtail_idioms::IdiomErrorKind::ConfidenceOutOfRange
 pub swallowtail_idioms::IdiomErrorKind::TextTooLong
 pub swallowtail_idioms::IdiomErrorKind::ZeroHalfLife
 pub enum swallowtail_idioms::IdiomScope
-pub swallowtail_idioms::IdiomScope::Package(swallowtail_idioms::BoundedText)
+pub swallowtail_idioms::IdiomScope::Package(swallowtail_idioms::BoundedText<DEFAULT_MAX_ID_BYTES>)
 pub swallowtail_idioms::IdiomScope::Project
 pub swallowtail_idioms::IdiomScope::User
 impl swallowtail_idioms::IdiomScope
 pub fn swallowtail_idioms::IdiomScope::package(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, swallowtail_idioms::IdiomError>
-pub enum swallowtail_idioms::LintReason
-pub swallowtail_idioms::LintReason::ConfidenceOutOfRange
-pub swallowtail_idioms::LintReason::IdBlank
-pub swallowtail_idioms::LintReason::PackageNameBlank
-pub swallowtail_idioms::LintReason::PackageRefBlank
-pub swallowtail_idioms::LintReason::PatternBlank
-pub swallowtail_idioms::LintReason::SourceBlank
-pub swallowtail_idioms::LintReason::ZeroHalfLife
 pub enum swallowtail_idioms::MergeOutcome
 pub swallowtail_idioms::MergeOutcome::Lowered
 pub swallowtail_idioms::MergeOutcome::New
@@ -36,21 +28,21 @@ pub swallowtail_idioms::MergeOutcome::Unchanged
 pub enum swallowtail_idioms::Provenance
 pub swallowtail_idioms::Provenance::Imported
 pub swallowtail_idioms::Provenance::Imported::merge_base: swallowtail_idioms::MonotonicInstant
-pub swallowtail_idioms::Provenance::Imported::package_ref: swallowtail_idioms::BoundedText
+pub swallowtail_idioms::Provenance::Imported::package_ref: swallowtail_idioms::BoundedText<DEFAULT_MAX_SOURCE_BYTES>
 pub swallowtail_idioms::Provenance::Learned
 pub swallowtail_idioms::Provenance::Learned::last_signal: swallowtail_idioms::MonotonicInstant
 pub swallowtail_idioms::Provenance::Learned::signal_count: u64
-pub swallowtail_idioms::Provenance::Static(swallowtail_idioms::BoundedText)
+pub swallowtail_idioms::Provenance::Static(swallowtail_idioms::BoundedText<DEFAULT_MAX_SOURCE_BYTES>)
 pub enum swallowtail_idioms::SignalKind
 pub swallowtail_idioms::SignalKind::Accept
 pub swallowtail_idioms::SignalKind::Edit
 pub swallowtail_idioms::SignalKind::Reject
-pub struct swallowtail_idioms::BoundedText
-impl swallowtail_idioms::BoundedText
-pub fn swallowtail_idioms::BoundedText::as_str(&self) -> &str
-pub fn swallowtail_idioms::BoundedText::is_empty(&self) -> bool
-pub fn swallowtail_idioms::BoundedText::len(&self) -> usize
-pub fn swallowtail_idioms::BoundedText::new(impl core::convert::Into<alloc::string::String>, usize) -> core::result::Result<Self, swallowtail_idioms::bounded::BoundedTextError>
+pub struct swallowtail_idioms::BoundedText<const MAX_BYTES: usize>
+impl<const MAX_BYTES: usize> swallowtail_idioms::BoundedText<MAX_BYTES>
+pub fn swallowtail_idioms::BoundedText<MAX_BYTES>::as_str(&self) -> &str
+pub fn swallowtail_idioms::BoundedText<MAX_BYTES>::is_empty(&self) -> bool
+pub fn swallowtail_idioms::BoundedText<MAX_BYTES>::len(&self) -> usize
+pub fn swallowtail_idioms::BoundedText<MAX_BYTES>::new(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, swallowtail_idioms::bounded::BoundedTextError>
 pub struct swallowtail_idioms::Confidence
 impl swallowtail_idioms::Confidence
 pub const fn swallowtail_idioms::Confidence::as_of(self) -> swallowtail_idioms::MonotonicInstant
@@ -111,13 +103,6 @@ pub const fn swallowtail_idioms::IdiomSignal::observed_at(&self) -> swallowtail_
 pub const fn swallowtail_idioms::IdiomSignal::scope(&self) -> &swallowtail_idioms::IdiomScope
 pub const fn swallowtail_idioms::IdiomSignal::sequence(&self) -> u64
 pub fn swallowtail_idioms::IdiomSignal::target(&self) -> &str
-pub struct swallowtail_idioms::LintIssue
-impl swallowtail_idioms::LintIssue
-pub const fn swallowtail_idioms::LintIssue::index(&self) -> usize
-pub const fn swallowtail_idioms::LintIssue::reason(&self) -> swallowtail_idioms::LintReason
-impl core::error::Error for swallowtail_idioms::LintIssue
-impl core::fmt::Display for swallowtail_idioms::LintIssue
-pub fn swallowtail_idioms::LintIssue::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct swallowtail_idioms::MergeSummary
 pub swallowtail_idioms::MergeSummary::lowered: usize
 pub swallowtail_idioms::MergeSummary::new: usize
@@ -140,7 +125,7 @@ pub fn swallowtail_idioms::RegistryNamespace::as_str(&self) -> &str
 pub fn swallowtail_idioms::RegistryNamespace::new(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, swallowtail_idioms::IdiomError>
 pub struct swallowtail_idioms::RegistryPackage
 impl swallowtail_idioms::RegistryPackage
-pub fn swallowtail_idioms::RegistryPackage::new(swallowtail_idioms::RegistryPackageRef, alloc::vec::Vec<swallowtail_idioms::Idiom>) -> core::result::Result<Self, swallowtail_idioms::LintIssue>
+pub const fn swallowtail_idioms::RegistryPackage::new(swallowtail_idioms::RegistryPackageRef, alloc::vec::Vec<swallowtail_idioms::Idiom>) -> Self
 pub fn swallowtail_idioms::RegistryPackage::records(&self) -> &[swallowtail_idioms::Idiom]
 pub const fn swallowtail_idioms::RegistryPackage::reference(&self) -> &swallowtail_idioms::RegistryPackageRef
 pub struct swallowtail_idioms::RegistryPackageRef
@@ -170,8 +155,6 @@ pub trait swallowtail_idioms::IdiomSource: core::marker::Send + core::marker::Sy
 pub fn swallowtail_idioms::IdiomSource::select(&self, &swallowtail_idioms::IdiomContext) -> swallowtail_idioms::IdiomSet
 impl swallowtail_idioms::IdiomSource for swallowtail_idioms::StaticRulesSource
 pub fn swallowtail_idioms::StaticRulesSource::select(&self, &swallowtail_idioms::IdiomContext) -> swallowtail_idioms::IdiomSet
-pub fn swallowtail_idioms::lint_idiom(&swallowtail_idioms::Idiom) -> alloc::vec::Vec<swallowtail_idioms::LintReason>
-pub fn swallowtail_idioms::lint_store(&[swallowtail_idioms::Idiom]) -> alloc::vec::Vec<swallowtail_idioms::LintIssue>
 pub fn swallowtail_idioms::merge(core::option::Option<&swallowtail_idioms::Idiom>, swallowtail_idioms::Idiom, swallowtail_idioms::MonotonicInstant) -> (swallowtail_idioms::Idiom, swallowtail_idioms::MergeOutcome)
 pub fn swallowtail_idioms::prepare_session_idioms(&dyn swallowtail_idioms::IdiomSource, swallowtail_idioms::IdiomScope, swallowtail_idioms::MonotonicInstant, usize) -> swallowtail_idioms::IdiomSet
 pub fn swallowtail_idioms::pull_package(&[swallowtail_idioms::Idiom], &swallowtail_idioms::RegistryPackage, swallowtail_idioms::MonotonicInstant) -> swallowtail_idioms::RegistryMergeOutcome

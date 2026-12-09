@@ -95,19 +95,6 @@ impl Confidence {
 }
 
 #[cfg(test)]
-impl Confidence {
-    /// Builds a confidence without validation so lint fixtures can exercise
-    /// shapes constructors reject.
-    pub(crate) fn unchecked(value: u8, as_of: MonotonicInstant, half_life_ticks: u64) -> Self {
-        Self {
-            value,
-            as_of,
-            half_life_ticks,
-        }
-    }
-}
-
-#[cfg(test)]
 mod tests {
     use super::{
         Confidence, ConfidenceErrorKind, DEFAULT_DECAY_HALF_LIFE_TICKS, MAX_DECAY_HALVINGS,

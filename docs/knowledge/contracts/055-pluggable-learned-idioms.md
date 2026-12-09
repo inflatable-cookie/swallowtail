@@ -46,6 +46,9 @@ have no accept/reject loop, so headless routes receive static rules only.
 - `IdiomSignal` — `kind: Accept | Reject | Edit`, bounded redacted target,
   opaque session correlation, scope, sequence
 
+Each text field has a fixed byte limit in its type. Hosts validate incoming
+registry data through the record constructors before assembling a package.
+
 ## Confidence And Decay
 
 `Confidence` stores a value in `0..=100` and an `as-of` monotonic time.
@@ -89,8 +92,7 @@ no HTTP client and no raw network authority.
 
 - **056 (draft)** opens one host-gated exception to the no-prompt-composition
   boundary: a route-path opt-in may render selected idioms into the opted-in
-  developer-instructions field under a fixed bounded rule. Record, merge,
-  lint, selection, and fail-soft semantics here are unchanged.
+  developer-instructions field under a fixed bounded rule.
 
 ## Conformance
 
@@ -98,7 +100,7 @@ Portable and route tests must cover:
 
 - merge outcomes: new, raised, lowered, unchanged
 - decay determinism under fixture clocks
-- lint bounds and malformed-record rejection
+- constructor bounds and malformed-input rejection
 - selection ordering, bounded output, and scope resolution
 - fail-soft sink behavior and missing-sink no-op
 - registry merge without transport authority

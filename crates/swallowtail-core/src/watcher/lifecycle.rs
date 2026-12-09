@@ -83,6 +83,7 @@ impl WatcherLifecyclePhase {
 
 /// Exact cause of the first terminal transition for one watcher.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[non_exhaustive]
 pub enum WatcherTerminalCause {
     /// Host-owned work finished successfully.
     Completed,
@@ -121,6 +122,7 @@ impl fmt::Display for WatcherTerminalCause {
 /// Cleanup never records [`WatcherTerminalCause::Completed`]. Successful completion
 /// is reserved for host-owned work that finished on its own.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[non_exhaustive]
 pub enum WatcherCleanupCause {
     /// The owning turn or an explicit cancel path cancelled the watcher.
     Cancelled,

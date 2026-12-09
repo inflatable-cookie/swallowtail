@@ -18,6 +18,7 @@ pub use discovery::{DiscoveryOutcome, DiscoveryStatus, InstallGuidance};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 /// Discovery operation supported by a driver.
+#[non_exhaustive]
 pub enum DiscoveryAction {
     /// Inspect current availability without assuming prior state.
     Probe,
@@ -27,6 +28,7 @@ pub enum DiscoveryAction {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 /// Authentication setup action exposed by a driver.
+#[non_exhaustive]
 pub enum SignInAction {
     /// Launch an interactive sign-in flow.
     Interactive,

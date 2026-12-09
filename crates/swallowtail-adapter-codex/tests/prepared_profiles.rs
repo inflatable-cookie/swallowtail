@@ -248,7 +248,7 @@ fn idioms_session_option_binds_into_the_plan_and_folds_into_developer_instructio
         IdiomConstraint::text("use named exports").unwrap(),
         90,
         IdiomClock::from_ticks(0),
-        Provenance::Static(BoundedText::new("team rules", 256).unwrap()),
+        Provenance::Static(BoundedText::new("team rules").unwrap()),
     )
     .unwrap();
     let source = StaticRulesSource::new(vec![rule]);

@@ -75,19 +75,21 @@ fn fixture() -> Fixture {
     );
     let access_id = AccessProfileId::new("fixture.access").expect("access id is valid");
     let instance_id = ConfiguredInstanceId::new("fixture.instance").expect("instance id is valid");
-    let instance = ConfiguredInstance::new(
-        instance_id.clone(),
-        InstanceRevision::new("revision-1").expect("revision is valid"),
-        AdapterId::new("fixture.driver").expect("driver id is valid"),
-        ExecutionHostId::new("fixture.host").expect("host id is valid"),
-        InstanceTargetRef::new("private/service/target").expect("target is valid"),
-        InstanceOwnership::ExternalAttached,
-        access_id.clone(),
-        SupportAuthority::IntegrationMaintainerSupported,
-        ProtocolFacadeId::new("fixture.facade").expect("facade is valid"),
-        InstancePolicyId::new("fixture.policy").expect("policy is valid"),
-        capabilities.clone(),
-    )
+    let instance = swallowtail_core::ConfiguredInstanceBuilder {
+        id: instance_id.clone(),
+        revision: InstanceRevision::new("revision-1").expect("revision is valid"),
+        driver_id: AdapterId::new("fixture.driver").expect("driver id is valid"),
+        execution_host_id: ExecutionHostId::new("fixture.host").expect("host id is valid"),
+        target_reference: InstanceTargetRef::new("private/service/target")
+            .expect("target is valid"),
+        ownership: InstanceOwnership::ExternalAttached,
+        access_profile_id: access_id.clone(),
+        support_authority: SupportAuthority::IntegrationMaintainerSupported,
+        protocol_facade_id: ProtocolFacadeId::new("fixture.facade").expect("facade is valid"),
+        policy_id: InstancePolicyId::new("fixture.policy").expect("policy is valid"),
+        capabilities: capabilities.clone(),
+    }
+    .build()
     .with_interface_versions([InterfaceVersionBinding::new(axis, version)]);
     let route = ModelRoute::new(
         ModelRouteId::new("fixture.route").expect("route id is valid"),

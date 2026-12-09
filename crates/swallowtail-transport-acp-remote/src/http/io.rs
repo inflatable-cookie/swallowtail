@@ -98,16 +98,7 @@ pub(super) fn validate_initialize_response(
     if completed_method != Some("initialize") {
         return Err(protocol_error());
     }
-    match message {
-        Message::Response {
-            result: Ok(result), ..
-        } if result.get("protocolVersion").and_then(Value::as_u64)
-            == Some(u64::from(swallowtail_core::REMOTE_ACP_WIRE_VERSION)) =>
-        {
-            Ok(())
-        }
-        _ => Err(protocol_error()),
-    }
+    crate::wire::validate_initialize_response(message)
 }
 
 pub(super) fn message_session(message: &Message) -> Option<String> {

@@ -16,6 +16,7 @@ pub(crate) const MAX_PROVIDER_SESSION_REFERENCE_BYTES: u32 = 4_096;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 /// Resource scope within which provider sessions are discovered.
+#[non_exhaustive]
 pub enum ProviderSessionDiscoveryScope {
     /// Sessions associated with the exact working resource.
     WorkingResource,
@@ -23,6 +24,7 @@ pub enum ProviderSessionDiscoveryScope {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 /// Provider-reported activity state of a retained session candidate.
+#[non_exhaustive]
 pub enum ProviderSessionActivityState {
     /// Activity state could not be established.
     Unknown,
@@ -34,6 +36,7 @@ pub enum ProviderSessionActivityState {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 /// Reason a discovered provider session cannot be imported.
+#[non_exhaustive]
 pub enum ProviderSessionImportUnavailableReason {
     /// Session currently has active work.
     Active,
@@ -51,6 +54,7 @@ pub enum ProviderSessionImportUnavailableReason {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 /// Import availability reported for one catalogue candidate.
+#[non_exhaustive]
 pub enum ProviderSessionImportAvailability {
     /// Candidate may proceed to separately validated import.
     Available,
@@ -60,6 +64,7 @@ pub enum ProviderSessionImportAvailability {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 /// Machine-readable category for an invalid catalogue record.
+#[non_exhaustive]
 pub enum InvalidProviderSessionCatalogueRecordKind {
     /// A portable size or count ceiling was exceeded.
     LimitExceeded,

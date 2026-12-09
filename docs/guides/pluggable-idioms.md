@@ -16,7 +16,7 @@ tags do not contain the package.
   `Provenance` (static, learned, or imported)
 - `Confidence` with deterministic time-based decay under fixture clocks
 - merge outcomes: new, raised, lowered, unchanged, on effective confidence
-- lint over stores so malformed registry payloads fail closed
+- constructors that reject malformed registry input
 - `IdiomSource::select` returning bounded, scope-then-confidence ordered
   sets, plus the `StaticRulesSource` backend
 - a fail-soft `IdiomSink` recorder on the `DiagnosticObserver` model

@@ -232,19 +232,20 @@ impl RouteFixture {
         .with_roles([DriverRole::StructuredRun])
         .with_execution_layers([ExecutionLayer::HarnessInteraction])
         .with_operation_shapes([OperationShape::StructuredRun]);
-        let instance = ConfiguredInstance::new(
-            ConfiguredInstanceId::new("fixture.instance").expect("instance id"),
-            InstanceRevision::new("revision-1").expect("instance revision"),
-            adapter_id,
-            host(),
-            InstanceTargetRef::new("private-instance-target").expect("target"),
-            InstanceOwnership::HostOwnedPersistent,
-            access_id.clone(),
-            SupportAuthority::ProviderSupported,
-            ProtocolFacadeId::new("fixture-facade").expect("facade id"),
-            InstancePolicyId::new("fixture-policy").expect("policy id"),
+        let instance = swallowtail_core::ConfiguredInstanceBuilder {
+            id: ConfiguredInstanceId::new("fixture.instance").expect("instance id"),
+            revision: InstanceRevision::new("revision-1").expect("instance revision"),
+            driver_id: adapter_id,
+            execution_host_id: host(),
+            target_reference: InstanceTargetRef::new("private-instance-target").expect("target"),
+            ownership: InstanceOwnership::HostOwnedPersistent,
+            access_profile_id: access_id.clone(),
+            support_authority: SupportAuthority::ProviderSupported,
+            protocol_facade_id: ProtocolFacadeId::new("fixture-facade").expect("facade id"),
+            policy_id: InstancePolicyId::new("fixture-policy").expect("policy id"),
             capabilities,
-        );
+        }
+        .build();
         let access_profile = AccessProfile::new(
             access_id.clone(),
             CredentialMechanism::LocalUnauthenticated,

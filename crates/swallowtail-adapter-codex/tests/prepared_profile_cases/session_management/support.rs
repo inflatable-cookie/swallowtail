@@ -31,19 +31,20 @@ pub(crate) fn lifecycle_binding(
             .into_iter()
             .map(|capability| swallowtail_core::CapabilityRequirement::new(capability, [])),
     );
-    let mut instance = swallowtail_core::ConfiguredInstance::new(
-        base.id().clone(),
-        base.revision().clone(),
-        base.driver_id().clone(),
-        base.execution_host_id().clone(),
-        base.target_reference().clone(),
-        base.ownership(),
-        base.access_profile_id().clone(),
-        base.support_authority(),
-        base.protocol_facade_id().clone(),
-        base.policy_id().clone(),
-        capability_profile,
-    )
+    let mut instance = swallowtail_core::ConfiguredInstanceBuilder {
+        id: base.id().clone(),
+        revision: base.revision().clone(),
+        driver_id: base.driver_id().clone(),
+        execution_host_id: base.execution_host_id().clone(),
+        target_reference: base.target_reference().clone(),
+        ownership: base.ownership(),
+        access_profile_id: base.access_profile_id().clone(),
+        support_authority: base.support_authority(),
+        protocol_facade_id: base.protocol_facade_id().clone(),
+        policy_id: base.policy_id().clone(),
+        capabilities: capability_profile,
+    }
+    .build()
     .with_interface_versions(base.interface_versions().cloned());
     if let Some(posture) = base.harness_configuration_posture() {
         instance = instance.with_harness_configuration_posture(posture);

@@ -136,7 +136,7 @@ pub fn admit_instance(
         AddableRouteAvailability::Unavailable(_) => {
             return Err(InstanceAdmissionFailure::route_unavailable());
         }
-        AddableRouteAvailability::Unsupported => {
+        _ => {
             return Err(InstanceAdmissionFailure::route_unsupported());
         }
     }

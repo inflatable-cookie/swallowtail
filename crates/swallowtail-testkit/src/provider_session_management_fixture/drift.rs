@@ -2,7 +2,7 @@ use super::builder::{driver_with, value};
 use super::{ProviderSessionManagementFixture, QUALIFIED_VERSION, VERSION_AXIS};
 use swallowtail_core::{
     AccessProfileId, AccessStatus, AdapterId, Capability, CapabilityProfile, CapabilityRequirement,
-    ConfiguredInstance, ConfiguredInstanceId, ExecutionHostId, InstanceRevision, InstanceTargetRef,
+    ConfiguredInstanceId, ExecutionHostId, InstanceRevision, InstanceTargetRef,
     IntegrationFamilyId, InterfaceVersion, InterfaceVersionAxis, InterfaceVersionBinding,
     ProtocolFacadeId, ProviderSessionBindingOrigin, SessionRef, TransportFamilyId,
 };
@@ -76,38 +76,38 @@ impl ProviderSessionManagementFixture {
         } else {
             QUALIFIED_VERSION
         };
-        let instance = ConfiguredInstance::new(
-            if drift == ProviderSessionManagementBindingDrift::ConfiguredInstance {
+        let instance = swallowtail_core::ConfiguredInstanceBuilder {
+            id: if drift == ProviderSessionManagementBindingDrift::ConfiguredInstance {
                 value(ConfiguredInstanceId::new, "fixture.instance.drifted")
             } else {
                 self.instance.id().clone()
             },
-            if drift == ProviderSessionManagementBindingDrift::InstanceRevision {
+            revision: if drift == ProviderSessionManagementBindingDrift::InstanceRevision {
                 value(InstanceRevision::new, "fixture-revision-drifted")
             } else {
                 self.instance.revision().clone()
             },
             driver_id,
-            if drift == ProviderSessionManagementBindingDrift::ExecutionHost {
+            execution_host_id: if drift == ProviderSessionManagementBindingDrift::ExecutionHost {
                 value(ExecutionHostId::new, "fixture.host.drifted")
             } else {
                 self.instance.execution_host_id().clone()
             },
-            if drift == ProviderSessionManagementBindingDrift::InstanceTarget {
+            target_reference: if drift == ProviderSessionManagementBindingDrift::InstanceTarget {
                 value(InstanceTargetRef::new, "fixture.target.drifted")
             } else {
                 self.instance.target_reference().clone()
             },
-            self.instance.ownership(),
-            access_id.clone(),
-            self.instance.support_authority(),
-            if drift == ProviderSessionManagementBindingDrift::ProtocolFacade {
+            ownership: self.instance.ownership(),
+            access_profile_id: access_id.clone(),
+            support_authority: self.instance.support_authority(),
+            protocol_facade_id: if drift == ProviderSessionManagementBindingDrift::ProtocolFacade {
                 value(ProtocolFacadeId::new, "fixture.session-facade.drifted")
             } else {
                 self.instance.protocol_facade_id().clone()
             },
-            self.instance.policy_id().clone(),
-            if drift == ProviderSessionManagementBindingDrift::Capabilities {
+            policy_id: self.instance.policy_id().clone(),
+            capabilities: if drift == ProviderSessionManagementBindingDrift::Capabilities {
                 CapabilityProfile::new([CapabilityRequirement::new(
                     Capability::ProviderSessionArchive,
                     [],
@@ -115,7 +115,8 @@ impl ProviderSessionManagementFixture {
             } else {
                 self.instance.capabilities().clone()
             },
-        )
+        }
+        .build()
         .with_interface_versions([InterfaceVersionBinding::new(
             value(InterfaceVersionAxis::new, VERSION_AXIS),
             value(InterfaceVersion::new, version),

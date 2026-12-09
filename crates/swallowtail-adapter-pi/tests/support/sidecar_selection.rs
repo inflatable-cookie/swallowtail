@@ -8,7 +8,7 @@ use swallowtail_adapter_pi::{
 };
 use swallowtail_core::{
     AccessProfile, AccessProfileId, AccessRequirement, AccessStatus, Capability,
-    CapabilityConstraint, CapabilityProfile, CapabilityRequirement, ConfiguredInstance,
+    CapabilityConstraint, CapabilityProfile, CapabilityRequirement, ConfiguredInstanceBuilder,
     ConfiguredInstanceId, CredentialMechanism, CredentialRef, CredentialState, DriverRole,
     EndpointAudience, EndpointAuthorization, EntitlementMetering, EntitlementState,
     ExecutionHostId, ExecutionLayer, ExtensionNamespace, HarnessConfigurationPosture,
@@ -154,23 +154,25 @@ fn build_selection(
     let instance_id =
         ConfiguredInstanceId::new("pi.fixture.sdk-sidecar-instance").expect("valid instance");
     let rpc_policy = rpc_policy();
-    let instance = ConfiguredInstance::new(
-        instance_id.clone(),
-        InstanceRevision::new("fixture-revision").expect("valid revision"),
-        descriptor.identity().id().clone(),
-        host.clone(),
-        InstanceTargetRef::new("pi.fixture.pinned-launch-recipe").expect("valid target"),
-        InstanceOwnership::HostOwnedEphemeral,
-        access_id.clone(),
-        SupportAuthority::IntegrationMaintainerSupported,
-        ProtocolFacadeId::new(match wire {
+    let instance = ConfiguredInstanceBuilder {
+        id: instance_id.clone(),
+        revision: InstanceRevision::new("fixture-revision").expect("valid revision"),
+        driver_id: descriptor.identity().id().clone(),
+        execution_host_id: host.clone(),
+        target_reference: InstanceTargetRef::new("pi.fixture.pinned-launch-recipe")
+            .expect("valid target"),
+        ownership: InstanceOwnership::HostOwnedEphemeral,
+        access_profile_id: access_id.clone(),
+        support_authority: SupportAuthority::IntegrationMaintainerSupported,
+        protocol_facade_id: ProtocolFacadeId::new(match wire {
             PiSdkSidecarWire::V1 => "pi-sdk-sidecar-jsonl-v1",
             PiSdkSidecarWire::V2 => "pi-sdk-sidecar-jsonl-v2",
         })
         .expect("valid facade"),
-        InstancePolicyId::new("pi-sdk-sidecar-ambient-read").expect("valid policy"),
-        capabilities.clone(),
-    )
+        policy_id: InstancePolicyId::new("pi-sdk-sidecar-ambient-read").expect("valid policy"),
+        capabilities: capabilities.clone(),
+    }
+    .build()
     .with_interface_versions(instance_versions)
     .with_harness_configuration_posture(HarnessConfigurationPosture::ProviderSuppressed)
     .with_harness_rpc_policy(rpc_policy.clone());
@@ -346,19 +348,21 @@ pub(crate) fn sidecar_reasoning_selection(
     let access_id = AccessProfileId::new("pi.fixture.harness-auth").expect("valid access id");
     let resource = WorkingResourceRef::new("pi.fixture.workspace").expect("valid resource");
     let rpc_policy = rpc_policy();
-    let instance = ConfiguredInstance::new(
-        instance_id.clone(),
-        InstanceRevision::new("fixture-revision").expect("valid revision"),
-        descriptor.identity().id().clone(),
-        host.clone(),
-        InstanceTargetRef::new("pi.fixture.pinned-launch-recipe").expect("valid target"),
-        InstanceOwnership::HostOwnedEphemeral,
-        access_id.clone(),
-        SupportAuthority::IntegrationMaintainerSupported,
-        ProtocolFacadeId::new("pi-sdk-sidecar-jsonl-v1").expect("valid facade"),
-        InstancePolicyId::new("pi-sdk-sidecar-ambient-read").expect("valid policy"),
-        capabilities.clone(),
-    )
+    let instance = ConfiguredInstanceBuilder {
+        id: instance_id.clone(),
+        revision: InstanceRevision::new("fixture-revision").expect("valid revision"),
+        driver_id: descriptor.identity().id().clone(),
+        execution_host_id: host.clone(),
+        target_reference: InstanceTargetRef::new("pi.fixture.pinned-launch-recipe")
+            .expect("valid target"),
+        ownership: InstanceOwnership::HostOwnedEphemeral,
+        access_profile_id: access_id.clone(),
+        support_authority: SupportAuthority::IntegrationMaintainerSupported,
+        protocol_facade_id: ProtocolFacadeId::new("pi-sdk-sidecar-jsonl-v1").expect("valid facade"),
+        policy_id: InstancePolicyId::new("pi-sdk-sidecar-ambient-read").expect("valid policy"),
+        capabilities: capabilities.clone(),
+    }
+    .build()
     .with_interface_versions(sidecar_versions().to_vec())
     .with_harness_configuration_posture(HarnessConfigurationPosture::ProviderSuppressed)
     .with_harness_rpc_policy(rpc_policy.clone());

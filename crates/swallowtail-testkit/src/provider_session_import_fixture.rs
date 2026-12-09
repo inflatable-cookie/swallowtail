@@ -99,19 +99,20 @@ impl ProviderSessionImportFixture {
             )
             .expect("fixture compatibility claim is valid"),
         );
-        let instance = ConfiguredInstance::new(
-            topology.configured_instance_id().clone(),
-            value(InstanceRevision::new, "fixture-revision-1"),
-            adapter_id,
-            topology.execution_host_id().clone(),
-            topology.instance_target().clone(),
-            InstanceOwnership::ExternalAttached,
-            access_id.clone(),
-            SupportAuthority::IntegrationMaintainerSupported,
-            value(ProtocolFacadeId::new, "fixture.provider-session-facade"),
-            value(InstancePolicyId::new, "fixture.provider-session-policy"),
-            capabilities.clone(),
-        )
+        let instance = swallowtail_core::ConfiguredInstanceBuilder {
+            id: topology.configured_instance_id().clone(),
+            revision: value(InstanceRevision::new, "fixture-revision-1"),
+            driver_id: adapter_id,
+            execution_host_id: topology.execution_host_id().clone(),
+            target_reference: topology.instance_target().clone(),
+            ownership: InstanceOwnership::ExternalAttached,
+            access_profile_id: access_id.clone(),
+            support_authority: SupportAuthority::IntegrationMaintainerSupported,
+            protocol_facade_id: value(ProtocolFacadeId::new, "fixture.provider-session-facade"),
+            policy_id: value(InstancePolicyId::new, "fixture.provider-session-policy"),
+            capabilities: capabilities.clone(),
+        }
+        .build()
         .with_interface_versions([InterfaceVersionBinding::new(axis, version)]);
         let route = ModelRoute::new(
             value(ModelRouteId::new, "fixture.provider-session-route"),

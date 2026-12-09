@@ -5,6 +5,7 @@ use crate::{InterfaceBehaviorRevision, InterfaceVersionAxis};
 /// Runtime observations retain a bounded namespace for `Unknown`; profiles
 /// describe only whether that class can be represented safely.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[non_exhaustive]
 pub enum ActivityKindClass {
     /// Assistant-authored conversational content.
     AssistantMessage,
@@ -44,6 +45,7 @@ pub enum ActivityKindClass {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 /// Maximum lifecycle detail guaranteed for an activity kind.
+#[non_exhaustive]
 pub enum ActivityLifecycleFidelity {
     /// Start, update, and terminal phases are observable.
     CompleteLifecycle,
@@ -57,6 +59,7 @@ pub enum ActivityLifecycleFidelity {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 /// Semantic content channel carried by activity observations.
+#[non_exhaustive]
 pub enum ActivityContentStream {
     /// Incremental non-final assistant text.
     IntermediateAssistantText,
@@ -91,6 +94,7 @@ pub enum ActivityDisclosure {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 /// Portable exchange identity correlated with an activity.
+#[non_exhaustive]
 pub enum ActivityCorrelationKind {
     /// Consumer callback exchange.
     Callback,
@@ -109,6 +113,7 @@ pub enum ActivityUnknownEventPosture {
 
 /// Maximum portable child-work detail exposed by one route.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[non_exhaustive]
 pub enum SubagentObservationFidelity {
     /// Child identity and lifecycle only.
     IdentityAndLifecycle,
@@ -123,6 +128,7 @@ pub enum SubagentObservationFidelity {
 /// These values describe what the harness did. They do not grant the consumer
 /// authority to perform the action.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[non_exhaustive]
 pub enum SubagentControlActionKind {
     /// Spawn a child agent.
     Spawn,
@@ -138,6 +144,7 @@ pub enum SubagentControlActionKind {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 /// Whether observable activity applies to and is exposed by a route.
+#[non_exhaustive]
 pub enum ObservableActivityAvailability {
     /// Route operation shape has no agent activity concept.
     NotApplicable,

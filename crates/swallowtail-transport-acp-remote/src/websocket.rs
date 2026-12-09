@@ -13,7 +13,6 @@ use async_tungstenite::tungstenite::Message as WebSocketMessage;
 use async_tungstenite::tungstenite::protocol::WebSocketConfig;
 use futures_channel::{mpsc, oneshot};
 use futures_util::{SinkExt, StreamExt};
-use serde_json::Value;
 use std::sync::Arc;
 #[cfg(test)]
 use swallowtail_core::sync::MutexExt as _;
@@ -177,7 +176,7 @@ pub(crate) async fn run(
                             Err(error) => break Err(error),
                         };
                         if metadata.completed_method.as_deref() == Some("initialize") {
-                            if let Err(error) = validate_initialize_response(&message) {
+                            if let Err(error) = wire::validate_initialize_response(&message) {
                                 break Err(error);
                             }
                             initialized = true;
@@ -249,19 +248,6 @@ pub(crate) async fn run(
         let _ = race_close_grace(time.as_deref(), socket.close(None)).await;
     }
     result
-}
-
-fn validate_initialize_response(message: &Message) -> Result<(), RemoteAcpError> {
-    match message {
-        Message::Response {
-            result: Ok(result), ..
-        } if result.get("protocolVersion").and_then(Value::as_u64)
-            == Some(u64::from(swallowtail_core::REMOTE_ACP_WIRE_VERSION)) =>
-        {
-            Ok(())
-        }
-        _ => Err(protocol_error()),
-    }
 }
 
 fn validate_connection_id(

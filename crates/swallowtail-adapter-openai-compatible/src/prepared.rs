@@ -126,19 +126,20 @@ pub fn prepare(
     let capabilities = RUN_CAPABILITIES.into_iter().chain(
         (endpoint.model_listing() == ModelListing::Compatible).then_some(Capability::ModelCatalog),
     );
-    let instance = ConfiguredInstance::new(
-        input.instance_id,
-        input.revision,
-        driver_descriptor().identity().id().clone(),
-        services.execution_host_id().clone(),
-        input.target,
-        InstanceOwnership::ExternalAttached,
-        input.access.id().clone(),
-        input.access.support_authority(),
-        ProtocolFacadeId::new(ROUTE_ID).expect("static facade id"),
-        InstancePolicyId::new("attached-text-chat").expect("static policy id"),
-        CapabilityProfile::new(capability_requirements(capabilities)),
-    );
+    let instance = swallowtail_core::ConfiguredInstanceBuilder {
+        id: input.instance_id,
+        revision: input.revision,
+        driver_id: driver_descriptor().identity().id().clone(),
+        execution_host_id: services.execution_host_id().clone(),
+        target_reference: input.target,
+        ownership: InstanceOwnership::ExternalAttached,
+        access_profile_id: input.access.id().clone(),
+        support_authority: input.access.support_authority(),
+        protocol_facade_id: ProtocolFacadeId::new(ROUTE_ID).expect("static facade id"),
+        policy_id: InstancePolicyId::new("attached-text-chat").expect("static policy id"),
+        capabilities: CapabilityProfile::new(capability_requirements(capabilities)),
+    }
+    .build();
     Ok(PreparedChat {
         endpoint,
         transport_base: None,

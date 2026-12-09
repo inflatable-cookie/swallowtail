@@ -294,6 +294,7 @@ pub fn swallowtail_protocol_acp::RpcError::message(&self) -> &str
 pub fn swallowtail_protocol_acp::RpcError::new(i64, impl core::convert::Into<alloc::string::String>) -> Self
 impl core::fmt::Debug for swallowtail_protocol_acp::RpcError
 pub fn swallowtail_protocol_acp::RpcError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const swallowtail_protocol_acp::ACP_AUTH_REQUIRED: i64
 pub const swallowtail_protocol_acp::ACP_PROTOCOL_VERSION: u64
 pub const swallowtail_protocol_acp::ACP_SESSION_LIST_METHOD: &str
 pub const swallowtail_protocol_acp::DEFAULT_MAX_BUFFER_BYTES: usize
@@ -309,5 +310,6 @@ pub fn swallowtail_protocol_acp::encode_message_with_limits(&swallowtail_protoco
 pub fn swallowtail_protocol_acp::encode_notification(&str, serde_json::value::Value) -> core::result::Result<alloc::vec::Vec<u8>, swallowtail_protocol_acp::ProtocolError>
 pub fn swallowtail_protocol_acp::encode_request(u64, &str, serde_json::value::Value) -> core::result::Result<alloc::vec::Vec<u8>, swallowtail_protocol_acp::ProtocolError>
 pub fn swallowtail_protocol_acp::encode_result(serde_json::value::Value, serde_json::value::Value) -> core::result::Result<alloc::vec::Vec<u8>, swallowtail_protocol_acp::ProtocolError>
+pub fn swallowtail_protocol_acp::initialize_version_matches(&serde_json::value::Value, u64) -> bool
 pub fn swallowtail_protocol_acp::is_session_scoped_metadata_update(&serde_json::value::Value) -> bool
 pub fn swallowtail_protocol_acp::is_session_scoped_metadata_update_kind(&str) -> bool

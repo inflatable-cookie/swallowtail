@@ -9,12 +9,12 @@ impl swallowtail_adapter_acp::AcpDriver
 pub const fn swallowtail_adapter_acp::AcpDriver::new(&'static swallowtail_adapter_acp::AcpHarness, swallowtail_runtime::host_reference::EnvironmentRef) -> Self
 pub fn swallowtail_adapter_acp::AcpDriver::with_credential_reference(self, swallowtail_core::runtime_identity::CredentialRef) -> Self
 pub fn swallowtail_adapter_acp::AcpDriver::with_http_mcp_placement(self, swallowtail_adapter_acp::AcpMcpPlacement) -> core::result::Result<Self, swallowtail_runtime::failure::RuntimeFailure>
-impl swallowtail_runtime::roles::DiscoveryDriver for swallowtail_adapter_acp::AcpDriver
-pub fn swallowtail_adapter_acp::AcpDriver::discover(&self, swallowtail_runtime::roles::DiscoveryRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<alloc::vec::Vec<swallowtail_core::registration::discovery::DiscoveryOutcome>, swallowtail_runtime::failure::RuntimeFailure>>
+impl swallowtail_runtime::roles::drivers::discovery::DiscoveryDriver for swallowtail_adapter_acp::AcpDriver
+pub fn swallowtail_adapter_acp::AcpDriver::discover(&self, swallowtail_runtime::roles::basic::DiscoveryRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<alloc::vec::Vec<swallowtail_core::registration::discovery::DiscoveryOutcome>, swallowtail_runtime::failure::RuntimeFailure>>
 pub fn swallowtail_adapter_acp::AcpDriver::discover_installed_executable(&self, swallowtail_runtime::installed_executable::InstalledExecutableDiscoveryRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<swallowtail_core::registration::discovery::DiscoveryOutcome, swallowtail_runtime::failure::RuntimeFailure>>
-impl swallowtail_runtime::roles::InteractiveSessionDriver for swallowtail_adapter_acp::AcpDriver
-pub fn swallowtail_adapter_acp::AcpDriver::open_session(&self, swallowtail_core::preflight::PreflightPlan, swallowtail_runtime::roles::OpenSessionRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::handles::InteractiveSessionHandle>, swallowtail_runtime::failure::RuntimeFailure>>
-pub fn swallowtail_adapter_acp::AcpDriver::resume_session(&self, swallowtail_core::preflight::PreflightPlan, swallowtail_runtime::roles::ResumeSessionRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::handles::InteractiveSessionHandle>, swallowtail_runtime::failure::RuntimeFailure>>
+impl swallowtail_runtime::roles::drivers::interactive_session::InteractiveSessionDriver for swallowtail_adapter_acp::AcpDriver
+pub fn swallowtail_adapter_acp::AcpDriver::open_session(&self, swallowtail_core::preflight::PreflightPlan, swallowtail_runtime::roles::sessions::OpenSessionRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::handles::InteractiveSessionHandle>, swallowtail_runtime::failure::RuntimeFailure>>
+pub fn swallowtail_adapter_acp::AcpDriver::resume_session(&self, swallowtail_core::preflight::PreflightPlan, swallowtail_runtime::roles::sessions::ResumeSessionRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::handles::InteractiveSessionHandle>, swallowtail_runtime::failure::RuntimeFailure>>
 pub struct swallowtail_adapter_acp::AcpHarness
 impl swallowtail_adapter_acp::AcpHarness
 pub const fn swallowtail_adapter_acp::AcpHarness::access_audience(&self) -> &'static str
@@ -73,7 +73,7 @@ pub const fn swallowtail_adapter_acp::AcpPreparedSession::harness(&self) -> &'st
 pub fn swallowtail_adapter_acp::AcpPreparedSession::open_session(&self, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'static, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::handles::InteractiveSessionHandle>, swallowtail_runtime::failure::RuntimeFailure>>
 pub const fn swallowtail_adapter_acp::AcpPreparedSession::plan(&self) -> &swallowtail_core::preflight::PreflightPlan
 pub fn swallowtail_adapter_acp::AcpPreparedSession::prepare_working_state_restoration(&self, swallowtail_runtime::identity::RuntimeTurnId) -> swallowtail_runtime::working_state_restoration::PreparedWorkingStateRestoration
-pub const fn swallowtail_adapter_acp::AcpPreparedSession::request(&self) -> &swallowtail_runtime::roles::OpenSessionRequest
+pub const fn swallowtail_adapter_acp::AcpPreparedSession::request(&self) -> &swallowtail_runtime::roles::sessions::OpenSessionRequest
 pub struct swallowtail_adapter_acp::AcpSessionProfileInput
 impl swallowtail_adapter_acp::AcpSessionProfileInput
 pub const fn swallowtail_adapter_acp::AcpSessionProfileInput::harness_mode(&self) -> core::option::Option<swallowtail_core::harness_mode::HarnessMode>

@@ -99,6 +99,10 @@ windows. Opaque versions permit exact one-point segments only. Syntax alone is
 not compatibility evidence. `latest`, ambient executable discovery, and silent
 downgrade or upgrade are not claims.
 
+Semantic window bounds and exclusions use SemVer precedence, which ignores
+build metadata. One-point qualification keeps exact version spelling, and
+the observed interface binding retains the full version text.
+
 Classification has three outcomes:
 
 - qualified: inside a maintained or deprecated segment and not excluded;

@@ -295,53 +295,65 @@ fn gemini_cli_descriptor_preserves_segments_gaps_api_key_and_mcp() {
 
 #[test]
 fn m2a_auth_classifiers_redact_and_preserve_route_codes() {
-    fn classify(harness: &AcpHarness, text: &str) -> swallowtail_runtime::RuntimeFailure {
-        let error = swallowtail_protocol_acp::RpcError::new(-32603, text);
+    fn classify(
+        harness: &AcpHarness,
+        rpc_code: i64,
+        text: &str,
+    ) -> swallowtail_runtime::RuntimeFailure {
+        let error = swallowtail_protocol_acp::RpcError::new(rpc_code, text);
         (harness.diagnostics.classify_rpc_error)(&error)
     }
-    for (harness, message, code) in [
+    for (harness, rpc_code, message, code) in [
         (
             &CLINE,
-            "auth_required",
+            swallowtail_protocol_acp::ACP_AUTH_REQUIRED,
+            "unrelated provider text: m2a-redaction-canary",
             "swallowtail.cline.acp.auth_required",
         ),
         (
             &CLINE,
+            -32603,
             "m2a-redaction-canary",
             "swallowtail.cline.acp.request_rejected",
         ),
         (
             &DEEPAGENTS,
-            "API key missing: m2a-redaction-canary",
+            swallowtail_protocol_acp::ACP_AUTH_REQUIRED,
+            "unrelated provider text: m2a-redaction-canary",
             "swallowtail.deepagents.acp.host_auth_required",
         ),
         (
             &DEEPAGENTS,
+            -32603,
             "m2a-redaction-canary",
             "swallowtail.deepagents.acp.request_rejected",
         ),
         (
             &COPILOT_CLI,
-            "Not logged in: m2a-redaction-canary",
+            swallowtail_protocol_acp::ACP_AUTH_REQUIRED,
+            "unrelated provider text: m2a-redaction-canary",
             "swallowtail.copilot-cli.acp.host_auth_required",
         ),
         (
             &COPILOT_CLI,
+            -32603,
             "m2a-redaction-canary",
             "swallowtail.copilot-cli.acp.request_rejected",
         ),
         (
             &GEMINI_CLI,
-            "Authentication required: m2a-redaction-canary",
+            swallowtail_protocol_acp::ACP_AUTH_REQUIRED,
+            "unrelated provider text: m2a-redaction-canary",
             "swallowtail.gemini.acp.auth_required",
         ),
         (
             &GEMINI_CLI,
+            -32603,
             "m2a-redaction-canary",
             "swallowtail.gemini.acp.request_rejected",
         ),
     ] {
-        let error = classify(harness, message);
+        let error = classify(harness, rpc_code, message);
         assert_eq!(error.diagnostic().code(), code);
         assert_redacted(&error);
     }

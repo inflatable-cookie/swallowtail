@@ -42,22 +42,22 @@ mod tests {
     }
 
     fn fixture_instance(driver_id: &str, access_profile_id: &str) -> ConfiguredInstance {
-        ConfiguredInstance::new(
-            ConfiguredInstanceId::new("fixture.instance").expect("instance id is valid"),
-            InstanceRevision::new("revision-1").expect("revision is valid"),
-            AdapterId::new(driver_id).expect("driver id is valid"),
-            ExecutionHostId::new("fixture.host").expect("host id is valid"),
-            InstanceTargetRef::new("private/service/target").expect("target is valid"),
-            InstanceOwnership::ExternalAttached,
-            AccessProfileId::new(access_profile_id).expect("access id is valid"),
-            SupportAuthority::IntegrationMaintainerSupported,
-            ProtocolFacadeId::new("fixture.facade").expect("facade is valid"),
-            InstancePolicyId::new("fixture.policy").expect("policy is valid"),
-            CapabilityProfile::new([
+        swallowtail_core::ConfiguredInstanceBuilder {
+id: ConfiguredInstanceId::new("fixture.instance").expect("instance id is valid"),
+revision: InstanceRevision::new("revision-1").expect("revision is valid"),
+driver_id: AdapterId::new(driver_id).expect("driver id is valid"),
+execution_host_id: ExecutionHostId::new("fixture.host").expect("host id is valid"),
+target_reference: InstanceTargetRef::new("private/service/target").expect("target is valid"),
+ownership: InstanceOwnership::ExternalAttached,
+access_profile_id: AccessProfileId::new(access_profile_id).expect("access id is valid"),
+support_authority: SupportAuthority::IntegrationMaintainerSupported,
+protocol_facade_id: ProtocolFacadeId::new("fixture.facade").expect("facade is valid"),
+policy_id: InstancePolicyId::new("fixture.policy").expect("policy is valid"),
+capabilities: CapabilityProfile::new([
                 CapabilityRequirement::new(Capability::ProviderSessionArchive, []),
                 CapabilityRequirement::new(Capability::ProviderNativeSessionClose, []),
             ]),
-        )
+}.build()
         .with_interface_versions([InterfaceVersionBinding::new(
             InterfaceVersionAxis::new("fixture.rpc").expect("axis is valid"),
             InterfaceVersion::new("1.2.0").expect("version is valid"),
@@ -169,22 +169,22 @@ mod tests {
     #[test]
     fn binding_rejects_missing_version_and_management_capability() {
         let driver = fixture_driver();
-        let instance_without_version = ConfiguredInstance::new(
-            ConfiguredInstanceId::new("fixture.instance").expect("instance id is valid"),
-            InstanceRevision::new("revision-1").expect("revision is valid"),
-            AdapterId::new("fixture.driver").expect("driver id is valid"),
-            ExecutionHostId::new("fixture.host").expect("host id is valid"),
-            InstanceTargetRef::new("private/service/target").expect("target is valid"),
-            InstanceOwnership::ExternalAttached,
-            AccessProfileId::new("fixture.access").expect("access id is valid"),
-            SupportAuthority::IntegrationMaintainerSupported,
-            ProtocolFacadeId::new("fixture.facade").expect("facade is valid"),
-            InstancePolicyId::new("fixture.policy").expect("policy is valid"),
-            CapabilityProfile::new([CapabilityRequirement::new(
+        let instance_without_version = swallowtail_core::ConfiguredInstanceBuilder {
+id: ConfiguredInstanceId::new("fixture.instance").expect("instance id is valid"),
+revision: InstanceRevision::new("revision-1").expect("revision is valid"),
+driver_id: AdapterId::new("fixture.driver").expect("driver id is valid"),
+execution_host_id: ExecutionHostId::new("fixture.host").expect("host id is valid"),
+target_reference: InstanceTargetRef::new("private/service/target").expect("target is valid"),
+ownership: InstanceOwnership::ExternalAttached,
+access_profile_id: AccessProfileId::new("fixture.access").expect("access id is valid"),
+support_authority: SupportAuthority::IntegrationMaintainerSupported,
+protocol_facade_id: ProtocolFacadeId::new("fixture.facade").expect("facade is valid"),
+policy_id: InstancePolicyId::new("fixture.policy").expect("policy is valid"),
+capabilities: CapabilityProfile::new([CapabilityRequirement::new(
                 Capability::ProviderSessionArchive,
                 [],
             )]),
-        );
+}.build();
         let missing_version = ProviderSessionManagementBinding::from_bound_session(
             SessionRef::new("provider/session").expect("session ref is valid"),
             &driver,
@@ -195,22 +195,22 @@ mod tests {
         )
         .expect_err("missing version must fail");
 
-        let instance_without_management = ConfiguredInstance::new(
-            ConfiguredInstanceId::new("fixture.instance").expect("instance id is valid"),
-            InstanceRevision::new("revision-1").expect("revision is valid"),
-            AdapterId::new("fixture.driver").expect("driver id is valid"),
-            ExecutionHostId::new("fixture.host").expect("host id is valid"),
-            InstanceTargetRef::new("private/service/target").expect("target is valid"),
-            InstanceOwnership::ExternalAttached,
-            AccessProfileId::new("fixture.access").expect("access id is valid"),
-            SupportAuthority::IntegrationMaintainerSupported,
-            ProtocolFacadeId::new("fixture.facade").expect("facade is valid"),
-            InstancePolicyId::new("fixture.policy").expect("policy is valid"),
-            CapabilityProfile::new([CapabilityRequirement::new(
+        let instance_without_management = swallowtail_core::ConfiguredInstanceBuilder {
+id: ConfiguredInstanceId::new("fixture.instance").expect("instance id is valid"),
+revision: InstanceRevision::new("revision-1").expect("revision is valid"),
+driver_id: AdapterId::new("fixture.driver").expect("driver id is valid"),
+execution_host_id: ExecutionHostId::new("fixture.host").expect("host id is valid"),
+target_reference: InstanceTargetRef::new("private/service/target").expect("target is valid"),
+ownership: InstanceOwnership::ExternalAttached,
+access_profile_id: AccessProfileId::new("fixture.access").expect("access id is valid"),
+support_authority: SupportAuthority::IntegrationMaintainerSupported,
+protocol_facade_id: ProtocolFacadeId::new("fixture.facade").expect("facade is valid"),
+policy_id: InstancePolicyId::new("fixture.policy").expect("policy is valid"),
+capabilities: CapabilityProfile::new([CapabilityRequirement::new(
                 Capability::InteractiveSession,
                 [],
             )]),
-        )
+}.build()
         .with_interface_versions([InterfaceVersionBinding::new(
             InterfaceVersionAxis::new("fixture.rpc").expect("axis is valid"),
             InterfaceVersion::new("1.2.0").expect("version is valid"),

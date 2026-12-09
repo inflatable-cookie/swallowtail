@@ -26,7 +26,7 @@ In:
   semantics
 - headless posture: static rules only; learned layer opt-in where signals
   exist
-- constraint-store merge semantics (push/pull, confidence updates, lint)
+- constraint-store merge semantics (push/pull, confidence updates, input validation)
 
 Out:
 
@@ -89,7 +89,7 @@ have no accept/reject loop, so headless routes get static rules only.
   redacted developer instructions — a host may map idiom text there; the
   mechanism itself does not compose prompts
 - merge and packaging semantics: pure functions in `swallowtail-idioms`
-  (merge new/raised/lowered/unchanged, lint bounds), transport stays
+  (merge new/raised/lowered/unchanged, constructor bounds), transport stays
   consumer-owned
 
 ### Open forks (operator decision before contract)

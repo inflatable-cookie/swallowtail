@@ -1,7 +1,5 @@
 use super::error::InvalidInterfaceCompatibilityClaim;
-use super::ordering::{
-    compare_versions, is_semantic_prerelease, same_version_point, validate_version,
-};
+use super::ordering::{is_semantic_prerelease, validate_version};
 use super::{
     InterfaceBehaviorRevision, InterfaceCompatibilityAssessment, InterfaceCompatibilityClaimId,
     InterfaceCompatibilityMatch, InterfaceNewerVersionPosture, InterfaceSupportStatus,
@@ -258,7 +256,9 @@ impl InterfaceCompatibilityClaim {
         if self.newer_version_posture != InterfaceNewerVersionPosture::AllowUnverified
             || self.scheme == InterfaceVersionScheme::Opaque
             || (self.scheme == InterfaceVersionScheme::Semantic && is_semantic_prerelease(version))
-            || !compare_versions(self.scheme, self.latest_qualified(), version)
+            || !self
+                .scheme
+                .compare(self.latest_qualified(), version)
                 .is_ok_and(|ordering| ordering == Ordering::Less)
         {
             return InterfaceCompatibilityAssessment::Incompatible;
@@ -283,9 +283,11 @@ impl InterfaceCompatibilityClaim {
     /// ignores build metadata, so an exclusion written `1.2.3+build1` must also
     /// exclude the observed `1.2.3`. Opaque claims stay exact-text.
     fn excludes(&self, version: &InterfaceVersion) -> bool {
-        self.exclusions
-            .iter()
-            .any(|excluded| same_version_point(self.scheme, excluded, version))
+        self.exclusions.iter().any(|excluded| {
+            self.scheme
+                .compare(excluded, version)
+                .is_ok_and(Ordering::is_eq)
+        })
     }
 
     fn validate(&self) -> Result<(), InvalidInterfaceCompatibilityClaim> {
@@ -382,18 +384,14 @@ impl InterfaceCompatibilityClaim {
         for segment in &self.segments {
             validate_version(self.scheme, segment.minimum())?;
             validate_version(self.scheme, segment.maximum())?;
-            if compare_versions(self.scheme, segment.minimum(), segment.maximum())?
-                == Ordering::Greater
-            {
+            if self.scheme.compare(segment.minimum(), segment.maximum())? == Ordering::Greater {
                 return Err(InvalidInterfaceCompatibilityClaim::new(
                     "Compatibility segment boundaries are invalid",
                 ));
             }
         }
         for pair in self.segments.windows(2) {
-            if compare_versions(self.scheme, pair[0].maximum(), pair[1].minimum())?
-                != Ordering::Less
-            {
+            if self.scheme.compare(pair[0].maximum(), pair[1].minimum())? != Ordering::Less {
                 return Err(InvalidInterfaceCompatibilityClaim::new(
                     "Compatibility segments must be ordered and non-overlapping",
                 ));
@@ -437,8 +435,13 @@ fn segment_contains(
     segment: &InterfaceVersionSegment,
     version: &InterfaceVersion,
 ) -> bool {
-    compare_versions(scheme, segment.minimum(), version)
+    if segment.minimum() == segment.maximum() {
+        return segment.minimum() == version;
+    }
+    scheme
+        .compare(segment.minimum(), version)
         .is_ok_and(|order| order != Ordering::Greater)
-        && compare_versions(scheme, version, segment.maximum())
+        && scheme
+            .compare(version, segment.maximum())
             .is_ok_and(|order| order != Ordering::Greater)
 }

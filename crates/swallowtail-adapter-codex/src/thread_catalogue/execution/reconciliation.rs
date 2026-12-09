@@ -96,9 +96,7 @@ impl CodexAppServerDriver {
                             swallowtail_core::ProviderSessionActivityState::Inactive => {
                                 InterruptedTurnState::InactiveUnresolved
                             }
-                            swallowtail_core::ProviderSessionActivityState::Unknown => {
-                                InterruptedTurnState::Unknown
-                            }
+                            _ => InterruptedTurnState::Unknown,
                         },
                         replay,
                         complete,

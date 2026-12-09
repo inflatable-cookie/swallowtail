@@ -1,4 +1,4 @@
-//! Provider-neutral idiom records, confidence, merge, and lint functions.
+//! Provider-neutral idiom records, confidence and merge functions.
 //!
 //! Idioms are learned behavioral preferences (the substrate Command Code's
 //! taste exposes) kept portable: typed constraints with confidence and
@@ -13,7 +13,6 @@ mod bounded;
 mod confidence;
 mod engine;
 mod error;
-mod lint;
 mod merge;
 mod record;
 mod registry;
@@ -33,7 +32,6 @@ pub use bounded::{
 pub use confidence::{Confidence, DEFAULT_DECAY_HALF_LIFE_TICKS, MAX_DECAY_HALVINGS};
 pub use engine::{IdiomContext, IdiomRecorder, IdiomSet, IdiomSink, IdiomSource, select_bounded};
 pub use error::{IdiomError, IdiomErrorKind};
-pub use lint::{LintIssue, LintReason, lint_idiom, lint_store};
 pub use merge::{MergeOutcome, merge};
 pub use record::{
     Idiom, IdiomConstraint, IdiomId, IdiomScope, IdiomSignal, Provenance, SignalKind,

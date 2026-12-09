@@ -37,6 +37,7 @@ pub use overlay::{
 };
 pub use refresh::{ReadinessRefreshRequest, refresh_readiness};
 pub use sign_in::{
+    ApiKeySignInSession, DelegatedSignInSession, DeviceSignInSession, InteractiveSignInSession,
     SignInAuthorityBinding, SignInFailure, SignInFailureKind, SignInKind, SignInMethod,
     SignInOutcome, SignInSession, SignInStartRequest, SignInStatus, cancel_sign_in,
     cancel_sign_in_async, complete_sign_in, complete_sign_in_async, poll_sign_in,

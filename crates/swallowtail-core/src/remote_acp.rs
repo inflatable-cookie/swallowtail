@@ -15,6 +15,7 @@ pub const REMOTE_ACP_WIRE_VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 /// Explicit transport selected for a remote ACP connection.
+#[non_exhaustive]
 pub enum RemoteAcpTransport {
     /// Streamable HTTP requests with server-sent event responses.
     StreamableHttpSse,

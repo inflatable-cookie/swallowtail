@@ -9,7 +9,7 @@ use super::{PiSdkSidecarPreparedSession, PiSdkSidecarSessionPreparation};
 use std::num::NonZeroU32;
 use swallowtail_core::{
     AccessProfile, AccessRequirement, AccessStatus, Capability, CapabilityConstraint,
-    CapabilityProfile, CapabilityRequirement, ConfiguredInstance, CredentialMechanism,
+    CapabilityProfile, CapabilityRequirement, ConfiguredInstanceBuilder, CredentialMechanism,
     CredentialState, DriverRole, EndpointAudience, EndpointAuthorization, EntitlementMetering,
     EntitlementState, ExecutionLayer, ExtensionNamespace, HarnessConfigurationPosture,
     HarnessIsolation, HarnessRpcPolicy, HarnessSchedulingBounds, HostServiceKind,
@@ -95,23 +95,25 @@ pub(super) fn prepare(
         one,
     ));
     let descriptor = super::super::pi_sdk_sidecar_descriptor_for_wire(input.wire);
-    let instance = ConfiguredInstance::new(
-        input.instance_id.clone(),
-        input.instance_revision,
-        descriptor.identity().id().clone(),
-        input.execution_host_id.clone(),
-        input.target,
-        InstanceOwnership::HostOwnedEphemeral,
-        input.access_profile_id.clone(),
-        SupportAuthority::IntegrationMaintainerSupported,
-        ProtocolFacadeId::new(match input.wire {
+    let instance = ConfiguredInstanceBuilder {
+        id: input.instance_id.clone(),
+        revision: input.instance_revision,
+        driver_id: descriptor.identity().id().clone(),
+        execution_host_id: input.execution_host_id.clone(),
+        target_reference: input.target,
+        ownership: InstanceOwnership::HostOwnedEphemeral,
+        access_profile_id: input.access_profile_id.clone(),
+        support_authority: SupportAuthority::IntegrationMaintainerSupported,
+        protocol_facade_id: ProtocolFacadeId::new(match input.wire {
             PiSdkSidecarWire::V1 => "pi-sdk-sidecar-jsonl-v1",
             PiSdkSidecarWire::V2 => "pi-sdk-sidecar-jsonl-v2",
         })
         .expect("static facade is valid"),
-        InstancePolicyId::new("pi-sdk-sidecar-ambient-read").expect("static policy is valid"),
-        capabilities.clone(),
-    )
+        policy_id: InstancePolicyId::new("pi-sdk-sidecar-ambient-read")
+            .expect("static policy is valid"),
+        capabilities: capabilities.clone(),
+    }
+    .build()
     .with_interface_versions(versions.clone())
     .with_harness_configuration_posture(HarnessConfigurationPosture::ProviderSuppressed)
     .with_harness_rpc_policy(rpc_policy.clone());

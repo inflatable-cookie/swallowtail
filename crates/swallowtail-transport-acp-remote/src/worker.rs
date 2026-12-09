@@ -1,5 +1,5 @@
 use crate::config::TransportConfig;
-use crate::error::{RemoteAcpError, RemoteAcpErrorKind, transport_error};
+use crate::error::{RemoteAcpError, RemoteAcpErrorKind, protocol_error, transport_error};
 use crate::{http, websocket};
 use futures_channel::mpsc;
 use futures_util::StreamExt;
@@ -59,6 +59,11 @@ pub(crate) fn run(
             }
             RemoteAcpTransport::WebSocket => {
                 websocket::run(config, commands, events.clone(), ready, deadline, time).await
+            }
+            _ => {
+                let error = protocol_error();
+                let _ = ready.send(Err(error.clone()));
+                Err(error)
             }
         };
         if let Err(error) = &result {

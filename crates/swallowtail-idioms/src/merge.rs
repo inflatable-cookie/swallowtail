@@ -57,7 +57,7 @@ mod tests {
     }
 
     fn static_source() -> Provenance {
-        Provenance::Static(BoundedText::new("team rules", 256).expect("bounded source"))
+        Provenance::Static(BoundedText::new("team rules").expect("bounded source"))
     }
 
     fn idiom(id: &str, confidence: u8, as_of_ticks: u64) -> Idiom {

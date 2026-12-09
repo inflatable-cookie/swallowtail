@@ -77,12 +77,11 @@ impl std::fmt::Display for IdiomError {
 
 impl std::error::Error for IdiomError {}
 
-pub(crate) fn require_bounded(
+pub(crate) fn require_bounded<const MAX_BYTES: usize>(
     field: &'static str,
     value: impl Into<String>,
-    maximum_bytes: usize,
-) -> Result<BoundedText, IdiomError> {
-    BoundedText::new(value, maximum_bytes).map_err(|bounded_error| {
+) -> Result<BoundedText<MAX_BYTES>, IdiomError> {
+    BoundedText::new(value).map_err(|bounded_error| {
         let kind = match bounded_error {
             crate::bounded::BoundedTextError::Blank => IdiomErrorKind::BlankText,
             crate::bounded::BoundedTextError::TooLong(_) => IdiomErrorKind::TextTooLong,
@@ -114,7 +113,7 @@ mod tests {
 
     #[test]
     fn bounded_text_rejects_blank() {
-        let error = require_bounded("idiom id", "   ", 64).expect_err("blank must fail");
+        let error = require_bounded::<64>("idiom id", "   ").expect_err("blank must fail");
         assert_eq!(error.kind(), IdiomErrorKind::BlankText);
         assert_eq!(error.diagnostic().code(), "swallowtail.idioms.blank_text");
     }
@@ -122,7 +121,7 @@ mod tests {
     #[test]
     fn bounded_text_rejects_overflow() {
         let error =
-            require_bounded("pattern", "x".repeat(513), 512).expect_err("overflow must fail");
+            require_bounded::<512>("pattern", "x".repeat(513)).expect_err("overflow must fail");
         assert_eq!(error.kind(), IdiomErrorKind::TextTooLong);
     }
 }

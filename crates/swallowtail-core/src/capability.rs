@@ -7,6 +7,7 @@ use std::fmt;
 
 /// A provider feature which a host must check before use.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[non_exhaustive]
 pub enum Capability {
     /// Enumerate models available through a route.
     ModelCatalog,

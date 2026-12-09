@@ -6,18 +6,19 @@
 //! remains an advertisement. ACP authenticate and Contract 017 delegated login
 //! are not this loop.
 
+mod wait;
+
+use self::wait::{DeadlineRace, WaitMode, pending_failure, run_immediately};
 use super::{ConnectionLifecycleStore, ConnectionLifecycleStoreFailure};
 use crate::{
-    ApprovedUrlRef, BoxFuture, CredentialRef, Deadline, DeviceCodePrompt, HostServices,
-    ProcessHandle, ProcessRequest, RuntimeFailure, ScopeId,
+    ApprovedUrlRef, BoxFuture, CleanupOutcome, CredentialRef, Deadline, DeviceAuthorizationReceipt,
+    DeviceCodePrompt, HostServices, LoopbackCallbackLease, LoopbackCallbackReceipt,
+    LoopbackCallbackService, ProcessExit, ProcessHandle, ProcessRequest, RuntimeFailure, ScopeId,
 };
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
-use std::future::Future;
-use std::pin::Pin;
 use std::sync::{Arc, Mutex};
-use std::task::{Context, Poll, Waker};
 use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{
     AccessProfile, AccessProfileId, AddableRouteId, AdmittedInstanceRecord, ConfiguredInstanceId,
@@ -382,904 +383,7 @@ impl SignInOutcome {
     }
 }
 
-enum PendingSignInPoll {
-    Loopback(BoxFuture<'static, Result<Option<crate::LoopbackCallbackReceipt>, RuntimeFailure>>),
-    Device(BoxFuture<'static, Result<Option<crate::DeviceAuthorizationReceipt>, RuntimeFailure>>),
-    Delegated(BoxFuture<'static, Result<crate::ProcessExit, RuntimeFailure>>),
-}
-
-/// In-flight library-owned sign-in session.
-pub struct SignInSession {
-    scope: ScopeId,
-    instance_id: ConfiguredInstanceId,
-    family: IntegrationFamilyId,
-    route_id: AddableRouteId,
-    binding: SignInAuthorityBinding,
-    credential_authority: Option<CredentialAuthority>,
-    kind: SignInKind,
-    deadline: Option<Deadline>,
-    status: SignInStatus,
-    loopback: Option<crate::LoopbackCallbackLease>,
-    loopback_service: Option<Arc<dyn crate::LoopbackCallbackService>>,
-    loopback_receipt: Option<crate::LoopbackCallbackReceipt>,
-    device_receipt: Option<crate::DeviceAuthorizationReceipt>,
-    process: Option<Arc<dyn ProcessHandle>>,
-    delegated_credential: Option<CredentialRef>,
-    credential_field: Option<CredentialFieldId>,
-    api_key_fields: BTreeMap<CredentialFieldId, CredentialFieldDescriptor>,
-    credential_refs: BTreeMap<CredentialFieldId, CredentialRef>,
-    pending_poll: Mutex<Option<PendingSignInPoll>>,
-    pending_loopback_release: Mutex<Option<BoxFuture<'static, crate::CleanupOutcome>>>,
-    pending_process_cleanup: Mutex<Option<PendingProcessCleanup>>,
-    cleanup_failure: Option<SignInFailure>,
-}
-
-impl fmt::Debug for SignInSession {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("SignInSession")
-            .field("kind", &self.kind)
-            .field("status", &self.status)
-            .field("route_id", &self.route_id)
-            .finish_non_exhaustive()
-    }
-}
-
-impl SignInSession {
-    #[must_use]
-    /// Returns the current loop status.
-    pub const fn status(&self) -> SignInStatus {
-        self.status
-    }
-
-    #[must_use]
-    /// Returns the loop kind.
-    pub const fn kind(&self) -> SignInKind {
-        self.kind
-    }
-
-    #[must_use]
-    /// Returns the frozen authority binding.
-    pub const fn binding(&self) -> &SignInAuthorityBinding {
-        &self.binding
-    }
-}
-
-/// Starts one sign-in loop through the required host ports.
-///
-/// Registration of a port is not enough. This call performs host work for the
-/// selected method. [`swallowtail_core::SignInAction`] is not consulted.
-///
-/// Host start futures that yield `Poll::Pending` fail closed with
-/// [`SignInFailureKind::HostPort`] after cleaning up any partial lease; use
-/// [`start_sign_in_async`] when host ports are asynchronous.
-pub fn start_sign_in(
-    services: &HostServices,
-    request: SignInStartRequest,
-) -> Result<SignInSession, SignInFailure> {
-    let (mut session, method) = prepare_session(services, request)?;
-    match method {
-        SignInMethod::InteractiveOauth {
-            authorize_url,
-            credential_field,
-        } => {
-            session.credential_field = Some(credential_field);
-            start_interactive(services, &mut session, authorize_url)?;
-        }
-        SignInMethod::DeviceOauth {
-            prompt,
-            credential_field,
-        } => {
-            session.credential_field = Some(credential_field);
-            start_device(services, &mut session, prompt)?;
-        }
-        SignInMethod::DelegatedCliLogin {
-            process,
-            credential,
-            credential_field,
-        } => {
-            session.credential_field = Some(credential_field);
-            session.delegated_credential = Some(credential);
-            start_delegated(services, &mut session, process)?;
-        }
-        SignInMethod::ApiKeyCollection { fields } => {
-            start_api_key(&mut session, fields)?;
-        }
-    }
-    Ok(session)
-}
-
-/// Starts one sign-in loop asynchronously through the required host ports.
-///
-/// Registration of a port is not enough. This call awaits host work for the
-/// selected method and releases any acquired loopback lease if opening the
-/// authorize URL fails. [`swallowtail_core::SignInAction`] is not consulted.
-pub async fn start_sign_in_async(
-    services: &HostServices,
-    request: SignInStartRequest,
-) -> Result<SignInSession, SignInFailure> {
-    let (mut session, method) = prepare_session(services, request)?;
-    match method {
-        SignInMethod::InteractiveOauth {
-            authorize_url,
-            credential_field,
-        } => {
-            session.credential_field = Some(credential_field);
-            start_interactive_async(services, &mut session, authorize_url).await?;
-        }
-        SignInMethod::DeviceOauth {
-            prompt,
-            credential_field,
-        } => {
-            session.credential_field = Some(credential_field);
-            start_device_async(services, &mut session, prompt).await?;
-        }
-        SignInMethod::DelegatedCliLogin {
-            process,
-            credential,
-            credential_field,
-        } => {
-            session.credential_field = Some(credential_field);
-            session.delegated_credential = Some(credential);
-            start_delegated_async(services, &mut session, process).await?;
-        }
-        SignInMethod::ApiKeyCollection { fields } => {
-            start_api_key(&mut session, fields)?;
-        }
-    }
-    Ok(session)
-}
-
-fn prepare_session(
-    services: &HostServices,
-    request: SignInStartRequest,
-) -> Result<(SignInSession, SignInMethod), SignInFailure> {
-    let kind = match (&request.method, &request.binding.mechanism) {
-        (SignInMethod::InteractiveOauth { .. }, CredentialMechanism::InteractiveOauth) => {
-            SignInKind::InteractiveOauth
-        }
-        (SignInMethod::DeviceOauth { .. }, CredentialMechanism::DeviceOauth) => {
-            SignInKind::DeviceOauth
-        }
-        (SignInMethod::DelegatedCliLogin { .. }, CredentialMechanism::GatewayHelper) => {
-            SignInKind::DelegatedCliLogin
-        }
-        (SignInMethod::ApiKeyCollection { .. }, CredentialMechanism::ApiKey) => {
-            SignInKind::ApiKeyCollection
-        }
-        _ => {
-            return Err(SignInFailure::new(
-                SignInFailureKind::MechanismMismatch,
-                "swallowtail.sign_in.mechanism_mismatch",
-                "Sign-in method does not match the frozen credential mechanism",
-            ));
-        }
-    };
-    if request.deadline.is_some() && services.time().is_none() {
-        return Err(SignInFailure::missing_port(HostServiceKind::Time));
-    }
-
-    let session = SignInSession {
-        scope: request.scope,
-        instance_id: request.instance_id,
-        family: request.family,
-        route_id: request.route_id,
-        binding: request.binding,
-        credential_authority: request.credential_authority,
-        kind,
-        deadline: request.deadline,
-        status: SignInStatus::Started,
-        loopback: None,
-        loopback_service: None,
-        loopback_receipt: None,
-        device_receipt: None,
-        process: None,
-        delegated_credential: None,
-        credential_field: None,
-        api_key_fields: BTreeMap::new(),
-        credential_refs: BTreeMap::new(),
-        pending_poll: Mutex::new(None),
-        pending_loopback_release: Mutex::new(None),
-        pending_process_cleanup: Mutex::new(None),
-        cleanup_failure: None,
-    };
-    Ok((session, request.method))
-}
-
-fn start_api_key(
-    session: &mut SignInSession,
-    fields: Vec<CredentialFieldDescriptor>,
-) -> Result<(), SignInFailure> {
-    if fields.is_empty() {
-        return Err(SignInFailure::new(
-            SignInFailureKind::UnknownCredentialField,
-            "swallowtail.sign_in.unknown_credential_field",
-            "API-key collection requires advertised credential-field descriptors",
-        ));
-    }
-    session.api_key_fields = fields
-        .into_iter()
-        .map(|field| (field.id().clone(), field))
-        .collect();
-    session.status = SignInStatus::InProgress;
-    Ok(())
-}
-
-/// Observes timeout, host callback, device finish, or helper exit.
-///
-/// Pending host port futures advance one poll without panicking and leave the
-/// session in [`SignInStatus::InProgress`]. Timeout releases host leases and
-/// stops/reaps any child process; if cleanup returns `Poll::Pending`, this
-/// call fails closed with [`SignInFailureKind::HostPort`] without transitioning
-/// to [`SignInStatus::TimedOut`] so callers can finish cleanup with
-/// [`poll_sign_in_async`] or [`cancel_sign_in_async`].
-pub fn poll_sign_in(
-    session: &mut SignInSession,
-    services: &HostServices,
-) -> Result<SignInStatus, SignInFailure> {
-    reject_terminal(session)?;
-    if timed_out(session, services)? {
-        cleanup_session_now(session, services)?;
-        session.status = SignInStatus::TimedOut;
-        return Ok(session.status);
-    }
-    match session.kind {
-        SignInKind::InteractiveOauth => poll_interactive(session, services)?,
-        SignInKind::DeviceOauth => poll_device(session, services)?,
-        SignInKind::DelegatedCliLogin => poll_delegated(session)?,
-        SignInKind::ApiKeyCollection => poll_api_key(session),
-    }
-    Ok(session.status)
-}
-
-/// Asynchronously observes timeout, host callback, device finish, or helper exit.
-///
-/// When a deadline is set on the session, awaiting a host callback, device
-/// authorization, or delegated login helper races against
-/// [`crate::TimeService::wait_until`] and cleans up host leases and child
-/// processes if the deadline elapses while waiting.
-pub async fn poll_sign_in_async(
-    session: &mut SignInSession,
-    services: &HostServices,
-) -> Result<SignInStatus, SignInFailure> {
-    reject_terminal(session)?;
-    if timed_out(session, services)? {
-        cleanup_session_async(session, services).await?;
-        session.status = SignInStatus::TimedOut;
-        return Ok(session.status);
-    }
-    match session.kind {
-        SignInKind::InteractiveOauth => poll_interactive_async(session, services).await?,
-        SignInKind::DeviceOauth => poll_device_async(session, services).await?,
-        SignInKind::DelegatedCliLogin => poll_delegated_async(session, services).await?,
-        SignInKind::ApiKeyCollection => poll_api_key(session),
-    }
-    Ok(session.status)
-}
-
-fn poll_api_key(session: &mut SignInSession) {
-    if session.credential_refs.len() == session.api_key_fields.len() {
-        session.status = SignInStatus::ReadyToComplete;
-    } else {
-        session.status = SignInStatus::InProgress;
-    }
-}
-
-/// Submits one host-stored API-key field as an opaque credential reference.
-///
-/// The host already holds the secret bytes. This call never accepts secret
-/// bytes and does not acquire a Contract 014 lease.
-pub fn submit_sign_in_credential_field(
-    session: &mut SignInSession,
-    field: CredentialFieldId,
-    reference: CredentialRef,
-) -> Result<SignInStatus, SignInFailure> {
-    reject_terminal(session)?;
-    if session.kind != SignInKind::ApiKeyCollection {
-        return Err(SignInFailure::new(
-            SignInFailureKind::InvalidState,
-            "swallowtail.sign_in.invalid_state",
-            "Credential-field submit is only valid for API-key collection",
-        ));
-    }
-    if !session.api_key_fields.contains_key(&field) {
-        return Err(SignInFailure::new(
-            SignInFailureKind::UnknownCredentialField,
-            "swallowtail.sign_in.unknown_credential_field",
-            "Submitted credential field is not advertised on this sign-in loop",
-        ));
-    }
-    session.credential_refs.insert(field, reference);
-    if session.credential_refs.len() == session.api_key_fields.len() {
-        session.status = SignInStatus::ReadyToComplete;
-    } else {
-        session.status = SignInStatus::InProgress;
-    }
-    Ok(session.status)
-}
-
-/// Failure from sign-in completion or synchronous cancellation, with the session
-/// retained for retry or cleanup.
-///
-/// Finish the retained cleanup with [`complete_sign_in_async`] or
-/// [`cancel_sign_in_async`], or drop the session once its host ports are gone.
-pub(super) type SignInFinishFailure = (SignInFailure, SignInSession);
-
-/// Completes a ready sign-in loop and materializes opaque credential references.
-///
-/// Checks the frozen authority against the host's
-/// [credential authority lookup](SignInStartRequest::with_credential_authority).
-/// When `store` is present, verified references are written onto the admitted instance.
-/// Contract 014 still owns acquire, audience binding, redaction, and release.
-/// Releases any held host leases and stops/reaps any child process on both
-/// success and error paths. If cleanup returns `Poll::Pending`, fails closed
-/// with [`SignInFailureKind::HostPort`] without mutating the store, and returns
-/// the session with its in-flight cleanup retained. Use
-/// [`complete_sign_in_async`] when host cleanup ports are asynchronous.
-#[allow(
-    clippy::result_large_err,
-    reason = "The session must travel with the failure so pending cleanup is not abandoned"
-)]
-pub fn complete_sign_in(
-    mut session: SignInSession,
-    services: &HostServices,
-    store: Option<&dyn ConnectionLifecycleStore>,
-) -> Result<SignInOutcome, SignInFinishFailure> {
-    let materialization = materialize_refs(&mut session, services);
-    if let Err(failure) = cleanup_session_now(&mut session, services) {
-        return Err((failure, session));
-    }
-    finish_complete(session, materialization, store)
-}
-
-/// Asynchronously completes a ready sign-in loop and materializes opaque credential references.
-///
-/// As in [`complete_sign_in`], completion validates the frozen authority before
-/// writing credentials and returns the session with any failure. Host cleanup
-/// runs on both success and error paths.
-#[allow(
-    clippy::result_large_err,
-    reason = "The caller needs the session on failure, as in synchronous completion"
-)]
-pub async fn complete_sign_in_async(
-    mut session: SignInSession,
-    services: &HostServices,
-    store: Option<&dyn ConnectionLifecycleStore>,
-) -> Result<SignInOutcome, SignInFinishFailure> {
-    let materialization = materialize_refs(&mut session, services);
-    if let Err(failure) = cleanup_session_async(&mut session, services).await {
-        return Err((failure, session));
-    }
-    finish_complete(session, materialization, store)
-}
-
-#[allow(
-    clippy::result_large_err,
-    reason = "Keep ownership of the session with the caller on failure"
-)]
-fn finish_complete(
-    mut session: SignInSession,
-    materialization: Result<(), SignInFailure>,
-    store: Option<&dyn ConnectionLifecycleStore>,
-) -> Result<SignInOutcome, SignInFinishFailure> {
-    if let Err(failure) = materialization.and_then(|()| validate_authority(&session)) {
-        return Err((failure, session));
-    }
-    if let Some(store) = store
-        && let Err(failure) = persist_refs(
-            store,
-            &session.instance_id,
-            &session.family,
-            &session.route_id,
-            &session.credential_refs,
-        )
-    {
-        return Err((failure, session));
-    }
-    session.status = SignInStatus::Completed;
-    Ok(SignInOutcome {
-        instance_id: session.instance_id,
-        route_id: session.route_id,
-        audience: session.binding.audience,
-        mechanism: session.binding.mechanism,
-        billing: session.binding.billing,
-        credential_refs: session.credential_refs,
-    })
-}
-
-fn materialize_refs(
-    session: &mut SignInSession,
-    services: &HostServices,
-) -> Result<(), SignInFailure> {
-    if session.status == SignInStatus::TimedOut {
-        return Err(SignInFailure::new(
-            SignInFailureKind::InvalidState,
-            "swallowtail.sign_in.timed_out",
-            "Sign-in loop timed out",
-        ));
-    }
-    if session.status == SignInStatus::Cancelled {
-        return Err(SignInFailure::new(
-            SignInFailureKind::InvalidState,
-            "swallowtail.sign_in.cancelled",
-            "Sign-in loop was cancelled",
-        ));
-    }
-    if session.status != SignInStatus::ReadyToComplete {
-        return Err(SignInFailure::new(
-            SignInFailureKind::Incomplete,
-            "swallowtail.sign_in.incomplete",
-            "Sign-in loop is not ready to complete",
-        ));
-    }
-
-    // A retry can follow release of the lease that produced these references.
-    if session.credential_refs.is_empty() {
-        session.credential_refs = match session.kind {
-            SignInKind::InteractiveOauth => materialize_interactive(session, services)?,
-            SignInKind::DeviceOauth => materialize_device(session, services)?,
-            SignInKind::DelegatedCliLogin => materialize_delegated(session)?,
-            SignInKind::ApiKeyCollection => {
-                return Err(SignInFailure::new(
-                    SignInFailureKind::Incomplete,
-                    "swallowtail.sign_in.incomplete",
-                    "Sign-in has no submitted credential references",
-                ));
-            }
-        };
-    }
-    Ok(())
-}
-
-/// Cancels an in-flight sign-in loop and releases host port leases.
-///
-/// Fails closed with [`SignInFailureKind::HostPort`] if cleanup futures return
-/// `Poll::Pending`, and returns the session with that cleanup retained. Use
-/// [`cancel_sign_in_async`] when host ports are asynchronous.
-#[allow(
-    clippy::result_large_err,
-    reason = "The session must travel with the failure so pending cleanup is not abandoned"
-)]
-pub fn cancel_sign_in(
-    mut session: SignInSession,
-    services: &HostServices,
-) -> Result<SignInStatus, SignInFinishFailure> {
-    if let Err(failure) = reject_terminal(&session) {
-        return Err((failure, session));
-    }
-    if let Err(failure) = cleanup_session_now(&mut session, services) {
-        return Err((failure, session));
-    }
-    Ok(SignInStatus::Cancelled)
-}
-
-/// Asynchronously cancels an in-flight sign-in loop, releases host port leases,
-/// and stops and reaps any child process.
-pub async fn cancel_sign_in_async(
-    mut session: SignInSession,
-    services: &HostServices,
-) -> Result<SignInStatus, SignInFailure> {
-    reject_terminal(&session)?;
-    cleanup_session_async(&mut session, services).await?;
-    Ok(SignInStatus::Cancelled)
-}
-
-fn start_interactive(
-    services: &HostServices,
-    session: &mut SignInSession,
-    url: ApprovedUrlRef,
-) -> Result<(), SignInFailure> {
-    let (loopback, url_open) = interactive_ports(services)?;
-    let lease = poll_ready_or_pending_error(
-        loopback.bind(session.scope.clone()),
-        "Sign-in loopback bind did not resolve immediately; use start_sign_in_async",
-    )?;
-    let opened = poll_ready_or_pending_error(
-        url_open.open(session.scope.clone(), url),
-        "Sign-in URL open did not resolve immediately; use start_sign_in_async",
-    );
-    if let Err(failure) = opened {
-        if poll_now_or_pending(loopback.release(lease)).is_none() {
-            return Err(SignInFailure::new(
-                SignInFailureKind::HostPort,
-                "swallowtail.sign_in.host_port_pending",
-                "Sign-in loopback release did not resolve immediately; use start_sign_in_async",
-            ));
-        }
-        return Err(failure);
-    }
-    session.loopback = Some(lease);
-    session.loopback_service = services.loopback_callback().cloned();
-    session.status = SignInStatus::Started;
-    Ok(())
-}
-
-async fn start_interactive_async(
-    services: &HostServices,
-    session: &mut SignInSession,
-    url: ApprovedUrlRef,
-) -> Result<(), SignInFailure> {
-    let (loopback, url_open) = interactive_ports(services)?;
-    let lease = loopback
-        .bind(session.scope.clone())
-        .await
-        .map_err(SignInFailure::from_port)?;
-    if let Err(failure) = url_open.open(session.scope.clone(), url).await {
-        let _ = await_cleanup_budget(loopback.release(lease), services).await;
-        return Err(SignInFailure::from_port(failure));
-    }
-    session.loopback = Some(lease);
-    session.loopback_service = services.loopback_callback().cloned();
-    session.status = SignInStatus::Started;
-    Ok(())
-}
-
-fn interactive_ports(
-    services: &HostServices,
-) -> Result<
-    (
-        &dyn crate::LoopbackCallbackService,
-        &dyn crate::UrlOpenService,
-    ),
-    SignInFailure,
-> {
-    let loopback = services
-        .loopback_callback()
-        .ok_or_else(|| SignInFailure::missing_port(HostServiceKind::LoopbackCallback))?;
-    let url_open = services
-        .url_open()
-        .ok_or_else(|| SignInFailure::missing_port(HostServiceKind::UrlOpen))?;
-    Ok((loopback.as_ref(), url_open.as_ref()))
-}
-
-fn start_device(
-    services: &HostServices,
-    session: &mut SignInSession,
-    prompt: DeviceCodePrompt,
-) -> Result<(), SignInFailure> {
-    let display = services
-        .device_code_display()
-        .ok_or_else(|| SignInFailure::missing_port(HostServiceKind::DeviceCodeDisplay))?;
-    poll_ready_or_pending_error(
-        display.display(session.scope.clone(), prompt),
-        "Sign-in device display did not resolve immediately; use start_sign_in_async",
-    )?;
-    session.status = SignInStatus::Started;
-    Ok(())
-}
-
-async fn start_device_async(
-    services: &HostServices,
-    session: &mut SignInSession,
-    prompt: DeviceCodePrompt,
-) -> Result<(), SignInFailure> {
-    let display = services
-        .device_code_display()
-        .ok_or_else(|| SignInFailure::missing_port(HostServiceKind::DeviceCodeDisplay))?;
-    display
-        .display(session.scope.clone(), prompt)
-        .await
-        .map_err(SignInFailure::from_port)?;
-    session.status = SignInStatus::Started;
-    Ok(())
-}
-
-fn start_delegated(
-    services: &HostServices,
-    session: &mut SignInSession,
-    request: ProcessRequest,
-) -> Result<(), SignInFailure> {
-    let process = services
-        .process()
-        .ok_or_else(|| SignInFailure::missing_port(HostServiceKind::Process))?;
-    let handle = poll_ready_or_pending_error(
-        process.start(session.scope.clone(), request),
-        "Sign-in process start did not resolve immediately; use start_sign_in_async",
-    )?;
-    session.process = Some(Arc::from(handle));
-    session.status = SignInStatus::Started;
-    Ok(())
-}
-
-async fn start_delegated_async(
-    services: &HostServices,
-    session: &mut SignInSession,
-    request: ProcessRequest,
-) -> Result<(), SignInFailure> {
-    let process = services
-        .process()
-        .ok_or_else(|| SignInFailure::missing_port(HostServiceKind::Process))?;
-    let handle = process
-        .start(session.scope.clone(), request)
-        .await
-        .map_err(SignInFailure::from_port)?;
-    session.process = Some(Arc::from(handle));
-    session.status = SignInStatus::Started;
-    Ok(())
-}
-
-fn poll_interactive(
-    session: &mut SignInSession,
-    services: &HostServices,
-) -> Result<(), SignInFailure> {
-    let mut future = match take_pending_poll(session) {
-        Some(PendingSignInPoll::Loopback(future)) => future,
-        _ => {
-            let lease = session.loopback.as_ref().ok_or_else(|| {
-                SignInFailure::new(
-                    SignInFailureKind::InvalidState,
-                    "swallowtail.sign_in.invalid_state",
-                    "Interactive sign-in is missing its loopback lease",
-                )
-            })?;
-            let loopback = services
-                .loopback_callback()
-                .ok_or_else(|| SignInFailure::missing_port(HostServiceKind::LoopbackCallback))?;
-            loopback.poll(lease)
-        }
-    };
-    match poll_box_future_once(&mut future) {
-        Poll::Pending => {
-            set_pending_poll(session, PendingSignInPoll::Loopback(future));
-            session.status = SignInStatus::InProgress;
-        }
-        Poll::Ready(Ok(Some(receipt))) => {
-            session.loopback_receipt = Some(receipt);
-            session.status = SignInStatus::ReadyToComplete;
-        }
-        Poll::Ready(Ok(None)) => {
-            session.status = SignInStatus::InProgress;
-        }
-        Poll::Ready(Err(failure)) => return Err(SignInFailure::from_port(failure)),
-    }
-    Ok(())
-}
-
-async fn poll_interactive_async(
-    session: &mut SignInSession,
-    services: &HostServices,
-) -> Result<(), SignInFailure> {
-    let future = match take_pending_poll(session) {
-        Some(PendingSignInPoll::Loopback(future)) => future,
-        _ => {
-            let lease = session.loopback.as_ref().ok_or_else(|| {
-                SignInFailure::new(
-                    SignInFailureKind::InvalidState,
-                    "swallowtail.sign_in.invalid_state",
-                    "Interactive sign-in is missing its loopback lease",
-                )
-            })?;
-            let loopback = services
-                .loopback_callback()
-                .ok_or_else(|| SignInFailure::missing_port(HostServiceKind::LoopbackCallback))?;
-            loopback.poll(lease)
-        }
-    };
-    match await_with_deadline(future, session.deadline, services).await? {
-        DeadlineRace::TimedOut => {
-            cleanup_session_async(session, services).await?;
-            session.status = SignInStatus::TimedOut;
-        }
-        DeadlineRace::Completed(result) => match result.map_err(SignInFailure::from_port)? {
-            Some(receipt) => {
-                session.loopback_receipt = Some(receipt);
-                session.status = SignInStatus::ReadyToComplete;
-            }
-            None => {
-                session.status = SignInStatus::InProgress;
-            }
-        },
-    }
-    Ok(())
-}
-
-fn poll_device(session: &mut SignInSession, services: &HostServices) -> Result<(), SignInFailure> {
-    let mut future = match take_pending_poll(session) {
-        Some(PendingSignInPoll::Device(future)) => future,
-        _ => {
-            let display = services
-                .device_code_display()
-                .ok_or_else(|| SignInFailure::missing_port(HostServiceKind::DeviceCodeDisplay))?;
-            display.poll_authorization(&session.scope)
-        }
-    };
-    match poll_box_future_once(&mut future) {
-        Poll::Pending => {
-            set_pending_poll(session, PendingSignInPoll::Device(future));
-            session.status = SignInStatus::InProgress;
-        }
-        Poll::Ready(Ok(Some(receipt))) => {
-            session.device_receipt = Some(receipt);
-            session.status = SignInStatus::ReadyToComplete;
-        }
-        Poll::Ready(Ok(None)) => {
-            session.status = SignInStatus::InProgress;
-        }
-        Poll::Ready(Err(failure)) => return Err(SignInFailure::from_port(failure)),
-    }
-    Ok(())
-}
-
-async fn poll_device_async(
-    session: &mut SignInSession,
-    services: &HostServices,
-) -> Result<(), SignInFailure> {
-    let future = match take_pending_poll(session) {
-        Some(PendingSignInPoll::Device(future)) => future,
-        _ => {
-            let display = services
-                .device_code_display()
-                .ok_or_else(|| SignInFailure::missing_port(HostServiceKind::DeviceCodeDisplay))?;
-            display.poll_authorization(&session.scope)
-        }
-    };
-    match await_with_deadline(future, session.deadline, services).await? {
-        DeadlineRace::TimedOut => {
-            cleanup_session_async(session, services).await?;
-            session.status = SignInStatus::TimedOut;
-        }
-        DeadlineRace::Completed(result) => match result.map_err(SignInFailure::from_port)? {
-            Some(receipt) => {
-                session.device_receipt = Some(receipt);
-                session.status = SignInStatus::ReadyToComplete;
-            }
-            None => {
-                session.status = SignInStatus::InProgress;
-            }
-        },
-    }
-    Ok(())
-}
-
-fn poll_delegated(session: &mut SignInSession) -> Result<(), SignInFailure> {
-    let mut wait = match take_pending_poll(session) {
-        Some(PendingSignInPoll::Delegated(wait)) => wait,
-        _ => {
-            let handle = session.process.as_ref().ok_or_else(|| {
-                SignInFailure::new(
-                    SignInFailureKind::InvalidState,
-                    "swallowtail.sign_in.invalid_state",
-                    "Delegated CLI login is missing its process handle",
-                )
-            })?;
-            // Own the handle inside the retained future so the pending wait
-            // survives across polls instead of being dropped after one poll.
-            let handle = Arc::clone(handle);
-            Box::pin(async move { handle.wait().await })
-        }
-    };
-    match poll_box_future_once(&mut wait) {
-        Poll::Pending => {
-            set_pending_poll(session, PendingSignInPoll::Delegated(wait));
-            session.status = SignInStatus::InProgress;
-            Ok(())
-        }
-        Poll::Ready(result) => finish_delegated_wait(session, result),
-    }
-}
-
-async fn poll_delegated_async(
-    session: &mut SignInSession,
-    services: &HostServices,
-) -> Result<(), SignInFailure> {
-    let wait = match take_pending_poll(session) {
-        Some(PendingSignInPoll::Delegated(wait)) => wait,
-        _ => {
-            let handle = session.process.as_ref().ok_or_else(|| {
-                SignInFailure::new(
-                    SignInFailureKind::InvalidState,
-                    "swallowtail.sign_in.invalid_state",
-                    "Delegated CLI login is missing its process handle",
-                )
-            })?;
-            let handle = Arc::clone(handle);
-            Box::pin(async move { handle.wait().await })
-        }
-    };
-    match await_with_deadline(wait, session.deadline, services).await? {
-        DeadlineRace::Completed(result) => finish_delegated_wait(session, result),
-        DeadlineRace::TimedOut => {
-            cleanup_session_async(session, services).await?;
-            session.status = SignInStatus::TimedOut;
-            Ok(())
-        }
-    }
-}
-
-fn finish_delegated_wait(
-    session: &mut SignInSession,
-    result: Result<crate::ProcessExit, RuntimeFailure>,
-) -> Result<(), SignInFailure> {
-    session.process = None;
-    match result {
-        Ok(exit) if exit.success() => {
-            session.status = SignInStatus::ReadyToComplete;
-            Ok(())
-        }
-        Ok(_) => Err(SignInFailure::new(
-            SignInFailureKind::HostPort,
-            "swallowtail.sign_in.login_helper_failed",
-            "Approved login helper exited unsuccessfully",
-        )),
-        Err(failure) => Err(SignInFailure::from_port(failure)),
-    }
-}
-
-fn materialize_interactive(
-    session: &SignInSession,
-    services: &HostServices,
-) -> Result<BTreeMap<CredentialFieldId, CredentialRef>, SignInFailure> {
-    let receipt = session.loopback_receipt.as_ref().ok_or_else(|| {
-        SignInFailure::new(
-            SignInFailureKind::Incomplete,
-            "swallowtail.sign_in.incomplete",
-            "Interactive sign-in has no loopback receipt",
-        )
-    })?;
-    let field = session.credential_field.clone().ok_or_else(|| {
-        SignInFailure::new(
-            SignInFailureKind::UnknownCredentialField,
-            "swallowtail.sign_in.unknown_credential_field",
-            "Interactive sign-in is missing its credential field",
-        )
-    })?;
-    let loopback = services
-        .loopback_callback()
-        .ok_or_else(|| SignInFailure::missing_port(HostServiceKind::LoopbackCallback))?;
-    let reference = loopback
-        .materialize_credential(receipt, session.binding.audience())
-        .map_err(SignInFailure::from_port)?;
-    Ok(BTreeMap::from([(field, reference)]))
-}
-
-fn materialize_device(
-    session: &SignInSession,
-    services: &HostServices,
-) -> Result<BTreeMap<CredentialFieldId, CredentialRef>, SignInFailure> {
-    let receipt = session.device_receipt.as_ref().ok_or_else(|| {
-        SignInFailure::new(
-            SignInFailureKind::Incomplete,
-            "swallowtail.sign_in.incomplete",
-            "Device sign-in has no authorization receipt",
-        )
-    })?;
-    let field = session.credential_field.clone().ok_or_else(|| {
-        SignInFailure::new(
-            SignInFailureKind::UnknownCredentialField,
-            "swallowtail.sign_in.unknown_credential_field",
-            "Device sign-in is missing its credential field",
-        )
-    })?;
-    let display = services
-        .device_code_display()
-        .ok_or_else(|| SignInFailure::missing_port(HostServiceKind::DeviceCodeDisplay))?;
-    let reference = display
-        .materialize_credential(receipt, session.binding.audience())
-        .map_err(SignInFailure::from_port)?;
-    Ok(BTreeMap::from([(field, reference)]))
-}
-
-fn materialize_delegated(
-    session: &SignInSession,
-) -> Result<BTreeMap<CredentialFieldId, CredentialRef>, SignInFailure> {
-    let field = session.credential_field.clone().ok_or_else(|| {
-        SignInFailure::new(
-            SignInFailureKind::UnknownCredentialField,
-            "swallowtail.sign_in.unknown_credential_field",
-            "Delegated CLI login is missing its credential field",
-        )
-    })?;
-    let reference = session.delegated_credential.clone().ok_or_else(|| {
-        SignInFailure::new(
-            SignInFailureKind::Incomplete,
-            "swallowtail.sign_in.incomplete",
-            "Delegated CLI login is missing its credential reference",
-        )
-    })?;
-    Ok(BTreeMap::from([(field, reference)]))
-}
-
-fn validate_authority(session: &SignInSession) -> Result<(), SignInFailure> {
+fn validate_authority(session: &SignInContext) -> Result<(), SignInFailure> {
     let binding = &session.binding;
     if let Some(existing) = binding.existing_credential()
         && session
@@ -1386,7 +490,7 @@ fn persist_refs(
     Ok(record)
 }
 
-fn timed_out(session: &SignInSession, services: &HostServices) -> Result<bool, SignInFailure> {
+fn timed_out(session: &SignInContext, services: &HostServices) -> Result<bool, SignInFailure> {
     let Some(deadline) = session.deadline else {
         return Ok(false);
     };
@@ -1398,7 +502,7 @@ fn timed_out(session: &SignInSession, services: &HostServices) -> Result<bool, S
 
 fn reject_terminal(session: &SignInSession) -> Result<(), SignInFailure> {
     if matches!(
-        session.status,
+        session.status(),
         SignInStatus::Completed | SignInStatus::Cancelled | SignInStatus::TimedOut
     ) {
         return Err(SignInFailure::new(
@@ -1410,44 +514,757 @@ fn reject_terminal(session: &SignInSession) -> Result<(), SignInFailure> {
     Ok(())
 }
 
-fn take_pending_poll(session: &SignInSession) -> Option<PendingSignInPoll> {
-    session.pending_poll.lock_unpoisoned().take()
+type PortFuture<T> = BoxFuture<'static, Result<T, RuntimeFailure>>;
+
+struct SignInContext {
+    scope: ScopeId,
+    instance_id: ConfiguredInstanceId,
+    family: IntegrationFamilyId,
+    route_id: AddableRouteId,
+    binding: SignInAuthorityBinding,
+    credential_authority: Option<CredentialAuthority>,
+    deadline: Option<Deadline>,
+    status: SignInStatus,
+    credential_refs: BTreeMap<CredentialFieldId, CredentialRef>,
 }
 
-fn set_pending_poll(session: &SignInSession, pending: PendingSignInPoll) {
-    *session.pending_poll.lock_unpoisoned() = Some(pending);
+/// In-flight library-owned sign-in session.
+#[non_exhaustive]
+pub enum SignInSession {
+    /// OAuth through browser and loopback ports.
+    InteractiveOauth(Box<InteractiveSignInSession>),
+    /// OAuth through the device authorization port.
+    DeviceOauth(Box<DeviceSignInSession>),
+    /// Login through an approved helper process.
+    DelegatedCliLogin(Box<DelegatedSignInSession>),
+    /// Collection of opaque references for advertised API-key fields.
+    ApiKeyCollection(Box<ApiKeySignInSession>),
 }
 
-fn take_pending_loopback_release(
-    session: &SignInSession,
-) -> Option<BoxFuture<'static, crate::CleanupOutcome>> {
-    session.pending_loopback_release.lock_unpoisoned().take()
+/// State of an interactive OAuth sign-in.
+pub struct InteractiveSignInSession {
+    context: SignInContext,
+    credential_field: CredentialFieldId,
+    loopback: LoopbackSignIn,
+    receipt: Option<LoopbackCallbackReceipt>,
+    pending_poll: Mutex<Option<PortFuture<Option<LoopbackCallbackReceipt>>>>,
 }
 
-fn set_pending_loopback_release(
-    session: &SignInSession,
-    pending: BoxFuture<'static, crate::CleanupOutcome>,
-) {
-    *session.pending_loopback_release.lock_unpoisoned() = Some(pending);
+/// State of a device OAuth sign-in.
+pub struct DeviceSignInSession {
+    context: SignInContext,
+    credential_field: CredentialFieldId,
+    receipt: Option<DeviceAuthorizationReceipt>,
+    pending_poll: Mutex<Option<PortFuture<Option<DeviceAuthorizationReceipt>>>>,
 }
 
-/// Upper bound on each async sign-in teardown step so a wedged helper or lease
-/// release cannot hang cancellation, completion, or timeout forever.
-const CLEANUP_TEARDOWN_BUDGET: std::time::Duration = std::time::Duration::from_secs(5);
+/// State of an approved CLI helper sign-in.
+pub struct DelegatedSignInSession {
+    context: SignInContext,
+    credential_field: CredentialFieldId,
+    credential: CredentialRef,
+    process: Option<Arc<dyn ProcessHandle>>,
+    pending_poll: Mutex<Option<PortFuture<ProcessExit>>>,
+    pending_cleanup: Mutex<Option<ProcessCleanup>>,
+    cleanup_failure: Option<SignInFailure>,
+}
 
-enum PendingProcessCleanup {
+/// State of an API-key collection.
+pub struct ApiKeySignInSession {
+    context: SignInContext,
+    fields: BTreeMap<CredentialFieldId, CredentialFieldDescriptor>,
+}
+
+impl fmt::Debug for SignInSession {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("SignInSession")
+            .field("kind", &self.kind())
+            .field("status", &self.status())
+            .field("route_id", &self.context().route_id)
+            .finish_non_exhaustive()
+    }
+}
+
+impl SignInSession {
+    const fn context(&self) -> &SignInContext {
+        match self {
+            Self::InteractiveOauth(state) => &state.context,
+            Self::DeviceOauth(state) => &state.context,
+            Self::DelegatedCliLogin(state) => &state.context,
+            Self::ApiKeyCollection(state) => &state.context,
+        }
+    }
+
+    fn into_context(self) -> SignInContext {
+        match self {
+            Self::InteractiveOauth(state) => state.context,
+            Self::DeviceOauth(state) => state.context,
+            Self::DelegatedCliLogin(state) => state.context,
+            Self::ApiKeyCollection(state) => state.context,
+        }
+    }
+
+    /// Returns the current loop status.
+    #[must_use]
+    pub const fn status(&self) -> SignInStatus {
+        self.context().status
+    }
+
+    /// Returns the loop kind.
+    #[must_use]
+    pub const fn kind(&self) -> SignInKind {
+        match self {
+            Self::InteractiveOauth(_) => SignInKind::InteractiveOauth,
+            Self::DeviceOauth(_) => SignInKind::DeviceOauth,
+            Self::DelegatedCliLogin(_) => SignInKind::DelegatedCliLogin,
+            Self::ApiKeyCollection(_) => SignInKind::ApiKeyCollection,
+        }
+    }
+
+    /// Returns the frozen authority binding.
+    #[must_use]
+    pub const fn binding(&self) -> &SignInAuthorityBinding {
+        &self.context().binding
+    }
+
+    fn timeout(&mut self) -> SignInStatus {
+        let context = match self {
+            Self::InteractiveOauth(state) => &mut state.context,
+            Self::DeviceOauth(state) => &mut state.context,
+            Self::DelegatedCliLogin(state) => &mut state.context,
+            Self::ApiKeyCollection(state) => &mut state.context,
+        };
+        context.status = SignInStatus::TimedOut;
+        context.status
+    }
+
+    async fn cleanup(
+        &mut self,
+        services: &HostServices,
+        mode: WaitMode,
+    ) -> Result<(), SignInFailure> {
+        match self {
+            Self::InteractiveOauth(state) => {
+                state.pending_poll.lock_unpoisoned().take();
+                state.loopback.release(services, mode).await
+            }
+            Self::DeviceOauth(state) => {
+                state.pending_poll.lock_unpoisoned().take();
+                Ok(())
+            }
+            Self::DelegatedCliLogin(state) => state.cleanup(services, mode).await,
+            Self::ApiKeyCollection(_) => Ok(()),
+        }
+    }
+}
+
+/// Starts one sign-in loop through the required host ports.
+///
+/// Host start futures that yield `Poll::Pending` fail closed with
+/// [`SignInFailureKind::HostPort`] after attempting cleanup of any partial lease.
+/// Use [`start_sign_in_async`] when host ports are asynchronous.
+pub fn start_sign_in(
+    services: &HostServices,
+    request: SignInStartRequest,
+) -> Result<SignInSession, SignInFailure> {
+    run_immediately(start_sign_in_core(services, request, WaitMode::Immediate))
+}
+
+/// Starts one sign-in loop asynchronously through the required host ports.
+///
+/// This awaits host work for the selected method and releases any acquired
+/// loopback lease if opening the authorize URL fails.
+pub async fn start_sign_in_async(
+    services: &HostServices,
+    request: SignInStartRequest,
+) -> Result<SignInSession, SignInFailure> {
+    start_sign_in_core(services, request, WaitMode::Async).await
+}
+
+async fn start_sign_in_core(
+    services: &HostServices,
+    request: SignInStartRequest,
+    mode: WaitMode,
+) -> Result<SignInSession, SignInFailure> {
+    if !matches!(
+        (&request.method, &request.binding.mechanism),
+        (
+            SignInMethod::InteractiveOauth { .. },
+            CredentialMechanism::InteractiveOauth
+        ) | (
+            SignInMethod::DeviceOauth { .. },
+            CredentialMechanism::DeviceOauth
+        ) | (
+            SignInMethod::DelegatedCliLogin { .. },
+            CredentialMechanism::GatewayHelper
+        ) | (
+            SignInMethod::ApiKeyCollection { .. },
+            CredentialMechanism::ApiKey
+        )
+    ) {
+        return Err(SignInFailure::new(
+            SignInFailureKind::MechanismMismatch,
+            "swallowtail.sign_in.mechanism_mismatch",
+            "Sign-in method does not match the frozen credential mechanism",
+        ));
+    }
+    if request.deadline.is_some() && services.time().is_none() {
+        return Err(SignInFailure::missing_port(HostServiceKind::Time));
+    }
+    let mut context = SignInContext {
+        scope: request.scope,
+        instance_id: request.instance_id,
+        family: request.family,
+        route_id: request.route_id,
+        binding: request.binding,
+        credential_authority: request.credential_authority,
+        deadline: request.deadline,
+        status: SignInStatus::Started,
+        credential_refs: BTreeMap::new(),
+    };
+    let session = match request.method {
+        SignInMethod::InteractiveOauth {
+            authorize_url,
+            credential_field,
+        } => {
+            let loopback = start_interactive(services, &context.scope, authorize_url, mode).await?;
+            SignInSession::InteractiveOauth(Box::new(InteractiveSignInSession {
+                context,
+                credential_field,
+                loopback,
+                receipt: None,
+                pending_poll: Mutex::new(None),
+            }))
+        }
+        SignInMethod::DeviceOauth {
+            prompt,
+            credential_field,
+        } => {
+            let display = services
+                .device_code_display()
+                .ok_or_else(|| SignInFailure::missing_port(HostServiceKind::DeviceCodeDisplay))?;
+            mode.start(
+                display.display(context.scope.clone(), prompt),
+                "Sign-in device display did not resolve immediately; use start_sign_in_async",
+            )
+            .await?;
+            SignInSession::DeviceOauth(Box::new(DeviceSignInSession {
+                context,
+                credential_field,
+                receipt: None,
+                pending_poll: Mutex::new(None),
+            }))
+        }
+        SignInMethod::DelegatedCliLogin {
+            process,
+            credential,
+            credential_field,
+        } => {
+            let service = services
+                .process()
+                .ok_or_else(|| SignInFailure::missing_port(HostServiceKind::Process))?;
+            let handle = mode
+                .start(
+                    service.start(context.scope.clone(), process),
+                    "Sign-in process start did not resolve immediately; use start_sign_in_async",
+                )
+                .await?;
+            SignInSession::DelegatedCliLogin(Box::new(DelegatedSignInSession {
+                context,
+                credential_field,
+                credential,
+                process: Some(Arc::from(handle)),
+                pending_poll: Mutex::new(None),
+                pending_cleanup: Mutex::new(None),
+                cleanup_failure: None,
+            }))
+        }
+        SignInMethod::ApiKeyCollection { fields } => {
+            if fields.is_empty() {
+                return Err(SignInFailure::new(
+                    SignInFailureKind::UnknownCredentialField,
+                    "swallowtail.sign_in.unknown_credential_field",
+                    "API-key collection requires advertised credential-field descriptors",
+                ));
+            }
+            context.status = SignInStatus::InProgress;
+            SignInSession::ApiKeyCollection(Box::new(ApiKeySignInSession {
+                context,
+                fields: fields
+                    .into_iter()
+                    .map(|field| (field.id().clone(), field))
+                    .collect(),
+            }))
+        }
+    };
+    Ok(session)
+}
+
+async fn start_interactive(
+    services: &HostServices,
+    scope: &ScopeId,
+    url: ApprovedUrlRef,
+    mode: WaitMode,
+) -> Result<LoopbackSignIn, SignInFailure> {
+    let service = services
+        .loopback_callback()
+        .ok_or_else(|| SignInFailure::missing_port(HostServiceKind::LoopbackCallback))?;
+    let url_open = services
+        .url_open()
+        .ok_or_else(|| SignInFailure::missing_port(HostServiceKind::UrlOpen))?;
+    let lease = mode
+        .start(
+            service.bind(scope.clone()),
+            "Sign-in loopback bind did not resolve immediately; use start_sign_in_async",
+        )
+        .await?;
+    if let Err(failure) = mode
+        .start(
+            url_open.open(scope.clone(), url),
+            "Sign-in URL open did not resolve immediately; use start_sign_in_async",
+        )
+        .await
+    {
+        if matches!(
+            mode.cleanup(service.release(lease), services).await,
+            DeadlineRace::Pending
+        ) {
+            return Err(pending_failure(
+                "Sign-in loopback release did not resolve immediately; use start_sign_in_async",
+            ));
+        }
+        return Err(failure);
+    }
+    Ok(LoopbackSignIn::Listening {
+        lease,
+        service: Arc::clone(service),
+    })
+}
+
+/// Observes timeout, host callback, device finish, or helper exit.
+///
+/// Pending host port futures advance one poll and leave the session in
+/// [`SignInStatus::InProgress`]. On timeout, pending cleanup returns
+/// [`SignInFailureKind::HostPort`] and stays available to [`poll_sign_in_async`]
+/// or [`cancel_sign_in_async`].
+pub fn poll_sign_in(
+    session: &mut SignInSession,
+    services: &HostServices,
+) -> Result<SignInStatus, SignInFailure> {
+    run_immediately(poll_sign_in_core(session, services, WaitMode::Immediate))
+}
+
+/// Asynchronously observes timeout, host callback, device finish, or helper exit.
+///
+/// Awaiting a host callback, device authorization, or helper exit races the
+/// session deadline and cleans up host resources when the deadline elapses.
+pub async fn poll_sign_in_async(
+    session: &mut SignInSession,
+    services: &HostServices,
+) -> Result<SignInStatus, SignInFailure> {
+    poll_sign_in_core(session, services, WaitMode::Async).await
+}
+
+async fn poll_sign_in_core(
+    session: &mut SignInSession,
+    services: &HostServices,
+    mode: WaitMode,
+) -> Result<SignInStatus, SignInFailure> {
+    reject_terminal(session)?;
+    let timed_out = if timed_out(session.context(), services)? {
+        true
+    } else {
+        match session {
+            SignInSession::InteractiveOauth(state) => {
+                let future = take_or_start(&state.pending_poll, || {
+                    let LoopbackSignIn::Listening { lease, .. } = &state.loopback else {
+                        return Err(invalid_state(
+                            "Interactive sign-in is missing its loopback lease",
+                        ));
+                    };
+                    let loopback = services.loopback_callback().ok_or_else(|| {
+                        SignInFailure::missing_port(HostServiceKind::LoopbackCallback)
+                    })?;
+                    Ok(loopback.poll(lease))
+                })?;
+                observe_receipt(
+                    &state.pending_poll,
+                    future,
+                    &mut state.context,
+                    &mut state.receipt,
+                    services,
+                    mode,
+                )
+                .await?
+            }
+            SignInSession::DeviceOauth(state) => {
+                let scope = &state.context.scope;
+                let future = take_or_start(&state.pending_poll, || {
+                    let display = services.device_code_display().ok_or_else(|| {
+                        SignInFailure::missing_port(HostServiceKind::DeviceCodeDisplay)
+                    })?;
+                    Ok(display.poll_authorization(scope))
+                })?;
+                observe_receipt(
+                    &state.pending_poll,
+                    future,
+                    &mut state.context,
+                    &mut state.receipt,
+                    services,
+                    mode,
+                )
+                .await?
+            }
+            SignInSession::DelegatedCliLogin(state) => state.poll(services, mode).await?,
+            SignInSession::ApiKeyCollection(state) => {
+                state.update_status();
+                false
+            }
+        }
+    };
+    if timed_out {
+        session.cleanup(services, mode).await?;
+        return Ok(session.timeout());
+    }
+    Ok(session.status())
+}
+
+fn invalid_state(message: &'static str) -> SignInFailure {
+    SignInFailure::new(
+        SignInFailureKind::InvalidState,
+        "swallowtail.sign_in.invalid_state",
+        message,
+    )
+}
+
+fn take_or_start<T>(
+    slot: &Mutex<Option<PortFuture<T>>>,
+    start: impl FnOnce() -> Result<PortFuture<T>, SignInFailure>,
+) -> Result<PortFuture<T>, SignInFailure> {
+    let pending = slot.lock_unpoisoned().take();
+    match pending {
+        Some(future) => Ok(future),
+        None => start(),
+    }
+}
+
+async fn observe_receipt<T>(
+    slot: &Mutex<Option<PortFuture<Option<T>>>>,
+    mut future: PortFuture<Option<T>>,
+    context: &mut SignInContext,
+    receipt: &mut Option<T>,
+    services: &HostServices,
+    mode: WaitMode,
+) -> Result<bool, SignInFailure> {
+    match mode.poll(&mut future, context.deadline, services).await? {
+        DeadlineRace::Pending => {
+            *slot.lock_unpoisoned() = Some(future);
+            context.status = SignInStatus::InProgress;
+        }
+        DeadlineRace::Completed(result) => {
+            context.status = if let Some(value) = result.map_err(SignInFailure::from_port)? {
+                *receipt = Some(value);
+                SignInStatus::ReadyToComplete
+            } else {
+                SignInStatus::InProgress
+            };
+        }
+        DeadlineRace::TimedOut => return Ok(true),
+    }
+    Ok(false)
+}
+
+impl ApiKeySignInSession {
+    fn update_status(&mut self) {
+        self.context.status = if self.context.credential_refs.len() == self.fields.len() {
+            SignInStatus::ReadyToComplete
+        } else {
+            SignInStatus::InProgress
+        };
+    }
+}
+
+/// Submits one host-stored API-key field as an opaque credential reference.
+///
+/// The host already holds the secret bytes. This call does not acquire a
+/// Contract 014 lease.
+pub fn submit_sign_in_credential_field(
+    session: &mut SignInSession,
+    field: CredentialFieldId,
+    reference: CredentialRef,
+) -> Result<SignInStatus, SignInFailure> {
+    reject_terminal(session)?;
+    let SignInSession::ApiKeyCollection(state) = session else {
+        return Err(invalid_state(
+            "Credential-field submit is only valid for API-key collection",
+        ));
+    };
+    if !state.fields.contains_key(&field) {
+        return Err(SignInFailure::new(
+            SignInFailureKind::UnknownCredentialField,
+            "swallowtail.sign_in.unknown_credential_field",
+            "Submitted credential field is not advertised on this sign-in loop",
+        ));
+    }
+    state.context.credential_refs.insert(field, reference);
+    state.update_status();
+    Ok(state.context.status)
+}
+
+/// Failure from sign-in completion or synchronous cancellation, with the session
+/// retained for retry or cleanup.
+pub(super) type SignInFinishFailure = (SignInFailure, SignInSession);
+
+/// Completes a ready sign-in loop and materializes opaque credential references.
+///
+/// Verifies the frozen authority before persisting references. If cleanup is
+/// pending, returns the session with that work retained so callers can retry
+/// with [`complete_sign_in_async`].
+pub fn complete_sign_in(
+    session: SignInSession,
+    services: &HostServices,
+    store: Option<&dyn ConnectionLifecycleStore>,
+) -> Result<SignInOutcome, SignInFinishFailure> {
+    run_immediately(complete_sign_in_core(
+        session,
+        services,
+        store,
+        WaitMode::Immediate,
+    ))
+}
+
+/// Asynchronously completes a ready sign-in loop and materializes opaque credential references.
+///
+/// As in [`complete_sign_in`], completion validates the frozen authority before
+/// writing credentials and returns the session with any failure. Host cleanup
+/// runs on both success and error paths.
+pub async fn complete_sign_in_async(
+    session: SignInSession,
+    services: &HostServices,
+    store: Option<&dyn ConnectionLifecycleStore>,
+) -> Result<SignInOutcome, SignInFinishFailure> {
+    complete_sign_in_core(session, services, store, WaitMode::Async).await
+}
+
+async fn complete_sign_in_core(
+    mut session: SignInSession,
+    services: &HostServices,
+    store: Option<&dyn ConnectionLifecycleStore>,
+    mode: WaitMode,
+) -> Result<SignInOutcome, SignInFinishFailure> {
+    let materialization = materialize_refs(&mut session, services);
+    if let Err(failure) = session.cleanup(services, mode).await {
+        return Err((failure, session));
+    }
+    let context = session.context();
+    if let Err(failure) = materialization.and_then(|()| validate_authority(context)) {
+        return Err((failure, session));
+    }
+    if let Some(store) = store
+        && let Err(failure) = persist_refs(
+            store,
+            &context.instance_id,
+            &context.family,
+            &context.route_id,
+            &context.credential_refs,
+        )
+    {
+        return Err((failure, session));
+    }
+    let context = session.into_context();
+    Ok(SignInOutcome {
+        instance_id: context.instance_id,
+        route_id: context.route_id,
+        audience: context.binding.audience,
+        mechanism: context.binding.mechanism,
+        billing: context.binding.billing,
+        credential_refs: context.credential_refs,
+    })
+}
+
+fn materialize_refs(
+    session: &mut SignInSession,
+    services: &HostServices,
+) -> Result<(), SignInFailure> {
+    match session.status() {
+        SignInStatus::TimedOut => {
+            return Err(SignInFailure::new(
+                SignInFailureKind::InvalidState,
+                "swallowtail.sign_in.timed_out",
+                "Sign-in loop timed out",
+            ));
+        }
+        SignInStatus::Cancelled => {
+            return Err(SignInFailure::new(
+                SignInFailureKind::InvalidState,
+                "swallowtail.sign_in.cancelled",
+                "Sign-in loop was cancelled",
+            ));
+        }
+        SignInStatus::ReadyToComplete => {}
+        _ => return Err(incomplete("Sign-in loop is not ready to complete")),
+    }
+
+    // A retry can follow release of the lease that produced these references.
+    if !session.context().credential_refs.is_empty() {
+        return Ok(());
+    }
+    let (context, field, reference) = match session {
+        SignInSession::InteractiveOauth(state) => {
+            let receipt = state
+                .receipt
+                .as_ref()
+                .ok_or_else(|| incomplete("Interactive sign-in has no loopback receipt"))?;
+            let service = services
+                .loopback_callback()
+                .ok_or_else(|| SignInFailure::missing_port(HostServiceKind::LoopbackCallback))?;
+            let reference = service
+                .materialize_credential(receipt, state.context.binding.audience())
+                .map_err(SignInFailure::from_port)?;
+            (&mut state.context, &state.credential_field, reference)
+        }
+        SignInSession::DeviceOauth(state) => {
+            let receipt = state
+                .receipt
+                .as_ref()
+                .ok_or_else(|| incomplete("Device sign-in has no authorization receipt"))?;
+            let display = services
+                .device_code_display()
+                .ok_or_else(|| SignInFailure::missing_port(HostServiceKind::DeviceCodeDisplay))?;
+            let reference = display
+                .materialize_credential(receipt, state.context.binding.audience())
+                .map_err(SignInFailure::from_port)?;
+            (&mut state.context, &state.credential_field, reference)
+        }
+        SignInSession::DelegatedCliLogin(state) => (
+            &mut state.context,
+            &state.credential_field,
+            state.credential.clone(),
+        ),
+        SignInSession::ApiKeyCollection(_) => {
+            return Err(incomplete("Sign-in has no submitted credential references"));
+        }
+    };
+    context.credential_refs.insert(field.clone(), reference);
+    Ok(())
+}
+
+fn incomplete(message: &'static str) -> SignInFailure {
+    SignInFailure::new(
+        SignInFailureKind::Incomplete,
+        "swallowtail.sign_in.incomplete",
+        message,
+    )
+}
+
+/// Cancels an in-flight sign-in loop and releases host port leases.
+///
+/// If cleanup is pending, returns the session with that work retained so
+/// callers can retry with [`cancel_sign_in_async`].
+pub fn cancel_sign_in(
+    mut session: SignInSession,
+    services: &HostServices,
+) -> Result<SignInStatus, SignInFinishFailure> {
+    run_immediately(cancel_sign_in_core(
+        &mut session,
+        services,
+        WaitMode::Immediate,
+    ))
+    .map_err(|failure| (failure, session))
+}
+
+/// Asynchronously cancels an in-flight sign-in loop, releases host port leases,
+/// and stops and reaps any child process.
+pub async fn cancel_sign_in_async(
+    mut session: SignInSession,
+    services: &HostServices,
+) -> Result<SignInStatus, SignInFailure> {
+    cancel_sign_in_core(&mut session, services, WaitMode::Async).await
+}
+
+async fn cancel_sign_in_core(
+    session: &mut SignInSession,
+    services: &HostServices,
+    mode: WaitMode,
+) -> Result<SignInStatus, SignInFailure> {
+    reject_terminal(session)?;
+    session.cleanup(services, mode).await?;
+    Ok(SignInStatus::Cancelled)
+}
+
+enum LoopbackSignIn {
+    Listening {
+        lease: LoopbackCallbackLease,
+        service: Arc<dyn LoopbackCallbackService>,
+    },
+    Releasing {
+        future: Mutex<BoxFuture<'static, CleanupOutcome>>,
+        service: Arc<dyn LoopbackCallbackService>,
+    },
+    Released,
+    Failed(SignInFailure),
+}
+
+impl LoopbackSignIn {
+    async fn release(
+        &mut self,
+        services: &HostServices,
+        mode: WaitMode,
+    ) -> Result<(), SignInFailure> {
+        let (mut future, service) = match std::mem::replace(self, Self::Released) {
+            Self::Listening { lease, service } => (service.release(lease), service),
+            Self::Releasing { future, service } => (
+                future
+                    .into_inner()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner),
+                service,
+            ),
+            Self::Released => return Ok(()),
+            Self::Failed(failure) => {
+                *self = Self::Failed(failure.clone());
+                return Err(failure);
+            }
+        };
+        let result = match mode.cleanup(&mut future, services).await {
+            DeadlineRace::Pending => {
+                *self = Self::Releasing {
+                    future: Mutex::new(future),
+                    service,
+                };
+                return Err(cleanup_pending_failure());
+            }
+            DeadlineRace::TimedOut => Err(cleanup_timed_out_failure()),
+            DeadlineRace::Completed(CleanupOutcome::Clean | CleanupOutcome::NotApplicable) => {
+                Ok(())
+            }
+            DeadlineRace::Completed(
+                CleanupOutcome::Degraded(diagnostic) | CleanupOutcome::Failed(diagnostic),
+            ) => Err(SignInFailure {
+                kind: SignInFailureKind::HostPort,
+                diagnostic,
+            }),
+        };
+        if let Err(failure) = &result {
+            *self = Self::Failed(failure.clone());
+        }
+        result
+    }
+}
+
+enum ProcessCleanup {
     RequestStop {
         process: Arc<dyn ProcessHandle>,
-        future: BoxFuture<'static, Result<(), RuntimeFailure>>,
+        future: PortFuture<()>,
     },
     ForceStop {
         process: Arc<dyn ProcessHandle>,
-        future: BoxFuture<'static, Result<(), RuntimeFailure>>,
+        future: PortFuture<()>,
     },
-    Wait(BoxFuture<'static, Result<crate::ProcessExit, RuntimeFailure>>),
+    Wait(PortFuture<()>),
 }
 
-impl PendingProcessCleanup {
+impl ProcessCleanup {
     fn start(process: Arc<dyn ProcessHandle>) -> Self {
         let handle = Arc::clone(&process);
         Self::RequestStop {
@@ -1456,108 +1273,111 @@ impl PendingProcessCleanup {
         }
     }
 
-    fn force_stop(process: Arc<dyn ProcessHandle>) -> Self {
-        let handle = Arc::clone(&process);
-        Self::ForceStop {
-            process,
-            future: Box::pin(async move { handle.force_stop().await }),
+    fn future(&mut self) -> &mut PortFuture<()> {
+        match self {
+            Self::RequestStop { future, .. }
+            | Self::ForceStop { future, .. }
+            | Self::Wait(future) => future,
         }
     }
 
-    fn wait(process: Arc<dyn ProcessHandle>) -> Self {
-        Self::Wait(Box::pin(async move { process.wait().await }))
-    }
-}
-
-fn take_pending_process_cleanup(session: &SignInSession) -> Option<PendingProcessCleanup> {
-    session.pending_process_cleanup.lock_unpoisoned().take()
-}
-
-fn set_pending_process_cleanup(session: &SignInSession, pending: PendingProcessCleanup) {
-    *session.pending_process_cleanup.lock_unpoisoned() = Some(pending);
-}
-
-fn cleanup_session_now(
-    session: &mut SignInSession,
-    services: &HostServices,
-) -> Result<(), SignInFailure> {
-    let _ = take_pending_poll(session);
-    let loopback_result = release_loopback_now(session, services);
-    let mut pending_cleanup = matches!(loopback_result, Ok(true));
-    let mut process_failure = session.cleanup_failure.clone();
-    let mut cleanup = take_pending_process_cleanup(session)
-        .or_else(|| session.process.take().map(PendingProcessCleanup::start));
-    while let Some(stage) = cleanup.take() {
-        match stage {
-            PendingProcessCleanup::RequestStop {
-                process,
-                mut future,
-            } => match poll_box_future_once(&mut future) {
-                Poll::Pending => {
-                    set_pending_process_cleanup(
-                        session,
-                        PendingProcessCleanup::RequestStop { process, future },
-                    );
-                    pending_cleanup = true;
-                }
-                Poll::Ready(Ok(())) => {
-                    cleanup = Some(PendingProcessCleanup::force_stop(process));
-                }
-                Poll::Ready(Err(failure)) => {
-                    process_failure.get_or_insert_with(|| SignInFailure::from_port(failure));
-                    cleanup = Some(PendingProcessCleanup::force_stop(process));
-                }
-            },
-            PendingProcessCleanup::ForceStop {
-                process,
-                mut future,
-            } => match poll_box_future_once(&mut future) {
-                Poll::Pending => {
-                    set_pending_process_cleanup(
-                        session,
-                        PendingProcessCleanup::ForceStop { process, future },
-                    );
-                    pending_cleanup = true;
-                }
-                Poll::Ready(Ok(())) => {
-                    cleanup = Some(PendingProcessCleanup::wait(process));
-                }
-                Poll::Ready(Err(failure)) => {
-                    process_failure.get_or_insert_with(|| SignInFailure::from_port(failure));
-                    cleanup = Some(PendingProcessCleanup::wait(process));
-                }
-            },
-            PendingProcessCleanup::Wait(mut future) => match poll_box_future_once(&mut future) {
-                Poll::Pending => {
-                    set_pending_process_cleanup(session, PendingProcessCleanup::Wait(future));
-                    pending_cleanup = true;
-                }
-                Poll::Ready(Ok(_)) => {}
-                Poll::Ready(Err(failure)) => {
-                    process_failure.get_or_insert_with(|| SignInFailure::from_port(failure));
-                }
-            },
+    fn next(self) -> Option<Self> {
+        match self {
+            Self::RequestStop { process, .. } => {
+                let handle = Arc::clone(&process);
+                Some(Self::ForceStop {
+                    process,
+                    future: Box::pin(async move { handle.force_stop().await }),
+                })
+            }
+            Self::ForceStop { process, .. } => Some(Self::Wait(Box::pin(async move {
+                process.wait().await.map(|_| ())
+            }))),
+            Self::Wait(_) => None,
         }
     }
-    if let Some(failure) = process_failure {
-        session.cleanup_failure = Some(failure.clone());
-        if !pending_cleanup {
+}
+
+impl DelegatedSignInSession {
+    async fn poll(
+        &mut self,
+        services: &HostServices,
+        mode: WaitMode,
+    ) -> Result<bool, SignInFailure> {
+        let mut future = take_or_start(&self.pending_poll, || {
+            let process = self.process.clone().ok_or_else(|| {
+                invalid_state("Delegated CLI login is missing its process handle")
+            })?;
+            Ok(Box::pin(async move { process.wait().await }))
+        })?;
+        match mode
+            .poll(&mut future, self.context.deadline, services)
+            .await?
+        {
+            DeadlineRace::Pending => {
+                *self.pending_poll.lock_unpoisoned() = Some(future);
+                self.context.status = SignInStatus::InProgress;
+            }
+            DeadlineRace::Completed(result) => {
+                self.process = None;
+                if !result.map_err(SignInFailure::from_port)?.success() {
+                    return Err(SignInFailure::new(
+                        SignInFailureKind::HostPort,
+                        "swallowtail.sign_in.login_helper_failed",
+                        "Approved login helper exited unsuccessfully",
+                    ));
+                }
+                self.context.status = SignInStatus::ReadyToComplete;
+            }
+            DeadlineRace::TimedOut => return Ok(true),
+        }
+        Ok(false)
+    }
+
+    async fn cleanup(
+        &mut self,
+        services: &HostServices,
+        mode: WaitMode,
+    ) -> Result<(), SignInFailure> {
+        self.pending_poll.lock_unpoisoned().take();
+        // Synchronous retries surface the first error recorded by their earlier
+        // stages. Async cleanup reports errors from stages it awaits.
+        let mut failure = match mode {
+            WaitMode::Immediate => self.cleanup_failure.clone(),
+            WaitMode::Async => None,
+        };
+        let mut next = self
+            .pending_cleanup
+            .lock_unpoisoned()
+            .take()
+            .or_else(|| self.process.take().map(ProcessCleanup::start));
+        while let Some(mut stage) = next {
+            match mode.cleanup(stage.future(), services).await {
+                DeadlineRace::Pending => {
+                    *self.pending_cleanup.lock_unpoisoned() = Some(stage);
+                    self.cleanup_failure = failure;
+                    return Err(cleanup_pending_failure());
+                }
+                DeadlineRace::TimedOut => {
+                    failure.get_or_insert_with(cleanup_timed_out_failure);
+                }
+                DeadlineRace::Completed(Err(error)) => {
+                    failure.get_or_insert_with(|| SignInFailure::from_port(error));
+                }
+                DeadlineRace::Completed(Ok(())) => {}
+            }
+            next = stage.next();
+        }
+        if let Some(failure) = failure {
+            self.cleanup_failure = Some(failure.clone());
             return Err(failure);
         }
+        Ok(())
     }
-    if let Err(failure) = loopback_result
-        && !pending_cleanup
-    {
-        return Err(failure);
-    }
-    if pending_cleanup {
-        return Err(SignInFailure::new(
-            SignInFailureKind::HostPort,
-            "swallowtail.sign_in.host_port_pending",
-            "Sign-in cleanup did not resolve immediately; use *_sign_in_async",
-        ));
-    }
-    Ok(())
+}
+
+fn cleanup_pending_failure() -> SignInFailure {
+    pending_failure("Sign-in cleanup did not resolve immediately; use *_sign_in_async")
 }
 
 fn cleanup_timed_out_failure() -> SignInFailure {
@@ -1566,270 +1386,4 @@ fn cleanup_timed_out_failure() -> SignInFailure {
         "swallowtail.sign_in.cleanup_timed_out",
         "Sign-in cleanup did not complete within its teardown budget",
     )
-}
-
-fn cleanup_outcome_failure(outcome: crate::CleanupOutcome) -> Result<(), SignInFailure> {
-    match outcome {
-        crate::CleanupOutcome::Clean | crate::CleanupOutcome::NotApplicable => Ok(()),
-        crate::CleanupOutcome::Degraded(diagnostic) | crate::CleanupOutcome::Failed(diagnostic) => {
-            Err(SignInFailure {
-                kind: SignInFailureKind::HostPort,
-                diagnostic,
-            })
-        }
-    }
-}
-
-async fn cleanup_session_async(
-    session: &mut SignInSession,
-    services: &HostServices,
-) -> Result<(), SignInFailure> {
-    let _ = take_pending_poll(session);
-    let loopback_result = release_loopback_async(session, services).await;
-    let mut process_failure: Option<SignInFailure> = None;
-    let mut cleanup = take_pending_process_cleanup(session)
-        .or_else(|| session.process.take().map(PendingProcessCleanup::start));
-    while let Some(stage) = cleanup.take() {
-        match stage {
-            PendingProcessCleanup::RequestStop { process, future } => {
-                match await_cleanup_budget(future, services).await {
-                    None => {
-                        process_failure.get_or_insert_with(cleanup_timed_out_failure);
-                    }
-                    Some(Err(failure)) => {
-                        process_failure.get_or_insert_with(|| SignInFailure::from_port(failure));
-                    }
-                    Some(Ok(())) => {}
-                }
-                cleanup = Some(PendingProcessCleanup::force_stop(process));
-            }
-            PendingProcessCleanup::ForceStop { process, future } => {
-                match await_cleanup_budget(future, services).await {
-                    None => {
-                        process_failure.get_or_insert_with(cleanup_timed_out_failure);
-                    }
-                    Some(Err(failure)) => {
-                        process_failure.get_or_insert_with(|| SignInFailure::from_port(failure));
-                    }
-                    Some(Ok(())) => {}
-                }
-                cleanup = Some(PendingProcessCleanup::wait(process));
-            }
-            PendingProcessCleanup::Wait(future) => {
-                match await_cleanup_budget(future, services).await {
-                    None => {
-                        process_failure.get_or_insert_with(cleanup_timed_out_failure);
-                    }
-                    Some(Err(failure)) => {
-                        process_failure.get_or_insert_with(|| SignInFailure::from_port(failure));
-                    }
-                    Some(Ok(_)) => {}
-                }
-            }
-        }
-    }
-    loopback_result?;
-    if let Some(failure) = process_failure {
-        session.cleanup_failure = Some(failure.clone());
-        return Err(failure);
-    }
-    Ok(())
-}
-
-#[expect(
-    clippy::expect_used,
-    reason = "invariant established by validation earlier on this path"
-)]
-fn release_loopback_now(
-    session: &mut SignInSession,
-    services: &HostServices,
-) -> Result<bool, SignInFailure> {
-    if let Some(failure) = session.cleanup_failure.clone() {
-        return Err(failure);
-    }
-    let mut future = if let Some(future) = take_pending_loopback_release(session) {
-        future
-    } else if session.loopback.is_some() {
-        let loopback = session
-            .loopback_service
-            .as_ref()
-            .or_else(|| services.loopback_callback())
-            .ok_or_else(|| SignInFailure::missing_port(HostServiceKind::LoopbackCallback))?;
-        let lease = session
-            .loopback
-            .take()
-            .expect("loopback lease checked present");
-        loopback.release(lease)
-    } else {
-        return Ok(false);
-    };
-    match poll_box_future_once(&mut future) {
-        Poll::Ready(outcome) => {
-            session.loopback_service = None;
-            if let Err(failure) = cleanup_outcome_failure(outcome) {
-                session.cleanup_failure = Some(failure.clone());
-                return Err(failure);
-            }
-            Ok(false)
-        }
-        Poll::Pending => {
-            set_pending_loopback_release(session, future);
-            Ok(true)
-        }
-    }
-}
-
-#[expect(
-    clippy::expect_used,
-    reason = "invariant established by validation earlier on this path"
-)]
-async fn release_loopback_async(
-    session: &mut SignInSession,
-    services: &HostServices,
-) -> Result<(), SignInFailure> {
-    if let Some(failure) = session.cleanup_failure.clone() {
-        return Err(failure);
-    }
-    let future = if let Some(future) = take_pending_loopback_release(session) {
-        Some(future)
-    } else if session.loopback.is_some() {
-        let loopback = session
-            .loopback_service
-            .as_ref()
-            .or_else(|| services.loopback_callback())
-            .ok_or_else(|| SignInFailure::missing_port(HostServiceKind::LoopbackCallback))?;
-        let lease = session
-            .loopback
-            .take()
-            .expect("loopback lease checked present");
-        Some(loopback.release(lease))
-    } else {
-        None
-    };
-    if let Some(future) = future {
-        let Some(outcome) = await_cleanup_budget(future, services).await else {
-            let failure = cleanup_timed_out_failure();
-            session.cleanup_failure = Some(failure.clone());
-            return Err(failure);
-        };
-        session.loopback_service = None;
-        if let Err(failure) = cleanup_outcome_failure(outcome) {
-            session.cleanup_failure = Some(failure.clone());
-            return Err(failure);
-        }
-    }
-    Ok(())
-}
-
-/// Bounds consecutive synchronous early timer completions within a single poll
-/// so a non-advancing mock clock cannot spin forever while real clocks stay armed
-/// across repeated early wakes.
-const MAX_SYNCHRONOUS_EARLY_TIMER_REARMS: usize = 8;
-
-async fn await_cleanup_budget<T>(
-    future: impl Future<Output = T>,
-    services: &HostServices,
-) -> Option<T> {
-    let Some(time) = services.time() else {
-        return Some(future.await);
-    };
-    let deadline = Deadline::at(time.now().saturating_add_duration(CLEANUP_TEARDOWN_BUDGET));
-    let mut budget: Option<BoxFuture<'static, crate::DeadlineObservation>> = None;
-    let mut future = std::pin::pin!(future);
-    std::future::poll_fn(|context| {
-        if let Poll::Ready(value) = future.as_mut().poll(context) {
-            return Poll::Ready(Some(value));
-        }
-        if time.now() >= deadline.instant() {
-            return Poll::Ready(None);
-        }
-        let mut synchronous_rearms = 0;
-        loop {
-            let active_budget = budget.get_or_insert_with(|| time.wait_until(deadline));
-            if active_budget.as_mut().poll(context).is_pending() {
-                return Poll::Pending;
-            }
-            // Drop the completed timer immediately so it is never polled again.
-            budget = None;
-            if time.now() >= deadline.instant() {
-                return Poll::Ready(None);
-            }
-            synchronous_rearms += 1;
-            if synchronous_rearms >= MAX_SYNCHRONOUS_EARLY_TIMER_REARMS {
-                // Yield to the executor with a live wake so a non-waking cleanup
-                // future still re-arms on the next poll without spinning in one poll.
-                context.waker().wake_by_ref();
-                return Poll::Pending;
-            }
-        }
-    })
-    .await
-}
-
-enum DeadlineRace<T> {
-    Completed(T),
-    TimedOut,
-}
-
-async fn await_with_deadline<T>(
-    future: impl Future<Output = T>,
-    deadline: Option<Deadline>,
-    services: &HostServices,
-) -> Result<DeadlineRace<T>, SignInFailure> {
-    let Some(deadline) = deadline else {
-        return Ok(DeadlineRace::Completed(future.await));
-    };
-    let time = services
-        .time()
-        .ok_or_else(|| SignInFailure::missing_port(HostServiceKind::Time))?;
-    if time.now() >= deadline.instant() {
-        return Ok(DeadlineRace::TimedOut);
-    }
-    let mut future = std::pin::pin!(future);
-    let mut timer = None;
-    let outcome = std::future::poll_fn(|context| {
-        if let Poll::Ready(value) = future.as_mut().poll(context) {
-            return Poll::Ready(DeadlineRace::Completed(value));
-        }
-        if time.now() >= deadline.instant() {
-            return Poll::Ready(DeadlineRace::TimedOut);
-        }
-        let timer = timer.get_or_insert_with(|| time.wait_until(deadline));
-        if timer.as_mut().poll(context).is_ready() {
-            Poll::Ready(DeadlineRace::TimedOut)
-        } else {
-            Poll::Pending
-        }
-    })
-    .await;
-    Ok(outcome)
-}
-
-fn poll_ready_or_pending_error<T>(
-    future: impl Future<Output = Result<T, RuntimeFailure>>,
-    pending_message: &'static str,
-) -> Result<T, SignInFailure> {
-    match poll_now_or_pending(future) {
-        Some(Ok(value)) => Ok(value),
-        Some(Err(failure)) => Err(SignInFailure::from_port(failure)),
-        None => Err(SignInFailure::new(
-            SignInFailureKind::HostPort,
-            "swallowtail.sign_in.host_port_pending",
-            pending_message,
-        )),
-    }
-}
-
-fn poll_box_future_once<T>(future: &mut BoxFuture<'static, T>) -> Poll<T> {
-    let mut context = Context::from_waker(Waker::noop());
-    future.as_mut().poll(&mut context)
-}
-
-fn poll_now_or_pending<T>(future: impl Future<Output = T>) -> Option<T> {
-    let mut future = std::pin::pin!(future);
-    let mut context = Context::from_waker(Waker::noop());
-    match Pin::as_mut(&mut future).poll(&mut context) {
-        Poll::Ready(value) => Some(value),
-        Poll::Pending => None,
-    }
 }

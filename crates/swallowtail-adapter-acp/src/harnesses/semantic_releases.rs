@@ -2,6 +2,7 @@ use swallowtail_core::{
     InterfaceBehaviorRevision, InterfaceCompatibilityClaim, InterfaceCompatibilityClaimId,
     InterfaceNewerVersionPosture, InterfaceSupportStatus, InterfaceVersion, InterfaceVersionAxis,
     InterfaceVersionBinding, InterfaceVersionScheme, InterfaceVersionSegment,
+    SemanticVersionPolicy,
 };
 
 pub(super) struct SemanticReleases {
@@ -72,21 +73,25 @@ impl SemanticReleases {
     }
 
     pub(super) fn bind(&self, value: &str) -> Option<InterfaceVersionBinding> {
-        if value.is_empty() || value.len() > 32 || value.trim() != value {
+        if value.len() > 32 {
             return None;
         }
-        let parsed = semver::Version::parse(value).ok()?;
-        if !parsed.pre.is_empty() || !parsed.build.is_empty() {
-            return None;
-        }
+        let version = InterfaceVersion::parse_semantic(
+            value,
+            SemanticVersionPolicy::StableWithoutBuildMetadata,
+        )
+        .ok()?;
         let admits = match self.newer {
             InterfaceNewerVersionPosture::AllowUnverified => {
-                parsed >= semver::Version::parse(self.qualified.first()?).ok()?
+                let first = InterfaceVersion::new(*self.qualified.first()?).ok()?;
+                InterfaceVersionScheme::Semantic
+                    .compare(&version, &first)
+                    .is_ok_and(|order| order.is_ge())
             }
             InterfaceNewerVersionPosture::QualifiedOnly => self.qualified.contains(&value),
+            _ => false,
         };
         let axis = InterfaceVersionAxis::new(self.axis).ok()?;
-        let version = InterfaceVersion::new(value).ok()?;
         admits.then_some(InterfaceVersionBinding::new(axis, version))
     }
 }
@@ -179,19 +184,16 @@ impl SemanticWindow {
     }
 
     pub(super) fn bind(&self, value: &str) -> Option<InterfaceVersionBinding> {
-        if value.is_empty()
-            || value.len() > self.max_bytes
-            || value.trim() != value
-            || value.chars().any(char::is_control)
-        {
+        if value.len() > self.max_bytes {
             return None;
         }
-        let parsed = semver::Version::parse(value).ok()?;
-        if self.stable_only && (!parsed.pre.is_empty() || !parsed.build.is_empty()) {
-            return None;
-        }
+        let policy = if self.stable_only {
+            SemanticVersionPolicy::StableWithoutBuildMetadata
+        } else {
+            SemanticVersionPolicy::Any
+        };
+        let version = InterfaceVersion::parse_semantic(value, policy).ok()?;
         let axis = InterfaceVersionAxis::new(self.axis).ok()?;
-        let version = InterfaceVersion::new(value).ok()?;
         Some(InterfaceVersionBinding::new(axis, version))
     }
 }

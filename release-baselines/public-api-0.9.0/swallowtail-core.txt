@@ -16,7 +16,7 @@ pub fn swallowtail_core::sync::RwLockExt::write_unpoisoned(&self) -> std::sync::
 impl<T: ?core::marker::Sized> swallowtail_core::sync::RwLockExt<T> for std::sync::poison::rwlock::RwLock<T>
 pub fn std::sync::poison::rwlock::RwLock<T>::read_unpoisoned(&self) -> std::sync::poison::rwlock::RwLockReadGuard<'_, T>
 pub fn std::sync::poison::rwlock::RwLock<T>::write_unpoisoned(&self) -> std::sync::poison::rwlock::RwLockWriteGuard<'_, T>
-pub enum swallowtail_core::ActivityContentStream
+#[non_exhaustive] pub enum swallowtail_core::ActivityContentStream
 pub swallowtail_core::ActivityContentStream::CommandOutput
 pub swallowtail_core::ActivityContentStream::FileChangeOutput
 pub swallowtail_core::ActivityContentStream::FinalAnswerText
@@ -25,7 +25,7 @@ pub swallowtail_core::ActivityContentStream::NormalizedSummary
 pub swallowtail_core::ActivityContentStream::PlanText
 pub swallowtail_core::ActivityContentStream::ProviderToolDisplay
 pub swallowtail_core::ActivityContentStream::ReasoningSummaryText
-pub enum swallowtail_core::ActivityCorrelationKind
+#[non_exhaustive] pub enum swallowtail_core::ActivityCorrelationKind
 pub swallowtail_core::ActivityCorrelationKind::Callback
 pub swallowtail_core::ActivityCorrelationKind::ProviderRequest
 pub enum swallowtail_core::ActivityDisclosure
@@ -33,7 +33,7 @@ pub swallowtail_core::ActivityDisclosure::AdapterNormalizedSummary
 pub swallowtail_core::ActivityDisclosure::IdentityAndLifecycleOnly
 pub swallowtail_core::ActivityDisclosure::ProviderDisplayContent
 pub swallowtail_core::ActivityDisclosure::Unavailable
-pub enum swallowtail_core::ActivityKindClass
+#[non_exhaustive] pub enum swallowtail_core::ActivityKindClass
 pub swallowtail_core::ActivityKindClass::AssistantMessage
 pub swallowtail_core::ActivityKindClass::CommandExecution
 pub swallowtail_core::ActivityKindClass::ConsumerOwnedTool
@@ -51,7 +51,7 @@ pub swallowtail_core::ActivityKindClass::SubagentOrCollaboration
 pub swallowtail_core::ActivityKindClass::Task
 pub swallowtail_core::ActivityKindClass::Unknown
 pub swallowtail_core::ActivityKindClass::WarningOrError
-pub enum swallowtail_core::ActivityLifecycleFidelity
+#[non_exhaustive] pub enum swallowtail_core::ActivityLifecycleFidelity
 pub swallowtail_core::ActivityLifecycleFidelity::CompleteLifecycle
 pub swallowtail_core::ActivityLifecycleFidelity::CompletionOnly
 pub swallowtail_core::ActivityLifecycleFidelity::Unavailable
@@ -59,11 +59,11 @@ pub swallowtail_core::ActivityLifecycleFidelity::UpdateAndCompletion
 pub enum swallowtail_core::ActivityUnknownEventPosture
 pub swallowtail_core::ActivityUnknownEventPosture::FailClosed
 pub swallowtail_core::ActivityUnknownEventPosture::PreserveNamespaced
-pub enum swallowtail_core::AddableRouteAvailability
+#[non_exhaustive] pub enum swallowtail_core::AddableRouteAvailability
 pub swallowtail_core::AddableRouteAvailability::Available
 pub swallowtail_core::AddableRouteAvailability::Unavailable(swallowtail_core::AddableRouteMissingRequirement)
 pub swallowtail_core::AddableRouteAvailability::Unsupported
-pub enum swallowtail_core::AddableRouteMissingRequirement
+#[non_exhaustive] pub enum swallowtail_core::AddableRouteMissingRequirement
 pub swallowtail_core::AddableRouteMissingRequirement::HostService
 pub swallowtail_core::AddableRouteMissingRequirement::Install
 pub swallowtail_core::AddableRouteMissingRequirement::Runtime
@@ -77,7 +77,7 @@ pub swallowtail_core::CancellationScope::ProviderSessionImport
 pub swallowtail_core::CancellationScope::ProviderSessionManagement
 pub swallowtail_core::CancellationScope::ProviderSessionReconciliation
 pub swallowtail_core::CancellationScope::StructuredRun
-pub enum swallowtail_core::Capability
+#[non_exhaustive] pub enum swallowtail_core::Capability
 pub swallowtail_core::Capability::ActiveOperationDetachment
 pub swallowtail_core::Capability::Attachments
 pub swallowtail_core::Capability::ExternalSearch
@@ -112,7 +112,7 @@ pub swallowtail_core::Capability::ToolCalls
 pub swallowtail_core::Capability::UsageReporting
 pub swallowtail_core::Capability::WorkingResource
 pub swallowtail_core::Capability::WorkingResourceTextWrite
-pub enum swallowtail_core::CapabilityConstraint
+#[non_exhaustive] pub enum swallowtail_core::CapabilityConstraint
 pub swallowtail_core::CapabilityConstraint::AttachmentMaximumBytes(u64)
 pub swallowtail_core::CapabilityConstraint::AttachmentMaximumCount(u32)
 pub swallowtail_core::CapabilityConstraint::AttachmentMediaType(alloc::string::String)
@@ -152,7 +152,7 @@ pub const fn swallowtail_core::CapabilityConstraint::harness_mode(swallowtail_co
 pub const fn swallowtail_core::CapabilityConstraint::reasoning_mode(swallowtail_core::ReasoningMode) -> Self
 pub fn swallowtail_core::CapabilityConstraint::schema_dialect(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, swallowtail_core::ValueRequired>
 pub fn swallowtail_core::CapabilityConstraint::tool_schema_dialect(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, swallowtail_core::ValueRequired>
-pub enum swallowtail_core::ConfigFieldKind
+#[non_exhaustive] pub enum swallowtail_core::ConfigFieldKind
 pub swallowtail_core::ConfigFieldKind::ApiEndpoint
 pub swallowtail_core::ConfigFieldKind::BinaryPath
 pub swallowtail_core::ConfigFieldKind::Environment
@@ -177,10 +177,10 @@ pub swallowtail_core::CredentialState::Ready
 pub swallowtail_core::CredentialState::Rejected
 pub swallowtail_core::CredentialState::Required
 pub swallowtail_core::CredentialState::Unknown
-pub enum swallowtail_core::DiscoveryAction
+#[non_exhaustive] pub enum swallowtail_core::DiscoveryAction
 pub swallowtail_core::DiscoveryAction::Probe
 pub swallowtail_core::DiscoveryAction::Refresh
-pub enum swallowtail_core::DiscoveryStatus
+#[non_exhaustive] pub enum swallowtail_core::DiscoveryStatus
 pub swallowtail_core::DiscoveryStatus::Absent
 pub swallowtail_core::DiscoveryStatus::Cancelled
 pub swallowtail_core::DiscoveryStatus::CleanupFailed
@@ -189,7 +189,7 @@ pub swallowtail_core::DiscoveryStatus::Failed
 pub swallowtail_core::DiscoveryStatus::Incompatible
 pub swallowtail_core::DiscoveryStatus::Malformed
 pub swallowtail_core::DiscoveryStatus::TimedOut
-pub enum swallowtail_core::DriverRole
+#[non_exhaustive] pub enum swallowtail_core::DriverRole
 pub swallowtail_core::DriverRole::Discovery
 pub swallowtail_core::DriverRole::InteractiveSession
 pub swallowtail_core::DriverRole::ModelCatalog
@@ -203,7 +203,7 @@ pub enum swallowtail_core::EndpointAuthorization
 pub swallowtail_core::EndpointAuthorization::Allowed
 pub swallowtail_core::EndpointAuthorization::Denied
 pub swallowtail_core::EndpointAuthorization::Unknown
-pub enum swallowtail_core::EntitlementMetering
+#[non_exhaustive] pub enum swallowtail_core::EntitlementMetering
 pub swallowtail_core::EntitlementMetering::BundledCredits
 pub swallowtail_core::EntitlementMetering::CloudAccountBilling
 pub swallowtail_core::EntitlementMetering::LocalCompute
@@ -218,7 +218,7 @@ pub swallowtail_core::EntitlementState::Exhausted
 pub swallowtail_core::EntitlementState::Restricted
 pub swallowtail_core::EntitlementState::Unavailable
 pub swallowtail_core::EntitlementState::Unknown
-pub enum swallowtail_core::EventKind
+#[non_exhaustive] pub enum swallowtail_core::EventKind
 pub swallowtail_core::EventKind::Completed
 pub swallowtail_core::EventKind::Failed
 pub swallowtail_core::EventKind::Interrupted
@@ -226,7 +226,7 @@ pub swallowtail_core::EventKind::OutputAvailable
 pub swallowtail_core::EventKind::Progress
 pub swallowtail_core::EventKind::Started
 pub swallowtail_core::EventKind::ToolCallRequested
-pub enum swallowtail_core::ExecutionLayer
+#[non_exhaustive] pub enum swallowtail_core::ExecutionLayer
 pub swallowtail_core::ExecutionLayer::DirectModelInference
 pub swallowtail_core::ExecutionLayer::HarnessInteraction
 pub enum swallowtail_core::ExtensionPolicy
@@ -279,7 +279,7 @@ pub swallowtail_core::FailureRecovery::SameRequestNotRetryable
 pub swallowtail_core::FailureRecovery::Unknown
 pub enum swallowtail_core::FilesystemBoundary
 pub swallowtail_core::FilesystemBoundary::WorkingResource
-pub enum swallowtail_core::HarnessBackgroundAction
+#[non_exhaustive] pub enum swallowtail_core::HarnessBackgroundAction
 pub swallowtail_core::HarnessBackgroundAction::AutomaticRetry
 pub swallowtail_core::HarnessBackgroundAction::PackageMutation
 pub swallowtail_core::HarnessBackgroundAction::Telemetry
@@ -288,7 +288,7 @@ pub enum swallowtail_core::HarnessConfigurationPosture
 pub swallowtail_core::HarnessConfigurationPosture::Ambient
 pub swallowtail_core::HarnessConfigurationPosture::HostScoped
 pub swallowtail_core::HarnessConfigurationPosture::ProviderSuppressed
-pub enum swallowtail_core::HarnessConfigurationSource
+#[non_exhaustive] pub enum swallowtail_core::HarnessConfigurationSource
 pub swallowtail_core::HarnessConfigurationSource::ContextFiles
 pub swallowtail_core::HarnessConfigurationSource::Extensions
 pub swallowtail_core::HarnessConfigurationSource::PromptTemplates
@@ -303,7 +303,7 @@ pub swallowtail_core::HarnessMessageClass::Prompt
 pub swallowtail_core::HarnessMessageClass::Steering
 #[non_exhaustive] pub enum swallowtail_core::HarnessMode
 pub swallowtail_core::HarnessMode::Plan
-pub enum swallowtail_core::HostServiceKind
+#[non_exhaustive] pub enum swallowtail_core::HostServiceKind
 pub swallowtail_core::HostServiceKind::Attachment
 pub swallowtail_core::HostServiceKind::BlockingWork
 pub swallowtail_core::HostServiceKind::Credential
@@ -340,29 +340,31 @@ pub swallowtail_core::InterfaceCompatibilityAssessment::UnverifiedNewer(swallowt
 impl swallowtail_core::InterfaceCompatibilityAssessment
 pub const fn swallowtail_core::InterfaceCompatibilityAssessment::behavior_revision(&self) -> core::option::Option<&swallowtail_core::InterfaceBehaviorRevision>
 pub const fn swallowtail_core::InterfaceCompatibilityAssessment::is_permitted(&self) -> bool
-pub enum swallowtail_core::InterfaceNewerVersionPosture
+#[non_exhaustive] pub enum swallowtail_core::InterfaceNewerVersionPosture
 pub swallowtail_core::InterfaceNewerVersionPosture::AllowUnverified
 pub swallowtail_core::InterfaceNewerVersionPosture::QualifiedOnly
-pub enum swallowtail_core::InterfaceSupportStatus
+#[non_exhaustive] pub enum swallowtail_core::InterfaceSupportStatus
 pub swallowtail_core::InterfaceSupportStatus::Deprecated
 pub swallowtail_core::InterfaceSupportStatus::Maintained
-pub enum swallowtail_core::InterfaceVersionScheme
+#[non_exhaustive] pub enum swallowtail_core::InterfaceVersionScheme
 pub swallowtail_core::InterfaceVersionScheme::CalendarDate
 pub swallowtail_core::InterfaceVersionScheme::Integer
 pub swallowtail_core::InterfaceVersionScheme::Opaque
 pub swallowtail_core::InterfaceVersionScheme::Semantic
-pub enum swallowtail_core::InvalidProviderSessionCatalogueRecordKind
+impl swallowtail_core::InterfaceVersionScheme
+pub fn swallowtail_core::InterfaceVersionScheme::compare(self, &swallowtail_core::InterfaceVersion, &swallowtail_core::InterfaceVersion) -> core::result::Result<core::cmp::Ordering, swallowtail_core::InvalidInterfaceCompatibilityClaim>
+#[non_exhaustive] pub enum swallowtail_core::InvalidProviderSessionCatalogueRecordKind
 pub swallowtail_core::InvalidProviderSessionCatalogueRecordKind::EmptyContent
 pub swallowtail_core::InvalidProviderSessionCatalogueRecordKind::InvalidBounds
 pub swallowtail_core::InvalidProviderSessionCatalogueRecordKind::LimitExceeded
-pub enum swallowtail_core::ObservableActivityAvailability
+#[non_exhaustive] pub enum swallowtail_core::ObservableActivityAvailability
 pub swallowtail_core::ObservableActivityAvailability::Available
 pub swallowtail_core::ObservableActivityAvailability::NotApplicable
 pub swallowtail_core::ObservableActivityAvailability::Unavailable
 pub enum swallowtail_core::OperationDetachmentScope
 pub swallowtail_core::OperationDetachmentScope::ActiveTurn
 pub swallowtail_core::OperationDetachmentScope::StructuredRun
-pub enum swallowtail_core::OperationShape
+#[non_exhaustive] pub enum swallowtail_core::OperationShape
 pub swallowtail_core::OperationShape::InteractiveSession
 pub swallowtail_core::OperationShape::ProviderSessionCatalogue
 pub swallowtail_core::OperationShape::ProviderSessionHistory
@@ -370,7 +372,7 @@ pub swallowtail_core::OperationShape::ProviderSessionImport
 pub swallowtail_core::OperationShape::ProviderSessionManagement
 pub swallowtail_core::OperationShape::ProviderSessionReconciliation
 pub swallowtail_core::OperationShape::StructuredRun
-pub enum swallowtail_core::PreflightDimension
+#[non_exhaustive] pub enum swallowtail_core::PreflightDimension
 pub swallowtail_core::PreflightDimension::Access
 pub swallowtail_core::PreflightDimension::Capability
 pub swallowtail_core::PreflightDimension::Constraint
@@ -402,9 +404,9 @@ pub swallowtail_core::ProviderRequestHandling::Reject
 pub enum swallowtail_core::ProviderRequestRepresentation
 pub swallowtail_core::ProviderRequestRepresentation::SignedInteger
 pub swallowtail_core::ProviderRequestRepresentation::Text
-pub enum swallowtail_core::ProviderSessionActivityEvidence
+#[non_exhaustive] pub enum swallowtail_core::ProviderSessionActivityEvidence
 pub swallowtail_core::ProviderSessionActivityEvidence::CallerAssertedInactive
-pub enum swallowtail_core::ProviderSessionActivityState
+#[non_exhaustive] pub enum swallowtail_core::ProviderSessionActivityState
 pub swallowtail_core::ProviderSessionActivityState::Active
 pub swallowtail_core::ProviderSessionActivityState::Inactive
 pub swallowtail_core::ProviderSessionActivityState::Unknown
@@ -423,7 +425,7 @@ pub enum swallowtail_core::ProviderSessionDeletionStrength
 pub swallowtail_core::ProviderSessionDeletionStrength::HistoryRemoved
 pub swallowtail_core::ProviderSessionDeletionStrength::ProviderDataDeleted
 pub swallowtail_core::ProviderSessionDeletionStrength::ProviderHardDeleted
-pub enum swallowtail_core::ProviderSessionDiscoveryScope
+#[non_exhaustive] pub enum swallowtail_core::ProviderSessionDiscoveryScope
 pub swallowtail_core::ProviderSessionDiscoveryScope::WorkingResource
 pub enum swallowtail_core::ProviderSessionEffectTruth
 pub swallowtail_core::ProviderSessionEffectTruth::AlreadyInTargetState
@@ -431,10 +433,10 @@ pub swallowtail_core::ProviderSessionEffectTruth::Applied
 pub swallowtail_core::ProviderSessionEffectTruth::FailedBeforeEffect
 pub swallowtail_core::ProviderSessionEffectTruth::TargetAlreadyAbsent
 pub swallowtail_core::ProviderSessionEffectTruth::UnconfirmedAfterEffect
-pub enum swallowtail_core::ProviderSessionImportAvailability
+#[non_exhaustive] pub enum swallowtail_core::ProviderSessionImportAvailability
 pub swallowtail_core::ProviderSessionImportAvailability::Available
 pub swallowtail_core::ProviderSessionImportAvailability::Unavailable(swallowtail_core::ProviderSessionImportUnavailableReason)
-pub enum swallowtail_core::ProviderSessionImportUnavailableReason
+#[non_exhaustive] pub enum swallowtail_core::ProviderSessionImportUnavailableReason
 pub swallowtail_core::ProviderSessionImportUnavailableReason::Active
 pub swallowtail_core::ProviderSessionImportUnavailableReason::Archived
 pub swallowtail_core::ProviderSessionImportUnavailableReason::IncompatibleInterface
@@ -445,7 +447,7 @@ pub enum swallowtail_core::ProviderSessionInitialStateRequirement
 pub swallowtail_core::ProviderSessionInitialStateRequirement::Archived
 pub swallowtail_core::ProviderSessionInitialStateRequirement::Unarchived
 pub swallowtail_core::ProviderSessionInitialStateRequirement::UnarchivedOrArchived
-pub enum swallowtail_core::ProviderSessionLifecycleState
+#[non_exhaustive] pub enum swallowtail_core::ProviderSessionLifecycleState
 pub swallowtail_core::ProviderSessionLifecycleState::Archived
 pub swallowtail_core::ProviderSessionLifecycleState::Deleted
 pub swallowtail_core::ProviderSessionLifecycleState::Unarchived
@@ -465,9 +467,9 @@ pub swallowtail_core::RemoteAcpAffinityPolicy::None
 impl swallowtail_core::RemoteAcpAffinityPolicy
 pub const fn swallowtail_core::RemoteAcpAffinityPolicy::maximum_cookie_bytes(self) -> core::option::Option<core::num::nonzero::NonZeroU64>
 pub const fn swallowtail_core::RemoteAcpAffinityPolicy::maximum_cookie_count(self) -> core::option::Option<core::num::nonzero::NonZeroU32>
-pub enum swallowtail_core::RemoteAcpRfdStatus
+#[non_exhaustive] pub enum swallowtail_core::RemoteAcpRfdStatus
 pub swallowtail_core::RemoteAcpRfdStatus::Active
-pub enum swallowtail_core::RemoteAcpTransport
+#[non_exhaustive] pub enum swallowtail_core::RemoteAcpTransport
 pub swallowtail_core::RemoteAcpTransport::StreamableHttpSse
 pub swallowtail_core::RemoteAcpTransport::WebSocket
 pub enum swallowtail_core::ResourceAccess
@@ -487,23 +489,27 @@ pub swallowtail_core::RuntimeReadiness::Degraded
 pub swallowtail_core::RuntimeReadiness::Ready
 pub swallowtail_core::RuntimeReadiness::Unavailable
 pub swallowtail_core::RuntimeReadiness::Unknown
+#[non_exhaustive] pub enum swallowtail_core::SemanticVersionPolicy
+pub swallowtail_core::SemanticVersionPolicy::Any
+pub swallowtail_core::SemanticVersionPolicy::Stable
+pub swallowtail_core::SemanticVersionPolicy::StableWithoutBuildMetadata
 pub enum swallowtail_core::SessionProviderStatePolicy
 pub swallowtail_core::SessionProviderStatePolicy::DurableProviderSessionPreserved
 pub swallowtail_core::SessionProviderStatePolicy::Prohibited
-pub enum swallowtail_core::SignInAction
+#[non_exhaustive] pub enum swallowtail_core::SignInAction
 pub swallowtail_core::SignInAction::DelegateToHarness
 pub swallowtail_core::SignInAction::DeviceAuthorization
 pub swallowtail_core::SignInAction::Interactive
-pub enum swallowtail_core::StructuredOutputEnforcement
+#[non_exhaustive] pub enum swallowtail_core::StructuredOutputEnforcement
 pub swallowtail_core::StructuredOutputEnforcement::HarnessValidated
 pub swallowtail_core::StructuredOutputEnforcement::ProviderNative
-pub enum swallowtail_core::SubagentControlActionKind
+#[non_exhaustive] pub enum swallowtail_core::SubagentControlActionKind
 pub swallowtail_core::SubagentControlActionKind::Close
 pub swallowtail_core::SubagentControlActionKind::Resume
 pub swallowtail_core::SubagentControlActionKind::SendInput
 pub swallowtail_core::SubagentControlActionKind::Spawn
 pub swallowtail_core::SubagentControlActionKind::Wait
-pub enum swallowtail_core::SubagentObservationFidelity
+#[non_exhaustive] pub enum swallowtail_core::SubagentObservationFidelity
 pub swallowtail_core::SubagentObservationFidelity::AttributedActivity
 pub swallowtail_core::SubagentObservationFidelity::IdentityAndLifecycle
 pub swallowtail_core::SubagentObservationFidelity::ParentAndMetadata
@@ -522,7 +528,7 @@ pub swallowtail_core::SupportAuthority::ExperimentalObserved
 pub swallowtail_core::SupportAuthority::IntegrationMaintainerSupported
 pub swallowtail_core::SupportAuthority::Prohibited
 pub swallowtail_core::SupportAuthority::ProviderSupported
-pub enum swallowtail_core::WatcherCleanupCause
+#[non_exhaustive] pub enum swallowtail_core::WatcherCleanupCause
 pub swallowtail_core::WatcherCleanupCause::Cancelled
 pub swallowtail_core::WatcherCleanupCause::Failed
 pub swallowtail_core::WatcherCleanupCause::Stopped
@@ -545,7 +551,7 @@ pub swallowtail_core::WatcherRequester::Model
 pub swallowtail_core::WatcherRequester::Operator
 impl swallowtail_core::WatcherRequester
 pub const fn swallowtail_core::WatcherRequester::as_str(self) -> &'static str
-pub enum swallowtail_core::WatcherTerminalCause
+#[non_exhaustive] pub enum swallowtail_core::WatcherTerminalCause
 pub swallowtail_core::WatcherTerminalCause::Cancelled
 pub swallowtail_core::WatcherTerminalCause::Completed
 pub swallowtail_core::WatcherTerminalCause::Failed
@@ -727,7 +733,6 @@ pub const fn swallowtail_core::ConfiguredInstance::harness_rpc_policy(&self) -> 
 pub fn swallowtail_core::ConfiguredInstance::has_interface_version(&self, &swallowtail_core::InterfaceVersionBinding) -> bool
 pub const fn swallowtail_core::ConfiguredInstance::id(&self) -> &swallowtail_core::ConfiguredInstanceId
 pub fn swallowtail_core::ConfiguredInstance::interface_versions(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = &swallowtail_core::InterfaceVersionBinding>
-pub const fn swallowtail_core::ConfiguredInstance::new(swallowtail_core::ConfiguredInstanceId, swallowtail_core::InstanceRevision, swallowtail_core::AdapterId, swallowtail_core::ExecutionHostId, swallowtail_core::InstanceTargetRef, swallowtail_core::InstanceOwnership, swallowtail_core::AccessProfileId, swallowtail_core::SupportAuthority, swallowtail_core::ProtocolFacadeId, swallowtail_core::InstancePolicyId, swallowtail_core::CapabilityProfile) -> Self
 pub const fn swallowtail_core::ConfiguredInstance::ownership(&self) -> swallowtail_core::InstanceOwnership
 pub const fn swallowtail_core::ConfiguredInstance::policy_id(&self) -> &swallowtail_core::InstancePolicyId
 pub const fn swallowtail_core::ConfiguredInstance::protocol_facade_id(&self) -> &swallowtail_core::ProtocolFacadeId
@@ -737,6 +742,20 @@ pub const fn swallowtail_core::ConfiguredInstance::target_reference(&self) -> &s
 pub const fn swallowtail_core::ConfiguredInstance::with_harness_configuration_posture(self, swallowtail_core::HarnessConfigurationPosture) -> Self
 pub fn swallowtail_core::ConfiguredInstance::with_harness_rpc_policy(self, swallowtail_core::HarnessRpcPolicy) -> Self
 pub fn swallowtail_core::ConfiguredInstance::with_interface_versions(self, impl core::iter::traits::collect::IntoIterator<Item = swallowtail_core::InterfaceVersionBinding>) -> Self
+pub struct swallowtail_core::ConfiguredInstanceBuilder
+pub swallowtail_core::ConfiguredInstanceBuilder::access_profile_id: swallowtail_core::AccessProfileId
+pub swallowtail_core::ConfiguredInstanceBuilder::capabilities: swallowtail_core::CapabilityProfile
+pub swallowtail_core::ConfiguredInstanceBuilder::driver_id: swallowtail_core::AdapterId
+pub swallowtail_core::ConfiguredInstanceBuilder::execution_host_id: swallowtail_core::ExecutionHostId
+pub swallowtail_core::ConfiguredInstanceBuilder::id: swallowtail_core::ConfiguredInstanceId
+pub swallowtail_core::ConfiguredInstanceBuilder::ownership: swallowtail_core::InstanceOwnership
+pub swallowtail_core::ConfiguredInstanceBuilder::policy_id: swallowtail_core::InstancePolicyId
+pub swallowtail_core::ConfiguredInstanceBuilder::protocol_facade_id: swallowtail_core::ProtocolFacadeId
+pub swallowtail_core::ConfiguredInstanceBuilder::revision: swallowtail_core::InstanceRevision
+pub swallowtail_core::ConfiguredInstanceBuilder::support_authority: swallowtail_core::SupportAuthority
+pub swallowtail_core::ConfiguredInstanceBuilder::target_reference: swallowtail_core::InstanceTargetRef
+impl swallowtail_core::ConfiguredInstanceBuilder
+pub fn swallowtail_core::ConfiguredInstanceBuilder::build(self) -> swallowtail_core::ConfiguredInstance
 pub struct swallowtail_core::ConfiguredInstanceId(_)
 impl swallowtail_core::ConfiguredInstanceId
 pub fn swallowtail_core::ConfiguredInstanceId::as_str(&self) -> &str
@@ -947,6 +966,8 @@ pub struct swallowtail_core::InterfaceVersion(_)
 impl swallowtail_core::InterfaceVersion
 pub fn swallowtail_core::InterfaceVersion::as_str(&self) -> &str
 pub fn swallowtail_core::InterfaceVersion::new(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, swallowtail_core::ValueRequired>
+impl swallowtail_core::InterfaceVersion
+pub fn swallowtail_core::InterfaceVersion::parse_semantic(&str, swallowtail_core::SemanticVersionPolicy) -> core::result::Result<Self, swallowtail_core::InvalidInterfaceCompatibilityClaim>
 pub struct swallowtail_core::InterfaceVersionAxis(_)
 impl swallowtail_core::InterfaceVersionAxis
 pub fn swallowtail_core::InterfaceVersionAxis::as_str(&self) -> &str

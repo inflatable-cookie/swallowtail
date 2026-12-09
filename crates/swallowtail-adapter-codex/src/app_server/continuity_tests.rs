@@ -1,4 +1,4 @@
-use super::{MAXIMUM_MODEL_CATALOG_PAGES, collect_model_pages};
+use super::continuity::{MAXIMUM_MODEL_CATALOG_PAGES, collect_model_pages};
 use serde_json::{Value, json};
 use std::cell::Cell;
 use swallowtail_runtime::{Controlled, race_controls};

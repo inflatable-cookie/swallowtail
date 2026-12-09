@@ -14,7 +14,7 @@ use super::{ClaudeAgentSdkPreparedSession, ClaudeAgentSdkSessionPreparation, pre
 use std::num::NonZeroU32;
 use swallowtail_core::{
     AccessProfile, AccessRequirement, AccessStatus, CancellationScope, Capability,
-    CapabilityConstraint, CapabilityProfile, CapabilityRequirement, ConfiguredInstance,
+    CapabilityConstraint, CapabilityProfile, CapabilityRequirement, ConfiguredInstanceBuilder,
     CredentialMechanism, CredentialState, DriverRole, EndpointAudience, EndpointAuthorization,
     EntitlementMetering, EntitlementState, ExecutionLayer, ExtensionNamespace,
     HarnessConfigurationPosture, HarnessIsolation, HarnessRpcPolicy, HarnessSchedulingBounds,
@@ -127,19 +127,22 @@ pub(super) fn prepare(
     let rpc_policy =
         HarnessRpcPolicy::restrictive(HarnessSchedulingBounds::new(one, one, one, one));
     let descriptor = super::super::claude_agent_sdk_descriptor();
-    let instance = ConfiguredInstance::new(
-        input.instance_id.clone(),
-        input.instance_revision,
-        descriptor.identity().id().clone(),
-        input.execution_host_id.clone(),
-        input.target,
-        InstanceOwnership::HostOwnedEphemeral,
-        input.access_profile_id.clone(),
-        SupportAuthority::IntegrationMaintainerSupported,
-        ProtocolFacadeId::new("claude-agent-sdk-jsonl-v1").expect("static facade is valid"),
-        InstancePolicyId::new(instance_policy_id(resource_access)).expect("static policy is valid"),
-        capabilities.clone(),
-    )
+    let instance = ConfiguredInstanceBuilder {
+        id: input.instance_id.clone(),
+        revision: input.instance_revision,
+        driver_id: descriptor.identity().id().clone(),
+        execution_host_id: input.execution_host_id.clone(),
+        target_reference: input.target,
+        ownership: InstanceOwnership::HostOwnedEphemeral,
+        access_profile_id: input.access_profile_id.clone(),
+        support_authority: SupportAuthority::IntegrationMaintainerSupported,
+        protocol_facade_id: ProtocolFacadeId::new("claude-agent-sdk-jsonl-v1")
+            .expect("static facade is valid"),
+        policy_id: InstancePolicyId::new(instance_policy_id(resource_access))
+            .expect("static policy is valid"),
+        capabilities: capabilities.clone(),
+    }
+    .build()
     .with_interface_versions(versions.clone())
     .with_harness_configuration_posture(HarnessConfigurationPosture::ProviderSuppressed)
     .with_harness_rpc_policy(rpc_policy.clone());

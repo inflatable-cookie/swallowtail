@@ -6,6 +6,7 @@ use std::fmt;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 /// Common lifecycle or output category for a portable event envelope.
+#[non_exhaustive]
 pub enum EventKind {
     /// Operation or activity began.
     Started,

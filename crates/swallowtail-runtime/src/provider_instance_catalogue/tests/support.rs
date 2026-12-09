@@ -57,19 +57,20 @@ impl Fixture {
             CapabilityRequirement::new(Capability::ModelCatalog, []),
             CapabilityRequirement::new(Capability::StructuredRun, []),
         ]);
-        let instance = ConfiguredInstance::new(
-            ConfiguredInstanceId::new(instance_id).expect("instance id"),
-            InstanceRevision::new("revision-1").expect("instance revision"),
-            adapter_id,
-            host_id,
-            InstanceTargetRef::new("private-target").expect("target"),
-            InstanceOwnership::HostOwnedPersistent,
-            access_id.clone(),
-            SupportAuthority::ProviderSupported,
-            ProtocolFacadeId::new("fixture-facade").expect("facade"),
-            InstancePolicyId::new("fixture-policy").expect("policy"),
+        let instance = swallowtail_core::ConfiguredInstanceBuilder {
+            id: ConfiguredInstanceId::new(instance_id).expect("instance id"),
+            revision: InstanceRevision::new("revision-1").expect("instance revision"),
+            driver_id: adapter_id,
+            execution_host_id: host_id,
+            target_reference: InstanceTargetRef::new("private-target").expect("target"),
+            ownership: InstanceOwnership::HostOwnedPersistent,
+            access_profile_id: access_id.clone(),
+            support_authority: SupportAuthority::ProviderSupported,
+            protocol_facade_id: ProtocolFacadeId::new("fixture-facade").expect("facade"),
+            policy_id: InstancePolicyId::new("fixture-policy").expect("policy"),
             capabilities,
-        );
+        }
+        .build();
         let access_profile = AccessProfile::new(
             access_id.clone(),
             CredentialMechanism::ApiKey,

@@ -59,6 +59,7 @@ impl ProviderSessionManagementAction {
 ///
 /// `Unarchived` does not mean that a runtime attachment is active.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[non_exhaustive]
 pub enum ProviderSessionLifecycleState {
     /// Session exists and is not archived.
     Unarchived,
@@ -81,6 +82,7 @@ pub enum ProviderSessionInitialStateRequirement {
 
 /// Explicit evidence that the caller has closed its runtime attachment.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[non_exhaustive]
 pub enum ProviderSessionActivityEvidence {
     /// Caller asserts its runtime attachment is closed and inactive.
     CallerAssertedInactive,

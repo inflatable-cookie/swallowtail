@@ -1,4 +1,18 @@
+use super::{CodexSessionHandle, CodexTurnHandle, TurnCancellation};
 use crate::process_close::close_budget;
+use crate::registered_tools::CodexRegisteredTurn;
+use crate::rpc::{RpcConnection, failure};
+use crate::turn_state::{ActiveTurn, malformed_notification};
+use futures_util::future::{Either, select};
+use serde_json::Value;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+use swallowtail_core::{SessionRef, TurnRef};
+use swallowtail_runtime::{
+    BoxFuture, CancellationControl, CleanupOutcome, HostServices, InteractiveSessionHandle,
+    JoinedTask, RegisteredToolCleanupCause, RequestId, RuntimeFailure, RuntimeSessionId,
+    SessionResumeBinding, TerminalStatus, TurnHandle, TurnRequest,
+};
 impl InteractiveSessionHandle for CodexSessionHandle {
     fn request_id(&self) -> &RequestId {
         &self.request_id
@@ -16,7 +30,10 @@ impl InteractiveSessionHandle for CodexSessionHandle {
         Some(&self.resume_binding)
     }
 
-    #[expect(clippy::expect_used, reason = "invariant established by validation earlier on this path")]
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     fn reasoning_effort(&self) -> Option<swallowtail_runtime::SessionReasoningEffort> {
         self.runtime.reasoning_effort.as_deref().map(|effort| {
             swallowtail_runtime::SessionReasoningEffort::Requested(
@@ -35,9 +52,9 @@ impl InteractiveSessionHandle for CodexSessionHandle {
                 "swallowtail.codex.app_server.reasoning_selection_unplanned",
                 "Codex session plan does not admit reasoning effort selection",
             )),
-            Some(planned) if planned == effort.as_str() => {
-                Ok(swallowtail_runtime::SessionReasoningEffort::Requested(effort))
-            }
+            Some(planned) if planned == effort.as_str() => Ok(
+                swallowtail_runtime::SessionReasoningEffort::Requested(effort),
+            ),
             Some(_) => Err(failure(
                 "swallowtail.codex.app_server.reasoning_effort_not_admitted",
                 "Codex session plan does not admit changing to a different reasoning effort",
@@ -46,7 +63,10 @@ impl InteractiveSessionHandle for CodexSessionHandle {
         Box::pin(async move { result })
     }
 
-    #[expect(clippy::expect_used, reason = "constructor input is a static literal that always satisfies its checks")]
+    #[expect(
+        clippy::expect_used,
+        reason = "constructor input is a static literal that always satisfies its checks"
+    )]
     fn start_turn<'a>(
         &'a mut self,
         request: TurnRequest,
@@ -242,22 +262,22 @@ impl InteractiveSessionHandle for CodexSessionHandle {
             request,
             services,
             Box::pin(async move {
-            let close = self.connection.close_input().await;
-            let join = self
-                .task
-                .join_or_escalate_with_abort(self.connection.process(), budget, || {
-                    self.connection.abort_pump();
-                })
-                .await;
-            let process_cleanup = if close.is_err() || join.is_err() {
-                CleanupOutcome::Failed(swallowtail_core::SafeDiagnostic::new(
-                    "swallowtail.codex.app_server.session_close_failed",
-                    "Codex app-server session cleanup failed",
-                ))
-            } else {
-                self.connection.cleanup_outcome()
-            };
-            let resource_cleanup = self.access.release().await;
+                let close = self.connection.close_input().await;
+                let join = self
+                    .task
+                    .join_or_escalate_with_abort(self.connection.process(), budget, || {
+                        self.connection.abort_pump();
+                    })
+                    .await;
+                let process_cleanup = if close.is_err() || join.is_err() {
+                    CleanupOutcome::Failed(swallowtail_core::SafeDiagnostic::new(
+                        "swallowtail.codex.app_server.session_close_failed",
+                        "Codex app-server session cleanup failed",
+                    ))
+                } else {
+                    self.connection.cleanup_outcome()
+                };
+                let resource_cleanup = self.access.release().await;
                 CleanupOutcome::merge(process_cleanup, resource_cleanup)
             }),
         )
@@ -304,7 +324,10 @@ fn validate_turn_request(
     Ok(())
 }
 
-#[expect(clippy::expect_used, reason = "invariant established by validation earlier on this path")]
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 fn start_deadline_task(
     request: &TurnRequest,
     services: &HostServices,

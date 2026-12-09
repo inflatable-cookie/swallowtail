@@ -1,19 +1,17 @@
 use crate::process_close::AppServerTask;
 use crate::registered_tools::CodexRegisteredTurn;
-use crate::rpc::{RpcConnection, failure};
+use crate::rpc::RpcConnection;
 use crate::session_access::CodexSessionAccess;
 use crate::session_input::CodexSessionRuntime;
-use crate::turn_state::{ActiveTurn, malformed_notification};
-use futures_util::future::{Either, select};
-use serde_json::Value;
+use crate::turn_state::ActiveTurn;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use swallowtail_core::{CancellationScope, SessionRef, TurnRef};
+use swallowtail_core::{CancellationScope, TurnRef};
 use swallowtail_runtime::{
     BoxEventStream, BoxFuture, CallbackExchange, CancellationAcknowledgement, CancellationControl,
-    CleanupOutcome, HostServices, InteractiveSessionHandle, JoinedTask, RegisteredToolCleanupCause,
-    RequestId, RuntimeFailure, RuntimeSessionId, RuntimeTurnId, SessionResumeBinding,
-    TerminalOutcome, TerminalStatus, TurnHandle, TurnRequest,
+    CleanupOutcome, JoinedTask, RegisteredToolCleanupCause, RequestId, RuntimeFailure,
+    RuntimeSessionId, RuntimeTurnId, SessionResumeBinding, TerminalOutcome, TerminalStatus,
+    TurnHandle,
 };
 
 pub(crate) struct SessionCancellation {
@@ -240,4 +238,4 @@ impl CodexSessionHandle {
     }
 }
 
-include!("session/interactive.rs");
+mod interactive;

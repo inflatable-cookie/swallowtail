@@ -119,9 +119,12 @@ default Node is:
 
 The wrapper prefers a host `node` that already reports the pinned version,
 else reuses a verified copy in the local cache, else fetches the official
-`nodejs.org` tarball and checks its SHA-256 before extracting it. It never
-skips the version assertion and never loosens what the tests accept. CI
-keeps its own setup-node pin; the wrapper is a local-run concern.
+`nodejs.org` tarball and checks its SHA-256 before extracting it. The cache
+lives under `~/.cache/swallowtail/pinned-node` (`SWALLOWTAIL_PINNED_NODE_CACHE`
+relocates or pre-seeds it). Once the cache holds the pinned runtime the
+wrapper makes no network request. It never skips the version assertion and never
+loosens what the tests accept. CI keeps its own setup-node pin; the wrapper
+is a local-run concern.
 
 ## Milestone And Release Gates
 

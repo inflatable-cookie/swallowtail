@@ -401,6 +401,7 @@ run = [
   "bash -n scripts/check-package-metadata.sh",
   "bash -n scripts/check-public-api.sh",
   "bash -n scripts/check-release-floor.sh",
+  "bash -n scripts/ensure-pinned-node.sh",
   "bash -n scripts/format-packages.sh",
   "bash -n scripts/generate-public-api-baseline.sh",
   "bash -n scripts/oxide-rust.sh",

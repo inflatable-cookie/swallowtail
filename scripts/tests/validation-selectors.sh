@@ -92,11 +92,18 @@ cat >"$validation_pinned_cache/wrong-bin/node" <<'EOF'
 printf '%s\n' v99.0.0
 EOF
 chmod +x "$validation_pinned_cache/wrong-bin/node"
-validation_pinned_bin=$(PATH="$validation_pinned_cache/wrong-bin:$PATH" \
+# Failing download/verify tools prove the verified cache entry is reused
+# with no network request.
+mkdir -p "$validation_pinned_cache/no-network"
+for validation_stub in curl shasum sha256sum; do
+  printf '#!/usr/bin/env bash\nexit 127\n' >"$validation_pinned_cache/no-network/$validation_stub"
+done
+chmod +x "$validation_pinned_cache/no-network/"*
+validation_pinned_bin=$(PATH="$validation_pinned_cache/no-network:$validation_pinned_cache/wrong-bin:$PATH" \
   SWALLOWTAIL_PINNED_NODE_CACHE="$validation_pinned_cache" \
   bash scripts/ensure-pinned-node.sh --print-bin)
 [[ "$validation_pinned_bin" == "$validation_pinned_cache/node-v22.23.2-$validation_pinned_platform/bin" ]]
-validation_pinned_version=$(PATH="$validation_pinned_cache/wrong-bin:$PATH" \
+validation_pinned_version=$(PATH="$validation_pinned_cache/no-network:$validation_pinned_cache/wrong-bin:$PATH" \
   SWALLOWTAIL_PINNED_NODE_CACHE="$validation_pinned_cache" \
   bash scripts/ensure-pinned-node.sh -- node --version)
 [[ "$validation_pinned_version" == "v22.23.2" ]]

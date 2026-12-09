@@ -165,6 +165,50 @@ pub(super) async fn http_non_responding_peer_fails_within_deadline() {
     server.await.unwrap();
 }
 
+/// With no connection deadline, a POST the peer never answers must not hold
+/// the worker: cancel and close still end it.
+pub(super) async fn http_hung_post_without_deadline_is_interrupted_by_cancel_and_close() {
+    for command in [WorkerCommand::Cancel, WorkerCommand::Close] {
+        let expect_cancelled = matches!(command, WorkerCommand::Cancel);
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (accepted_tx, accepted_rx) = tokio::sync::oneshot::channel();
+        let (release_tx, release_rx) = tokio::sync::oneshot::channel::<()>();
+        let server = tokio::spawn(async move {
+            // Accept and hold the connection without answering the HTTP/2 preface.
+            let (stream, _) = listener.accept().await.unwrap();
+            let _open = stream;
+            let _ = accepted_tx.send(());
+            let _ = release_rx.await;
+        });
+        let endpoint = Url::parse(&format!("http://{address}/acp")).unwrap();
+        let (mut commands, command_rx, event_tx, _events, ready_tx, _ready_rx) = channels().await;
+        let worker = tokio::spawn(crate::http::run(
+            config(endpoint, RemoteAcpTransport::StreamableHttpSse),
+            command_rx,
+            event_tx,
+            ready_tx,
+            None,
+            None,
+        ));
+        send(&mut commands, initialize()).await;
+        accepted_rx.await.unwrap();
+        commands.send(command).await.unwrap();
+        let outcome = tokio::time::timeout(std::time::Duration::from_secs(5), worker)
+            .await
+            .expect("an unanswered POST must not outlive cancel or close")
+            .unwrap();
+        if expect_cancelled {
+            let error = outcome.expect_err("cancel ends the worker with an error");
+            assert_eq!(error.kind(), RemoteAcpErrorKind::Cancelled);
+        } else {
+            outcome.expect("close ends the worker cleanly before a connection exists");
+        }
+        let _ = release_tx.send(());
+        server.await.unwrap();
+    }
+}
+
 pub(super) async fn http_deadline_expiry_sends_delete_during_close_grace() {
     use swallowtail_runtime::{Deadline, MonotonicInstant};
 

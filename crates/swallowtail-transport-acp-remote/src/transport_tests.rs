@@ -38,9 +38,11 @@ fn remote_transport_lifecycles_run_sequentially() {
     run_scenario(websocket::websocket_disconnect_invalidates_without_recovery());
     run_scenario(websocket::websocket_runs_raw_corpus_callback_cancel_and_close());
     run_scenario(http::http_non_responding_peer_fails_within_deadline());
+    run_scenario(http::http_hung_post_without_deadline_is_interrupted_by_cancel_and_close());
     run_scenario(http::http_deadline_expiry_sends_delete_during_close_grace());
     run_scenario(websocket::websocket_hanging_connect_fails_within_deadline());
     run_scenario(websocket::websocket_silent_peer_fails_within_deadline());
+    run_scenario(websocket::websocket_silent_peer_without_deadline_is_interrupted_by_close());
     run_scenario(websocket::websocket_missing_connection_id_reports_protocol_error());
     run_scenario(websocket::websocket_cookie_overflow_reports_capacity_error_on_ready());
     run_scenario(websocket::websocket_oversized_frame_is_rejected_by_config());

@@ -212,7 +212,13 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
                     if let Some(provider_session_ref) =
                         self.readiness.provider_session_ref().cloned()
                     {
-                        let binding = self.make_resume_binding(provider_session_ref.clone())?;
+                        // The turn is registered by now: a failed binding must
+                        // unregister it, not leave the session believing a turn
+                        // is active that no caller holds.
+                        let binding = match self.make_resume_binding(provider_session_ref.clone()) {
+                            Ok(binding) => binding,
+                            Err(error) => return Err(self.reject_turn(&turn, error)),
+                        };
                         self.provider_session_ref = Some(provider_session_ref);
                         self.resume_binding = Some(binding);
                     }

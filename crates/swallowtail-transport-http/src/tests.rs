@@ -150,6 +150,29 @@ fn unary_exchange_returns_the_bounded_response() {
 }
 
 #[test]
+fn duplicate_captured_headers_keep_every_value_in_wire_order() {
+    let endpoint = serve(|mut stream| {
+        read_request(&mut stream);
+        write_all(
+            &mut stream,
+            b"HTTP/1.1 200 OK\r\nX-Request-Id: first\r\nx-request-id:  second \r\nContent-Length: 2\r\n\r\nok",
+        );
+    });
+    let response = futures_executor::block_on(HttpTransport::new().execute(
+        scope(),
+        &endpoint,
+        HttpRequest::new(Method::Get, "/route").capture_headers(|name| name == "x-request-id"),
+        &services(),
+        cancelled(),
+    ))
+    .expect("fixture response is returned");
+    assert_eq!(
+        response.headers.get("x-request-id").map(String::as_str),
+        Some("first, second")
+    );
+}
+
+#[test]
 fn single_dispatch_delivers_417_without_expectation_resend() {
     let endpoint = serve(|mut stream| {
         let request = String::from_utf8(read_request(&mut stream)).unwrap();

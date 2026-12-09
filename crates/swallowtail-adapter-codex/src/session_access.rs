@@ -101,6 +101,15 @@ impl CodexSessionAccess {
             });
         }
 
+        // Only a read-write policy reaches the writable lease. A resource-free
+        // policy is refused here, before the host is asked for a lease it would
+        // only have to take back.
+        if policy.resource_access() != Some(ResourceAccess::ReadWrite) {
+            return Err(failure(
+                "swallowtail.session_access.resource_unexpected",
+                "Resource-free session policy cannot validate a working-resource lease",
+            ));
+        }
         services.require_execution_host(plan.execution_host_id())?;
         let service = services.working_resource().cloned().ok_or_else(|| {
             failure(
@@ -223,4 +232,58 @@ fn unsupported(feature: &str) -> RuntimeFailure {
 
 fn failure(code: &'static str, message: impl Into<String>) -> RuntimeFailure {
     RuntimeFailure::new(swallowtail_core::SafeDiagnostic::new(code, message))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::preflight_fixture::app_server_plan_for_policy;
+    use futures_executor::block_on;
+    use swallowtail_core::{
+        ConfiguredInstanceId, DriverRole, ExecutionHostId, HostServiceKind, InstanceTargetRef,
+    };
+    use swallowtail_testkit::{RecordingHostServices, RecordingOutcome};
+
+    #[test]
+    fn a_resource_free_policy_is_refused_without_asking_the_host_for_a_lease() {
+        block_on(async {
+            let plan = app_server_plan_for_policy(
+                DriverRole::InteractiveSession,
+                ExecutionHostId::new("host.local").expect("host id"),
+                ConfiguredInstanceId::new("codex.app-server.local").expect("instance id"),
+                InstanceTargetRef::new("codex-app-server-executable").expect("target"),
+                Some(crate::preflight_fixture::CODEX_APP_SERVER_TEST_QUALIFIED_VERSION),
+                Some(crate::preflight_fixture::CODEX_APP_SERVER_TEST_QUALIFIED_VERSION),
+                [],
+                [HostServiceKind::WorkingResource],
+                SessionAccessPolicy::resource_free(),
+                [],
+                true,
+            );
+            let recording = RecordingHostServices::for_host(
+                plan.execution_host_id().clone(),
+                RecordingOutcome::Succeed,
+            );
+            let resource = WorkingResourceRef::new("workspace.main").expect("resource ref");
+            let error = CodexSessionAccess::prepare(
+                &plan,
+                &SessionAccessPolicy::resource_free(),
+                &resource,
+                ScopeId::new("codex-resource-free").expect("scope"),
+                recording.services(),
+            )
+            .await
+            .err()
+            .expect("a resource-free policy has no working resource to lease");
+            assert_eq!(
+                error.diagnostic().code(),
+                "swallowtail.session_access.resource_unexpected"
+            );
+            assert!(
+                recording.calls().is_empty(),
+                "no lease was resolved or released: {:?}",
+                recording.calls()
+            );
+        });
+    }
 }

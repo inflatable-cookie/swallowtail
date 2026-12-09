@@ -2,6 +2,8 @@ use crate::config::TransportConfig;
 use crate::error::{RemoteAcpError, RemoteAcpErrorKind, transport_error};
 use crate::{http, websocket};
 use futures_channel::mpsc;
+use futures_util::StreamExt;
+use std::collections::VecDeque;
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 use swallowtail_core::RemoteAcpTransport;
@@ -105,6 +107,157 @@ where
             }
         }
         _ => Ok(future.await),
+    }
+}
+
+/// Why an in-flight worker operation stopped before it finished.
+pub(crate) enum Interrupt {
+    /// The caller asked to cancel the connection.
+    Cancel,
+    /// The connection deadline elapsed.
+    Deadline,
+    /// The caller closed the connection, or every sender is gone.
+    Close,
+    /// More sends queued behind the operation than the command bound allows.
+    Overflow,
+}
+
+/// Commands met while an earlier operation was still in flight.
+///
+/// A send that hangs must not hide a later cancel or close, so the worker keeps
+/// reading commands while it waits. Sends it meets are parked here in order,
+/// and a close it meets is remembered; the next command read yields them
+/// first, so ordering is the channel's ordering.
+pub(crate) struct Backlog {
+    sends: VecDeque<Message>,
+    close_requested: bool,
+    limit: usize,
+}
+
+impl Backlog {
+    pub(crate) fn new(limit: usize) -> Self {
+        Self {
+            sends: VecDeque::new(),
+            close_requested: false,
+            limit,
+        }
+    }
+
+    /// Returns the next command: parked sends, then a parked close, then the
+    /// channel.
+    pub(crate) async fn next(
+        &mut self,
+        commands: &mut mpsc::Receiver<WorkerCommand>,
+    ) -> Option<WorkerCommand> {
+        if let Some(message) = self.sends.pop_front() {
+            return Some(WorkerCommand::Send(message));
+        }
+        if std::mem::take(&mut self.close_requested) {
+            return Some(WorkerCommand::Close);
+        }
+        commands.next().await
+    }
+}
+
+/// Races one operation against the connection deadline and the command
+/// channel, so neither a hung peer nor a missing deadline can make a cancel or
+/// close wait behind it.
+///
+/// A cancel or deadline stops the operation at once. A close lets it finish
+/// first, as it always has, but only within the close grace window: a peer that
+/// never answers cannot hold the close open.
+pub(crate) async fn drive<F>(
+    deadline: Option<Deadline>,
+    time: Option<&dyn TimeService>,
+    commands: &mut mpsc::Receiver<WorkerCommand>,
+    backlog: &mut Backlog,
+    future: F,
+) -> Result<F::Output, Interrupt>
+where
+    F: Future,
+{
+    let interruptible = async {
+        tokio::pin!(future);
+        loop {
+            tokio::select! {
+                output = &mut future => return Ok(output),
+                command = commands.next() => match command {
+                    Some(WorkerCommand::Send(message)) => {
+                        if backlog.sends.len() >= backlog.limit {
+                            return Err(Interrupt::Overflow);
+                        }
+                        backlog.sends.push_back(message);
+                    }
+                    Some(WorkerCommand::Cancel) => return Err(Interrupt::Cancel),
+                    Some(WorkerCommand::Deadline) => return Err(Interrupt::Deadline),
+                    Some(WorkerCommand::Close) | None => {
+                        backlog.close_requested = true;
+                        return finish_within_grace(deadline, time, commands, future).await;
+                    }
+                },
+            }
+        }
+    };
+    match race_deadline(deadline, time, interruptible).await {
+        Ok(outcome) => outcome,
+        Err(_) => Err(Interrupt::Deadline),
+    }
+}
+
+/// Lets an in-flight operation finish after a close request, for the close
+/// grace window at most. A cancel or deadline during the window still stops
+/// it at once.
+async fn finish_within_grace<F>(
+    deadline: Option<Deadline>,
+    time: Option<&dyn TimeService>,
+    commands: &mut mpsc::Receiver<WorkerCommand>,
+    future: std::pin::Pin<&mut F>,
+) -> Result<F::Output, Interrupt>
+where
+    F: Future,
+{
+    // With a deadline, the deadline is the bound, as it was before; without
+    // one, the grace window is.
+    let expired = if deadline.is_some() {
+        Interrupt::Deadline
+    } else {
+        Interrupt::Close
+    };
+    let grace = race_close(deadline, time, future);
+    tokio::pin!(grace);
+    let mut commands_open = true;
+    loop {
+        tokio::select! {
+            outcome = &mut grace => return outcome.map_err(|_| expired),
+            command = commands.next(), if commands_open => match command {
+                Some(WorkerCommand::Cancel) => return Err(Interrupt::Cancel),
+                Some(WorkerCommand::Deadline) => return Err(Interrupt::Deadline),
+                Some(_) => {}
+                None => commands_open = false,
+            },
+        }
+    }
+}
+
+/// Races a close handshake against the connection deadline, or against the
+/// close grace window when the connection has no deadline, so a peer that
+/// never answers cannot hold the close open.
+///
+/// Without a deadline there is no host-time contract to honour, so the grace
+/// window is plain wall-clock time.
+pub(crate) async fn race_close<F, T>(
+    deadline: Option<Deadline>,
+    time: Option<&dyn TimeService>,
+    future: F,
+) -> Result<T, RemoteAcpError>
+where
+    F: Future<Output = T>,
+{
+    match deadline {
+        Some(_) => race_deadline(deadline, time, future).await,
+        None => tokio::time::timeout(CLOSE_GRACE, future)
+            .await
+            .map_err(|_| cancellation_error(true)),
     }
 }
 

@@ -2,6 +2,7 @@ use super::document::{JsonDocument, refuse_secret_byte_fields};
 use super::state::StoreState;
 use std::fmt;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use swallowtail_core::{AdmittedInstanceRecord, ConfiguredInstanceId, OverlayMarker};
@@ -147,14 +148,7 @@ fn write_state(path: &Path, state: &StoreState) -> Result<(), ConnectionLifecycl
             )
         })?;
     }
-    let staging = staging_path(path);
-    fs::write(&staging, text).map_err(|_| {
-        ConnectionLifecycleStoreFailure::new(
-            "swallowtail.connection_lifecycle.json_write_failed",
-            "JSON-file store could not write the lifecycle document",
-        )
-    })?;
-    fs::rename(&staging, path).map_err(|_| {
+    write_durably(path, text.as_bytes()).map_err(|_| {
         ConnectionLifecycleStoreFailure::new(
             "swallowtail.connection_lifecycle.json_write_failed",
             "JSON-file store could not write the lifecycle document",
@@ -162,9 +156,86 @@ fn write_state(path: &Path, state: &StoreState) -> Result<(), ConnectionLifecycl
     })
 }
 
+/// Replaces `path` with `bytes` so a crash leaves either the old or the new
+/// document, never a torn one: write a sibling temp file, fsync it, rename it
+/// over the target, then fsync the parent directory so the rename survives
+/// power loss. A failed attempt removes its temp file.
+fn write_durably(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let staging = staging_path(path);
+    let result = write_staging(&staging, bytes)
+        .and_then(|()| fs::rename(&staging, path))
+        .and_then(|()| sync_parent(path));
+    if result.is_err() {
+        let _ = fs::remove_file(&staging);
+    }
+    result
+}
+
+fn write_staging(staging: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut file = fs::File::create(staging)?;
+    file.write_all(bytes)?;
+    file.sync_all()
+}
+
+#[cfg(unix)]
+fn sync_parent(path: &Path) -> std::io::Result<()> {
+    let parent = match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    };
+    fs::File::open(parent)?.sync_all()
+}
+
+/// Windows cannot open a directory as a file; the rename itself is journaled.
+#[cfg(not(unix))]
+fn sync_parent(_path: &Path) -> std::io::Result<()> {
+    Ok(())
+}
+
 fn staging_path(path: &Path) -> PathBuf {
     match path.file_name().and_then(|name| name.to_str()) {
         Some(name) => path.with_file_name(format!(".{name}.tmp")),
         None => path.with_extension("tmp"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "swallowtail-json-file-{name}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |elapsed| elapsed.as_nanos())
+        ));
+        fs::create_dir_all(&dir).expect("scratch dir");
+        dir
+    }
+
+    #[test]
+    fn a_durable_write_replaces_the_document_and_leaves_no_staging_file() {
+        let dir = scratch("replace");
+        let path = dir.join("lifecycle.json");
+        write_durably(&path, b"first").expect("first write");
+        write_durably(&path, b"second").expect("second write");
+        assert_eq!(fs::read_to_string(&path).expect("read"), "second");
+        assert!(!staging_path(&path).exists());
+        fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    #[test]
+    fn a_failed_rename_removes_the_staging_file_and_keeps_the_target() {
+        let dir = scratch("failed-rename");
+        // A directory at the target path makes the rename fail after the
+        // staging file was written and synced.
+        let path = dir.join("lifecycle.json");
+        fs::create_dir(&path).expect("blocking directory");
+        assert!(write_durably(&path, b"doc").is_err());
+        assert!(!staging_path(&path).exists(), "staging file leaked");
+        assert!(path.is_dir());
+        fs::remove_dir_all(&dir).expect("cleanup");
     }
 }

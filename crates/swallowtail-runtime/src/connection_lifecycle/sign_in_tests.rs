@@ -1,7 +1,7 @@
 use super::{
     ConnectionLifecycleStore, ConnectionLifecycleStoreFailure, SignInAuthorityBinding,
-    SignInFailureKind, SignInMethod, SignInStartRequest, SignInStatus, cancel_sign_in,
-    cancel_sign_in_async, complete_sign_in, complete_sign_in_async, poll_sign_in,
+    SignInFailureKind, SignInMethod, SignInSession, SignInStartRequest, SignInStatus,
+    cancel_sign_in, cancel_sign_in_async, complete_sign_in, complete_sign_in_async, poll_sign_in,
     poll_sign_in_async, start_sign_in, start_sign_in_async, submit_sign_in_credential_field,
 };
 use crate::{
@@ -15,10 +15,11 @@ use crate::{
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use swallowtail_core::{
-    AdapterId, AdapterIdentity, AdapterVersion, AddableRouteId, AdmittedInstanceRecord,
-    ConfiguredInstanceId, CredentialFieldDescriptor, CredentialFieldId, CredentialFieldVisibility,
-    CredentialMechanism, EndpointAudience, EntitlementMetering, ExecutionHostId, FieldLabel,
-    HostServiceKind, IntegrationFamilyId, OverlayMarker, RouteTopology,
+    AccessProfile, AccessProfileId, AdapterId, AdapterIdentity, AdapterVersion, AddableRouteId,
+    AdmittedInstanceRecord, ConfiguredInstanceId, CredentialFieldDescriptor, CredentialFieldId,
+    CredentialFieldVisibility, CredentialMechanism, EndpointAudience, EntitlementMetering,
+    ExecutionHostId, FieldLabel, HostServiceKind, IntegrationFamilyId, OverlayMarker,
+    RouteTopology, SupportAuthority,
 };
 
 struct MemoryStore {
@@ -287,6 +288,29 @@ fn credential() -> CredentialRef {
     CredentialRef::new("stored-credential-ref").expect("credential is valid")
 }
 
+fn account() -> AccessProfileId {
+    AccessProfileId::new("fixture-account").expect("account id is valid")
+}
+
+fn fixture_authority(
+    mechanism: CredentialMechanism,
+    billing: EntitlementMetering,
+) -> impl Fn(&ScopeId, &CredentialRef) -> Result<AccessProfile, RuntimeFailure> {
+    let profile = AccessProfile::new(
+        account(),
+        mechanism,
+        billing,
+        audience(),
+        SupportAuthority::ProviderSupported,
+    )
+    .with_credential_reference(credential());
+    move |loop_scope, reference| {
+        assert_eq!(loop_scope, &scope());
+        assert_eq!(reference, &credential());
+        Ok(profile.clone())
+    }
+}
+
 fn interactive_services(ports: Arc<MockSignInPorts>) -> HostServices {
     HostServices::new(host_id())
         .with_url_open(ports.clone())
@@ -295,16 +319,24 @@ fn interactive_services(ports: Arc<MockSignInPorts>) -> HostServices {
 }
 
 fn interactive_request() -> SignInStartRequest {
+    interactive_request_with_binding(SignInAuthorityBinding::new(
+        CredentialMechanism::InteractiveOauth,
+        audience(),
+        EntitlementMetering::SubscriptionAllowance,
+    ))
+    .with_credential_authority(fixture_authority(
+        CredentialMechanism::InteractiveOauth,
+        EntitlementMetering::SubscriptionAllowance,
+    ))
+}
+
+fn interactive_request_with_binding(binding: SignInAuthorityBinding) -> SignInStartRequest {
     SignInStartRequest::new(
         scope(),
         instance_id(),
         family(),
         route_id(),
-        SignInAuthorityBinding::new(
-            CredentialMechanism::InteractiveOauth,
-            audience(),
-            EntitlementMetering::SubscriptionAllowance,
-        ),
+        binding,
         SignInMethod::InteractiveOauth {
             authorize_url: ApprovedUrlRef::new(
                 "https://login.example.test/authorize?secret=token-bytes",
@@ -313,6 +345,110 @@ fn interactive_request() -> SignInStartRequest {
             credential_field: field_id(),
         },
     )
+}
+
+fn check_sign_in_authority(
+    complete: impl Fn(SignInSession, &HostServices, &MemoryStore) -> Option<SignInFailureKind>,
+) {
+    use SignInFailureKind::{AccountMismatch, AudienceMismatch, BillingMismatch, Incomplete};
+
+    let other_account = AccessProfileId::new("other-account").expect("account id is valid");
+    let other_audience = EndpointAudience::new("other.example.test").expect("audience is valid");
+    let subscription = EntitlementMetering::SubscriptionAllowance;
+    let profile = |account, audience, billing| {
+        AccessProfile::new(
+            account,
+            CredentialMechanism::InteractiveOauth,
+            billing,
+            audience,
+            SupportAuthority::ProviderSupported,
+        )
+        .with_credential_reference(credential())
+    };
+    for (observed, expected) in [
+        (
+            Some(profile(account(), audience(), subscription.clone())),
+            None,
+        ),
+        (
+            Some(profile(other_account, audience(), subscription.clone())),
+            Some(AccountMismatch),
+        ),
+        (
+            Some(profile(account(), other_audience, subscription.clone())),
+            Some(AudienceMismatch),
+        ),
+        (
+            Some(profile(
+                account(),
+                audience(),
+                EntitlementMetering::PayAsYouGo,
+            )),
+            Some(BillingMismatch),
+        ),
+        (
+            Some(
+                profile(account(), audience(), subscription.clone()).with_credential_reference(
+                    CredentialRef::new("unrelated-credential").expect("credential is valid"),
+                ),
+            ),
+            Some(Incomplete),
+        ),
+        (None, Some(Incomplete)),
+    ] {
+        let binding = SignInAuthorityBinding::new(
+            CredentialMechanism::InteractiveOauth,
+            audience(),
+            subscription.clone(),
+        )
+        .with_account(account());
+        assert!(binding.existing_credential().is_none());
+        let ports = MockSignInPorts::new(credential(), audience());
+        let mut request = interactive_request_with_binding(binding);
+        if let Some(profile) = observed {
+            let ports = ports.clone();
+            request = request.with_credential_authority(move |_, _| {
+                assert!(ports.calls().contains(&"loopback_release"));
+                Ok(profile.clone())
+            });
+        }
+        let services = interactive_services(ports.clone());
+        let store = MemoryStore::new();
+        admitted(&store);
+        let mut session = start_sign_in(&services, request).expect("start succeeds");
+        *ports.loopback_ready.lock().expect("lock") = true;
+        poll_sign_in(&mut session, &services).expect("callback arrives");
+        assert_eq!(complete(session, &services, &store), expected);
+        let stored = store
+            .get_instance(&instance_id())
+            .expect("store read")
+            .expect("instance exists");
+        let expected_ref = expected.is_none().then(credential);
+        assert_eq!(
+            stored.credential_ref(&field_id()),
+            expected_ref.as_ref(),
+            "{expected:?}"
+        );
+        assert!(ports.calls().contains(&"loopback_release"), "{expected:?}");
+    }
+}
+
+#[test]
+fn sync_sign_in_checks_bound_authority_before_writing_credentials() {
+    check_sign_in_authority(|session, services, store| {
+        complete_sign_in(session, services, Some(store))
+            .err()
+            .map(|(failure, _)| failure.kind())
+    });
+}
+
+#[test]
+fn async_sign_in_checks_bound_authority_before_writing_credentials() {
+    check_sign_in_authority(|session, services, store| {
+        block_on(complete_sign_in_async(session, services, Some(store)))
+            .err()
+            .map(|(failure, _)| failure.kind())
+    });
 }
 
 fn admitted(store: &MemoryStore) {
@@ -404,7 +540,11 @@ fn device_and_delegated_loops_use_matching_ports_not_authenticate() {
                 prompt: DeviceCodePrompt::new("WDJB-MJHT").expect("code is valid"),
                 credential_field: field_id(),
             },
-        ),
+        )
+        .with_credential_authority(fixture_authority(
+            CredentialMechanism::DeviceOauth,
+            EntitlementMetering::SubscriptionAllowance,
+        )),
     )
     .expect("device start displays a code");
     assert!(ports.calls().contains(&"device_display"));
@@ -434,7 +574,11 @@ fn device_and_delegated_loops_use_matching_ports_not_authenticate() {
                 credential: credential(),
                 credential_field: field_id(),
             },
-        ),
+        )
+        .with_credential_authority(fixture_authority(
+            CredentialMechanism::GatewayHelper,
+            EntitlementMetering::PayAsYouGo,
+        )),
     )
     .expect("delegated start uses process authority");
     assert_eq!(
@@ -563,7 +707,11 @@ fn api_key_collection_stores_a_reference_not_the_secret() {
             SignInMethod::ApiKeyCollection {
                 fields: vec![descriptor],
             },
-        ),
+        )
+        .with_credential_authority(fixture_authority(
+            CredentialMechanism::ApiKey,
+            EntitlementMetering::PayAsYouGo,
+        )),
     )
     .expect("api-key collection starts without browser ports");
     assert_eq!(
@@ -909,6 +1057,39 @@ impl TrackingProcess {
 }
 
 #[test]
+fn async_complete_returns_session_to_retry_store_failure() {
+    let ports = MockSignInPorts::new(credential(), audience());
+    let services = interactive_services(ports.clone());
+    let mut session =
+        block_on(start_sign_in_async(&services, interactive_request())).expect("start succeeds");
+    *ports.loopback_ready.lock().expect("lock") = true;
+    block_on(poll_sign_in_async(&mut session, &services)).expect("callback arrives");
+
+    let store = MemoryStore::new();
+    let (failure, session) = block_on(complete_sign_in_async(session, &services, Some(&store)))
+        .expect_err("complete requires an admitted instance");
+    assert_eq!(failure.kind(), SignInFailureKind::InstanceAbsent);
+
+    admitted(&store);
+    block_on(complete_sign_in_async(session, &services, Some(&store)))
+        .expect("retry completes the same session");
+    let stored = store
+        .get_instance(&instance_id())
+        .expect("store read")
+        .expect("instance exists");
+    assert_eq!(stored.credential_ref(&field_id()), Some(&credential()));
+    assert_eq!(
+        ports
+            .calls()
+            .iter()
+            .filter(|&&call| call == "loopback_materialize")
+            .count(),
+        1,
+        "retry must use the already materialized reference after loopback release"
+    );
+}
+
+#[test]
 fn async_sign_in_ports_complete_and_cancel_without_poll_now_panic() {
     let ports = AsyncSignInPorts::new(credential(), audience());
     let process = TrackingProcess::new(true);
@@ -946,7 +1127,11 @@ fn async_sign_in_ports_complete_and_cancel_without_poll_now_panic() {
                 prompt: DeviceCodePrompt::new("WDJB-MJHT").expect("code is valid"),
                 credential_field: field_id(),
             },
-        ),
+        )
+        .with_credential_authority(fixture_authority(
+            CredentialMechanism::DeviceOauth,
+            EntitlementMetering::SubscriptionAllowance,
+        )),
     ))
     .expect("async device start succeeds");
     assert_eq!(
@@ -1448,6 +1633,10 @@ fn async_delegated_poll_awaits_stateful_pending_wait_future() {
                 credential_field: field_id(),
             },
         )
+        .with_credential_authority(fixture_authority(
+            CredentialMechanism::GatewayHelper,
+            EntitlementMetering::PayAsYouGo,
+        ))
     };
 
     let ok_invocations = Arc::new(std::sync::atomic::AtomicUsize::new(0));
@@ -2321,7 +2510,7 @@ fn cleanup_session_async_bounds_wedged_teardown_and_retains_pending_stop_and_loo
         .expect("poll becomes ready"),
         SignInStatus::ReadyToComplete
     );
-    let complete_err = block_on(complete_sign_in_async(
+    let (complete_err, _) = block_on(complete_sign_in_async(
         ready_session,
         &hanging_release_services,
         Some(&store),
@@ -2435,7 +2624,7 @@ fn cleanup_session_async_bounds_wedged_teardown_and_retains_pending_stop_and_loo
         .expect("poll becomes ready"),
         SignInStatus::ReadyToComplete
     );
-    let release_err = block_on(complete_sign_in_async(
+    let (release_err, _) = block_on(complete_sign_in_async(
         failing_session,
         &failing_release_services,
         Some(&failing_store),
@@ -2512,7 +2701,7 @@ fn cleanup_session_async_bounds_wedged_teardown_and_retains_pending_stop_and_loo
         "store must stay empty after sync retry"
     );
 
-    let async_retry_err = block_on(complete_sign_in_async(
+    let (async_retry_err, _) = block_on(complete_sign_in_async(
         returned_session,
         &failing_release_services,
         Some(&retry_store),

@@ -19,7 +19,7 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll, Waker};
 use swallowtail_core::{
-    AccessProfileId, AddableRouteId, AdmittedInstanceRecord, ConfiguredInstanceId,
+    AccessProfile, AccessProfileId, AddableRouteId, AdmittedInstanceRecord, ConfiguredInstanceId,
     CredentialFieldDescriptor, CredentialFieldId, CredentialMechanism, EndpointAudience,
     EntitlementMetering, HostServiceKind, IntegrationFamilyId, SafeDiagnostic,
 };
@@ -255,6 +255,18 @@ impl SignInAuthorityBinding {
     }
 }
 
+type CredentialAuthorityLookup =
+    dyn Fn(&ScopeId, &CredentialRef) -> Result<AccessProfile, RuntimeFailure> + Send + Sync;
+
+#[derive(Clone)]
+struct CredentialAuthority(Arc<CredentialAuthorityLookup>);
+
+impl fmt::Debug for CredentialAuthority {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("<host credential authority>")
+    }
+}
+
 /// Host-owned input for starting one sign-in loop.
 #[derive(Clone, Debug)]
 pub struct SignInStartRequest {
@@ -265,6 +277,7 @@ pub struct SignInStartRequest {
     binding: SignInAuthorityBinding,
     method: SignInMethod,
     deadline: Option<Deadline>,
+    credential_authority: Option<CredentialAuthority>,
 }
 
 impl SignInStartRequest {
@@ -286,6 +299,7 @@ impl SignInStartRequest {
             binding,
             method,
             deadline: None,
+            credential_authority: None,
         }
     }
 
@@ -293,6 +307,26 @@ impl SignInStartRequest {
     /// Sets an explicit monotonic deadline. Timeout is observed through Time.
     pub const fn with_deadline(mut self, deadline: Deadline) -> Self {
         self.deadline = Some(deadline);
+        self
+    }
+
+    /// Supplies the host's authority lookup for completion.
+    ///
+    /// After host cleanup, the lookup runs for each materialized credential
+    /// reference, including on retries. Report the actual access profile for
+    /// that scope and reference, with the same reference attached to the
+    /// profile. The profile ID identifies the account. The lookup is read-only
+    /// and must resolve immediately. Completion requires this evidence even
+    /// without a store.
+    #[must_use]
+    pub fn with_credential_authority(
+        mut self,
+        lookup: impl Fn(&ScopeId, &CredentialRef) -> Result<AccessProfile, RuntimeFailure>
+        + Send
+        + Sync
+        + 'static,
+    ) -> Self {
+        self.credential_authority = Some(CredentialAuthority(Arc::new(lookup)));
         self
     }
 }
@@ -360,6 +394,7 @@ pub struct SignInSession {
     family: IntegrationFamilyId,
     route_id: AddableRouteId,
     binding: SignInAuthorityBinding,
+    credential_authority: Option<CredentialAuthority>,
     kind: SignInKind,
     deadline: Option<Deadline>,
     status: SignInStatus,
@@ -371,7 +406,7 @@ pub struct SignInSession {
     delegated_credential: Option<CredentialRef>,
     credential_field: Option<CredentialFieldId>,
     api_key_fields: BTreeMap<CredentialFieldId, CredentialFieldDescriptor>,
-    submitted_refs: BTreeMap<CredentialFieldId, CredentialRef>,
+    credential_refs: BTreeMap<CredentialFieldId, CredentialRef>,
     pending_poll: Mutex<Option<PendingSignInPoll>>,
     pending_loopback_release: Mutex<Option<BoxFuture<'static, crate::CleanupOutcome>>>,
     pending_process_cleanup: Mutex<Option<PendingProcessCleanup>>,
@@ -529,6 +564,7 @@ fn prepare_session(
         family: request.family,
         route_id: request.route_id,
         binding: request.binding,
+        credential_authority: request.credential_authority,
         kind,
         deadline: request.deadline,
         status: SignInStatus::Started,
@@ -540,7 +576,7 @@ fn prepare_session(
         delegated_credential: None,
         credential_field: None,
         api_key_fields: BTreeMap::new(),
-        submitted_refs: BTreeMap::new(),
+        credential_refs: BTreeMap::new(),
         pending_poll: Mutex::new(None),
         pending_loopback_release: Mutex::new(None),
         pending_process_cleanup: Mutex::new(None),
@@ -621,7 +657,7 @@ pub async fn poll_sign_in_async(
 }
 
 fn poll_api_key(session: &mut SignInSession) {
-    if session.submitted_refs.len() == session.api_key_fields.len() {
+    if session.credential_refs.len() == session.api_key_fields.len() {
         session.status = SignInStatus::ReadyToComplete;
     } else {
         session.status = SignInStatus::InProgress;
@@ -652,8 +688,8 @@ pub fn submit_sign_in_credential_field(
             "Submitted credential field is not advertised on this sign-in loop",
         ));
     }
-    session.submitted_refs.insert(field, reference);
-    if session.submitted_refs.len() == session.api_key_fields.len() {
+    session.credential_refs.insert(field, reference);
+    if session.credential_refs.len() == session.api_key_fields.len() {
         session.status = SignInStatus::ReadyToComplete;
     } else {
         session.status = SignInStatus::InProgress;
@@ -661,8 +697,8 @@ pub fn submit_sign_in_credential_field(
     Ok(session.status)
 }
 
-/// Failure from a synchronous sign-in finish or cancel, returned with the
-/// session so host cleanup that returned `Poll::Pending` is not abandoned.
+/// Failure from sign-in completion or synchronous cancellation, with the session
+/// retained for retry or cleanup.
 ///
 /// Finish the retained cleanup with [`complete_sign_in_async`] or
 /// [`cancel_sign_in_async`], or drop the session once its host ports are gone.
@@ -670,7 +706,9 @@ pub type SignInFinishFailure = (SignInFailure, SignInSession);
 
 /// Completes a ready sign-in loop and materializes opaque credential references.
 ///
-/// When `store` is present, references are written onto the admitted instance.
+/// Checks the frozen authority against the host's
+/// [credential authority lookup](SignInStartRequest::with_credential_authority).
+/// When `store` is present, verified references are written onto the admitted instance.
 /// Contract 014 still owns acquire, audience binding, redaction, and release.
 /// Releases any held host leases and stops/reaps any child process on both
 /// success and error paths. If cleanup returns `Poll::Pending`, fails closed
@@ -683,58 +721,66 @@ pub fn complete_sign_in(
     services: &HostServices,
     store: Option<&dyn ConnectionLifecycleStore>,
 ) -> Result<SignInOutcome, SignInFinishFailure> {
-    let refs = validate_complete(&session, services);
+    let materialization = materialize_refs(&mut session, services);
     if let Err(failure) = cleanup_session_now(&mut session, services) {
         return Err((failure, session));
     }
-    let refs = match refs {
-        Ok(refs) => refs,
-        Err(failure) => return Err((failure, session)),
-    };
+    finish_complete(session, materialization, store)
+}
+
+/// Asynchronously completes a ready sign-in loop and materializes opaque credential references.
+///
+/// As in [`complete_sign_in`], completion validates the frozen authority before
+/// writing credentials and returns the session with any failure. Host cleanup
+/// runs on both success and error paths.
+#[allow(clippy::result_large_err)] // The caller needs the session on failure, as in synchronous completion.
+pub async fn complete_sign_in_async(
+    mut session: SignInSession,
+    services: &HostServices,
+    store: Option<&dyn ConnectionLifecycleStore>,
+) -> Result<SignInOutcome, SignInFinishFailure> {
+    let materialization = materialize_refs(&mut session, services);
+    if let Err(failure) = cleanup_session_async(&mut session, services).await {
+        return Err((failure, session));
+    }
+    finish_complete(session, materialization, store)
+}
+
+#[allow(clippy::result_large_err)] // Keep ownership of the session with the caller on failure.
+fn finish_complete(
+    mut session: SignInSession,
+    materialization: Result<(), SignInFailure>,
+    store: Option<&dyn ConnectionLifecycleStore>,
+) -> Result<SignInOutcome, SignInFinishFailure> {
+    if let Err(failure) = materialization.and_then(|()| validate_authority(&session)) {
+        return Err((failure, session));
+    }
     if let Some(store) = store
         && let Err(failure) = persist_refs(
             store,
             &session.instance_id,
             &session.family,
             &session.route_id,
-            &refs,
+            &session.credential_refs,
         )
     {
         return Err((failure, session));
     }
     session.status = SignInStatus::Completed;
-    Ok(build_outcome(session, refs))
+    Ok(SignInOutcome {
+        instance_id: session.instance_id,
+        route_id: session.route_id,
+        audience: session.binding.audience,
+        mechanism: session.binding.mechanism,
+        billing: session.binding.billing,
+        credential_refs: session.credential_refs,
+    })
 }
 
-/// Asynchronously completes a ready sign-in loop and materializes opaque credential references.
-///
-/// Releases any held host leases and stops/reaps any child process on both
-/// success and error paths.
-pub async fn complete_sign_in_async(
-    mut session: SignInSession,
+fn materialize_refs(
+    session: &mut SignInSession,
     services: &HostServices,
-    store: Option<&dyn ConnectionLifecycleStore>,
-) -> Result<SignInOutcome, SignInFailure> {
-    let refs = validate_complete(&session, services);
-    cleanup_session_async(&mut session, services).await?;
-    let refs = refs?;
-    if let Some(store) = store {
-        persist_refs(
-            store,
-            &session.instance_id,
-            &session.family,
-            &session.route_id,
-            &refs,
-        )?;
-    }
-    session.status = SignInStatus::Completed;
-    Ok(build_outcome(session, refs))
-}
-
-fn validate_complete(
-    session: &SignInSession,
-    services: &HostServices,
-) -> Result<BTreeMap<CredentialFieldId, CredentialRef>, SignInFailure> {
+) -> Result<(), SignInFailure> {
     if session.status == SignInStatus::TimedOut {
         return Err(SignInFailure::new(
             SignInFailureKind::InvalidState,
@@ -757,29 +803,22 @@ fn validate_complete(
         ));
     }
 
-    let refs = match session.kind {
-        SignInKind::InteractiveOauth => materialize_interactive(session, services)?,
-        SignInKind::DeviceOauth => materialize_device(session, services)?,
-        SignInKind::DelegatedCliLogin => materialize_delegated(session)?,
-        SignInKind::ApiKeyCollection => session.submitted_refs.clone(),
-    };
-    reject_account_change(&session.binding, &refs)?;
-
-    Ok(refs)
-}
-
-fn build_outcome(
-    session: SignInSession,
-    refs: BTreeMap<CredentialFieldId, CredentialRef>,
-) -> SignInOutcome {
-    SignInOutcome {
-        instance_id: session.instance_id,
-        route_id: session.route_id,
-        audience: session.binding.audience,
-        mechanism: session.binding.mechanism,
-        billing: session.binding.billing,
-        credential_refs: refs,
+    // A retry can follow release of the lease that produced these references.
+    if session.credential_refs.is_empty() {
+        session.credential_refs = match session.kind {
+            SignInKind::InteractiveOauth => materialize_interactive(session, services)?,
+            SignInKind::DeviceOauth => materialize_device(session, services)?,
+            SignInKind::DelegatedCliLogin => materialize_delegated(session)?,
+            SignInKind::ApiKeyCollection => {
+                return Err(SignInFailure::new(
+                    SignInFailureKind::Incomplete,
+                    "swallowtail.sign_in.incomplete",
+                    "Sign-in has no submitted credential references",
+                ));
+            }
+        };
     }
+    Ok(())
 }
 
 /// Cancels an in-flight sign-in loop and releases host port leases.
@@ -1227,21 +1266,72 @@ fn materialize_delegated(
     Ok(BTreeMap::from([(field, reference)]))
 }
 
-fn reject_account_change(
-    binding: &SignInAuthorityBinding,
-    refs: &BTreeMap<CredentialFieldId, CredentialRef>,
-) -> Result<(), SignInFailure> {
-    let Some(existing) = binding.existing_credential.as_ref() else {
-        return Ok(());
-    };
-    if refs.values().any(|reference| reference != existing) {
-        return Err(SignInFailure::new(
-            SignInFailureKind::AccountMismatch,
-            "swallowtail.sign_in.account_mismatch",
-            "Sign-in complete would change the bound account",
-        ));
+fn validate_authority(session: &SignInSession) -> Result<(), SignInFailure> {
+    let binding = &session.binding;
+    if let Some(existing) = binding.existing_credential()
+        && session
+            .credential_refs
+            .values()
+            .any(|reference| reference != existing)
+    {
+        return Err(account_mismatch());
+    }
+    let lookup = session
+        .credential_authority
+        .as_ref()
+        .ok_or_else(authority_unverified)?;
+    for reference in session.credential_refs.values() {
+        let profile = (lookup.0)(&session.scope, reference).map_err(SignInFailure::from_port)?;
+        if profile.credential_reference() != Some(reference) {
+            return Err(authority_unverified());
+        }
+        if binding
+            .account()
+            .is_some_and(|account| account != profile.id())
+        {
+            return Err(account_mismatch());
+        }
+        if profile.endpoint_audience() != binding.audience() {
+            return Err(SignInFailure::new(
+                SignInFailureKind::AudienceMismatch,
+                "swallowtail.sign_in.audience_mismatch",
+                "Sign-in credential has a different endpoint audience",
+            ));
+        }
+        if profile.entitlement_metering() != binding.billing()
+            || *profile.entitlement_metering() == EntitlementMetering::Unknown
+        {
+            return Err(SignInFailure::new(
+                SignInFailureKind::BillingMismatch,
+                "swallowtail.sign_in.billing_mismatch",
+                "Sign-in credential does not establish the bound billing authority",
+            ));
+        }
+        if profile.credential_mechanism() != binding.mechanism() {
+            return Err(SignInFailure::new(
+                SignInFailureKind::MechanismMismatch,
+                "swallowtail.sign_in.mechanism_mismatch",
+                "Sign-in credential has a different credential mechanism",
+            ));
+        }
     }
     Ok(())
+}
+
+fn account_mismatch() -> SignInFailure {
+    SignInFailure::new(
+        SignInFailureKind::AccountMismatch,
+        "swallowtail.sign_in.account_mismatch",
+        "Sign-in complete would change the bound account",
+    )
+}
+
+fn authority_unverified() -> SignInFailure {
+    SignInFailure::new(
+        SignInFailureKind::Incomplete,
+        "swallowtail.sign_in.authority_unverified",
+        "Sign-in requires host authority evidence for the credential reference",
+    )
 }
 
 fn persist_refs(

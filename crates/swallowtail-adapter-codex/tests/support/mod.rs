@@ -20,15 +20,14 @@ pub use resume::{session_resume_binding, session_resume_binding_for};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::thread;
 use swallowtail_core::{
     ExecutionHostId, HarnessConfigurationPosture, HostServiceKind, SafeDiagnostic,
 };
 use swallowtail_runtime::{
     BoxFuture, CleanupOutcome, Deadline, HostServices, InteractiveSessionHandle, MonotonicInstant,
-    ProcessExit, ProcessHandle, ProcessInputChunk, ProcessOutputChunk, ProcessOutputStream,
-    ProcessRequest, ProcessService, RuntimeFailure, ScopeId, SessionAccessPolicy,
-    SessionCleanupRequest, SessionPlanAgreement, WorkingResourceRef,
+    OneShotSignal, ProcessExit, ProcessHandle, ProcessInputChunk, ProcessOutputChunk,
+    ProcessOutputStream, ProcessRequest, ProcessService, RuntimeFailure, ScopeId,
+    SessionAccessPolicy, SessionCleanupRequest, SessionPlanAgreement, WorkingResourceRef,
 };
 
 pub fn app_server_session_agreement(policy: SessionAccessPolicy) -> SessionPlanAgreement {
@@ -62,13 +61,26 @@ pub struct ObservedProcessRequest {
     pub working_resource: Option<String>,
 }
 
-#[derive(Default)]
 pub struct ProcessState {
     request: Mutex<Option<ObservedProcessRequest>>,
     stdin: Mutex<Vec<u8>>,
     stdin_closed: AtomicBool,
     force_stopped: AtomicBool,
+    force_stop_signal: Arc<OneShotSignal>,
     waited: AtomicBool,
+}
+
+impl Default for ProcessState {
+    fn default() -> Self {
+        Self {
+            request: Mutex::new(None),
+            stdin: Mutex::new(Vec::new()),
+            stdin_closed: AtomicBool::new(false),
+            force_stopped: AtomicBool::new(false),
+            force_stop_signal: OneShotSignal::new(),
+            waited: AtomicBool::new(false),
+        }
+    }
 }
 
 impl ProcessState {
@@ -291,7 +303,7 @@ impl ProcessHandle for FakeProcessHandle {
                 if !self.hold_open || self.state.force_stopped.load(Ordering::SeqCst) {
                     return Ok(None);
                 }
-                thread::yield_now();
+                self.state.force_stop_signal.future().await;
             }
         })
     }
@@ -310,6 +322,7 @@ impl ProcessHandle for FakeProcessHandle {
 
     fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
         self.state.force_stopped.store(true, Ordering::SeqCst);
+        self.state.force_stop_signal.trigger();
         let cleanup_failure = self.cleanup_failure;
         Box::pin(async move {
             if cleanup_failure {

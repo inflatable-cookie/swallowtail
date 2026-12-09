@@ -225,7 +225,9 @@ impl HttpRequest {
     /// Keeps only the response headers the filter accepts.
     ///
     /// The filter receives the lower-cased header name. Without a filter no
-    /// provider response header is retained.
+    /// provider response header is retained. A header repeated in one response
+    /// keeps every value, comma-joined in wire order; a new interim response
+    /// starts the set again.
     #[must_use]
     pub const fn capture_headers(mut self, filter: fn(&str) -> bool) -> Self {
         self.header_filter = Some(filter);

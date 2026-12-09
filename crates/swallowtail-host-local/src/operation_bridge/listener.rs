@@ -24,6 +24,10 @@ const FRAME_BUDGET: Duration = Duration::from_secs(10);
 /// How often an authenticated idle wait re-checks route revocation and close.
 /// Close also shuts the read side, so this only bounds revocation latency.
 const IDLE_POLL: Duration = Duration::from_millis(250);
+/// Concurrent connection bound for one operation listener. A bridge serves a
+/// handful of local tool processes; the bound stops a local client from
+/// exhausting threads and descriptors before it has to authenticate.
+const MAX_CONNECTIONS: usize = 32;
 const HEADER_TERMINATOR: &[u8] = b"\r\n\r\n";
 const WATCHER_NAMESPACE: &str = "watcher";
 const REGISTERED_TOOL_NAMESPACE: &str = "registered-tool";
@@ -45,12 +49,16 @@ struct Timing {
     io: Duration,
     frame: Duration,
     idle_poll: Duration,
+    /// Most connections one listener serves at once. Past it, a new
+    /// connection is closed before a thread is spawned for it.
+    max_connections: usize,
 }
 
 const PRODUCTION_TIMING: Timing = Timing {
     io: IO_TIMEOUT,
     frame: FRAME_BUDGET,
     idle_poll: IDLE_POLL,
+    max_connections: MAX_CONNECTIONS,
 };
 
 /// One frame after the operation kernel has authenticated its route.
@@ -384,6 +392,12 @@ impl OperationBridgeListener {
                     for connection in finished {
                         let _ = connection.thread.join();
                     }
+                    // Refuse before spawning: the bound is on threads, and a
+                    // refused peer has not authenticated, so it gets no reply.
+                    if connections.len() >= self.timing.max_connections {
+                        drop(stream);
+                        continue;
+                    }
                     let connection_owner = Arc::clone(&self);
                     let connection_id = self.next_connection_id.fetch_add(1, Ordering::Relaxed);
                     let wake = Arc::new(Mutex::new(stream.try_clone().ok()));
@@ -439,6 +453,30 @@ impl OperationBridgeListener {
                     break;
                 }
             };
+            // This is the sole bearer admission point, and it runs before the
+            // route lookup: an unauthenticated peer learns nothing about which
+            // paths exist. The route's live registration is the
+            // generation/lease admission point. No profile handler sees a
+            // frame until both checks have passed.
+            if !constant_time_eq(
+                self.bearer.as_bytes(),
+                frame
+                    .bearer
+                    .as_ref()
+                    .map_or("", |bearer| bearer.as_str())
+                    .as_bytes(),
+            ) {
+                let _ = write_response(
+                    &mut stream,
+                    OperationBridgeResponse::close(
+                        401,
+                        "Unauthorized",
+                        json_error("Operation bridge request was not authenticated"),
+                    ),
+                );
+                let _ = stream.shutdown(Shutdown::Write);
+                break;
+            }
             let route = self
                 .routes
                 .lock()
@@ -487,28 +525,6 @@ impl OperationBridgeListener {
                         json_error("Operation bridge route was not found"),
                     ),
                 );
-                break;
-            }
-            // This is the sole bearer admission point. The route's live
-            // registration is the generation/lease admission point. No
-            // profile handler sees a frame until both checks have passed.
-            if !constant_time_eq(
-                self.bearer.as_bytes(),
-                frame
-                    .bearer
-                    .as_ref()
-                    .map_or("", |bearer| bearer.as_str())
-                    .as_bytes(),
-            ) {
-                let _ = write_response(
-                    &mut stream,
-                    OperationBridgeResponse::close(
-                        401,
-                        "Unauthorized",
-                        json_error("Operation bridge request was not authenticated"),
-                    ),
-                );
-                let _ = stream.shutdown(Shutdown::Write);
                 break;
             }
             if authenticated.is_none() {
@@ -875,6 +891,7 @@ mod tests {
         io: Duration::from_millis(200),
         frame: Duration::from_millis(600),
         idle_poll: Duration::from_millis(20),
+        max_connections: MAX_CONNECTIONS,
     };
 
     struct Fixture {
@@ -884,7 +901,11 @@ mod tests {
     }
 
     fn fixture() -> Fixture {
-        let listener = OperationBridgeListener::bind_with_timing(TIMING).expect("listener binds");
+        fixture_with(TIMING)
+    }
+
+    fn fixture_with(timing: Timing) -> Fixture {
+        let listener = OperationBridgeListener::bind_with_timing(timing).expect("listener binds");
         let handled = Arc::new(AtomicUsize::new(0));
         let counter = Arc::clone(&handled);
         let route = listener
@@ -993,6 +1014,69 @@ mod tests {
         let _ = stream.write_all(&frame(&bearer, b"{}"));
         assert_eq!(read_status(&mut stream), None);
         assert_eq!(fixture.handled.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn a_wrong_bearer_on_an_unknown_path_gets_401_not_a_route_oracle() {
+        let fixture = fixture();
+        let mut stream = connect(&fixture.listener);
+        let request = frame("not-the-bearer", b"{}");
+        let request =
+            String::from_utf8(request)
+                .expect("utf8 frame")
+                .replacen(PATH, "/no-such-route", 1);
+        stream.write_all(request.as_bytes()).expect("unknown path");
+        assert_eq!(read_status(&mut stream), Some(401));
+        assert_eq!(fixture.handled.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn an_authenticated_request_to_an_unknown_path_still_gets_404() {
+        let fixture = fixture();
+        let bearer = fixture.listener.bearer();
+        let mut stream = connect(&fixture.listener);
+        let request = String::from_utf8(frame(&bearer, b"{}"))
+            .expect("utf8 frame")
+            .replacen(PATH, "/no-such-route", 1);
+        stream.write_all(request.as_bytes()).expect("unknown path");
+        assert_eq!(read_status(&mut stream), Some(404));
+    }
+
+    #[test]
+    fn connections_past_the_bound_are_closed_without_a_thread() {
+        let fixture = fixture_with(Timing {
+            max_connections: 2,
+            ..TIMING
+        });
+        let bearer = fixture.listener.bearer();
+        // Hold two connections open by authenticating and idling.
+        let mut held = Vec::new();
+        for _ in 0..2 {
+            let mut stream = connect(&fixture.listener);
+            stream
+                .write_all(&frame(&bearer, b"{}"))
+                .expect("held frame");
+            assert_eq!(read_status(&mut stream), Some(200));
+            held.push(stream);
+        }
+        // A third is closed with no response, even with a valid frame.
+        let mut refused = connect(&fixture.listener);
+        let _ = refused.write_all(&frame(&bearer, b"{}"));
+        assert_eq!(read_status(&mut refused), None);
+        assert_eq!(fixture.handled.load(Ordering::SeqCst), 2);
+        assert_eq!(fixture.listener.tracked_connection_count(), 2);
+        // Closing one frees a slot for a fresh connection.
+        drop(held.pop());
+        let deadline = Instant::now() + Duration::from_secs(3);
+        loop {
+            let mut fresh = connect(&fixture.listener);
+            let _ = fresh.write_all(&frame(&bearer, b"{}"));
+            if read_status(&mut fresh) == Some(200) {
+                break;
+            }
+            assert!(Instant::now() < deadline, "slot was never freed");
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
 
     #[test]

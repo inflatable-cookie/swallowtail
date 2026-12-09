@@ -845,17 +845,44 @@ impl CancellationControl for TurnCancellation {
     }
 
     fn request(&self) -> BoxFuture<'_, Result<CancellationAcknowledgement, RuntimeFailure>> {
-        let already = self.requested.swap(true, Ordering::SeqCst);
         Box::pin(async move {
-            if already {
+            if self.requested.swap(true, Ordering::SeqCst) {
                 return Ok(CancellationAcknowledgement::AlreadyRequested);
             }
+            // The flag stands for "the cancel notification went out". A failed
+            // or dropped send clears it so the caller can try again.
+            let mut sending = RequestedGuard::armed(&self.requested);
             self.turn.mark_cancelled();
             self.connection
                 .notify("session/cancel", json!({"sessionId": self.session_id}))
                 .await?;
+            sending.disarm();
             Ok(CancellationAcknowledgement::Requested)
         })
+    }
+}
+
+/// Clears a cancellation flag on drop unless the send it guards completed.
+struct RequestedGuard<'a> {
+    flag: &'a AtomicBool,
+    armed: bool,
+}
+
+impl<'a> RequestedGuard<'a> {
+    fn armed(flag: &'a AtomicBool) -> Self {
+        Self { flag, armed: true }
+    }
+
+    fn disarm(&mut self) {
+        self.armed = false;
+    }
+}
+
+impl Drop for RequestedGuard<'_> {
+    fn drop(&mut self) {
+        if self.armed {
+            self.flag.store(false, Ordering::SeqCst);
+        }
     }
 }
 

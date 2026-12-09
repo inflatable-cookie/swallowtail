@@ -780,13 +780,18 @@ these rules apply to the watcher profile too.
   connection, after the window has ended. The window never renews. After a
   rejected complete frame, the next frame must still start before the original
   window ends.
-- **Unauthenticated, rejection.** The listener checks the route before the bearer.
-  A frame for an unknown path gets `404 Not Found` and the connection closes,
-  whatever bearer it carries. A frame for a registered path with a wrong bearer
-  gets `401 Unauthorized`, and the connection stays open for the next frame in
-  the same window. A malformed or oversized frame gets `400` or `413` and the
-  connection closes. A correct frame in the window authenticates the connection,
-  which then follows the authenticated rules below.
+- **Unauthenticated, rejection.** The listener checks the bearer before the
+  route, so a peer without the bearer learns nothing about which paths exist. A
+  frame with a missing or wrong bearer gets `401 Unauthorized` and the
+  connection closes, whatever its path. A frame with the right bearer for an
+  unknown path gets `404 Not Found` and the connection closes. A malformed or
+  oversized frame gets `400` or `413` and the connection closes. A correct frame
+  in the window authenticates the connection, which then follows the
+  authenticated rules below.
+- **Connection bound.** One listener serves at most 32 connections at once. The
+  accept loop closes a further connection without a response before it spawns a
+  thread, so a local client cannot exhaust threads or descriptors ahead of
+  authentication. A slot frees when a connection thread finishes.
 - **Authenticated, no frame in flight.** No transport timeout applies. The wait
   ends on the next frame, peer end-of-stream, route revocation, or listener
   close. The wait is bound to the route registration the connection

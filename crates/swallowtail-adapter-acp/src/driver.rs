@@ -11,10 +11,10 @@ use swallowtail_core::{
 };
 use swallowtail_protocol_acp::{DEFAULT_MAX_BUFFER_BYTES, DEFAULT_MAX_FRAME_BYTES, FramingLimits};
 use swallowtail_runtime::{
-    BoxFuture, CredentialLease, EnvironmentRef, ExecutableRef, HostServices,
-    InteractiveSessionDriver, InteractiveSessionHandle, NegotiatedSessionModelOptions,
-    OpenSessionRequest, ProcessHandle, ProcessRequest, ResourceLease, ResumeSessionRequest,
-    RuntimeFailure, ScopeId, validate_session_resource_lease,
+    BoxFuture, CleanupOutcome, CredentialLease, DebugObservationKind, EnvironmentRef,
+    ExecutableRef, HostServices, InteractiveSessionDriver, InteractiveSessionHandle,
+    NegotiatedSessionModelOptions, OpenSessionRequest, ProcessHandle, ProcessRequest,
+    ResourceLease, ResumeSessionRequest, RuntimeFailure, ScopeId, validate_session_resource_lease,
 };
 
 mod negotiation;
@@ -117,6 +117,7 @@ impl InteractiveSessionDriver for AcpDriver {
             let selected = self.validate_plan(&plan)?;
             services.require_execution_host(plan.execution_host_id())?;
             self.validate_open(&plan, &request, &services)?;
+            let route = self.harness.scope_prefix;
             let scope = ScopeId::new(format!(
                 "{}:session:{}",
                 self.harness.scope_prefix,
@@ -144,7 +145,12 @@ impl InteractiveSessionDriver for AcpDriver {
                     || lease.audience() != plan.endpoint_audience()
                     || !matches!(lease, CredentialLease::Delegated(_))
                 {
-                    let _ = credential_service.release(lease).await;
+                    report_cleanup(
+                        &services,
+                        route,
+                        "session_open.credential_release",
+                        &credential_service.release(lease).await,
+                    );
                     return Err(self.harness.failure(
                         RouteFailure::CredentialLeaseRejected,
                         format!(
@@ -164,7 +170,7 @@ impl InteractiveSessionDriver for AcpDriver {
             let resource_access = match self.session_resource_access(&plan) {
                 Ok(access) => access,
                 Err(error) => {
-                    release_credential(&services, credential).await;
+                    release_credential(&services, route, credential).await;
                     return Err(error);
                 }
             };
@@ -182,7 +188,7 @@ impl InteractiveSessionDriver for AcpDriver {
             {
                 Ok(resource) => resource,
                 Err(error) => {
-                    release_credential(&services, credential).await;
+                    release_credential(&services, route, credential).await;
                     return Err(error);
                 }
             };
@@ -191,8 +197,13 @@ impl InteractiveSessionDriver for AcpDriver {
                 request.working_resource().expect("validated resource"),
                 &resource,
             ) {
-                let _ = resource_service.release(resource).await;
-                release_credential(&services, credential).await;
+                report_cleanup(
+                    &services,
+                    route,
+                    "session_open.resource_release",
+                    &resource_service.release(resource).await,
+                );
+                release_credential(&services, route, credential).await;
                 return Err(error);
             }
             let result = self
@@ -203,8 +214,13 @@ impl InteractiveSessionDriver for AcpDriver {
                     as Box<dyn InteractiveSessionHandle>),
                 Err(pair) => {
                     let (error, resource) = *pair;
-                    let _ = resource_service.release(resource).await;
-                    release_credential(&services, credential).await;
+                    report_cleanup(
+                        &services,
+                        route,
+                        "session_open.resource_release",
+                        &resource_service.release(resource).await,
+                    );
+                    release_credential(&services, route, credential).await;
                     Err(error)
                 }
             }
@@ -336,9 +352,40 @@ impl AcpDriver {
     }
 }
 
-async fn release_credential(services: &HostServices, credential: Option<CredentialLease>) {
+async fn release_credential(
+    services: &HostServices,
+    route: &'static str,
+    credential: Option<CredentialLease>,
+) {
     if let (Some(service), Some(lease)) = (services.credential(), credential) {
-        let _ = service.release(lease).await;
+        report_cleanup(
+            services,
+            route,
+            "session_open.credential_release",
+            &service.release(lease).await,
+        );
+    }
+}
+
+/// Reports a release that did not come back clean.
+///
+/// The open already failed with its own error, which stays the result. A
+/// release that then degrades or fails is host-visible cleanup evidence on the
+/// diagnostic channel rather than a result nobody reads.
+fn report_cleanup(
+    services: &HostServices,
+    route: &'static str,
+    stage: &'static str,
+    outcome: &CleanupOutcome,
+) {
+    if let Some(diagnostic) = outcome.diagnostic() {
+        services.emit_failure_debug(
+            DebugObservationKind::Cleanup,
+            route,
+            stage,
+            diagnostic.code(),
+            diagnostic.message(),
+        );
     }
 }
 
@@ -388,7 +435,7 @@ impl AcpConnectionHooks for AcpSessionHooks {
 
 #[cfg(test)]
 mod tests {
-    use super::{AcpSessionHooks, SessionUpdateDisposition};
+    use super::{AcpSessionHooks, SessionUpdateDisposition, report_cleanup};
     use crate::{
         CLAUDE_AGENT, CLINE, COPILOT_CLI, DEEPAGENTS, GEMINI_CLI, GOOSE, KIRO, OH_MY_PI, OPENCODE,
     };
@@ -398,6 +445,37 @@ mod tests {
     use std::task::{Context, Poll, Waker};
     use swallowtail_acp_client::{AcpConnectionHooks, AcpTurnSink, ActiveTurn};
     use swallowtail_runtime::{RuntimeTurnId, TerminalStatus};
+
+    #[test]
+    fn a_release_that_did_not_come_clean_reaches_the_observer_as_cleanup_evidence() {
+        use swallowtail_core::SafeDiagnostic;
+        use swallowtail_runtime::CleanupOutcome;
+        use swallowtail_testkit::{RecordedHostCall, RecordingHostServices, RecordingOutcome};
+
+        let recording = RecordingHostServices::new(RecordingOutcome::Succeed);
+        let services = recording.services();
+        for clean in [CleanupOutcome::Clean, CleanupOutcome::NotApplicable] {
+            report_cleanup(
+                services,
+                "goose-acp",
+                "session_open.resource_release",
+                &clean,
+            );
+        }
+        assert_eq!(recording.count(RecordedHostCall::DebugObserve), 0);
+        for unclean in [
+            CleanupOutcome::Degraded(SafeDiagnostic::new("test.degraded", "degraded")),
+            CleanupOutcome::Failed(SafeDiagnostic::new("test.failed", "failed")),
+        ] {
+            report_cleanup(
+                services,
+                "goose-acp",
+                "session_open.resource_release",
+                &unclean,
+            );
+        }
+        assert_eq!(recording.count(RecordedHostCall::DebugObserve), 2);
+    }
 
     #[test]
     fn non_text_agent_content_reports_content_unsupported() {

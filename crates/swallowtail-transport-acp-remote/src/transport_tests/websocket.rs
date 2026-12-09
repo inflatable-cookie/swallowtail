@@ -272,6 +272,43 @@ pub(super) async fn websocket_silent_peer_fails_within_deadline() {
     server.await.unwrap();
 }
 
+/// With no connection deadline, a peer that never completes the close
+/// handshake must not hold the worker past the close grace window.
+pub(super) async fn websocket_silent_peer_without_deadline_is_interrupted_by_close() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let (release_tx, release_rx) = tokio::sync::oneshot::channel::<()>();
+    let server = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let _socket = async_tungstenite::tokio::accept_hdr_async(
+            stream,
+            UpgradeCallback(Arc::new(Mutex::new(ServerEvidence::default()))),
+        )
+        .await
+        .unwrap();
+        let _ = release_rx.await;
+    });
+    let endpoint = Url::parse(&format!("ws://{address}/acp")).unwrap();
+    let (mut commands, command_rx, event_tx, _events, ready_tx, ready_rx) = channels().await;
+    let worker = tokio::spawn(crate::websocket::run(
+        config(endpoint, RemoteAcpTransport::WebSocket),
+        command_rx,
+        event_tx,
+        ready_tx,
+        None,
+        None,
+    ));
+    ready_rx.await.unwrap().unwrap();
+    send(&mut commands, initialize()).await;
+    commands.send(WorkerCommand::Close).await.unwrap();
+    // Grace is two seconds; allow a wide margin before calling it hung.
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(8), worker)
+        .await
+        .expect("a silent peer must not hold close open without a deadline");
+    let _ = release_tx.send(());
+    server.await.unwrap();
+}
+
 pub(super) async fn termination_server(
     disconnect_after_initialize: bool,
 ) -> (Url, tokio::task::JoinHandle<bool>) {

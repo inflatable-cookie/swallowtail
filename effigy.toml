@@ -283,7 +283,9 @@ group = "Currentness"
 description = "Run the Pi SDK sidecar currentness nextest suites through Oxide."
 
 [tasks."validate:pi-replay-cleanup"]
-run = "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered --no-fail-fast -p swallowtail-adapter-pi --lib --test sidecar_driver -E 'test(/persistent_replay::/) | test(/sidecar::connection::connection_tests::/) | test(/sidecar::replay::tests::/)'"
+# The sidecar_driver binary embeds the real-Node wire proof, so this selector
+# provisions the pinned Node first, like the other sidecar selectors.
+run = "bash scripts/ensure-pinned-node.sh -- bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered --no-fail-fast -p swallowtail-adapter-pi --lib --test sidecar_driver -E 'test(/persistent_replay::/) | test(/sidecar::connection::connection_tests::/) | test(/sidecar::replay::tests::/)'"
 group = "Validate"
 description = "Run the Pi replay-cleanup and sidecar replay tests."
 

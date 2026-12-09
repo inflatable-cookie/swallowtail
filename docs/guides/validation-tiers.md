@@ -38,6 +38,9 @@ This runs:
 1. one nextest invocation for the selected packages
 2. one warnings-denied all-target clippy invocation for the same packages
 
+Both build every feature (`--all-features`), as the workspace suite and the
+currentness lints do, so a feature-gated path is not left unbuilt.
+
 It does not infer scope from the worktree or filter tests within a package.
 Despite its name, `validate:focused` runs whole package suites. It is not a
 per-task default; reserve it for milestone package proof.
@@ -116,6 +119,7 @@ default Node is:
 - `effigy test:rust`
 - `effigy validate:current-pi-sdk-sidecar`
 - `effigy validate:current-pi-sdk-sidecar-node`
+- `effigy validate:pi-replay-cleanup`
 - `effigy validate:focused swallowtail-adapter-pi`
 
 The wrapper prefers a host `node` that already reports the pinned version,
@@ -123,7 +127,10 @@ else reuses a verified copy in the local cache, else fetches the official
 `nodejs.org` tarball and checks its SHA-256 before extracting it. The cache
 lives under `~/.cache/swallowtail/pinned-node` (`SWALLOWTAIL_PINNED_NODE_CACHE`
 relocates or pre-seeds it). Once the cache holds the pinned runtime the
-wrapper makes no network request. It never skips the version assertion and never
+wrapper makes no network request. Provisioning runs under a lock that records
+its owner's pid: a lock whose owner has died is taken over at once, only the
+run that took a lock releases it, and the runtime is extracted beside the cache
+entry and renamed into place. It never skips the version assertion and never
 loosens what the tests accept. CI keeps its own setup-node pin; the wrapper
 is a local-run concern.
 

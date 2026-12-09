@@ -6,10 +6,11 @@ use crate::error::{
 };
 use crate::wire;
 use crate::worker::{
-    WorkerCommand, WorkerEvent, cancellation_error, race_close_grace, race_deadline,
+    Backlog, Interrupt, WorkerCommand, WorkerEvent, cancellation_error, drive, race_close,
+    race_close_grace, race_deadline,
 };
 use futures_channel::{mpsc, oneshot};
-use futures_util::{SinkExt, StreamExt};
+use futures_util::SinkExt;
 use std::sync::Arc;
 use swallowtail_protocol_acp::Message;
 use swallowtail_runtime::{Deadline, TimeService};
@@ -97,40 +98,36 @@ pub(crate) async fn run(
         CorrelationState::new(maximum_pending_requests, maximum_pending_callbacks);
     let _ = ready.send(Ok(()));
 
-    let result = loop {
+    let mut backlog = Backlog::new(maximum_pending_requests);
+    // Set when a cancel, close or deadline stops the loop, including one that
+    // arrives while a send or delivery is still in flight.
+    let mut interrupted = None;
+    let mut result = loop {
         tokio::select! {
-            command = commands.next() => {
-                match command {
+            command = backlog.next(&mut commands) => {
+                let interrupt = match command {
                     Some(WorkerCommand::Send(message)) => {
                         let deadline = state.deadline;
                         let time = state.time.clone();
-                        if let Err(error) = race_deadline(
+                        match drive(
                             deadline,
                             time.as_deref(),
+                            &mut commands,
+                            &mut backlog,
                             state.send(message, &mut correlation, &mut events),
                         ).await
                         {
-                            break Err(error);
+                            Ok(Ok(())) => continue,
+                            Ok(Err(error)) => break Err(error),
+                            Err(interrupt) => interrupt,
                         }
                     }
-                    Some(WorkerCommand::Cancel) => {
-                        let deadline = state.deadline;
-                        let time = state.time.clone();
-                        let _ = race_deadline(deadline, time.as_deref(), state.close()).await;
-                        break Err(cancellation_error(false));
-                    }
-                    Some(WorkerCommand::Deadline) => {
-                        break Err(cancellation_error(true));
-                    }
-                    Some(WorkerCommand::Close) | None => {
-                        let deadline = state.deadline;
-                        let time = state.time.clone();
-                        match race_deadline(deadline, time.as_deref(), state.close()).await {
-                            Ok(Ok(())) => break Ok(()),
-                            Ok(Err(error)) | Err(error) => break Err(error),
-                        }
-                    }
-                }
+                    Some(WorkerCommand::Cancel) => Interrupt::Cancel,
+                    Some(WorkerCommand::Deadline) => Interrupt::Deadline,
+                    Some(WorkerCommand::Close) | None => Interrupt::Close,
+                };
+                interrupted = Some(interrupt);
+                break Ok(());
             }
             stream = race_deadline(
                 state.deadline,
@@ -141,13 +138,20 @@ pub(crate) async fn run(
                     Ok(Some(StreamItem::Message { session, text })) => {
                         let deadline = state.deadline;
                         let time = state.time.clone();
-                        if let Err(error) = race_deadline(
+                        match drive(
                             deadline,
                             time.as_deref(),
+                            &mut commands,
+                            &mut backlog,
                             state.receive_stream(session, text, &mut correlation, &mut events),
                         ).await
                         {
-                            break Err(error);
+                            Ok(Ok(())) => {}
+                            Ok(Err(error)) => break Err(error),
+                            Err(interrupt) => {
+                                interrupted = Some(interrupt);
+                                break Ok(());
+                            }
                         }
                     }
                     Ok(Some(StreamItem::Failed)) | Ok(None) => break Err(transport_error()),
@@ -156,6 +160,22 @@ pub(crate) async fn run(
             }
         }
     };
+    if let Some(interrupt) = interrupted {
+        let deadline = state.deadline;
+        let time = state.time.clone();
+        result = match interrupt {
+            Interrupt::Cancel => {
+                let _ = race_close(deadline, time.as_deref(), state.close()).await;
+                Err(cancellation_error(false))
+            }
+            Interrupt::Deadline => Err(cancellation_error(true)),
+            Interrupt::Close => match race_close(deadline, time.as_deref(), state.close()).await {
+                Ok(Ok(())) => Ok(()),
+                Ok(Err(error)) | Err(error) => Err(error),
+            },
+            Interrupt::Overflow => Err(capacity_error()),
+        };
+    }
     if matches!(&result, Err(error) if error.kind() == RemoteAcpErrorKind::DeadlineExceeded)
         && state.connection_id.is_some()
     {

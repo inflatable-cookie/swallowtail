@@ -1,12 +1,13 @@
 use crate::{
     AcpActivityConfig, AcpActivityProjection, AcpConnection, AcpDiagnostics, AcpHttpAdvertisement,
     AcpMcpDiagnostics, AcpRemoteMcpPlacement, AcpSessionConfig, AcpSessionOpenContext,
-    AcpTransport, MessageClassification, PlanProjection, StandardAcpHooks, open_acp_session,
-    production_mcp_servers, redacted_mcp_servers_debug,
+    AcpTransport, AcpTurnSink, MessageClassification, PlanProjection, StandardAcpHooks,
+    TurnCancellation, open_acp_session, production_mcp_servers, redacted_mcp_servers_debug,
 };
 use futures_executor::block_on;
 use serde_json::json;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use swallowtail_core::{ExecutionHostId, ResourceAccess, ResourceRepresentation, SafeDiagnostic};
 use swallowtail_protocol_acp::{
     ACP_PROTOCOL_VERSION, DEFAULT_MAX_BUFFER_BYTES, DEFAULT_MAX_FRAME_BYTES, FramingLimits,
@@ -1376,4 +1377,84 @@ fn active_turn_rejected_plan_projection_does_not_leak_open_activity() {
             .is_empty(),
         "failed plan projection must not leave an open activity to complete"
     );
+}
+
+struct StubTurn {
+    cancelled: AtomicBool,
+}
+
+impl AcpTurnSink for StubTurn {
+    fn session_id(&self) -> &str {
+        "sess-1"
+    }
+
+    fn is_finished(&self) -> bool {
+        false
+    }
+
+    fn mark_cancelled(&self) {
+        self.cancelled.store(true, Ordering::SeqCst);
+    }
+
+    fn observe_permission(
+        &self,
+        _provider_request_id: &serde_json::Value,
+    ) -> Result<swallowtail_runtime::ProviderRequestObservation, RuntimeFailure> {
+        Err(test_failure("swallowtail.test.acp.unused", "unused"))
+    }
+
+    fn handle_update(&self, _params: &serde_json::Value) -> Result<(), RuntimeFailure> {
+        Ok(())
+    }
+
+    fn finish_prompt(&self, _stop_reason: &str) {}
+
+    fn fail(&self, _error: &RuntimeFailure) {}
+}
+
+#[test]
+fn a_failed_cancel_notification_is_retried_by_the_next_request() {
+    use swallowtail_runtime::{CancellationAcknowledgement, CancellationControl};
+    block_on(async {
+        let attempts = Arc::new(AtomicUsize::new(0));
+        let counter = Arc::clone(&attempts);
+        let process = Arc::new(ScriptedProcess::new().with_on_write_stdin(move |_, _| {
+            if counter.fetch_add(1, Ordering::SeqCst) == 0 {
+                Err(test_failure("swallowtail.test.acp.write", "write failed"))
+            } else {
+                Ok(())
+            }
+        }));
+        let transport = AcpTransport::stdio(
+            Arc::clone(&process) as Arc<dyn ProcessHandle>,
+            FramingLimits::new(DEFAULT_MAX_FRAME_BYTES, DEFAULT_MAX_BUFFER_BYTES),
+        );
+        let host = ExecutionHostId::new("local").expect("valid host");
+        let connection = AcpConnection::new(
+            transport,
+            HostServices::new(host),
+            test_diagnostics(),
+            Arc::new(StandardAcpHooks),
+        );
+        let turn = Arc::new(StubTurn {
+            cancelled: AtomicBool::new(false),
+        });
+        let cancellation =
+            TurnCancellation::new(connection, "sess-1".to_owned(), Arc::clone(&turn) as _);
+
+        cancellation
+            .request()
+            .await
+            .expect_err("the first notification fails");
+        assert_eq!(
+            cancellation.request().await.expect("retry succeeds"),
+            CancellationAcknowledgement::Requested,
+            "a failed notify must not leave the cancel latched as already requested"
+        );
+        assert_eq!(
+            cancellation.request().await.expect("third call"),
+            CancellationAcknowledgement::AlreadyRequested
+        );
+        assert!(turn.cancelled.load(Ordering::SeqCst));
+    });
 }

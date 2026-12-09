@@ -91,26 +91,75 @@ else
 
   mkdir -p "$pinned_cache"
   pinned_lock="$pinned_cache/.lock-node-v${pinned_version}-${pinned_platform}"
-  if ! mkdir "$pinned_lock" 2>/dev/null; then
-    # Another provisioning run owns the lock; wait for its result instead of
-    # extracting over it, then recheck the cache below.
-    for _ in $(seq 1 600); do
-      sleep 1
-      if [[ ! -d $pinned_lock ]]; then
-        break
+  pinned_owns_lock=false
+  pinned_tmp=""
+  pinned_stage=""
+
+  # Only the run that created the lock removes it, and the same exit path
+  # removes this run's scratch directories, so no early exit leaves either
+  # behind and a waiter never removes a lock it does not hold.
+  pinned_cleanup() {
+    if [[ -n $pinned_tmp ]]; then
+      rm -rf "$pinned_tmp"
+    fi
+    if [[ -n $pinned_stage ]]; then
+      rm -rf "$pinned_stage"
+    fi
+    if [[ $pinned_owns_lock == true ]]; then
+      pinned_owns_lock=false
+      rm -rf "$pinned_lock"
+    fi
+  }
+  trap pinned_cleanup EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+
+  # The lock records its owner's pid. A lock whose owner is gone is stale and
+  # is taken down at once; a run killed past its trap must not stall the next
+  # run for the whole wait. A lock with no pid yet is either being written or
+  # predates pid files, and counts as live until it is ten minutes old.
+  pinned_lock_holder_alive() {
+    local holder
+    holder=$(cat "$pinned_lock/pid" 2>/dev/null || true)
+    if [[ $holder =~ ^[0-9]+$ ]]; then
+      ps -p "$holder" >/dev/null 2>&1
+      return
+    fi
+    [[ -z $(find "$pinned_lock" -maxdepth 0 -mmin +10 2>/dev/null) ]]
+  }
+
+  pinned_waited=0
+  while true; do
+    if mkdir "$pinned_lock" 2>/dev/null; then
+      pinned_owns_lock=true
+      printf '%s\n' "$$" >"$pinned_lock/pid"
+      break
+    fi
+    # Another run holds the lock. Whoever finishes provisioning, the cache is
+    # the answer, so stop waiting as soon as it holds the pinned runtime.
+    if pinned_version_matches "$pinned_node"; then
+      break
+    fi
+    if ! pinned_lock_holder_alive; then
+      # Rename first: of several waiters, exactly one moves the stale lock.
+      pinned_stale="$pinned_lock.stale.$$"
+      if mv "$pinned_lock" "$pinned_stale" 2>/dev/null; then
+        rm -rf "$pinned_stale"
       fi
-    done
-    if [[ -d $pinned_lock ]]; then
+      continue
+    fi
+    if (( pinned_waited >= 600 )); then
       printf 'ensure-pinned-node: timed out waiting for %s\n' "$pinned_lock" >&2
       exit 1
     fi
-  else
-    trap 'rmdir "$pinned_lock" 2>/dev/null || true' EXIT
-  fi
+    sleep 1
+    pinned_waited=$((pinned_waited + 1))
+  done
 
+  # Provisioning runs only while this run holds the lock; a run that stopped
+  # waiting because the cache filled in has nothing left to do.
   if ! pinned_version_matches "$pinned_node"; then
     pinned_tmp=$(mktemp -d "${TMPDIR:-/tmp}/swallowtail-pinned-node.XXXXXXXX")
-    trap 'rm -rf "$pinned_tmp"; rmdir "$pinned_lock" 2>/dev/null || true' EXIT
     pinned_tarball="node-v${pinned_version}-${pinned_platform}.tar.xz"
     curl --fail --show-error --location --retry 3 \
       --output "$pinned_tmp/$pinned_tarball" \
@@ -131,17 +180,20 @@ else
       exit 1
     fi
 
+    # Extract beside the final directory and rename it into place, so a
+    # concurrent reader sees the whole runtime or none of it, never a tree
+    # that is half extracted.
+    pinned_stage=$(mktemp -d "$pinned_cache/.stage.XXXXXXXX")
+    tar -xJf "$pinned_tmp/$pinned_tarball" -C "$pinned_stage"
     rm -rf "$pinned_dir"
-    tar -xJf "$pinned_tmp/$pinned_tarball" -C "$pinned_cache"
-    rm -rf "$pinned_tmp"
-    trap 'rmdir "$pinned_lock" 2>/dev/null || true' EXIT
+    mv "$pinned_stage/node-v${pinned_version}-${pinned_platform}" "$pinned_dir"
     if ! pinned_version_matches "$pinned_node"; then
       printf 'ensure-pinned-node: extracted Node %s failed its version check\n' "$pinned_version" >&2
       exit 1
     fi
   fi
-  rmdir "$pinned_lock" 2>/dev/null || true
-  trap - EXIT
+  pinned_cleanup
+  trap - EXIT INT TERM
   export PATH="$pinned_dir/bin:$PATH"
 fi
 

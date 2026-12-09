@@ -18,7 +18,7 @@ mod exec;
 #[path = "preflight/unqualified.rs"]
 mod unqualified;
 
-const CODEX_APP_SERVER_TEST_QUALIFIED_VERSION: &str = "0.161.0";
+pub const CODEX_APP_SERVER_TEST_QUALIFIED_VERSION: &str = "0.161.0";
 
 pub use exec::{
     bind_current_exec_policy, current_exec_policy, exec_policy_for_version, plan, plan_with,
@@ -109,7 +109,7 @@ pub fn app_server_session_plan_without_model_route(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn app_server_plan_for_policy(
+pub fn app_server_plan_for_policy(
     role: DriverRole,
     host_id: ExecutionHostId,
     instance_id: ConfiguredInstanceId,

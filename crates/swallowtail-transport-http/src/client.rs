@@ -387,7 +387,20 @@ fn capture_header(
     };
     let name = name.trim().to_ascii_lowercase();
     if filter(&name) {
-        headers.insert(name, value.trim().to_owned());
+        // A repeated field is one comma-joined list (RFC 9110 §5.3), in wire
+        // order. Keeping only the last would let a later line hide an earlier
+        // one; a joined value a consumer cannot parse fails closed instead.
+        let value = value.trim();
+        match headers.entry(name) {
+            std::collections::btree_map::Entry::Occupied(mut existing) => {
+                let joined = existing.get_mut();
+                joined.push_str(", ");
+                joined.push_str(value);
+            }
+            std::collections::btree_map::Entry::Vacant(slot) => {
+                slot.insert(value.to_owned());
+            }
+        }
     }
 }
 

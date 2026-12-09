@@ -6,7 +6,8 @@ use crate::error::{
 };
 use crate::wire;
 use crate::worker::{
-    WorkerCommand, WorkerEvent, cancellation_error, race_close_grace, race_deadline,
+    Backlog, Interrupt, WorkerCommand, WorkerEvent, cancellation_error, drive, race_close,
+    race_close_grace, race_deadline,
 };
 use async_tungstenite::tungstenite::Message as WebSocketMessage;
 use async_tungstenite::tungstenite::protocol::WebSocketConfig;
@@ -103,10 +104,17 @@ pub(crate) async fn run(
     }
     let _ = ready.send(Ok(()));
     let mut initialized = false;
+    let mut backlog = Backlog::new(
+        usize::try_from(config.bounds.maximum_pending_requests().get())
+            .map_err(|_| capacity_error())?,
+    );
+    // Set when a cancel, close or deadline stops the loop, including one that
+    // arrives while a send or delivery is still in flight.
+    let mut interrupted = None;
 
-    let result = loop {
+    let mut result = loop {
         tokio::select! {
-            command = commands.next() => {
+            command = backlog.next(&mut commands) => {
                 match command {
                     Some(WorkerCommand::Send(message)) => {
                         if !initialized
@@ -124,31 +132,34 @@ pub(crate) async fn run(
                             Ok(encoded) => encoded,
                             Err(error) => break Err(error),
                         };
-                        match race_deadline(
+                        match drive(
                             deadline,
                             time.as_deref(),
+                            &mut commands,
+                            &mut backlog,
                             socket.send(WebSocketMessage::Text(encoded.into())),
                         )
                         .await
                         {
                             Ok(Ok(())) => {}
                             Ok(Err(_)) => break Err(transport_error()),
-                            Err(error) => break Err(error),
+                            Err(interrupt) => {
+                                interrupted = Some(interrupt);
+                                break Ok(());
+                            }
                         }
                     }
                     Some(WorkerCommand::Cancel) => {
-                        let _ = race_deadline(deadline, time.as_deref(), socket.close(None)).await;
-                        break Err(cancellation_error(false));
+                        interrupted = Some(Interrupt::Cancel);
+                        break Ok(());
                     }
                     Some(WorkerCommand::Deadline) => {
-                        break Err(cancellation_error(true));
+                        interrupted = Some(Interrupt::Deadline);
+                        break Ok(());
                     }
                     Some(WorkerCommand::Close) | None => {
-                        match race_deadline(deadline, time.as_deref(), socket.close(None)).await {
-                            Ok(Ok(())) => break Ok(()),
-                            Ok(Err(_)) => break Err(transport_error()),
-                            Err(error) => break Err(error),
-                        }
+                        interrupted = Some(Interrupt::Close);
+                        break Ok(());
                     }
                 }
             }
@@ -173,29 +184,39 @@ pub(crate) async fn run(
                             }
                             initialized = true;
                         }
-                        match race_deadline(
+                        match drive(
                             deadline,
                             time.as_deref(),
+                            &mut commands,
+                            &mut backlog,
                             send_worker_event(&mut events, WorkerEvent::Message(message)),
                         )
                         .await
                         {
                             Ok(Ok(())) => {}
                             Ok(Err(_)) => break Err(transport_error()),
-                            Err(error) => break Err(error),
+                            Err(interrupt) => {
+                                interrupted = Some(interrupt);
+                                break Ok(());
+                            }
                         }
                     }
                     Some(Ok(WebSocketMessage::Ping(payload))) => {
-                        match race_deadline(
+                        match drive(
                             deadline,
                             time.as_deref(),
+                            &mut commands,
+                            &mut backlog,
                             socket.send(WebSocketMessage::Pong(payload)),
                         )
                         .await
                         {
                             Ok(Ok(())) => {}
                             Ok(Err(_)) => break Err(transport_error()),
-                            Err(error) => break Err(error),
+                            Err(interrupt) => {
+                                interrupted = Some(interrupt);
+                                break Ok(());
+                            }
                         }
                     }
                     Some(Ok(WebSocketMessage::Pong(_))) => {}
@@ -209,6 +230,23 @@ pub(crate) async fn run(
             }
         }
     };
+    if let Some(interrupt) = interrupted {
+        result = match interrupt {
+            Interrupt::Cancel => {
+                let _ = race_close(deadline, time.as_deref(), socket.close(None)).await;
+                Err(cancellation_error(false))
+            }
+            Interrupt::Deadline => Err(cancellation_error(true)),
+            Interrupt::Close => {
+                match race_close(deadline, time.as_deref(), socket.close(None)).await {
+                    Ok(Ok(())) => Ok(()),
+                    Ok(Err(_)) => Err(transport_error()),
+                    Err(error) => Err(error),
+                }
+            }
+            Interrupt::Overflow => Err(capacity_error()),
+        };
+    }
     if matches!(&result, Err(error) if error.kind() == RemoteAcpErrorKind::DeadlineExceeded) {
         let _ = race_close_grace(time.as_deref(), socket.close(None)).await;
     }

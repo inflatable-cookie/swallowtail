@@ -44,13 +44,26 @@ validation_focused_plan=$(
 [[ "$validation_focused_plan" == *"selector=validate:focused"* ]]
 [[ "$validation_focused_plan" == *"package=swallowtail-adapter-pi"* ]]
 [[ "$validation_focused_plan" == *"proof=warnings-denied-all-target-clippy"* ]]
+# Both proofs build every feature, so a feature-gated path is never skipped.
+[[ "$validation_focused_plan" == *"features=all"* ]]
+validation_focused_commands=$(rg -c -- '--all-features' scripts/validate-focused-packages.sh)
+if (( validation_focused_commands < 2 )); then
+  printf 'validate:focused must pass --all-features to both nextest and clippy\n' >&2
+  exit 1
+fi
 
 # The selectors that run the real-Node sidecar wire proof provision the
 # pinned Node themselves, so local runs match CI whatever the host default
 # Node is. The exact-version assertion in the tests stays.
 validation_node_tasks=$(rg -c 'ensure-pinned-node\.sh -- bash scripts/' effigy.toml)
-if (( validation_node_tasks < 5 )); then
-  printf 'expected five pinned-Node selector runs in effigy.toml, found %s\n' "$validation_node_tasks" >&2
+if (( validation_node_tasks < 6 )); then
+  printf 'expected six pinned-Node selector runs in effigy.toml, found %s\n' "$validation_node_tasks" >&2
+  exit 1
+fi
+# The replay-cleanup selector runs the sidecar_driver binary, which embeds the
+# real-Node wire proof, so it provisions the pinned Node like its siblings.
+if ! rg -q '^run = "bash scripts/ensure-pinned-node\.sh -- .*-p swallowtail-adapter-pi .*--test sidecar_driver .*persistent_replay' effigy.toml; then
+  printf 'validate:pi-replay-cleanup must run through the pinned-Node wrapper\n' >&2
   exit 1
 fi
 if ! rg -q 'ensure-pinned-node' scripts/validate-focused-packages.sh; then
@@ -111,6 +124,60 @@ validation_pinned_version=$(PATH="$validation_pinned_cache/no-network:$validatio
   bash scripts/ensure-pinned-node.sh -- node --version)
 [[ "$validation_pinned_version" == "v${validation_pinned_node}" ]]
 rm -rf "$validation_pinned_cache"
+
+# Lock handling. A fresh cache with no pinned runtime sends the wrapper down
+# the provisioning path; curl and the digest tools fail, so provisioning ends
+# in an error after the lock logic has run. The tests below drive that logic.
+validation_lock_cache=$(mktemp -d "${validation_scratch_base}/validation-pinned-lock.XXXXXXXX")
+validation_cleanup_paths+=("$validation_lock_cache")
+validation_lock_dir="$validation_lock_cache/.lock-node-v22.23.2-$validation_pinned_platform"
+validation_lock_stub="$validation_lock_cache/stubs"
+mkdir -p "$validation_lock_stub"
+printf '#!/usr/bin/env bash\nprintf "curl-stub\\n" >&2\nexit 22\n' >"$validation_lock_stub/curl"
+printf '#!/usr/bin/env bash\nexit 0\n' >"$validation_lock_stub/tar"
+# A host Node that is not the pin keeps both runs off the host-runtime shortcut,
+# whatever the machine's default Node is.
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" v99.0.0\n' >"$validation_lock_stub/node"
+chmod +x "$validation_lock_stub/curl" "$validation_lock_stub/tar" "$validation_lock_stub/node"
+
+# A lock whose owner is gone is taken over at once and released afterwards,
+# rather than holding the next run for the whole wait.
+mkdir "$validation_lock_dir"
+bash -c 'exit 0' &
+validation_dead_pid=$!
+wait "$validation_dead_pid"
+printf '%s\n' "$validation_dead_pid" >"$validation_lock_dir/pid"
+validation_lock_started=$SECONDS
+validation_lock_output=$(PATH="$validation_lock_stub:$PATH" \
+  SWALLOWTAIL_PINNED_NODE_CACHE="$validation_lock_cache" \
+  bash scripts/ensure-pinned-node.sh -- true 2>&1) && {
+  printf 'provisioning with a failing download must not succeed\n' >&2
+  exit 1
+}
+[[ "$validation_lock_output" == *"curl-stub"* ]]
+[[ "$validation_lock_output" != *"timed out waiting"* ]]
+(( SECONDS - validation_lock_started < 30 ))
+[[ ! -e "$validation_lock_dir" ]]
+
+# A waiter never removes a lock it does not hold: while a live owner holds the
+# lock, a run that sees the cache fill in leaves that lock alone.
+mkdir "$validation_lock_dir"
+printf '%s\n' "$$" >"$validation_lock_dir/pid"
+validation_lock_runtime="$validation_lock_cache/node-v22.23.2-$validation_pinned_platform/bin"
+(
+  sleep 2
+  mkdir -p "$validation_lock_runtime"
+  printf '#!/usr/bin/env bash\nprintf "%%s\\n" v22.23.2\n' >"$validation_lock_runtime/node"
+  chmod +x "$validation_lock_runtime/node"
+) &
+validation_lock_filler=$!
+validation_lock_version=$(PATH="$validation_lock_stub:$PATH" \
+  SWALLOWTAIL_PINNED_NODE_CACHE="$validation_lock_cache" \
+  bash scripts/ensure-pinned-node.sh -- node --version)
+wait "$validation_lock_filler"
+[[ "$validation_lock_version" == "v22.23.2" ]]
+[[ -e "$validation_lock_dir/pid" ]]
+rm -rf "$validation_lock_cache"
 
 validation_affected_plan=$(
   bash scripts/verify-affected-packages.sh \

@@ -101,6 +101,12 @@ pub(super) fn prepare(
             [],
         ));
     }
+    if let Some(mode) = options.reasoning_mode() {
+        capability_requirements.push(CapabilityRequirement::new(
+            Capability::ReasoningSelection,
+            [CapabilityConstraint::ReasoningMode(mode.clone())],
+        ));
+    }
     let capabilities = CapabilityProfile::new(capability_requirements.clone());
     let versions = [
         claude_agent_sdk_package_binding(package_native_pair.package_version()),

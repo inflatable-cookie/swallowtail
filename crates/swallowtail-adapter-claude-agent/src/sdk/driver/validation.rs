@@ -114,6 +114,7 @@ pub(super) fn validate_open(
     if has_unsupported_options(request.options()) {
         return Err(unsupported("session options"));
     }
+    validate_reasoning_plan(plan, request.options())?;
     let _ = resolve_effective_profile(profile, request.options())?;
     require_capability(plan, Capability::InteractiveSession)?;
     require_capability(plan, Capability::StreamingEvents)?;
@@ -231,6 +232,29 @@ fn validate_suppression(plan: &PreflightPlan) -> Result<(), RuntimeFailure> {
         }
     }
     Ok(())
+}
+
+fn validate_reasoning_plan(
+    plan: &PreflightPlan,
+    options: &swallowtail_runtime::SessionOptions,
+) -> Result<(), RuntimeFailure> {
+    let requirements = plan
+        .requirements()
+        .capabilities()
+        .filter(|required| required.capability() == Capability::ReasoningSelection)
+        .collect::<Vec<_>>();
+    match (requirements.as_slice(), options.reasoning_mode()) {
+        ([], None) => Ok(()),
+        ([requirement], Some(mode)) => {
+            let constraints = requirement.constraints().collect::<Vec<_>>();
+            if constraints == [&CapabilityConstraint::ReasoningMode(mode.clone())] {
+                Ok(())
+            } else {
+                Err(plan_mismatch("reasoning selection"))
+            }
+        }
+        _ => Err(plan_mismatch("reasoning selection")),
+    }
 }
 
 pub(super) fn resolve_effective_profile(

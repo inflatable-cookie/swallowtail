@@ -17,6 +17,7 @@ const JSON_SCHEMA_MEDIA_TYPE: &str = "application/schema+json";
 pub(crate) struct CodexSessionInput {
     developer_instructions: Option<String>,
     reasoning_effort: Option<String>,
+    admitted_reasoning_efforts: BTreeSet<String>,
     collaboration_mode: Option<Value>,
     dynamic_tools: Vec<Value>,
     declared_tools: BTreeSet<String>,
@@ -26,6 +27,7 @@ pub(crate) struct CodexSessionInput {
 
 pub(crate) struct CodexSessionRuntime {
     pub(crate) reasoning_effort: Option<String>,
+    pub(crate) admitted_reasoning_efforts: BTreeSet<String>,
     pub(crate) collaboration_mode: Option<Value>,
     pub(crate) declared_tools: BTreeSet<String>,
     pub(crate) registered: Option<Arc<CodexRegisteredToolRuntime>>,
@@ -113,6 +115,20 @@ impl CodexSessionInput {
         let reasoning_effort = options
             .reasoning_mode()
             .map(|mode| mode.as_str().to_owned());
+        let admitted_reasoning_efforts =
+            capability_requirement(plan, Capability::ReasoningSelection)
+                .map(|requirement| {
+                    requirement
+                        .constraints()
+                        .filter_map(|constraint| match constraint {
+                            CapabilityConstraint::ReasoningMode(mode) => {
+                                Some(mode.as_str().to_owned())
+                            }
+                            _ => None,
+                        })
+                        .collect::<BTreeSet<_>>()
+                })
+                .unwrap_or_default();
         let collaboration_mode = match options.harness_mode() {
             Some(mode) => {
                 debug_assert_eq!(mode, HarnessMode::Plan);
@@ -138,6 +154,7 @@ impl CodexSessionInput {
         Ok(Self {
             developer_instructions,
             reasoning_effort,
+            admitted_reasoning_efforts,
             collaboration_mode,
             dynamic_tools,
             declared_tools,
@@ -250,6 +267,7 @@ impl CodexSessionInput {
     ) -> CodexSessionRuntime {
         CodexSessionRuntime {
             reasoning_effort: self.reasoning_effort,
+            admitted_reasoning_efforts: self.admitted_reasoning_efforts,
             collaboration_mode: self.collaboration_mode,
             declared_tools: self.declared_tools,
             registered: self.registered,

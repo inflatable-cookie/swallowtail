@@ -135,17 +135,20 @@ fn resumed_turn_uses_native_interruption_without_stopping_session() {
             ReasoningMode::new("low").expect("reasoning mode is valid"),
         ))
     );
-    let updated = block_on(
+    let rejected = block_on(
         session.set_reasoning_effort(ReasoningMode::new("high").expect("reasoning mode is valid")),
     )
-    .expect("Codex session supports selecting effort for subsequent turns");
+    .expect_err("low-bound plan must reject un-admitted high effort");
     assert_eq!(
-        updated,
-        swallowtail_runtime::SessionReasoningEffort::Requested(
-            ReasoningMode::new("high").expect("reasoning mode is valid"),
-        )
+        rejected.diagnostic().code(),
+        "swallowtail.codex.app_server.reasoning_effort_not_admitted"
     );
-    assert_eq!(session.reasoning_effort(), Some(updated));
+    assert_eq!(
+        session.reasoning_effort(),
+        Some(swallowtail_runtime::SessionReasoningEffort::Requested(
+            ReasoningMode::new("low").expect("reasoning mode is valid"),
+        ))
+    );
     let resume = state
         .messages()
         .into_iter()
@@ -172,7 +175,7 @@ fn resumed_turn_uses_native_interruption_without_stopping_session() {
             message.get("method").and_then(serde_json::Value::as_str) == Some("turn/start")
         })
         .expect("turn/start was sent");
-    assert_eq!(resumed_turn["params"]["effort"], "high");
+    assert_eq!(resumed_turn["params"]["effort"], "low");
     assert_eq!(
         block_on(turn.cancellation().request()).expect("turn cancellation succeeds"),
         CancellationAcknowledgement::Requested
@@ -253,6 +256,127 @@ fn cancellation_abandons_pending_callback_and_rejects_late_response() {
     assert_eq!(block_on(turn.close()), CleanupOutcome::NotApplicable);
     assert_eq!(
         block_on(support::close_session(session, services)),
+        CleanupOutcome::Clean
+    );
+}
+
+#[test]
+fn set_reasoning_effort_enforces_plan_constraints_for_admitted_and_unplanned_sessions() {
+    // 1. Session with no ReasoningSelection in its plan rejects set_reasoning_effort without mutating turns.
+    let (process, state) = ScriptedAppServer::new(AppServerMode::CompleteTurn);
+    let services = host_services(process);
+    let mut unplanned_session = block_on(driver().open_session(
+        app_server_plan_with(DriverRole::InteractiveSession, [], []),
+        read_only_open_request(
+            RequestId::new("session-unplanned-effort").expect("request id valid"),
+            working_resource(),
+            None,
+        ),
+        services.clone(),
+    ))
+    .expect("unplanned session opens");
+    assert_eq!(unplanned_session.reasoning_effort(), None);
+    let err = block_on(
+        unplanned_session
+            .set_reasoning_effort(ReasoningMode::new("low").expect("reasoning mode valid")),
+    )
+    .expect_err("unplanned session must reject effort selection");
+    assert_eq!(
+        err.diagnostic().code(),
+        "swallowtail.codex.app_server.reasoning_selection_unplanned"
+    );
+    assert_eq!(unplanned_session.reasoning_effort(), None);
+    let mut turn = block_on(unplanned_session.start_turn(
+        TurnRequest::new(
+            RuntimeTurnId::new("turn-unplanned-effort").expect("turn id valid"),
+            OperationContent::new("hello").expect("content valid"),
+        ),
+        services.clone(),
+    ))
+    .expect("turn starts");
+    let turn_start = state
+        .messages()
+        .into_iter()
+        .find(|message| {
+            message.get("method").and_then(serde_json::Value::as_str) == Some("turn/start")
+        })
+        .expect("turn/start sent");
+    assert!(turn_start["params"].get("effort").is_none());
+    let _ = block_on(turn.take_terminal_outcome().expect("terminal exists"));
+    assert_eq!(block_on(turn.close()), CleanupOutcome::NotApplicable);
+    assert_eq!(
+        block_on(support::close_session(unplanned_session, services)),
+        CleanupOutcome::Clean
+    );
+
+    // 2. Session whose plan explicitly admits both low and high allows switching to high and rejects medium.
+    let (process, state) = ScriptedAppServer::new(AppServerMode::CompleteTurn);
+    let services = host_services(process);
+    let multi_effort = CapabilityRequirement::new(
+        Capability::ReasoningSelection,
+        [
+            CapabilityConstraint::reasoning_mode(
+                ReasoningMode::new("low").expect("reasoning mode valid"),
+            ),
+            CapabilityConstraint::reasoning_mode(
+                ReasoningMode::new("high").expect("reasoning mode valid"),
+            ),
+        ],
+    );
+    let mut admitted_session = block_on(driver().open_session(
+        app_server_plan_with(DriverRole::InteractiveSession, [multi_effort], []),
+        read_only_open_request(
+            RequestId::new("session-multi-effort").expect("request id valid"),
+            working_resource(),
+            None,
+        )
+        .with_options(
+            SessionOptions::default()
+                .with_reasoning_mode(ReasoningMode::new("low").expect("reasoning mode valid")),
+        ),
+        services.clone(),
+    ))
+    .expect("multi-effort session opens");
+    let rejected = block_on(
+        admitted_session
+            .set_reasoning_effort(ReasoningMode::new("medium").expect("reasoning mode valid")),
+    )
+    .expect_err("un-admitted medium effort must be rejected");
+    assert_eq!(
+        rejected.diagnostic().code(),
+        "swallowtail.codex.app_server.reasoning_effort_not_admitted"
+    );
+    let updated = block_on(
+        admitted_session
+            .set_reasoning_effort(ReasoningMode::new("high").expect("reasoning mode valid")),
+    )
+    .expect("admitted high effort succeeds");
+    assert_eq!(
+        updated,
+        swallowtail_runtime::SessionReasoningEffort::Requested(
+            ReasoningMode::new("high").expect("reasoning mode valid"),
+        )
+    );
+    let mut turn = block_on(admitted_session.start_turn(
+        TurnRequest::new(
+            RuntimeTurnId::new("turn-admitted-effort").expect("turn id valid"),
+            OperationContent::new("hello").expect("content valid"),
+        ),
+        services.clone(),
+    ))
+    .expect("turn starts");
+    let turn_start = state
+        .messages()
+        .into_iter()
+        .find(|message| {
+            message.get("method").and_then(serde_json::Value::as_str) == Some("turn/start")
+        })
+        .expect("turn/start sent");
+    assert_eq!(turn_start["params"]["effort"], "high");
+    let _ = block_on(turn.take_terminal_outcome().expect("terminal exists"));
+    assert_eq!(block_on(turn.close()), CleanupOutcome::NotApplicable);
+    assert_eq!(
+        block_on(support::close_session(admitted_session, services)),
         CleanupOutcome::Clean
     );
 }

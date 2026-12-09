@@ -1,18 +1,22 @@
 use std::error::Error;
 use std::fmt;
-use swallowtail_core::{FailureClassification, SafeDiagnostic};
+use swallowtail_core::{FailureClassification, SafeDiagnostic, SessionRef};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 /// Safe provider-neutral runtime failure retaining an exact diagnostic.
 pub struct RuntimeFailure {
     diagnostic: SafeDiagnostic,
+    provider_session_ref: Option<Box<SessionRef>>,
 }
 
 impl RuntimeFailure {
     #[must_use]
     /// Creates a runtime failure from a redacted safe diagnostic.
     pub const fn new(diagnostic: SafeDiagnostic) -> Self {
-        Self { diagnostic }
+        Self {
+            diagnostic,
+            provider_session_ref: None,
+        }
     }
 
     #[must_use]
@@ -21,10 +25,29 @@ impl RuntimeFailure {
         &self.diagnostic
     }
 
+    /// Returns provider-session identity carried as contextual failure evidence.
+    ///
+    /// Its presence does not imply ownership or authority to mutate the session.
+    #[must_use]
+    pub const fn provider_session_ref(&self) -> Option<&SessionRef> {
+        match &self.provider_session_ref {
+            Some(provider_session_ref) => Some(provider_session_ref),
+            None => None,
+        }
+    }
+
+    /// Adds an opaque provider-session reference as contextual failure evidence.
+    #[must_use]
+    pub fn with_provider_session_ref(mut self, provider_session_ref: SessionRef) -> Self {
+        self.provider_session_ref = Some(Box::new(provider_session_ref));
+        self
+    }
+
     /// Adds portable evidence without replacing the exact safe diagnostic.
     #[must_use]
-    pub fn with_failure_classification(self, classification: FailureClassification) -> Self {
-        Self::new(self.diagnostic.with_failure_classification(classification))
+    pub fn with_failure_classification(mut self, classification: FailureClassification) -> Self {
+        self.diagnostic = self.diagnostic.with_failure_classification(classification);
+        self
     }
 }
 

@@ -229,10 +229,14 @@ impl V2SessionHandle {
         let (directory, provider_session_id, resume_binding, version) = match result {
             Ok(values) => values,
             Err(error) => {
+                let foreign_session_ref = match &created {
+                    Created::Foreign(session_ref) => session_ref.clone(),
+                    Created::Nothing | Created::Session(_) | Created::Unaddressable => None,
+                };
                 // Delete before the managed server or the leases go away, so the
                 // reclaim still reaches the server that holds the session.
                 let cleanup = match created {
-                    Created::Nothing | Created::Foreign => CleanupOutcome::NotApplicable,
+                    Created::Nothing | Created::Foreign(_) => CleanupOutcome::NotApplicable,
                     Created::Unaddressable => CleanupOutcome::Failed(SafeDiagnostic::new(
                         "swallowtail.opencode.v2.session_open_unaddressable",
                         "OpenCode v2 created a session without a safe ID to delete",
@@ -245,7 +249,11 @@ impl V2SessionHandle {
                     let _ = owner.close().await;
                 }
                 let _ = access.release(&services).await;
-                return Err(open_failure(error, &cleanup));
+                let error = open_failure(error, &cleanup);
+                return Err(match foreign_session_ref {
+                    Some(session_ref) => error.with_provider_session_ref(session_ref),
+                    None => error,
+                });
             }
         };
         let active: ActiveSlot = Arc::new(Mutex::new(None));
@@ -285,8 +293,9 @@ enum Created {
     /// The server answered with no usable session ID, so nothing can be addressed.
     Unaddressable,
     /// The server created a session under an ID this open did not request. It may
-    /// belong to someone else, so it is refused and never deleted.
-    Foreign,
+    /// belong to someone else, so it is refused and never deleted. Only safe IDs
+    /// are carried as evidence.
+    Foreign(Option<SessionRef>),
 }
 
 impl Created {
@@ -306,7 +315,12 @@ impl Created {
             Some(session_id)
                 if requested_private.is_some_and(|expected| expected != session_id) =>
             {
-                Self::Foreign
+                let session_ref = if is_valid_session_id(&session_id) {
+                    SessionRef::new(session_id).ok()
+                } else {
+                    None
+                };
+                Self::Foreign(session_ref)
             }
             Some(session_id) if is_valid_session_id(&session_id) => Self::Session(session_id),
             _ => Self::Unaddressable,

@@ -2042,11 +2042,24 @@ async fn open_error_code(
     name: &str,
     private_session_id: Option<&str>,
 ) -> String {
+    open_error(attachment, env, name, private_session_id)
+        .await
+        .diagnostic()
+        .code()
+        .to_owned()
+}
+
+async fn open_error(
+    attachment: &Attachment,
+    env: &TestEnv,
+    name: &str,
+    private_session_id: Option<&str>,
+) -> RuntimeFailure {
     let mut config = env.session_config(name, false, false, false);
     config.private_session_id = private_session_id.map(str::to_owned);
     match attachment.open_session(config, env.services.clone()).await {
         Ok(_) => panic!("open must fail for {name}"),
-        Err(error) => error.diagnostic().code().to_owned(),
+        Err(error) => error,
     }
 }
 
@@ -2115,11 +2128,18 @@ fn v2_open_does_not_delete_a_session_whose_id_cannot_be_addressed() {
         });
         let env = TestEnv::new(server.endpoint());
         let attachment = env.probe().await;
-        let code = open_error_code(&attachment, &env, "open_unaddressable", None).await;
+        let error = open_error(
+            &attachment,
+            &env,
+            "open_unaddressable",
+            Some("ses_private_requested"),
+        )
+        .await;
         assert_eq!(
-            code,
-            "swallowtail.opencode.v2.session_open_cleanup_unconfirmed"
+            error.diagnostic().code(),
+            "swallowtail.opencode.v2.malformed"
         );
+        assert!(error.provider_session_ref().is_none());
         assert!(
             delete_requests(&server).is_empty(),
             "an unsafe session ID must never reach a DELETE path"
@@ -2137,10 +2157,16 @@ fn v2_open_never_deletes_a_session_it_did_not_request_under_a_private_id() {
         });
         let env = TestEnv::new(server.endpoint());
         let attachment = env.probe().await;
-        let code = open_error_code(&attachment, &env, "open_foreign", Some("ses_priv_owned")).await;
+        let error = open_error(&attachment, &env, "open_foreign", Some("ses_priv_owned")).await;
         assert_eq!(
-            code,
+            error.diagnostic().code(),
             "swallowtail.opencode.v2.private_session_ownership_mismatch"
+        );
+        assert_eq!(
+            error
+                .provider_session_ref()
+                .map(SessionRef::as_provider_value),
+            Some("ses_foreign")
         );
         assert!(delete_requests(&server).is_empty());
         server.shutdown();

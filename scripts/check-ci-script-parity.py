@@ -78,6 +78,10 @@ EFFIGY_ONLY: dict[str, str] = {
         "test-environment wrapper behind test:rust and the Node currentness "
         "selectors; hosted jobs install Node with setup-node"
     ),
+    "scripts/ensure-pinned-ruff.sh": (
+        "local pinned-Ruff venv provisioner behind lint:python; hosted CI "
+        "installs the same pin in its runner venv"
+    ),
     "scripts/format-packages.sh": (
         "local per-package format selector (format:package); hosted jobs run "
         "cargo fmt --all"
@@ -105,6 +109,10 @@ EFFIGY_ONLY: dict[str, str] = {
     ),
     "scripts/tests/fixtures/sdk-startup-probes.mjs": (
         "fixture for the SDK startup-lookup self-test; no workflow runs it"
+    ),
+    "scripts/tests/pinned-ruff.sh": (
+        "hermetic pinned-Ruff bootstrap self-test behind validate:selectors:test; "
+        "no workflow runs it"
     ),
     "scripts/tests/qualify-opencode-http-v2.py": (
         "hermetic driver test behind validate:opencode-http-v2-driver; no workflow runs it"

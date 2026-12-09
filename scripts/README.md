@@ -22,6 +22,8 @@ Normal validation scripts:
   `effigy check:oxide-routing`. Its one shell glob is the only list of
   maintained shell scripts and hooks; Python lint rules live in `ruff.toml`.
   Versions come from `config/pins.env`.
+- `ensure-pinned-ruff.sh` — supplies the pinned Ruff to `lint:python` from a
+  matching host install or a cached local venv.
 - `check-ci-script-parity.py` — the scripts CI calls and the scripts Effigy
   selectors call must be the same set. Each difference is listed in the script
   with its reason, and a listed entry that stops differing fails. Behind

@@ -108,7 +108,13 @@ PATH="$HOME/.local/share/swallowtail/ruff-0.17.6/bin:$PATH" \
 
 Prefix `PATH` on the one validation invocation only. Do not edit shell startup
 files. `pipx install ruff==0.17.6` or `uv tool install ruff==0.17.6` also
-work. Hosted CI installs the same Ruff pin into a venv for `effigy lint:scripts`.
+work. `effigy lint:scripts` provisions Ruff automatically through
+`scripts/ensure-pinned-ruff.sh`; it uses a matching host Ruff or a cached venv,
+and creates that venv on first use. The cache defaults to
+`~/.cache/swallowtail/pinned-ruff` (or `$XDG_CACHE_HOME/swallowtail/pinned-ruff`);
+`SWALLOWTAIL_PINNED_RUFF_CACHE` relocates or pre-seeds it. A first local install
+needs `python3` and package-index access. Hosted CI installs the same Ruff pin
+into its runner venv.
 
 ## Script Lint Prerequisite
 
@@ -117,9 +123,10 @@ maintained shell script and git hook), `lint:python` (Ruff over `scripts/`,
 rules in `ruff.toml`) and `lint:workflows` (actionlint over
 `.github/workflows`). Shellcheck and actionlint must be on `PATH` at the
 versions pinned in `config/pins.env` (`SWALLOWTAIL_SHELLCHECK_VERSION=0.11.0`,
-`SWALLOWTAIL_ACTIONLINT_VERSION=1.7.12`); the gate refuses any other version,
-and Ruff follows the prerequisite above. Hosted CI installs all three at these
-pins in the `stable-contracts` job.
+`SWALLOWTAIL_ACTIONLINT_VERSION=1.7.12`); the gate refuses any other version.
+Ruff follows the Python Format Prerequisite above, with local provisioning for
+`lint:scripts`. Hosted CI installs all three at these pins in the
+`stable-contracts` job.
 
 ## Pinned Node Prerequisite
 

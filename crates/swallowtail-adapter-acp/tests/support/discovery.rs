@@ -1,19 +1,11 @@
-use futures_executor::block_on;
-use std::{
-    collections::VecDeque,
-    sync::{Arc, Mutex},
-};
+use std::sync::Arc;
 use swallowtail_core::ExecutionHostId;
-use swallowtail_runtime::{
-    BoxFuture, Deadline, DeadlineObservation, HostServices, JoinedTask, MonotonicInstant,
-    ProcessExit, ProcessHandle, ProcessInputChunk, ProcessOutputChunk, ProcessOutputStream,
-    ProcessRequest, ProcessService, RuntimeFailure, ScopeId, ScopedTaskService, TimeService,
-};
+use swallowtail_runtime::HostServices;
+use swallowtail_testkit::{FakeClock, FakeTaskService, ScriptedProcess, ScriptedProcessService};
 
 #[derive(Clone)]
 pub struct DiscoveryHost {
-    output: Arc<Mutex<Option<VecDeque<ProcessOutputChunk>>>>,
-    process: Arc<Mutex<Option<ObservedProcess>>>,
+    processes: Arc<ScriptedProcessService>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -23,121 +15,26 @@ pub struct ObservedProcess {
 
 impl DiscoveryHost {
     pub fn new(version: &str) -> Self {
+        let process = ScriptedProcess::new().with_stdout(format!("{version}\n").into_bytes());
         Self {
-            output: Arc::new(Mutex::new(Some(
-                [ProcessOutputChunk::new(
-                    ProcessOutputStream::Stdout,
-                    format!("{version}\n").into_bytes(),
-                )]
-                .into_iter()
-                .collect(),
-            ))),
-            process: Arc::new(Mutex::new(None)),
+            processes: Arc::new(ScriptedProcessService::with_process(process)),
         }
     }
 
     pub fn services(&self, host: ExecutionHostId) -> HostServices {
         HostServices::new(host)
-            .with_task(Arc::new(ThreadTaskService))
-            .with_time(Arc::new(PendingTime))
-            .with_process(Arc::new(self.clone()))
+            .with_task(Arc::new(FakeTaskService::threaded()))
+            .with_time(Arc::new(FakeClock::default()))
+            .with_process(self.processes.clone())
     }
 
     pub fn observed_process(&self) -> Option<ObservedProcess> {
-        self.process
-            .lock()
-            .expect("fixture process lock poisoned")
-            .clone()
-    }
-}
-
-impl ProcessService for DiscoveryHost {
-    fn start(
-        &self,
-        _scope: ScopeId,
-        request: ProcessRequest,
-    ) -> BoxFuture<'static, Result<Box<dyn ProcessHandle>, RuntimeFailure>> {
-        *self.process.lock().expect("fixture process lock poisoned") = Some(ObservedProcess {
-            arguments: request.arguments().map(str::to_owned).collect(),
-        });
-        let output = self
-            .output
-            .lock()
-            .expect("fixture output lock poisoned")
-            .take()
-            .expect("fixture process starts once");
-        Box::pin(async move {
-            Ok(Box::new(VersionProcess(Mutex::new(output))) as Box<dyn ProcessHandle>)
-        })
-    }
-}
-
-struct VersionProcess(Mutex<VecDeque<ProcessOutputChunk>>);
-
-impl ProcessHandle for VersionProcess {
-    fn write_stdin(&self, _chunk: ProcessInputChunk) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(async { Ok(()) })
-    }
-
-    fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(async { Ok(()) })
-    }
-
-    fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-        let output = self
-            .0
-            .lock()
-            .expect("fixture output lock poisoned")
-            .pop_front();
-        Box::pin(async move { Ok(output) })
-    }
-
-    fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(async { Ok(()) })
-    }
-
-    fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(async { Ok(()) })
-    }
-
-    fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-        Box::pin(async { Ok(ProcessExit::new(true, Some(0))) })
-    }
-}
-
-struct ThreadTaskService;
-struct ThreadTask(Option<std::thread::JoinHandle<()>>);
-
-impl ScopedTaskService for ThreadTaskService {
-    fn spawn(
-        &self,
-        _scope: ScopeId,
-        task: BoxFuture<'static, ()>,
-    ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
-        Ok(Box::new(ThreadTask(Some(std::thread::spawn(move || {
-            block_on(task);
-        })))))
-    }
-}
-
-impl JoinedTask for ThreadTask {
-    fn join(mut self: Box<Self>) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
-        let handle = self.0.take().expect("fixture task joins once");
-        Box::pin(async move {
-            handle.join().expect("fixture task does not panic");
-            Ok(())
-        })
-    }
-}
-
-struct PendingTime;
-
-impl TimeService for PendingTime {
-    fn now(&self) -> MonotonicInstant {
-        MonotonicInstant::from_ticks(0)
-    }
-
-    fn wait_until(&self, _deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-        Box::pin(std::future::pending())
+        self.processes
+            .started_requests()
+            .into_iter()
+            .last()
+            .map(|request| ObservedProcess {
+                arguments: request.arguments().map(str::to_owned).collect(),
+            })
     }
 }

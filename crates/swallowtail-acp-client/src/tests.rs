@@ -6,20 +6,16 @@ use crate::{
 };
 use futures_executor::block_on;
 use serde_json::json;
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-};
+use std::sync::Arc;
 use swallowtail_core::{ExecutionHostId, ResourceAccess, ResourceRepresentation, SafeDiagnostic};
 use swallowtail_protocol_acp::{
     ACP_PROTOCOL_VERSION, DEFAULT_MAX_BUFFER_BYTES, DEFAULT_MAX_FRAME_BYTES, FramingLimits,
     decode_session_update,
 };
 use swallowtail_runtime::{
-    ActivityKind, ActivityLifecyclePhase, ActivityStatus, BoxFuture, HostServices,
-    InteractiveSessionHandle, JoinedTask, MaterializedResourceRef, OperationContent, ProcessExit,
-    ProcessHandle, ProcessInputChunk, ProcessOutputChunk, RequestId, ResourceLease, RuntimeFailure,
-    RuntimeTurnId, ScopeId, ScopedTaskService, TerminalStatus, TurnRequest, WorkingResourceRef,
+    ActivityKind, ActivityLifecyclePhase, ActivityStatus, HostServices, InteractiveSessionHandle,
+    MaterializedResourceRef, OperationContent, ProcessHandle, RequestId, ResourceLease,
+    RuntimeFailure, RuntimeTurnId, ScopeId, TerminalStatus, TurnRequest, WorkingResourceRef,
 };
 
 fn test_failure(code: &'static str, message: &'static str) -> RuntimeFailure {
@@ -81,79 +77,12 @@ fn test_resource_lease() -> ResourceLease {
     .with_filesystem(MaterializedResourceRef::new("/tmp/workspace").expect("valid path"))
 }
 
-struct EofProcess {
-    stdin_closed: AtomicBool,
-    stop_requested: AtomicBool,
-    force_stopped: AtomicBool,
-    waited: AtomicBool,
-}
-
-impl EofProcess {
-    fn new() -> Arc<Self> {
-        Arc::new(Self {
-            stdin_closed: AtomicBool::new(false),
-            stop_requested: AtomicBool::new(false),
-            force_stopped: AtomicBool::new(false),
-            waited: AtomicBool::new(false),
-        })
-    }
-}
-
-impl ProcessHandle for EofProcess {
-    fn write_stdin(&self, _chunk: ProcessInputChunk) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(async { Ok(()) })
-    }
-
-    fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        self.stdin_closed.store(true, Ordering::SeqCst);
-        Box::pin(async { Ok(()) })
-    }
-
-    fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-        Box::pin(async { Ok(None) })
-    }
-
-    fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        self.stop_requested.store(true, Ordering::SeqCst);
-        Box::pin(async { Ok(()) })
-    }
-
-    fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        self.force_stopped.store(true, Ordering::SeqCst);
-        Box::pin(async { Ok(()) })
-    }
-
-    fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-        self.waited.store(true, Ordering::SeqCst);
-        Box::pin(async { Ok(ProcessExit::new(true, Some(0))) })
-    }
-}
-
-struct NoopTask;
-
-impl JoinedTask for NoopTask {
-    fn join(self: Box<Self>) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
-        Box::pin(async { Ok(()) })
-    }
-}
-
-struct InlineTestTaskService;
-
-impl ScopedTaskService for InlineTestTaskService {
-    fn spawn(
-        &self,
-        _scope: ScopeId,
-        future: BoxFuture<'static, ()>,
-    ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
-        drop(future);
-        Ok(Box::new(NoopTask))
-    }
-}
+use swallowtail_testkit::{FakeTaskService, ScriptedProcess};
 
 #[test]
 fn closed_connection_rejects_new_requests_atomically() {
     block_on(async {
-        let process: Arc<dyn ProcessHandle> = EofProcess::new();
+        let process: Arc<dyn ProcessHandle> = Arc::new(ScriptedProcess::new());
         let transport = AcpTransport::stdio(
             process,
             FramingLimits::new(DEFAULT_MAX_FRAME_BYTES, DEFAULT_MAX_BUFFER_BYTES),
@@ -181,7 +110,7 @@ fn closed_connection_rejects_new_requests_atomically() {
 #[test]
 fn open_acp_session_closes_process_when_task_service_is_missing() {
     block_on(async {
-        let process = EofProcess::new();
+        let process = Arc::new(ScriptedProcess::new());
         let transport = AcpTransport::stdio(
             Arc::clone(&process) as Arc<dyn ProcessHandle>,
             FramingLimits::new(DEFAULT_MAX_FRAME_BYTES, DEFAULT_MAX_BUFFER_BYTES),
@@ -206,14 +135,14 @@ fn open_acp_session_closes_process_when_task_service_is_missing() {
             error.0.diagnostic().code(),
             "swallowtail.test.acp.task_missing"
         );
-        assert!(process.stdin_closed.load(Ordering::SeqCst));
-        assert!(process.stop_requested.load(Ordering::SeqCst));
+        assert!(process.stdin_closed());
+        assert!(process.request_stop_calls() > 0);
         assert!(
-            process.force_stopped.load(Ordering::SeqCst),
+            process.force_stop_calls() > 0,
             "an early validation failure must force-stop the spawned transport"
         );
         assert!(
-            process.waited.load(Ordering::SeqCst),
+            process.wait_calls() > 0,
             "an early validation failure must reap the spawned process"
         );
     });
@@ -222,13 +151,14 @@ fn open_acp_session_closes_process_when_task_service_is_missing() {
 #[test]
 fn start_turn_missing_task_service_does_not_wedge_session() {
     block_on(async {
-        let process = EofProcess::new();
+        let process = Arc::new(ScriptedProcess::new());
         let transport = AcpTransport::stdio(
             Arc::clone(&process) as Arc<dyn ProcessHandle>,
             FramingLimits::new(DEFAULT_MAX_FRAME_BYTES, DEFAULT_MAX_BUFFER_BYTES),
         );
         let host = ExecutionHostId::new("local").expect("valid host");
-        let services = HostServices::new(host.clone()).with_task(Arc::new(InlineTestTaskService));
+        let services =
+            HostServices::new(host.clone()).with_task(Arc::new(FakeTaskService::inline()));
         let mut session = open_acp_session(
             transport,
             AcpSessionOpenContext {
@@ -480,55 +410,11 @@ fn mcp_placement_zeroizes_url_and_header_values_on_wipe() {
 
 #[test]
 fn duplicate_correlation_id_does_not_clobber_live_waiter() {
-    use std::sync::Mutex;
-
-    struct SingleResponseProcess {
-        output: Mutex<Option<Vec<u8>>>,
-    }
-
-    impl ProcessHandle for SingleResponseProcess {
-        fn write_stdin(
-            &self,
-            _chunk: ProcessInputChunk,
-        ) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-            let chunk = self
-                .output
-                .lock()
-                .expect("output lock")
-                .take()
-                .map(|bytes| {
-                    ProcessOutputChunk::new(swallowtail_runtime::ProcessOutputStream::Stdout, bytes)
-                });
-            Box::pin(async move { Ok(chunk) })
-        }
-
-        fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-            Box::pin(async { Ok(ProcessExit::new(true, Some(0))) })
-        }
-    }
-
     block_on(async {
-        let process: Arc<dyn ProcessHandle> = Arc::new(SingleResponseProcess {
-            output: Mutex::new(Some(
+        let process: Arc<dyn ProcessHandle> =
+            Arc::new(ScriptedProcess::new().with_stdout(
                 b"{\"jsonrpc\":\"2.0\",\"id\":42,\"result\":{\"ok\":true}}\n".to_vec(),
-            )),
-        });
+            ));
         let transport = AcpTransport::stdio(
             process,
             FramingLimits::new(DEFAULT_MAX_FRAME_BYTES, DEFAULT_MAX_BUFFER_BYTES),
@@ -566,7 +452,7 @@ fn duplicate_correlation_id_does_not_clobber_live_waiter() {
 #[test]
 fn dropped_pending_responses_do_not_exhaust_correlation_limit() {
     block_on(async {
-        let process: Arc<dyn ProcessHandle> = EofProcess::new();
+        let process: Arc<dyn ProcessHandle> = Arc::new(ScriptedProcess::new());
         let transport = AcpTransport::stdio(
             process,
             FramingLimits::new(DEFAULT_MAX_FRAME_BYTES, DEFAULT_MAX_BUFFER_BYTES),
@@ -615,56 +501,10 @@ fn dropped_pending_responses_do_not_exhaust_correlation_limit() {
 
 #[test]
 fn dropped_pending_response_preserves_correlation_for_late_reply_and_blocks_id_reuse() {
-    use std::collections::VecDeque;
-    use std::sync::Mutex;
-
-    struct ScriptedProcess {
-        outputs: Mutex<VecDeque<Vec<u8>>>,
-    }
-
-    impl ProcessHandle for ScriptedProcess {
-        fn write_stdin(
-            &self,
-            _chunk: ProcessInputChunk,
-        ) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-            let chunk = self
-                .outputs
-                .lock()
-                .expect("output lock")
-                .pop_front()
-                .map(|bytes| {
-                    ProcessOutputChunk::new(swallowtail_runtime::ProcessOutputStream::Stdout, bytes)
-                });
-            Box::pin(async move { Ok(chunk) })
-        }
-
-        fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-            Box::pin(async { Ok(ProcessExit::new(true, Some(0))) })
-        }
-    }
-
     block_on(async {
-        let process: Arc<dyn ProcessHandle> = Arc::new(ScriptedProcess {
-            outputs: Mutex::new(VecDeque::from([
-                b"{\"jsonrpc\":\"2.0\",\"id\":100,\"result\":{\"from\":\"a\"}}\n{\"jsonrpc\":\"2.0\",\"id\":101,\"result\":{\"from\":\"b\"}}\n".to_vec(),
-            ])),
-        });
+        let process: Arc<dyn ProcessHandle> = Arc::new(ScriptedProcess::new().with_stdout(
+            b"{\"jsonrpc\":\"2.0\",\"id\":100,\"result\":{\"from\":\"a\"}}\n{\"jsonrpc\":\"2.0\",\"id\":101,\"result\":{\"from\":\"b\"}}\n".to_vec(),
+        ));
         let transport = AcpTransport::stdio(
             process,
             FramingLimits::new(DEFAULT_MAX_FRAME_BYTES, DEFAULT_MAX_BUFFER_BYTES),
@@ -705,11 +545,9 @@ fn dropped_pending_response_preserves_correlation_for_late_reply_and_blocks_id_r
         assert_eq!(reply_b, json!({"from": "b"}));
 
         // A duplicate reply for an already-settled abandoned id must still fail with unknown_response.
-        let dup_process: Arc<dyn ProcessHandle> = Arc::new(ScriptedProcess {
-            outputs: Mutex::new(VecDeque::from([
-                b"{\"jsonrpc\":\"2.0\",\"id\":200,\"result\":{\"from\":\"a1\"}}\n{\"jsonrpc\":\"2.0\",\"id\":200,\"result\":{\"from\":\"a2\"}}\n".to_vec(),
-            ])),
-        });
+        let dup_process: Arc<dyn ProcessHandle> = Arc::new(ScriptedProcess::new().with_stdout(
+            b"{\"jsonrpc\":\"2.0\",\"id\":200,\"result\":{\"from\":\"a1\"}}\n{\"jsonrpc\":\"2.0\",\"id\":200,\"result\":{\"from\":\"a2\"}}\n".to_vec(),
+        ));
         let dup_transport = AcpTransport::stdio(
             dup_process,
             FramingLimits::new(DEFAULT_MAX_FRAME_BYTES, DEFAULT_MAX_BUFFER_BYTES),
@@ -740,56 +578,10 @@ fn dropped_pending_response_preserves_correlation_for_late_reply_and_blocks_id_r
 
 #[test]
 fn abandoned_correlation_saturation_preserves_first_id_and_recovers_on_settlement() {
-    use std::collections::VecDeque;
-    use std::sync::Mutex;
-
-    struct ScriptedProcess {
-        outputs: Mutex<VecDeque<Vec<u8>>>,
-    }
-
-    impl ProcessHandle for ScriptedProcess {
-        fn write_stdin(
-            &self,
-            _chunk: ProcessInputChunk,
-        ) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-            let chunk = self
-                .outputs
-                .lock()
-                .expect("output lock")
-                .pop_front()
-                .map(|bytes| {
-                    ProcessOutputChunk::new(swallowtail_runtime::ProcessOutputStream::Stdout, bytes)
-                });
-            Box::pin(async move { Ok(chunk) })
-        }
-
-        fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-            Box::pin(async { Ok(ProcessExit::new(true, Some(0))) })
-        }
-    }
-
     block_on(async {
-        let process: Arc<dyn ProcessHandle> = Arc::new(ScriptedProcess {
-            outputs: Mutex::new(VecDeque::from([
-                b"{\"jsonrpc\":\"2.0\",\"id\":1000,\"result\":{\"from\":\"first-abandoned\"}}\n{\"jsonrpc\":\"2.0\",\"id\":2000,\"result\":{\"from\":\"live-b\"}}\n".to_vec(),
-            ])),
-        });
+        let process: Arc<dyn ProcessHandle> = Arc::new(ScriptedProcess::new().with_stdout(
+            b"{\"jsonrpc\":\"2.0\",\"id\":1000,\"result\":{\"from\":\"first-abandoned\"}}\n{\"jsonrpc\":\"2.0\",\"id\":2000,\"result\":{\"from\":\"live-b\"}}\n".to_vec(),
+        ));
         let transport = AcpTransport::stdio(
             process,
             FramingLimits::new(DEFAULT_MAX_FRAME_BYTES, DEFAULT_MAX_BUFFER_BYTES),
@@ -1474,7 +1266,7 @@ fn reject_permission_forwards_tool_call_id_to_turn_sink() {
         fn fail(&self, _error: &RuntimeFailure) {}
     }
 
-    let process = EofProcess::new();
+    let process = Arc::new(ScriptedProcess::new());
     let connection = AcpConnection::new(
         AcpTransport::stdio(
             process as Arc<dyn ProcessHandle>,

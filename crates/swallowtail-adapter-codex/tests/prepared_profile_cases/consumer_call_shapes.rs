@@ -73,7 +73,7 @@ fn soundcheck_prepared_exec() -> swallowtail_adapter_codex::CodexPreparedIntegra
             HostServiceKind::WorkingResource,
         ],
     )
-    .with_time(Arc::new(PendingTime));
+    .with_time(Arc::new(swallowtail_testkit::FakeClock::default()));
     block_on(prepare_codex(input, probe, services)).expect("Soundcheck exec prepares")
 }
 
@@ -125,7 +125,7 @@ fn soundcheck_run_services(
             HostServiceKind::Network,
         ],
     )
-    .with_time(Arc::new(PendingTime))
+    .with_time(Arc::new(swallowtail_testkit::FakeClock::default()))
 }
 
 #[test]

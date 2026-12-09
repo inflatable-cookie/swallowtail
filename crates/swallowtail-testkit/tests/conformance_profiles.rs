@@ -1,30 +1,20 @@
 use std::sync::OnceLock;
 use swallowtail_testkit::{
-    ConformanceAssertion, ConformanceReport, SyntheticProfile,
+    SyntheticContractCheck, SyntheticProfile, SyntheticProfileReport,
     run_acp_single_turn_projection_assertions, run_all_synthetic_profiles,
     run_harness_rpc_contract_assertions, run_structured_harness_native_boundary_assertions,
 };
 
-fn shared_profiles() -> &'static [ConformanceReport] {
-    static REPORTS: OnceLock<Vec<ConformanceReport>> = OnceLock::new();
+fn shared_profiles() -> &'static [SyntheticProfileReport] {
+    static REPORTS: OnceLock<Vec<SyntheticProfileReport>> = OnceLock::new();
     REPORTS.get_or_init(run_all_synthetic_profiles)
 }
 
-const COMMON_ASSERTIONS: [ConformanceAssertion; 14] = [
-    ConformanceAssertion::PreflightBeforeSideEffects,
-    ConformanceAssertion::BoundSelection,
-    ConformanceAssertion::StalePlanRejected,
-    ConformanceAssertion::OrderedEvents,
-    ConformanceAssertion::SingleTerminalOutcome,
-    ConformanceAssertion::SemanticOverflowFails,
-    ConformanceAssertion::CancellationAndTimeoutDistinct,
-    ConformanceAssertion::CleanupRemainsVisible,
-    ConformanceAssertion::ExternalOwnershipPreserved,
-    ConformanceAssertion::Redaction,
-    ConformanceAssertion::ScopedInputs,
-    ConformanceAssertion::SchemaTransportOnly,
-    ConformanceAssertion::ExtensionPolicyExplicit,
-    ConformanceAssertion::NoImplicitFallback,
+const COMMON_CHECKS: [SyntheticContractCheck; 4] = [
+    SyntheticContractCheck::PreflightAndBinding,
+    SyntheticContractCheck::EventAndTerminalChannels,
+    SyntheticContractCheck::CancellationAndCleanup,
+    SyntheticContractCheck::ScopedHostServices,
 ];
 
 #[test]
@@ -33,10 +23,10 @@ fn all_retained_profiles_cover_every_common_contract_assertion() {
     assert_eq!(reports.len(), 7);
 
     for report in reports {
-        for assertion in COMMON_ASSERTIONS {
+        for check in COMMON_CHECKS {
             assert!(
-                report.covers(assertion),
-                "{:?} missed {assertion:?}",
+                report.covers(check),
+                "{:?} missed {check:?}",
                 report.profile()
             );
         }
@@ -49,40 +39,40 @@ fn each_profile_proves_its_shape_specific_boundary() {
     let expected = [
         (
             SyntheticProfile::OneShotStructuredCli,
-            ConformanceAssertion::ProcessLifecycle,
+            SyntheticContractCheck::ProcessServiceContract,
         ),
         (
             SyntheticProfile::LongLivedRpcHarness,
-            ConformanceAssertion::SessionLifecycle,
+            SyntheticContractCheck::SessionAndCallbackContract,
         ),
         (
             SyntheticProfile::LongLivedAcpHarness,
-            ConformanceAssertion::WorkingResourceCallback,
+            SyntheticContractCheck::SessionAndCallbackContract,
         ),
         (
             SyntheticProfile::PersistentAcpHarness,
-            ConformanceAssertion::PersistentSessionLifecycle,
+            SyntheticContractCheck::PersistentSessionContract,
         ),
         (
             SyntheticProfile::RemoteAcpHarness,
-            ConformanceAssertion::RemoteAcpConnectionLifecycle,
+            SyntheticContractCheck::RemoteAndAttachedTransport,
         ),
         (
             SyntheticProfile::HostedDirectApi,
-            ConformanceAssertion::HostedApiNeedsNoProcess,
+            SyntheticContractCheck::RemoteAndAttachedTransport,
         ),
         (
             SyntheticProfile::AttachedNetworkHarness,
-            ConformanceAssertion::AttachedNetworkHarnessLifecycle,
+            SyntheticContractCheck::RemoteAndAttachedTransport,
         ),
     ];
 
-    for (profile, assertion) in expected {
+    for (profile, check) in expected {
         let report = reports
             .iter()
             .find(|report| report.profile() == profile)
             .expect("profile report exists");
-        assert!(report.covers(assertion));
+        assert!(report.covers(check));
     }
 }
 
@@ -90,26 +80,18 @@ fn each_profile_proves_its_shape_specific_boundary() {
 fn rpc_assertion_pack_proves_scheduling_ui_policy_and_version_without_a_new_profile() {
     let report = run_harness_rpc_contract_assertions();
     assert_eq!(report.profile(), SyntheticProfile::LongLivedRpcHarness);
-    for assertion in [
-        ConformanceAssertion::InterfaceVersionQualified,
-        ConformanceAssertion::HarnessPolicyExact,
-        ConformanceAssertion::HarnessScheduling,
-        ConformanceAssertion::CommandAcknowledgement,
-        ConformanceAssertion::HarnessUiRelay,
-    ] {
-        assert!(report.covers(assertion), "missing {assertion:?}");
-    }
+    assert!(report.covers(SyntheticContractCheck::HarnessPolicyAndVersion));
 }
 
 #[test]
 fn acp_projection_pack_proves_one_turn_retention_callback_and_close_boundaries() {
     let report = run_acp_single_turn_projection_assertions();
     assert_eq!(report.profile(), SyntheticProfile::LongLivedAcpHarness);
-    for assertion in [
-        ConformanceAssertion::SessionLifecycle,
-        ConformanceAssertion::CallbackExchange,
+    for check in [
+        SyntheticContractCheck::SessionAndCallbackContract,
+        SyntheticContractCheck::PersistentSessionContract,
     ] {
-        assert!(report.covers(assertion), "missing {assertion:?}");
+        assert!(report.covers(check), "missing {check:?}");
     }
 }
 
@@ -121,17 +103,13 @@ fn persistent_acp_profile_adds_lifecycle_write_auth_and_ambient_boundaries() {
         .find(|report| report.profile() == SyntheticProfile::PersistentAcpHarness)
         .expect("persistent ACP profile report exists");
 
-    for assertion in [
-        ConformanceAssertion::SessionLifecycle,
-        ConformanceAssertion::ProcessLifecycle,
-        ConformanceAssertion::PersistentSessionLifecycle,
-        ConformanceAssertion::ReplayPhase,
-        ConformanceAssertion::WorkingResourceWriteCallback,
-        ConformanceAssertion::AmbientHarnessAuthority,
-        ConformanceAssertion::DelegatedAuthentication,
-        ConformanceAssertion::HostTopologyPreserved,
+    for check in [
+        SyntheticContractCheck::SessionAndCallbackContract,
+        SyntheticContractCheck::ProcessServiceContract,
+        SyntheticContractCheck::PersistentSessionContract,
+        SyntheticContractCheck::RemoteAndAttachedTransport,
     ] {
-        assert!(persistent.covers(assertion));
+        assert!(persistent.covers(check));
     }
 }
 
@@ -143,24 +121,18 @@ fn hosted_profile_proves_contract_014_foundations() {
         .find(|report| report.profile() == SyntheticProfile::HostedDirectApi)
         .expect("hosted profile report exists");
 
-    for assertion in [
-        ConformanceAssertion::HostedEndpointCredentialBinding,
-        ConformanceAssertion::DirectRunNoResource,
-    ] {
-        assert!(hosted.covers(assertion));
-    }
+    assert!(hosted.covers(SyntheticContractCheck::RemoteAndAttachedTransport));
 }
 
 #[test]
 fn structured_harness_assertion_pack_proves_contract_023_without_a_new_profile() {
     let report = run_structured_harness_native_boundary_assertions();
     assert_eq!(report.profile(), SyntheticProfile::OneShotStructuredCli);
-    for assertion in [
-        ConformanceAssertion::AmbientHarnessAuthority,
-        ConformanceAssertion::DurableRetentionExplicit,
-        ConformanceAssertion::NativeBudgetIndependent,
+    for check in [
+        SyntheticContractCheck::PersistentSessionContract,
+        SyntheticContractCheck::HarnessPolicyAndVersion,
     ] {
-        assert!(report.covers(assertion), "missing {assertion:?}");
+        assert!(report.covers(check), "missing {check:?}");
     }
 }
 

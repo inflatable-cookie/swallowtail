@@ -1,23 +1,25 @@
-use crate::{EndpointDescriptor, EndpointPreset, PreparationInput, PreparedChat, PreparedRun};
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::{TcpListener, TcpStream};
 use std::num::NonZeroU64;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
+use swallowtail_adapter_openai_compatible::{
+    EndpointDescriptor, EndpointPreset, PreparationInput, PreparedChat, PreparedRun,
+    prepare as prepare_chat,
+};
 use swallowtail_core::{
     AccessProfile, AccessProfileId, AccessStatus, ConfiguredInstanceId, CredentialMechanism,
-    CredentialState, EndpointAudience, EndpointAuthorization, EntitlementMetering,
-    EntitlementState, ExecutionHostId, InstanceRevision, InstanceTargetRef, ModelId, ModelRoute,
-    ModelRouteId, ModelRouteRevision, RuntimeReadiness, SafeDiagnostic, SupportAuthority,
+    CredentialState, EndpointAuthorization, EntitlementMetering, EntitlementState, ExecutionHostId,
+    InstanceRevision, InstanceTargetRef, ModelId, ModelRoute, ModelRouteId, ModelRouteRevision,
+    RuntimeReadiness, SupportAuthority,
 };
 use swallowtail_host_local::{LocalProcessHost, LocalProcessLimits};
 use swallowtail_runtime::{
-    BlockingJob, BlockingWorkService, BoxFuture, CleanupOutcome, CredentialLease, CredentialRef,
-    CredentialService, Deadline, EndpointRef, HostServices, OperationContent, OperationPolicy,
-    PreparedAccessEvidence, RequestId, RuntimeFailure, ScopeId, SecretLease, StructuredRunRequest,
+    CredentialRef, CredentialService, Deadline, EndpointRef, HostServices, OperationContent,
+    OperationPolicy, PreparedAccessEvidence, RequestId, StructuredRunRequest,
 };
+use swallowtail_testkit::{FakeBlockingWorkService, FakeCredentialService};
 
 const FIXTURE_KEY: &str = "fixture-only-bearer-key";
 const SOCKET_BOUND: Duration = Duration::from_secs(7);
@@ -102,7 +104,6 @@ pub enum Reply {
 
 pub struct FakeServer {
     pub base: String,
-    pub address: SocketAddr,
     worker: Option<JoinHandle<()>>,
 }
 
@@ -124,7 +125,6 @@ impl FakeServer {
         });
         Self {
             base,
-            address,
             worker: Some(worker),
         }
     }
@@ -302,7 +302,7 @@ pub fn prepare_with_credentials(
         .build_services(ExecutionHostId::new("fixture.host").unwrap())
         .services()
         .clone()
-        .with_blocking_work(Arc::new(ThreadedBlocking));
+        .with_blocking_work(Arc::new(FakeBlockingWorkService::threaded()));
     let profile = AccessProfileId::new("fixture.access").unwrap();
     let authority = SupportAuthority::ProviderSupported;
     let (access, credential_state, services) = if let Some(credentials) = credentials {
@@ -337,7 +337,7 @@ pub fn prepare_with_credentials(
         RuntimeReadiness::Ready,
         authority,
     ));
-    let chat = crate::prepare(
+    let chat = prepare_chat(
         endpoint,
         PreparationInput {
             instance_id: ConfiguredInstanceId::new("fixture.instance").unwrap(),
@@ -374,79 +374,6 @@ impl Fixture {
     }
 }
 
-pub struct FixtureCredentials {
-    audience: EndpointAudience,
-    acquired: AtomicUsize,
-    released: AtomicUsize,
-}
-
-impl FixtureCredentials {
-    pub fn new(audience: &str) -> Self {
-        Self {
-            audience: EndpointAudience::new(audience).unwrap(),
-            acquired: AtomicUsize::new(0),
-            released: AtomicUsize::new(0),
-        }
-    }
-
-    pub fn assert_settled(&self, exchanges: usize) {
-        assert_eq!(self.acquired.load(Ordering::SeqCst), exchanges);
-        assert_eq!(self.released.load(Ordering::SeqCst), exchanges);
-    }
-}
-
-impl CredentialService for FixtureCredentials {
-    fn acquire(
-        &self,
-        scope: ScopeId,
-        reference: CredentialRef,
-        audience: EndpointAudience,
-    ) -> BoxFuture<'static, Result<CredentialLease, RuntimeFailure>> {
-        assert_eq!(audience, self.audience);
-        assert_eq!(reference.as_host_value(), "fixture.credential");
-        self.acquired.fetch_add(1, Ordering::SeqCst);
-        Box::pin(async move {
-            Ok(CredentialLease::Secret(SecretLease::new(
-                scope,
-                reference,
-                FIXTURE_KEY.as_bytes().to_vec(),
-                audience,
-            )))
-        })
-    }
-
-    fn release(&self, lease: CredentialLease) -> BoxFuture<'static, CleanupOutcome> {
-        assert_eq!(lease.audience(), &self.audience);
-        assert_eq!(lease.reference().as_host_value(), "fixture.credential");
-        self.released.fetch_add(1, Ordering::SeqCst);
-        Box::pin(async move {
-            drop(lease);
-            CleanupOutcome::Clean
-        })
-    }
-}
-
-struct ThreadedBlocking;
-
-impl BlockingWorkService for ThreadedBlocking {
-    fn run(
-        &self,
-        _scope: ScopeId,
-        job: BlockingJob,
-    ) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
-        let (send, receive) = futures_channel::oneshot::channel();
-        let worker = thread::spawn(move || {
-            let _ = send.send(job());
-        });
-        Box::pin(async move {
-            let result = receive.await;
-            worker.join().map_err(|_| {
-                RuntimeFailure::new(SafeDiagnostic::new(
-                    "fixture.blocking_failed",
-                    "The fake facade blocking worker failed",
-                ))
-            })?;
-            result.expect("blocking worker sent its result")
-        })
-    }
+pub fn fixture_credentials() -> FakeCredentialService {
+    FakeCredentialService::secret(FIXTURE_KEY.as_bytes().to_vec())
 }

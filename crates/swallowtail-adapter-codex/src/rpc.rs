@@ -440,49 +440,10 @@ mod tests {
     use crate::turn_state::ActiveTurn;
     use serde_json::{Value, json};
     use std::collections::BTreeSet;
-    use std::sync::{Arc, Mutex};
+    use std::sync::Arc;
     use swallowtail_core::{ExecutionHostId, ProviderRequestPolicy};
-    use swallowtail_runtime::{
-        BoxFuture, HostServices, ProcessExit, ProcessHandle, ProcessInputChunk, ProcessOutputChunk,
-        RuntimeFailure, RuntimeTurnId,
-    };
-
-    #[derive(Default)]
-    struct RecordingProcess {
-        writes: Mutex<Vec<Value>>,
-    }
-
-    impl ProcessHandle for RecordingProcess {
-        fn write_stdin(
-            &self,
-            chunk: ProcessInputChunk,
-        ) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            let parsed: Value =
-                serde_json::from_slice(chunk.bytes()).expect("written RPC frame is valid JSON");
-            self.writes.lock().expect("writes lock").push(parsed);
-            Box::pin(async { Ok(()) })
-        }
-
-        fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-            Box::pin(async { Ok(None) })
-        }
-
-        fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-            Box::pin(async { Ok(ProcessExit::new(true, Some(0))) })
-        }
-    }
+    use swallowtail_runtime::{HostServices, ProcessHandle, RuntimeTurnId};
+    use swallowtail_testkit::ScriptedProcess;
 
     #[test]
     fn ignored_responses_evicts_oldest_entries_at_capacity() {
@@ -502,7 +463,7 @@ mod tests {
 
     #[test]
     fn late_non_tool_server_request_on_stopping_turn_is_rejected_without_tearing_down_session() {
-        let process = Arc::new(RecordingProcess::default());
+        let process = Arc::new(ScriptedProcess::new());
         let services = HostServices::new(
             ExecutionHostId::new("codex.app-server.late-request-test").expect("host id"),
         );
@@ -539,7 +500,11 @@ mod tests {
         futures_executor::block_on(connection.dispatch(&late_request))
             .expect("late non-tool server request on stopping turn must not fail the session");
 
-        let writes = process.writes.lock().expect("writes lock");
+        let writes: Vec<Value> = process
+            .written_stdin()
+            .into_iter()
+            .map(|bytes| serde_json::from_slice(&bytes).expect("written RPC frame is valid JSON"))
+            .collect();
         assert_eq!(writes.len(), 1);
         assert_eq!(writes[0]["id"], json!(99));
         assert_eq!(writes[0]["error"]["code"], json!(-32601));

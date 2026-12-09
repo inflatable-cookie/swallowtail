@@ -188,32 +188,6 @@ fn fixture_failure() -> RuntimeFailure {
     ))
 }
 
-struct FailSecondSpawnTaskService {
-    spawns: AtomicUsize,
-    counts: Arc<LifecycleCounts>,
-}
-
-impl ScopedTaskService for FailSecondSpawnTaskService {
-    fn spawn(
-        &self,
-        _scope: ScopeId,
-        task: BoxFuture<'static, ()>,
-    ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
-        if self.spawns.fetch_add(1, Ordering::SeqCst) >= 1 {
-            return Err(fixture_failure());
-        }
-        let (sender, completed) = oneshot::channel();
-        thread::spawn(move || {
-            block_on(task);
-            let _ = sender.send(());
-        });
-        Ok(Box::new(ThreadTask {
-            completed,
-            counts: Arc::clone(&self.counts),
-        }))
-    }
-}
-
 pub(super) async fn full_events_channel_close_does_not_deadlock() {
     let (endpoint, server) = termination_server(true).await;
     let counts = Arc::new(LifecycleCounts::default());
@@ -310,14 +284,14 @@ pub(super) async fn deadline_task_spawn_failure_joins_connection_task() {
     let base = Arc::new(ThreadServices {
         counts: Arc::clone(&counts),
     });
-    let fail_second = Arc::new(FailSecondSpawnTaskService {
-        spawns: AtomicUsize::new(0),
-        counts: Arc::clone(&counts),
-    });
+    let fail_second = Arc::new(swallowtail_testkit::FakeTaskService::fail_after(
+        1,
+        fixture_failure(),
+    ));
     let time = Arc::new(ElapsedTimeService::new());
     let deadline = time.deadline(std::time::Duration::from_secs(5));
     let services = HostServices::new(ExecutionHostId::new("fixture.host.spawn-fail").unwrap())
-        .with_task(fail_second)
+        .with_task(fail_second.clone())
         .with_blocking_work(base.clone())
         .with_time(time)
         .with_network(base);
@@ -335,7 +309,7 @@ pub(super) async fn deadline_task_spawn_failure_joins_connection_task() {
     .err()
     .expect("spawn failure returns Err");
     assert_eq!(err.kind(), RemoteAcpErrorKind::HostServiceMissing);
-    assert_eq!(counts.task_joined.load(Ordering::SeqCst), 1);
+    assert_eq!(fail_second.joined_count(), 1);
     assert_eq!(counts.blocking_completed.load(Ordering::SeqCst), 1);
     drop(server);
 }

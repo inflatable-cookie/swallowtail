@@ -1,7 +1,7 @@
 use crate::profile_fixture::restrictive_rpc_policy;
 use crate::{
-    CallbackExchangeFixture, ConformanceAssertion, ConformanceReport, ProfilePreflightFixture,
-    SyntheticProfile, successful_callback_response,
+    CallbackExchangeFixture, ProfilePreflightFixture, SyntheticContractCheck, SyntheticProfile,
+    SyntheticProfileReport, successful_callback_response,
 };
 use std::collections::VecDeque;
 use swallowtail_core::{
@@ -18,17 +18,13 @@ use swallowtail_runtime::{
     RuntimeTurnId,
 };
 
-pub(crate) fn run() -> ConformanceReport {
-    let mut report = ConformanceReport::new(SyntheticProfile::LongLivedRpcHarness);
+pub(crate) fn run() -> SyntheticProfileReport {
+    let mut report = SyntheticProfileReport::new(SyntheticProfile::LongLivedRpcHarness);
     assert_preflight_contract();
     assert_scheduling_contract();
     assert_ui_relay_contract();
 
-    report.record(ConformanceAssertion::InterfaceVersionQualified);
-    report.record(ConformanceAssertion::HarnessPolicyExact);
-    report.record(ConformanceAssertion::HarnessScheduling);
-    report.record(ConformanceAssertion::CommandAcknowledgement);
-    report.record(ConformanceAssertion::HarnessUiRelay);
+    report.record(SyntheticContractCheck::HarnessPolicyAndVersion);
     report
 }
 

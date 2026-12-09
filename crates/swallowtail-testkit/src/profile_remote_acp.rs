@@ -1,7 +1,7 @@
 use crate::{
-    CallbackExchangeFixture, CommonContract, ConformanceAssertion, ConformanceReport,
-    ExecutionTopologyFixture, ProfilePreflightFixture, RecordedHostCall, RecordingHostServices,
-    RecordingOutcome, SyntheticProfile, poll_immediate, remote_acp_requirements,
+    CallbackExchangeFixture, CommonContract, ExecutionTopologyFixture, ProfilePreflightFixture,
+    RecordedHostCall, RecordingHostServices, RecordingOutcome, SyntheticContractCheck,
+    SyntheticProfile, SyntheticProfileReport, poll_immediate, remote_acp_requirements,
     successful_callback_response,
 };
 use swallowtail_core::{
@@ -13,14 +13,14 @@ use swallowtail_runtime::{
     ScopeId,
 };
 
-pub(crate) fn run() -> ConformanceReport {
+pub(crate) fn run() -> SyntheticProfileReport {
     run_with_common_contract(&CommonContract::prove())
 }
 
 /// Runs this profile, recording an already-proved shared contract.
-pub(crate) fn run_with_common_contract(common: &CommonContract) -> ConformanceReport {
+pub(crate) fn run_with_common_contract(common: &CommonContract) -> SyntheticProfileReport {
     let profile = SyntheticProfile::RemoteAcpHarness;
-    let mut report = ConformanceReport::new(profile);
+    let mut report = SyntheticProfileReport::new(profile);
     common.record_on(&mut report);
 
     assert_exact_preflight(profile);
@@ -28,13 +28,8 @@ pub(crate) fn run_with_common_contract(common: &CommonContract) -> ConformanceRe
     assert_callback_exchange();
     assert_topology_and_joined_work(profile);
 
-    report.record(ConformanceAssertion::SessionLifecycle);
-    report.record(ConformanceAssertion::CallbackExchange);
-    report.record(ConformanceAssertion::HostTopologyPreserved);
-    report.record(ConformanceAssertion::RemoteAcpConnectionLifecycle);
-    report.record(ConformanceAssertion::RemoteAcpAffinityScoped);
-    report.record(ConformanceAssertion::RemoteAcpNoRecovery);
-    report.record(ConformanceAssertion::RemoteAcpVersionAxesSeparate);
+    report.record(SyntheticContractCheck::SessionAndCallbackContract);
+    report.record(SyntheticContractCheck::RemoteAndAttachedTransport);
     report
 }
 

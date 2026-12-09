@@ -16,10 +16,10 @@ use swallowtail_core::{
     InterfaceVersionAxis, RuntimeReadiness, SupportAuthority,
 };
 use swallowtail_runtime::{
-    AccessEvidenceProvenance, AccessEvidenceSourceId, BoxFuture, CancellationControl, Deadline,
-    DeadlineObservation, DiscoveryCancellation, EnvironmentRef, ExecutableRef,
-    InstalledExecutableTarget, MonotonicInstant, PreparationStage, PreparedAccessEvidence,
-    ProcessHandle, ProcessRequest, ProcessService, RequestId, RuntimeFailure, ScopeId, TimeService,
+    AccessEvidenceProvenance, AccessEvidenceSourceId, CancellationControl, Deadline,
+    DiscoveryCancellation, EnvironmentRef, ExecutableRef, InstalledExecutableTarget,
+    MonotonicInstant, PreparationStage, PreparedAccessEvidence, ProcessService, RequestId,
+    RuntimeFailure, ScopeId,
 };
 use swallowtail_testkit::RecordingHostServices;
 
@@ -27,7 +27,12 @@ use swallowtail_testkit::RecordingHostServices;
 fn process_spawn_output_exit_and_cleanup_failures_keep_their_stages() {
     let cases: Vec<(Arc<dyn ProcessService>, PreparationStage, &'static str)> = vec![
         (
-            Arc::new(StartFailure),
+            Arc::new(swallowtail_testkit::ScriptedProcessService::failing(
+                RuntimeFailure::new(swallowtail_core::SafeDiagnostic::new(
+                    "swallowtail.codex.fixture_spawn_failed",
+                    "Fixture process did not start",
+                )),
+            )),
             PreparationStage::ProcessSpawn,
             "swallowtail.codex.discovery_spawn_failed",
         ),
@@ -257,34 +262,5 @@ fn services(
     host: ExecutionHostId,
     process: Arc<dyn swallowtail_runtime::ProcessService>,
 ) -> swallowtail_runtime::HostServices {
-    host_services_for(host, process).with_time(Arc::new(PendingTime))
-}
-
-struct PendingTime;
-
-impl TimeService for PendingTime {
-    fn now(&self) -> MonotonicInstant {
-        MonotonicInstant::from_ticks(0)
-    }
-
-    fn wait_until(&self, _deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-        Box::pin(std::future::pending())
-    }
-}
-
-struct StartFailure;
-
-impl ProcessService for StartFailure {
-    fn start(
-        &self,
-        _scope: ScopeId,
-        _request: ProcessRequest,
-    ) -> BoxFuture<'static, Result<Box<dyn ProcessHandle>, RuntimeFailure>> {
-        Box::pin(async {
-            Err(RuntimeFailure::new(swallowtail_core::SafeDiagnostic::new(
-                "swallowtail.codex.fixture_spawn_failed",
-                "Fixture process did not start",
-            )))
-        })
-    }
+    host_services_for(host, process).with_time(Arc::new(swallowtail_testkit::FakeClock::default()))
 }

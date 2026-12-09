@@ -17,20 +17,18 @@ pub use preflight::{
 #[allow(unused_imports)]
 pub use resume::{session_resume_binding, session_resume_binding_for};
 
-use futures_executor::block_on;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::thread::{self, JoinHandle};
+use std::thread;
 use swallowtail_core::{
     ExecutionHostId, HarnessConfigurationPosture, HostServiceKind, SafeDiagnostic,
 };
 use swallowtail_runtime::{
-    BoxFuture, CleanupOutcome, Deadline, DeadlineObservation, HostServices,
-    InteractiveSessionHandle, JoinedTask, MonotonicInstant, ProcessExit, ProcessHandle,
-    ProcessInputChunk, ProcessOutputChunk, ProcessOutputStream, ProcessRequest, ProcessService,
-    RuntimeFailure, ScopeId, ScopedTaskService, SessionAccessPolicy, SessionCleanupRequest,
-    SessionPlanAgreement, TimeService, WorkingResourceRef,
+    BoxFuture, CleanupOutcome, Deadline, HostServices, InteractiveSessionHandle, MonotonicInstant,
+    ProcessExit, ProcessHandle, ProcessInputChunk, ProcessOutputChunk, ProcessOutputStream,
+    ProcessRequest, ProcessService, RuntimeFailure, ScopeId, SessionAccessPolicy,
+    SessionCleanupRequest, SessionPlanAgreement, WorkingResourceRef,
 };
 
 pub fn app_server_session_agreement(policy: SessionAccessPolicy) -> SessionPlanAgreement {
@@ -48,24 +46,12 @@ pub fn close_session(
     let services = if services.time().is_some() {
         services
     } else {
-        services.with_time(Arc::new(FixtureCleanupTime))
+        services.with_time(Arc::new(swallowtail_testkit::FakeClock::default()))
     };
     handle.close(
         SessionCleanupRequest::new(Deadline::at(MonotonicInstant::from_ticks(u64::MAX))),
         services,
     )
-}
-
-struct FixtureCleanupTime;
-
-impl TimeService for FixtureCleanupTime {
-    fn now(&self) -> MonotonicInstant {
-        MonotonicInstant::from_ticks(0)
-    }
-
-    fn wait_until(&self, _deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-        Box::pin(std::future::pending())
-    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -349,37 +335,6 @@ fn fixture_failure(message: &'static str) -> RuntimeFailure {
     ))
 }
 
-pub struct ThreadTaskService;
-
-struct ThreadTask(Mutex<Option<JoinHandle<()>>>);
-
-impl JoinedTask for ThreadTask {
-    fn join(self: Box<Self>) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
-        Box::pin(async move {
-            self.0
-                .lock()
-                .expect("task lock is available")
-                .take()
-                .expect("task joins once")
-                .join()
-                .expect("fake task does not panic");
-            Ok(())
-        })
-    }
-}
-
-impl ScopedTaskService for ThreadTaskService {
-    fn spawn(
-        &self,
-        _scope: ScopeId,
-        task: BoxFuture<'static, ()>,
-    ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
-        Ok(Box::new(ThreadTask(Mutex::new(Some(thread::spawn(
-            move || block_on(task),
-        ))))))
-    }
-}
-
 pub fn host_services(process: Arc<dyn ProcessService>) -> HostServices {
     host_services_for(
         ExecutionHostId::new("host.local").expect("host id is valid"),
@@ -392,7 +347,7 @@ pub fn host_services_for(
     process: Arc<dyn ProcessService>,
 ) -> HostServices {
     HostServices::new(execution_host_id)
-        .with_task(Arc::new(ThreadTaskService))
+        .with_task(Arc::new(swallowtail_testkit::FakeTaskService::threaded()))
         .with_process(process)
 }
 

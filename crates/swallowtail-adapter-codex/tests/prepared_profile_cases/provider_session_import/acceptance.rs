@@ -1,8 +1,7 @@
 use super::*;
 use std::sync::Arc;
 use swallowtail_runtime::{
-    BoxFuture, CancellationControl, DeadlineObservation, MonotonicInstant,
-    ProviderSessionOperationFailureStage, TimeService,
+    CancellationControl, MonotonicInstant, ProviderSessionOperationFailureStage,
 };
 use swallowtail_testkit::{ExecutionTopologyFixture, assert_provider_session_import_contract};
 
@@ -125,7 +124,7 @@ fn catalogue_cancellation_deadline_disconnect_and_cleanup_are_joined() {
     let (process, state) =
         ScriptedAppServer::new(AppServerMode::ThreadCatalogue(ThreadCatalogueMode::Hold));
     let services = host_services_with(process, &recording, [HostServiceKind::WorkingResource])
-        .with_time(Arc::new(ElapsedTime));
+        .with_time(Arc::new(swallowtail_testkit::FakeClock::immediate_at(0)));
     let failure = block_on(catalogue.list_sessions(services))
         .expect_err("deadline-bound catalogue times out");
     assert_eq!(
@@ -194,19 +193,5 @@ fn read_disconnect_and_cleanup_issue_no_import_binding() {
         .expect_err("failed read issues no binding");
         assert_eq!(failure.stage(), expected_stage);
         assert!(state.waited());
-    }
-}
-
-struct ElapsedTime;
-
-impl TimeService for ElapsedTime {
-    fn now(&self) -> MonotonicInstant {
-        MonotonicInstant::from_ticks(0)
-    }
-
-    fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-        Box::pin(
-            async move { DeadlineObservation::new(deadline, MonotonicInstant::from_ticks(100)) },
-        )
     }
 }

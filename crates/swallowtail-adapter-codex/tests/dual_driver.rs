@@ -19,7 +19,7 @@ use swallowtail_runtime::{
     ProviderSessionReconciliationDriver, RequestId, StructuredRunDriver, StructuredRunRequest,
 };
 use swallowtail_testkit::{
-    ConformanceAssertion, ConformanceReport, run_long_lived_rpc_profile,
+    SyntheticContractCheck, SyntheticProfileReport, run_long_lived_rpc_profile,
     run_one_shot_structured_cli_profile,
 };
 
@@ -139,10 +139,10 @@ fn selected_profiles_keep_identical_common_assertions() {
     let one_shot = run_one_shot_structured_cli_profile();
     let long_lived = run_long_lived_rpc_profile();
 
-    assert!(one_shot.covers(ConformanceAssertion::ProcessLifecycle));
-    assert!(!one_shot.covers(ConformanceAssertion::SessionLifecycle));
-    assert!(long_lived.covers(ConformanceAssertion::SessionLifecycle));
-    assert!(!long_lived.covers(ConformanceAssertion::ProcessLifecycle));
+    assert!(one_shot.covers(SyntheticContractCheck::ProcessServiceContract));
+    assert!(!one_shot.covers(SyntheticContractCheck::SessionAndCallbackContract));
+    assert!(long_lived.covers(SyntheticContractCheck::SessionAndCallbackContract));
+    assert!(!long_lived.covers(SyntheticContractCheck::ProcessServiceContract));
     assert_eq!(common_assertions(&one_shot), common_assertions(&long_lived));
 }
 
@@ -175,15 +175,14 @@ fn capabilities(plan: &swallowtail_core::PreflightPlan) -> BTreeSet<Capability> 
         .collect()
 }
 
-fn common_assertions(report: &ConformanceReport) -> BTreeSet<ConformanceAssertion> {
+fn common_assertions(report: &SyntheticProfileReport) -> BTreeSet<SyntheticContractCheck> {
     report
         .passed()
-        .filter(|assertion| {
+        .filter(|check| {
             !matches!(
-                assertion,
-                ConformanceAssertion::ProcessLifecycle
-                    | ConformanceAssertion::SessionLifecycle
-                    | ConformanceAssertion::CallbackExchange
+                check,
+                SyntheticContractCheck::ProcessServiceContract
+                    | SyntheticContractCheck::SessionAndCallbackContract
             )
         })
         .collect()

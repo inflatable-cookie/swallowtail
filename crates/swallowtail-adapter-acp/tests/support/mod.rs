@@ -1,5 +1,4 @@
 use super::{AcpDriver, AcpHarness};
-use futures_executor::block_on;
 use serde_json::{Value, json};
 use std::{
     collections::VecDeque,
@@ -7,25 +6,23 @@ use std::{
         Arc, Condvar, Mutex,
         atomic::{AtomicUsize, Ordering},
     },
-    thread::JoinHandle,
 };
 use swallowtail_core::{
     AccessProfileId, AccessRequirement, AccessStatus, Capability, CapabilityConstraint,
     CapabilityProfile, CapabilityRequirement, ConfiguredInstance, ConfiguredInstanceId,
-    CredentialRef, CredentialState, DriverRole, EndpointAudience, EndpointAuthorization,
-    EntitlementState, ExecutionHostId, ExecutionLayer, HarnessConfigurationPosture,
-    HarnessIsolation, InstanceOwnership, InstancePolicyId, InstanceRevision, InstanceTargetRef,
-    OperationRequirements, OperationShape, PreflightContext, PreflightPlan, ProtocolFacadeId,
-    ResourceAccess, ResourceRepresentation, RuntimeReadiness, SessionAccessPolicy,
-    SessionProviderStatePolicy, preflight,
+    CredentialState, DriverRole, EndpointAuthorization, EntitlementState, ExecutionHostId,
+    ExecutionLayer, HarnessConfigurationPosture, HarnessIsolation, InstanceOwnership,
+    InstancePolicyId, InstanceRevision, InstanceTargetRef, OperationRequirements, OperationShape,
+    PreflightContext, PreflightPlan, ProtocolFacadeId, ResourceAccess, ResourceRepresentation,
+    RuntimeReadiness, SessionAccessPolicy, SessionProviderStatePolicy, preflight,
 };
 use swallowtail_runtime::{
-    BoxFuture, CleanupOutcome, CredentialLease, CredentialService, Deadline, DeadlineObservation,
-    DelegatedCredential, HostServices, InteractiveSessionHandle, JoinedTask, MonotonicInstant,
+    BoxFuture, CleanupOutcome, Deadline, HostServices, InteractiveSessionHandle, MonotonicInstant,
     ProcessExit, ProcessHandle, ProcessInputChunk, ProcessOutputChunk, ProcessOutputStream,
-    ProcessRequest, ProcessService, ResourceLease, RuntimeFailure, ScopeId, ScopedTaskService,
-    SessionCleanupRequest, TimeService, WorkingResourceRef, WorkingResourceService,
+    ProcessRequest, ProcessService, ResourceLease, RuntimeFailure, ScopeId, SessionCleanupRequest,
+    WorkingResourceRef, WorkingResourceService,
 };
+use swallowtail_testkit::{FakeClock, FakeCredentialService, FakeTaskService};
 
 pub mod discovery;
 
@@ -36,9 +33,8 @@ pub struct FixtureHost {
     agent: Arc<SharedAgent>,
     process: Arc<Mutex<Option<ObservedProcess>>>,
     releases: Arc<AtomicUsize>,
-    credential_acquires: Arc<AtomicUsize>,
-    credential_releases: Arc<AtomicUsize>,
-    joins: Arc<AtomicUsize>,
+    credentials: Arc<FakeCredentialService>,
+    tasks: Arc<FakeTaskService>,
     resource_access: Arc<Mutex<Option<ResourceAccess>>>,
 }
 
@@ -64,19 +60,18 @@ impl FixtureHost {
             }),
             process: Arc::new(Mutex::new(None)),
             releases: Arc::new(AtomicUsize::new(0)),
-            credential_acquires: Arc::new(AtomicUsize::new(0)),
-            credential_releases: Arc::new(AtomicUsize::new(0)),
-            joins: Arc::new(AtomicUsize::new(0)),
+            credentials: Arc::new(FakeCredentialService::delegated()),
+            tasks: Arc::new(FakeTaskService::threaded()),
             resource_access: Arc::new(Mutex::new(None)),
         }
     }
 
     pub fn services(&self, host: ExecutionHostId) -> HostServices {
         HostServices::new(host)
-            .with_time(Arc::new(FixtureTime))
-            .with_task(Arc::new(ThreadTaskService(Arc::clone(&self.joins))))
+            .with_time(Arc::new(FakeClock::default()))
+            .with_task(self.tasks.clone())
             .with_process(Arc::new(self.clone()))
-            .with_credential(Arc::new(self.clone()))
+            .with_credential(self.credentials.clone())
             .with_working_resource(Arc::new(self.clone()))
     }
 
@@ -100,15 +95,15 @@ impl FixtureHost {
     }
 
     pub fn credential_acquires(&self) -> usize {
-        self.credential_acquires.load(Ordering::SeqCst)
+        self.credentials.acquire_count()
     }
 
     pub fn credential_releases(&self) -> usize {
-        self.credential_releases.load(Ordering::SeqCst)
+        self.credentials.release_count()
     }
 
     pub fn joins(&self) -> usize {
-        self.joins.load(Ordering::SeqCst)
+        self.tasks.joined_count()
     }
 
     pub fn process_waits(&self) -> usize {
@@ -176,18 +171,6 @@ pub fn close_session(
     )
 }
 
-struct FixtureTime;
-
-impl TimeService for FixtureTime {
-    fn now(&self) -> MonotonicInstant {
-        MonotonicInstant::from_ticks(0)
-    }
-
-    fn wait_until(&self, _deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-        Box::pin(std::future::pending())
-    }
-}
-
 impl ProcessService for FixtureHost {
     fn start(
         &self,
@@ -238,57 +221,6 @@ impl WorkingResourceService for FixtureHost {
     fn release(&self, _lease: ResourceLease) -> BoxFuture<'static, CleanupOutcome> {
         self.releases.fetch_add(1, Ordering::SeqCst);
         Box::pin(async { CleanupOutcome::NotApplicable })
-    }
-}
-
-impl CredentialService for FixtureHost {
-    fn acquire(
-        &self,
-        scope: ScopeId,
-        reference: CredentialRef,
-        audience: EndpointAudience,
-    ) -> BoxFuture<'static, Result<CredentialLease, RuntimeFailure>> {
-        self.credential_acquires.fetch_add(1, Ordering::SeqCst);
-        Box::pin(async move {
-            Ok(CredentialLease::Delegated(DelegatedCredential::new(
-                scope, reference, audience,
-            )))
-        })
-    }
-
-    fn release(&self, _lease: CredentialLease) -> BoxFuture<'static, CleanupOutcome> {
-        self.credential_releases.fetch_add(1, Ordering::SeqCst);
-        Box::pin(async { CleanupOutcome::Clean })
-    }
-}
-
-struct ThreadTaskService(Arc<AtomicUsize>);
-
-struct ThreadTask {
-    thread: JoinHandle<()>,
-    joins: Arc<AtomicUsize>,
-}
-
-impl ScopedTaskService for ThreadTaskService {
-    fn spawn(
-        &self,
-        _scope: ScopeId,
-        task: BoxFuture<'static, ()>,
-    ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
-        Ok(Box::new(ThreadTask {
-            thread: std::thread::spawn(move || block_on(task)),
-            joins: Arc::clone(&self.0),
-        }))
-    }
-}
-
-impl JoinedTask for ThreadTask {
-    fn join(self: Box<Self>) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
-        Box::pin(async move {
-            self.thread.join().map_err(|_| fixture_failure())?;
-            self.joins.fetch_add(1, Ordering::SeqCst);
-            Ok(())
-        })
     }
 }
 

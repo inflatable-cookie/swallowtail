@@ -1,7 +1,7 @@
 use crate::{
-    ConformanceAssertion, ConformanceReport, ContractKernelFixture, ObservableActivityFixtureCase,
-    ObservableActivityTraceFixture, PreflightFixtureCase, ProfilePreflightFixture,
-    RecordedHostCall, RecordingHostServices, SyntheticProfile,
+    ContractKernelFixture, ObservableActivityFixtureCase, ObservableActivityTraceFixture,
+    PreflightFixtureCase, ProfilePreflightFixture, RecordedHostCall, RecordingHostServices,
+    SyntheticContractCheck, SyntheticProfile, SyntheticProfileReport,
     assert_changed_revision_invalidates_plan, assert_extension_policies,
     assert_preflight_rejection_without_side_effects, assert_successful_preflight_binding,
     poll_immediate,
@@ -27,7 +27,7 @@ use swallowtail_runtime::{
 /// profiles, while `BoundSelection` still executes against each profile's
 /// exact preflight fixture when `record_on` runs.
 pub(crate) struct CommonContract {
-    passed: BTreeSet<ConformanceAssertion>,
+    passed: BTreeSet<SyntheticContractCheck>,
 }
 
 impl CommonContract {
@@ -38,9 +38,9 @@ impl CommonContract {
         Self { passed }
     }
 
-    /// Records the proved shared assertions and checks `BoundSelection` for
+    /// Records the proved shared assertions and checks binding for
     /// this report's exact profile.
-    pub(crate) fn record_on(&self, report: &mut ConformanceReport) {
+    pub(crate) fn record_on(&self, report: &mut SyntheticProfileReport) {
         for assertion in &self.passed {
             report.record(*assertion);
         }
@@ -48,12 +48,15 @@ impl CommonContract {
     }
 }
 
-pub(crate) fn assert_common_contract(profile: SyntheticProfile, report: &mut ConformanceReport) {
+pub(crate) fn assert_common_contract(
+    profile: SyntheticProfile,
+    report: &mut SyntheticProfileReport,
+) {
     CommonContract::prove().record_on(report);
     debug_assert_eq!(profile, report.profile());
 }
 
-fn assert_bound_selection(profile: SyntheticProfile, report: &mut ConformanceReport) {
+fn assert_bound_selection(profile: SyntheticProfile, report: &mut SyntheticProfileReport) {
     let fixture = ProfilePreflightFixture::new(profile);
     let plan = fixture.preflight().expect("profile preflight must succeed");
     assert_eq!(plan.instance_id(), fixture.instance().id());
@@ -62,50 +65,31 @@ fn assert_bound_selection(profile: SyntheticProfile, report: &mut ConformanceRep
         plan.execution_host_id(),
         fixture.instance().execution_host_id()
     );
-    report.record(ConformanceAssertion::BoundSelection);
+    report.record(SyntheticContractCheck::PreflightAndBinding);
 }
 
-fn assert_profile_independent_common_contract(passed: &mut BTreeSet<ConformanceAssertion>) {
+fn assert_profile_independent_common_contract(passed: &mut BTreeSet<SyntheticContractCheck>) {
     assert_rejections_precede_effects();
-    passed.insert(ConformanceAssertion::PreflightBeforeSideEffects);
-
     assert_successful_preflight_binding();
-
     assert_changed_revision_invalidates_plan();
-    passed.insert(ConformanceAssertion::StalePlanRejected);
+    assert_no_implicit_fallback();
+    passed.insert(SyntheticContractCheck::PreflightAndBinding);
 
     assert_event_order();
-    passed.insert(ConformanceAssertion::OrderedEvents);
-
     assert_single_terminal_outcome();
-    passed.insert(ConformanceAssertion::SingleTerminalOutcome);
-
     assert_semantic_overflow();
-    passed.insert(ConformanceAssertion::SemanticOverflowFails);
+    passed.insert(SyntheticContractCheck::EventAndTerminalChannels);
 
     assert_cancellation_timeout_and_join();
-    passed.insert(ConformanceAssertion::CancellationAndTimeoutDistinct);
-
     assert_cleanup_visibility();
-    passed.insert(ConformanceAssertion::CleanupRemainsVisible);
-
     assert_external_ownership();
-    passed.insert(ConformanceAssertion::ExternalOwnershipPreserved);
-
     assert_redaction();
-    passed.insert(ConformanceAssertion::Redaction);
+    passed.insert(SyntheticContractCheck::CancellationAndCleanup);
 
     assert_scoped_inputs();
-    passed.insert(ConformanceAssertion::ScopedInputs);
-
     assert_schema_is_transport_only();
-    passed.insert(ConformanceAssertion::SchemaTransportOnly);
-
     assert_extension_policies(ContractKernelFixture::canonical().event_with_extension());
-    passed.insert(ConformanceAssertion::ExtensionPolicyExplicit);
-
-    assert_no_implicit_fallback();
-    passed.insert(ConformanceAssertion::NoImplicitFallback);
+    passed.insert(SyntheticContractCheck::ScopedHostServices);
 }
 
 fn assert_rejections_precede_effects() {

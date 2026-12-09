@@ -258,24 +258,8 @@ mod tests {
     use futures_util::future::BoxFuture;
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use swallowtail_runtime::{
-        DeadlineObservation, ProcessExit, ProcessInputChunk, ProcessOutputChunk,
-    };
-
-    /// Clock that is already past every wait, so each escalation point fires.
-    struct PastClock;
-
-    impl TimeService for PastClock {
-        fn now(&self) -> MonotonicInstant {
-            MonotonicInstant::from_ticks(0)
-        }
-
-        fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-            Box::pin(async move {
-                DeadlineObservation::new(deadline, MonotonicInstant::from_ticks(u64::MAX))
-            })
-        }
-    }
+    use swallowtail_runtime::{ProcessExit, ProcessInputChunk, ProcessOutputChunk};
+    use swallowtail_testkit::FakeClock;
 
     /// Blocking pool stand-in: each job runs on its own OS thread, as a host would run it.
     #[derive(Default)]
@@ -368,7 +352,7 @@ mod tests {
 
     fn budget() -> CloseBudget {
         CloseBudget {
-            time: Some(Arc::new(PastClock)),
+            time: Some(Arc::new(FakeClock::immediate_at(0))),
             blocking: None,
             deadline: Some(at(100)),
         }

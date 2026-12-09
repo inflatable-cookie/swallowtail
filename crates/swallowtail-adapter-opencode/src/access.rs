@@ -183,46 +183,16 @@ mod access_lease_tests {
     use super::{AccessBinding, AccessLeases};
     use futures_executor::block_on;
     use std::sync::Arc;
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use swallowtail_core::{
         CredentialRef, EndpointAudience, ExecutionHostId, InstanceTargetRef, ResourceAccess,
         SessionAccessPolicy,
     };
     use swallowtail_host_local::{LocalProcessHost, LocalProcessLimits};
     use swallowtail_runtime::{
-        CleanupOutcome, CredentialLease, CredentialService, EndpointRef, HostServices,
-        NetworkPolicyService, RuntimeFailure, ScopeId, WorkingResourceRef,
+        CredentialService, EndpointRef, HostServices, NetworkPolicyService, ScopeId,
+        WorkingResourceRef,
     };
-
-    struct TrackingCredential {
-        inner: LocalProcessHost,
-        releases: Arc<AtomicUsize>,
-    }
-
-    impl CredentialService for TrackingCredential {
-        fn acquire(
-            &self,
-            scope: ScopeId,
-            reference: CredentialRef,
-            audience: EndpointAudience,
-        ) -> swallowtail_runtime::BoxFuture<'static, Result<CredentialLease, RuntimeFailure>>
-        {
-            self.inner.acquire(scope, reference, audience)
-        }
-
-        fn release(
-            &self,
-            lease: CredentialLease,
-        ) -> swallowtail_runtime::BoxFuture<'static, CleanupOutcome> {
-            let release = CredentialService::release(&self.inner, lease);
-            let releases = Arc::clone(&self.releases);
-            Box::pin(async move {
-                let outcome = release.await;
-                releases.fetch_add(1, Ordering::SeqCst);
-                outcome
-            })
-        }
-    }
+    use swallowtail_testkit::FakeCredentialService;
 
     #[test]
     fn missing_resource_service_releases_the_acquired_credential() {
@@ -238,15 +208,12 @@ mod access_lease_tests {
             )
             .approve_delegated_credential(credential.clone(), audience.clone())
             .build();
-        let releases = Arc::new(AtomicUsize::new(0));
+        let credentials = Arc::new(FakeCredentialService::delegated());
         // The working-resource service is deliberately absent: acquisition must
         // fail after the credential lease is held, and must release it.
         let services = HostServices::new(host_id)
-            .with_network(Arc::new(host.clone()) as Arc<dyn NetworkPolicyService>)
-            .with_credential(Arc::new(TrackingCredential {
-                inner: host,
-                releases: Arc::clone(&releases),
-            }) as Arc<dyn CredentialService>);
+            .with_network(Arc::new(host) as Arc<dyn NetworkPolicyService>)
+            .with_credential(Arc::clone(&credentials) as Arc<dyn CredentialService>);
         let resource = WorkingResourceRef::new("opencode.access.unit.workspace").expect("resource");
         let policy = SessionAccessPolicy::ambient_harness(ResourceAccess::Read);
         let result = block_on(AccessLeases::acquire_binding(
@@ -268,7 +235,7 @@ mod access_lease_tests {
             "swallowtail.opencode.resource_service_missing"
         );
         assert_eq!(
-            releases.load(Ordering::SeqCst),
+            credentials.release_count(),
             1,
             "the acquired credential lease must be released on an early error"
         );

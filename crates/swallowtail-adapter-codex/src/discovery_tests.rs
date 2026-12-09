@@ -7,7 +7,6 @@ use crate::{CodexAppServerDriver, CodexExecDriver};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::task::{Context, Poll};
 use swallowtail_core::{
     DiscoveryOutcome, DiscoveryStatus, ExecutionHostId, InterfaceVersionAxis, SafeDiagnostic,
@@ -15,9 +14,8 @@ use swallowtail_core::{
 use swallowtail_runtime::{
     BoxFuture, ControlPriority, Controlled, Deadline, DeadlineObservation, DiscoveryCancellation,
     ExecutableRef, HostServices, InstalledExecutableDiscoveryRequest, InstalledExecutableTarget,
-    MonotonicInstant, ProcessExit, ProcessHandle, ProcessInputChunk, ProcessOutputChunk,
-    ProcessOutputStream, ProcessRequest, ProcessService, RequestId, RuntimeFailure, ScopeId,
-    TimeService, race_with_controls,
+    MonotonicInstant, ProcessExit, ProcessHandle, RequestId, RuntimeFailure, ScopeId, TimeService,
+    race_with_controls,
 };
 
 #[test]
@@ -69,96 +67,18 @@ fn parser_rejects_raw_payload_variants() {
     }
 }
 
-struct ExitedOnGracefulStop;
-
-impl ProcessHandle for ExitedOnGracefulStop {
-    fn write_stdin(&self, _: ProcessInputChunk) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(async { Ok(()) })
-    }
-
-    fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(async { Ok(()) })
-    }
-
-    fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-        Box::pin(async { Ok(None) })
-    }
-
-    fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(async { Ok(()) })
-    }
-
-    fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(async {
-            Err(RuntimeFailure::new(SafeDiagnostic::new(
-                "test.already_exited",
-                "process already exited after graceful stop",
-            )))
-        })
-    }
-
-    fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-        Box::pin(async { Ok(ProcessExit::new(true, Some(0))) })
-    }
-}
-
-struct HangingWaitProcess;
-
-impl ProcessHandle for HangingWaitProcess {
-    fn write_stdin(&self, _: ProcessInputChunk) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(async { Ok(()) })
-    }
-
-    fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(async { Ok(()) })
-    }
-
-    fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-        Box::pin(async { Ok(None) })
-    }
-
-    fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(async { Ok(()) })
-    }
-
-    fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(async { Ok(()) })
-    }
-
-    fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-        Box::pin(std::future::pending())
-    }
-}
-
-struct ImmediateTime;
-
-impl TimeService for ImmediateTime {
-    fn now(&self) -> MonotonicInstant {
-        MonotonicInstant::from_ticks(10)
-    }
-
-    fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-        Box::pin(async move { DeadlineObservation::new(deadline, deadline.instant()) })
-    }
-}
-
-struct HangingWaitProcessService;
-
-impl ProcessService for HangingWaitProcessService {
-    fn start(
-        &self,
-        _scope: ScopeId,
-        _request: ProcessRequest,
-    ) -> BoxFuture<'static, Result<Box<dyn ProcessHandle>, RuntimeFailure>> {
-        Box::pin(async { Ok(Box::new(HangingWaitProcess) as Box<dyn ProcessHandle>) })
-    }
-}
+use swallowtail_testkit::{FakeClock, ScriptedProcess, ScriptedProcessService};
 
 #[test]
 fn stop_and_classify_preserves_desired_outcome_when_force_stop_errors_after_clean_graceful_stop() {
+    let process =
+        ScriptedProcess::new().with_force_stop_error(RuntimeFailure::new(SafeDiagnostic::new(
+            "test.already_exited",
+            "process already exited after graceful stop",
+        )));
     let result = futures_executor::block_on(stop_and_classify(
-        &ExitedOnGracefulStop,
-        &(Arc::new(ImmediateTime) as Arc<dyn TimeService>),
+        &process,
+        &(Arc::new(FakeClock::immediate_at(10)) as Arc<dyn TimeService>),
         DiscoveryOutcome::new(DiscoveryStatus::TimedOut, None),
     ));
     assert_eq!(result.status(), DiscoveryStatus::TimedOut);
@@ -166,13 +86,14 @@ fn stop_and_classify_preserves_desired_outcome_when_force_stop_errors_after_clea
 
 #[test]
 fn wait_for_exit_bounds_hanging_wait_by_deadline() {
+    let process = ScriptedProcess::new().with_wait_pending();
     let deadline_instant = MonotonicInstant::from_ticks(1);
     let mut deadline: BoxFuture<'static, DeadlineObservation> = Box::pin(async move {
         DeadlineObservation::new(Deadline::at(deadline_instant), deadline_instant)
     });
     let mut cancelled: BoxFuture<'static, ()> = Box::pin(std::future::pending());
     let signal = futures_executor::block_on(race_with_controls(
-        HangingWaitProcess.wait(),
+        process.wait(),
         Some(&mut cancelled),
         Some(&mut deadline),
         ControlPriority::ControlsFirst,
@@ -180,67 +101,14 @@ fn wait_for_exit_bounds_hanging_wait_by_deadline() {
     assert!(matches!(signal, Controlled::Deadline));
 }
 
-struct HangingStopProcess {
-    hang_graceful: bool,
-}
-
-impl ProcessHandle for HangingStopProcess {
-    fn write_stdin(&self, _: ProcessInputChunk) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(async { Ok(()) })
-    }
-
-    fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(async { Ok(()) })
-    }
-
-    fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-        Box::pin(async { Ok(None) })
-    }
-
-    fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        if self.hang_graceful {
-            Box::pin(std::future::pending())
-        } else {
-            Box::pin(async { Ok(()) })
-        }
-    }
-
-    fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        if self.hang_graceful {
-            Box::pin(async { Ok(()) })
-        } else {
-            Box::pin(std::future::pending())
-        }
-    }
-
-    fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-        Box::pin(std::future::pending())
-    }
-}
-
-struct HangingStopProcessService {
-    hang_graceful: bool,
-}
-
-impl ProcessService for HangingStopProcessService {
-    fn start(
-        &self,
-        _scope: ScopeId,
-        _request: ProcessRequest,
-    ) -> BoxFuture<'static, Result<Box<dyn ProcessHandle>, RuntimeFailure>> {
-        let hang_graceful = self.hang_graceful;
-        Box::pin(async move {
-            Ok(Box::new(HangingStopProcess { hang_graceful }) as Box<dyn ProcessHandle>)
-        })
-    }
-}
-
 #[test]
 fn probe_process_bounds_hanging_wait_through_teardown_and_reports_cleanup_failed() {
     let host_id = ExecutionHostId::new("codex.discovery.teardown-test").expect("host id is valid");
     let services = HostServices::new(host_id.clone())
-        .with_time(Arc::new(ImmediateTime))
-        .with_process(Arc::new(HangingWaitProcessService));
+        .with_time(Arc::new(FakeClock::immediate_at(10)))
+        .with_process(Arc::new(ScriptedProcessService::with_process(
+            ScriptedProcess::new().with_wait_pending(),
+        )));
     let axis = InterfaceVersionAxis::new(CODEX_CLI_AXIS).expect("axis is valid");
     let request = InstalledExecutableDiscoveryRequest::new(
         RequestId::new("codex.discovery.teardown-req").expect("request id is valid"),
@@ -264,9 +132,18 @@ fn probe_process_bounds_hanging_stop_requests_through_teardown() {
     for hang_graceful in [true, false] {
         let host_id =
             ExecutionHostId::new("codex.discovery.stop-hang-test").expect("host id is valid");
+        let process = if hang_graceful {
+            ScriptedProcess::new()
+                .with_wait_pending()
+                .with_request_stop_pending()
+        } else {
+            ScriptedProcess::new()
+                .with_wait_pending()
+                .with_force_stop_pending()
+        };
         let services = HostServices::new(host_id.clone())
-            .with_time(Arc::new(ImmediateTime))
-            .with_process(Arc::new(HangingStopProcessService { hang_graceful }));
+            .with_time(Arc::new(FakeClock::immediate_at(10)))
+            .with_process(Arc::new(ScriptedProcessService::with_process(process)));
         let axis = InterfaceVersionAxis::new(CODEX_CLI_AXIS).expect("axis is valid");
         let request = InstalledExecutableDiscoveryRequest::new(
             RequestId::new("codex.discovery.stop-hang-req").expect("request id is valid"),
@@ -286,23 +163,14 @@ fn probe_process_bounds_hanging_stop_requests_through_teardown() {
     }
 }
 
-/// Shared state between the late-expiry clock and its process.
-#[derive(Default)]
-struct LateExpiry {
-    /// Set once the probe has reached `wait`, which is when the deadline may fire.
-    waiting: AtomicBool,
-    stop_requested: AtomicBool,
-    reads: AtomicUsize,
-}
-
 /// Resolves once the process is waiting, and only for the probe's own deadline.
-struct GatedDeadline(Arc<LateExpiry>, Deadline);
+struct GatedDeadline(ScriptedProcess, Deadline);
 
 impl Future for GatedDeadline {
     type Output = DeadlineObservation;
 
     fn poll(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Self::Output> {
-        if self.0.waiting.load(Ordering::SeqCst) {
+        if self.0.wait_calls() > 0 {
             Poll::Ready(DeadlineObservation::new(self.1, self.1.instant()))
         } else {
             Poll::Pending
@@ -311,7 +179,7 @@ impl Future for GatedDeadline {
 }
 
 struct LateExpiryTime {
-    state: Arc<LateExpiry>,
+    process: ScriptedProcess,
     /// Whether the teardown budget runs out before a stuck step finishes.
     teardown_expires: bool,
 }
@@ -325,7 +193,7 @@ impl TimeService for LateExpiryTime {
 
     fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
         if deadline.instant() == MonotonicInstant::from_ticks(PROBE_DEADLINE_TICKS) {
-            Box::pin(GatedDeadline(Arc::clone(&self.state), deadline))
+            Box::pin(GatedDeadline(self.process.clone(), deadline))
         } else if self.teardown_expires {
             Box::pin(async move { DeadlineObservation::new(deadline, deadline.instant()) })
         } else {
@@ -334,85 +202,25 @@ impl TimeService for LateExpiryTime {
     }
 }
 
-/// Prints one version line and reaches EOF, then never exits on its own.
-struct EofThenStuckProcess {
-    state: Arc<LateExpiry>,
-    /// Whether a stop request lets `wait` finish.
-    exits_when_stopped: bool,
-}
-
-impl ProcessHandle for EofThenStuckProcess {
-    fn write_stdin(&self, _: ProcessInputChunk) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(async { Ok(()) })
-    }
-
-    fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(async { Ok(()) })
-    }
-
-    fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-        let first = self.state.reads.fetch_add(1, Ordering::SeqCst) == 0;
-        Box::pin(async move {
-            Ok(first.then(|| {
-                ProcessOutputChunk::new(
-                    ProcessOutputStream::Stdout,
-                    b"codex-cli 0.145.0\n".to_vec(),
-                )
-            }))
-        })
-    }
-
-    fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        self.state.stop_requested.store(true, Ordering::SeqCst);
-        Box::pin(async { Ok(()) })
-    }
-
-    fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(async { Ok(()) })
-    }
-
-    fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-        self.state.waiting.store(true, Ordering::SeqCst);
-        let exits = self.exits_when_stopped && self.state.stop_requested.load(Ordering::SeqCst);
-        if exits {
-            Box::pin(async { Ok(ProcessExit::new(true, Some(0))) })
-        } else {
-            Box::pin(std::future::pending())
-        }
-    }
-}
-
-struct EofThenStuckService {
-    state: Arc<LateExpiry>,
-    exits_when_stopped: bool,
-}
-
-impl ProcessService for EofThenStuckService {
-    fn start(
-        &self,
-        _scope: ScopeId,
-        _request: ProcessRequest,
-    ) -> BoxFuture<'static, Result<Box<dyn ProcessHandle>, RuntimeFailure>> {
-        let process = EofThenStuckProcess {
-            state: Arc::clone(&self.state),
-            exits_when_stopped: self.exits_when_stopped,
-        };
-        Box::pin(async move { Ok(Box::new(process) as Box<dyn ProcessHandle>) })
-    }
-}
-
 fn probe_after_eof(exits_when_stopped: bool, teardown_expires: bool) -> (DiscoveryStatus, bool) {
-    let state = Arc::new(LateExpiry::default());
+    let process = if exits_when_stopped {
+        ScriptedProcess::new()
+            .with_stdout(b"codex-cli 0.145.0\n")
+            .with_exit_on_request_stop(ProcessExit::new(true, Some(0)))
+    } else {
+        ScriptedProcess::new()
+            .with_stdout(b"codex-cli 0.145.0\n")
+            .with_wait_pending()
+    };
     let host_id = ExecutionHostId::new("codex.discovery.late-expiry").expect("host id is valid");
     let services = HostServices::new(host_id.clone())
         .with_time(Arc::new(LateExpiryTime {
-            state: Arc::clone(&state),
+            process: process.clone(),
             teardown_expires,
         }))
-        .with_process(Arc::new(EofThenStuckService {
-            state: Arc::clone(&state),
-            exits_when_stopped,
-        }));
+        .with_process(Arc::new(ScriptedProcessService::with_process(
+            process.clone(),
+        )));
     let axis = InterfaceVersionAxis::new(CODEX_CLI_AXIS).expect("axis is valid");
     let request = InstalledExecutableDiscoveryRequest::new(
         RequestId::new("codex.discovery.late-expiry-req").expect("request id is valid"),
@@ -429,11 +237,11 @@ fn probe_after_eof(exits_when_stopped: bool, teardown_expires: bool) -> (Discove
     let result = futures_executor::block_on(probe_process(request, services, claim))
         .expect("probe returns a bounded outcome");
     assert_eq!(
-        state.reads.load(Ordering::SeqCst),
+        process.read_output_calls(),
         2,
         "the probe read the version line and then EOF before the deadline fired"
     );
-    (result.status(), state.stop_requested.load(Ordering::SeqCst))
+    (result.status(), process.request_stop_calls() > 0)
 }
 
 #[test]

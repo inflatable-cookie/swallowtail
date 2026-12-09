@@ -322,7 +322,7 @@ impl TurnHandle for PiSdkSidecarTurnHandle {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::driver::close_tests::{AbortGraceExpires, SilentAbort};
+    use crate::driver::close_tests::AbortGraceExpires;
     use crate::sidecar::driver::session::ActiveTask;
     use futures_util::FutureExt;
     use std::sync::Mutex;
@@ -331,39 +331,7 @@ mod tests {
     use swallowtail_runtime::{
         HostServices, JoinedTask, ProcessExit, ProcessHandle, ProcessInputChunk, ProcessOutputChunk,
     };
-
-    struct RefusingStdin;
-
-    impl ProcessHandle for RefusingStdin {
-        fn write_stdin(&self, _: ProcessInputChunk) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async {
-                Err(RuntimeFailure::new(SafeDiagnostic::new(
-                    "test.stdin_refused",
-                    "stdin refused",
-                )))
-            })
-        }
-
-        fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-            Box::pin(async { Ok(None) })
-        }
-
-        fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-            Box::pin(async { Ok(ProcessExit::new(true, Some(0))) })
-        }
-    }
+    use swallowtail_testkit::ScriptedProcess;
 
     struct WatchSidecarTurnFinish {
         turn: Arc<SidecarActiveTurn>,
@@ -400,13 +368,20 @@ mod tests {
         let services = HostServices::new(
             ExecutionHostId::new("pi.sidecar.close-test").expect("host id is valid"),
         );
-        let connection = SidecarConnection::new(Arc::new(RefusingStdin), services);
+        let connection = SidecarConnection::new(
+            Arc::new(
+                ScriptedProcess::new().with_write_stdin_error(RuntimeFailure::new(
+                    SafeDiagnostic::new("test.stdin_refused", "stdin refused"),
+                )),
+            ),
+            services,
+        );
         assert_abort_failure_during_close(connection);
     }
 
     #[test]
     fn silent_abort_during_close_expires_and_wakes_deadline_task() {
-        let process = Arc::new(SilentAbort::default());
+        let process = Arc::new(ScriptedProcess::new().with_open_output());
         let clock = Arc::new(AbortGraceExpires);
         let services = HostServices::new(
             ExecutionHostId::new("pi.sidecar.close-test").expect("host id is valid"),
@@ -414,7 +389,7 @@ mod tests {
         .with_time(clock.clone());
         let connection = SidecarConnection::new(process.clone(), services);
         assert_abort_failure_during_close(connection);
-        assert_eq!(process.writes.load(Ordering::SeqCst), 1);
+        assert_eq!(process.written_stdin().len(), 1);
     }
 
     fn assert_abort_failure_during_close(connection: Arc<SidecarConnection>) {
@@ -604,7 +579,14 @@ mod tests {
         let services = HostServices::new(
             ExecutionHostId::new("pi.sidecar.cancel-rejected-test").expect("host id is valid"),
         );
-        let connection = SidecarConnection::new(Arc::new(RefusingStdin), services);
+        let connection = SidecarConnection::new(
+            Arc::new(
+                ScriptedProcess::new().with_write_stdin_error(RuntimeFailure::new(
+                    SafeDiagnostic::new("test.stdin_refused", "stdin refused"),
+                )),
+            ),
+            services,
+        );
         let (turn, events, terminal) = SidecarActiveTurn::new(
             RuntimeTurnId::new("sidecar-cancel-rejected").expect("turn id is valid"),
             Arc::new(AtomicU32::new(0)),
@@ -648,58 +630,13 @@ mod tests {
     fn sidecar_abort_write_followed_by_eof_before_ack_resolves_cancel_rejected() {
         use swallowtail_runtime::TerminalStatus;
 
-        struct WriteOkThenEof {
-            written: Mutex<Option<futures_channel::oneshot::Sender<()>>>,
-            eof_gate: Mutex<Option<futures_channel::oneshot::Receiver<()>>>,
-        }
-
-        impl ProcessHandle for WriteOkThenEof {
-            fn write_stdin(
-                &self,
-                _: ProcessInputChunk,
-            ) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                if let Some(tx) = self.written.lock().expect("written lock").take() {
-                    let _ = tx.send(());
-                }
-                Box::pin(async { Ok(()) })
-            }
-            fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn read_output(
-                &self,
-            ) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-                let rx = self.eof_gate.lock().expect("eof lock").take();
-                Box::pin(async move {
-                    if let Some(rx) = rx {
-                        let _ = rx.await;
-                    }
-                    Ok(None)
-                })
-            }
-            fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-                Box::pin(async { Ok(ProcessExit::new(true, Some(0))) })
-            }
-        }
-
-        let (written_tx, written_rx) = futures_channel::oneshot::channel();
-        let (eof_tx, eof_rx) = futures_channel::oneshot::channel();
+        let process = Arc::new(ScriptedProcess::new().with_open_output());
+        let written = process.write_stdin_signal();
         let services = HostServices::new(
             ExecutionHostId::new("pi.sidecar.abort-eof-test").expect("host id is valid"),
         );
-        let connection = SidecarConnection::new(
-            Arc::new(WriteOkThenEof {
-                written: Mutex::new(Some(written_tx)),
-                eof_gate: Mutex::new(Some(eof_rx)),
-            }),
-            services,
-        );
+        let connection =
+            SidecarConnection::new(Arc::clone(&process) as Arc<dyn ProcessHandle>, services);
         let (turn, events, terminal) = SidecarActiveTurn::new(
             RuntimeTurnId::new("sidecar-abort-eof").expect("turn id is valid"),
             Arc::new(AtomicU32::new(0)),
@@ -732,8 +669,8 @@ mod tests {
         let cancel_thread =
             std::thread::spawn(move || futures_executor::block_on(handle.cancellation().request()));
 
-        futures_executor::block_on(written_rx).expect("abort write completed");
-        eof_tx.send(()).expect("trigger EOF");
+        futures_executor::block_on(written.future());
+        process.close_output();
 
         let cancel_result = cancel_thread.join().expect("cancel thread joins");
         assert!(
@@ -757,41 +694,7 @@ mod tests {
     #[test]
     fn sidecar_successful_abort_response_immediately_followed_by_eof_resolves_cancelled() {
         use std::task::{Context, Poll, Waker};
-        use swallowtail_runtime::{ProcessOutputStream, TerminalStatus};
-
-        struct AckThenEof {
-            response: Mutex<Option<Vec<u8>>>,
-        }
-
-        impl ProcessHandle for AckThenEof {
-            fn write_stdin(
-                &self,
-                _: ProcessInputChunk,
-            ) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn read_output(
-                &self,
-            ) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-                let next = self.response.lock().expect("response lock").take();
-                Box::pin(async move {
-                    Ok(next
-                        .map(|bytes| ProcessOutputChunk::new(ProcessOutputStream::Stdout, bytes)))
-                })
-            }
-            fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-                Box::pin(async { Ok(ProcessExit::new(true, Some(0))) })
-            }
-        }
+        use swallowtail_runtime::TerminalStatus;
 
         let services = HostServices::new(
             ExecutionHostId::new("pi.sidecar.abort-ack-eof-test").expect("host id is valid"),
@@ -800,9 +703,7 @@ mod tests {
             b"{\"type\":\"response\",\"id\":\"abort:w-1\",\"command\":\"abort\",\"success\":true}\n"
                 .to_vec();
         let connection = SidecarConnection::new(
-            Arc::new(AckThenEof {
-                response: Mutex::new(Some(ack_line)),
-            }),
+            Arc::new(ScriptedProcess::new().with_stdout(ack_line)),
             services,
         );
         let (turn, events, terminal) = SidecarActiveTurn::new(
@@ -912,53 +813,16 @@ mod tests {
     #[test]
     fn sidecar_settlement_before_successful_abort_reply_resolves_cancelled_without_usage_missing() {
         use std::task::{Context, Poll, Waker};
-        use swallowtail_runtime::{ProcessOutputStream, TerminalStatus};
-
-        struct SettleThenAck {
-            lines: Mutex<std::collections::VecDeque<Vec<u8>>>,
-        }
-        impl ProcessHandle for SettleThenAck {
-            fn write_stdin(
-                &self,
-                _: ProcessInputChunk,
-            ) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn read_output(
-                &self,
-            ) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-                let line = self.lines.lock().expect("lines lock").pop_front();
-                Box::pin(async move {
-                    Ok(line
-                        .map(|bytes| ProcessOutputChunk::new(ProcessOutputStream::Stdout, bytes)))
-                })
-            }
-            fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-                Box::pin(async { Ok(ProcessExit::new(true, Some(0))) })
-            }
-        }
+        use swallowtail_runtime::TerminalStatus;
 
         let services = HostServices::new(
             ExecutionHostId::new("pi.sidecar.settle-before-ack-test").expect("host id is valid"),
         );
-        let lines = std::collections::VecDeque::from([
-            b"{\"type\":\"event\",\"event\":\"agent_settled\"}\n".to_vec(),
-            b"{\"type\":\"response\",\"id\":\"abort:w-1\",\"command\":\"abort\",\"success\":true}\n"
-                .to_vec(),
-        ]);
         let connection = SidecarConnection::new(
-            Arc::new(SettleThenAck {
-                lines: Mutex::new(lines),
-            }),
+            Arc::new(ScriptedProcess::new().with_stdout_lines([
+                "{\"type\":\"event\",\"event\":\"agent_settled\"}",
+                "{\"type\":\"response\",\"id\":\"abort:w-1\",\"command\":\"abort\",\"success\":true}",
+            ])),
             services,
         );
         let (turn, events, terminal) = SidecarActiveTurn::new(
@@ -1004,49 +868,14 @@ mod tests {
     #[test]
     fn sidecar_negative_abort_reply_immediately_followed_by_eof_resolves_cancel_rejected() {
         use std::task::{Context, Poll, Waker};
-        use swallowtail_runtime::{ProcessOutputStream, TerminalStatus};
-
-        struct NackThenEof {
-            response: Mutex<Option<Vec<u8>>>,
-        }
-        impl ProcessHandle for NackThenEof {
-            fn write_stdin(
-                &self,
-                _: ProcessInputChunk,
-            ) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn read_output(
-                &self,
-            ) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-                let line = self.response.lock().expect("nack lock").take();
-                Box::pin(async move {
-                    Ok(line
-                        .map(|bytes| ProcessOutputChunk::new(ProcessOutputStream::Stdout, bytes)))
-                })
-            }
-            fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-                Box::pin(async { Ok(ProcessExit::new(true, Some(0))) })
-            }
-        }
+        use swallowtail_runtime::TerminalStatus;
 
         let services = HostServices::new(
             ExecutionHostId::new("pi.sidecar.abort-nack-eof-test").expect("host id is valid"),
         );
         let nack_line = b"{\"type\":\"response\",\"id\":\"abort:w-1\",\"command\":\"abort\",\"success\":false,\"failure\":{\"code\":\"abort_rejected\",\"message\":\"cannot abort\"}}\n".to_vec();
         let connection = SidecarConnection::new(
-            Arc::new(NackThenEof {
-                response: Mutex::new(Some(nack_line)),
-            }),
+            Arc::new(ScriptedProcess::new().with_stdout(nack_line)),
             services,
         );
         let (turn, events, terminal) = SidecarActiveTurn::new(
@@ -1099,53 +928,15 @@ mod tests {
     fn sidecar_reconcile_abort_response_activity_overflow_wakes_abort_waiter() {
         use crate::sidecar::wire::PiSdkSidecarEvent;
         use std::task::{Context, Poll, Waker};
-        use swallowtail_runtime::ProcessOutputStream;
-
-        struct SettleThenAck {
-            lines: Mutex<std::collections::VecDeque<Vec<u8>>>,
-        }
-        impl ProcessHandle for SettleThenAck {
-            fn write_stdin(
-                &self,
-                _: ProcessInputChunk,
-            ) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn read_output(
-                &self,
-            ) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-                let line = self.lines.lock().expect("lines lock").pop_front();
-                Box::pin(async move {
-                    Ok(line
-                        .map(|bytes| ProcessOutputChunk::new(ProcessOutputStream::Stdout, bytes)))
-                })
-            }
-            fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-                Box::pin(async { Ok(ProcessExit::new(true, Some(0))) })
-            }
-        }
 
         let services = HostServices::new(
             ExecutionHostId::new("pi.sidecar.reconcile-overflow-test").expect("host id is valid"),
         );
-        let lines = std::collections::VecDeque::from([
-            b"{\"type\":\"event\",\"event\":\"agent_settled\"}\n".to_vec(),
-            b"{\"type\":\"response\",\"id\":\"abort:w-1\",\"command\":\"abort\",\"success\":true}\n"
-                .to_vec(),
-        ]);
         let connection = SidecarConnection::new(
-            Arc::new(SettleThenAck {
-                lines: Mutex::new(lines),
-            }),
+            Arc::new(ScriptedProcess::new().with_stdout_lines([
+                "{\"type\":\"event\",\"event\":\"agent_settled\"}",
+                "{\"type\":\"response\",\"id\":\"abort:w-1\",\"command\":\"abort\",\"success\":true}",
+            ])),
             services,
         );
         let (turn, events, terminal) = SidecarActiveTurn::new(

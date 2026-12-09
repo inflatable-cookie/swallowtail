@@ -1,18 +1,19 @@
 use crate::{
-    CommonContract, ConformanceAssertion, ConformanceReport, ProfilePreflightFixture,
-    RecordedHostCall, RecordingHostServices, SyntheticProfile, poll_fixture_once, poll_immediate,
+    CommonContract, ProfilePreflightFixture, RecordedHostCall, RecordingHostServices,
+    SyntheticContractCheck, SyntheticProfile, SyntheticProfileReport, poll_fixture_once,
+    poll_immediate,
 };
 use std::task::Poll;
 use swallowtail_runtime::{Deadline, ExecutableRef, MonotonicInstant, ProcessRequest, ScopeId};
 
-pub(crate) fn run() -> ConformanceReport {
+pub(crate) fn run() -> SyntheticProfileReport {
     run_with_common_contract(&CommonContract::prove())
 }
 
 /// Runs this profile, recording an already-proved shared contract.
-pub(crate) fn run_with_common_contract(common: &CommonContract) -> ConformanceReport {
+pub(crate) fn run_with_common_contract(common: &CommonContract) -> SyntheticProfileReport {
     let profile = SyntheticProfile::OneShotStructuredCli;
-    let mut report = ConformanceReport::new(profile);
+    let mut report = SyntheticProfileReport::new(profile);
     common.record_on(&mut report);
 
     let fixture = ProfilePreflightFixture::new(profile);
@@ -53,6 +54,6 @@ pub(crate) fn run_with_common_contract(common: &CommonContract) -> ConformanceRe
     ] {
         assert_eq!(recording.count(call), 1, "missing {call:?}");
     }
-    report.record(ConformanceAssertion::ProcessLifecycle);
+    report.record(SyntheticContractCheck::ProcessServiceContract);
     report
 }

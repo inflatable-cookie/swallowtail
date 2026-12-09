@@ -1,7 +1,6 @@
 use super::{driver, make_host_id};
 use crate::support::{
-    CleanupEvent, PendingProcessStart, SidecarFixtureHost, SidecarScenario,
-    sidecar_catalogue_selection,
+    CleanupEvent, SidecarFixtureHost, SidecarScenario, sidecar_catalogue_selection,
 };
 use futures_executor::block_on;
 use std::sync::Arc;
@@ -46,9 +45,9 @@ fn catalogue_deadline_bounds_pending_process_start() {
     let host_id = make_host_id("pi.fixture.sdk-sidecar.catalogue-start-timeout");
     let fixture = SidecarFixtureHost::new(SidecarScenario::Complete).with_immediate_time();
     let selected = sidecar_catalogue_selection(host_id.clone());
-    let services = fixture
-        .services(host_id)
-        .with_process(Arc::new(PendingProcessStart));
+    let services = fixture.services(host_id).with_process(Arc::new(
+        swallowtail_testkit::ScriptedProcessService::pending(),
+    ));
     let error = block_on(driver(selected.credential).list_models(
         selected.plan,
         bounded_request(),

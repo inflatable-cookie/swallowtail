@@ -199,8 +199,7 @@ mod tests {
     use swallowtail_core::ExecutionHostId;
     use swallowtail_runtime::{
         HostServices, JoinedTask, ProcessExit, ProcessInputChunk, ProcessOutputChunk, RuntimeEvent,
-        ScopeId, ScopedTaskService, TerminalStatus, runtime_event_channel,
-        terminal_outcome_channel,
+        ScopeId, TerminalStatus, runtime_event_channel, terminal_outcome_channel,
     };
 
     /// Child that exits only when force-stopped; a join before any stop is refused.
@@ -306,73 +305,17 @@ mod tests {
         assert_eq!(process.forced.load(Ordering::SeqCst), 0);
     }
 
-    struct RefusingOpenStdoutProcess;
-
-    impl ProcessHandle for RefusingOpenStdoutProcess {
-        fn write_stdin(&self, _: ProcessInputChunk) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-            Box::pin(std::future::pending())
-        }
-
-        fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async {
-                Err(RuntimeFailure::new(SafeDiagnostic::new(
+    #[test]
+    fn closing_active_exec_handle_when_force_stop_is_refused_aborts_pump_and_joins() {
+        let process: Arc<dyn ProcessHandle> = Arc::new(
+            swallowtail_testkit::ScriptedProcess::new()
+                .with_open_output()
+                .with_force_stop_error(RuntimeFailure::new(SafeDiagnostic::new(
                     "test.force_stop_refused",
                     "force stop refused",
                 )))
-            })
-        }
-
-        fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-            Box::pin(std::future::pending())
-        }
-    }
-
-    struct ThreadTaskService;
-
-    struct ThreadJoin(Option<std::thread::JoinHandle<()>>);
-
-    impl JoinedTask for ThreadJoin {
-        fn join(mut self: Box<Self>) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
-            let handle = self.0.take();
-            Box::pin(async move {
-                if let Some(handle) = handle {
-                    handle.join().map_err(|_| {
-                        RuntimeFailure::new(SafeDiagnostic::new("test.join_panicked", "panicked"))
-                    })?;
-                }
-                Ok(())
-            })
-        }
-    }
-
-    impl ScopedTaskService for ThreadTaskService {
-        fn spawn(
-            &self,
-            _scope: ScopeId,
-            task: BoxFuture<'static, ()>,
-        ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
-            let handle = std::thread::spawn(move || {
-                futures_executor::block_on(task);
-            });
-            Ok(Box::new(ThreadJoin(Some(handle))))
-        }
-    }
-
-    #[test]
-    fn closing_active_exec_handle_when_force_stop_is_refused_aborts_pump_and_joins() {
-        let process: Arc<dyn ProcessHandle> = Arc::new(RefusingOpenStdoutProcess);
+                .with_wait_pending(),
+        );
         let services = HostServices::new(
             ExecutionHostId::new("codex.exec.refused-stop-test").expect("host id"),
         );
@@ -383,7 +326,7 @@ mod tests {
         let cancellation = Arc::new(ProcessCancellation::new(Arc::clone(&process)));
         let parser = ExecEventParser::new(run_id.clone(), semver::Version::new(0, 145, 0));
         let task = AppServerTask::spawn(
-            Arc::new(ThreadTaskService),
+            Arc::new(swallowtail_testkit::FakeTaskService::threaded()),
             scope,
             Box::pin({
                 let pump_cancellation = Arc::clone(&cancellation);
@@ -424,75 +367,6 @@ mod tests {
         );
     }
 
-    struct PastClock;
-
-    impl swallowtail_runtime::TimeService for PastClock {
-        fn now(&self) -> swallowtail_runtime::MonotonicInstant {
-            swallowtail_runtime::MonotonicInstant::from_ticks(0)
-        }
-
-        fn wait_until(
-            &self,
-            deadline: swallowtail_runtime::Deadline,
-        ) -> BoxFuture<'static, swallowtail_runtime::DeadlineObservation> {
-            Box::pin(async move {
-                swallowtail_runtime::DeadlineObservation::new(
-                    deadline,
-                    swallowtail_runtime::MonotonicInstant::from_ticks(u64::MAX),
-                )
-            })
-        }
-    }
-
-    struct PendingStopOpenStdoutProcess;
-
-    impl ProcessHandle for PendingStopOpenStdoutProcess {
-        fn write_stdin(&self, _: ProcessInputChunk) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-        fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-        fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-            Box::pin(std::future::pending())
-        }
-        fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-        fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(std::future::pending())
-        }
-        fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-            Box::pin(std::future::pending())
-        }
-    }
-
-    struct AcceptedStopOpenStdoutProcess {
-        forced: AtomicUsize,
-    }
-
-    impl ProcessHandle for AcceptedStopOpenStdoutProcess {
-        fn write_stdin(&self, _: ProcessInputChunk) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-        fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-        fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-            Box::pin(std::future::pending())
-        }
-        fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-        fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            self.forced.fetch_add(1, Ordering::SeqCst);
-            Box::pin(async { Ok(()) })
-        }
-        fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-            Box::pin(std::future::pending())
-        }
-    }
-
     fn spawn_pump_handle(
         process: Arc<dyn ProcessHandle>,
         services: HostServices,
@@ -505,7 +379,7 @@ mod tests {
         let cancellation = Arc::new(ProcessCancellation::new(Arc::clone(&process)));
         let parser = ExecEventParser::new(run_id.clone(), semver::Version::new(0, 145, 0));
         let task = AppServerTask::spawn(
-            Arc::new(ThreadTaskService),
+            Arc::new(swallowtail_testkit::FakeTaskService::threaded()),
             scope,
             Box::pin({
                 let pump_cancellation = Arc::clone(&cancellation);
@@ -543,11 +417,16 @@ mod tests {
 
     #[test]
     fn closing_active_exec_handle_with_pending_stop_times_out_aborts_pump_and_joins() {
-        let process: Arc<dyn ProcessHandle> = Arc::new(PendingStopOpenStdoutProcess);
+        let process: Arc<dyn ProcessHandle> = Arc::new(
+            swallowtail_testkit::ScriptedProcess::new()
+                .with_open_output()
+                .with_force_stop_pending()
+                .with_wait_pending(),
+        );
         let services = HostServices::new(
             ExecutionHostId::new("codex.exec.pending-stop-test").expect("host id"),
         )
-        .with_time(Arc::new(PastClock));
+        .with_time(Arc::new(swallowtail_testkit::FakeClock::immediate_at(0)));
         let handle = spawn_pump_handle(process, services, "exec-pending-stop");
         let cleanup = futures_executor::block_on(handle.close());
         assert!(
@@ -558,20 +437,22 @@ mod tests {
 
     #[test]
     fn closing_active_exec_handle_with_accepted_stop_and_open_stdout_aborts_pump_and_joins() {
-        let process = Arc::new(AcceptedStopOpenStdoutProcess {
-            forced: AtomicUsize::new(0),
-        });
+        let process = Arc::new(
+            swallowtail_testkit::ScriptedProcess::new()
+                .with_open_output()
+                .with_wait_pending(),
+        );
         let services = HostServices::new(
             ExecutionHostId::new("codex.exec.accepted-stop-open-stdout").expect("host id"),
         )
-        .with_time(Arc::new(PastClock));
+        .with_time(Arc::new(swallowtail_testkit::FakeClock::immediate_at(0)));
         let handle = spawn_pump_handle(
             Arc::clone(&process) as Arc<dyn ProcessHandle>,
             services,
             "exec-accepted-open",
         );
         let cleanup = futures_executor::block_on(handle.close());
-        assert_eq!(process.forced.load(Ordering::SeqCst), 1);
+        assert_eq!(process.force_stop_calls(), 1);
         assert!(
             matches!(cleanup, CleanupOutcome::Failed(ref diag) if diag.code() == "swallowtail.codex.exec.process_cleanup_failed"),
             "expected process_cleanup_failed when accepted stop leaves stdout open, got {cleanup:?}"
@@ -598,9 +479,11 @@ mod tests {
             }
         }
 
-        let process = Arc::new(AcceptedStopOpenStdoutProcess {
-            forced: AtomicUsize::new(0),
-        });
+        let process = Arc::new(
+            swallowtail_testkit::ScriptedProcess::new()
+                .with_open_output()
+                .with_wait_pending(),
+        );
         let services = HostServices::new(
             ExecutionHostId::new("codex.exec.blocking-ready-err").expect("host id"),
         )
@@ -611,7 +494,7 @@ mod tests {
             "exec-blocking-err",
         );
         let cleanup = futures_executor::block_on(handle.close());
-        assert_eq!(process.forced.load(Ordering::SeqCst), 1);
+        assert_eq!(process.force_stop_calls(), 1);
         assert!(
             matches!(cleanup, CleanupOutcome::Failed(ref diag) if diag.code() == "swallowtail.codex.exec.process_cleanup_failed"),
             "expected process_cleanup_failed without re-poll panic, got {cleanup:?}"
@@ -620,9 +503,11 @@ mod tests {
 
     #[test]
     fn closing_active_exec_handle_with_accepted_stop_and_open_stdout_without_timing_aborts_pump() {
-        let process = Arc::new(AcceptedStopOpenStdoutProcess {
-            forced: AtomicUsize::new(0),
-        });
+        let process = Arc::new(
+            swallowtail_testkit::ScriptedProcess::new()
+                .with_open_output()
+                .with_wait_pending(),
+        );
         let services = HostServices::new(
             ExecutionHostId::new("codex.exec.clockless-open-stdout").expect("host id"),
         );
@@ -632,7 +517,7 @@ mod tests {
             "exec-clockless-open",
         );
         let cleanup = futures_executor::block_on(handle.close());
-        assert_eq!(process.forced.load(Ordering::SeqCst), 1);
+        assert_eq!(process.force_stop_calls(), 1);
         assert!(
             matches!(cleanup, CleanupOutcome::Failed(ref diag) if diag.code() == "swallowtail.codex.exec.process_cleanup_failed"),
             "expected process_cleanup_failed on clockless host with open stdout, got {cleanup:?}"
@@ -655,9 +540,11 @@ mod tests {
 
         // 1. Open stdout with a permanently queued blocking pool and no clock
         // must still hit the close deadline, abort the pump, and join cleanly.
-        let open_process = Arc::new(AcceptedStopOpenStdoutProcess {
-            forced: AtomicUsize::new(0),
-        });
+        let open_process = Arc::new(
+            swallowtail_testkit::ScriptedProcess::new()
+                .with_open_output()
+                .with_wait_pending(),
+        );
         let services = HostServices::new(
             ExecutionHostId::new("codex.exec.queued-blocking-open").expect("host id"),
         )
@@ -668,7 +555,7 @@ mod tests {
             "exec-queued-open",
         );
         let open_cleanup = futures_executor::block_on(open_handle.close());
-        assert_eq!(open_process.forced.load(Ordering::SeqCst), 1);
+        assert_eq!(open_process.force_stop_calls(), 1);
         assert!(
             matches!(open_cleanup, CleanupOutcome::Failed(ref diag) if diag.code() == "swallowtail.codex.exec.process_cleanup_failed"),
             "expected process_cleanup_failed when blocking pool is queued and stdout stays open, got {open_cleanup:?}"
@@ -676,51 +563,11 @@ mod tests {
 
         // 2. A pump that exits cleanly after force_stop must close cleanly even
         // while the blocking pool is permanently queued.
-        struct ExitsOnStopProcess {
-            eof_tx: Mutex<Option<futures_channel::oneshot::Sender<()>>>,
-            eof_rx: Mutex<Option<futures_channel::oneshot::Receiver<()>>>,
-        }
-
-        impl ProcessHandle for ExitsOnStopProcess {
-            fn write_stdin(
-                &self,
-                _: ProcessInputChunk,
-            ) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn read_output(
-                &self,
-            ) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-                let rx = self.eof_rx.lock().expect("eof_rx lock").take();
-                Box::pin(async move {
-                    if let Some(rx) = rx {
-                        let _ = rx.await;
-                    }
-                    Ok(None)
-                })
-            }
-            fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                Box::pin(async { Ok(()) })
-            }
-            fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-                if let Some(tx) = self.eof_tx.lock().expect("eof_tx lock").take() {
-                    let _ = tx.send(());
-                }
-                Box::pin(async { Ok(()) })
-            }
-            fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-                Box::pin(async { Ok(ProcessExit::new(true, Some(0))) })
-            }
-        }
-
-        let (eof_tx, eof_rx) = futures_channel::oneshot::channel();
-        let exiting_process: Arc<dyn ProcessHandle> = Arc::new(ExitsOnStopProcess {
-            eof_tx: Mutex::new(Some(eof_tx)),
-            eof_rx: Mutex::new(Some(eof_rx)),
-        });
+        let exiting_process: Arc<dyn ProcessHandle> = Arc::new(
+            swallowtail_testkit::ScriptedProcess::new()
+                .with_open_output()
+                .with_close_output_on_stop(),
+        );
         let exiting_handle = spawn_pump_handle(exiting_process, services, "exec-queued-exit");
         let exit_cleanup = futures_executor::block_on(exiting_handle.close());
         assert_eq!(

@@ -1,49 +1,27 @@
 use super::*;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use swallowtail_core::{ExecutionHostId, SafeDiagnostic};
-use swallowtail_runtime::{BoxFuture, ProcessExit, ProcessOutputChunk, RuntimeFailure};
+use swallowtail_runtime::RuntimeFailure;
+use swallowtail_testkit::ScriptedProcess;
 
-struct RegistrationGateProcess {
-    writes: Arc<AtomicUsize>,
-}
-
-impl ProcessHandle for RegistrationGateProcess {
-    fn write_stdin(&self, _chunk: ProcessInputChunk) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        self.writes.fetch_add(1, Ordering::SeqCst);
-        Box::pin(async { Ok(()) })
-    }
-
-    fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(std::future::pending())
-    }
-
-    fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-        Box::pin(std::future::pending())
-    }
-
-    fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(std::future::pending())
-    }
-
-    fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-        Box::pin(std::future::pending())
-    }
-
-    fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-        Box::pin(std::future::pending())
-    }
+fn pending_gate_process() -> ScriptedProcess {
+    ScriptedProcess::new()
+        .with_open_output()
+        .with_close_stdin_pending()
+        .with_request_stop_pending()
+        .with_force_stop_pending()
+        .with_wait_pending()
 }
 
 #[test]
 fn a_pump_failure_between_command_check_and_registration_rejects_the_command() {
-    let writes = Arc::new(AtomicUsize::new(0));
-    let process = RegistrationGateProcess {
-        writes: Arc::clone(&writes),
-    };
+    let process = Arc::new(pending_gate_process());
     let host =
         ExecutionHostId::new("claude-agent-sdk.connection-test").expect("fixture host id is valid");
-    let connection = SdkConnection::new(Arc::new(process), HostServices::new(host));
+    let connection = SdkConnection::new(
+        Arc::clone(&process) as Arc<dyn ProcessHandle>,
+        HostServices::new(host),
+    );
     let gate = Arc::new((Barrier::new(2), Barrier::new(2)));
     *connection
         .send_registration_gate
@@ -77,7 +55,7 @@ fn a_pump_failure_between_command_check_and_registration_rejects_the_command() {
         sender.join().expect("command registration worker joins"),
         Err("swallowtail.claude-agent.sdk.event_without_turn".to_owned())
     );
-    assert_eq!(writes.load(Ordering::SeqCst), 0);
+    assert_eq!(process.written_stdin().len(), 0);
     assert!(
         connection
             .pending
@@ -92,9 +70,7 @@ fn deadline_recipient_retains_until_drain_and_interrupt_command_settle() {
     use crate::sdk::wire::ClaudeAgentSdkEvent;
     for drain_first in [true, false] {
         let connection = SdkConnection::new(
-            Arc::new(RegistrationGateProcess {
-                writes: Arc::new(AtomicUsize::new(0)),
-            }),
+            Arc::new(pending_gate_process()),
             HostServices::new(ExecutionHostId::new("sdk.deadline-race").expect("host")),
         );
         let make = |id| {

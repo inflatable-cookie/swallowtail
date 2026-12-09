@@ -12,6 +12,7 @@ mod assertions;
 mod callback_fixture;
 mod consumer_route_projection_assertions;
 mod consumer_route_projection_fixture;
+mod fake_host;
 mod fixture;
 mod idiom_assertions;
 mod installed_executable_assertions;
@@ -46,6 +47,7 @@ mod registered_tool_assertions;
 mod registered_tool_fixture;
 mod remote_acp_fixture;
 mod runtime_assertions;
+mod scripted_process;
 mod session_access_assertions;
 mod session_access_fixture;
 mod topology_fixture;
@@ -68,6 +70,10 @@ pub use consumer_route_projection_assertions::{
 pub use consumer_route_projection_fixture::{
     CONSUMER_ROUTE_PRIVATE_CREDENTIAL, CONSUMER_ROUTE_PRIVATE_TARGET,
     ConsumerRouteProjectionFixture, consumer_route_projection_source,
+};
+pub use fake_host::{
+    FakeBlockingWorkService, FakeCredentialService, FakeHost, FakeNetworkService, FakeTaskService,
+    block_on_fixture,
 };
 pub use fixture::ContractKernelFixture;
 pub use idiom_assertions::assert_idioms_route_opt_in_contract;
@@ -93,7 +99,7 @@ pub use prepared_integration_assertions::{
 pub(crate) use profile_common::{CommonContract, assert_common_contract};
 pub(crate) use profile_fixture::ProfilePreflightFixture;
 pub use profiles::{
-    ConformanceAssertion, ConformanceReport, SyntheticProfile,
+    SyntheticContractCheck, SyntheticProfile, SyntheticProfileReport,
     run_acp_single_turn_projection_assertions, run_all_synthetic_profiles,
     run_attached_network_harness_profile, run_harness_configuration_boundary_assertions,
     run_harness_rpc_contract_assertions, run_hosted_direct_api_profile, run_long_lived_acp_profile,
@@ -133,6 +139,7 @@ pub use runtime_assertions::{
     assert_cleanup_states_remain_distinct, assert_dynamic_role_registration_and_calls,
     assert_missing_roles_are_explicit,
 };
+pub use scripted_process::{ScriptedOutcome, ScriptedProcess, ScriptedProcessService};
 pub use session_access_assertions::assert_consumer_tool_exclusion_keys_on_boundary_claim;
 pub use session_access_fixture::{SessionAccessFixtureCase, SessionAccessPreflightFixture};
 pub use topology_fixture::ExecutionTopologyFixture;

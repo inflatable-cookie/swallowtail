@@ -288,7 +288,7 @@ impl ScopedTaskService for DispatchTasks {
         task: BoxFuture<'static, ()>,
     ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
         if !scope.as_str().starts_with("codex-app-server:registered-tool:") {
-            return support::ThreadTaskService.spawn(scope, task);
+            return swallowtail_testkit::FakeTaskService::threaded().spawn(scope, task);
         }
         match self {
             Self::Reject => Err(RuntimeFailure::new(swallowtail_core::SafeDiagnostic::new(
@@ -296,7 +296,7 @@ impl ScopedTaskService for DispatchTasks {
                 "Fixture refused a registered dispatch",
             ))),
             Self::ObserveJoin(started) => Ok(Box::new(ObservedDispatchJoin {
-                task: support::ThreadTaskService.spawn(scope, task)?,
+                task: swallowtail_testkit::FakeTaskService::threaded().spawn(scope, task)?,
                 started: started.clone(),
             })),
         }

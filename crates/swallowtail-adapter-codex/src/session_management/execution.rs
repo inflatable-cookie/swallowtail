@@ -280,147 +280,29 @@ mod tests {
     use super::cancel_connection;
     use crate::process_close::{AppServerTask, close_budget};
     use crate::rpc::RpcConnection;
-    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-    use std::sync::{Arc, Mutex};
-    use std::task::{Poll, Waker};
+    use std::sync::Arc;
     use swallowtail_core::{ExecutionHostId, SafeDiagnostic};
     use swallowtail_runtime::{
-        BoxFuture, CleanupOutcome, HostServices, JoinedTask, ProcessExit, ProcessHandle,
-        ProcessInputChunk, ProcessOutputChunk, RuntimeFailure, ScopeId, ScopedTaskService,
+        CleanupOutcome, HostServices, ProcessHandle, RuntimeFailure, ScopeId,
     };
-
-    struct CancelTestProcess {
-        refuse_force_stop: bool,
-        close_stdin_signals_eof: bool,
-        force_stops: AtomicUsize,
-        stdin_closes: AtomicUsize,
-        eof: AtomicBool,
-        waker: Mutex<Option<Waker>>,
-    }
-
-    impl CancelTestProcess {
-        fn new(refuse_force_stop: bool, close_stdin_signals_eof: bool) -> Self {
-            Self {
-                refuse_force_stop,
-                close_stdin_signals_eof,
-                force_stops: AtomicUsize::new(0),
-                stdin_closes: AtomicUsize::new(0),
-                eof: AtomicBool::new(false),
-                waker: Mutex::new(None),
-            }
-        }
-
-        fn signal_eof(&self) {
-            self.eof.store(true, Ordering::SeqCst);
-            if let Some(waker) = self.waker.lock().expect("waker lock").take() {
-                waker.wake();
-            }
-        }
-    }
-
-    impl ProcessHandle for CancelTestProcess {
-        fn write_stdin(&self, _: ProcessInputChunk) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            self.stdin_closes.fetch_add(1, Ordering::SeqCst);
-            if self.close_stdin_signals_eof {
-                self.signal_eof();
-            }
-            Box::pin(async { Ok(()) })
-        }
-
-        fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-            Box::pin(std::future::poll_fn(|context| {
-                if self.eof.load(Ordering::SeqCst) {
-                    Poll::Ready(Ok(None))
-                } else {
-                    *self.waker.lock().expect("waker lock") = Some(context.waker().clone());
-                    Poll::Pending
-                }
-            }))
-        }
-
-        fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            self.force_stops.fetch_add(1, Ordering::SeqCst);
-            if self.refuse_force_stop {
-                Box::pin(async {
-                    Err(RuntimeFailure::new(SafeDiagnostic::new(
-                        "test.force_stop_refused",
-                        "force stop refused",
-                    )))
-                })
-            } else {
-                self.signal_eof();
-                Box::pin(async { Ok(()) })
-            }
-        }
-
-        fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-            Box::pin(async { Ok(ProcessExit::new(true, Some(0))) })
-        }
-    }
-
-    struct ThreadTaskService;
-
-    /// Models `LocalJoinedTask::drop`: synchronously joins the worker thread on
-    /// drop if it was not explicitly joined, so dropping an unfinished pump
-    /// would block forever instead of detaching.
-    struct JoinOnDropThread(Option<std::thread::JoinHandle<()>>);
-
-    impl Drop for JoinOnDropThread {
-        fn drop(&mut self) {
-            if let Some(handle) = self.0.take() {
-                let _ = handle.join();
-            }
-        }
-    }
-
-    impl JoinedTask for JoinOnDropThread {
-        fn join(mut self: Box<Self>) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
-            let handle = self.0.take();
-            Box::pin(async move {
-                if let Some(handle) = handle {
-                    handle.join().map_err(|_| {
-                        RuntimeFailure::new(SafeDiagnostic::new("test.panicked", "task panicked"))
-                    })?;
-                }
-                Ok(())
-            })
-        }
-    }
-
-    impl ScopedTaskService for ThreadTaskService {
-        fn spawn(
-            &self,
-            _scope: ScopeId,
-            task: BoxFuture<'static, ()>,
-        ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
-            Ok(Box::new(JoinOnDropThread(Some(std::thread::spawn(
-                move || {
-                    futures_executor::block_on(task);
-                },
-            )))))
-        }
-    }
+    use swallowtail_testkit::{FakeTaskService, ScriptedProcess};
 
     #[test]
     fn successful_cancel_stops_once_without_closing_stdin() {
         let host = ExecutionHostId::new("codex.lifecycle.cancel-ok").expect("host id");
         let services = HostServices::new(host);
-        let process = Arc::new(CancelTestProcess::new(false, true));
+        let process = Arc::new(
+            ScriptedProcess::new()
+                .with_open_output()
+                .with_close_output_on_stop(),
+        );
         let connection = RpcConnection::new(
             Arc::clone(&process) as Arc<dyn ProcessHandle>,
             services.clone(),
         );
         let pump_connection = Arc::clone(&connection);
         let task = AppServerTask::spawn(
-            Arc::new(ThreadTaskService),
+            Arc::new(FakeTaskService::threaded().with_join_on_drop()),
             ScopeId::new("codex.lifecycle.cancel-ok").expect("scope"),
             Box::pin(async move { pump_connection.pump().await }),
         )
@@ -432,8 +314,8 @@ mod tests {
             close_budget(&services, None),
         ));
         assert_eq!(cleanup, CleanupOutcome::Clean);
-        assert_eq!(process.force_stops.load(Ordering::SeqCst), 1);
-        assert_eq!(process.stdin_closes.load(Ordering::SeqCst), 0);
+        assert_eq!(process.force_stop_calls(), 1);
+        assert!(!process.stdin_closed());
     }
 
     #[test]
@@ -442,14 +324,21 @@ mod tests {
         let services = HostServices::new(host);
         // Keep stdout open even after `close_stdin` and refused `force_stop`
         // to prove the fallback does not unconditionally block on `task.join()`.
-        let process = Arc::new(CancelTestProcess::new(true, false));
+        let process = Arc::new(
+            ScriptedProcess::new()
+                .with_open_output()
+                .with_force_stop_error(RuntimeFailure::new(SafeDiagnostic::new(
+                    "test.force_stop_refused",
+                    "force stop refused",
+                ))),
+        );
         let connection = RpcConnection::new(
             Arc::clone(&process) as Arc<dyn ProcessHandle>,
             services.clone(),
         );
         let pump_connection = Arc::clone(&connection);
         let task = AppServerTask::spawn(
-            Arc::new(ThreadTaskService),
+            Arc::new(FakeTaskService::threaded().with_join_on_drop()),
             ScopeId::new("codex.lifecycle.cancel-refused").expect("scope"),
             Box::pin(async move { pump_connection.pump().await }),
         )
@@ -464,99 +353,44 @@ mod tests {
             matches!(cleanup, CleanupOutcome::Failed(ref diagnostic) if diagnostic.code() == "swallowtail.codex.lifecycle.cancel_cleanup_failed"),
             "expected cancel_cleanup_failed, got {cleanup:?}"
         );
-        assert_eq!(
-            process.stdin_closes.load(Ordering::SeqCst),
-            1,
+        assert!(
+            process.stdin_closed(),
             "fallback attempts stdin close before escalating"
         );
-        // Note: stdout was never signalled EOF and `JoinOnDropThread` joins on
-        // drop, proving the pump was aborted and joined cleanly before return.
-    }
-
-    struct PendingDispatchWriteProcess {
-        initial_line: Mutex<Option<Vec<u8>>>,
-        write_entered: Mutex<Option<futures_channel::oneshot::Sender<()>>>,
-    }
-
-    impl ProcessHandle for PendingDispatchWriteProcess {
-        fn write_stdin(&self, _: ProcessInputChunk) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            if let Some(entered) = self
-                .write_entered
-                .lock()
-                .expect("write_entered lock")
-                .take()
-            {
-                let _ = entered.send(());
-            }
-            Box::pin(std::future::pending())
-        }
-
-        fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
-            if let Some(line) = self.initial_line.lock().expect("initial_line lock").take() {
-                Box::pin(async move {
-                    Ok(Some(ProcessOutputChunk::new(
-                        swallowtail_runtime::ProcessOutputStream::Stdout,
-                        line,
-                    )))
-                })
-            } else {
-                Box::pin(std::future::pending())
-            }
-        }
-
-        fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
-            Box::pin(async {
-                Err(RuntimeFailure::new(SafeDiagnostic::new(
-                    "test.force_stop_refused",
-                    "force stop refused",
-                )))
-            })
-        }
-
-        fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
-            Box::pin(std::future::pending())
-        }
     }
 
     #[test]
     fn refused_force_stop_aborts_and_joins_pump_stuck_in_dispatch_write() {
         let host = ExecutionHostId::new("codex.lifecycle.cancel-dispatch-write").expect("host id");
         let services = HostServices::new(host);
-        let (entered_tx, entered_rx) = futures_channel::oneshot::channel();
         // Deliver a server request with no active turn so the pump calls
         // `reject_server_request` -> `write_stdin`, which remains pending.
-        let process = Arc::new(PendingDispatchWriteProcess {
-            initial_line: Mutex::new(Some(
-                br#"{"id":99,"method":"item/tool/call","params":{}}"#
-                    .iter()
-                    .copied()
-                    .chain(std::iter::once(b'\n'))
-                    .collect(),
-            )),
-            write_entered: Mutex::new(Some(entered_tx)),
-        });
+        let process = Arc::new(
+            ScriptedProcess::new()
+                .with_stdout(b"{\"id\":99,\"method\":\"item/tool/call\",\"params\":{}}\n".to_vec())
+                .with_open_output()
+                .with_write_stdin_pending()
+                .with_force_stop_error(RuntimeFailure::new(SafeDiagnostic::new(
+                    "test.force_stop_refused",
+                    "force stop refused",
+                )))
+                .with_wait_pending(),
+        );
+        let write_entered = process.write_stdin_signal();
         let connection = RpcConnection::new(
             Arc::clone(&process) as Arc<dyn ProcessHandle>,
             services.clone(),
         );
         let pump_connection = Arc::clone(&connection);
         let task = AppServerTask::spawn(
-            Arc::new(ThreadTaskService),
+            Arc::new(FakeTaskService::threaded().with_join_on_drop()),
             ScopeId::new("codex.lifecycle.cancel-dispatch-write").expect("scope"),
             Box::pin(async move { pump_connection.pump().await }),
         )
         .expect("task spawns");
 
         // Wait until the pump is actually blocked inside `write_stdin`.
-        futures_executor::block_on(entered_rx).expect("pump entered pending dispatch write");
+        futures_executor::block_on(write_entered.future());
 
         let cleanup = futures_executor::block_on(cancel_connection(
             &connection,

@@ -101,6 +101,59 @@ pub fn hops() -> Vec<Hop> {
     hops
 }
 
+/// Random suffix for a fixture root, so two roots minted in the same clock
+/// tick still differ. Read fresh each call; no process-global state.
+fn random_suffix() -> String {
+    let mut bytes = [0u8; 8];
+    let read_random = std::fs::File::open("/dev/urandom")
+        .and_then(|mut file| file.read_exact(&mut bytes))
+        .is_ok();
+    if !read_random {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("system time follows epoch")
+            .as_nanos();
+        let mixed = nanos ^ ((u128::from(std::process::id())) << 64) ^ (nanos << 1);
+        bytes.copy_from_slice(&mixed.to_le_bytes()[..8]);
+    }
+    let mut hex = String::with_capacity(16);
+    for byte in bytes {
+        use std::fmt::Write as _;
+        let _ = write!(&mut hex, "{byte:02x}");
+    }
+    hex
+}
+
+/// Creates a fixture root no other concurrently running test can share.
+///
+/// A pid-plus-nanoseconds name is not unique inside one process: the system
+/// clock tick is far coarser than the gap between two parallel fixture
+/// starts, so two tests could mint the same root, overwrite each other's
+/// peer config, and delete each other's tree on drop. Exclusive creation
+/// with a fresh random suffix makes sharing impossible: a collision retries
+/// with a new name instead of reusing the directory.
+fn unique_fixture_root(prefix: &str) -> PathBuf {
+    for _ in 0..100 {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("system time follows epoch")
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "{prefix}-{}-{nanos}-{}",
+            std::process::id(),
+            random_suffix()
+        ));
+        match std::fs::create_dir(&root) {
+            Ok(()) => return root,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            Err(error) => panic!("fixture root {} is created: {error}", root.display()),
+        }
+    }
+    panic!("a unique {prefix} fixture root cannot be minted");
+}
+
 fn fixture_path(relative: &str) -> PathBuf {
     let crate_directory = Path::new(env!("CARGO_MANIFEST_DIR"));
     // Plan paths are repository-relative so a reviewer can read them; the test
@@ -387,14 +440,7 @@ pub struct NativeProofFixture {
 
 impl NativeProofFixture {
     pub fn start(options: &FixtureOptions<'_>) -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "swallowtail-native-proof-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .expect("system time follows epoch")
-                .as_nanos()
-        ));
+        let root = unique_fixture_root("swallowtail-native-proof");
         for directory in ["", "home", "workspace", "settings", "tmp", "peer"] {
             std::fs::create_dir_all(root.join(directory)).expect("fixture directory is created");
         }
@@ -892,14 +938,7 @@ impl ProbeFixture {
     /// the fake native; `overrides` rewrites the admission copy so the refusal
     /// paths can be exercised.
     pub fn start(scenario: &str, overrides: &dyn Fn(&mut Value)) -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "swallowtail-probe-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .expect("system time follows epoch")
-                .as_nanos()
-        ));
+        let root = unique_fixture_root("swallowtail-probe");
         for directory in ["", "peer", "home", "workspace", "tmp", "settings"] {
             std::fs::create_dir_all(root.join(directory)).expect("probe directory is created");
         }
@@ -915,12 +954,13 @@ impl ProbeFixture {
         // same nonce on its command line, so a pre-existing tree cannot stand in
         // for the peer this fixture created.
         let ownership_nonce = format!(
-            "{}-{}",
+            "{}-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .expect("system time follows epoch")
-                .as_nanos()
+                .as_nanos(),
+            random_suffix()
         );
         std::fs::write(
             root.join("peer/ownership.json"),

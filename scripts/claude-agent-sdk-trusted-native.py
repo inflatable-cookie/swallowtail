@@ -7,13 +7,13 @@ import http.server
 import io
 import json
 import os
-from pathlib import Path
 import platform
 import resource
 import subprocess
 import tarfile
 import threading
 import urllib.request
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "crates/swallowtail-adapter-claude-agent/tests/fixtures"
@@ -429,7 +429,7 @@ def case(
             )
             try:
                 code = process.wait(timeout=bound)
-            except subprocess.TimeoutExpired:
+            except subprocess.TimeoutExpired as timeout_error:
                 os.killpg(process.pid, 9)
                 code = process.wait(timeout=5)
                 raise RuntimeError(
@@ -437,7 +437,7 @@ def case(
                     + str(code)
                     + " stderr="
                     + (root / "stderr.txt").read_text(errors="replace")[:32768]
-                )
+                ) from timeout_error
         output = (root / "stdout.json").read_bytes()
         if len(output) > 1048576 or (root / "stderr.txt").stat().st_size > 1048576:
             raise ValueError("case output bound")

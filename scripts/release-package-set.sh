@@ -1,3 +1,6 @@
+# shellcheck shell=bash
+# A sourced library: the package arrays below are read by the scripts that source it.
+# shellcheck disable=SC2034
 release_internal_patch_packages=(
   swallowtail-acp-client
   swallowtail-core

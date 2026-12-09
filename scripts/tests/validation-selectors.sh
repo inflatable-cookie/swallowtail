@@ -766,9 +766,9 @@ printf '%s\n' \
   '  stable-process-nextest:' \
   '    steps:' \
   '      - run: |' \
-  '          cargo nextest archive \' \
-  '            -p pkg-a \' \
-  '            -p pkg-b \' \
+  "          cargo nextest archive \\" \
+  "            -p pkg-a \\" \
+  "            -p pkg-b \\" \
   '            --all-features' >"$validation_nextest_fixture/ci.yml"
 validation_nextest_sync_check \
   "$validation_nextest_fixture/nextest.toml" \
@@ -808,8 +808,8 @@ printf '%s\n' \
   '  stable-process-nextest:' \
   '    steps:' \
   '      - run: |' \
-  '          cargo nextest archive \' \
-  '            -p pkg-a \' \
+  "          cargo nextest archive \\" \
+  "            -p pkg-a \\" \
   '            --all-features' >"$validation_nextest_fixture/ci-missing-pkg.yml"
 validation_expect_failure \
   "omitted from stable-process-nextest archive" \

@@ -118,7 +118,8 @@ is `v0.8.0`.
   pre-1.0 minor, `0.7.0`); `v0.2.0` through `v0.6.0` keep Rust `1.95.0`
 - active toolchain and tool pins: `config/pins.env`
   (`SWALLOWTAIL_MSRV=1.97.1`, `SWALLOWTAIL_CURRENT_STABLE=1.100.0`, plus the
-  public-API nightly, `cargo-public-api`, Node, Effigy, and Ruff pins); earlier
+  public-API nightly, `cargo-public-api`, Node, Effigy, Ruff, shellcheck and
+  actionlint pins); earlier
   `release-baselines/rust-toolchains-*.env` files are recovered from their tags
 - verified target: Apple Silicon macOS
 - development toolchain: the root `rust-toolchain.toml` pins Rust `1.100.0`

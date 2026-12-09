@@ -20,6 +20,14 @@ confidence-threshold = 0.8
 ignore = false
 registries = []
 
+[bans]
+# Duplicate versions are a maintenance cost, so they warn and cargo-deny lists
+# them. A wildcard requirement is denied; in-workspace path dependencies are the
+# one exception, since they carry no registry version to pin.
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"

@@ -1,0 +1,16 @@
+# Lint rules for the Python scripts, read by the Ruff version pinned in
+# config/pins.env. Ruff's built-in selection is broader than this repository
+# wants (it flags deliberate percent-format and shebang conventions), so the
+# set is explicit and reviewed here.
+# The scripts run under the python3 a workstation or CI image provides, which
+# can be 3.9, so the target stays at 3.9 and rules that want newer syntax
+# (zip(strict=), for example) do not apply.
+target-version = "py39"
+
+[lint]
+select = ["B", "E4", "E7", "E9", "F", "I"]
+
+[lint.per-file-ignores]
+# validate.py exec()s these fragments into one shared namespace, so names such
+# as Counter and rows are defined by an earlier fragment, not by the file.
+"scripts/provider_route_matrix/*.py" = ["F821"]

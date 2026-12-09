@@ -7,7 +7,6 @@ import http.client
 import http.server
 import json
 import os
-from pathlib import Path
 import platform
 import signal
 import socket
@@ -18,6 +17,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 FIXTURES = Path("crates/swallowtail-adapter-opencode/tests/fixtures")
 QUALIFIED_VERSIONS = ("2.4.5", "2.4.6")
@@ -380,7 +380,7 @@ def prove_native(port, workspace, model):
     call(port, route + "/model", {"model": model_ref}, expected=204)
     assert read(port, route)["model"] == model_ref
     call(port, route + "/prompt", {"text": "variant", "id": "msg_swallowtail_variant"})
-    wait_until(lambda: read(port, route).get("outcome") == "succeeded")
+    wait_until(lambda route=route: read(port, route).get("outcome") == "succeeded")
     assert "variant" in model.effects
     child = json.loads(call(port, "/api/session", {"parentID": import_id}))["data"][
         "id"
@@ -405,7 +405,7 @@ def seed_attached_session(port, workspace):
     assert json.loads(call(port, "/api/session", create))["data"]["id"] == session_id
     route = f"/api/session/{session_id}"
     call(port, route + "/prompt", {"text": "attached fixture history", "id": turn_id})
-    wait_until(lambda: read(port, route).get("outcome") == "succeeded")
+    wait_until(lambda route=route: read(port, route).get("outcome") == "succeeded")
     return session_id, turn_id
 
 
@@ -436,7 +436,9 @@ def prove_structured_gap(port, workspace, model):
                 )
             )["data"]
             if operation == "prompt":
-                wait_until(lambda: read(port, route).get("outcome") == "succeeded")
+                wait_until(
+                    lambda route=route: read(port, route).get("outcome") == "succeeded"
+                )
             else:
                 assert response["text"] == "Fixture reply"
         finally:

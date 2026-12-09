@@ -21,7 +21,6 @@ from canonical_main_authority import (  # noqa: E402
     refresh_authority,
 )
 
-
 SCRIPT_ROOT = Path(__file__).resolve().parent.parent
 NUMBERED_NAME = re.compile(r"^(?P<number>\d{3})-(?P<slug>.+)\.(?:md|tsv|csv|json)$")
 RESEARCH_PATH = re.compile(r"^docs/research/(?P<name>[^/]+)$")

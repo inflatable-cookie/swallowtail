@@ -402,36 +402,47 @@ description = "Verify the lease API fixture against the current source."
 [tasks."check:oxide-routing"]
 run = [
   "python3 -c 'from pathlib import Path; file = Path(\"scripts/tests/oxide-selector-routing.py\"); compile(file.read_bytes(), str(file), \"exec\")'",
-  "bash -n scripts/check-msrv.sh",
-  "bash -n scripts/check-package-metadata.sh",
-  "bash -n scripts/check-public-api.sh",
-  "bash -n scripts/check-release-floor.sh",
-  "bash -n scripts/ensure-pinned-node.sh",
-  "bash -n scripts/format-packages.sh",
-  "bash -n scripts/generate-public-api-baseline.sh",
-  "bash -n scripts/oxide-rust.sh",
-  "bash -n scripts/run-claude-agent-sdk-trusted-native.sh",
-  "bash -n scripts/run-with-owned-cargo-target.sh",
-  "bash -n scripts/tests/format-selectors.sh",
-  "bash -n scripts/tests/oxide-rust-routing.sh",
-  "bash -n scripts/tests/validation-selectors.sh",
-  "bash -n scripts/validate-focused-packages.sh",
-  "bash -n scripts/validation/package-scope.sh",
-  "bash -n scripts/verify-affected-packages.sh",
-  "bash -n scripts/verify-lease-api-fixture.sh",
-  "bash -n scripts/verify-source-consumer.sh",
-  "bash -n scripts/verify-consumers.sh",
+  "bash scripts/check-script-lint.sh shell-syntax",
 ]
 group = "Routing"
-description = "Syntax-check every maintained routing script and compile the routing self-test."
+description = "Syntax-check every maintained shell script through one glob and compile the routing self-test."
 
 [tasks."validate:oxide-routing"]
 run = [
   "bash scripts/tests/oxide-rust-routing.sh",
   "python3 scripts/tests/oxide-selector-routing.py",
+  "python3 scripts/check-ci-script-parity.py",
 ]
 group = "Routing"
-description = "Run the hermetic Oxide routing tests and the selector routing inventory."
+description = "Run the hermetic Oxide routing tests, the selector routing inventory and the CI-to-Effigy script parity check."
+
+[tasks."lint:shell"]
+run = "bash scripts/check-script-lint.sh shell"
+group = "Lint"
+description = "Shellcheck every maintained shell script and git hook at the pinned version."
+visibility = "public"
+
+[tasks."lint:python"]
+run = "bash scripts/check-script-lint.sh python"
+group = "Lint"
+description = "Ruff-lint the Python scripts at the pinned version (ruff.toml)."
+visibility = "public"
+
+[tasks."lint:workflows"]
+run = "bash scripts/check-script-lint.sh workflows"
+group = "Lint"
+description = "Actionlint the GitHub workflows at the pinned version."
+visibility = "public"
+
+[tasks."lint:scripts"]
+run = [
+  { task = "lint:shell" },
+  { task = "lint:python" },
+  { task = "lint:workflows" },
+]
+group = "Lint"
+description = "Run the script and workflow linters: shellcheck, Ruff and actionlint."
+visibility = "public"
 
 [tasks."check:python-format"]
 run = "bash scripts/check-python-format.sh {args}"
@@ -459,10 +470,10 @@ visibility = "public"
 
 [tasks."security:dependencies"]
 run = [
-  "bash scripts/oxide-rust.sh deny check advisories licenses sources",
+  "bash scripts/oxide-rust.sh deny check advisories licenses sources bans",
 ]
 group = "Release"
-description = "Run cargo-deny advisories, licenses and sources."
+description = "Run cargo-deny advisories, licenses, sources and bans."
 visibility = "public"
 
 [tasks."package:verify-affected"]
@@ -518,11 +529,12 @@ run = [
   { task = "qa:routes" },
   { task = "validate:selectors:test" },
   { task = "format:check" },
+  { task = "lint:scripts" },
   { task = "lint:rust" },
   { task = "test:rust" },
 ]
 group = "QA"
-description = "Run the full QA board: docs, provider routes, formatting, Rust lint and workspace tests."
+description = "Run the full QA board: docs, provider routes, formatting, script and workflow lint, Rust lint and workspace tests."
 
 # Cheap orientation for `effigy doctor`. Full board is `effigy qa`.
 # Never alias health to qa.

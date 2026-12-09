@@ -134,6 +134,7 @@ jobs:
           bash scripts/check-provider-route-matrix.sh
           python3 scripts/check-integration-guide-coverage.py
           python3 scripts/check-consumer-front-door.py
+          python3 scripts/check-ci-script-parity.py
           python3 scripts/check-literal-version-expects.py --self-test
           python3 scripts/check-literal-version-expects.py
       - uses: taiki-e/install-action@25f51f6b1bf4e18876107cece836f4f77ac17c8c # v2 (v2.90.7)
@@ -168,6 +169,21 @@ jobs:
           set -euo pipefail
           test -x "$RUNNER_TEMP/effigy-pinned-install/bin/effigy"
           echo "$RUNNER_TEMP/effigy-pinned-install/bin" >> "$GITHUB_PATH"
+      - name: Install pinned shellcheck and actionlint
+        # Versions come from config/pins.env through the job's pin load.
+        uses: taiki-e/install-action@25f51f6b1bf4e18876107cece836f4f77ac17c8c # v2 (v2.90.7)
+        with:
+          tool: actionlint@${{ env.SWALLOWTAIL_ACTIONLINT_VERSION }},shellcheck@${{ env.SWALLOWTAIL_SHELLCHECK_VERSION }}
+      - name: Install pinned Ruff
+        # A venv keeps the install off the runner's system Python.
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/ruff-venv"
+          "$RUNNER_TEMP/ruff-venv/bin/pip" install --quiet "ruff==$SWALLOWTAIL_RUFF_VERSION"
+          echo "$RUNNER_TEMP/ruff-venv/bin" >> "$GITHUB_PATH"
+      - name: Script and workflow lint
+        run: effigy lint:scripts
       - name: Docs links and selector gate tests
         run: |
           python3 scripts/check-docs-links.py
@@ -283,7 +299,7 @@ jobs:
       - uses: taiki-e/install-action@25f51f6b1bf4e18876107cece836f4f77ac17c8c # v2 (v2.90.7)
         with:
           tool: cargo-deny@0.19.4
-      - run: cargo deny check advisories licenses sources
+      - run: cargo deny check advisories licenses sources bans
 
   external-source:
     name: External Git-source consumer

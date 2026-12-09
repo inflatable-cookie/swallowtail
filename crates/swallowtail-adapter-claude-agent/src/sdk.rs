@@ -14,7 +14,6 @@
 mod activity;
 mod addable;
 mod asset;
-mod bounded;
 mod close;
 mod connection;
 mod driver;

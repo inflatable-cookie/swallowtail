@@ -22,13 +22,10 @@
 //! observed. `AcceptedForReap` says only that the host took ownership of the
 //! remaining continuation.
 
-use super::cleanup::{CleanupReport, Cooperative, Owned};
-use super::{Signal, TaskOwner, bounded_join, cleanup, joins};
-use crate::sdk::bounded::HostBound;
-use std::sync::{Arc, Mutex};
-use swallowtail_core::ExecutionHostId;
+use super::cleanup::{self, CleanupReport, Cooperative, Owned};
 use swallowtail_runtime::{
-    Deadline, HostServices, JoinedTask, RuntimeFailure, ScopeId, TaskReapReservation,
+    BoxFuture, Deadline, DeadlineBound, HostServices, ReapGuardian, RuntimeFailure, ScopeId,
+    TaskReapReservation,
 };
 
 /// One activation: everything the guardian must clean up, and how.
@@ -38,25 +35,9 @@ struct CleanupWork {
     deadline: Deadline,
 }
 
-/// State shared with the guardian's own task.
-#[derive(Default)]
-struct GuardianState {
-    /// `Some` once close activated the guardian. Taken by the task.
-    work: Mutex<Option<CleanupWork>>,
-    /// Triggered by activation or by abandonment; either ends the task's wait.
-    started: Arc<Signal>,
-    /// Triggered only after the ordered continuation ran to its last release.
-    cleaned: Arc<Signal>,
-    report: Mutex<Option<CleanupReport>>,
-}
-
 /// One host-owned task that owns everything a closing session still holds.
 pub(crate) struct SessionGuardian {
-    scope: ScopeId,
-    execution_host_id: ExecutionHostId,
-    services: HostServices,
-    state: Arc<GuardianState>,
-    task: Mutex<Option<Box<dyn JoinedTask>>>,
+    inner: ReapGuardian<CleanupWork, CleanupReport>,
 }
 
 impl SessionGuardian {
@@ -77,62 +58,35 @@ impl SessionGuardian {
             .cloned()
             .expect("validated sidecar time service");
         let task_services = services.clone();
-        let state = Arc::new(GuardianState::default());
-        let task_state = Arc::clone(&state);
-        let guardian_request_id = request_id.to_owned();
-        let task = joins::spawn_reserved(
+        let request_id = request_id.to_owned();
+        let inner = ReapGuardian::arm(
             services,
             reservation,
-            Box::pin(async move {
-                task_state.started.future().await;
-                let Some(work) = task_state
-                    .work
-                    .lock()
-                    .expect("SDK session-guardian work lock poisoned")
-                    .take()
-                else {
-                    // Abandoned without a session: nothing was ever handed
-                    // over, so the task simply ends and its reservation
-                    // settles.
-                    return;
-                };
-                let bounded = HostBound::new(time, work.deadline);
-                let finished = cleanup::run(
-                    work.owned,
-                    &task_services,
-                    &bounded,
-                    &guardian_request_id,
-                    work.cooperative,
-                )
-                .await;
-                *task_state
-                    .report
-                    .lock()
-                    .expect("SDK session-guardian report lock poisoned") = Some(finished);
-                task_state.cleaned.trigger();
-            }),
-        )?;
-        Ok(Self {
             scope,
-            execution_host_id: services.execution_host_id().clone(),
-            services: services.clone(),
-            state: Arc::clone(&state),
-            task: Mutex::new(Some(task)),
-        })
+            move |work: CleanupWork| -> BoxFuture<'static, CleanupReport> {
+                Box::pin(async move {
+                    let bounded = DeadlineBound::new(time, work.deadline);
+                    cleanup::run(
+                        work.owned,
+                        &task_services,
+                        &bounded,
+                        &request_id,
+                        work.cooperative,
+                    )
+                    .await
+                })
+            },
+        )?;
+        Ok(Self { inner })
     }
 
     /// Hands the guardian the whole owned set. Infallible by construction.
     pub(crate) fn activate(&self, owned: Owned, cooperative: Cooperative, deadline: Deadline) {
-        *self
-            .state
-            .work
-            .lock()
-            .expect("SDK session-guardian work lock poisoned") = Some(CleanupWork {
+        self.inner.activate(CleanupWork {
             owned,
             cooperative,
             deadline,
         });
-        self.state.started.trigger();
     }
 
     /// Waits for the ordered continuation inside the caller's bound.
@@ -142,55 +96,7 @@ impl SessionGuardian {
     /// deadline arrived first: the guardian was handed to its owning host and
     /// still owns the process, the pump, and both leases, so the caller reports
     /// unconfirmed cleanup without waiting.
-    pub(crate) async fn settle(&self, bounded: &HostBound) -> Option<CleanupReport> {
-        let completed = bounded.run(self.state.cleaned.future()).await.is_some();
-        let task = self
-            .task
-            .lock()
-            .expect("SDK session-guardian task lock poisoned")
-            .take();
-        if let Some(task) = task {
-            let owner = TaskOwner::new(&self.services, &self.execution_host_id, &self.scope);
-            bounded_join(bounded, &owner, task).await;
-        }
-        if completed {
-            self.state
-                .report
-                .lock()
-                .expect("SDK session-guardian report lock poisoned")
-                .take()
-        } else {
-            None
-        }
-    }
-}
-
-/// Dropping a guardian is a handoff, never a synchronous join.
-///
-/// This is the path a cancelled or rejected public cleanup takes: the runtime
-/// can refuse an already-elapsed deadline, a missing time service, or the wrong
-/// host before the cleanup future is ever polled, and a caller can drop that
-/// future after one pending poll. Either way the guardian is already activated
-/// and already owns the whole continuation, so ownership must move to the host
-/// rather than be joined on the dropping thread.
-impl Drop for SessionGuardian {
-    fn drop(&mut self) {
-        // A guardian that was never activated must still be released, or its
-        // reservation would never settle and outer shutdown would wait forever.
-        self.state.started.trigger();
-        let mut task = self
-            .task
-            .lock()
-            .expect("SDK session-guardian task lock poisoned");
-        if task.is_none() {
-            return;
-        }
-        if let Some(service) = self.services.task() {
-            let _ = swallowtail_runtime::ScopedTaskService::relinquish(
-                service.as_ref(),
-                &self.scope,
-                &mut task,
-            );
-        }
+    pub(crate) async fn settle(&self, bounded: &DeadlineBound) -> Option<CleanupReport> {
+        self.inner.settle(bounded).await
     }
 }

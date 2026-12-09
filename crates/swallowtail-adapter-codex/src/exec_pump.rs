@@ -4,21 +4,18 @@ use crate::exec_input::SharedExecMaterializations;
 use std::future::{Future, poll_fn};
 use std::sync::Arc;
 use std::task::Poll;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use swallowtail_core::SafeDiagnostic;
 use swallowtail_runtime::{
-    BoxFuture, CleanupOutcome, Deadline, DeadlineObservation, DebugObservationKind, HostServices,
+    BoxFuture, CleanupOutcome, DeadlineObservation, DebugObservationKind, HostServices,
     ProcessHandle, ProcessOutputChunk, ProcessOutputStream, RuntimeEventSender, RuntimeFailure,
-    TerminalOutcome, TerminalStatus,
+    TeardownTimer, TerminalOutcome, TerminalStatus,
 };
 
 const ROUTE: &str = "codex.exec";
 /// Dedicated teardown budget for reaping a stopped exec child during forced
 /// cleanup so a refused `force_stop()` or hung `wait()` cannot block forever.
 const CLEANUP_WAIT_BUDGET: Duration = Duration::from_millis(500);
-/// Bounded wall-clock fallback grace for `force_cleanup` when no `TimeService`
-/// is supplied by the host.
-const CLOCKLESS_TEARDOWN_GRACE: Duration = Duration::from_millis(100);
 
 pub(crate) async fn pump(
     process: Arc<dyn ProcessHandle>,
@@ -201,65 +198,12 @@ pub(crate) async fn cleanup_failed_start(process: &dyn ProcessHandle, services: 
     let _ = force_cleanup(process, services).await;
 }
 
-struct TeardownTimer<'a> {
-    services: &'a HostServices,
-    timer: Option<BoxFuture<'static, DeadlineObservation>>,
-    clockless_deadline: Option<Instant>,
-    exhausted: bool,
-}
-
-impl<'a> TeardownTimer<'a> {
-    fn new(services: &'a HostServices) -> Self {
-        Self {
-            services,
-            timer: None,
-            clockless_deadline: None,
-            exhausted: false,
-        }
-    }
-
-    async fn race<T>(&mut self, mut step: BoxFuture<'_, T>) -> Option<T> {
-        poll_fn(|context| {
-            if let Poll::Ready(result) = step.as_mut().poll(context) {
-                return Poll::Ready(Some(result));
-            }
-            if self.exhausted {
-                return Poll::Ready(None);
-            }
-            if let Some(time) = self.services.time() {
-                let timer = self.timer.get_or_insert_with(|| {
-                    let deadline =
-                        Deadline::at(time.now().saturating_add_duration(CLEANUP_WAIT_BUDGET));
-                    time.wait_until(deadline)
-                });
-                if timer.as_mut().poll(context).is_ready() {
-                    self.timer = None;
-                    self.exhausted = true;
-                    return Poll::Ready(None);
-                }
-                return Poll::Pending;
-            }
-            let deadline = *self
-                .clockless_deadline
-                .get_or_insert_with(|| Instant::now() + CLOCKLESS_TEARDOWN_GRACE);
-            if Instant::now() >= deadline {
-                self.exhausted = true;
-                return Poll::Ready(None);
-            }
-            std::thread::yield_now();
-            context.waker().wake_by_ref();
-            Poll::Pending
-        })
-        .await
-    }
-}
-
 async fn force_cleanup(process: &dyn ProcessHandle, services: &HostServices) -> CleanupOutcome {
-    let mut timer = TeardownTimer::new(services);
+    let mut timer = TeardownTimer::from_services(services, CLEANUP_WAIT_BUDGET);
     let Some(force) = timer.race(process.force_stop()).await else {
         return process_cleanup_failed();
     };
-    if force.is_err() && services.time().is_none() {
+    if force.is_err() && !timer.has_clock() {
         // Without a time service to bound `wait()`, a refused `force_stop()`
         // leaves the child running; do not hang indefinitely waiting for exit.
         return process_cleanup_failed();

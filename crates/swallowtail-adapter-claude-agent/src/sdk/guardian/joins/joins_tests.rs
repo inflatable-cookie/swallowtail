@@ -13,9 +13,9 @@
 //! and is refused, and a shutdown that begins after the grant still cannot
 //! refuse the handoff.
 
-use super::{TaskEvidence, TaskOwner, bounded_join, reserve_reap, spawn_reserved};
-use crate::sdk::bounded::HostBound;
+use super::{reserve_reap, spawn_reserved};
 use futures_executor::block_on;
+use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Poll, Waker};
@@ -23,8 +23,8 @@ use std::time::{Duration, Instant};
 use swallowtail_core::ExecutionHostId;
 use swallowtail_host_local::{LocalHostServices, LocalProcessHost, LocalProcessLimits};
 use swallowtail_runtime::{
-    BoxFuture, Deadline, DeadlineObservation, HostServices, JoinedTask, MonotonicInstant, ScopeId,
-    TimeService,
+    BoxFuture, Deadline, DeadlineBound, DeadlineObservation, HostServices, JoinedTask,
+    MonotonicInstant, ReapedTask, ScopeId, TaskEvidence, TaskOwner, TimeService,
 };
 
 /// A clock whose deadline is always already observed, so the bound is the only
@@ -40,6 +40,19 @@ impl TimeService for ElapsedTime {
         Box::pin(async move {
             DeadlineObservation::new(deadline, MonotonicInstant::from_ticks(u64::MAX))
         })
+    }
+}
+
+/// A clock whose deadline is never observed, so only the task can end a wait.
+struct ParkedTime;
+
+impl TimeService for ParkedTime {
+    fn now(&self) -> MonotonicInstant {
+        MonotonicInstant::from_ticks(0)
+    }
+
+    fn wait_until(&self, _: Deadline) -> BoxFuture<'static, DeadlineObservation> {
+        Box::pin(std::future::pending())
     }
 }
 
@@ -102,8 +115,8 @@ fn unreserved_stalled_task(services: &HostServices, gate: &Arc<Gate>) -> Box<dyn
         .expect("local task service spawns")
 }
 
-fn bound() -> HostBound {
-    HostBound::new(
+fn bound() -> DeadlineBound {
+    DeadlineBound::new(
         Arc::new(ElapsedTime),
         Deadline::at(MonotonicInstant::from_ticks(1)),
     )
@@ -116,10 +129,10 @@ fn a_stalled_local_task_is_relinquished_to_its_exact_host_at_the_deadline() {
     let task = stalled_task(local.services(), &gate);
     let expected = host_id();
     let scope = scope();
-    let owner = TaskOwner::new(local.services(), &expected, &scope);
+    let owned = ReapedTask::for_host(local.services(), expected, scope, task);
 
     let started = Instant::now();
-    let evidence = block_on(bounded_join(&bound(), &owner, task));
+    let evidence = block_on(owned.join_within(&bound())).expect("the owner held the task");
     let elapsed = started.elapsed();
 
     assert_eq!(
@@ -144,6 +157,39 @@ fn a_stalled_local_task_is_relinquished_to_its_exact_host_at_the_deadline() {
     local
         .shutdown_task_reapers()
         .expect("the host joins what it accepted");
+}
+
+#[test]
+fn dropping_a_pending_bounded_join_hands_the_live_task_to_its_host() {
+    // A caller that cancels its cleanup mid-wait drops the join future while the
+    // task and the deadline are both pending. The local host's handle joins its
+    // worker on drop, so losing the handle there would park this thread.
+    let local = local_host();
+    let gate = Arc::new(Gate::default());
+    let task = stalled_task(local.services(), &gate);
+    let owned = ReapedTask::for_host(local.services(), host_id(), scope(), task);
+    let bound = DeadlineBound::new(
+        Arc::new(ParkedTime),
+        Deadline::at(MonotonicInstant::from_ticks(1)),
+    );
+
+    let started = Instant::now();
+    {
+        let mut join = std::pin::pin!(owned.join_within(&bound));
+        let mut context = std::task::Context::from_waker(Waker::noop());
+        assert!(join.as_mut().poll(&mut context).is_pending());
+    }
+    drop(owned);
+    let elapsed = started.elapsed();
+    assert!(
+        elapsed < Duration::from_secs(5),
+        "cancelling the join took {elapsed:?}, so the live task was joined by drop"
+    );
+
+    gate.open();
+    local
+        .shutdown_task_reapers()
+        .expect("the host reaps the task it accepted on drop");
 }
 
 #[test]
@@ -192,10 +238,10 @@ fn a_finished_local_task_still_joins() {
     }
     let expected = host_id();
     let scope = scope();
-    let owner = TaskOwner::new(local.services(), &expected, &scope);
+    let owned = ReapedTask::for_host(local.services(), expected, scope, task);
     assert_eq!(
-        block_on(bounded_join(&bound(), &owner, task)),
-        TaskEvidence::Joined,
+        block_on(owned.join_within(&bound())),
+        Some(TaskEvidence::Joined),
         "a task that finishes is joined, not transferred"
     );
     let _ = local.shutdown_task_reapers();
@@ -241,9 +287,9 @@ fn a_shutdown_that_starts_after_the_grant_cannot_refuse_the_handoff() {
         joined
     });
 
-    let owner = TaskOwner::new(local.services(), &expected, &scope);
+    let owned = ReapedTask::for_host(local.services(), expected, scope, task);
     let started = Instant::now();
-    let evidence = block_on(bounded_join(&bound(), &owner, task));
+    let evidence = block_on(owned.join_within(&bound())).expect("the owner held the task");
     let elapsed = started.elapsed();
     assert_eq!(
         evidence,

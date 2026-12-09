@@ -6,15 +6,12 @@ use crate::driver::cleanup::{
 use crate::driver::{deadline_elapsed, run_before_deadline, start_process_before_deadline};
 use crate::failure::failure;
 use crate::sidecar::{PiSdkSidecarWire, connection::SidecarConnection};
-use futures_channel::oneshot;
 use serde_json::json;
-use std::future::poll_fn;
 use std::sync::Arc;
-use std::task::Poll;
 use swallowtail_core::{CredentialRef, EndpointAudience};
 use swallowtail_runtime::{
-    CleanupOutcome, CredentialLease, Deadline, HostServices, JoinedTask, ProcessHandle,
-    ProcessRequest, ResourceLease, RuntimeFailure, ScopeId,
+    BoxFuture, CleanupOutcome, CredentialLease, Deadline, HostServices, JoinedTask, ProcessHandle,
+    ProcessRequest, ReapGuardian, ResourceLease, RuntimeFailure, ScopeId,
 };
 
 /// One reservation-backed task owns the ordered continuation after an open or
@@ -24,9 +21,8 @@ pub(super) struct CleanupGuardian {
     scope: ScopeId,
     services: HostServices,
     pub(super) owned: CleanupWork,
-    start: Option<oneshot::Sender<CleanupWork>>,
-    outcome: oneshot::Receiver<CleanupOutcome>,
-    task: Option<Box<dyn JoinedTask>>,
+    activated: bool,
+    guardian: ReapGuardian<CleanupWork, CleanupOutcome>,
 }
 
 #[derive(Default)]
@@ -48,24 +44,21 @@ impl CleanupGuardian {
     pub(super) fn arm(services: &HostServices, scope: ScopeId) -> Result<Self, RuntimeFailure> {
         let tasks = services.task().expect("validated sidecar task service");
         let reservation = tasks.reserve_reap(scope.clone())?;
-        let (start, work) = oneshot::channel::<CleanupWork>();
-        let (report, outcome) = oneshot::channel();
         let cleanup_services = services.clone();
-        let task = tasks.spawn_reapable(
+        let guardian = ReapGuardian::arm(
+            services,
             reservation,
-            Box::pin(async move {
-                if let Ok(work) = work.await {
-                    let _ = report.send(work.run(&cleanup_services).await);
-                }
-            }),
+            scope.clone(),
+            move |work: CleanupWork| -> BoxFuture<'static, CleanupOutcome> {
+                Box::pin(async move { work.run(&cleanup_services).await })
+            },
         )?;
         Ok(Self {
             scope,
             services: services.clone(),
             owned: CleanupWork::default(),
-            start: Some(start),
-            outcome,
-            task: Some(task),
+            activated: false,
+            guardian,
         })
     }
 
@@ -128,51 +121,28 @@ impl CleanupGuardian {
     }
 
     fn activate(&mut self) {
-        if let Some(start) = self.start.take() {
-            let _ = start.send(std::mem::take(&mut self.owned));
+        if !self.activated {
+            self.activated = true;
+            self.guardian.activate(std::mem::take(&mut self.owned));
         }
     }
 
     pub(super) async fn finish(mut self) -> CleanupOutcome {
         self.activate();
-        let outcome = (&mut self.outcome).await;
-        // Join only when it cannot block. Keep the task in the guardian until
-        // then so cancelling this wait still takes the reserved reap path.
-        let task = self.task.as_mut().expect("armed Pi guardian");
-        poll_fn(move |cx| {
-            if !task.is_finished() {
-                task.register_waker(cx.waker());
-            }
-            if task.is_finished() {
-                Poll::Ready(())
-            } else {
-                Poll::Pending
-            }
-        })
-        .await;
-        let joined = self.task.take().expect("armed Pi guardian").join().await;
-        match (outcome, joined) {
-            (Ok(outcome), Ok(())) => outcome,
-            _ => cleanup_failure(
+        self.guardian.finish().await.unwrap_or_else(|| {
+            cleanup_failure(
                 "swallowtail.pi.sdk-sidecar.guardian_join_failed",
                 "Pi SDK sidecar cleanup guardian did not join cleanly",
-            ),
-        }
+            )
+        })
     }
 }
 
 impl Drop for CleanupGuardian {
     fn drop(&mut self) {
+        // Hand the owned set over so cleanup runs; the inner guardian then
+        // transfers its unfinished task to the host.
         self.activate();
-        if self.task.is_some() {
-            let tasks = self
-                .services
-                .task()
-                .expect("validated sidecar task service");
-            // An exact-scope reservation guarantees transfer of live work.
-            // A completed task can retain its ordinary join-on-drop ownership.
-            let _ = tasks.relinquish(&self.scope, &mut self.task);
-        }
     }
 }
 

@@ -1,7 +1,7 @@
 use super::{MAXIMUM_MODEL_CATALOG_PAGES, collect_model_pages};
-use crate::control_wait::{Controlled, wait_controlled_optional};
 use serde_json::{Value, json};
 use std::cell::Cell;
+use swallowtail_runtime::{Controlled, race_controls};
 use swallowtail_runtime::{Deadline, DeadlineObservation, MonotonicInstant};
 
 fn model_page(model: &str, next_cursor: Option<&str>) -> Value {
@@ -80,7 +80,7 @@ fn an_initialize_without_cancellation_is_still_bounded_by_its_deadline() {
         Deadline::at(MonotonicInstant::from_ticks(1)),
         MonotonicInstant::from_ticks(2),
     );
-    let outcome = futures_executor::block_on(wait_controlled_optional(
+    let outcome = futures_executor::block_on(race_controls(
         std::future::pending::<()>(),
         None,
         Some(Box::pin(std::future::ready(observed))),

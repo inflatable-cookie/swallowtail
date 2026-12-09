@@ -197,16 +197,16 @@ impl ModelCatalogDriver for CodexAppServerDriver {
                     },
                 )
                 .await?;
-            let result = match crate::control_wait::wait_controlled_optional(
+            let result = match swallowtail_runtime::race_controls(
                 self.read_catalog(&connection),
                 None,
                 deadline,
             )
             .await
             {
-                crate::control_wait::Controlled::Completed(result) => result,
-                crate::control_wait::Controlled::Deadline
-                | crate::control_wait::Controlled::Cancelled => Err(failure(
+                swallowtail_runtime::Controlled::Completed(result) => result,
+                swallowtail_runtime::Controlled::Deadline
+                | swallowtail_runtime::Controlled::Cancelled => Err(failure(
                     "swallowtail.codex.app_server.catalog_timed_out",
                     "Codex model discovery timed out",
                 )),

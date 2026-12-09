@@ -25,10 +25,10 @@
 //! termination attempt is the accepted route-qualified degraded outcome, and
 //! an observed survivor or unconfirmed root exit is failure.
 
-use crate::sdk::bounded::HostBound;
 use crate::sdk::close::ClaudeAgentSdkCloseState;
 use crate::sdk::guardian::{CleanupReport, Cooperative, Owned, SessionGuardian};
 use swallowtail_core::SafeDiagnostic;
+use swallowtail_runtime::DeadlineBound;
 use swallowtail_runtime::{CleanupOutcome, Deadline, HostServices};
 
 /// Takes everything the session still owns and hands it to the guardian.
@@ -116,7 +116,7 @@ pub(super) async fn settle(
         // pre-started guardian, and close consumes it exactly once.
         return guardian_unavailable();
     };
-    let bounded = HostBound::new(
+    let bounded = DeadlineBound::new(
         services
             .time()
             .cloned()

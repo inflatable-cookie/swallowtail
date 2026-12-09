@@ -18,7 +18,6 @@
 //! two releases are then unconditional: they belong to the guardian, not to the
 //! caller's future.
 
-use crate::sdk::bounded::HostBound;
 use crate::sdk::close::{CLOSE_JOIN_BOUND_MS, SidecarCloseEvidence, SidecarNativeJoin};
 use crate::sdk::connection::SdkConnection;
 use crate::sdk::failure::command_rejected;
@@ -26,6 +25,7 @@ use crate::sdk::wire::ClaudeAgentSdkCommand;
 use serde_json::json;
 use std::sync::Arc;
 use swallowtail_core::SafeDiagnostic;
+use swallowtail_runtime::DeadlineBound;
 use swallowtail_runtime::{
     CleanupOutcome, CredentialLease, HostServices, JoinedTask, ProcessExit, ProcessHandle,
     ProcessTreeCompletion, RegisteredToolBridgeLease, RegisteredToolCleanupCause, ResourceLease,
@@ -94,7 +94,7 @@ pub(crate) enum Cooperative {
 pub(crate) async fn run(
     mut owned: Owned,
     services: &HostServices,
-    bounded: &HostBound,
+    bounded: &DeadlineBound,
     request_id: &str,
     cooperative: Cooperative,
 ) -> CleanupReport {
@@ -177,7 +177,7 @@ fn observed_root_exit(
 
 async fn cooperative_close(
     connection: &Arc<SdkConnection>,
-    bounded: &HostBound,
+    bounded: &DeadlineBound,
     request_id: &str,
     turn_active: bool,
 ) -> (Option<SidecarCloseEvidence>, Option<SafeDiagnostic>) {

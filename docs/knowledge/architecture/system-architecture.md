@@ -53,8 +53,10 @@ consumer and adapter tests -> swallowtail-testkit -> core/runtime contracts
   `futures-channel`, `futures-core`, `semver`, `zeroize`, and `sha2`. It owns
   executor-neutral dynamic roles, scoped handles, bounded events and their
   `futures-channel` plumbing, terminal outcomes, cleanup-outcome composition,
-  bounded LF-delimited line framing, bounded attachment reads, usage and quota
-  observations, operation policy, plan-derived request and safe evidence
+  bounded LF-delimited line framing, the child-process line pump with its
+  bounded stderr tail, the cancel, deadline and work race, the bounded
+  teardown timer, the reap-reservation cleanup guardian, bounded attachment
+  reads, usage and quota observations, operation policy, plan-derived request and safe evidence
   records, scope- and audience-bound host ports, the shared prepared evidence
   record, and `semver` release comparison for installed discovery. It never
   names a provider, so a helper that any adapter would otherwise copy belongs

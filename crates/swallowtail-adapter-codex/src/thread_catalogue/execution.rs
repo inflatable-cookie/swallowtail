@@ -12,7 +12,6 @@ mod reconciliation;
 mod resource;
 
 use crate::app_server::{cancel_connection, close_connection};
-use crate::control_wait::{Controlled, wait_controlled};
 use crate::process_close::{AppServerTask, CloseBudget};
 use crate::rpc::RpcConnection;
 use crate::selection::supports_thread_catalogue_version;
@@ -24,6 +23,7 @@ use swallowtail_runtime::{
     BoxFuture, CleanupOutcome, Deadline, DeadlineObservation, HostServices, ImmediateCancellation,
     ProviderSessionOperationFailure, ProviderSessionOperationFailureStage, RuntimeFailure,
 };
+use swallowtail_runtime::{Controlled, race_controls};
 
 pub(super) fn require_catalogue_version(
     plan: &swallowtail_core::PreflightPlan,
@@ -95,7 +95,7 @@ pub(super) async fn request_controlled(
     deadline: Option<BoxFuture<'static, DeadlineObservation>>,
 ) -> Controlled<Result<Value, RuntimeFailure>> {
     match connection.dispatch_request(method, params).await {
-        Ok(response) => wait_controlled(response, cancellation, deadline).await,
+        Ok(response) => race_controls(response, Some(cancellation), deadline).await,
         Err(error) => Controlled::Completed(Err(error)),
     }
 }

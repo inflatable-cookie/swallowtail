@@ -4,7 +4,6 @@ use super::protocol::{
 };
 use crate::CodexAppServerDriver;
 use crate::app_server::{close_connection, scope};
-use crate::control_wait::{Controlled, wait_controlled};
 use crate::process_close::{AppServerTask, CloseBudget, close_budget};
 use crate::rpc::RpcConnection;
 use std::sync::Arc;
@@ -17,6 +16,7 @@ use swallowtail_runtime::{
     ProviderSessionManagementAgreement, ProviderSessionManagementOutcome,
     ProviderSessionManagementPlan, RuntimeFailure,
 };
+use swallowtail_runtime::{Controlled, race_controls};
 
 impl CodexAppServerDriver {
     pub(super) async fn manage(
@@ -69,9 +69,9 @@ impl CodexAppServerDriver {
                 &services,
             )
             .await?;
-        let initialization = wait_controlled(
+        let initialization = race_controls(
             connection.initialize(false),
-            cancellation,
+            Some(cancellation),
             deadline_wait(agreement, &services)?,
         )
         .await;
@@ -143,8 +143,12 @@ impl CodexAppServerDriver {
             }
         };
 
-        let response =
-            wait_controlled(response, cancellation, deadline_wait(agreement, &services)?).await;
+        let response = race_controls(
+            response,
+            Some(cancellation),
+            deadline_wait(agreement, &services)?,
+        )
+        .await;
         let result = match response {
             Controlled::Cancelled | Controlled::Deadline => {
                 let cleanup = cancel_connection(

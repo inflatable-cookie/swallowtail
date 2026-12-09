@@ -6,17 +6,17 @@ use futures_channel::oneshot;
 use outcome_result::{
     exit_failed, outcome, output_failed, output_limit, process_start_failed, spawn_failed,
 };
-use std::future::poll_fn;
-use std::task::Poll;
+use std::sync::Arc;
 use std::time::Duration;
 use swallowtail_core::{
     DiscoveryOutcome, DiscoveryStatus, InstallGuidance, InstalledExecutableObservation,
     InterfaceCompatibilityClaim, InterfaceVersion, InterfaceVersionBinding, SafeDiagnostic,
 };
 use swallowtail_runtime::{
-    BoxFuture, DiscoveryDriver, DiscoveryRequest, HostServices,
+    BoxFuture, ControlPriority, Controlled, DiscoveryDriver, DiscoveryRequest, HostServices,
     InstalledExecutableDiscoveryRequest, ProcessHandle, ProcessOutputStream, ProcessRequest,
-    RuntimeFailure, validate_installed_executable_discovery_services,
+    RuntimeFailure, TeardownTimer, TimeService, race_with_controls,
+    validate_installed_executable_discovery_services,
 };
 
 const MAX_VERSION_OUTPUT_BYTES: usize = 128;
@@ -163,12 +163,7 @@ async fn probe_process(
     };
     let time = services.time().expect("validated time service is present");
     if process.close_stdin().await.is_err() {
-        return Ok(stop_and_classify(
-            process.as_ref(),
-            time.as_ref(),
-            exit_failed(None, &[], false),
-        )
-        .await);
+        return Ok(stop_and_classify(process.as_ref(), time, exit_failed(None, &[], false)).await);
     }
 
     let mut deadline = time.wait_until(request.deadline());
@@ -177,39 +172,42 @@ async fn probe_process(
     let mut stderr = Vec::new();
     let mut stderr_truncated = false;
     loop {
-        match next_output(process.as_ref(), &mut deadline, &mut cancelled).await {
-            ProbeSignal::Cancelled => {
+        match race_with_controls(
+            process.read_output(),
+            Some(&mut cancelled),
+            Some(&mut deadline),
+            ControlPriority::ControlsFirst,
+        )
+        .await
+        {
+            Controlled::Cancelled => {
                 return Ok(stop_and_classify(
                     process.as_ref(),
-                    time.as_ref(),
+                    time,
                     outcome(DiscoveryStatus::Cancelled),
                 )
                 .await);
             }
-            ProbeSignal::TimedOut => {
+            Controlled::Deadline => {
                 return Ok(stop_and_classify(
                     process.as_ref(),
-                    time.as_ref(),
+                    time,
                     outcome(DiscoveryStatus::TimedOut),
                 )
                 .await);
             }
-            ProbeSignal::Output(Err(_)) => {
-                return Ok(
-                    stop_and_classify(process.as_ref(), time.as_ref(), output_failed()).await,
-                );
+            Controlled::Completed(Err(_)) => {
+                return Ok(stop_and_classify(process.as_ref(), time, output_failed()).await);
             }
-            ProbeSignal::Output(Ok(Some(chunk)))
+            Controlled::Completed(Ok(Some(chunk)))
                 if chunk.stream() == ProcessOutputStream::Stdout =>
             {
                 if stdout.len().saturating_add(chunk.bytes().len()) > MAX_VERSION_OUTPUT_BYTES {
-                    return Ok(
-                        stop_and_classify(process.as_ref(), time.as_ref(), output_limit()).await,
-                    );
+                    return Ok(stop_and_classify(process.as_ref(), time, output_limit()).await);
                 }
                 stdout.extend_from_slice(chunk.bytes());
             }
-            ProbeSignal::Output(Ok(Some(chunk)))
+            Controlled::Completed(Ok(Some(chunk)))
                 if chunk.stream() == ProcessOutputStream::Stderr =>
             {
                 let remaining = MAX_VERSION_STDERR_BYTES.saturating_sub(stderr.len());
@@ -217,26 +215,33 @@ async fn probe_process(
                 stderr.extend_from_slice(&chunk.bytes()[..copied]);
                 stderr_truncated |= copied < chunk.bytes().len();
             }
-            ProbeSignal::Output(Ok(Some(_))) => {}
-            ProbeSignal::Output(Ok(None)) => break,
+            Controlled::Completed(Ok(Some(_))) => {}
+            Controlled::Completed(Ok(None)) => break,
         }
     }
 
-    let exit = match wait_for_exit(process.as_ref(), &mut deadline, &mut cancelled).await {
-        ExitSignal::Exited(Ok(exit)) => exit,
-        ExitSignal::Exited(Err(_)) => return Ok(outcome(DiscoveryStatus::CleanupFailed)),
-        ExitSignal::Cancelled => {
+    let exit = match race_with_controls(
+        process.wait(),
+        Some(&mut cancelled),
+        Some(&mut deadline),
+        ControlPriority::ControlsFirst,
+    )
+    .await
+    {
+        Controlled::Completed(Ok(exit)) => exit,
+        Controlled::Completed(Err(_)) => return Ok(outcome(DiscoveryStatus::CleanupFailed)),
+        Controlled::Cancelled => {
             return Ok(stop_and_classify(
                 process.as_ref(),
-                time.as_ref(),
+                time,
                 outcome(DiscoveryStatus::Cancelled),
             )
             .await);
         }
-        ExitSignal::TimedOut => {
+        Controlled::Deadline => {
             return Ok(stop_and_classify(
                 process.as_ref(),
-                time.as_ref(),
+                time,
                 outcome(DiscoveryStatus::TimedOut),
             )
             .await);
@@ -262,90 +267,23 @@ async fn probe_process(
     Ok(DiscoveryOutcome::installed_executable(observation))
 }
 
-enum ProbeSignal {
-    Output(Result<Option<swallowtail_runtime::ProcessOutputChunk>, RuntimeFailure>),
-    TimedOut,
-    Cancelled,
-}
-
-async fn next_output(
-    process: &dyn ProcessHandle,
-    deadline: &mut BoxFuture<'static, swallowtail_runtime::DeadlineObservation>,
-    cancelled: &mut BoxFuture<'static, ()>,
-) -> ProbeSignal {
-    let mut output = process.read_output();
-    poll_fn(|context| {
-        if cancelled.as_mut().poll(context).is_ready() {
-            return Poll::Ready(ProbeSignal::Cancelled);
-        }
-        if deadline.as_mut().poll(context).is_ready() {
-            return Poll::Ready(ProbeSignal::TimedOut);
-        }
-        output.as_mut().poll(context).map(ProbeSignal::Output)
-    })
-    .await
-}
-
-enum ExitSignal {
-    Exited(Result<swallowtail_runtime::ProcessExit, RuntimeFailure>),
-    TimedOut,
-    Cancelled,
-}
-
-async fn wait_for_exit(
-    process: &dyn ProcessHandle,
-    deadline: &mut BoxFuture<'static, swallowtail_runtime::DeadlineObservation>,
-    cancelled: &mut BoxFuture<'static, ()>,
-) -> ExitSignal {
-    let mut wait = process.wait();
-    poll_fn(|context| {
-        if cancelled.as_mut().poll(context).is_ready() {
-            return Poll::Ready(ExitSignal::Cancelled);
-        }
-        if deadline.as_mut().poll(context).is_ready() {
-            return Poll::Ready(ExitSignal::TimedOut);
-        }
-        wait.as_mut().poll(context).map(ExitSignal::Exited)
-    })
-    .await
-}
-
 /// Dedicated teardown budget for reaping a stopped discovery child after the
 /// probe deadline or cancellation has already fired.
 const CLEANUP_WAIT_BUDGET: Duration = Duration::from_millis(500);
 
-async fn bounded_teardown_step<T>(
-    mut step: BoxFuture<'_, T>,
-    cleanup_timer: &mut BoxFuture<'static, swallowtail_runtime::DeadlineObservation>,
-) -> Option<T> {
-    poll_fn(|context| {
-        if let Poll::Ready(result) = step.as_mut().poll(context) {
-            return Poll::Ready(Some(result));
-        }
-        if cleanup_timer.as_mut().poll(context).is_ready() {
-            return Poll::Ready(None);
-        }
-        Poll::Pending
-    })
-    .await
-}
-
 async fn stop_and_classify(
     process: &dyn ProcessHandle,
-    time: &dyn swallowtail_runtime::TimeService,
+    time: &Arc<dyn TimeService>,
     desired: DiscoveryOutcome,
 ) -> DiscoveryOutcome {
-    let cleanup_deadline =
-        swallowtail_runtime::Deadline::at(time.now().saturating_add_duration(CLEANUP_WAIT_BUDGET));
-    let mut cleanup_timer = time.wait_until(cleanup_deadline);
-    let Some(graceful) = bounded_teardown_step(process.request_stop(), &mut cleanup_timer).await
-    else {
+    let mut timer = TeardownTimer::new(Some(Arc::clone(time)), CLEANUP_WAIT_BUDGET);
+    let Some(graceful) = timer.race(process.request_stop()).await else {
         return outcome(DiscoveryStatus::CleanupFailed);
     };
-    let Some(forced) = bounded_teardown_step(process.force_stop(), &mut cleanup_timer).await else {
+    let Some(forced) = timer.race(process.force_stop()).await else {
         return outcome(DiscoveryStatus::CleanupFailed);
     };
-    let waited = bounded_teardown_step(process.wait(), &mut cleanup_timer).await;
+    let waited = timer.race(process.wait()).await;
     // A child that already exited cleanly on `request_stop()` may cause
     // `force_stop()` to fail (e.g. ESRCH). Only treat stop as failed when
     // both stop attempts failed or any bounded teardown step timed out/failed.

@@ -7,10 +7,11 @@ use crate::sdk::failure::failure;
 use crate::sdk::turn::SdkActiveTurn;
 use crate::sdk::wire::ClaudeAgentSdkCommand;
 use serde_json::json;
-use std::future::{Future, poll_fn};
 use std::sync::Arc;
-use std::task::Poll;
-use swallowtail_runtime::{Deadline, HostServices, JoinedTask, RuntimeFailure, ScopeId};
+use swallowtail_runtime::{
+    ControlPriority, Controlled, Deadline, HostServices, JoinedTask, RuntimeFailure, ScopeId,
+    race_with_controls,
+};
 
 /// Spawns the host-deadline task for one turn. Expiry interrupts provider work
 /// through the SDK's own control surface and marks the turn timed out; it
@@ -46,16 +47,16 @@ pub(super) fn spawn_turn_deadline(
         services,
         reservation,
         Box::pin(async move {
-            let timed_out = poll_fn(|context| {
-                if finished.as_mut().poll(context).is_ready() {
-                    Poll::Ready(false)
-                } else if wait.as_mut().poll(context).is_ready() {
-                    Poll::Ready(true)
-                } else {
-                    Poll::Pending
-                }
-            })
-            .await;
+            let timed_out = matches!(
+                race_with_controls(
+                    &mut finished,
+                    None,
+                    Some(&mut wait),
+                    ControlPriority::WorkFirst,
+                )
+                .await,
+                Controlled::Deadline
+            );
             if timed_out && connection.expire_turn(&turn) {
                 // The terminal outcome is completed first and never waits
                 // on a receipt. An accepted turn whose sidecar stops
@@ -83,7 +84,7 @@ pub(super) async fn reap_finished(
     deadline: Deadline,
     connection: &SdkConnection,
 ) {
-    let bounded = crate::sdk::bounded::HostBound::new(
+    let bounded = swallowtail_runtime::DeadlineBound::new(
         services
             .time()
             .cloned()
@@ -107,11 +108,13 @@ pub(super) async fn reap_finished(
         // Bounded by the incoming turn's own deadline: joining a task that has
         // not finished would otherwise block this thread inside the join on
         // hosts whose handles own their worker.
-        let owner = crate::sdk::guardian::TaskOwner::new(
+        let _ = swallowtail_runtime::ReapedTask::for_host(
             services,
-            execution_host_id,
-            &active.deadline_scope,
-        );
-        let _ = crate::sdk::guardian::bounded_join(&bounded, &owner, task).await;
+            execution_host_id.clone(),
+            active.deadline_scope.clone(),
+            task,
+        )
+        .join_within(&bounded)
+        .await;
     }
 }

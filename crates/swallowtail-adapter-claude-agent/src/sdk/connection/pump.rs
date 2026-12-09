@@ -8,75 +8,90 @@ use crate::sdk::wire::{
 use serde_json::json;
 use std::sync::Arc;
 use swallowtail_runtime::{
-    DebugObservation, DebugObservationKind, ProcessOutputStream, RuntimeFailure,
+    BoxFuture, DebugObservation, DebugObservationKind, PumpSink, RuntimeFailure, run_line_pump,
 };
+
+/// Decodes one sidecar's stdout into records and dispatches them.
+struct SdkPumpSink<'a> {
+    connection: &'a Arc<SdkConnection>,
+    decoder: ClaudeAgentSdkDecoder,
+}
+
+impl PumpSink for SdkPumpSink<'_> {
+    fn stdout<'a>(&'a mut self, bytes: &'a [u8]) -> BoxFuture<'a, Result<(), RuntimeFailure>> {
+        Box::pin(async move {
+            let records = match self.decoder.push(bytes) {
+                Ok(records) => records,
+                Err(_) => {
+                    let error = protocol_failure();
+                    self.connection
+                        .emit_protocol_debug(&error, "sdk.pump.decode");
+                    return Err(error);
+                }
+            };
+            for record in records {
+                if let Err(error) = self.connection.dispatch(record).await {
+                    self.connection
+                        .emit_protocol_debug(&error, "sdk.pump.dispatch");
+                    return Err(error);
+                }
+            }
+            Ok(())
+        })
+    }
+
+    // Sidecar stderr is retained only in a bounded host-owned tail. It is
+    // sanitized when attached to the terminal diagnostic and never enters the
+    // wire or debug payload.
+    fn stderr(&mut self, bytes: &[u8]) {
+        self.connection.record_stderr(bytes);
+    }
+
+    fn read_failed(&mut self, error: &RuntimeFailure) {
+        self.connection.emit_protocol_debug(error, "sdk.pump.read");
+    }
+
+    fn finish(&mut self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
+        let decoder = std::mem::replace(&mut self.decoder, ClaudeAgentSdkDecoder::new());
+        let result = if decoder.finish().is_err() {
+            let error = protocol_failure();
+            self.connection
+                .emit_protocol_debug(&error, "sdk.pump.finish");
+            Err(error)
+        } else {
+            Ok(())
+        };
+        Box::pin(async move { result })
+    }
+}
 
 impl SdkConnection {
     /// Drains the sidecar stdout wire until it ends or fails, then joins the
     /// sidecar process and records whether its exit was actually observed.
     pub(crate) async fn pump(self: Arc<Self>) {
-        let mut decoder = ClaudeAgentSdkDecoder::new();
-        let mut transport_failure = None;
-        loop {
-            match self.process.read_output().await {
-                Ok(Some(chunk)) if chunk.stream() == ProcessOutputStream::Stdout => {
-                    match decoder.push(chunk.bytes()) {
-                        Ok(records) => {
-                            for record in records {
-                                if let Err(error) = self.dispatch(record).await {
-                                    self.emit_protocol_debug(&error, "sdk.pump.dispatch");
-                                    transport_failure = Some(error);
-                                    break;
-                                }
-                            }
-                        }
-                        Err(_) => {
-                            let error = protocol_failure();
-                            self.emit_protocol_debug(&error, "sdk.pump.decode");
-                            transport_failure = Some(error);
-                        }
-                    }
-                    if transport_failure.is_some() {
-                        break;
-                    }
-                }
-                // Sidecar stderr is retained only in a bounded host-owned
-                // tail. It is sanitized when attached to the terminal
-                // diagnostic and never enters the wire or debug payload.
-                Ok(Some(chunk)) => self.record_stderr(chunk.bytes()),
-                Ok(None) => break,
-                Err(error) => {
-                    self.emit_protocol_debug(&error, "sdk.pump.read");
-                    transport_failure = Some(error);
-                    break;
-                }
-            }
-        }
-        if transport_failure.is_none() && decoder.finish().is_err() {
-            let error = protocol_failure();
-            self.emit_protocol_debug(&error, "sdk.pump.finish");
-            transport_failure = Some(error);
-        }
-        let needs_escalation = transport_failure.is_some();
-        let error = transport_failure.unwrap_or_else(|| {
-            failure(
-                "swallowtail.claude-agent.sdk.connection_ended",
-                "Claude Agent SDK sidecar connection ended",
-            )
-        });
-        let error = self.terminal_error_with_stderr(error);
-        // No response can arrive after this pump has ended. Close command
-        // admission and resolve existing waiters before force-stop or process
-        // wait can suspend, so cleanup cannot wait on a dead reader.
-        self.fail_connection(&error);
-        if needs_escalation {
-            let _ = self.escalate().await;
-        }
+        let mut sink = SdkPumpSink {
+            connection: &self,
+            decoder: ClaudeAgentSdkDecoder::new(),
+        };
+        let end = run_line_pump(self.process.as_ref(), &mut sink, |observed| {
+            let error = observed.cloned().unwrap_or_else(|| {
+                failure(
+                    "swallowtail.claude-agent.sdk.connection_ended",
+                    "Claude Agent SDK sidecar connection ended",
+                )
+            });
+            let error = self.terminal_error_with_stderr(error);
+            // No response can arrive after this pump has ended. Close command
+            // admission and resolve existing waiters before force-stop or
+            // process wait can suspend, so cleanup cannot wait on a dead
+            // reader.
+            self.fail_connection(&error);
+        })
+        .await;
         // An observed exit is the only evidence of exit, and it carries the
         // host's own owned-tree completion evidence. A wait failure records no
         // exit at all, never a clean stop.
-        let observed = self.process.wait().await.ok();
-        *self.exit.lock().expect("SDK sidecar exit lock poisoned") = observed;
+        *self.exit.lock().expect("SDK sidecar exit lock poisoned") = end.exit.ok();
     }
 
     async fn dispatch(

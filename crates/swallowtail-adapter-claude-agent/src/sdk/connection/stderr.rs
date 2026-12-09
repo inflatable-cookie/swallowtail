@@ -1,28 +1,13 @@
 //! Bounded, redacted stderr retained for one sidecar terminal diagnostic.
 
-const MAX_STDERR_TAIL_BYTES: usize = 2048;
+use swallowtail_runtime::StderrTail;
+
 const MAX_SAFE_STDERR_CHARS: usize = 240;
 const STDERR_TRUNCATED_SUFFIX: &str = " [stderr truncated]";
 
-#[derive(Default)]
-pub(super) struct StderrTail {
-    bytes: Vec<u8>,
-    truncated: bool,
-}
-
-impl StderrTail {
-    pub(super) fn append(&mut self, bytes: &[u8]) {
-        self.bytes.extend_from_slice(bytes);
-        if self.bytes.len() > MAX_STDERR_TAIL_BYTES {
-            let overflow = self.bytes.len() - MAX_STDERR_TAIL_BYTES;
-            self.bytes.drain(..overflow);
-            self.truncated = true;
-        }
-    }
-
-    pub(super) fn excerpt(&self) -> Option<String> {
-        sanitize(&self.bytes, self.truncated)
-    }
+/// Reduces a retained stderr tail to its fixed diagnostic vocabulary.
+pub(super) fn safe_excerpt(tail: &StderrTail) -> Option<String> {
+    sanitize(tail.bytes(), tail.was_truncated())
 }
 
 fn sanitize(stderr: &[u8], stderr_was_truncated: bool) -> Option<String> {
@@ -111,7 +96,7 @@ fn token_is_sensitive(token: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::StderrTail;
+    use super::{StderrTail, safe_excerpt};
 
     #[test]
     fn stderr_is_bounded_and_only_fixed_diagnostic_vocabulary_crosses() {
@@ -123,7 +108,7 @@ mod tests {
             )
             .as_bytes(),
         );
-        let excerpt = tail.excerpt().expect("stderr has safe words");
+        let excerpt = safe_excerpt(&tail).expect("stderr has safe words");
         assert!(excerpt.len() <= 240 + " [stderr truncated]".len());
         assert!(excerpt.contains("<path>"));
         assert!(excerpt.contains("<redacted>"));
@@ -136,7 +121,7 @@ mod tests {
     fn free_text_and_a_truncated_secret_prefix_never_cross() {
         let mut tail = StderrTail::default();
         tail.append(format!("Bearer {} private provider detail", "s".repeat(2200)).as_bytes());
-        let excerpt = tail.excerpt().expect("redaction markers remain");
+        let excerpt = safe_excerpt(&tail).expect("redaction markers remain");
         for forbidden in ["Bearer", "ssss", "private", "provider", "detail"] {
             assert!(!excerpt.contains(forbidden));
         }

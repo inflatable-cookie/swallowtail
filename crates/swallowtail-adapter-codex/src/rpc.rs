@@ -10,9 +10,8 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use swallowtail_core::SafeDiagnostic;
 use swallowtail_runtime::{
-    CallbackId, CleanupOutcome, DebugObservation, DebugObservationKind, HostServices,
-    ProcessHandle, ProcessInputChunk, ProcessOutputStream, RuntimeFailure, RuntimeTurnId,
-    TerminalStatus,
+    BoxFuture, CallbackId, CleanupOutcome, DebugObservation, DebugObservationKind, HostServices,
+    ProcessHandle, ProcessInputChunk, RuntimeFailure, RuntimeTurnId, StderrTail, TerminalStatus,
 };
 
 /// Lifecycle notifications retained for the confirmation that reads them.
@@ -106,7 +105,7 @@ pub(crate) struct RpcConnection {
     closed: AtomicBool,
     pump_stop: PumpStop,
     cleanup: Mutex<Option<CleanupOutcome>>,
-    stderr_tail: Mutex<Vec<u8>>,
+    stderr_tail: Mutex<StderrTail>,
 }
 
 impl RpcConnection {
@@ -125,7 +124,7 @@ impl RpcConnection {
             closed: AtomicBool::new(false),
             pump_stop: PumpStop::default(),
             cleanup: Mutex::new(None),
-            stderr_tail: Mutex::new(Vec::new()),
+            stderr_tail: Mutex::new(StderrTail::default()),
         })
     }
 

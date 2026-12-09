@@ -14,15 +14,12 @@
 //! [`ledger`] for why three separate pieces of state cannot express it.
 
 pub(crate) use cleanup::{CleanupReport, Cooperative, Owned};
-pub(crate) use joins::{TaskOwner, bounded_join, reserve_reap, spawn_reserved};
+pub(crate) use joins::{reserve_reap, spawn_reserved};
 pub(crate) use ledger::Acquisitions;
 pub(crate) use ledger::RecordingLease;
 use ledger::{DeadlineFlag, GuardLedger};
 pub(crate) use session_guardian::SessionGuardian;
-use std::future::Future;
-use std::pin::Pin;
 use std::sync::{Arc, Mutex};
-use std::task::{Context, Poll, Waker};
 
 mod cleanup;
 mod joins;
@@ -30,75 +27,26 @@ mod ledger;
 mod session_guardian;
 
 use swallowtail_runtime::{
-    Deadline, HostServices, JoinedTask, RuntimeFailure, ScopeId, TaskReapReservation,
+    ControlPriority, Controlled, Deadline, DeadlineBound, HostServices, OneShotSignal, ReapedTask,
+    RuntimeFailure, ScopeId, TaskReapReservation, race_with_controls,
 };
-
-#[derive(Default)]
-struct SignalState {
-    triggered: bool,
-    waiter: Option<Waker>,
-}
-
-/// One-shot cross-task signal, so a guard can be released early without
-/// waiting for the deadline it also watches.
-#[derive(Default)]
-pub(crate) struct Signal {
-    state: Mutex<SignalState>,
-}
-
-impl Signal {
-    pub(crate) fn trigger(&self) {
-        let mut state = self.state.lock().expect("SDK guard signal lock poisoned");
-        state.triggered = true;
-        if let Some(waiter) = state.waiter.take() {
-            waiter.wake();
-        }
-    }
-
-    pub(super) fn future(self: &Arc<Self>) -> SignalFuture {
-        SignalFuture(Arc::clone(self))
-    }
-}
-
-pub(super) struct SignalFuture(Arc<Signal>);
-
-impl Future for SignalFuture {
-    type Output = ();
-
-    fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
-        let mut state = self.0.state.lock().expect("SDK guard signal lock poisoned");
-        if state.triggered {
-            Poll::Ready(())
-        } else {
-            state.waiter = Some(context.waker().clone());
-            Poll::Pending
-        }
-    }
-}
 
 /// Guards one open attempt: on the caller's deadline, or on an explicit
 /// failure signal, it terminates whatever the open path had acquired and
 /// releases the leases in contract order.
 pub(crate) struct OpenGuard {
-    /// The exact scope this guard's task was spawned under, kept so an
-    /// unfinished guard can be handed back to the host that owns it.
-    scope: ScopeId,
-    execution_host_id: swallowtail_core::ExecutionHostId,
-    /// Kept so dropping this guard can hand its task back to the owning host
-    /// instead of joining it on the dropping thread.
-    services: HostServices,
     ledger: Arc<GuardLedger>,
-    signal: Arc<Signal>,
+    signal: Arc<OneShotSignal>,
     deadline: Arc<DeadlineFlag>,
     /// Triggered when the ordered cleanup continuation has run to its end.
-    cleaned: Arc<Signal>,
+    cleaned: Arc<OneShotSignal>,
     /// Set once the guard task finished its ordered cleanup, so the failure
     /// path can report what the continuation actually observed instead of
     /// only whether it completed.
     report: Arc<Mutex<Option<cleanup::CleanupReport>>>,
-    // Behind a mutex so the guard stays `Sync`: the open future holds a
-    // reference to it across awaits.
-    task: Mutex<Option<Box<dyn JoinedTask>>>,
+    /// The guard's host task. Dropping the guard hands it back to the owning
+    /// host instead of joining it on the dropping thread.
+    task: ReapedTask,
 }
 
 impl OpenGuard {
@@ -114,7 +62,7 @@ impl OpenGuard {
         deadline: Deadline,
     ) -> Result<(Self, RecordingLease), RuntimeFailure> {
         let (ledger, lease) = GuardLedger::new();
-        let signal = Arc::new(Signal::default());
+        let signal = OneShotSignal::new();
         let fired = Arc::new(DeadlineFlag::default());
         let guardian_request_id = request_id.to_owned();
         let time = services
@@ -125,7 +73,7 @@ impl OpenGuard {
         let task_ledger = Arc::clone(&ledger);
         let task_signal = Arc::clone(&signal);
         let task_fired = Arc::clone(&fired);
-        let cleaned = Arc::new(Signal::default());
+        let cleaned = OneShotSignal::new();
         let task_cleaned = Arc::clone(&cleaned);
         let task_time = time.clone();
         let task_report = Arc::new(Mutex::new(None));
@@ -135,18 +83,16 @@ impl OpenGuard {
             reservation,
             Box::pin(async move {
                 let mut expiry = time.wait_until(deadline);
-                let mut signalled = Box::pin(task_signal.future());
-                std::future::poll_fn(|context| {
-                    if signalled.as_mut().poll(context).is_ready() {
-                        Poll::Ready(())
-                    } else if expiry.as_mut().poll(context).is_ready() {
-                        task_fired.set();
-                        Poll::Ready(())
-                    } else {
-                        Poll::Pending
-                    }
-                })
+                let released = race_with_controls(
+                    task_signal.future(),
+                    None,
+                    Some(&mut expiry),
+                    ControlPriority::WorkFirst,
+                )
                 .await;
+                if matches!(released, Controlled::Deadline) {
+                    task_fired.set();
+                }
                 // One atomic choice: either open already owns what it
                 // acquired, or this guard does.
                 if !task_ledger.begin_cleanup() {
@@ -154,7 +100,7 @@ impl OpenGuard {
                     return;
                 }
                 let acquired = task_ledger.take_for_cleanup().await;
-                let bounded = super::bounded::HostBound::new(task_time, deadline);
+                let bounded = DeadlineBound::new(task_time, deadline);
                 // No readiness was reached, so there is no agreed protocol
                 // state to close cooperatively: the guardian goes straight
                 // to the host termination request and the ordered release.
@@ -174,15 +120,12 @@ impl OpenGuard {
         )?;
         Ok((
             Self {
-                scope,
-                execution_host_id: services.execution_host_id().clone(),
-                services: services.clone(),
                 ledger,
                 signal,
                 deadline: fired,
                 cleaned,
                 report: task_report,
-                task: Mutex::new(Some(task)),
+                task: ReapedTask::new(services, scope, task),
             },
             lease,
         ))
@@ -217,22 +160,10 @@ impl OpenGuard {
     /// The handle is joined or, at expiry, handed to its owning host. Neither
     /// outcome changes the answer: only the ordered cleanup's own completion
     /// signal is cleanup evidence.
-    pub(crate) async fn fire(
-        &self,
-        bounded: &super::bounded::HostBound,
-        services: &HostServices,
-    ) -> Option<cleanup::CleanupReport> {
+    pub(crate) async fn fire(&self, bounded: &DeadlineBound) -> Option<cleanup::CleanupReport> {
         self.signal.trigger();
         let cleaned = bounded.run(self.cleaned.future()).await.is_some();
-        let task = self
-            .task
-            .lock()
-            .expect("SDK open-guard task lock poisoned")
-            .take();
-        if let Some(task) = task {
-            let owner = TaskOwner::new(services, &self.execution_host_id, &self.scope);
-            bounded_join(bounded, &owner, task).await;
-        }
+        let _ = self.task.join_within(bounded).await;
         if cleaned {
             self.report
                 .lock()
@@ -263,16 +194,5 @@ impl OpenGuard {
 impl Drop for OpenGuard {
     fn drop(&mut self) {
         self.signal.trigger();
-        let mut task = self.task.lock().expect("SDK open-guard task lock poisoned");
-        if task.is_none() {
-            return;
-        }
-        if let Some(service) = self.services.task() {
-            let _ = swallowtail_runtime::ScopedTaskService::relinquish(
-                service.as_ref(),
-                &self.scope,
-                &mut task,
-            );
-        }
     }
 }

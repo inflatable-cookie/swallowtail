@@ -8,14 +8,12 @@ use crate::sidecar::connection::SidecarConnection;
 use crate::sidecar::turn::SidecarActiveTurn;
 use crate::sidecar::wire::PiSdkSidecarCommand;
 use serde_json::json;
-use std::future::{Future, poll_fn};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
-use std::task::Poll;
 use swallowtail_runtime::{
-    BoxFuture, CancellationControl, CleanupOutcome, HostServices, InteractiveSessionHandle,
-    JoinedTask, RequestId, RuntimeFailure, RuntimeSessionId, ScopeId, SessionResumeBinding,
-    TurnHandle, TurnRequest,
+    BoxFuture, CancellationControl, CleanupOutcome, ControlPriority, Controlled, HostServices,
+    InteractiveSessionHandle, JoinedTask, RequestId, RuntimeFailure, RuntimeSessionId, ScopeId,
+    SessionResumeBinding, TurnHandle, TurnRequest, race_with_controls,
 };
 
 pub(super) mod cleanup;
@@ -358,16 +356,16 @@ fn spawn_deadline(
                 if arm.await.is_err() {
                     return;
                 }
-                let timed_out = poll_fn(|context| {
-                    if finished.as_mut().poll(context).is_ready() {
-                        Poll::Ready(false)
-                    } else if wait.as_mut().poll(context).is_ready() {
-                        Poll::Ready(true)
-                    } else {
-                        Poll::Pending
-                    }
-                })
-                .await;
+                let timed_out = matches!(
+                    race_with_controls(
+                        &mut finished,
+                        None,
+                        Some(&mut wait),
+                        ControlPriority::WorkFirst,
+                    )
+                    .await,
+                    Controlled::Deadline
+                );
                 if timed_out {
                     deadline_turn.mark_timed_out();
                     let id = connection.next_command_id("deadline-abort");

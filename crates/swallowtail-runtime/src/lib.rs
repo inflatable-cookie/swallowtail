@@ -280,7 +280,7 @@ pub use provider_session_reconciliation::{
     validate_provider_session_reconciliation_request,
 };
 pub use reap_guardian::{
-    OneShotSignal, ReapGuardian, ReapedTask, SignalFuture, TaskEvidence, TaskOwner, bounded_join,
+    OneShotSignal, ReapGuardian, ReapedTask, SignalFuture, TaskEvidence, TaskOwner,
 };
 pub use registered_tool::{
     AdmissionPhase, AdmissionVerdict, AdmittedAttemptId, AdmittedSessionId, AdmittedTaskId,

@@ -198,30 +198,6 @@ async fn transfer_or_join(owner: &TaskOwner<'_>, task: Box<dyn JoinedTask>) -> T
     }
 }
 
-/// Joins `task` inside `bound`, or hands it to its owning host when the
-/// caller's deadline arrives first.
-pub async fn bounded_join(
-    bound: &DeadlineBound,
-    owner: &TaskOwner<'_>,
-    task: Box<dyn JoinedTask>,
-) -> TaskEvidence {
-    let slot: Slot = Arc::new(Mutex::new(Some(task)));
-    let waited = bound.run(TaskFinished(Arc::clone(&slot))).await;
-    let held = slot.lock().expect("task join slot poisoned").take();
-    let Some(task) = held else {
-        return TaskEvidence::Unresolved;
-    };
-    if waited.is_none() {
-        return transfer_or_join(owner, task).await;
-    }
-    // Finished: this join cannot block on task work.
-    if task.join().await.is_ok() {
-        TaskEvidence::Joined
-    } else {
-        TaskEvidence::Unresolved
-    }
-}
-
 /// One reservation-backed task and the exact host authority it runs under.
 ///
 /// Dropping the owner hands an unfinished task back to its host. It is never a
@@ -234,12 +210,25 @@ pub struct ReapedTask {
 }
 
 impl ReapedTask {
-    /// Takes ownership of a task spawned under `scope` through a reservation.
+    /// Takes ownership of a task spawned under `scope` through a reservation,
+    /// on the host the services belong to.
     #[must_use]
     pub fn new(services: &HostServices, scope: ScopeId, task: Box<dyn JoinedTask>) -> Self {
+        Self::for_host(services, services.execution_host_id().clone(), scope, task)
+    }
+
+    /// Takes ownership of a task spawned under `scope`, to be handed back only
+    /// through the exact `execution_host_id` the operation selected.
+    #[must_use]
+    pub fn for_host(
+        services: &HostServices,
+        execution_host_id: ExecutionHostId,
+        scope: ScopeId,
+        task: Box<dyn JoinedTask>,
+    ) -> Self {
         Self {
             scope,
-            execution_host_id: services.execution_host_id().clone(),
+            execution_host_id,
             services: services.clone(),
             slot: Arc::new(Mutex::new(Some(task))),
         }
@@ -247,10 +236,24 @@ impl ReapedTask {
 
     /// Joins the task inside `bound`, or hands it to its owning host if the
     /// bound arrives first. Afterwards the owner holds nothing.
+    ///
+    /// The task stays in this owner until the wait settles, so dropping the
+    /// returned future mid-wait leaves the drop path able to hand a live task
+    /// to its host instead of joining it on the dropping thread. `None` means
+    /// the owner no longer held a task.
     pub async fn join_within(&self, bound: &DeadlineBound) -> Option<TaskEvidence> {
+        let waited = bound.run(TaskFinished(Arc::clone(&self.slot))).await;
         let task = self.slot.lock().expect("task join slot poisoned").take()?;
-        let owner = TaskOwner::new(&self.services, &self.execution_host_id, &self.scope);
-        Some(bounded_join(bound, &owner, task).await)
+        if waited.is_none() {
+            let owner = TaskOwner::new(&self.services, &self.execution_host_id, &self.scope);
+            return Some(transfer_or_join(&owner, task).await);
+        }
+        // Finished: this join cannot block on task work.
+        Some(if task.join().await.is_ok() {
+            TaskEvidence::Joined
+        } else {
+            TaskEvidence::Unresolved
+        })
     }
 
     /// Joins the task once it reports finished, with no time bound.
@@ -627,6 +630,36 @@ mod tests {
             tasks.relinquished(),
             1,
             "an unfinished continuation moves to its owning host"
+        );
+    }
+
+    #[test]
+    fn dropping_a_pending_join_leaves_the_live_task_with_its_owner() {
+        let tasks = ManualTasks::default();
+        let service: Arc<dyn ScopedTaskService> = Arc::new(tasks.clone());
+        let live = service
+            .spawn_reapable(Box::new(Grant), Box::pin(pending()))
+            .expect("task spawns");
+        tasks.drive();
+        let owned = ReapedTask::new(&services(&tasks), scope(), live);
+
+        let bound = bound(false);
+        {
+            let mut join = pin!(owned.join_within(&bound));
+            let mut context = Context::from_waker(Waker::noop());
+            assert!(join.as_mut().poll(&mut context).is_pending());
+        }
+        assert_eq!(
+            tasks.relinquished(),
+            0,
+            "dropping the wait must not consume the task"
+        );
+
+        drop(owned);
+        assert_eq!(
+            tasks.relinquished(),
+            1,
+            "the owner hands the still-running task to its host"
         );
     }
 }

@@ -108,11 +108,13 @@ pub(super) async fn reap_finished(
         // Bounded by the incoming turn's own deadline: joining a task that has
         // not finished would otherwise block this thread inside the join on
         // hosts whose handles own their worker.
-        let owner = swallowtail_runtime::TaskOwner::new(
+        let _ = swallowtail_runtime::ReapedTask::for_host(
             services,
-            execution_host_id,
-            &active.deadline_scope,
-        );
-        let _ = swallowtail_runtime::bounded_join(&bounded, &owner, task).await;
+            execution_host_id.clone(),
+            active.deadline_scope.clone(),
+            task,
+        )
+        .join_within(&bounded)
+        .await;
     }
 }

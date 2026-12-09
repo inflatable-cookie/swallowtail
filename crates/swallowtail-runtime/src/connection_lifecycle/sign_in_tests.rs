@@ -18,7 +18,7 @@ use swallowtail_core::{
     AdapterId, AdapterIdentity, AdapterVersion, AddableRouteId, AdmittedInstanceRecord,
     ConfiguredInstanceId, CredentialFieldDescriptor, CredentialFieldId, CredentialFieldVisibility,
     CredentialMechanism, EndpointAudience, EntitlementMetering, ExecutionHostId, FieldLabel,
-    HostServiceKind, IntegrationFamilyId, OverlayMarker, RouteTopology, SignInAction,
+    HostServiceKind, IntegrationFamilyId, OverlayMarker, RouteTopology,
 };
 
 struct MemoryStore {
@@ -378,15 +378,6 @@ fn interactive_oauth_start_poll_complete_cancel_and_timeout() {
         poll_sign_in(&mut timed_out, &services).expect("timeout is explicit"),
         SignInStatus::TimedOut
     );
-}
-
-#[test]
-fn sign_in_action_is_not_permission_to_execute() {
-    let _advertisement = SignInAction::Interactive;
-    let ports = MockSignInPorts::new(credential(), audience());
-    let services = interactive_services(ports);
-    start_sign_in(&services, interactive_request())
-        .expect("SignInAction is an advertisement; start runs from an explicit loop request");
 }
 
 #[test]

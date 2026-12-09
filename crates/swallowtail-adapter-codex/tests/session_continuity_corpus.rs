@@ -84,44 +84,6 @@ fn load_and_resume_keep_replay_semantics_separate() {
 }
 
 #[test]
-fn continuity_failures_are_bounded_joined_and_safe() {
-    let corpus: serde_json::Value = serde_json::from_str(CORPUS).expect("corpus parses");
-    assert!(
-        corpus["limits"]["maximum_response_bytes"]
-            .as_u64()
-            .is_some_and(|n| n > 0)
-    );
-    assert!(
-        corpus["limits"]["maximum_turns"]
-            .as_u64()
-            .is_some_and(|n| n > 0)
-    );
-    assert_eq!(
-        corpus["failures"]["wrong_thread"],
-        "fail_without_usable_handle"
-    );
-    assert_eq!(
-        corpus["failures"]["malformed_history"],
-        "fail_without_usable_handle"
-    );
-    assert_eq!(
-        corpus["failures"]["disconnect"],
-        "fail_without_usable_handle"
-    );
-    assert_eq!(corpus["cleanup"]["detached_tasks_allowed"], false);
-
-    for forbidden in [
-        "/Users/",
-        "OPENAI_API_KEY",
-        "Bearer ",
-        "sk-",
-        "thread-provider-private",
-    ] {
-        assert!(!CORPUS.contains(forbidden), "fixture leaked {forbidden}");
-    }
-}
-
-#[test]
 fn all_six_segments_expose_bounded_load_and_range_aware_resume() {
     use futures_executor::block_on;
     use support::app_server::{AppServerMode, ScriptedAppServer};

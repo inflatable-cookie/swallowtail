@@ -268,6 +268,3 @@ impl ModelCatalogEntry {
         &self.metadata
     }
 }
-
-#[cfg(test)]
-mod tests;

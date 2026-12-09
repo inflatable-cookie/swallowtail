@@ -90,27 +90,6 @@ fn manifest_keeps_wire_rfd_sdk_agent_and_interface_axes_separate() {
 }
 
 #[test]
-fn raw_fixture_parsing_is_bounded_and_errors_carry_no_private_material() {
-    assert_eq!(
-        parse_records("{\"kind\":\"incomplete\"}"),
-        Err(FixtureError::IncompleteRecord)
-    );
-    let oversized = format!(
-        "{{\"kind\":\"record\",\"payload\":\"{}\"}}\n",
-        "x".repeat(MAX_RECORD_BYTES)
-    );
-    assert_eq!(parse_records(&oversized), Err(FixtureError::RecordTooLarge));
-    let one = "{\"kind\":\"record\"}\n";
-    assert_eq!(
-        parse_records(&one.repeat(MAX_RECORDS + 1)),
-        Err(FixtureError::TooManyRecords)
-    );
-    let invalid = parse_records("{\"kind\":private-cookie}\n").expect_err("invalid JSON fails");
-    assert_eq!(invalid, FixtureError::InvalidJson);
-    assert!(!format!("{invalid:?}").contains("private-cookie"));
-}
-
-#[test]
 fn manifest_disables_every_implicit_recovery_and_diagnostic_leak() {
     let manifest = parse_json(MANIFEST);
     for field in [

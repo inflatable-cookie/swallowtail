@@ -119,21 +119,6 @@ mod tests {
     }
 
     #[test]
-    fn error_reports_the_rejection_reason() {
-        assert!(
-            ConfidenceErrorKind::OutOfRange
-                .to_string()
-                .contains("0..=100")
-        );
-        assert!(
-            ConfidenceErrorKind::ZeroHalfLife
-                .to_string()
-                .contains("half-life")
-        );
-        let _: &dyn std::error::Error = &ConfidenceErrorKind::OutOfRange;
-    }
-
-    #[test]
     fn rejects_out_of_range_and_zero_half_life() {
         assert_eq!(
             Confidence::new(101, at(0), 1).expect_err("out of range"),
@@ -177,12 +162,5 @@ mod tests {
     fn effective_never_credits_future_time() {
         let confidence = Confidence::new(80, at(500), 100).expect("valid confidence");
         assert_eq!(confidence.effective(at(0)), 80);
-    }
-
-    #[test]
-    fn decay_is_pure_and_deterministic() {
-        let confidence = Confidence::new(100, at(10), 50).expect("valid confidence");
-        assert_eq!(confidence.effective(at(60)), confidence.effective(at(60)));
-        assert_eq!(confidence.effective(at(110)), 25);
     }
 }

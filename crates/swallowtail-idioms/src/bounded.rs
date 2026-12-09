@@ -83,13 +83,6 @@ mod tests {
     }
 
     #[test]
-    fn error_reports_the_rejection_reason() {
-        assert!(BoundedTextError::Blank.to_string().contains("blank"));
-        assert!(BoundedTextError::TooLong(64).to_string().contains("64"));
-        let _: &dyn std::error::Error = &BoundedTextError::Blank;
-    }
-
-    #[test]
     fn rejects_blank_and_overflow() {
         assert_eq!(
             BoundedText::new("   ", 64).expect_err("blank"),

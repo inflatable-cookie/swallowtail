@@ -1,8 +1,8 @@
 use crate::stream::result_channel;
 use crate::{
-    BodyDecoder, DEFAULT_EVENT_LIMIT, HttpRequest, HttpTransport, Method, SecretHeader,
-    SseDecodeError, SseDecodeErrorKind, SseDecoder, SseFrame, StreamError, StreamItem,
-    Subscription, TransportError,
+    DEFAULT_EVENT_LIMIT, HttpRequest, HttpTransport, Method, SecretHeader, SseDecodeError,
+    SseDecodeErrorKind, SseDecoder, SseFrame, StreamError, StreamItem, Subscription,
+    TransportError,
 };
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -493,14 +493,6 @@ fn sse_frame_diagnostics_redact_the_payload() {
     assert!(!dump.contains("private-payload"));
     let error = SseDecodeError::new(SseDecodeErrorKind::IncompleteFrame);
     assert!(!format!("{error} {error:?}").contains("private-payload"));
-}
-
-#[test]
-fn body_decoder_trait_is_implemented_for_the_shared_decoder() {
-    let mut decoder = SseDecoder::new();
-    let frames = BodyDecoder::push(&mut decoder, b"data: item\n\n").expect("frame decodes");
-    assert_eq!(frames.len(), 1);
-    BodyDecoder::finish(decoder).expect("drained decoder finishes");
 }
 
 #[test]

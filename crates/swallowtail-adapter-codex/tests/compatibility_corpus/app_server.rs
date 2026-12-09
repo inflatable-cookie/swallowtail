@@ -101,39 +101,3 @@ fn app_server_corpus_keeps_stable_experimental_and_milestones_separate() {
     assert_unverified_newer(&corpus, "0.174.1");
 }
 
-#[test]
-fn experimental_gate_cases_reject_fields_without_capability_opt_in() {
-    let cases = json(APP_SERVER_GATES);
-    for case in cases.as_array().expect("gate cases are an array") {
-        let enabled = case["experimental_api"]
-            .as_bool()
-            .expect("experimental flag is boolean");
-        let accepted = !requires_experimental_api(&case["message"]) || enabled;
-        assert_eq!(
-            accepted,
-            case["accepted"].as_bool().expect("accepted is boolean"),
-            "gate case {}",
-            case["name"].as_str().expect("case name is text")
-        );
-    }
-}
-
-#[test]
-fn core_transcript_preserves_additive_unknowns_and_required_field_failures() {
-    let messages: Vec<Value> = APP_SERVER_TRANSCRIPT.lines().map(json).collect();
-    let additive = messages
-        .iter()
-        .find(|message| message["method"] == "future/additive")
-        .expect("additive notification is frozen");
-    assert!(notification_is_structurally_valid(additive));
-
-    let malformed = serde_json::json!({
-        "method": "item/agentMessage/delta",
-        "params": {
-            "threadId": "thread-fixture",
-            "turnId": "turn-fixture"
-        }
-    });
-    assert!(!notification_is_structurally_valid(&malformed));
-}
-

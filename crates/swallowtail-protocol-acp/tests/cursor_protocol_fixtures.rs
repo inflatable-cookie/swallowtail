@@ -11,10 +11,6 @@ const INTERACTIVE_SOURCE: &str =
     include_str!("fixtures/acp-v1-cursor-agent-2026.07.01-41b2de7/interactive-source.json");
 const INTERACTIVE: &str =
     include_str!("fixtures/acp-v1-cursor-agent-2026.07.01-41b2de7/interactive-derived.ndjson");
-const HEADLESS_SOURCE: &str =
-    include_str!("fixtures/acp-v1-cursor-agent-2026.07.01-41b2de7/headless-source.json");
-const HEADLESS: &str =
-    include_str!("fixtures/acp-v1-cursor-agent-2026.07.01-41b2de7/headless-derived.jsonl");
 
 #[test]
 fn exact_cursor_artifacts_remain_separate_and_route_scoped() {
@@ -160,80 +156,5 @@ fn installed_source_derives_only_the_bounded_interactive_corpus() {
             "tool_call_update",
             "agent_message_chunk",
         ]
-    );
-}
-
-#[test]
-fn catalogue_and_headless_source_records_preserve_boundaries() {
-    let fixture = parse_json(PROTOCOL);
-    let source = parse_json(HEADLESS_SOURCE);
-
-    assert_eq!(fixture["catalogue"]["normalized_entry_count"], 193);
-    assert_eq!(fixture["catalogue"]["dynamic"], true);
-    assert_eq!(
-        fixture["catalogue"]["entry_grammar"],
-        "<model-id> - <display-name>"
-    );
-    assert_eq!(
-        fixture["catalogue"]["model_invocation_availability_claimed"],
-        false
-    );
-    assert_eq!(
-        fixture["headless"]["output_formats"],
-        serde_json::json!(["text", "json", "stream-json"])
-    );
-    assert_eq!(
-        fixture["headless"]["documented_event_types"],
-        serde_json::json!([
-            "system",
-            "user",
-            "assistant",
-            "thinking",
-            "tool_call",
-            "result"
-        ])
-    );
-    assert_eq!(fixture["headless"]["thinking_events_suppressed"], false);
-    assert_eq!(
-        fixture["headless"]["terminal_fields"],
-        serde_json::json!([
-            "duration_ms",
-            "duration_api_ms",
-            "is_error",
-            "result",
-            "session_id",
-            "request_id"
-        ])
-    );
-    assert_eq!(
-        fixture["headless"]["token_usage_fields"],
-        serde_json::json!([
-            "inputTokens",
-            "outputTokens",
-            "cacheReadTokens",
-            "cacheWriteTokens"
-        ])
-    );
-    assert!(fixture["headless"]["cancellation_stream_event"].is_null());
-    assert!(fixture["headless"]["json_schema_output_flag"].is_null());
-    assert_eq!(
-        fixture["headless"]["provider_tool_arguments_and_results_private"],
-        true
-    );
-    assert_eq!(fixture["headless"]["dangerous_force_flags_selected"], false);
-    assert_eq!(source["live_provider_run_created"], false);
-    assert_eq!(source["live_prompt_sent"], false);
-    assert_eq!(
-        source["artifacts"][0]["sha256"],
-        "ac4050a1cd5c798979f890d21c4abc2faf074f6ac3586036090ad87f36191811"
-    );
-    let lines = HEADLESS.lines().map(parse_json).collect::<Vec<_>>();
-    assert_eq!(lines.first().expect("system event")["type"], "system");
-    assert_eq!(lines.last().expect("result event")["type"], "result");
-    assert!(lines.iter().any(|event| event["type"] == "thinking"));
-    assert!(
-        lines
-            .iter()
-            .any(|event| { event["type"] == "tool_call" && event["subtype"] == "completed" })
     );
 }

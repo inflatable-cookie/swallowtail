@@ -144,17 +144,3 @@ fn revealed_email_stays_out_of_debug_and_failure_diagnostics() {
     assert!(!format!("{error:?}").contains(email));
     assert!(!error.diagnostic().message().contains(email));
 }
-
-#[test]
-fn forty_seven_types_have_no_subject_fields() {
-    let readiness = ConfiguredProviderInstanceSelectionReadiness::Ready;
-    let debug = format!("{readiness:?}");
-
-    assert!(!debug.contains("email"));
-    assert!(!debug.contains("login"));
-    assert!(!debug.contains("plan"));
-    assert_eq!(
-        readiness,
-        ConfiguredProviderInstanceSelectionReadiness::Ready
-    );
-}

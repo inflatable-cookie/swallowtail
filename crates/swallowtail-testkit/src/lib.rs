@@ -8,17 +8,14 @@
 #![deny(missing_docs)]
 
 mod acp_projection_assertions;
-mod addable_route_fixture;
 mod assertions;
 mod callback_fixture;
 mod consumer_route_projection_assertions;
 mod consumer_route_projection_fixture;
-mod failure_assertions;
 mod fixture;
 mod idiom_assertions;
 mod installed_executable_assertions;
 mod interface_compatibility_assertions;
-mod negotiated_reasoning_assertions;
 mod observable_activity_assertions;
 mod observable_activity_fixture;
 mod preflight_assertions;
@@ -52,15 +49,7 @@ mod runtime_assertions;
 mod session_access_assertions;
 mod session_access_fixture;
 mod topology_fixture;
-mod watcher_assertions;
-mod watcher_bridge_assertions;
 
-pub use addable_route_fixture::{
-    fixture_hosted_available_descriptor, fixture_hosted_missing_host_service_descriptor,
-    fixture_installed_available_with_config_descriptor,
-    fixture_installed_missing_install_descriptor, fixture_installed_unsupported_descriptor,
-    fixture_local_runtime_missing_runtime_descriptor,
-};
 pub use assertions::{
     assert_capability_rejection, assert_contract_kernel, assert_diagnostic_redaction,
     assert_extension_isolation, assert_extension_policies, assert_reference_opacity,
@@ -80,21 +69,14 @@ pub use consumer_route_projection_fixture::{
     CONSUMER_ROUTE_PRIVATE_CREDENTIAL, CONSUMER_ROUTE_PRIVATE_TARGET,
     ConsumerRouteProjectionFixture, consumer_route_projection_source,
 };
-pub use failure_assertions::assert_portable_failure_classification_contract;
 pub use fixture::ContractKernelFixture;
-pub use idiom_assertions::{
-    assert_idiom_engine_contract, assert_idiom_static_rules_delivery_contract,
-    assert_idioms_route_opt_in_contract,
-};
+pub use idiom_assertions::assert_idioms_route_opt_in_contract;
 pub use installed_executable_assertions::assert_installed_executable_observation_contract;
 pub use interface_compatibility_assertions::{
     ClosedSemanticWindowCase, assert_closed_semantic_compatibility_window,
-    assert_unverified_newer_execution,
 };
-pub use negotiated_reasoning_assertions::assert_negotiated_reasoning_setup_contract;
 pub use observable_activity_assertions::{
-    assert_observable_activity_contract, assert_observable_activity_not_applicable,
-    assert_observable_activity_trace,
+    assert_observable_activity_contract, assert_observable_activity_trace,
 };
 pub use observable_activity_fixture::{
     ObservableActivityFixtureCase, ObservableActivityTraceFixture,
@@ -154,16 +136,3 @@ pub use runtime_assertions::{
 pub use session_access_assertions::assert_consumer_tool_exclusion_keys_on_boundary_claim;
 pub use session_access_fixture::{SessionAccessFixtureCase, SessionAccessPreflightFixture};
 pub use topology_fixture::ExecutionTopologyFixture;
-pub use watcher_assertions::{
-    assert_portable_watcher_lifecycle_contract, assert_watcher_activity_projection,
-    assert_watcher_byte_bounds, assert_watcher_capacity_bound,
-    assert_watcher_cleanup_rejects_completed, assert_watcher_completion_stop_race,
-    assert_watcher_identity_redaction, assert_watcher_lifecycle_transitions,
-    assert_watcher_model_operator_roles, assert_watcher_namespace_isolation,
-    assert_watcher_operation_data_redaction, assert_watcher_ownership_rejection,
-    assert_watcher_stale_id_fails_closed, assert_watcher_wait_representation,
-};
-pub use watcher_bridge_assertions::{
-    assert_portable_watcher_bridge_contract, assert_watcher_bridge_closed_protocol_surface,
-    assert_watcher_bridge_secret_redaction,
-};

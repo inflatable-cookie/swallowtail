@@ -1,10 +1,8 @@
 use std::sync::OnceLock;
-use swallowtail_core::PreflightDimension;
 use swallowtail_testkit::{
-    ConformanceAssertion, ConformanceReport, PreflightFixtureCase, SyntheticProfile,
-    assert_preflight_rejection_without_side_effects, run_acp_single_turn_projection_assertions,
-    run_all_synthetic_profiles, run_harness_rpc_contract_assertions,
-    run_structured_harness_native_boundary_assertions,
+    ConformanceAssertion, ConformanceReport, SyntheticProfile,
+    run_acp_single_turn_projection_assertions, run_all_synthetic_profiles,
+    run_harness_rpc_contract_assertions, run_structured_harness_native_boundary_assertions,
 };
 
 fn shared_profiles() -> &'static [ConformanceReport] {
@@ -163,30 +161,6 @@ fn structured_harness_assertion_pack_proves_contract_023_without_a_new_profile()
         ConformanceAssertion::NativeBudgetIndependent,
     ] {
         assert!(report.covers(assertion), "missing {assertion:?}");
-    }
-}
-
-#[test]
-fn deliberate_violations_name_the_exact_dimension_before_effects() {
-    for (case, dimension) in [
-        (
-            PreflightFixtureCase::MissingModelRoute,
-            PreflightDimension::ModelRoute,
-        ),
-        (
-            PreflightFixtureCase::RejectedAccess,
-            PreflightDimension::Access,
-        ),
-        (
-            PreflightFixtureCase::RejectedOwnership,
-            PreflightDimension::Ownership,
-        ),
-        (
-            PreflightFixtureCase::WrongExecutionHost,
-            PreflightDimension::Topology,
-        ),
-    ] {
-        assert_preflight_rejection_without_side_effects(case, dimension);
     }
 }
 

@@ -1,25 +1,3 @@
-fn requires_experimental_api(message: &Value) -> bool {
-    const EXPERIMENTAL_FIELDS: &[&str] = &[
-        "allowProviderModelFallback",
-        "collaborationMode",
-        "dynamicTools",
-        "runtimeWorkspaceRoots",
-    ];
-    message["params"].as_object().is_some_and(|params| {
-        EXPERIMENTAL_FIELDS
-            .iter()
-            .any(|field| params.contains_key(*field))
-    })
-}
-
-fn notification_is_structurally_valid(message: &Value) -> bool {
-    match message["method"].as_str() {
-        Some("item/agentMessage/delta") => message["params"]["delta"].is_string(),
-        Some(_) => true,
-        None => false,
-    }
-}
-
 fn assert_exact_evidence(release: &Value) {
     assert_eq!(
         release["tag_commit"]

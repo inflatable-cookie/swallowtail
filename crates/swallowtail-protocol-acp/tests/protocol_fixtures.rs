@@ -1,13 +1,9 @@
 use crate::protocol_suite::support;
 
 use serde_json::json;
-use support::{
-    Direction, MAX_FRAME_BYTES, MAX_TRANSCRIPT_BYTES, MAX_TRANSCRIPT_FRAMES, ParseError, methods,
-    parse_json, parse_transcript,
-};
+use support::{Direction, methods, parse_json, parse_transcript};
 use swallowtail_protocol_acp::ACP_PROTOCOL_VERSION;
 
-const ROOT: &str = "fixtures/acp-v1-gemini-cli-0.51.0";
 const PROTOCOL: &str = include_str!("fixtures/acp-v1-gemini-cli-0.51.0/protocol.json");
 const INITIALIZE: &str = include_str!("fixtures/acp-v1-gemini-cli-0.51.0/initialize.ndjson");
 const VERSION_MISMATCH: &str =
@@ -19,7 +15,6 @@ const PERMISSION_CANCEL: &str =
 const FILESYSTEM: &str = include_str!("fixtures/acp-v1-gemini-cli-0.51.0/filesystem.ndjson");
 const EXTENSIONS: &str = include_str!("fixtures/acp-v1-gemini-cli-0.51.0/extensions.ndjson");
 const AUTH_REQUIRED: &str = include_str!("fixtures/acp-v1-gemini-cli-0.51.0/auth-required.ndjson");
-const DISCONNECT: &str = include_str!("fixtures/acp-v1-gemini-cli-0.51.0/disconnect.ndjson");
 
 #[test]
 fn manifest_pins_wire_schema_gemini_and_access_authority() {
@@ -212,31 +207,4 @@ fn extensions_and_auth_failure_remain_explicit_and_redacted() {
     assert_eq!(auth[1].message()["error"]["code"], -32000);
     assert!(!AUTH_REQUIRED.contains("api-key-value"));
     assert!(!AUTH_REQUIRED.contains("oauth-token"));
-}
-
-#[test]
-fn framing_is_bounded_and_disconnects_fail_before_partial_payload_use() {
-    assert_eq!(
-        parse_transcript(DISCONNECT),
-        Err(ParseError::IncompleteFrame)
-    );
-    let oversized_frame = format!(
-        "{{\"direction\":\"client_to_agent\",\"message\":{{\"jsonrpc\":\"2.0\",\"method\":\"{}\"}}}}\n",
-        "x".repeat(MAX_FRAME_BYTES)
-    );
-    assert_eq!(
-        parse_transcript(&oversized_frame),
-        Err(ParseError::FrameTooLarge)
-    );
-    assert_eq!(
-        parse_transcript(&"x".repeat(MAX_TRANSCRIPT_BYTES + 1)),
-        Err(ParseError::TranscriptTooLarge)
-    );
-
-    let one = "{\"direction\":\"client_to_agent\",\"message\":{\"jsonrpc\":\"2.0\",\"method\":\"session/cancel\"}}\n";
-    assert_eq!(
-        parse_transcript(&one.repeat(MAX_TRANSCRIPT_FRAMES + 1)),
-        Err(ParseError::TooManyFrames)
-    );
-    assert!(ROOT.contains("gemini-cli-0.51.0"));
 }

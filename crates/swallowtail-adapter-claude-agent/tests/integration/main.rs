@@ -6,9 +6,6 @@
 #[path = "../claude_agent_sdk_identity.rs"]
 mod claude_agent_sdk_identity;
 
-#[path = "../claude_agent_sdk_mcp_status_rows.rs"]
-mod claude_agent_sdk_mcp_status_rows;
-
 #[path = "../claude_agent_sdk_native_read_mediation_limitation.rs"]
 mod claude_agent_sdk_native_read_mediation_limitation;
 

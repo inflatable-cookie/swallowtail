@@ -37,7 +37,7 @@ fn delete_outcome(
     mode: AppServerMode,
 ) -> (
     swallowtail_runtime::ProviderSessionManagementOutcome,
-    std::sync::Arc<crate::support::app_server::AppServerState>,
+    Arc<support::app_server::AppServerState>,
 ) {
     let prepared_app = prepared(
         CodexPreparedDriver::AppServer,
@@ -56,8 +56,8 @@ fn delete_outcome(
         .prepare_delete_session(input)
         .expect("delete prepares");
     let (process, state) = ScriptedAppServer::new(mode);
-    let outcome = block_on(operation.execute(crate::support::host_services(process)))
-        .expect("delete attempt resolves");
+    let outcome =
+        block_on(operation.execute(host_services(process))).expect("delete attempt resolves");
     (outcome, state)
 }
 
@@ -137,7 +137,7 @@ fn delete_after_dispatch_cancellation_joins_and_stays_unconfirmed() {
     let cancellation = Arc::clone(operation.request().cancellation());
     let (process, state) = ScriptedAppServer::new(AppServerMode::LifecycleHold);
     let execution = std::thread::spawn({
-        let future = operation.execute(crate::support::host_services(process));
+        let future = operation.execute(host_services(process));
         move || block_on(future)
     });
     while !state.methods().contains(&"thread/delete".to_owned()) {
@@ -230,7 +230,7 @@ fn load_requires_provider_history_and_resume_excludes_turns() {
             .load_session(
                 RequestId::new("attached-load").unwrap(),
                 binding.clone(),
-                crate::support::host_services(process),
+                host_services(process),
             )
             .expect("bound load prepares"),
     ) {
@@ -244,7 +244,7 @@ fn load_requires_provider_history_and_resume_excludes_turns() {
     assert!(state.waited());
 
     let (process, state) = ScriptedAppServer::new(AppServerMode::CompleteTurn);
-    let services = crate::support::host_services(process);
+    let services = host_services(process);
     let handle = block_on(
         profile
             .resume_session(

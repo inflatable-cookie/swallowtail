@@ -109,8 +109,9 @@ impl ExecEventParser {
                 let item = payload.get("item").ok_or_else(malformed_stream)?;
                 self.parse_legacy_item(item)?
             }
-            "item.started" | "item.updated" => None,
             "thread.started" | "turn.started" => Some(self.event(RuntimeEventKind::Progress)),
+            // `item.started`, `item.updated` and every unknown type carry no
+            // legacy event.
             _ => None,
         };
         Ok(activity.into_iter().chain(legacy).collect())

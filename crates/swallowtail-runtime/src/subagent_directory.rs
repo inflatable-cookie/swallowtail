@@ -181,6 +181,10 @@ impl SubagentDirectoryProjection {
     }
 
     /// Iterates current snapshots in first-observed identity order.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub fn subagents(&self) -> impl ExactSizeIterator<Item = &SubagentSnapshot> {
         self.order.iter().map(|id| {
             self.snapshots

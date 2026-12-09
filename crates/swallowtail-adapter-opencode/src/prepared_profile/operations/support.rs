@@ -34,7 +34,8 @@ fn lifecycle_management_instance(
     )
 }
 
-async fn wrap_management_handle(
+#[expect(clippy::expect_used, reason = "invariant established by validation earlier on this path")]
+fn wrap_management_handle(
     handle: Box<dyn InteractiveSessionHandle>,
     instance: swallowtail_core::ConfiguredInstance,
     access: PreparedAccessEvidence,

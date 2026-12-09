@@ -39,7 +39,7 @@ fn import_revalidates_exact_thread_and_binding_load_resume_stay_unchanged() {
         .prepare_read_only_session(session_input("continuation-profile"))
         .expect("existing read-only continuation profile prepares");
     let (process, load_state) = ScriptedAppServer::new(AppServerMode::CompleteTurn);
-    let load_services = support::host_services(process);
+    let load_services = host_services(process);
     let loaded = block_on(
         session
             .load_session(
@@ -60,7 +60,7 @@ fn import_revalidates_exact_thread_and_binding_load_resume_stay_unchanged() {
     assert!(load_state.waited());
 
     let (process, resume_state) = ScriptedAppServer::new(AppServerMode::CompleteTurn);
-    let resume_services = support::host_services(process);
+    let resume_services = host_services(process);
     let handle = block_on(
         session
             .resume_session(

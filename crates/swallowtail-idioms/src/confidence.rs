@@ -89,7 +89,7 @@ impl Confidence {
     #[must_use]
     pub fn effective(self, at: MonotonicInstant) -> u8 {
         let elapsed = at.ticks().saturating_sub(self.as_of.ticks());
-        let halvings = (elapsed / self.half_life_ticks).min(MAX_DECAY_HALVINGS as u64);
+        let halvings = (elapsed / self.half_life_ticks).min(u64::from(MAX_DECAY_HALVINGS));
         self.value >> halvings
     }
 }
@@ -154,7 +154,7 @@ mod tests {
     #[test]
     fn effective_floors_at_zero() {
         let confidence = Confidence::new(100, at(0), 1).expect("valid confidence");
-        assert_eq!(confidence.effective(at(MAX_DECAY_HALVINGS as u64)), 0);
+        assert_eq!(confidence.effective(at(u64::from(MAX_DECAY_HALVINGS))), 0);
         assert_eq!(confidence.effective(at(u64::MAX)), 0);
     }
 

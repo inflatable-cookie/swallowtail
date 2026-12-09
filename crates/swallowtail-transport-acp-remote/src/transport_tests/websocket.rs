@@ -11,6 +11,7 @@ use async_tungstenite::tungstenite::handshake::server::{
 use futures_util::{SinkExt, StreamExt};
 use std::sync::{Arc, Mutex};
 use swallowtail_core::RemoteAcpTransport;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_protocol_acp::Message;
 use tokio::net::TcpListener;
 use url::Url;
@@ -38,7 +39,7 @@ impl Callback for UpgradeCallback {
             "set-cookie",
             "affinity=opaque-cookie; HttpOnly; Path=/".parse().unwrap(),
         );
-        self.0.lock().unwrap().upgrade_cookie_set = true;
+        self.0.lock_unpoisoned().upgrade_cookie_set = true;
         Ok(response)
     }
 }
@@ -64,11 +65,11 @@ pub(super) async fn websocket_runs_raw_corpus_callback_cancel_and_close() {
                     let client = crate::wire::decode(text.as_str(), 64 * 1024).unwrap();
                     match &client {
                         Message::Response { id, .. } if id == &serde_json::json!(99) => {
-                            server_evidence.lock().unwrap().callback_received = true;
+                            server_evidence.lock_unpoisoned().callback_received = true;
                             continue;
                         }
                         Message::Notification { method, .. } if method == "session/cancel" => {
-                            server_evidence.lock().unwrap().cancel_received = true;
+                            server_evidence.lock_unpoisoned().cancel_received = true;
                             continue;
                         }
                         _ => {}
@@ -93,7 +94,7 @@ pub(super) async fn websocket_runs_raw_corpus_callback_cancel_and_close() {
                     }
                 }
                 WebSocketMessage::Close(_) => {
-                    server_evidence.lock().unwrap().close_received = true;
+                    server_evidence.lock_unpoisoned().close_received = true;
                     let _ = socket.close(None).await;
                     return;
                 }
@@ -130,7 +131,7 @@ pub(super) async fn websocket_runs_raw_corpus_callback_cancel_and_close() {
 
     worker.await.unwrap().unwrap();
     server.await.unwrap();
-    let evidence = evidence.lock().unwrap();
+    let evidence = evidence.lock_unpoisoned();
     assert!(evidence.upgrade_cookie_set);
     assert!(evidence.callback_received);
     assert!(evidence.cancel_received);

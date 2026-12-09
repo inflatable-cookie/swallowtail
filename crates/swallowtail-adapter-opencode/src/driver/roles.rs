@@ -90,6 +90,7 @@ impl OpenCodeHttpDriver {
 }
 
 impl InteractiveSessionDriver for OpenCodeHttpDriver {
+    #[expect(clippy::expect_used, reason = "invariant established by validation earlier on this path")]
     fn open_session(
         &self,
         plan: PreflightPlan,

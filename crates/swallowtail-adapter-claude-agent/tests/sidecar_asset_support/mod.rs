@@ -47,7 +47,7 @@ impl Default for Fixture {
 /// environment allowlist it must launch with. Only the native-proof test binary
 /// constructs it, and every test binary compiles this module tree separately.
 #[allow(dead_code)]
-pub struct NativeProofLaunch<'a> {
+pub(super) struct NativeProofLaunch<'a> {
     pub directory: &'a Path,
     pub sdk_module: &'a Path,
     pub native_binary: &'a Path,
@@ -57,7 +57,7 @@ pub struct NativeProofLaunch<'a> {
     pub environment: &'a [(String, String)],
 }
 
-pub struct SidecarProcess {
+pub(super) struct SidecarProcess {
     child: Child,
     stdin: ChildStdin,
     lines: Receiver<String>,
@@ -70,12 +70,12 @@ pub struct SidecarProcess {
 
 impl SidecarProcess {
     /// Starts the asset with a fake native child that exits promptly.
-    pub fn start() -> Self {
+    pub(super) fn start() -> Self {
         Self::start_with(&Fixture::default())
     }
 
     /// Starts the asset against a named provider-free fake-SDK scenario.
-    pub fn start_scenario(scenario: &'static str) -> Self {
+    pub(super) fn start_scenario(scenario: &'static str) -> Self {
         Self::start_with(&Fixture {
             scenario,
             native_lifetime_ms: if scenario.starts_with("usage-") {
@@ -89,7 +89,7 @@ impl SidecarProcess {
 
     /// Starts the sidecar with one shared model-evidence fixture value in the
     /// fake SDK's first-turn init message.
-    pub fn start_model_evidence_case(scenario: &'static str, value: &str) -> Self {
+    pub(super) fn start_model_evidence_case(scenario: &'static str, value: &str) -> Self {
         Self::start_with(&Fixture {
             scenario,
             model_evidence_value: Some(value.to_owned()),
@@ -99,7 +99,7 @@ impl SidecarProcess {
 
     /// Starts the sidecar with one shared identity-boundary fixture value in
     /// the fake SDK package manifest.
-    pub fn start_sdk_identity_case(field: &'static str, value: &str) -> Self {
+    pub(super) fn start_sdk_identity_case(field: &'static str, value: &str) -> Self {
         Self::start_with(&Fixture {
             scenario: "sdk-identity-boundary",
             identity_field: Some(field),
@@ -109,11 +109,11 @@ impl SidecarProcess {
     }
 
     /// Starts the shipped sidecar with one exact fake package/native pair.
-    pub fn start_package_native_pair(sdk_version: &str, native_version: &str) -> Self {
+    pub(super) fn start_package_native_pair(sdk_version: &str, native_version: &str) -> Self {
         Self::start_scenario_with_pair(Fixture::default().scenario, sdk_version, native_version)
     }
 
-    pub fn start_scenario_with_pair(
+    pub(super) fn start_scenario_with_pair(
         scenario: &'static str,
         sdk_version: &str,
         native_version: &str,
@@ -127,7 +127,7 @@ impl SidecarProcess {
     }
 
     /// Starts the sidecar with an absent, malformed, or unreadable native manifest.
-    pub fn start_native_manifest_case(mode: &'static str) -> Self {
+    pub(super) fn start_native_manifest_case(mode: &'static str) -> Self {
         Self::start_with(&Fixture {
             native_manifest_mode: Some(mode),
             ..Fixture::default()
@@ -136,7 +136,7 @@ impl SidecarProcess {
 
     /// Starts the asset with a fake native child that outlives any bound the
     /// test declares.
-    pub fn start_with_surviving_native_child() -> Self {
+    pub(super) fn start_with_surviving_native_child() -> Self {
         Self::start_with(&Fixture {
             native_lifetime_ms: "30000",
             ..Fixture::default()
@@ -145,7 +145,7 @@ impl SidecarProcess {
 
     /// Starts the asset against the multi-turn editing fake SDK, which writes
     /// real files under the leased cwd for every admitted write.
-    pub fn start_editing() -> Self {
+    pub(super) fn start_editing() -> Self {
         Self::start_with(&Fixture {
             scenario: "editing",
             ..Fixture::default()
@@ -153,7 +153,7 @@ impl SidecarProcess {
     }
 
     /// Starts the asset against the fake SDK's two-turn Bash session.
-    pub fn start_bash() -> Self {
+    pub(super) fn start_bash() -> Self {
         Self::start_with(&Fixture {
             scenario: "bash",
             ..Fixture::default()
@@ -240,7 +240,7 @@ impl SidecarProcess {
     /// Starts the shipped sidecar against an explicit fake-SDK module, fake
     /// native and environment. Used by the native-proof harness, which owns the
     /// fixture tree and the credential-free allowlist.
-    pub fn start_native_proof(launch: &NativeProofLaunch) -> Self {
+    pub(super) fn start_native_proof(launch: &NativeProofLaunch) -> Self {
         let directory = launch.directory.to_path_buf();
         let entry = directory.join("claude-agent-sdk-sidecar.mjs");
         std::fs::write(&entry, CLAUDE_AGENT_SDK_SIDECAR_SOURCE).expect("asset is written");
@@ -259,7 +259,7 @@ impl SidecarProcess {
 
     #[allow(dead_code)]
     /// The fixture directory this process was launched in.
-    pub fn fixture_directory(&self) -> &Path {
+    pub(super) fn fixture_directory(&self) -> &Path {
         &self.directory
     }
 
@@ -359,30 +359,30 @@ fn resolved_node_executable() -> (String, String) {
 }
 
 impl SidecarProcess {
-    pub fn cwd(&self) -> String {
+    pub(super) fn cwd(&self) -> String {
         self.directory.to_string_lossy().into_owned()
     }
 
     /// Reports the version printed by the exact Node executable used to
     /// launch this sidecar process.
-    pub fn node_version(&self) -> &str {
+    pub(super) fn node_version(&self) -> &str {
         &self.node_version
     }
 
     /// Reads one file under the leased cwd, or `None` when it was never
     /// written. A denied write must leave nothing behind.
-    pub fn file_under_cwd(&self, name: &str) -> Option<String> {
+    pub(super) fn file_under_cwd(&self, name: &str) -> Option<String> {
         std::fs::read_to_string(self.directory.join(name)).ok()
     }
 
     /// Reports whether the fake SDK was ever constructed. A rejection before
     /// launch leaves no observations at all.
-    pub fn sdk_was_constructed(&self) -> bool {
+    pub(super) fn sdk_was_constructed(&self) -> bool {
         self.directory.join("observations.json").exists()
     }
 
     /// Every permission mode the fake SDK was asked to apply, in order.
-    pub fn observed_permission_modes(&mut self) -> Vec<String> {
+    pub(super) fn observed_permission_modes(&mut self) -> Vec<String> {
         // The caller has consumed the command response for each mode change;
         // the fake SDK publishes its observation before that response.
         let observations = self.read_observations();
@@ -400,7 +400,7 @@ impl SidecarProcess {
     }
 
     /// Models the calls that reached the fake SDK's `setModel` method.
-    pub fn observed_model_set_calls(&self) -> Vec<String> {
+    pub(super) fn observed_model_set_calls(&self) -> Vec<String> {
         self.read_observations()["modelSetCalls"]
             .as_array()
             .expect("fake SDK model-change observations are an array")
@@ -416,7 +416,7 @@ impl SidecarProcess {
 
     /// Per-turn write outcomes the fake SDK recorded before the turn-ended
     /// wire event.
-    pub fn writes(&mut self, turns: usize) -> Vec<Value> {
+    pub(super) fn writes(&mut self, turns: usize) -> Vec<Value> {
         self.wait_for_turn_end();
         let observations = self.read_observations();
         let writes = observations["writes"]
@@ -432,7 +432,7 @@ impl SidecarProcess {
 
     /// Per-turn Bash outcomes the fake SDK recorded before the turn-ended
     /// wire event.
-    pub fn bash_outcomes(&mut self, turns: usize) -> Vec<Value> {
+    pub(super) fn bash_outcomes(&mut self, turns: usize) -> Vec<Value> {
         self.wait_for_turn_end();
         let observations = self.read_observations();
         let outcomes = observations["bash"].as_array().cloned().unwrap_or_default();
@@ -445,7 +445,7 @@ impl SidecarProcess {
 
     /// Sends one command and returns its correlated response, collecting any
     /// callbacks that arrive first.
-    pub fn command(&mut self, id: &str, command: &str, mut params: Value) -> Value {
+    pub(super) fn command(&mut self, id: &str, command: &str, mut params: Value) -> Value {
         if matches!(command, "open" | "list_sessions") {
             let object = params
                 .as_object_mut()
@@ -470,7 +470,7 @@ impl SidecarProcess {
     }
 
     /// Reads the next wire event, retaining the same held-record ordering as commands.
-    pub fn next_event(&mut self) -> Value {
+    pub(super) fn next_event(&mut self) -> Value {
         let record = self.next_record();
         assert_eq!(record["type"], "event", "expected event: {record}");
         record
@@ -478,7 +478,7 @@ impl SidecarProcess {
 
     /// Reads the next bounded diagnostic record, retaining the sidecar's
     /// record ordering so callers can compare it with the following response.
-    pub fn next_diagnostic(&mut self) -> Value {
+    pub(super) fn next_diagnostic(&mut self) -> Value {
         let record = self.next_record();
         assert_eq!(
             record["type"], "diagnostic",
@@ -489,7 +489,7 @@ impl SidecarProcess {
 
     /// Sends a query and returns the terminal record emitted for an unmapped
     /// fake-SDK message. The raw message type is never part of that record.
-    pub fn terminal_after_query(&mut self, id: &str, params: Value) -> Value {
+    pub(super) fn terminal_after_query(&mut self, id: &str, params: Value) -> Value {
         self.write(json!({
             "type": "command",
             "id": id,
@@ -507,7 +507,7 @@ impl SidecarProcess {
     }
 
     /// Returns the next `canUseTool` request, waiting for it if needed.
-    pub fn next_callback(&mut self) -> Value {
+    pub(super) fn next_callback(&mut self) -> Value {
         if !self.pending.is_empty() {
             return self.pending.remove(0);
         }
@@ -522,14 +522,14 @@ impl SidecarProcess {
 
     /// Waits for the live turn to end, holding any callback that arrives
     /// first. A new query before the turn ends is refused by the sidecar.
-    pub fn wait_for_turn_end(&mut self) {
+    pub(super) fn wait_for_turn_end(&mut self) {
         let _ = self.wait_for_turn_end_record();
     }
 
     /// Returns the sanitized terminal event, holding any callback that arrives
     /// before it. The sidecar's projection intentionally excludes SDK error
     /// text while retaining the typed result evidence needed by the live log.
-    pub fn wait_for_turn_end_record(&mut self) -> Value {
+    pub(super) fn wait_for_turn_end_record(&mut self) -> Value {
         loop {
             let record = self.next_record();
             match record["type"].as_str() {
@@ -541,24 +541,24 @@ impl SidecarProcess {
         }
     }
 
-    pub fn observed_prompt_stream_state(&self) -> Option<String> {
+    pub(super) fn observed_prompt_stream_state(&self) -> Option<String> {
         self.read_observations()["promptStreamState"]
             .as_str()
             .map(ToOwned::to_owned)
     }
 
-    pub fn respond_callback(&mut self, id: &str, decision: &str) {
+    pub(super) fn respond_callback(&mut self, id: &str, decision: &str) {
         self.write(json!({"type": "callback_response", "id": id, "decision": decision}));
     }
 
     /// Every tool name the sidecar offered the host, in arrival order.
-    pub fn callback_tool_names(&self) -> Vec<String> {
+    pub(super) fn callback_tool_names(&self) -> Vec<String> {
         self.offered.clone()
     }
 
     /// The decisions the fake SDK observed for the named tools, after the
     /// turn-ended wire event that follows all of them.
-    pub fn admissions(&mut self, tools: &[&str]) -> Value {
+    pub(super) fn admissions(&mut self, tools: &[&str]) -> Value {
         self.wait_for_turn_end();
         let observations = self.read_observations();
         assert!(
@@ -570,7 +570,7 @@ impl SidecarProcess {
         observations["admissions"].clone()
     }
 
-    pub fn observed_options(&self) -> Value {
+    pub(super) fn observed_options(&self) -> Value {
         let observations = self.read_observations();
         assert!(
             observations["options"].is_object(),
@@ -579,7 +579,7 @@ impl SidecarProcess {
         observations["options"].clone()
     }
 
-    pub fn observed_list_sessions(&self) -> Value {
+    pub(super) fn observed_list_sessions(&self) -> Value {
         let observations = self.read_observations();
         assert!(
             observations["listSessions"].is_object(),
@@ -588,7 +588,7 @@ impl SidecarProcess {
         observations["listSessions"].clone()
     }
 
-    pub fn observed_control_calls(&self) -> Vec<String> {
+    pub(super) fn observed_control_calls(&self) -> Vec<String> {
         self.read_observations()["controlCalls"]
             .as_array()
             .expect("fake SDK control observations are an array")
@@ -602,17 +602,20 @@ impl SidecarProcess {
             .collect()
     }
 
-    pub fn first_input_consumed(&self) -> bool {
+    pub(super) fn first_input_consumed(&self) -> bool {
         self.read_observations()["firstInputConsumed"] == true
     }
 
-    pub fn observed_query_input_calls(&self) -> usize {
-        self.read_observations()["queryInputCalls"]
-            .as_u64()
-            .expect("fake SDK recorded query input calls") as usize
+    pub(super) fn observed_query_input_calls(&self) -> usize {
+        usize::try_from(
+            self.read_observations()["queryInputCalls"]
+                .as_u64()
+                .expect("fake SDK recorded query input calls"),
+        )
+        .unwrap()
     }
 
-    pub fn observed_spawn_hook_argument(&self) -> Value {
+    pub(super) fn observed_spawn_hook_argument(&self) -> Value {
         let observations = self.read_observations();
         assert!(
             observations["spawnHookArgument"].is_object(),
@@ -621,19 +624,25 @@ impl SidecarProcess {
         observations["spawnHookArgument"].clone()
     }
 
-    pub fn observed_spawn_hook_argument_count(&self) -> usize {
-        self.read_observations()["spawnHookArgumentCount"]
-            .as_u64()
-            .expect("fake SDK recorded the spawn hook argument count") as usize
+    pub(super) fn observed_spawn_hook_argument_count(&self) -> usize {
+        usize::try_from(
+            self.read_observations()["spawnHookArgumentCount"]
+                .as_u64()
+                .expect("fake SDK recorded the spawn hook argument count"),
+        )
+        .unwrap()
     }
 
-    pub fn observed_close_calls(&self) -> usize {
-        self.read_observations()["closeCalls"]
-            .as_u64()
-            .expect("fake SDK recorded close calls") as usize
+    pub(super) fn observed_close_calls(&self) -> usize {
+        usize::try_from(
+            self.read_observations()["closeCalls"]
+                .as_u64()
+                .expect("fake SDK recorded close calls"),
+        )
+        .unwrap()
     }
 
-    pub fn observed_mcp_hits(&self) -> Vec<String> {
+    pub(super) fn observed_mcp_hits(&self) -> Vec<String> {
         self.read_observations()["mcpHits"]
             .as_array()
             .expect("fake SDK MCP hits are an array")
@@ -669,14 +678,14 @@ impl SidecarProcess {
     #[allow(dead_code)]
     /// Writes one record without waiting for a reply. Used where the reply may
     /// never arrive because the peer already died.
-    pub fn send_without_reply(&mut self, record: Value) {
+    pub(super) fn send_without_reply(&mut self, record: Value) {
         self.write(record);
     }
 
     #[allow(dead_code)]
     /// Reads the next record within `timeout`, reporting a closed wire, a
     /// timeout, or an unreadable line as `None`.
-    pub fn next_record_within(&mut self, timeout: Duration) -> Option<Value> {
+    pub(super) fn next_record_within(&mut self, timeout: Duration) -> Option<Value> {
         if let Some(record) = self.held.first().cloned() {
             self.held.remove(0);
             return Some(record);
@@ -692,7 +701,7 @@ impl SidecarProcess {
     #[allow(dead_code)]
     /// Reads the next record, reporting a closed or unreadable wire as `None`
     /// instead of panicking. Used where a peer's termination is the observation.
-    pub fn next_record_or_closed(&mut self) -> Option<Value> {
+    pub(super) fn next_record_or_closed(&mut self) -> Option<Value> {
         if let Some(record) = self.held.first().cloned() {
             self.held.remove(0);
             return Some(record);

@@ -25,7 +25,7 @@ impl TimeService for SdkFixtureHost {
 
 impl SdkFixtureHost {
     /// Advances the virtual clock and wakes host tasks whose deadlines passed.
-    pub fn advance_time_to_ticks(&self, ticks: u64) {
+    pub(crate) fn advance_time_to_ticks(&self, ticks: u64) {
         let waiters = {
             let mut time = self
                 .shared
@@ -47,7 +47,7 @@ impl SdkFixtureHost {
     /// A caller bound then observes expiry inside its stages while the outer
     /// public bound still returns this route's own outcome, which is how a
     /// stalled stage is distinguished from a blown public deadline.
-    pub fn fire_deadlines(&self) {
+    pub(crate) fn fire_deadlines(&self) {
         let waiters = {
             let mut time = self
                 .shared
@@ -64,7 +64,7 @@ impl SdkFixtureHost {
 
     /// Waits until the sidecar has been sent `command`, bounded so a missing
     /// write fails the test instead of hanging it.
-    pub fn wait_for_command(&self, command: &str) {
+    pub(crate) fn wait_for_command(&self, command: &str) {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         let mut state = self
             .shared
@@ -86,7 +86,7 @@ impl SdkFixtureHost {
     /// Blocks until the sidecar received a record the predicate accepts, so a
     /// side effect a host task performs on its own thread is observed rather
     /// than raced.
-    pub fn wait_for_input(&self, what: &str, accept: impl Fn(&serde_json::Value) -> bool) {
+    pub(crate) fn wait_for_input(&self, what: &str, accept: impl Fn(&serde_json::Value) -> bool) {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         let mut state = self
             .shared
@@ -110,7 +110,7 @@ impl SdkFixtureHost {
     /// A cancellation proof uses this to state that the cleanup it observed was
     /// caused by the cancellation itself, not by the original open deadline
     /// arriving.
-    pub fn deadlines_fired(&self) -> bool {
+    pub(crate) fn deadlines_fired(&self) -> bool {
         self.shared
             .time
             .lock()
@@ -121,7 +121,7 @@ impl SdkFixtureHost {
 
     /// Fires every host deadline and moves the clock past them, so even the
     /// outer public cleanup bound observes expiry.
-    pub fn advance_time(&self) {
+    pub(crate) fn advance_time(&self) {
         let waiters = {
             let mut time = self
                 .shared
@@ -143,7 +143,7 @@ struct DeadlineFuture {
     deadline: Deadline,
 }
 
-impl std::future::Future for DeadlineFuture {
+impl Future for DeadlineFuture {
     type Output = DeadlineObservation;
 
     fn poll(

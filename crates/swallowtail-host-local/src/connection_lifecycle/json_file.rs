@@ -5,6 +5,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{AdmittedInstanceRecord, ConfiguredInstanceId, OverlayMarker};
 use swallowtail_runtime::{ConnectionLifecycleStore, ConnectionLifecycleStoreFailure};
 
@@ -44,7 +45,7 @@ impl ConnectionLifecycleStore for JsonFileConnectionLifecycleStore {
         &self,
         record: AdmittedInstanceRecord,
     ) -> Result<(), ConnectionLifecycleStoreFailure> {
-        let mut state = self.state.lock().expect("json store lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         let mut next = state.clone();
         next.put_instance(record);
         self.persist(&next)?;
@@ -56,28 +57,20 @@ impl ConnectionLifecycleStore for JsonFileConnectionLifecycleStore {
         &self,
         id: &ConfiguredInstanceId,
     ) -> Result<Option<AdmittedInstanceRecord>, ConnectionLifecycleStoreFailure> {
-        Ok(self
-            .state
-            .lock()
-            .expect("json store lock poisoned")
-            .get_instance(id))
+        Ok(self.state.lock_unpoisoned().get_instance(id))
     }
 
     fn list_instances(
         &self,
     ) -> Result<Vec<AdmittedInstanceRecord>, ConnectionLifecycleStoreFailure> {
-        Ok(self
-            .state
-            .lock()
-            .expect("json store lock poisoned")
-            .list_instances())
+        Ok(self.state.lock_unpoisoned().list_instances())
     }
 
     fn put_overlay_marker(
         &self,
         marker: OverlayMarker,
     ) -> Result<(), ConnectionLifecycleStoreFailure> {
-        let mut state = self.state.lock().expect("json store lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         let mut next = state.clone();
         next.put_overlay_marker(marker);
         self.persist(&next)?;
@@ -86,11 +79,7 @@ impl ConnectionLifecycleStore for JsonFileConnectionLifecycleStore {
     }
 
     fn list_overlay_markers(&self) -> Result<Vec<OverlayMarker>, ConnectionLifecycleStoreFailure> {
-        Ok(self
-            .state
-            .lock()
-            .expect("json store lock poisoned")
-            .list_overlay_markers())
+        Ok(self.state.lock_unpoisoned().list_overlay_markers())
     }
 }
 

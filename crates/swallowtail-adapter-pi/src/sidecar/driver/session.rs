@@ -10,6 +10,7 @@ use crate::sidecar::wire::PiSdkSidecarCommand;
 use serde_json::json;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{
     BoxFuture, CancellationControl, CleanupOutcome, ControlPriority, Controlled, HostServices,
     InteractiveSessionHandle, JoinedTask, RequestId, RuntimeFailure, RuntimeSessionId, ScopeId,
@@ -57,7 +58,7 @@ impl InteractiveSessionHandle for PiSdkSidecarSessionHandle {
         Some(self.binding.provider_session_ref())
     }
 
-    fn resume_binding(&self) -> Option<&swallowtail_runtime::SessionResumeBinding> {
+    fn resume_binding(&self) -> Option<&SessionResumeBinding> {
         Some(&self.binding)
     }
 
@@ -67,6 +68,10 @@ impl InteractiveSessionHandle for PiSdkSidecarSessionHandle {
             .map(swallowtail_runtime::SessionReasoningEffort::Confirmed)
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     fn start_turn<'a>(
         &'a mut self,
         request: TurnRequest,
@@ -82,12 +87,7 @@ impl InteractiveSessionHandle for PiSdkSidecarSessionHandle {
                     "Pi SDK sidecar session reached its completed prompt limit",
                 ));
             }
-            if self
-                .active
-                .lock()
-                .expect("sidecar active-task lock poisoned")
-                .is_some()
-            {
+            if self.active.lock_unpoisoned().is_some() {
                 return Err(failure(
                     "swallowtail.pi.sdk-sidecar.turn_active",
                     "Pi SDK sidecar session already has an active turn",
@@ -154,10 +154,7 @@ impl InteractiveSessionHandle for PiSdkSidecarSessionHandle {
                     return Err(error);
                 }
             };
-            *self
-                .active
-                .lock()
-                .expect("sidecar active-task lock poisoned") = Some(ActiveTask {
+            *self.active.lock_unpoisoned() = Some(ActiveTask {
                 turn: Arc::clone(&turn),
                 deadline_task: Some(deadline_task),
                 attachment: materialization.clone(),
@@ -223,7 +220,7 @@ impl InteractiveSessionHandle for PiSdkSidecarSessionHandle {
                     "mimeType": "image/png"
                 }]);
             }
-            let response = crate::driver::run_before_deadline(
+            let response = run_before_deadline(
                 async {
                     self.connection
                         .reserve_caller_turn_id(request.turn_id().as_str())?;
@@ -322,6 +319,10 @@ impl InteractiveSessionHandle for PiSdkSidecarSessionHandle {
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 fn spawn_deadline(
     services: &HostServices,
     connection: Arc<SidecarConnection>,
@@ -416,7 +417,7 @@ mod tests;
 
 async fn reap_finished(active: &ActiveSlot) -> Result<(), RuntimeFailure> {
     let finished = {
-        let mut active = active.lock().expect("sidecar active-task lock poisoned");
+        let mut active = active.lock_unpoisoned();
         if active
             .as_ref()
             .is_some_and(|active| active.turn.is_finished())

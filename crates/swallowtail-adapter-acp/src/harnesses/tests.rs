@@ -491,16 +491,15 @@ fn qualified_release_reporting_agrees_with_compatibility_admission() {
 
 #[test]
 fn claude_agent_opencode_and_oh_my_pi_access_and_mcp_boundaries() {
-    let claude_profile = CLAUDE_AGENT.access_profile(
-        swallowtail_core::AccessProfileId::new("fixture.claude-agent").expect("id"),
-    );
+    let claude_profile =
+        CLAUDE_AGENT.access_profile(AccessProfileId::new("fixture.claude-agent").expect("id"));
     assert_eq!(
         claude_profile.support_authority(),
-        swallowtail_core::SupportAuthority::IntegrationMaintainerSupported
+        SupportAuthority::IntegrationMaintainerSupported
     );
     assert_eq!(
         claude_profile.entitlement_metering(),
-        &swallowtail_core::EntitlementMetering::SubscriptionAllowance
+        &EntitlementMetering::SubscriptionAllowance
     );
     assert_eq!(
         claude_profile.endpoint_audience().as_str(),
@@ -515,7 +514,7 @@ fn claude_agent_opencode_and_oh_my_pi_access_and_mcp_boundaries() {
     ] {
         assert_eq!(harness.http_mcp_server_name(), Some(server_name));
         let encoded = harness
-            .encode_http_mcp(&crate::AcpMcpPlacement::new(
+            .encode_http_mcp(&AcpMcpPlacement::new(
                 server_name,
                 "https://mcp.example.invalid/stream",
                 vec![("Authorization".to_owned(), "Bearer secret".to_owned())],
@@ -524,7 +523,7 @@ fn claude_agent_opencode_and_oh_my_pi_access_and_mcp_boundaries() {
         assert!(!encoded.is_honoured());
         assert!(!format!("{encoded:?}").contains("secret"));
         let sse_err = harness
-            .encode_http_mcp(&crate::AcpMcpPlacement::sse(
+            .encode_http_mcp(&AcpMcpPlacement::sse(
                 server_name,
                 "https://mcp.example.invalid/sse",
                 vec![],

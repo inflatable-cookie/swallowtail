@@ -2,6 +2,12 @@
 // exactly as the former one-binary-per-suite layout did, so the same source
 // file is still loaded as more than one module.
 #![allow(clippy::duplicate_mod)]
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "tests assert by panicking"
+)]
+#![allow(missing_docs, reason = "integration-test crate, not documented API")]
 
 #[path = "../support/mod.rs"]
 mod support;

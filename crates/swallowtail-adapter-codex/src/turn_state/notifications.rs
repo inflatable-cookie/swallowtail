@@ -7,6 +7,7 @@ use crate::rpc::failure;
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::sync::atomic::Ordering;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{
     ActivityActor, ActivityLifecyclePhase, ActivityObservation, ActivityStatus, CleanupOutcome,
     OperationContent, RuntimeEventKind, RuntimeFailure, SubagentId, TerminalStatus,
@@ -38,8 +39,7 @@ impl ActiveTurn {
             }
             let activities = self
                 .activity
-                .lock()
-                .expect("activity lock poisoned")
+                .lock_unpoisoned()
                 .project_notification(method, params)?;
             let activities = match activity_owner.clone() {
                 Some(child) => activities
@@ -73,7 +73,7 @@ impl ActiveTurn {
                 self.verify_turn(params)?;
                 let delta = required_text(params, "delta")?;
                 {
-                    let mut buffered = self.delta_output.lock().expect("turn delta lock poisoned");
+                    let mut buffered = self.delta_output.lock_unpoisoned();
                     if buffered.len().saturating_add(delta.len()) > MAX_TURN_OUTPUT_BYTES {
                         return Err(failure(
                             "swallowtail.codex.app_server.turn_output_too_large",
@@ -102,8 +102,7 @@ impl ActiveTurn {
                     let text = required_text(item, "text")?;
                     match OperationContent::new(text) {
                         Ok(content) => {
-                            *self.final_output.lock().expect("turn output lock poisoned") =
-                                Some(content.clone());
+                            *self.final_output.lock_unpoisoned() = Some(content.clone());
                             self.emit(RuntimeEventKind::OutputAvailable, Some(content))
                         }
                         Err(_) if text.trim().is_empty() => {
@@ -169,8 +168,7 @@ impl ActiveTurn {
             Ok(None)
         } else if self
             .admitted_child_threads
-            .lock()
-            .expect("admitted child threads lock poisoned")
+            .lock_unpoisoned()
             .contains(thread_id)
         {
             let child = SubagentId::new(thread_id).map_err(|_| malformed_notification())?;
@@ -197,8 +195,7 @@ impl ActiveTurn {
         }
         if self
             .admitted_child_threads
-            .lock()
-            .expect("admitted child threads lock poisoned")
+            .lock_unpoisoned()
             .contains(thread_id)
         {
             return SubagentId::new(thread_id)
@@ -246,10 +243,7 @@ impl ActiveTurn {
 
         match phase {
             ActivityLifecyclePhase::Started => {
-                let mut turns = self
-                    .active_child_turns
-                    .lock()
-                    .expect("active child turns lock poisoned");
+                let mut turns = self.active_child_turns.lock_unpoisoned();
                 if self.is_finished() {
                     return Err(child_lifecycle_after_terminal());
                 }
@@ -266,8 +260,7 @@ impl ActiveTurn {
 
         let observation = self
             .activity
-            .lock()
-            .expect("activity lock poisoned")
+            .lock_unpoisoned()
             .project_child_turn_lifecycle(
                 child.clone(),
                 provider_turn_id,
@@ -279,8 +272,7 @@ impl ActiveTurn {
 
         if phase == ActivityLifecyclePhase::Completed {
             self.active_child_turns
-                .lock()
-                .expect("active child turns lock poisoned")
+                .lock_unpoisoned()
                 .remove(child.as_str());
         }
         Ok(())
@@ -296,8 +288,7 @@ impl ActiveTurn {
         }
         if self
             .active_child_turns
-            .lock()
-            .expect("active child turns lock poisoned")
+            .lock_unpoisoned()
             .get(child.as_str())
             .is_some_and(|active| active == provider_turn_id)
         {
@@ -329,10 +320,7 @@ impl ActiveTurn {
         if candidates.is_empty() {
             return Ok(());
         }
-        let mut admitted = self
-            .admitted_child_threads
-            .lock()
-            .expect("admitted child threads lock poisoned");
+        let mut admitted = self.admitted_child_threads.lock_unpoisoned();
         let additional = candidates
             .iter()
             .filter(|child| !admitted.contains(*child))

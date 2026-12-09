@@ -288,6 +288,10 @@ fn exact(value: &str) -> Result<ConsumerRouteValueDomain, ConsumerRouteProjectio
     ))
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn namespaced_control(
     route_id: &str,
     plan: &PreflightPlan,
@@ -303,6 +307,10 @@ fn namespaced_control(
     )
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn bounded(value: &str) -> ConsumerRouteValueDomain {
     ConsumerRouteValueDomain::Unenumerated(
         ConsumerRouteEnumerableValue::new(value).expect("static Pi projection bound is admissible"),

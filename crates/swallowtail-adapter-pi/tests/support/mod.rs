@@ -8,11 +8,11 @@ mod sidecar_host;
 mod sidecar_selection;
 
 #[allow(unused_imports)]
-pub use selection::turn_request;
+pub(crate) use selection::turn_request;
 #[allow(unused_imports)]
-pub use sidecar_host::{FIXTURE_SESSION_REF, SidecarFixtureHost, SidecarScenario};
+pub(crate) use sidecar_host::{FIXTURE_SESSION_REF, SidecarFixtureHost, SidecarScenario};
 #[allow(unused_imports)]
-pub use sidecar_selection::{
+pub(crate) use sidecar_selection::{
     SidecarFixtureSelection, reasoning_options, sidecar_catalogue_selection, sidecar_open_request,
     sidecar_reasoning_selection, sidecar_selection, sidecar_selection_for_wire,
     sidecar_selection_with_attachments, sidecar_selection_with_instance_versions, sidecar_versions,
@@ -20,7 +20,7 @@ pub use sidecar_selection::{
 };
 
 #[allow(dead_code)]
-pub fn close_session(
+pub(crate) fn close_session(
     session: Box<dyn swallowtail_runtime::InteractiveSessionHandle>,
     services: swallowtail_runtime::HostServices,
 ) -> swallowtail_runtime::BoxFuture<'static, swallowtail_runtime::CleanupOutcome> {
@@ -33,7 +33,7 @@ pub fn close_session(
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum CleanupEvent {
+pub(crate) enum CleanupEvent {
     ProcessWait,
     ResourceRelease,
     CredentialRelease,

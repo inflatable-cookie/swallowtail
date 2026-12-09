@@ -112,6 +112,10 @@ pub(super) struct OwnedServer {
 }
 
 impl OwnedServer {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(super) async fn launch(
         input: LaunchInput<'_>,
         services: &HostServices,

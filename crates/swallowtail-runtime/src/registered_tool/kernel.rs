@@ -38,6 +38,7 @@ use std::collections::{BTreeSet, VecDeque};
 use std::num::NonZeroU64;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use swallowtail_core::sync::MutexExt as _;
 
 /// Bounded ceiling on remembered call identities for duplicate rejection.
 const MAX_REMEMBERED_CALL_IDS: usize = 256;
@@ -213,7 +214,7 @@ impl RegisteredToolOperationKernel {
             state: Mutex::new(KernelState {
                 admission: RegisteredToolAdmissionState::Open,
                 lifecycle: if request.selection().attachment()
-                    == super::attachment::RegisteredToolAttachment::MediatedStdioProxy
+                    == RegisteredToolAttachment::MediatedStdioProxy
                 {
                     RegisteredToolLifecycleState::Prepared
                 } else {
@@ -239,9 +240,7 @@ impl RegisteredToolOperationKernel {
     }
 
     fn locked(&self) -> std::sync::MutexGuard<'_, KernelState> {
-        self.state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.state.lock_unpoisoned()
     }
 
     /// Returns the live validated binding this kernel owns.

@@ -125,7 +125,7 @@ impl InteractiveSessionHandle for ContinuationFixtureHandle {
 
     fn close(
         self: Box<Self>,
-        request: swallowtail_runtime::SessionCleanupRequest,
+        request: SessionCleanupRequest,
         services: HostServices,
     ) -> BoxFuture<'static, CleanupOutcome> {
         swallowtail_runtime::bound_session_cleanup(

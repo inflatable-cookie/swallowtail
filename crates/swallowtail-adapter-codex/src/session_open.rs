@@ -41,6 +41,10 @@ impl PendingSessionOpen {
         }
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(crate) async fn finish(
         self,
         plan: &PreflightPlan,

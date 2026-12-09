@@ -6,6 +6,11 @@
 //! exists, and no provider session is opened. What it proves is exactly the
 //! part a Rust-side fake cannot: how the asset drives the SDK's own option
 //! surface and `canUseTool` contract.
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "tests assert by panicking"
+)]
 
 #[allow(dead_code)]
 mod sdk_support;
@@ -1876,7 +1881,7 @@ fn listing_forwards_only_the_bounded_provider_metadata_request() {
 const WRITE_TOOLS: [&str; 6] = ["Read", "Glob", "Grep", "Edit", "Write", "MultiEdit"];
 const BASH_TOOLS: [&str; 7] = ["Read", "Glob", "Grep", "Edit", "Write", "MultiEdit", "Bash"];
 
-fn open_bash(sidecar: &mut SidecarProcess, permission_mode: &str) -> serde_json::Value {
+fn open_bash(sidecar: &mut SidecarProcess, permission_mode: &str) -> Value {
     let cwd = sidecar.cwd();
     sidecar.command(
         "open-1",
@@ -1886,7 +1891,7 @@ fn open_bash(sidecar: &mut SidecarProcess, permission_mode: &str) -> serde_json:
     )
 }
 
-fn next_bash_request(sidecar: &mut SidecarProcess) -> serde_json::Value {
+fn next_bash_request(sidecar: &mut SidecarProcess) -> Value {
     let request = sidecar.next_callback();
     assert_eq!(request["toolName"], "Bash");
     request
@@ -1954,7 +1959,7 @@ fn bash_is_host_mediated_in_every_permission_mode_with_bounded_views() {
     }
 }
 
-fn open_editing(sidecar: &mut SidecarProcess, permission_mode: &str) -> serde_json::Value {
+fn open_editing(sidecar: &mut SidecarProcess, permission_mode: &str) -> Value {
     let cwd = sidecar.cwd();
     sidecar.command(
         "open-1",
@@ -1966,7 +1971,7 @@ fn open_editing(sidecar: &mut SidecarProcess, permission_mode: &str) -> serde_js
 
 /// Answers the read the editing fixture always makes, then returns the write
 /// request the host must decide.
-fn next_write_request(sidecar: &mut SidecarProcess) -> serde_json::Value {
+fn next_write_request(sidecar: &mut SidecarProcess) -> Value {
     let read = sidecar.next_callback();
     assert_eq!(read["toolName"], "Read");
     sidecar.respond_callback(read["id"].as_str().expect("callback id"), "allow");

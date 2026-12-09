@@ -26,7 +26,7 @@ fn rejected_and_lost_responses_preserve_effect_truth() {
             ))
             .expect("archive prepares");
         let (process, state) = ScriptedAppServer::new(mode);
-        let outcome = block_on(operation.execute(crate::support::host_services(process)))
+        let outcome = block_on(operation.execute(host_services(process)))
             .expect("attempt returns typed effect truth");
         assert_eq!(outcome.effect().truth(), truth);
         assert!(state.waited());
@@ -65,7 +65,7 @@ fn response_notification_and_cleanup_disagreement_stay_visible() {
             ))
             .expect("archive prepares");
         let (process, state) = ScriptedAppServer::new(mode);
-        let outcome = block_on(operation.execute(crate::support::host_services(process)))
+        let outcome = block_on(operation.execute(host_services(process)))
             .expect("attempt resolves with typed evidence");
         assert_eq!(outcome.effect().truth(), truth);
         assert_eq!(

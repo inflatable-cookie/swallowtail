@@ -28,6 +28,10 @@ fn adapter_failure(error: &RuntimeFailure) -> PreparationFailure {
     )
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(super) fn prepare_session(
     prepared: &CodexPreparedIntegration,
     kind: CodexPreparedSessionKind,

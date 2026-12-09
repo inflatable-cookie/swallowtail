@@ -20,6 +20,7 @@ pub(crate) use ledger::RecordingLease;
 use ledger::{DeadlineFlag, GuardLedger};
 pub(crate) use session_guardian::SessionGuardian;
 use std::sync::{Arc, Mutex};
+use swallowtail_core::sync::MutexExt as _;
 
 mod cleanup;
 mod joins;
@@ -43,7 +44,7 @@ pub(crate) struct OpenGuard {
     /// Set once the guard task finished its ordered cleanup, so the failure
     /// path can report what the continuation actually observed instead of
     /// only whether it completed.
-    report: Arc<Mutex<Option<cleanup::CleanupReport>>>,
+    report: Arc<Mutex<Option<CleanupReport>>>,
     /// The guard's host task. Dropping the guard hands it back to the owning
     /// host instead of joining it on the dropping thread.
     task: ReapedTask,
@@ -54,6 +55,10 @@ impl OpenGuard {
     /// outside its reach. The returned lease must be held by the open future
     /// itself: dropping it is what tells cleanup that no further acquisition
     /// can arrive.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(crate) fn arm(
         services: &HostServices,
         reservation: Box<dyn TaskReapReservation>,
@@ -78,7 +83,7 @@ impl OpenGuard {
         let task_time = time.clone();
         let task_report = Arc::new(Mutex::new(None));
         let task_report_fill = Arc::clone(&task_report);
-        let task = joins::spawn_reserved(
+        let task = spawn_reserved(
             services,
             reservation,
             Box::pin(async move {
@@ -112,9 +117,7 @@ impl OpenGuard {
                     Cooperative::None,
                 )
                 .await;
-                *task_report_fill
-                    .lock()
-                    .expect("SDK open-guard report lock poisoned") = Some(report);
+                *task_report_fill.lock_unpoisoned() = Some(report);
                 task_cleaned.trigger();
             }),
         )?;
@@ -160,15 +163,12 @@ impl OpenGuard {
     /// The handle is joined or, at expiry, handed to its owning host. Neither
     /// outcome changes the answer: only the ordered cleanup's own completion
     /// signal is cleanup evidence.
-    pub(crate) async fn fire(&self, bounded: &DeadlineBound) -> Option<cleanup::CleanupReport> {
+    pub(crate) async fn fire(&self, bounded: &DeadlineBound) -> Option<CleanupReport> {
         self.signal.trigger();
         let cleaned = bounded.run(self.cleaned.future()).await.is_some();
         let _ = self.task.join_within(bounded).await;
         if cleaned {
-            self.report
-                .lock()
-                .expect("SDK open-guard report lock poisoned")
-                .take()
+            self.report.lock_unpoisoned().take()
         } else {
             None
         }

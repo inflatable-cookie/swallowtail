@@ -14,6 +14,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{
     CredentialLease, JoinedTask, OneShotSignal, ProcessHandle, RegisteredToolBridgeLease,
     RegisteredToolCleanupCause, ResourceLease,
@@ -70,9 +71,7 @@ impl GuardLedger {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {
-        self.state
-            .lock()
-            .expect("SDK open-guard ledger lock poisoned")
+        self.state.lock_unpoisoned()
     }
 
     pub(crate) fn record_credential(&self, lease: CredentialLease) {

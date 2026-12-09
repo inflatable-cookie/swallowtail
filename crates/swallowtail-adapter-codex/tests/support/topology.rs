@@ -9,13 +9,13 @@ use swallowtail_runtime::{
 };
 use swallowtail_testkit::ExecutionTopologyFixture;
 
-pub fn driver() -> CodexAppServerDriver {
+pub(crate) fn driver() -> CodexAppServerDriver {
     CodexAppServerDriver::new(
         EnvironmentRef::new("codex-saved-login").expect("environment is valid"),
     )
 }
 
-pub fn plan_for(
+pub(crate) fn plan_for(
     topology: &ExecutionTopologyFixture,
     capabilities: impl IntoIterator<Item = CapabilityRequirement>,
 ) -> PreflightPlan {
@@ -29,7 +29,7 @@ pub fn plan_for(
     )
 }
 
-pub fn request_id(prefix: &str, topology: &ExecutionTopologyFixture) -> RequestId {
+pub(crate) fn request_id(prefix: &str, topology: &ExecutionTopologyFixture) -> RequestId {
     RequestId::new(format!(
         "{prefix}:{}",
         topology.execution_host_id().as_str()
@@ -37,7 +37,10 @@ pub fn request_id(prefix: &str, topology: &ExecutionTopologyFixture) -> RequestI
     .expect("request id is valid")
 }
 
-pub fn open_request(prefix: &str, topology: &ExecutionTopologyFixture) -> OpenSessionRequest {
+pub(crate) fn open_request(
+    prefix: &str,
+    topology: &ExecutionTopologyFixture,
+) -> OpenSessionRequest {
     OpenSessionRequest::new(
         request_id(prefix, topology),
         topology.working_resource().clone(),
@@ -50,7 +53,7 @@ pub fn open_request(prefix: &str, topology: &ExecutionTopologyFixture) -> OpenSe
     )
 }
 
-pub fn tool_capability() -> CapabilityRequirement {
+pub(crate) fn tool_capability() -> CapabilityRequirement {
     CapabilityRequirement::new(
         Capability::ToolCalls,
         [
@@ -62,7 +65,7 @@ pub fn tool_capability() -> CapabilityRequirement {
     )
 }
 
-pub fn tool_options() -> SessionOptions {
+pub(crate) fn tool_options() -> SessionOptions {
     let tool = ToolDeclaration::new(
         "task_ledger",
         SchemaDocument::inline(br#"{"type":"object"}"#.to_vec(), 1024).expect("schema is bounded"),

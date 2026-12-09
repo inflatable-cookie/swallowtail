@@ -1,4 +1,8 @@
 //! Prepared operations on a qualified externally managed OpenCode 2 HTTP server.
+#![allow(
+    missing_docs,
+    reason = "examples are illustrative programs, not documented API"
+)]
 
 use swallowtail_adapter_opencode::{
     OpenCodeCatalogueProfileInput, OpenCodeModelSelection, OpenCodePreparedCatalogue,

@@ -32,7 +32,7 @@ fn validate_open(
 
 pub(super) struct AttachmentValidation<'a> {
     binding: &'a SessionResumeBinding,
-    working_resource: &'a swallowtail_runtime::WorkingResourceRef,
+    working_resource: &'a WorkingResourceRef,
     access_policy: &'a SessionAccessPolicy,
     deadline: Option<Deadline>,
     options: &'a swallowtail_runtime::SessionOptions,
@@ -42,7 +42,7 @@ pub(super) struct AttachmentValidation<'a> {
 impl<'a> AttachmentValidation<'a> {
     pub(super) fn new(
         binding: &'a SessionResumeBinding,
-        working_resource: &'a swallowtail_runtime::WorkingResourceRef,
+        working_resource: &'a WorkingResourceRef,
         access_policy: &'a SessionAccessPolicy,
         deadline: Option<Deadline>,
         options: &'a swallowtail_runtime::SessionOptions,
@@ -156,6 +156,7 @@ fn active_turn_detachment(plan: &PreflightPlan) -> Result<bool, RuntimeFailure> 
     Ok(true)
 }
 
+#[expect(clippy::expect_used, reason = "constructor input is a static literal that always satisfies its checks")]
 fn validate_attachment_plan(
     plan: &PreflightPlan,
     services: &HostServices,
@@ -255,7 +256,9 @@ fn require_continuity(plan: &PreflightPlan, capability: Capability) -> Result<()
     if capability == Capability::LoadSession
         && (!requirement.constraints().any(|constraint| {
             constraint
-                == &CapabilityConstraint::ReplayMaximumItems(CONTINUITY_MAXIMUM_ITEMS as u32)
+                == &CapabilityConstraint::ReplayMaximumItems(
+                    u32::try_from(CONTINUITY_MAXIMUM_ITEMS).unwrap_or(u32::MAX),
+                )
         }) || !requirement.constraints().any(|constraint| {
             constraint
                 == &CapabilityConstraint::ReplayMaximumBytes(CONTINUITY_MAXIMUM_BYTES as u64)

@@ -10,12 +10,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::task::Waker;
 use swallowtail_runtime::{ProcessHandle, ProcessOutputChunk, ProcessRequest};
-pub use task_service::FixtureReaper;
+pub(super) use task_service::FixtureReaper;
 
 mod authority;
 mod scenario;
 
-pub use scenario::{SdkScenario, Stall};
+pub(crate) use scenario::{SdkScenario, Stall};
 mod mcp_child;
 mod process;
 mod script;
@@ -25,7 +25,7 @@ mod task_time;
 
 /// Ordered host-visible cleanup effects, so close ordering is testable.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum CleanupEvent {
+pub(crate) enum CleanupEvent {
     ProcessRequestStop,
     ProcessForceStop,
     ProcessWait,
@@ -34,7 +34,7 @@ pub enum CleanupEvent {
 }
 
 #[derive(Clone)]
-pub struct SdkFixtureHost {
+pub(crate) struct SdkFixtureHost {
     shared: Arc<Shared>,
     scenario: SdkScenario,
     exit_observable: bool,
@@ -95,7 +95,7 @@ pub(super) struct ProcessState {
 }
 
 impl SdkFixtureHost {
-    pub fn new(scenario: SdkScenario) -> Self {
+    pub(crate) fn new(scenario: SdkScenario) -> Self {
         Self {
             shared: Arc::new(Shared {
                 process_request: Mutex::new(None),
@@ -123,20 +123,20 @@ impl SdkFixtureHost {
     }
 
     /// Makes one host service hang forever.
-    pub fn stalling(mut self, stall: Stall) -> Self {
+    pub(crate) fn stalling(mut self, stall: Stall) -> Self {
         self.stall = Some(stall);
         self
     }
 
     /// Models a host that grants read access only, so a session admitting a
     /// write tool cannot obtain the lease its plan requires.
-    pub fn granting_read_only_resource(mut self) -> Self {
+    pub(crate) fn granting_read_only_resource(mut self) -> Self {
         self.read_only_resource = true;
         self
     }
 
     /// Makes the sidecar process unjoinable, so no exit is ever observed.
-    pub fn without_observable_exit(mut self) -> Self {
+    pub(crate) fn without_observable_exit(mut self) -> Self {
         self.exit_observable = false;
         self
     }
@@ -144,14 +144,14 @@ impl SdkFixtureHost {
     /// Models a hypothetical execution host whose concrete mechanism attests
     /// that its owned tree is empty. No host in this repository can do this
     /// today; the fixture exists so the only path to `Clean` stays proved.
-    pub fn attesting_empty_owned_tree(mut self) -> Self {
+    pub(crate) fn attesting_empty_owned_tree(mut self) -> Self {
         self.attests_empty_owned_tree = true;
         self
     }
 
     /// Makes every later wire write hang, modelling a process whose stdin
     /// stops draining while the sidecar stays alive.
-    pub fn stall_writes(&self) {
+    pub(crate) fn stall_writes(&self) {
         self.shared
             .process
             .lock()
@@ -161,7 +161,7 @@ impl SdkFixtureHost {
 
     /// Stops answering further commands, modelling a sidecar that goes quiet
     /// while staying alive.
-    pub fn hold_responses(&self) {
+    pub(crate) fn hold_responses(&self) {
         self.shared
             .process
             .lock()
@@ -170,7 +170,7 @@ impl SdkFixtureHost {
     }
 
     /// Holds the `OpenRejected` response until the test releases it.
-    pub fn hold_open_rejection(&self) {
+    pub(crate) fn hold_open_rejection(&self) {
         assert_eq!(
             self.scenario,
             SdkScenario::OpenRejected,
@@ -184,7 +184,7 @@ impl SdkFixtureHost {
     }
 
     /// Waits until the `OpenRejected` response is held by the process fixture.
-    pub fn wait_for_held_open_rejection(&self) {
+    pub(crate) fn wait_for_held_open_rejection(&self) {
         let state = self
             .shared
             .process
@@ -208,7 +208,7 @@ impl SdkFixtureHost {
     }
 
     /// Releases the held `OpenRejected` response after a deadline has fired.
-    pub fn release_open_rejection_after_deadline(&self) {
+    pub(crate) fn release_open_rejection_after_deadline(&self) {
         assert!(
             self.deadlines_fired(),
             "the open deadline must fire before releasing its rejection"
@@ -229,7 +229,7 @@ impl SdkFixtureHost {
     }
 
     /// Fires every host deadline as soon as it is awaited.
-    pub fn with_immediate_time(self) -> Self {
+    pub(crate) fn with_immediate_time(self) -> Self {
         let mut time = self
             .shared
             .time
@@ -240,7 +240,7 @@ impl SdkFixtureHost {
         self
     }
 
-    pub fn process_environment(&self) -> Vec<String> {
+    pub(crate) fn process_environment(&self) -> Vec<String> {
         self.shared
             .process_request
             .lock()
@@ -254,7 +254,7 @@ impl SdkFixtureHost {
 
     /// Scopes this host accepted for reaping. Acceptance is ownership
     /// transfer, never join or cleanup evidence.
-    pub fn relinquished_scopes(&self) -> Vec<String> {
+    pub(crate) fn relinquished_scopes(&self) -> Vec<String> {
         self.shared
             .relinquished
             .lock()
@@ -271,7 +271,7 @@ impl SdkFixtureHost {
 
     /// Holds the pump task open from this point on, so it outlives process
     /// exit until released.
-    pub fn hold_pump(&self) {
+    pub(crate) fn hold_pump(&self) {
         self.shared
             .process
             .lock()
@@ -282,7 +282,7 @@ impl SdkFixtureHost {
 
     /// Lets a held pump task finish, so the guard's ordered
     /// cleanup can proceed without any further call from the route.
-    pub fn release_pump(&self) {
+    pub(crate) fn release_pump(&self) {
         self.shared
             .process
             .lock()
@@ -293,7 +293,7 @@ impl SdkFixtureHost {
 
     /// Lets an open-hold process report exit after the test has observed the
     /// deadline-bound cleanup result.
-    pub fn release_process_hold(&self) {
+    pub(crate) fn release_process_hold(&self) {
         self.shared
             .process
             .lock()
@@ -304,7 +304,7 @@ impl SdkFixtureHost {
 
     /// Returns the courier's response for every canUseTool the host allowed.
     /// A denied or still-pending admission contributes nothing.
-    pub fn forwarded_registered_results(&self) -> Vec<String> {
+    pub(crate) fn forwarded_registered_results(&self) -> Vec<String> {
         self.shared
             .process
             .lock()
@@ -314,7 +314,7 @@ impl SdkFixtureHost {
     }
 
     /// Returns the courier the fake SDK spawned from the declared stdio config.
-    pub fn spawned_registered_courier(&self) -> Option<Arc<dyn ProcessHandle>> {
+    pub(crate) fn spawned_registered_courier(&self) -> Option<Arc<dyn ProcessHandle>> {
         self.shared
             .spawned_mcp
             .lock()
@@ -327,7 +327,7 @@ impl SdkFixtureHost {
     /// for every provider-spawned child, live or already reaped.
     ///
     /// A setup failure reported without this is the card 139 counterexample.
-    pub fn courier_evidence(&self) -> String {
+    pub(crate) fn courier_evidence(&self) -> String {
         let mut lines = self
             .shared
             .courier_notes
@@ -352,7 +352,7 @@ impl SdkFixtureHost {
         }
     }
 
-    pub fn inputs(&self) -> Vec<Value> {
+    pub(crate) fn inputs(&self) -> Vec<Value> {
         self.shared
             .process
             .lock()
@@ -361,7 +361,7 @@ impl SdkFixtureHost {
             .clone()
     }
 
-    pub fn process_environment_refs(&self) -> Vec<swallowtail_runtime::EnvironmentRef> {
+    pub(crate) fn process_environment_refs(&self) -> Vec<swallowtail_runtime::EnvironmentRef> {
         self.shared
             .process_request
             .lock()
@@ -371,7 +371,7 @@ impl SdkFixtureHost {
             .unwrap_or_default()
     }
 
-    pub fn credential_acquisitions(&self) -> usize {
+    pub(crate) fn credential_acquisitions(&self) -> usize {
         self.shared.credential_acquisitions.load(Ordering::SeqCst)
     }
 
@@ -380,7 +380,7 @@ impl SdkFixtureHost {
     ///
     /// The guards do their work in host tasks, so an assertion made the instant
     /// the public future returns can race them.
-    pub fn wait_for_cleanup(&self, event: CleanupEvent) {
+    pub(crate) fn wait_for_cleanup(&self, event: CleanupEvent) {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         let mut events = self
             .shared
@@ -402,7 +402,7 @@ impl SdkFixtureHost {
         }
     }
 
-    pub fn cleanup_events(&self) -> Vec<CleanupEvent> {
+    pub(crate) fn cleanup_events(&self) -> Vec<CleanupEvent> {
         self.shared
             .cleanup
             .lock()
@@ -414,7 +414,7 @@ impl SdkFixtureHost {
     /// unsolicited records fail closed.
     /// The pump's next read proves dispatch of the previous chunk completed.
     /// This is a transport checkpoint, not a sleep or a fabricated terminal.
-    pub fn emit_and_wait_until_dispatched(&self, record: Value) {
+    pub(crate) fn emit_and_wait_until_dispatched(&self, record: Value) {
         let mut state = self
             .shared
             .process
@@ -437,7 +437,7 @@ impl SdkFixtureHost {
         );
     }
 
-    pub fn emit(&self, record: Value) {
+    pub(crate) fn emit(&self, record: Value) {
         let mut state = self
             .shared
             .process
@@ -476,6 +476,6 @@ pub(super) fn fixture_failure() -> swallowtail_runtime::RuntimeFailure {
 }
 
 /// Leased working-resource root the fixture reports back through the wire.
-pub const FIXTURE_CWD: &str = "/fixture/claude-agent-sdk-workspace";
+pub(super) const FIXTURE_CWD: &str = "/fixture/claude-agent-sdk-workspace";
 /// Selected model the fixture confirms as effective.
-pub const FIXTURE_MODEL: &str = "claude-sonnet-5";
+pub(super) const FIXTURE_MODEL: &str = "claude-sonnet-5";

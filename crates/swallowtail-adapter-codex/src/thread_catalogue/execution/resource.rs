@@ -80,6 +80,10 @@ impl ScopedResource {
         Self::resolve_reference(working_resource, scope, services).await
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     async fn resolve_reference(
         reference: swallowtail_runtime::WorkingResourceRef,
         scope: ScopeId,

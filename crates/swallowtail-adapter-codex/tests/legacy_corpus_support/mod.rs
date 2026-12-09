@@ -3,11 +3,12 @@
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const EXEC_RELEASES: &str = include_str!("../fixtures/compatibility/legacy-exec-releases.json");
-pub const APP_SERVER_RELEASES: &str =
+pub(crate) const EXEC_RELEASES: &str =
+    include_str!("../fixtures/compatibility/legacy-exec-releases.json");
+pub(crate) const APP_SERVER_RELEASES: &str =
     include_str!("../fixtures/compatibility/legacy-app-server-releases.json");
 
-pub fn assert_release_evidence(release: &Value) {
+pub(crate) fn assert_release_evidence(release: &Value) {
     assert_eq!(
         release["tag_commit"]
             .as_str()
@@ -51,7 +52,7 @@ pub fn assert_release_evidence(release: &Value) {
     }
 }
 
-pub fn assert_no_private_fields(value: &Value) {
+pub(crate) fn assert_no_private_fields(value: &Value) {
     const PRIVATE_FIELDS: &[&str] = &[
         "access_token",
         "api_key",
@@ -82,7 +83,7 @@ pub fn assert_no_private_fields(value: &Value) {
     }
 }
 
-pub fn releases_by_version(corpus: &Value) -> BTreeMap<&str, &Value> {
+pub(crate) fn releases_by_version(corpus: &Value) -> BTreeMap<&str, &Value> {
     corpus["releases"]
         .as_array()
         .expect("releases are an array")
@@ -96,7 +97,7 @@ pub fn releases_by_version(corpus: &Value) -> BTreeMap<&str, &Value> {
         .collect()
 }
 
-pub fn release_versions(corpus: &Value) -> Vec<&str> {
+pub(crate) fn release_versions(corpus: &Value) -> Vec<&str> {
     corpus["releases"]
         .as_array()
         .expect("releases are an array")
@@ -105,7 +106,7 @@ pub fn release_versions(corpus: &Value) -> Vec<&str> {
         .collect()
 }
 
-pub fn segments_by_id(corpus: &Value) -> BTreeMap<&str, &Value> {
+pub(crate) fn segments_by_id(corpus: &Value) -> BTreeMap<&str, &Value> {
     corpus["segments"]
         .as_array()
         .expect("segments are an array")
@@ -114,17 +115,17 @@ pub fn segments_by_id(corpus: &Value) -> BTreeMap<&str, &Value> {
         .collect()
 }
 
-pub fn assert_sha256(value: &Value) {
+pub(crate) fn assert_sha256(value: &Value) {
     let value = value.as_str().expect("digest is text");
     assert_eq!(value.len(), 64);
     assert!(value.bytes().all(|byte| byte.is_ascii_hexdigit()));
 }
 
-pub fn json(value: &str) -> Value {
+pub(crate) fn json(value: &str) -> Value {
     serde_json::from_str(value).expect("frozen corpus JSON is valid")
 }
 
-pub fn strings(value: &Value) -> Vec<&str> {
+pub(crate) fn strings(value: &Value) -> Vec<&str> {
     value
         .as_array()
         .expect("value is an array")
@@ -133,6 +134,6 @@ pub fn strings(value: &Value) -> Vec<&str> {
         .collect()
 }
 
-pub fn string_set(value: &Value) -> BTreeSet<&str> {
+pub(crate) fn string_set(value: &Value) -> BTreeSet<&str> {
     strings(value).into_iter().collect()
 }

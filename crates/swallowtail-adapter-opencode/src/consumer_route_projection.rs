@@ -178,6 +178,10 @@ fn namespaced_feature(
     ConsumerRouteNamespacedExtension::new(ROUTE_ID, namespace, semantic_id)
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn namespaced_control(plan: &PreflightPlan, semantic_id: &str) -> ConsumerRouteControlId {
     ConsumerRouteControlId::Namespaced(
         ConsumerRouteNamespacedExtension::new(
@@ -195,6 +199,10 @@ fn exact(value: &str) -> Result<ConsumerRouteValueDomain, ConsumerRouteProjectio
     ))
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn bounded(value: &str) -> ConsumerRouteValueDomain {
     ConsumerRouteValueDomain::Unenumerated(
         ConsumerRouteEnumerableValue::new(value)

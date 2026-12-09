@@ -213,9 +213,12 @@ fn node_hop_freezes_exact_distribution_classes_and_default_tls_failure_boundary(
                     .as_str()
                     .expect("distribution category id is a string")
                     .to_owned(),
-                category["count"]
-                    .as_u64()
-                    .expect("distribution category count is an integer") as usize,
+                usize::try_from(
+                    category["count"]
+                        .as_u64()
+                        .expect("distribution category count is an integer"),
+                )
+                .unwrap(),
             )
         })
         .collect::<BTreeMap<_, _>>();

@@ -8,6 +8,11 @@
 //! (`PI_SDK_SIDECAR_SDK_MODULE`, `PI_SDK_SIDECAR_AGENT_DIR`,
 //! `PI_SDK_SIDECAR_SESSION_DIR`). Swallowtail never installs, discovers, or
 //! repairs any of them.
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "examples abbreviate error handling"
+)]
 
 use swallowtail_adapter_pi::{
     PiSdkSidecarPreparedSession, PiSdkSidecarSessionPreparation, prepare_pi_sdk_sidecar_session,

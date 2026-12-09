@@ -99,10 +99,18 @@ fn no_cursor_auth_error(_: &str) -> Option<RuntimeFailure> {
     None
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn cursor_axis() -> InterfaceVersionAxis {
     InterfaceVersionAxis::new(CURSOR_AXIS).expect("static Cursor release axis is valid")
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn cursor_acp_claim() -> InterfaceCompatibilityClaim {
     let behavior =
         InterfaceBehaviorRevision::new(CURSOR_BEHAVIOR).expect("static Cursor behavior is valid");

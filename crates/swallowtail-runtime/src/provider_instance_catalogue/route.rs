@@ -50,6 +50,10 @@ pub struct ConfiguredProviderInstanceRoute {
 }
 
 impl ConfiguredProviderInstanceRoute {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(super) fn from_evidence(evidence: &PreparedOperationEvidence) -> Self {
         let plan = evidence.plan();
         let model_route = plan

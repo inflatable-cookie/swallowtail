@@ -15,16 +15,14 @@ fn commands_and_callback_responses_encode_as_lf_terminated_records() {
     let bytes = encode_command("open-1", ClaudeAgentSdkCommand::Open, json!({"cwd": "/w"}))
         .expect("command encodes");
     assert!(bytes.ends_with(b"\n"));
-    let value: serde_json::Value =
-        serde_json::from_slice(&bytes[..bytes.len() - 1]).expect("command is JSON");
+    let value: Value = serde_json::from_slice(&bytes[..bytes.len() - 1]).expect("command is JSON");
     assert_eq!(value["type"], "command");
     assert_eq!(value["command"], "open");
     assert_eq!(value["params"]["cwd"], "/w");
 
     let bytes = encode_callback_response("cb-1", ClaudeAgentSdkToolDecision::Deny)
         .expect("callback response encodes");
-    let value: serde_json::Value =
-        serde_json::from_slice(&bytes[..bytes.len() - 1]).expect("response is JSON");
+    let value: Value = serde_json::from_slice(&bytes[..bytes.len() - 1]).expect("response is JSON");
     assert_eq!(value["type"], "callback_response");
     assert_eq!(value["decision"], "deny");
 }

@@ -31,6 +31,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{ExecutionHostId, SafeDiagnostic};
 
 #[derive(Default)]
@@ -55,7 +56,7 @@ impl OneShotSignal {
 
     /// Triggers the signal and wakes its waiter. Triggering again is a no-op.
     pub fn trigger(&self) {
-        let mut state = self.state.lock().expect("one-shot signal lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         state.triggered = true;
         if let Some(waiter) = state.waiter.take() {
             waiter.wake();
@@ -76,7 +77,7 @@ impl Future for SignalFuture {
     type Output = ();
 
     fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
-        let mut state = self.0.state.lock().expect("one-shot signal lock poisoned");
+        let mut state = self.0.state.lock_unpoisoned();
         if state.triggered {
             Poll::Ready(())
         } else {
@@ -127,6 +128,10 @@ impl<'a> TaskOwner<'a> {
     ///
     /// A refusal hands the task back: ownership is unchanged, and ordinary
     /// join-and-drop rules still apply to it.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub fn transfer(
         &self,
         task: Box<dyn JoinedTask>,
@@ -160,7 +165,7 @@ impl Future for TaskFinished {
     type Output = ();
 
     fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
-        let slot = self.0.lock().expect("task join slot poisoned");
+        let slot = self.0.lock_unpoisoned();
         let Some(task) = slot.as_ref() else {
             return Poll::Ready(());
         };
@@ -243,7 +248,7 @@ impl ReapedTask {
     /// the owner no longer held a task.
     pub async fn join_within(&self, bound: &DeadlineBound) -> Option<TaskEvidence> {
         let waited = bound.run(TaskFinished(Arc::clone(&self.slot))).await;
-        let task = self.slot.lock().expect("task join slot poisoned").take()?;
+        let task = self.slot.lock_unpoisoned().take()?;
         if waited.is_none() {
             let owner = TaskOwner::new(&self.services, &self.execution_host_id, &self.scope);
             return Some(transfer_or_join(&owner, task).await);
@@ -267,7 +272,7 @@ impl ReapedTask {
     /// gave the task up.
     pub async fn join_when_finished(&self) -> Result<(), RuntimeFailure> {
         TaskFinished(Arc::clone(&self.slot)).await;
-        let task = self.slot.lock().expect("task join slot poisoned").take();
+        let task = self.slot.lock_unpoisoned().take();
         match task {
             Some(task) => task.join().await,
             None => Err(RuntimeFailure::new(SafeDiagnostic::new(
@@ -280,7 +285,7 @@ impl ReapedTask {
 
 impl Drop for ReapedTask {
     fn drop(&mut self) {
-        let mut task = self.slot.lock().expect("task join slot poisoned");
+        let mut task = self.slot.lock_unpoisoned();
         if task.is_none() {
             return;
         }
@@ -351,21 +356,13 @@ impl<W: Send + 'static, R: Send + 'static> ReapGuardian<W, R> {
             Box::pin(async move {
                 let _settled = TriggerOnDrop(Arc::clone(&task_shared.cleaned));
                 task_shared.started.future().await;
-                let Some(work) = task_shared
-                    .work
-                    .lock()
-                    .expect("guardian work lock poisoned")
-                    .take()
-                else {
+                let Some(work) = task_shared.work.lock_unpoisoned().take() else {
                     // Abandoned before activation: nothing was ever handed
                     // over, so the task ends and its reservation settles.
                     return;
                 };
                 let report = run(work).await;
-                *task_shared
-                    .report
-                    .lock()
-                    .expect("guardian report lock poisoned") = Some(report);
+                *task_shared.report.lock_unpoisoned() = Some(report);
             }),
         )?;
         Ok(Self {
@@ -376,11 +373,7 @@ impl<W: Send + 'static, R: Send + 'static> ReapGuardian<W, R> {
 
     /// Hands the guardian the work it must run. Infallible by construction.
     pub fn activate(&self, work: W) {
-        *self
-            .shared
-            .work
-            .lock()
-            .expect("guardian work lock poisoned") = Some(work);
+        *self.shared.work.lock_unpoisoned() = Some(work);
         self.shared.started.trigger();
     }
 
@@ -409,11 +402,7 @@ impl<W: Send + 'static, R: Send + 'static> ReapGuardian<W, R> {
 
     fn take_report(&self, completed: bool) -> Option<R> {
         if completed {
-            self.shared
-                .report
-                .lock()
-                .expect("guardian report lock poisoned")
-                .take()
+            self.shared.report.lock_unpoisoned().take()
         } else {
             None
         }
@@ -528,7 +517,7 @@ mod tests {
     }
 
     impl TimeService for Clock {
-        fn now(&self) -> crate::MonotonicInstant {
+        fn now(&self) -> MonotonicInstant {
             MonotonicInstant::from_ticks(0)
         }
 

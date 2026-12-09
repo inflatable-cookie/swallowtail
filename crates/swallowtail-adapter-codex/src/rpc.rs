@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use swallowtail_core::SafeDiagnostic;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{
     BoxFuture, CallbackId, CleanupOutcome, DebugObservation, DebugObservationKind, HostServices,
     ProcessHandle, ProcessInputChunk, RuntimeFailure, RuntimeTurnId, StderrTail, TerminalStatus,
@@ -73,7 +74,7 @@ struct PumpStop {
 impl PumpStop {
     fn signal(&self) {
         self.stopped.store(true, Ordering::SeqCst);
-        if let Some(waker) = self.waker.lock().expect("pump-stop lock poisoned").take() {
+        if let Some(waker) = self.waker.lock_unpoisoned().take() {
             waker.wake();
         }
     }
@@ -82,7 +83,7 @@ impl PumpStop {
         if self.stopped.load(Ordering::SeqCst) {
             return Poll::Ready(());
         }
-        *self.waker.lock().expect("pump-stop lock poisoned") = Some(context.waker().clone());
+        *self.waker.lock_unpoisoned() = Some(context.waker().clone());
         if self.stopped.load(Ordering::SeqCst) {
             Poll::Ready(())
         } else {
@@ -128,6 +129,10 @@ impl RpcConnection {
         })
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "constructor input is a static literal that always satisfies its checks"
+    )]
     pub(crate) async fn initialize(&self, experimental_api: bool) -> Result<(), RuntimeFailure> {
         let mut params = serde_json::json!({
             "clientInfo": {
@@ -185,10 +190,7 @@ impl RpcConnection {
     ) -> Result<ResponseFuture, RuntimeFailure> {
         let (sender, response) = response_channel();
         {
-            let mut pending = self
-                .pending
-                .lock()
-                .expect("RPC pending-response lock poisoned");
+            let mut pending = self.pending.lock_unpoisoned();
             if self.closed.load(Ordering::SeqCst) {
                 return Err(failure(
                     "swallowtail.codex.app_server.connection_closed",
@@ -199,10 +201,7 @@ impl RpcConnection {
         }
         let message = serde_json::json!({"id": id, "method": method, "params": params});
         if let Err(write_failure) = self.write_message(&message).await {
-            self.pending
-                .lock()
-                .expect("RPC pending-response lock poisoned")
-                .remove(&id);
+            self.pending.lock_unpoisoned().remove(&id);
             return Err(write_failure);
         }
         Ok(response)
@@ -219,16 +218,10 @@ impl RpcConnection {
         params: Value,
     ) -> Result<(), RuntimeFailure> {
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
-        self.ignored_responses
-            .lock()
-            .expect("ignored-response lock poisoned")
-            .insert(id);
+        self.ignored_responses.lock_unpoisoned().insert(id);
         let message = serde_json::json!({"id": id, "method": method, "params": params});
         if let Err(error) = self.write_message(&message).await {
-            self.ignored_responses
-                .lock()
-                .expect("ignored-response lock poisoned")
-                .remove(&id);
+            self.ignored_responses.lock_unpoisoned().remove(&id);
             return Err(error);
         }
         Ok(())
@@ -254,6 +247,10 @@ impl RpcConnection {
         Ok(())
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(crate) fn allocate_callback_id(&self, turn_id: &RuntimeTurnId) -> CallbackId {
         let sequence = self.next_callback_id.fetch_add(1, Ordering::SeqCst);
         CallbackId::new(format!("{}:callback:{sequence}", turn_id.as_str()))
@@ -269,7 +266,7 @@ impl RpcConnection {
     }
 
     pub(crate) fn set_active_turn(&self, turn: Arc<ActiveTurn>) -> Result<(), RuntimeFailure> {
-        let mut active = self.active_turn.lock().expect("active-turn lock poisoned");
+        let mut active = self.active_turn.lock_unpoisoned();
         if active.as_ref().is_some_and(|turn| !turn.is_finished()) {
             return Err(failure(
                 "swallowtail.codex.app_server.turn_already_active",
@@ -281,7 +278,7 @@ impl RpcConnection {
     }
 
     pub(crate) fn clear_active_turn(&self, turn: &Arc<ActiveTurn>) {
-        let mut active = self.active_turn.lock().expect("active-turn lock poisoned");
+        let mut active = self.active_turn.lock_unpoisoned();
         if active
             .as_ref()
             .is_some_and(|current| Arc::ptr_eq(current, turn))
@@ -315,16 +312,12 @@ impl RpcConnection {
     }
 
     pub(crate) fn cleanup_outcome(&self) -> CleanupOutcome {
-        self.cleanup
-            .lock()
-            .expect("RPC cleanup lock poisoned")
-            .clone()
-            .unwrap_or_else(|| {
-                CleanupOutcome::Failed(SafeDiagnostic::new(
-                    "swallowtail.codex.app_server.cleanup_missing",
-                    "Codex app-server cleanup did not complete",
-                ))
-            })
+        self.cleanup.lock_unpoisoned().clone().unwrap_or_else(|| {
+            CleanupOutcome::Failed(SafeDiagnostic::new(
+                "swallowtail.codex.app_server.cleanup_missing",
+                "Codex app-server cleanup did not complete",
+            ))
+        })
     }
 
     /// Returns the retained lifecycle notifications, oldest first.
@@ -333,8 +326,7 @@ impl RpcConnection {
     /// lifecycle confirmation must read them promptly after the request.
     pub(crate) fn lifecycle_notifications(&self) -> Vec<LifecycleNotification> {
         self.lifecycle_notifications
-            .lock()
-            .expect("lifecycle-notification lock poisoned")
+            .lock_unpoisoned()
             .iter()
             .cloned()
             .collect()
@@ -352,7 +344,7 @@ struct ResponseSender(Arc<Mutex<ResponseState>>);
 
 impl ResponseSender {
     fn complete(self, result: Result<Value, RuntimeFailure>) {
-        let mut state = self.0.lock().expect("RPC response lock poisoned");
+        let mut state = self.0.lock_unpoisoned();
         state.result = Some(result);
         if let Some(waiter) = state.waiter.take() {
             waiter.wake();
@@ -366,7 +358,7 @@ impl Future for ResponseFuture {
     type Output = Result<Value, RuntimeFailure>;
 
     fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
-        let mut state = self.0.lock().expect("RPC response lock poisoned");
+        let mut state = self.0.lock_unpoisoned();
         if let Some(result) = state.result.take() {
             Poll::Ready(result)
         } else {

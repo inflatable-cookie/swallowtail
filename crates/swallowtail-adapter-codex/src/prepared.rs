@@ -68,6 +68,10 @@ impl CodexPreparationInput {
     ///
     /// The host-owned binary path and environment remain opaque until the
     /// selected process service resolves them during discovery.
+    #[expect(
+        clippy::expect_used,
+        reason = "constructor input is a static literal that always satisfies its checks"
+    )]
     pub fn from_admitted(
         admitted: &AdmittedInstanceRecord,
         instance_revision: InstanceRevision,

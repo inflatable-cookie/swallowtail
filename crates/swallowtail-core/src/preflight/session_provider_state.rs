@@ -33,7 +33,6 @@ pub(super) fn validate_session_provider_state(
         (OperationShape::ProviderSessionHistory, None) => Err(failure(
             "Provider-session history provider-state policy is missing",
         )),
-        (OperationShape::InteractiveSession, None) => Ok(()),
         (_, Some(_)) => Err(failure(
             "Session provider-state policy is bound to a non-interactive operation",
         )),

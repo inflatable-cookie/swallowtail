@@ -12,6 +12,10 @@ use swallowtail_runtime::{EXECUTABLE_NOT_FOUND_CODE, ProcessRequest, RuntimeFail
 use std::os::unix::process::CommandExt;
 
 impl LocalProcessHost {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(super) fn start_process(
         &self,
         scope: &ScopeId,
@@ -186,7 +190,7 @@ fn spawn_process_group_owner() -> Result<Child, RuntimeFailure> {
     })
 }
 
-fn discard_process_group_owner(owner: Option<std::process::Child>) {
+fn discard_process_group_owner(owner: Option<Child>) {
     if let Some(mut owner) = owner {
         let _ = owner.kill();
         let _ = owner.wait();

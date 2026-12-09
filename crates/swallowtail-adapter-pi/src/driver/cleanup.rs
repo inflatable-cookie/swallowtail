@@ -23,6 +23,10 @@ pub(crate) fn graceful_shutdown_deadline(
     Some(Deadline::at(now.saturating_add_duration(grace)))
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(crate) fn spawn_session_pump(
     scope: ScopeId,
     services: &HostServices,

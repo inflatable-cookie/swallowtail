@@ -180,7 +180,7 @@ impl CodexAppServerDriver {
 async fn collect_model_pages<F, Fut>(mut fetch_page: F) -> Result<Vec<ModelCatalogEntry>, RuntimeFailure>
 where
     F: FnMut(Option<String>) -> Fut,
-    Fut: std::future::Future<Output = Result<Value, RuntimeFailure>>,
+    Fut: Future<Output = Result<Value, RuntimeFailure>>,
 {
     let mut models = Vec::new();
     let mut cursor: Option<String> = None;
@@ -251,7 +251,9 @@ fn require_continuity_capabilities(
         })?;
     if capability == Capability::LoadSession
         && (!requirement.constraints().any(|constraint| {
-            constraint == &CapabilityConstraint::ReplayMaximumItems(MAXIMUM_REPLAY_ITEMS as u32)
+            constraint == &CapabilityConstraint::ReplayMaximumItems(
+                u32::try_from(MAXIMUM_REPLAY_ITEMS).unwrap_or(u32::MAX),
+            )
         }) || !requirement.constraints().any(|constraint| {
             constraint == &CapabilityConstraint::ReplayMaximumBytes(MAXIMUM_REPLAY_BYTES as u64)
         }))
@@ -383,6 +385,7 @@ fn unsupported(feature: &str) -> RuntimeFailure {
     )
 }
 
+#[expect(clippy::expect_used, reason = "invariant established by validation earlier on this path")]
 pub(crate) fn scope(kind: &str, request_id: &RequestId) -> ScopeId {
     ScopeId::new(format!("codex-app-server:{kind}:{}", request_id.as_str()))
         .expect("request id produces a valid scope id")

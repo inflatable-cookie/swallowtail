@@ -258,6 +258,10 @@ fn promote(
     })
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn configured_instance(
     harness: &AcpHarness,
     input: &AcpPreparationInput,

@@ -175,6 +175,10 @@ fn observed_root_exit(
         .flatten()
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 async fn cooperative_close(
     connection: &Arc<SdkConnection>,
     bounded: &DeadlineBound,

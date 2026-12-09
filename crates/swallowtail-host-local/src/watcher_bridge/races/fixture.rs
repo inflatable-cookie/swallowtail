@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Poll, Waker};
 use std::thread;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{
     ExecutionHostId, SafeDiagnostic, WatcherCleanupCause, WatcherId, WatcherOperationData,
     WatcherOwningTurn, WatcherRequester,
@@ -35,7 +36,7 @@ impl Hold {
     }
 
     pub(super) fn register(&self, waker: &Waker) {
-        let mut waiters = self.waiters.lock().expect("hold waiters");
+        let mut waiters = self.waiters.lock_unpoisoned();
         if !waiters.iter().any(|waiter| waiter.will_wake(waker)) {
             waiters.push(waker.clone());
         }
@@ -57,7 +58,7 @@ impl Hold {
 
     pub(super) fn release(&self) {
         self.ready.store(true, Ordering::SeqCst);
-        for waiter in self.waiters.lock().expect("hold waiters").drain(..) {
+        for waiter in self.waiters.lock_unpoisoned().drain(..) {
             waiter.wake();
         }
     }
@@ -136,7 +137,7 @@ impl WatcherHostService for ControllableWatcher {
             if let Some(outcome) = interrupted {
                 return Ok(outcome);
             }
-            if let Some(outcome) = self.wait_override.lock().expect("wait override").take() {
+            if let Some(outcome) = self.wait_override.lock_unpoisoned().take() {
                 return Ok(outcome);
             }
             self.inner.wait(owning_turn, watcher_id, options).await
@@ -156,7 +157,7 @@ impl WatcherHostService for ControllableWatcher {
         turn: RuntimeTurnId,
         cause: WatcherCleanupCause,
     ) -> BoxFuture<'_, Result<(Vec<WatcherSnapshot>, CleanupOutcome), RuntimeFailure>> {
-        if let Some(error) = self.stop_all_error.lock().expect("stop error").take() {
+        if let Some(error) = self.stop_all_error.lock_unpoisoned().take() {
             return Box::pin(async move { Err(error) });
         }
         self.inner.stop_and_join_all(turn, cause)
@@ -214,7 +215,7 @@ pub(super) fn fixture(label: &str) -> (LocalWatcherBridgeHostService, Arc<Contro
             host_id,
             watcher.clone(),
             process,
-            std::sync::Arc::new(crate::operation_bridge::OperationBridgeRegistry::default()),
+            Arc::new(crate::operation_bridge::OperationBridgeRegistry::default()),
         ),
         watcher,
     )

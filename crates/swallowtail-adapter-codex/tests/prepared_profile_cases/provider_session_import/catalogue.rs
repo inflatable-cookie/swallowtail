@@ -229,19 +229,19 @@ struct CatalogueCloseClock {
     waits: std::sync::Mutex<Vec<u64>>,
 }
 
-impl swallowtail_runtime::TimeService for CatalogueCloseClock {
+impl TimeService for CatalogueCloseClock {
     fn now(&self) -> MonotonicInstant {
         MonotonicInstant::from_ticks(0)
     }
 
-    fn wait_until(&self, deadline: Deadline) -> swallowtail_runtime::BoxFuture<'static, swallowtail_runtime::DeadlineObservation> {
+    fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
         let ticks = deadline.instant().ticks();
         self.waits.lock().unwrap().push(ticks);
         if ticks == 100 {
             Box::pin(std::future::pending())
         } else {
             Box::pin(async move {
-                swallowtail_runtime::DeadlineObservation::new(deadline, deadline.instant())
+                DeadlineObservation::new(deadline, deadline.instant())
             })
         }
     }

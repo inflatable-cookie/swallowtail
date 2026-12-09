@@ -11,6 +11,10 @@ pub struct ConsumerRouteModelBinding {
 
 impl ConsumerRouteModelBinding {
     /// Derives the exact model binding when the plan fixed a model route.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(super) fn from_plan(plan: &PreflightPlan) -> Option<Self> {
         plan.model_route_id().map(|route_id| Self {
             route_id: route_id.clone(),

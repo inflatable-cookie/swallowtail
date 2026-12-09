@@ -5,6 +5,7 @@ use crate::watcher_bridge::failure::{
 };
 use std::sync::atomic::Ordering;
 use swallowtail_core::ExecutionHostId;
+use swallowtail_core::sync::{CondvarExt as _, MutexExt as _};
 use swallowtail_runtime::{
     RuntimeFailure, RuntimeTurnId, ScopeId, WATCHER_BRIDGE_MAX_CONCURRENT_CONNECTIONS,
     WATCHER_BRIDGE_MAX_CORRELATION_IDS, WATCHER_BRIDGE_MAX_IN_FLIGHT_REQUESTS,
@@ -66,10 +67,7 @@ impl LiveLease {
         if self.is_closed() {
             return Err(closed_failure());
         }
-        let mut requests = self
-            .requests
-            .lock()
-            .expect("watcher bridge request lock poisoned");
+        let mut requests = self.requests.lock_unpoisoned();
         if requests.in_flight >= WATCHER_BRIDGE_MAX_IN_FLIGHT_REQUESTS
             || requests.seen.len() >= WATCHER_BRIDGE_MAX_CORRELATION_IDS
         {
@@ -83,22 +81,19 @@ impl LiveLease {
     }
 
     pub(in crate::watcher_bridge) fn release_request(&self) {
-        let mut requests = self
-            .requests
-            .lock()
-            .expect("watcher bridge request lock poisoned");
+        let mut requests = self.requests.lock_unpoisoned();
         requests.in_flight = requests.in_flight.saturating_sub(1);
     }
 
     pub(crate) fn freeze_admission(&self) {
-        let mut gate = self.gate.lock().expect("watcher bridge gate lock poisoned");
+        let mut gate = self.gate.lock_unpoisoned();
         if gate.admission == WatcherBridgeAdmission::Open {
             gate.admission = WatcherBridgeAdmission::Frozen;
         }
     }
 
     pub(in crate::watcher_bridge) fn begin_create(&self) -> Result<(), RuntimeFailure> {
-        let mut gate = self.gate.lock().expect("watcher bridge gate lock poisoned");
+        let mut gate = self.gate.lock_unpoisoned();
         if gate.admission != WatcherBridgeAdmission::Open {
             return Err(if gate.admission == WatcherBridgeAdmission::Frozen {
                 frozen_failure()
@@ -111,7 +106,7 @@ impl LiveLease {
     }
 
     pub(in crate::watcher_bridge) fn end_create(&self) {
-        let mut gate = self.gate.lock().expect("watcher bridge gate lock poisoned");
+        let mut gate = self.gate.lock_unpoisoned();
         gate.creating = gate.creating.saturating_sub(1);
         self.creating_changed.notify_all();
     }
@@ -119,7 +114,7 @@ impl LiveLease {
     pub(in crate::watcher_bridge) fn require_not_closed(
         &self,
     ) -> Result<WatcherBridgeAdmission, RuntimeFailure> {
-        let gate = self.gate.lock().expect("watcher bridge gate lock poisoned");
+        let gate = self.gate.lock_unpoisoned();
         if gate.admission == WatcherBridgeAdmission::Closed {
             Err(closed_failure())
         } else {
@@ -128,10 +123,7 @@ impl LiveLease {
     }
 
     pub(in crate::watcher_bridge) fn admit_initialize(&self) -> Result<(), RuntimeFailure> {
-        let mut session = self
-            .session
-            .lock()
-            .expect("watcher bridge session lock poisoned");
+        let mut session = self.session.lock_unpoisoned();
         if *session != SessionPhase::New {
             return Err(handshake_failure());
         }
@@ -140,10 +132,7 @@ impl LiveLease {
     }
 
     pub(in crate::watcher_bridge) fn admit_initialized(&self) -> Result<(), RuntimeFailure> {
-        let mut session = self
-            .session
-            .lock()
-            .expect("watcher bridge session lock poisoned");
+        let mut session = self.session.lock_unpoisoned();
         if *session != SessionPhase::Handshake {
             return Err(handshake_failure());
         }
@@ -152,10 +141,7 @@ impl LiveLease {
     }
 
     pub(in crate::watcher_bridge) fn require_ready(&self) -> Result<(), RuntimeFailure> {
-        let session = self
-            .session
-            .lock()
-            .expect("watcher bridge session lock poisoned");
+        let session = self.session.lock_unpoisoned();
         if *session == SessionPhase::Ready {
             Ok(())
         } else {
@@ -168,7 +154,7 @@ impl LiveLease {
     ) -> Result<WatcherBridgeCompletionState, RuntimeFailure> {
         loop {
             {
-                let gate = self.gate.lock().expect("watcher bridge gate lock poisoned");
+                let gate = self.gate.lock_unpoisoned();
                 match gate.admission {
                     WatcherBridgeAdmission::Closed => return Err(closed_failure()),
                     WatcherBridgeAdmission::Frozen => {
@@ -179,18 +165,14 @@ impl LiveLease {
                         ));
                     }
                     WatcherBridgeAdmission::Open if gate.creating > 0 => {
-                        drop(
-                            self.creating_changed
-                                .wait(gate)
-                                .expect("watcher bridge gate lock poisoned"),
-                        );
+                        drop(self.creating_changed.wait_unpoisoned(gate));
                         continue;
                     }
                     WatcherBridgeAdmission::Open => {}
                 }
             }
             let remaining = self.remaining()?;
-            let mut gate = self.gate.lock().expect("watcher bridge gate lock poisoned");
+            let mut gate = self.gate.lock_unpoisoned();
             match gate.admission {
                 WatcherBridgeAdmission::Closed => return Err(closed_failure()),
                 WatcherBridgeAdmission::Frozen => {

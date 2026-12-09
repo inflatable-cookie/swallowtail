@@ -199,14 +199,13 @@ impl OrderedEventBuffer {
                     "Operation emitted more than one start event",
                 ));
             }
-            (RuntimeEventKind::Started, false) => {}
+            (RuntimeEventKind::Started, false) | (_, true) => {}
             (_, false) => {
                 return Err(EventBufferFailure::new(
                     EventBufferFailureKind::MissingStart,
                     "Operation event arrived before the start event",
                 ));
             }
-            (_, true) => {}
         }
         if self
             .last_sequence

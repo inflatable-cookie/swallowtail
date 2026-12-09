@@ -10,16 +10,16 @@ mod host;
 mod selection;
 
 #[allow(unused_imports)]
-pub use cancel::{drop_within, poll_once};
+pub(crate) use cancel::{drop_within, poll_once};
 #[allow(unused_imports)]
-pub use capture::{
+pub(crate) use capture::{
     SDK_RESULT_FIELD_NAMES, SanitizedCaptureJournal, SanitizedHarnessRecord, SanitizedWireCapture,
     captured_services, captured_services_with_journal, record_open_failure, record_success,
 };
 #[allow(unused_imports)]
-pub use host::{CleanupEvent, SdkFixtureHost, SdkScenario, Stall};
+pub(crate) use host::{CleanupEvent, SdkFixtureHost, SdkScenario, Stall};
 #[allow(unused_imports)]
-pub use selection::{
+pub(crate) use selection::{
     cleanup_request, expired_cleanup_request, preparation, preparation_with_deadline,
     prepared_session, prepared_session_for, prepared_session_with, prepared_session_with_mcp,
     turn_request,

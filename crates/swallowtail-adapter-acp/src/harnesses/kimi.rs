@@ -92,6 +92,10 @@ fn no_kimi_auth_error(_: &str) -> Option<RuntimeFailure> {
     None
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn kimi_axis() -> InterfaceVersionAxis {
     InterfaceVersionAxis::new(KIMI_AXIS).expect("static Kimi release axis is valid")
 }
@@ -100,10 +104,18 @@ fn version(value: &str) -> Option<InterfaceVersion> {
     InterfaceVersion::new(value).ok()
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn behavior(value: &str) -> InterfaceBehaviorRevision {
     InterfaceBehaviorRevision::new(value).expect("static Kimi behavior is valid")
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn kimi_acp_claim() -> InterfaceCompatibilityClaim {
     InterfaceCompatibilityClaim::new(
         InterfaceCompatibilityClaimId::new("kimi.acp.executable-window-5")

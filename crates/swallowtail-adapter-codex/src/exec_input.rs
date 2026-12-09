@@ -77,6 +77,10 @@ impl ExecMaterializations {
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(crate) async fn prepare(
     plan: &PreflightPlan,
     request: &StructuredRunRequest,
@@ -208,6 +212,10 @@ fn search_config(policy: ExternalSearchPolicy, behavior: CodexExecBehavior) -> S
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn config_string(key: &str, value: &str) -> String {
     let encoded = serde_json::to_string(value).expect("a string always serializes");
     format!("{key}={encoded}")

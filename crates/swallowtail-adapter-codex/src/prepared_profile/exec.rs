@@ -82,6 +82,10 @@ impl CodexPreparedExec {
 
 impl CodexPreparedIntegration {
     /// Prepares a one-shot structured exec run.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub fn prepare_structured_exec(
         &self,
         input: CodexExecProfileInput,
@@ -137,7 +141,7 @@ impl CodexPreparedIntegration {
         let plan = build_plan(self, &descriptor, &instance, Some(&route), &requirements)?;
         let mut policy = OperationPolicy::new(parts.external_network, parts.external_search)
             .map_err(|error| {
-                swallowtail_runtime::PreparationFailure::new(
+                PreparationFailure::new(
                     swallowtail_runtime::PreparationStage::Preflight,
                     swallowtail_core::Diagnostic::new(error.diagnostic().clone()),
                 )
@@ -169,6 +173,10 @@ impl CodexPreparedIntegration {
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 fn exec_requirements(
     parts: &CodexExecProfileParts,
 ) -> Result<(Vec<CapabilityRequirement>, Vec<HostServiceKind>), PreparationFailure> {

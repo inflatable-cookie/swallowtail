@@ -658,7 +658,7 @@ pub fn poll_fixture_once<T>(future: &mut Pin<Box<dyn Future<Output = T> + Send +
 /// # Panics
 ///
 /// Panics when either fixture future never settles.
-pub fn interleave_fixtures<T>(
+pub(crate) fn interleave_fixtures<T>(
     first: &mut Pin<Box<dyn Future<Output = T> + Send + '_>>,
     second: &mut Pin<Box<dyn Future<Output = T> + Send + '_>>,
 ) -> (T, T) {

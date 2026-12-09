@@ -122,10 +122,9 @@ impl HttpTransport {
                 Ok(())
             }),
         );
-        let work: Pin<Box<dyn std::future::Future<Output = ()> + Send + 'static>> =
-            Box::pin(async move {
-                let _ = work.await;
-            });
+        let work: Pin<Box<dyn Future<Output = ()> + Send + 'static>> = Box::pin(async move {
+            let _ = work.await;
+        });
         Ok(Subscription::new(
             receiver,
             terminal_receiver,

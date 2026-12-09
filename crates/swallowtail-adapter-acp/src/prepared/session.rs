@@ -128,7 +128,7 @@ impl AcpPreparedIntegration {
         let plan = preflight(&context, &requirements).map_err(|error| {
             PreparationFailure::new(
                 PreparationStage::Preflight,
-                swallowtail_core::Diagnostic::new(error.diagnostic().clone()),
+                Diagnostic::new(error.diagnostic().clone()),
             )
         })?;
         let mut request =

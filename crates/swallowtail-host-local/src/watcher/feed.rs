@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use swallowtail_core::WatcherLifecyclePhase;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{
     RuntimeFailure, RuntimeTurnId, WatcherLifecycleFeed, WatcherLifecycleSubscription,
     WatcherSnapshot,
@@ -81,14 +82,14 @@ impl LifecycleBuffer {
 
 pub(super) struct LocalLifecycleFeed {
     buffer: Arc<Mutex<LifecycleBuffer>>,
-    state: Arc<Mutex<super::LocalWatcherState>>,
+    state: Arc<Mutex<LocalWatcherState>>,
     turn: RuntimeTurnId,
 }
 
 impl LocalLifecycleFeed {
     pub(super) fn new(
         buffer: Arc<Mutex<LifecycleBuffer>>,
-        state: Arc<Mutex<super::LocalWatcherState>>,
+        state: Arc<Mutex<LocalWatcherState>>,
         turn: RuntimeTurnId,
     ) -> Self {
         Self {
@@ -101,10 +102,7 @@ impl LocalLifecycleFeed {
 
 impl Drop for LocalLifecycleFeed {
     fn drop(&mut self) {
-        let mut state = self
-            .state
-            .lock()
-            .expect("local watcher state lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         let owns_current = state
             .feeds
             .get(&self.turn)
@@ -121,10 +119,7 @@ impl WatcherLifecycleFeed for LocalLifecycleFeed {
         &mut self,
         context: &mut Context<'_>,
     ) -> Poll<Option<Result<WatcherSnapshot, RuntimeFailure>>> {
-        let mut buffer = self
-            .buffer
-            .lock()
-            .expect("watcher lifecycle buffer lock poisoned");
+        let mut buffer = self.buffer.lock_unpoisoned();
         if let Some(failure) = buffer.failure.clone() {
             buffer.closed = true;
             return Poll::Ready(Some(Err(failure)));
@@ -149,18 +144,12 @@ impl LocalWatcherState {
         let Some(buffer) = self.feeds.get(turn) else {
             return Ok(());
         };
-        buffer
-            .lock()
-            .expect("watcher lifecycle buffer lock poisoned")
-            .push(snapshot)
+        buffer.lock_unpoisoned().push(snapshot)
     }
 
     pub(super) fn close_feed(&self, turn: &RuntimeTurnId) {
         if let Some(buffer) = self.feeds.get(turn) {
-            buffer
-                .lock()
-                .expect("watcher lifecycle buffer lock poisoned")
-                .close();
+            buffer.lock_unpoisoned().close();
         }
     }
 }
@@ -170,26 +159,21 @@ impl super::LocalWatcherHostService {
         &self,
         turn: RuntimeTurnId,
     ) -> Result<WatcherLifecycleSubscription, RuntimeFailure> {
-        let mut state = self
-            .state
-            .lock()
-            .expect("local watcher state lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         if state.is_retired(&turn) {
             return Err(crate::watcher::support::turn_retired_failure());
         }
         if state.feeds.contains_key(&turn) {
-            return Err(crate::output::failure(
+            return Err(failure(
                 "swallowtail.local_watcher.lifecycle_feed_duplicate",
                 "Watcher lifecycle feed is already open for this turn",
             ));
         }
         let capacity = self.capacity.saturating_mul(4).max(8);
-        let buffer = std::sync::Arc::new(Mutex::new(LifecycleBuffer::new(capacity)));
-        state
-            .feeds
-            .insert(turn.clone(), std::sync::Arc::clone(&buffer));
+        let buffer = Arc::new(Mutex::new(LifecycleBuffer::new(capacity)));
+        state.feeds.insert(turn.clone(), Arc::clone(&buffer));
         Ok(WatcherLifecycleSubscription::from_feed(Box::new(
-            LocalLifecycleFeed::new(buffer, std::sync::Arc::clone(&self.state), turn),
+            LocalLifecycleFeed::new(buffer, Arc::clone(&self.state), turn),
         )))
     }
 
@@ -197,10 +181,7 @@ impl super::LocalWatcherHostService {
         &self,
         turn: RuntimeTurnId,
     ) -> Result<(), RuntimeFailure> {
-        let mut state = self
-            .state
-            .lock()
-            .expect("local watcher state lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         state.close_feed(&turn);
         state.feeds.remove(&turn);
         Ok(())

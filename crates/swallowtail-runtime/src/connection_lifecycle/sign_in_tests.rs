@@ -744,7 +744,7 @@ fn api_key_collection_stores_a_reference_not_the_secret() {
     assert!(services.credential().is_none());
 }
 
-fn block_on<F: std::future::Future>(future: F) -> F::Output {
+fn block_on<F: Future>(future: F) -> F::Output {
     use std::task::{Context, Poll, Waker};
     let mut future = std::pin::pin!(future);
     let mut context = Context::from_waker(Waker::noop());

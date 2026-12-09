@@ -111,6 +111,10 @@ pub(super) fn registry_failure(error: WatcherFailure) -> RuntimeFailure {
     failure(code, message)
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub(super) fn summary(value: &'static str) -> WatcherSummary {
     WatcherSummary::new(value).expect("local watcher summary is valid")
 }

@@ -22,6 +22,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use swallowtail_core::SafeDiagnostic;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{
     DebugObservationKind, HostServices, ProcessExit, ProcessHandle, ProcessInputChunk,
     RuntimeFailure,
@@ -134,21 +135,11 @@ impl SdkConnection {
             return Err(self.closed_failure());
         }
         #[cfg(test)]
-        if let Some(gate) = self
-            .send_registration_gate
-            .lock()
-            .expect("SDK test send gate lock poisoned")
-            .clone()
-        {
+        if let Some(gate) = self.send_registration_gate.lock_unpoisoned().clone() {
             gate.0.wait();
             gate.1.wait();
         }
-        if !self
-            .used_ids
-            .lock()
-            .expect("SDK sidecar command id lock poisoned")
-            .insert(id.clone())
-        {
+        if !self.used_ids.lock_unpoisoned().insert(id.clone()) {
             return Err(failure(
                 "swallowtail.claude-agent.sdk.command_id_reused",
                 "Claude Agent SDK sidecar command id was reused",
@@ -156,10 +147,7 @@ impl SdkConnection {
         }
         let (sender, response) = response_channel();
         {
-            let mut pending = self
-                .pending
-                .lock()
-                .expect("SDK sidecar pending lock poisoned");
+            let mut pending = self.pending.lock_unpoisoned();
             // The pump can close the connection after the fast check above.
             // Recheck under the lock used to drain pending work, so a sender
             // cannot register after that drain and wait forever.
@@ -186,10 +174,7 @@ impl SdkConnection {
             .write_stdin(ProcessInputChunk::new(bytes))
             .await
         {
-            self.pending
-                .lock()
-                .expect("SDK sidecar pending lock poisoned")
-                .remove(&id);
+            self.pending.lock_unpoisoned().remove(&id);
             return Err(error);
         }
         Ok(response)
@@ -223,10 +208,7 @@ impl SdkConnection {
     }
 
     pub(crate) fn set_active_turn(&self, turn: Arc<SdkActiveTurn>) -> Result<(), RuntimeFailure> {
-        let mut active = self
-            .active_turn
-            .lock()
-            .expect("SDK sidecar active lock poisoned");
+        let mut active = self.active_turn.lock_unpoisoned();
         if self.closed.load(Ordering::SeqCst) {
             return Err(self.closed_failure());
         }
@@ -244,10 +226,7 @@ impl SdkConnection {
     /// query was submitted. Public completion uses `clear_active_turn` instead;
     /// an expired recipient must never lose its outstanding drain obligation.
     pub(crate) fn rollback_pre_query_turn(&self, turn: &Arc<SdkActiveTurn>) -> bool {
-        let mut active = self
-            .active_turn
-            .lock()
-            .expect("SDK sidecar active lock poisoned");
+        let mut active = self.active_turn.lock_unpoisoned();
         if active.as_ref().is_some_and(|current| {
             Arc::ptr_eq(current, turn)
                 && !current.is_query_committed()
@@ -266,10 +245,7 @@ impl SdkConnection {
         &self,
         turn: &Arc<SdkActiveTurn>,
     ) -> Result<(), RuntimeFailure> {
-        let active = self
-            .active_turn
-            .lock()
-            .expect("SDK sidecar active lock poisoned");
+        let active = self.active_turn.lock_unpoisoned();
         // This only commits ownership. The existing bounded command retains
         // responsibility for public deadline/closed failure ordering.
         if !active
@@ -286,10 +262,7 @@ impl SdkConnection {
     }
 
     pub(crate) fn clear_active_turn(&self, turn: &Arc<SdkActiveTurn>) -> bool {
-        let mut active = self
-            .active_turn
-            .lock()
-            .expect("SDK sidecar active lock poisoned");
+        let mut active = self.active_turn.lock_unpoisoned();
         if active
             .as_ref()
             .is_some_and(|current| Arc::ptr_eq(current, turn) && current.is_reusable())
@@ -301,10 +274,7 @@ impl SdkConnection {
     }
 
     pub(crate) fn may_release_turn(&self, turn: &SdkActiveTurn) -> bool {
-        let _active = self
-            .active_turn
-            .lock()
-            .expect("SDK sidecar active lock poisoned");
+        let _active = self.active_turn.lock_unpoisoned();
         turn.is_reusable()
     }
 
@@ -314,10 +284,7 @@ impl SdkConnection {
     ) -> Result<(), RuntimeFailure> {
         // Selection and dispatch share the replacement/expiry lock. Never take
         // a recipient snapshot and subsequently apply an event after replacement.
-        let active = self
-            .active_turn
-            .lock()
-            .expect("SDK sidecar active lock poisoned");
+        let active = self.active_turn.lock_unpoisoned();
         match active.as_ref() {
             Some(turn) => turn.handle_event(event),
             None => Err(failure(
@@ -330,10 +297,7 @@ impl SdkConnection {
     /// Linearize deadline expiry with event dispatch and recipient replacement.
     /// A normal terminal that won the lock cannot acquire a timeout obligation.
     pub(crate) fn expire_turn(&self, turn: &Arc<SdkActiveTurn>) -> bool {
-        let active = self
-            .active_turn
-            .lock()
-            .expect("SDK sidecar active lock poisoned");
+        let active = self.active_turn.lock_unpoisoned();
         if !active
             .as_ref()
             .is_some_and(|current| Arc::ptr_eq(current, turn))
@@ -373,7 +337,7 @@ impl SdkConnection {
     /// owned-tree completion evidence. `None` means no exit was observed, which
     /// is never evidence that the process stopped.
     pub(crate) fn observed_exit(&self) -> Option<ProcessExit> {
-        *self.exit.lock().expect("SDK sidecar exit lock poisoned")
+        *self.exit.lock_unpoisoned()
     }
 
     /// Closes command admission and resolves every waiter when the pump can no
@@ -381,15 +345,8 @@ impl SdkConnection {
     /// one linearized transition with command registration.
     pub(crate) fn fail_connection(&self, error: &RuntimeFailure) {
         let pending = {
-            let mut pending = self
-                .pending
-                .lock()
-                .expect("SDK sidecar pending lock poisoned");
-            *self
-                .terminal_error
-                .lock()
-                .expect("SDK sidecar terminal-error lock poisoned") =
-                Some(error.diagnostic().clone());
+            let mut pending = self.pending.lock_unpoisoned();
+            *self.terminal_error.lock_unpoisoned() = Some(error.diagnostic().clone());
             self.closed.store(true, Ordering::SeqCst);
             std::mem::take(&mut *pending)
         };
@@ -398,11 +355,7 @@ impl SdkConnection {
                 .sender
                 .complete(Err(RuntimeFailure::new(error.diagnostic().clone())));
         }
-        if let Some(turn) = self
-            .active_turn
-            .lock()
-            .expect("SDK sidecar active lock poisoned")
-            .as_ref()
+        if let Some(turn) = self.active_turn.lock_unpoisoned().as_ref()
             && !turn.is_finished()
         {
             turn.fail_connection(error.diagnostic().clone());
@@ -410,19 +363,11 @@ impl SdkConnection {
     }
 
     pub(crate) fn record_stderr(&self, bytes: &[u8]) {
-        self.stderr_tail
-            .lock()
-            .expect("SDK sidecar stderr-tail lock poisoned")
-            .append(bytes);
+        self.stderr_tail.lock_unpoisoned().append(bytes);
     }
 
     pub(crate) fn diagnostic_with_stderr(&self, diagnostic: SafeDiagnostic) -> SafeDiagnostic {
-        let Some(excerpt) = safe_excerpt(
-            &self
-                .stderr_tail
-                .lock()
-                .expect("SDK sidecar stderr-tail lock poisoned"),
-        ) else {
+        let Some(excerpt) = safe_excerpt(&self.stderr_tail.lock_unpoisoned()) else {
             return diagnostic;
         };
         SafeDiagnostic::new(
@@ -437,12 +382,7 @@ impl SdkConnection {
     }
 
     fn closed_failure(&self) -> RuntimeFailure {
-        match self
-            .terminal_error
-            .lock()
-            .expect("SDK sidecar terminal-error lock poisoned")
-            .clone()
-        {
+        match self.terminal_error.lock_unpoisoned().clone() {
             Some(diagnostic) => RuntimeFailure::new(diagnostic),
             None => connection_closed(),
         }
@@ -473,7 +413,7 @@ fn response_channel() -> (ResponseSender, ResponseFuture) {
 
 impl ResponseSender {
     fn complete(self, result: Result<CommandResult, RuntimeFailure>) {
-        let mut state = self.0.lock().expect("SDK sidecar response lock poisoned");
+        let mut state = self.0.lock_unpoisoned();
         state.result = Some(result);
         if let Some(waiter) = state.waiter.take() {
             waiter.wake();
@@ -485,7 +425,7 @@ impl Future for ResponseFuture {
     type Output = Result<CommandResult, RuntimeFailure>;
 
     fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
-        let mut state = self.0.lock().expect("SDK sidecar response lock poisoned");
+        let mut state = self.0.lock_unpoisoned();
         if let Some(result) = state.result.take() {
             Poll::Ready(result)
         } else {

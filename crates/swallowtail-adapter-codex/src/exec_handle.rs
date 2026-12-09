@@ -2,6 +2,7 @@ use crate::process_close::{AppServerTask, CloseBudget};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{CancellationScope, SafeDiagnostic};
 use swallowtail_runtime::{
     BoxEventStream, BoxFuture, CancellationAcknowledgement, CancellationControl, CleanupOutcome,
@@ -45,12 +46,7 @@ impl ProcessCancellation {
     /// `force_stop()` so `close()` can always join the pump task.
     pub(crate) fn abort_pump(&self) {
         self.pump_aborted.store(true, Ordering::SeqCst);
-        if let Some(waker) = self
-            .pump_waker
-            .lock()
-            .expect("exec pump-abort lock poisoned")
-            .take()
-        {
+        if let Some(waker) = self.pump_waker.lock_unpoisoned().take() {
             waker.wake();
         }
     }
@@ -59,10 +55,7 @@ impl ProcessCancellation {
         if self.pump_aborted.load(Ordering::SeqCst) {
             return Poll::Ready(());
         }
-        *self
-            .pump_waker
-            .lock()
-            .expect("exec pump-abort lock poisoned") = Some(context.waker().clone());
+        *self.pump_waker.lock_unpoisoned() = Some(context.waker().clone());
         if self.pump_aborted.load(Ordering::SeqCst) {
             Poll::Ready(())
         } else {

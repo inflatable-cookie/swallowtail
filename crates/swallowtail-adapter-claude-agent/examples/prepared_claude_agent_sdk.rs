@@ -22,6 +22,11 @@
 //! `Clean` only where the host attests `OwnedTreeEmpty`; on ordinary macOS a
 //! confirmed root-only completion is the accepted `Degraded` posture, and an
 //! observed surviving descendant or unconfirmed root exit is `Failed`.
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "examples abbreviate error handling"
+)]
 
 use swallowtail_adapter_claude_agent::sdk::{
     ClaudeAgentSdkPreparedSession, ClaudeAgentSdkSessionPreparation,

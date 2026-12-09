@@ -89,10 +89,7 @@ fn environment() -> EnvironmentRef {
     EnvironmentRef::new("fixture.registered-tool.environment").expect("env")
 }
 
-fn local_host(
-    host: swallowtail_core::ExecutionHostId,
-    courier: &CourierBinary,
-) -> LocalHostServices {
+fn local_host(host: ExecutionHostId, courier: &CourierBinary) -> LocalHostServices {
     let fixture = SdkFixtureHost::new(SdkScenario::McpConnected);
     LocalProcessHost::builder(LocalProcessLimits::default())
         .approve_executable(executable(), courier.path())
@@ -104,9 +101,7 @@ fn local_host(
         .build_services(host)
 }
 
-fn registered_preparation(
-    host: swallowtail_core::ExecutionHostId,
-) -> swallowtail_runtime::RegisteredToolPreparation {
+fn registered_preparation(host: ExecutionHostId) -> swallowtail_runtime::RegisteredToolPreparation {
     preparation_for(
         host,
         fixture_admission(Arc::new(ScriptedAdmissionPort::current())),

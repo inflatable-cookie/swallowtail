@@ -1,4 +1,9 @@
 //! Prepared model selection and inference against an externally approved base.
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "examples abbreviate error handling"
+)]
 
 use std::num::NonZeroU64;
 use swallowtail_adapter_openai_compatible::{

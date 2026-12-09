@@ -1,4 +1,13 @@
 #![allow(dead_code)]
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "examples abbreviate error handling"
+)]
+#![allow(
+    missing_docs,
+    reason = "examples are illustrative programs, not documented API"
+)]
 
 use swallowtail_adapter_acp::{
     AcpPreparationInput, AcpPreparationProbe, AcpPreparedIntegration, AcpPreparedSession,

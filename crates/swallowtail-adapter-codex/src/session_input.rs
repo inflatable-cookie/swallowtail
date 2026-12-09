@@ -205,6 +205,10 @@ impl CodexSessionInput {
         Ok(self)
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "constructor input is a static literal that always satisfies its checks"
+    )]
     pub(crate) fn apply_open(&self, params: &mut Value) {
         let object = params
             .as_object_mut()
@@ -226,6 +230,10 @@ impl CodexSessionInput {
         }
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "constructor input is a static literal that always satisfies its checks"
+    )]
     pub(crate) fn apply_resume(&self, params: &mut Value) {
         let object = params
             .as_object_mut()
@@ -260,6 +268,10 @@ impl CodexSessionInput {
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 fn validate_harness_mode(
     plan: &PreflightPlan,
     options: &SessionOptions,
@@ -280,6 +292,10 @@ fn validate_harness_mode(
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 fn validate_reasoning(
     plan: &PreflightPlan,
     options: &SessionOptions,
@@ -296,6 +312,10 @@ fn validate_reasoning(
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 fn validate_tools(plan: &PreflightPlan, tools: &[&ToolDeclaration]) -> Result<(), RuntimeFailure> {
     if tools.is_empty() {
         return Ok(());

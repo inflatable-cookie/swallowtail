@@ -6,25 +6,27 @@ use swallowtail_runtime::{
 };
 
 #[derive(Clone)]
-pub struct ThreadServices {
+pub(super) struct ThreadServices {
     origin: Instant,
 }
 
 impl ThreadServices {
-    pub fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self {
             origin: Instant::now(),
         }
     }
 
-    pub fn deadline_after(&self, duration: Duration) -> Deadline {
+    pub(super) fn deadline_after(&self, duration: Duration) -> Deadline {
         Deadline::at(self.now().saturating_add_duration(duration))
     }
 }
 
 impl TimeService for ThreadServices {
     fn now(&self) -> MonotonicInstant {
-        MonotonicInstant::from_ticks(self.origin.elapsed().as_nanos() as u64)
+        MonotonicInstant::from_ticks(
+            u64::try_from(self.origin.elapsed().as_nanos()).unwrap_or(u64::MAX),
+        )
     }
 
     fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {

@@ -12,6 +12,10 @@ pub const CODEX_CHATGPT_SUBSCRIPTION_AUDIENCE: &str = "codex";
 /// status. This constructor discovers no credential, account, entitlement, or
 /// readiness.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn codex_chatgpt_subscription_access_profile(id: AccessProfileId) -> AccessProfile {
     AccessProfile::new(
         id,

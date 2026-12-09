@@ -7,6 +7,7 @@ use std::collections::VecDeque;
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 use swallowtail_core::RemoteAcpTransport;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_protocol_acp::Message;
 use swallowtail_runtime::{
     Deadline, DebugObservationKind, HostServices, RuntimeFailure, TimeService,
@@ -59,9 +60,7 @@ pub(crate) fn run(
         };
         if let Err(error) = &result {
             emit_worker_failure_debug(&services, error);
-            *terminal_error
-                .lock()
-                .expect("remote ACP terminal error lock poisoned") = Some(error.clone());
+            *terminal_error.lock_unpoisoned() = Some(error.clone());
         }
         drop(events);
         result.map_err(runtime_failure)
@@ -284,7 +283,7 @@ where
 pub(crate) fn take_ready(
     ready: &ReadySignal,
 ) -> Option<futures_channel::oneshot::Sender<Result<(), RemoteAcpError>>> {
-    ready.lock().expect("remote ACP ready lock poisoned").take()
+    ready.lock_unpoisoned().take()
 }
 
 fn runtime_failure(error: RemoteAcpError) -> RuntimeFailure {

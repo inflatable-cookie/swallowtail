@@ -4,31 +4,31 @@ use swallowtail_runtime::HostServices;
 use swallowtail_testkit::{FakeClock, FakeTaskService, ScriptedProcess, ScriptedProcessService};
 
 #[derive(Clone)]
-pub struct DiscoveryHost {
+pub(crate) struct DiscoveryHost {
     processes: Arc<ScriptedProcessService>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ObservedProcess {
+pub(crate) struct ObservedProcess {
     pub arguments: Vec<String>,
 }
 
 impl DiscoveryHost {
-    pub fn new(version: &str) -> Self {
+    pub(crate) fn new(version: &str) -> Self {
         let process = ScriptedProcess::new().with_stdout(format!("{version}\n").into_bytes());
         Self {
             processes: Arc::new(ScriptedProcessService::with_process(process)),
         }
     }
 
-    pub fn services(&self, host: ExecutionHostId) -> HostServices {
+    pub(crate) fn services(&self, host: ExecutionHostId) -> HostServices {
         HostServices::new(host)
             .with_task(Arc::new(FakeTaskService::threaded()))
             .with_time(Arc::new(FakeClock::default()))
             .with_process(self.processes.clone())
     }
 
-    pub fn observed_process(&self) -> Option<ObservedProcess> {
+    pub(crate) fn observed_process(&self) -> Option<ObservedProcess> {
         self.processes
             .started_requests()
             .into_iter()

@@ -11,6 +11,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::task::{Context, Poll, Waker};
 use std::thread;
 use std::time::{Duration, Instant};
+use swallowtail_core::sync::{CondvarExt as _, MutexExt as _};
 use swallowtail_runtime::{
     BoxFuture, ProcessExit, ProcessHandle, ProcessInputChunk, ProcessOutputChunk, RuntimeFailure,
 };
@@ -51,10 +52,7 @@ impl WriteReply {
 
     fn complete(&self, result: Result<(), RuntimeFailure>) {
         let waker = {
-            let mut state = self
-                .state
-                .lock()
-                .expect("local process stdin reply lock poisoned");
+            let mut state = self.state.lock_unpoisoned();
             if state.outcome.is_some() {
                 return;
             }
@@ -184,11 +182,7 @@ impl StdinCoordinator {
 
     #[cfg(all(unix, test))]
     fn run_after_partial_write_hook(&self, offset: usize) {
-        let mut hook = self
-            .after_partial_write
-            .lock()
-            .expect("after_partial_write lock poisoned")
-            .take();
+        let mut hook = self.after_partial_write.lock_unpoisoned().take();
         if let Some(ref mut callback) = hook {
             callback(offset);
         }
@@ -196,18 +190,12 @@ impl StdinCoordinator {
 
     #[cfg(any(not(unix), test))]
     fn is_close_requested(&self) -> bool {
-        self.inbox
-            .lock()
-            .expect("local process stdin lock poisoned")
-            .close_requested
+        self.inbox.lock_unpoisoned().close_requested
     }
 
     fn cancel_queued_and_wake(&self) {
         let (waker, poisoned_pending, close_requested) = {
-            let mut inbox = self
-                .inbox
-                .lock()
-                .expect("local process stdin lock poisoned");
+            let mut inbox = self.inbox.lock_unpoisoned();
             inbox.purge_cancelled_queue();
             let poisoned_pending = if inbox.is_poisoned() {
                 inbox.poison_and_drain_queue()
@@ -235,10 +223,7 @@ impl StdinCoordinator {
 
     fn finish_actor_close(&self) {
         let (pending, waiters, poisoned_only) = {
-            let mut inbox = self
-                .inbox
-                .lock()
-                .expect("local process stdin lock poisoned");
+            let mut inbox = self.inbox.lock_unpoisoned();
             let poisoned_only = inbox.poisoned && !inbox.close_requested;
             inbox.pipe = if poisoned_only {
                 StdinPipeState::Poisoned
@@ -284,17 +269,16 @@ impl StdinCoordinator {
     /// (the process supervisor) retains direct ownership and joins the actor
     /// after publishing the bounded exit failure, rather than leaving the
     /// handle inside the coordinator.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(crate) fn shutdown_and_join_bounded(
         &self,
         bound: Duration,
     ) -> Result<(), (RuntimeFailure, Option<thread::JoinHandle<()>>)> {
         self.close_nonblocking();
-        let handle = self
-            .inbox
-            .lock()
-            .expect("local process stdin lock poisoned")
-            .actor_handle
-            .take();
+        let handle = self.inbox.lock_unpoisoned().actor_handle.take();
         let Some(handle) = handle else {
             return Ok(());
         };
@@ -312,35 +296,21 @@ impl StdinCoordinator {
                 return Err((stdin_join_failed_failure(), Some(handle)));
             }
             let remaining = (deadline - now).min(Duration::from_millis(10));
-            let inbox = self
-                .inbox
-                .lock()
-                .expect("local process stdin lock poisoned");
+            let inbox = self.inbox.lock_unpoisoned();
             if !handle.is_finished() {
-                let _ = self
-                    .actor_notify
-                    .wait_timeout(inbox, remaining)
-                    .expect("local process stdin lock poisoned");
+                let _ = self.actor_notify.wait_timeout_unpoisoned(inbox, remaining);
             }
         }
     }
 
     fn finish_raw_drop(&self, stdin: ChildStdin) {
         #[cfg(test)]
-        if let Some(hook) = self
-            .before_raw_drop
-            .lock()
-            .expect("before_raw_drop lock poisoned")
-            .take()
-        {
+        if let Some(hook) = self.before_raw_drop.lock_unpoisoned().take() {
             hook();
         }
         drop(stdin);
         let waiters = {
-            let mut inbox = self
-                .inbox
-                .lock()
-                .expect("local process stdin lock poisoned");
+            let mut inbox = self.inbox.lock_unpoisoned();
             inbox.pipe = StdinPipeState::Closed;
             std::mem::take(&mut inbox.close_done_waiters)
         };
@@ -352,10 +322,7 @@ impl StdinCoordinator {
 
     fn close_nonblocking(&self) {
         let (dropped, pending, actor_waker, waiters) = {
-            let mut inbox = self
-                .inbox
-                .lock()
-                .expect("local process stdin lock poisoned");
+            let mut inbox = self.inbox.lock_unpoisoned();
             inbox.close_requested = true;
             inbox.queued_bytes = 0;
             let pending = std::mem::take(&mut inbox.queue);
@@ -401,10 +368,7 @@ impl StdinCoordinator {
     fn enqueue_write(self: &Arc<Self>, bytes: Vec<u8>) -> Result<Arc<WriteReply>, RuntimeFailure> {
         let reply = WriteReply::new();
         let actor_waker = {
-            let mut inbox = self
-                .inbox
-                .lock()
-                .expect("local process stdin lock poisoned");
+            let mut inbox = self.inbox.lock_unpoisoned();
             if inbox.close_requested
                 || matches!(inbox.pipe, StdinPipeState::Closing | StdinPipeState::Closed)
             {
@@ -502,11 +466,7 @@ impl Future for WriteFuture {
     type Output = Result<(), RuntimeFailure>;
 
     fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
-        let mut state = self
-            .reply
-            .state
-            .lock()
-            .expect("local process stdin reply lock poisoned");
+        let mut state = self.reply.state.lock_unpoisoned();
         if let Some(outcome) = state.outcome.take() {
             state.waker = None;
             Poll::Ready(outcome)
@@ -520,11 +480,7 @@ impl Future for WriteFuture {
 impl Drop for WriteFuture {
     fn drop(&mut self) {
         self.reply.cancelled.store(true, Ordering::SeqCst);
-        self.reply
-            .state
-            .lock()
-            .expect("local process stdin reply lock poisoned")
-            .waker = None;
+        self.reply.state.lock_unpoisoned().waker = None;
         self.coordinator.cancel_queued_and_wake();
     }
 }
@@ -539,11 +495,7 @@ impl Future for CloseDoneFuture {
 
     fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
         let this = self.get_mut();
-        let mut inbox = this
-            .coordinator
-            .inbox
-            .lock()
-            .expect("local process stdin lock poisoned");
+        let mut inbox = this.coordinator.inbox.lock_unpoisoned();
         if matches!(inbox.pipe, StdinPipeState::Closed) {
             if let Some(id) = this.waiter_id.take() {
                 inbox
@@ -587,8 +539,7 @@ impl Drop for CloseDoneFuture {
         if let Some(id) = self.waiter_id.take() {
             self.coordinator
                 .inbox
-                .lock()
-                .expect("local process stdin lock poisoned")
+                .lock_unpoisoned()
                 .close_done_waiters
                 .retain(|(existing, _)| *existing != id);
         }
@@ -604,10 +555,7 @@ fn run_stdin_actor(coordinator: Arc<StdinCoordinator>, stdin: ChildStdin) {
         };
         loop {
             let next = std::future::poll_fn(|context| {
-                let mut inbox = coordinator
-                    .inbox
-                    .lock()
-                    .expect("local process stdin lock poisoned");
+                let mut inbox = coordinator.inbox.lock_unpoisoned();
                 if inbox.close_requested || inbox.poisoned {
                     return Poll::Ready(None);
                 }
@@ -641,10 +589,7 @@ fn run_stdin_actor(coordinator: Arc<StdinCoordinator>, stdin: ChildStdin) {
                     }
                     // Charge bytes immediately as they are accepted by the kernel
                     // pipe so cancelling a partial write never grants extra quota.
-                    let mut inbox = coordinator
-                        .inbox
-                        .lock()
-                        .expect("local process stdin lock poisoned");
+                    let mut inbox = coordinator.inbox.lock_unpoisoned();
                     inbox.written_bytes += count;
                     inbox.active_remaining_bytes =
                         inbox.active_remaining_bytes.saturating_sub(count);
@@ -661,10 +606,7 @@ fn run_stdin_actor(coordinator: Arc<StdinCoordinator>, stdin: ChildStdin) {
                 Ok(())
             };
             let interrupt = std::future::poll_fn(|context| {
-                let mut inbox = coordinator
-                    .inbox
-                    .lock()
-                    .expect("local process stdin lock poisoned");
+                let mut inbox = coordinator.inbox.lock_unpoisoned();
                 if inbox.close_requested {
                     return Poll::Ready(true);
                 }
@@ -691,10 +633,7 @@ fn run_stdin_actor(coordinator: Arc<StdinCoordinator>, stdin: ChildStdin) {
             )
             .await;
             let (should_poison, drained, close_requested) = {
-                let mut inbox = coordinator
-                    .inbox
-                    .lock()
-                    .expect("local process stdin lock poisoned");
+                let mut inbox = coordinator.inbox.lock_unpoisoned();
                 let wrote_partial = inbox
                     .active_write
                     .as_ref()
@@ -751,10 +690,7 @@ fn run_blocking_stdin_actor<W: Write + Send + 'static>(
 ) {
     loop {
         let next = {
-            let mut inbox = coordinator
-                .inbox
-                .lock()
-                .expect("local process stdin lock poisoned");
+            let mut inbox = coordinator.inbox.lock_unpoisoned();
             loop {
                 if inbox.close_requested || inbox.poisoned {
                     break None;
@@ -776,10 +712,7 @@ fn run_blocking_stdin_actor<W: Write + Send + 'static>(
                 if found.is_some() {
                     break found;
                 }
-                inbox = coordinator
-                    .actor_notify
-                    .wait(inbox)
-                    .expect("local process stdin lock poisoned");
+                inbox = coordinator.actor_notify.wait_unpoisoned(inbox);
             }
         };
         let Some(request) = next else {
@@ -797,10 +730,7 @@ fn run_blocking_stdin_actor<W: Write + Send + 'static>(
                     break;
                 }
                 Ok(count) => {
-                    let mut inbox = coordinator
-                        .inbox
-                        .lock()
-                        .expect("local process stdin lock poisoned");
+                    let mut inbox = coordinator.inbox.lock_unpoisoned();
                     inbox.written_bytes += count;
                     inbox.active_remaining_bytes =
                         inbox.active_remaining_bytes.saturating_sub(count);
@@ -812,10 +742,7 @@ fn run_blocking_stdin_actor<W: Write + Send + 'static>(
             }
         }
         let (close_requested, should_poison, drained) = {
-            let mut inbox = coordinator
-                .inbox
-                .lock()
-                .expect("local process stdin lock poisoned");
+            let mut inbox = coordinator.inbox.lock_unpoisoned();
             let wrote_partial = inbox
                 .active_write
                 .as_ref()
@@ -876,11 +803,7 @@ impl Drop for BootstrapRestoreGuard<'_> {
     fn drop(&mut self) {
         let stdin = self.stdin.take();
         let should_close = {
-            let mut inbox = self
-                .coordinator
-                .inbox
-                .lock()
-                .expect("local process stdin lock poisoned");
+            let mut inbox = self.coordinator.inbox.lock_unpoisoned();
             if !inbox.close_requested
                 && matches!(inbox.pipe, StdinPipeState::Bootstrapping)
                 && let Some(stdin) = stdin
@@ -897,11 +820,7 @@ impl Drop for BootstrapRestoreGuard<'_> {
         if let Some(dropped) = should_close {
             drop(dropped);
             let waiters = {
-                let mut inbox = self
-                    .coordinator
-                    .inbox
-                    .lock()
-                    .expect("local process stdin lock poisoned");
+                let mut inbox = self.coordinator.inbox.lock_unpoisoned();
                 inbox.pipe = StdinPipeState::Closed;
                 std::mem::take(&mut inbox.close_done_waiters)
             };
@@ -939,12 +858,7 @@ impl LocalProcessHandle {
         use nix::fcntl::{FcntlArg, OFlag, fcntl};
 
         let stdin = {
-            let mut inbox = self
-                .shared
-                .stdin
-                .inbox
-                .lock()
-                .expect("local process stdin lock poisoned");
+            let mut inbox = self.shared.stdin.inbox.lock_unpoisoned();
             if inbox.close_requested {
                 return Err(stdin_closed_failure());
             }

@@ -10,6 +10,7 @@ use crate::sdk::turn::SdkActiveTurn;
 use crate::sdk::wire::{ClaudeAgentSdkCommand, ClaudeAgentSdkFailureCode};
 use serde_json::json;
 use std::sync::{Arc, Mutex};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::DeadlineBound;
 use swallowtail_runtime::{
     BoxFuture, CancellationControl, CleanupOutcome, CredentialLease, HostServices,
@@ -88,10 +89,14 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
         self.provider_session_ref.as_ref()
     }
 
-    fn resume_binding(&self) -> Option<&swallowtail_runtime::SessionResumeBinding> {
+    fn resume_binding(&self) -> Option<&SessionResumeBinding> {
         self.resume_binding.as_ref()
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "constructor input is a static literal that always satisfies its checks"
+    )]
     fn reasoning_effort(&self) -> Option<swallowtail_runtime::SessionReasoningEffort> {
         match self.readiness.effort() {
             crate::sdk::profile::ClaudeAgentSdkEffortOutcome::NotRequested => None,
@@ -110,6 +115,10 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
         }
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     fn start_turn<'a>(
         &'a mut self,
         request: TurnRequest,
@@ -130,12 +139,7 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
                 &self.connection,
             )
             .await;
-            if self
-                .active
-                .lock()
-                .expect("SDK sidecar active lock poisoned")
-                .is_some()
-            {
+            if self.active.lock_unpoisoned().is_some() {
                 return Err(failure(
                     "swallowtail.claude-agent.sdk.turn_active",
                     "Claude Agent SDK sidecar session already has an active turn",
@@ -165,10 +169,7 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
                     return Err(error);
                 }
             };
-            *self
-                .active
-                .lock()
-                .expect("SDK sidecar active lock poisoned") = Some(ActiveTurn {
+            *self.active.lock_unpoisoned() = Some(ActiveTurn {
                 turn: Arc::clone(&turn),
                 deadline_task: Some(deadline_task),
                 deadline_scope,
@@ -361,6 +362,10 @@ impl ClaudeAgentSdkSessionHandle {
     /// Calls `Query.setModel` only for a model in the open-time supported
     /// list. Success requires the sidecar to return that exact model; an
     /// unconfirmed change leaves the previously confirmed model effective.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub fn set_model<'a>(
         &'a mut self,
         model: &'a str,
@@ -472,6 +477,10 @@ impl ClaudeAgentSdkSessionHandle {
     /// unrepresentable. The whole exchange is raced against the caller's
     /// deadline, and a rejected, unanswered, or differently-answered change is
     /// a typed failure — this never reports success on an unconfirmed change.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub fn set_permission_mode<'a>(
         &'a mut self,
         mode: ClaudeAgentSdkPermissionMode,
@@ -532,10 +541,7 @@ impl ClaudeAgentSdkSessionHandle {
     fn reject_turn(&self, turn: &Arc<SdkActiveTurn>, error: RuntimeFailure) -> RuntimeFailure {
         turn.fail_connection(error.diagnostic().clone());
         if self.connection.clear_active_turn(turn) {
-            self.active
-                .lock()
-                .expect("SDK sidecar active lock poisoned")
-                .take();
+            self.active.lock_unpoisoned().take();
         }
         error
     }
@@ -550,21 +556,21 @@ impl ClaudeAgentSdkSessionHandle {
         self.reject_turn(turn, error)
     }
 
-    fn query_rejected(&self, code: crate::sdk::wire::ClaudeAgentSdkFailureCode) -> RuntimeFailure {
+    fn query_rejected(&self, code: ClaudeAgentSdkFailureCode) -> RuntimeFailure {
         match code {
-            crate::sdk::wire::ClaudeAgentSdkFailureCode::ResumeCwdMismatch => failure(
+            ClaudeAgentSdkFailureCode::ResumeCwdMismatch => failure(
                 "swallowtail.claude-agent.sdk.resume_cwd_mismatch",
                 "Claude Agent SDK resume init did not report the leased working directory",
             ),
-            crate::sdk::wire::ClaudeAgentSdkFailureCode::ResumeAccountMismatch => failure(
+            ClaudeAgentSdkFailureCode::ResumeAccountMismatch => failure(
                 "swallowtail.claude-agent.sdk.resume_account_mismatch",
                 "Claude Agent SDK resume init did not report the verified first-party account",
             ),
-            crate::sdk::wire::ClaudeAgentSdkFailureCode::ResumeSessionUnknown => failure(
+            ClaudeAgentSdkFailureCode::ResumeSessionUnknown => failure(
                 "swallowtail.claude-agent.sdk.resume_session_unknown",
                 "Claude Agent SDK could not identify the bound provider session",
             ),
-            crate::sdk::wire::ClaudeAgentSdkFailureCode::ResumeBoundaryInvalid => failure(
+            ClaudeAgentSdkFailureCode::ResumeBoundaryInvalid => failure(
                 "swallowtail.claude-agent.sdk.resume_boundary_invalid",
                 "Claude Agent SDK rejected the resume message boundary",
             ),

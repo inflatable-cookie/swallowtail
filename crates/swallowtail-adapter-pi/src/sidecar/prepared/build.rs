@@ -19,6 +19,10 @@ use swallowtail_core::{
 };
 use swallowtail_runtime::{OpenSessionRequest, PreparationFailure, SessionOptions};
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub(super) fn prepare(
     input: PiSdkSidecarSessionPreparation,
     options: SessionOptions,
@@ -31,7 +35,7 @@ pub(super) fn prepare(
             Capability::LoadSession,
             [
                 CapabilityConstraint::ReplayMaximumItems(
-                    super::super::replay::MAXIMUM_REPLAY_ITEMS as u32,
+                    u32::try_from(super::super::replay::MAXIMUM_REPLAY_ITEMS).unwrap_or(u32::MAX),
                 ),
                 CapabilityConstraint::ReplayMaximumBytes(
                     super::super::replay::MAXIMUM_REPLAY_BYTES as u64,

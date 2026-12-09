@@ -10,6 +10,7 @@ use futures_util::lock::Mutex as AsyncMutex;
 use serde_json::Value;
 use std::sync::{Arc, Mutex, Weak};
 use swallowtail_core::SafeDiagnostic;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{
     CleanupOutcome, Deadline, JoinedTask, RegisteredToolBridgeHostService,
     RegisteredToolBridgeLease, RegisteredToolCallId, RegisteredToolCallRequest,
@@ -71,6 +72,10 @@ impl CodexRegisteredTurn {
     ///
     /// The provider call id is the call correlation, so a reused id is refused
     /// by the kernel's duplicate check instead of dispatching twice.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(crate) fn dispatch(
         self: &Arc<Self>,
         provider_request_id: Value,
@@ -79,10 +84,7 @@ impl CodexRegisteredTurn {
         arguments: &Value,
         deadline: Deadline,
     ) -> Result<(), RuntimeFailure> {
-        let mut dispatches = self
-            .dispatches
-            .lock()
-            .expect("registered dispatch lock poisoned");
+        let mut dispatches = self.dispatches.lock_unpoisoned();
         let dispatches = dispatches
             .as_mut()
             .filter(|state| state.accepting)
@@ -128,6 +130,10 @@ impl CodexRegisteredTurn {
         Ok(())
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "constructor input is a static literal that always satisfies its checks"
+    )]
     fn prepare_call(
         &self,
         lease: &RegisteredToolBridgeLease,
@@ -170,10 +176,7 @@ impl CodexRegisteredTurn {
     /// Freezes admission and gates the kernel immediately if its lease is free.
     pub(crate) async fn freeze_when_clear(&self) {
         {
-            let mut dispatches = self
-                .dispatches
-                .lock()
-                .expect("registered dispatch lock poisoned");
+            let mut dispatches = self.dispatches.lock_unpoisoned();
             let Some(dispatches) = dispatches.as_mut() else {
                 return;
             };
@@ -187,12 +190,12 @@ impl CodexRegisteredTurn {
     }
 
     /// Freezes admission, joins every dispatch, and closes the returned lease.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(crate) async fn close(&self, cause: RegisteredToolCleanupCause) -> CleanupOutcome {
-        let dispatches = self
-            .dispatches
-            .lock()
-            .expect("registered dispatch lock poisoned")
-            .take();
+        let dispatches = self.dispatches.lock_unpoisoned().take();
         let Some(dispatches) = dispatches else {
             return CleanupOutcome::NotApplicable;
         };

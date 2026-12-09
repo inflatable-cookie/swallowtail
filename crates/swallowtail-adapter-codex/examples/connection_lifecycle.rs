@@ -1,4 +1,13 @@
 #![allow(dead_code)]
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "examples abbreviate error handling"
+)]
+#![allow(
+    missing_docs,
+    reason = "examples are illustrative programs, not documented API"
+)]
 
 use swallowtail_adapter_codex::{
     CODEX_APP_SERVER_BINARY_PATH_FIELD_ID, CODEX_APP_SERVER_ENVIRONMENT_FIELD_ID, CODEX_CLI_AXIS,

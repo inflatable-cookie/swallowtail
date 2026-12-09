@@ -653,7 +653,7 @@ mod bounded_map_tests {
 
     #[test]
     fn provider_item_id_over_512_bytes_keeps_minted_id_and_omits_provider_ref() {
-        assert_eq!(std::mem::size_of::<super::ItemKey>(), 32);
+        assert_eq!(size_of::<super::ItemKey>(), 32);
         let mut projection = AppServerActivityProjection::with_item_capacity(
             RuntimeTurnId::new("turn-over-512").expect("turn id"),
             "thread-root".to_owned(),

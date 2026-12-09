@@ -90,6 +90,10 @@ pub(crate) fn binding_matches(plan: &PreflightPlan, reasoning: Option<&Reasoning
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub(crate) fn thinking_level(reasoning: &ReasoningMode) -> Option<&str> {
     supports(
         &ProviderId::new(QUALIFIED_PROVIDER).expect("static provider id"),

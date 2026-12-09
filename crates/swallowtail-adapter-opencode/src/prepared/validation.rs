@@ -4,6 +4,10 @@ use swallowtail_core::{
 };
 use swallowtail_runtime::{HostServices, PreparationFailure, PreparationStage, RuntimeFailure};
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub(super) fn validate_input(
     input: &OpenCodePreparationInput,
     services: &HostServices,
@@ -49,6 +53,10 @@ pub(super) fn validate_input(
     Ok(())
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(super) fn validate_probe(
     probe: &OpenCodePreparationProbe,
     services: &HostServices,

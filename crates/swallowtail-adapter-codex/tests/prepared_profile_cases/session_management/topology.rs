@@ -33,9 +33,8 @@ fn management_binding_drift_stops_before_effect_and_remote_host_executes() {
         ))
         .expect("remote archive prepares");
     let (process, state) = ScriptedAppServer::new(AppServerMode::LifecycleSuccess);
-    let outcome =
-        block_on(operation.execute(crate::support::host_services_for(remote_host, process)))
-            .expect("remote-authoritative lifecycle executes");
+    let outcome = block_on(operation.execute(host_services_for(remote_host, process)))
+        .expect("remote-authoritative lifecycle executes");
     assert_eq!(
         outcome.effect().truth(),
         ProviderSessionEffectTruth::Applied

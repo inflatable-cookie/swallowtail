@@ -10,6 +10,7 @@ mod races;
 mod state;
 
 pub use proof::WatcherBridgeProofKind;
+use swallowtail_core::sync::MutexExt as _;
 
 pub(crate) use state::LiveLease as LiveWatcherLease;
 
@@ -106,8 +107,7 @@ impl LocalWatcherBridgeHostService {
             }
         }
         self.proof_archive
-            .lock()
-            .expect("watcher bridge proof archive lock poisoned")
+            .lock_unpoisoned()
             .retired_proof
             .get(turn)
             .cloned()
@@ -195,7 +195,7 @@ impl LocalWatcherBridgeHostService {
                 return Err(error);
             }
         };
-        *live.route.lock().expect("watcher route lock poisoned") = Some(route);
+        *live.route.lock_unpoisoned() = Some(route);
         self.registry.attach(
             generation.get(),
             BridgeProfile::Watcher,

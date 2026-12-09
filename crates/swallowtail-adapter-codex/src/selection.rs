@@ -105,6 +105,10 @@ const MAX_VERSION_BYTES: usize = 64;
 /// Returns `None` for blank, oversized, control-character, or non-semantic
 /// text, so observed CLI output can never panic a caller.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn codex_cli_binding(version: &str) -> Option<InterfaceVersionBinding> {
     if version.is_empty()
         || version.len() > MAX_VERSION_BYTES
@@ -122,6 +126,10 @@ pub fn codex_cli_binding(version: &str) -> Option<InterfaceVersionBinding> {
 
 #[must_use]
 /// Returns the qualified compatibility claim for Codex exec.
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn codex_exec_claim() -> InterfaceCompatibilityClaim {
     InterfaceCompatibilityClaim::new(
         InterfaceCompatibilityClaimId::new("codex.exec.cli-window-2")
@@ -176,6 +184,10 @@ pub fn codex_exec_claim() -> InterfaceCompatibilityClaim {
 
 #[must_use]
 /// Returns the qualified compatibility claim for Codex app-server.
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn codex_app_server_claim() -> InterfaceCompatibilityClaim {
     InterfaceCompatibilityClaim::new(
         InterfaceCompatibilityClaimId::new("codex.app-server.cli-window-2")
@@ -251,6 +263,10 @@ pub fn codex_app_server_claim() -> InterfaceCompatibilityClaim {
     .expect("static Codex app-server claim is valid")
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(crate) fn classify_exec_plan(
     plan: &PreflightPlan,
 ) -> Result<CodexExecBehavior, RuntimeFailure> {
@@ -297,6 +313,10 @@ pub(crate) fn app_server_behavior(revision: &str) -> Option<CodexAppServerBehavi
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(crate) fn classify_app_server_plan(
     plan: &PreflightPlan,
 ) -> Result<CodexAppServerBehavior, RuntimeFailure> {
@@ -315,6 +335,10 @@ pub(crate) fn classify_app_server_plan(
     })
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub(crate) fn supports_thread_catalogue_version(version: &InterfaceVersion) -> bool {
     let Ok(version) = semver::Version::parse(version.as_str()) else {
         return false;
@@ -376,10 +400,18 @@ fn diagnostic_code(prefix: &'static str, suffix: &'static str) -> &'static str {
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn axis() -> InterfaceVersionAxis {
     InterfaceVersionAxis::new(CODEX_CLI_AXIS).expect("static Codex axis is valid")
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn segment(
     minimum: &str,
     maximum: &str,

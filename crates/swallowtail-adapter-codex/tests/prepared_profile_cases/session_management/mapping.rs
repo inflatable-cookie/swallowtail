@@ -28,19 +28,19 @@ fn prepared_actions_share_exact_codex_lifecycle_mapping() {
                 prepared_app
                     .prepare_archive_session(input)
                     .expect("archive prepares")
-                    .execute(crate::support::host_services(process)),
+                    .execute(host_services(process)),
             ),
             "restore" => block_on(
                 prepared_app
                     .prepare_restore_session(input)
                     .expect("restore prepares")
-                    .execute(crate::support::host_services(process)),
+                    .execute(host_services(process)),
             ),
             "delete" => block_on(
                 prepared_app
                     .prepare_delete_session(input)
                     .expect("delete prepares")
-                    .execute(crate::support::host_services(process)),
+                    .execute(host_services(process)),
             ),
             _ => unreachable!(),
         }

@@ -9,6 +9,7 @@ use std::num::{NonZeroU32, NonZeroU64};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{
     EndpointAudience, ExecutionHostId, RemoteAcpConnectionBounds, RemoteAcpTransport,
     SafeDiagnostic,
@@ -269,8 +270,7 @@ pub(super) async fn full_events_channel_close_does_not_deadlock() {
     assert!(result.is_err());
     assert!(
         terminal_error
-            .lock()
-            .unwrap()
+            .lock_unpoisoned()
             .as_ref()
             .is_some_and(|err| err.kind() == RemoteAcpErrorKind::Cancelled),
         "terminal failure is preserved in the side slot when events is full"
@@ -500,16 +500,13 @@ pub(super) async fn full_events_channel_delivers_terminal_error_on_next_event() 
     struct HookResetGuard;
     impl Drop for HookResetGuard {
         fn drop(&mut self) {
-            *crate::websocket::BLOCKED_EVENT_SEND_HOOK
-                .lock()
-                .expect("blocked event send hook lock poisoned") = None;
+            *crate::websocket::BLOCKED_EVENT_SEND_HOOK.lock_unpoisoned() = None;
         }
     }
 
     let blocked_on_send = Arc::new(tokio::sync::Notify::new());
-    *crate::websocket::BLOCKED_EVENT_SEND_HOOK
-        .lock()
-        .expect("blocked event send hook lock poisoned") = Some(Arc::clone(&blocked_on_send));
+    *crate::websocket::BLOCKED_EVENT_SEND_HOOK.lock_unpoisoned() =
+        Some(Arc::clone(&blocked_on_send));
     let _hook_guard = HookResetGuard;
 
     let mut connection = crate::connect_bound(
@@ -546,7 +543,7 @@ pub(super) async fn full_events_channel_delivers_terminal_error_on_next_event() 
         "WebSocket peer must observe Close frame during close grace even when events channel is full"
     );
     assert!(
-        connection.terminal_error.lock().unwrap().is_some(),
+        connection.terminal_error.lock_unpoisoned().is_some(),
         "terminal error must be recorded in the fallback slot when events channel is full"
     );
 

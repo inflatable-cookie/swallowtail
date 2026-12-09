@@ -2,6 +2,7 @@ use super::state::{LiveLease, ProofArchive, drive};
 use crate::operation_bridge::{BridgeProfile, OperationBridgeRegistry};
 use std::sync::{Arc, Mutex};
 use swallowtail_core::WatcherCleanupCause;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{
     CancellationControl, CleanupOutcome, RuntimeFailure, WatcherBridgeAdmission,
 };
@@ -16,22 +17,16 @@ pub(super) fn shutdown_live(
         return Ok(CleanupOutcome::NotApplicable);
     }
     {
-        let mut gate = live.gate.lock().expect("watcher bridge gate lock poisoned");
+        let mut gate = live.gate.lock_unpoisoned();
         gate.admission = WatcherBridgeAdmission::Closed;
     }
     drop(live.cancel.request());
-    drop(
-        live.route
-            .lock()
-            .expect("watcher route lock poisoned")
-            .take(),
-    );
+    drop(live.route.lock_unpoisoned().take());
     let turn = live.turn.clone();
     let generation = live.generation;
     let kinds = live.proof.snapshot();
     proof_archive
-        .lock()
-        .expect("watcher bridge proof archive lock poisoned")
+        .lock_unpoisoned()
         .retire_proof(turn.clone(), kinds);
     registry.forget(BridgeProfile::Watcher, &turn, generation.get());
     registry.close_listener_if_idle(&turn);

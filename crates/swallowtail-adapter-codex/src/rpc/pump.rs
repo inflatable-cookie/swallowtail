@@ -42,8 +42,7 @@ impl RpcConnection {
             // or observes the closed flag and is refused.
             let _pending = self
                 .pending
-                .lock()
-                .expect("RPC pending-response lock poisoned");
+                .lock_unpoisoned();
             self.closed.store(true, Ordering::SeqCst);
         }
         let cleanup = if exit_ok {
@@ -54,7 +53,7 @@ impl RpcConnection {
                 "Codex app-server process cleanup failed",
             ))
         };
-        *self.cleanup.lock().expect("RPC cleanup lock poisoned") = Some(cleanup.clone());
+        *self.cleanup.lock_unpoisoned() = Some(cleanup.clone());
 
         let terminal = if self.session_cancelled.load(Ordering::SeqCst) {
             TerminalStatus::Cancelled
@@ -70,8 +69,7 @@ impl RpcConnection {
         };
         if let Some(turn) = self
             .active_turn
-            .lock()
-            .expect("active-turn lock poisoned")
+            .lock_unpoisoned()
             .take()
         {
             turn.finish(terminal, cleanup);
@@ -94,16 +92,14 @@ impl RpcConnection {
             let id = id_value.as_u64().ok_or_else(malformed_inbound)?;
             if self
                 .ignored_responses
-                .lock()
-                .expect("ignored-response lock poisoned")
+                .lock_unpoisoned()
                 .remove(&id)
             {
                 return Ok(());
             }
             let sender = self
                 .pending
-                .lock()
-                .expect("RPC pending-response lock poisoned")
+                .lock_unpoisoned()
                 .remove(&id)
                 .ok_or_else(|| {
                     failure(
@@ -129,8 +125,7 @@ impl RpcConnection {
         let params = message.get("params").cloned().unwrap_or(Value::Null);
         let active_turn = {
             self.active_turn
-                .lock()
-                .expect("active-turn lock poisoned")
+                .lock_unpoisoned()
                 .clone()
         };
         if let Some(turn) = active_turn {
@@ -143,8 +138,7 @@ impl RpcConnection {
         } else if let Some(notification) = LifecycleNotification::from_message(method, &params) {
             let mut retained = self
                 .lifecycle_notifications
-                .lock()
-                .expect("lifecycle-notification lock poisoned");
+                .lock_unpoisoned();
             if retained.len() >= MAX_RETAINED_LIFECYCLE_NOTIFICATIONS {
                 retained.pop_front();
             }
@@ -161,8 +155,7 @@ impl RpcConnection {
             .ok_or_else(malformed_inbound)?;
         let turn = self
             .active_turn
-            .lock()
-            .expect("active-turn lock poisoned")
+            .lock_unpoisoned()
             .clone()
             .ok_or_else(|| {
                 failure(
@@ -252,8 +245,7 @@ impl RpcConnection {
         let pending = std::mem::take(
             &mut *self
                 .pending
-                .lock()
-                .expect("RPC pending-response lock poisoned"),
+                .lock_unpoisoned(),
         );
         for (_, sender) in pending {
             sender.complete(Err(error.clone()));
@@ -262,8 +254,7 @@ impl RpcConnection {
 
     fn record_stderr(&self, bytes: &[u8]) {
         self.stderr_tail
-            .lock()
-            .expect("RPC stderr-tail lock poisoned")
+            .lock_unpoisoned()
             .append(bytes);
     }
 
@@ -271,8 +262,7 @@ impl RpcConnection {
         let diagnostic = error.diagnostic();
         let tail = self
             .stderr_tail
-            .lock()
-            .expect("RPC stderr-tail lock poisoned")
+            .lock_unpoisoned()
             .take();
         // The stderr tail is raw provider output: it goes only to the opt-in
         // debug observer, never into the public diagnostic.

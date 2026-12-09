@@ -61,10 +61,10 @@ fn model_catalog_initializes_pages_and_cleans_up() {
 
 #[test]
 fn model_catalog_deadline_closes_and_joins_the_connection() {
-    let recording = std::sync::Arc::new(RecordingHostServices::default());
+    let recording = Arc::new(RecordingHostServices::default());
     let (process, state) = ScriptedAppServer::new(AppServerMode::HoldCatalog);
-    let advancer_state = std::sync::Arc::clone(&state);
-    let advancer_recording = std::sync::Arc::clone(&recording);
+    let advancer_state = Arc::clone(&state);
+    let advancer_recording = Arc::clone(&recording);
     let advancer = std::thread::spawn(move || {
         advancer_state.wait_for_message(|message| {
             message.get("method").and_then(|method| method.as_str()) == Some("model/list")

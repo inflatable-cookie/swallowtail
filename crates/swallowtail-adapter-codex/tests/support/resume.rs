@@ -1,7 +1,10 @@
 use swallowtail_core::{PreflightPlan, SessionAccessPolicy, SessionRef};
 use swallowtail_runtime::{SessionResumeBinding, WorkingResourceRef};
 
-pub fn session_resume_binding(plan: &PreflightPlan, provider_ref: &str) -> SessionResumeBinding {
+pub(crate) fn session_resume_binding(
+    plan: &PreflightPlan,
+    provider_ref: &str,
+) -> SessionResumeBinding {
     session_resume_binding_for(
         plan,
         provider_ref,
@@ -9,7 +12,7 @@ pub fn session_resume_binding(plan: &PreflightPlan, provider_ref: &str) -> Sessi
     )
 }
 
-pub fn session_resume_binding_for(
+pub(crate) fn session_resume_binding_for(
     plan: &PreflightPlan,
     provider_ref: &str,
     working_resource: WorkingResourceRef,

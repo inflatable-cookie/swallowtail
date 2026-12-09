@@ -1,4 +1,9 @@
 //! Private original qualification consumer of the actual prepared/local-host route.
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "examples abbreviate error handling"
+)]
 use futures_executor::block_on;
 use futures_util::{FutureExt, StreamExt, select_biased};
 use serde_json::{Value, json};

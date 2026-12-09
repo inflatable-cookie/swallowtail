@@ -1401,7 +1401,7 @@ struct FakeSdk {
 
 impl FakeSdk {
     fn spawn(
-        local: &swallowtail_host_local::LocalHostServices,
+        local: &LocalHostServices,
         launch: &RegisteredToolProxyLaunch,
         calls: Arc<AtomicUsize>,
     ) -> Self {

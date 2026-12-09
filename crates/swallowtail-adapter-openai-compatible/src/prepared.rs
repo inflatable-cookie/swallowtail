@@ -44,6 +44,10 @@ pub struct PreparationInput {
 /// The descriptor advertises available roles. Each prepared instance narrows
 /// those roles to the operations available on its selected endpoint.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn driver_descriptor() -> DriverDescriptor {
     DriverDescriptor::new(
         AdapterIdentity::new(
@@ -94,6 +98,10 @@ pub struct PreparedChat {
 /// # Errors
 ///
 /// Rejects credentials, audience, or access evidence that disagree with the selected endpoint.
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn prepare(
     endpoint: EndpointDescriptor,
     input: PreparationInput,
@@ -353,6 +361,10 @@ impl PreparedRun {
     ///
     /// Returns a safe failure when the operation cannot start. Stream and
     /// teardown outcomes are delivered by the run handle.
+    #[expect(
+        clippy::unused_async,
+        reason = "public entry point; callers await it and run::start is synchronous today"
+    )]
     pub async fn start_run(
         &self,
         services: HostServices,

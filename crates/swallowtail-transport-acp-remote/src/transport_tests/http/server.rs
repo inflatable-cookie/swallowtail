@@ -10,6 +10,7 @@ use hyper_util::rt::{TokioExecutor, TokioIo};
 use std::collections::VecDeque;
 use std::convert::Infallible;
 use std::sync::{Arc, Mutex};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_protocol_acp::Message;
 use tokio::net::TcpListener;
 
@@ -59,13 +60,13 @@ async fn serve_request(
         .and_then(|value| value.to_str().ok())
         .is_some_and(|value| value.contains("affinity=opaque-cookie"))
     {
-        evidence.lock().unwrap().cookie_seen = true;
+        evidence.lock_unpoisoned().cookie_seen = true;
     }
     if method == http::Method::GET {
         return Ok(open_stream(state, session).await);
     }
     if method == http::Method::DELETE {
-        evidence.lock().unwrap().delete_seen = true;
+        evidence.lock_unpoisoned().delete_seen = true;
         return Ok(empty_response());
     }
     let body = request.into_body().collect().await.unwrap().to_bytes();
@@ -96,14 +97,14 @@ async fn serve_request(
             empty_response()
         }
         Message::Response { id, .. } if id == &serde_json::json!(99) => {
-            evidence.lock().unwrap().callback_session_seen = headers
+            evidence.lock_unpoisoned().callback_session_seen = headers
                 .get("acp-session-id")
                 .and_then(|value| value.to_str().ok())
                 == Some("session-private");
             empty_response()
         }
         Message::Notification { method, .. } if method == "session/cancel" => {
-            evidence.lock().unwrap().cancel_seen = true;
+            evidence.lock_unpoisoned().cancel_seen = true;
             empty_response()
         }
         _ => panic!("unexpected raw-corpus client message"),

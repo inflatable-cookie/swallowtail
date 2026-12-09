@@ -21,6 +21,7 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use std::thread::{self, Thread};
 use std::time::{Duration, Instant};
+use swallowtail_core::sync::MutexExt as _;
 
 /// Wall-clock grace a host with no [`TimeService`] gives one teardown.
 const FALLBACK_GRACE: Duration = Duration::from_millis(100);
@@ -151,12 +152,7 @@ impl ParkedTimer {
                     thread::park_timeout(end - now);
                 }
                 worker.elapsed.store(true, Ordering::SeqCst);
-                if let Some(waker) = worker
-                    .waker
-                    .lock()
-                    .expect("teardown timer waker lock poisoned")
-                    .take()
-                {
+                if let Some(waker) = worker.waker.lock_unpoisoned().take() {
                     waker.wake();
                 }
             });
@@ -179,11 +175,7 @@ impl ParkedTimer {
         if self.shared.elapsed.load(Ordering::SeqCst) {
             return true;
         }
-        *self
-            .shared
-            .waker
-            .lock()
-            .expect("teardown timer waker lock poisoned") = Some(context.waker().clone());
+        *self.shared.waker.lock_unpoisoned() = Some(context.waker().clone());
         // The thread can finish between the first check and the registration.
         self.shared.elapsed.load(Ordering::SeqCst)
     }

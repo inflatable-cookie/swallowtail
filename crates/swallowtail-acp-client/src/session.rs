@@ -10,6 +10,7 @@ use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, Ordering},
 };
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{CancellationScope, ExecutionHostId, SafeDiagnostic, SessionRef};
 use swallowtail_runtime::{
     BoxFuture, CancellationAcknowledgement, CancellationControl, CleanupOutcome, CredentialLease,
@@ -170,7 +171,7 @@ pub async fn open_acp_session<F, Fut>(
 ) -> Result<AcpSessionHandle, Box<(RuntimeFailure, ResourceLease)>>
 where
     F: FnOnce(Arc<AcpConnection>) -> Fut,
-    Fut: std::future::Future<Output = Result<String, RuntimeFailure>>,
+    Fut: Future<Output = Result<String, RuntimeFailure>>,
 {
     open_acp_session_with_hooks(transport, context, Arc::new(StandardAcpHooks), handshake).await
 }
@@ -184,7 +185,7 @@ pub async fn open_acp_session_with_hooks<F, Fut>(
 ) -> Result<AcpSessionHandle, Box<(RuntimeFailure, ResourceLease)>>
 where
     F: FnOnce(Arc<AcpConnection>) -> Fut,
-    Fut: std::future::Future<Output = Result<String, RuntimeFailure>>,
+    Fut: Future<Output = Result<String, RuntimeFailure>>,
 {
     let AcpSessionOpenContext {
         scope,
@@ -291,12 +292,7 @@ impl InteractiveSessionHandle for AcpSessionHandle {
             services.require_execution_host(&self.execution_host_id)?;
             validate_turn(&request, self.config.turn_validation, diagnostics)?;
             reap_finished(&self.active).await?;
-            if self
-                .active
-                .lock()
-                .expect("ACP active-task lock poisoned")
-                .is_some()
-            {
+            if self.active.lock_unpoisoned().is_some() {
                 return Err((diagnostics.turn_active)());
             }
             // Validate task service and scope BEFORE registering the active turn
@@ -364,7 +360,7 @@ impl InteractiveSessionHandle for AcpSessionHandle {
                     return Err(error);
                 }
             };
-            *self.active.lock().expect("ACP active-task lock poisoned") = Some(ActiveTask {
+            *self.active.lock_unpoisoned() = Some(ActiveTask {
                 turn: Arc::clone(&turn_sink),
                 task: Some(task),
             });
@@ -399,11 +395,7 @@ impl InteractiveSessionHandle for AcpSessionHandle {
             request,
             services,
             Box::pin(async move {
-                let active = self
-                    .active
-                    .lock()
-                    .expect("ACP active-task lock poisoned")
-                    .take();
+                let active = self.active.lock_unpoisoned().take();
                 if let Some(mut active) = active {
                     if !active.turn.is_finished() {
                         active.turn.mark_cancelled();
@@ -477,7 +469,7 @@ fn validate_turn(
 
 async fn reap_finished(active: &ActiveSlot) -> Result<(), RuntimeFailure> {
     let finished = {
-        let mut active = active.lock().expect("ACP active-task lock poisoned");
+        let mut active = active.lock_unpoisoned();
         if active
             .as_ref()
             .is_some_and(|active| active.turn.is_finished())

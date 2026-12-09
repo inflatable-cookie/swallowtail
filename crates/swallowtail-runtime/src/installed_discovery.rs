@@ -135,6 +135,10 @@ pub async fn probe_installed_executable_version(
 ///
 /// Use this when a provider executable requires extra flags (such as
 /// `--no-auto-update`) during version discovery to prevent side effects.
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub async fn probe_installed_executable_version_with_arguments(
     request: InstalledExecutableDiscoveryRequest,
     services: HostServices,
@@ -204,6 +208,10 @@ pub async fn probe_installed_executable_version_with_arguments(
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 async fn probe_process(
     request: &InstalledExecutableDiscoveryRequest,
     services: HostServices,
@@ -1012,7 +1020,7 @@ mod tests {
         polls_left: usize,
     }
 
-    impl std::future::Future for LateObservation {
+    impl Future for LateObservation {
         type Output = crate::DeadlineObservation;
 
         fn poll(

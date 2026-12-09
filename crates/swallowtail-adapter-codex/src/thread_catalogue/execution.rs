@@ -48,7 +48,7 @@ pub(super) fn require_catalogue_version(
 
 fn control_before_dispatch(
     operation: pipeline::Operation,
-    cancellation: &swallowtail_runtime::ImmediateCancellation,
+    cancellation: &ImmediateCancellation,
     deadline: Option<Deadline>,
     services: &HostServices,
 ) -> Result<(), ProviderSessionOperationFailure> {
@@ -162,7 +162,10 @@ pub(super) fn cleanup_or(
     cleanup: CleanupOutcome,
     otherwise: ProviderSessionOperationFailure,
 ) -> ProviderSessionOperationFailure {
-    finish::<()>(Err(otherwise.clone()), cleanup).unwrap_err()
+    match finish::<()>(Err(otherwise.clone()), cleanup) {
+        Err(failure) => failure,
+        Ok(()) => otherwise,
+    }
 }
 
 pub(super) fn from_runtime(

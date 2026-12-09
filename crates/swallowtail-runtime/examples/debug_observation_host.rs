@@ -1,3 +1,12 @@
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "examples abbreviate error handling"
+)]
+#![allow(
+    missing_docs,
+    reason = "examples are illustrative programs, not documented API"
+)]
 use std::sync::{Arc, Mutex};
 use swallowtail_core::{Diagnostic, ExecutionHostId, SafeDiagnostic};
 use swallowtail_runtime::{

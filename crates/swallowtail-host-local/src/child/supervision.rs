@@ -7,9 +7,14 @@ use std::sync::atomic::AtomicBool;
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{ProcessOutputStream, RuntimeFailure};
 
 impl LocalProcessHandle {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(crate) fn supervise(
         process: LocalProcessParts,
         limits: LocalProcessLimits,
@@ -78,8 +83,7 @@ impl LocalProcessHandle {
             .name("swallowtail-process".to_owned())
             .spawn(move || {
                 let (mut child, mut group_owner, readers) = supervisor_parts
-                    .lock()
-                    .expect("local process supervision lock poisoned")
+                    .lock_unpoisoned()
                     .take()
                     .expect("local process supervision parts must be present");
                 supervise_child(
@@ -94,10 +98,8 @@ impl LocalProcessHandle {
             });
         if supervisor.is_err() {
             stdin_coordinator.shutdown_and_join();
-            if let Some((mut child, mut group_owner, readers)) = supervision_slot
-                .lock()
-                .expect("local process supervision lock poisoned")
-                .take()
+            if let Some((mut child, mut group_owner, readers)) =
+                supervision_slot.lock_unpoisoned().take()
             {
                 reader_control.cancel();
                 let _ = cleanup_owned_process(&mut child, &mut group_owner);

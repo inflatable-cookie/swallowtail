@@ -183,11 +183,14 @@ impl OpenCodePreparedSession {
                 request.working_resource().cloned(),
                 ProviderSessionBindingOrigin::Created,
             )
-            .await
         })
     }
 
     /// Builds an exact retained-session load request with bounded replay.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub fn load_request(
         &self,
         request_id: swallowtail_runtime::RequestId,
@@ -216,6 +219,10 @@ impl OpenCodePreparedSession {
         Ok(self.clone().load_prepared_session(request, services))
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(crate) fn load_prepared_session(
         self,
         request: LoadSessionRequest,
@@ -240,13 +247,16 @@ impl OpenCodePreparedSession {
                         .clone(),
                 ),
                 ProviderSessionBindingOrigin::Loaded,
-            )
-            .await?;
+            )?;
             Ok(LoadedSession::new(replay, handle))
         })
     }
 
     /// Builds an exact retained-session resume request without replay.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub fn resume_request(
         &self,
         request_id: swallowtail_runtime::RequestId,
@@ -288,7 +298,6 @@ impl OpenCodePreparedSession {
                 Some(request.working_resource().clone()),
                 ProviderSessionBindingOrigin::Resumed,
             )
-            .await
         }))
     }
 

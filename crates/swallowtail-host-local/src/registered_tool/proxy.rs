@@ -21,6 +21,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
+use swallowtail_core::sync::{CondvarExt as _, MutexExt as _};
 use swallowtail_runtime::{
     Deadline, RegisteredToolBridgeLease, RegisteredToolCallId, RegisteredToolCallRequest,
     RegisteredToolExecutionKind, RegisteredToolOperationKernel, RegisteredToolPayload,
@@ -42,7 +43,7 @@ struct ProxyState {
     selection: RegisteredToolSelection,
     time: Arc<dyn TimeService>,
     open_deadline: Deadline,
-    connection_claimed: std::sync::atomic::AtomicU64,
+    connection_claimed: AtomicU64,
     rendezvous_claimed: AtomicBool,
     rendezvous: Mutex<Option<Arc<RendezvousState>>>,
     closed: AtomicBool,
@@ -128,7 +129,7 @@ impl RegisteredToolProxyServer {
             ));
         }
         let deadline = Instant::now() + wait_bound;
-        let mut ready = self.state.ready.lock().expect("proxy ready lock poisoned");
+        let mut ready = self.state.ready.lock_unpoisoned();
         while !*ready && !self.state.closed.load(Ordering::Acquire) {
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
@@ -141,8 +142,7 @@ impl RegisteredToolProxyServer {
             let (next, timeout) = self
                 .state
                 .ready_changed
-                .wait_timeout(ready, remaining)
-                .expect("proxy ready wait lock poisoned");
+                .wait_timeout_unpoisoned(ready, remaining);
             ready = next;
             if timeout.timed_out() {
                 return Err(readiness_failure(
@@ -184,22 +184,12 @@ impl RegisteredToolProxyServer {
             connect_timeout_millis(self.state.open_deadline, self.state.time.now()),
         );
         let rendezvous = RegisteredToolProxyRendezvous::create(document)?;
-        *self
-            .state
-            .rendezvous
-            .lock()
-            .expect("proxy rendezvous lock poisoned") = Some(Arc::clone(&rendezvous.state));
+        *self.state.rendezvous.lock_unpoisoned() = Some(Arc::clone(&rendezvous.state));
         Ok(rendezvous)
     }
 
     fn expire_rendezvous(&self) {
-        if let Some(rendezvous) = self
-            .state
-            .rendezvous
-            .lock()
-            .expect("proxy rendezvous lock poisoned")
-            .as_ref()
-        {
+        if let Some(rendezvous) = self.state.rendezvous.lock_unpoisoned().as_ref() {
             rendezvous.expire();
         }
     }
@@ -210,12 +200,7 @@ impl RegisteredToolProxyServer {
         self.state.closed.store(true, Ordering::Release);
         self.expire_rendezvous();
         self.state.ready_changed.notify_all();
-        drop(
-            self.route
-                .lock()
-                .expect("proxy thread lock poisoned")
-                .take(),
-        );
+        drop(self.route.lock_unpoisoned().take());
     }
 }
 
@@ -229,7 +214,7 @@ impl Drop for RegisteredToolProxyServer {
 ///
 /// The file is never serializable or cloneable. Its contents are removed by a
 /// courier's first reader and the path is removed again at drop or expiry.
-pub struct RegisteredToolProxyRendezvous {
+pub(crate) struct RegisteredToolProxyRendezvous {
     state: Arc<RendezvousState>,
 }
 
@@ -275,13 +260,13 @@ impl RegisteredToolProxyRendezvous {
 
     /// Returns the non-authoritative path passed to the courier.
     #[must_use]
-    pub fn path(&self) -> &Path {
+    pub(crate) fn path(&self) -> &Path {
         &self.state.path
     }
 
     /// Returns exactly the fixed wire tag and rendezvous path arguments.
     #[must_use]
-    pub fn courier_arguments(&self) -> [String; 2] {
+    pub(crate) fn courier_arguments(&self) -> [String; 2] {
         [
             swallowtail_runtime::REGISTERED_TOOL_PROXY_WIRE_TAG.to_owned(),
             self.state.path.to_string_lossy().into_owned(),
@@ -289,7 +274,7 @@ impl RegisteredToolProxyRendezvous {
     }
 
     /// Expires the rendezvous at the ready barrier.
-    pub fn expire(&self) {
+    pub(crate) fn expire(&self) {
         if !self.state.expired.swap(true, Ordering::AcqRel) {
             remove_rendezvous(&self.state.path, &self.state.directory);
         }
@@ -399,15 +384,10 @@ fn dispatch_request(state: &Arc<ProxyState>, body: &[u8]) -> (u16, Vec<u8>) {
                     error(Some(id), -32006, "Registered-tool proxy is not ready"),
                 );
             }
-            let mut ready = state.ready.lock().expect("proxy ready lock poisoned");
+            let mut ready = state.ready.lock_unpoisoned();
             *ready = true;
             state.ready_changed.notify_all();
-            if let Some(rendezvous) = state
-                .rendezvous
-                .lock()
-                .expect("proxy rendezvous lock poisoned")
-                .as_ref()
-            {
+            if let Some(rendezvous) = state.rendezvous.lock_unpoisoned().as_ref() {
                 rendezvous.expire();
             }
             (200, result(id, initialize_result()))
@@ -447,7 +427,7 @@ fn dispatch_request(state: &Arc<ProxyState>, body: &[u8]) -> (u16, Vec<u8>) {
 }
 
 fn is_ready(state: &ProxyState) -> bool {
-    *state.ready.lock().expect("proxy ready lock poisoned")
+    *state.ready.lock_unpoisoned()
 }
 
 fn readiness_failure(state: &ProxyState, code: &'static str, reason: &str) -> RuntimeFailure {

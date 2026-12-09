@@ -268,10 +268,17 @@ impl ClaudeAgentSdkPackageNativePair {
     /// Every maintained coupled pair, ordered by publication. The
     /// unpublished `0.3.297`, `0.3.298`, `0.3.313` and `0.3.320` points are absent.
     pub const MAINTAINED: [Self; MAINTAINED_PAIRS.len()] = {
+        // Every index must fit the `u8` ordinal.
+        assert!(MAINTAINED_PAIRS.len() <= 256);
         let mut pairs = [Self(0); MAINTAINED_PAIRS.len()];
         let mut index = 0;
         while index < MAINTAINED_PAIRS.len() {
-            pairs[index] = Self(index as u8);
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "the assertion above bounds the index below 256"
+            )]
+            let ordinal = index as u8;
+            pairs[index] = Self(ordinal);
             index += 1;
         }
         pairs
@@ -321,6 +328,10 @@ fn sdk_gap_version(value: &str) -> Option<InterfaceVersion> {
 
 /// Parses one exact SDK wrapper package semantic-version binding.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn claude_agent_sdk_package_binding(value: &str) -> Option<InterfaceVersionBinding> {
     swallowtail_runtime::parse_semantic_version_binding(
         &InterfaceVersionAxis::new(CLAUDE_AGENT_SDK_PACKAGE_AXIS)
@@ -331,6 +342,10 @@ pub fn claude_agent_sdk_package_binding(value: &str) -> Option<InterfaceVersionB
 
 /// Parses one exact native binary semantic-version binding.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn claude_agent_sdk_native_binding(value: &str) -> Option<InterfaceVersionBinding> {
     swallowtail_runtime::parse_semantic_version_binding(
         &InterfaceVersionAxis::new(CLAUDE_AGENT_SDK_NATIVE_AXIS)
@@ -341,6 +356,10 @@ pub fn claude_agent_sdk_native_binding(value: &str) -> Option<InterfaceVersionBi
 
 /// Parses one exact Node runtime semantic-version binding.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn claude_agent_sdk_node_binding(value: &str) -> Option<InterfaceVersionBinding> {
     swallowtail_runtime::parse_semantic_version_binding(
         &InterfaceVersionAxis::new(CLAUDE_AGENT_SDK_NODE_AXIS)
@@ -351,6 +370,10 @@ pub fn claude_agent_sdk_node_binding(value: &str) -> Option<InterfaceVersionBind
 
 /// Binds the exact opaque sidecar wire identity.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn claude_agent_sdk_wire_binding(value: &str) -> Option<InterfaceVersionBinding> {
     if value != CLAUDE_AGENT_SDK_WIRE {
         return None;
@@ -364,6 +387,10 @@ pub fn claude_agent_sdk_wire_binding(value: &str) -> Option<InterfaceVersionBind
 
 /// Binds the exact opaque sidecar source tag.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn claude_agent_sdk_sidecar_binding(value: &str) -> Option<InterfaceVersionBinding> {
     if value != CLAUDE_AGENT_SDK_SIDECAR_SOURCE_TAG {
         return None;
@@ -379,6 +406,10 @@ pub fn claude_agent_sdk_sidecar_binding(value: &str) -> Option<InterfaceVersionB
 /// unpublished interior points are explicit claim exclusions, so they assess
 /// incompatible even though the segment spans them arithmetically.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn claude_agent_sdk_package_claim() -> InterfaceCompatibilityClaim {
     window_claim(
         "claude-agent.sdk.package-window-1",
@@ -400,6 +431,10 @@ pub fn claude_agent_sdk_package_claim() -> InterfaceCompatibilityClaim {
 /// unpublished interior points are explicit claim exclusions, so they assess
 /// incompatible even though the segment spans them arithmetically.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn claude_agent_sdk_native_claim() -> InterfaceCompatibilityClaim {
     window_claim(
         "claude-agent.sdk.native-window-1",
@@ -419,6 +454,10 @@ pub fn claude_agent_sdk_native_claim() -> InterfaceCompatibilityClaim {
 
 /// Returns the qualified-only Node runtime claim through current Node 22.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn claude_agent_sdk_node_claim() -> InterfaceCompatibilityClaim {
     InterfaceCompatibilityClaim::new(
         InterfaceCompatibilityClaimId::new("claude-agent.sdk.node-window-1")
@@ -443,6 +482,10 @@ pub fn claude_agent_sdk_node_claim() -> InterfaceCompatibilityClaim {
 
 /// Returns the qualified-only one-point sidecar wire claim.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn claude_agent_sdk_wire_claim() -> InterfaceCompatibilityClaim {
     claim(
         "claude-agent.sdk.wire-v1",
@@ -455,6 +498,10 @@ pub fn claude_agent_sdk_wire_claim() -> InterfaceCompatibilityClaim {
 
 /// Returns the qualified-only one-point sidecar source-tag claim.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn claude_agent_sdk_sidecar_claim() -> InterfaceCompatibilityClaim {
     claim(
         "claude-agent.sdk.sidecar-v1",
@@ -466,6 +513,10 @@ pub fn claude_agent_sdk_sidecar_claim() -> InterfaceCompatibilityClaim {
     )
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(crate) fn validate_claude_agent_sdk_plan_versions(
     plan: &PreflightPlan,
 ) -> Result<(), RuntimeFailure> {
@@ -569,6 +620,10 @@ fn claim(
     window_claim_versions(id, axis, scheme, version.clone(), version)
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn window_claim(
     id: &str,
     axis: InterfaceVersionAxis,
@@ -614,6 +669,10 @@ fn window_claim_versions(
     window_claim_versions_with_exclusions(id, axis, scheme, baseline, current, [])
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn window_claim_versions_with_exclusions(
     id: &str,
     axis: InterfaceVersionAxis,

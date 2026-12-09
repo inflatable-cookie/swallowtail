@@ -4,6 +4,7 @@ use crate::registered_tool::LiveRegisteredLease;
 use crate::watcher_bridge::LiveWatcherLease;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{CleanupOutcome, RuntimeFailure, RuntimeTurnId};
 
 use super::listener::{
@@ -13,7 +14,7 @@ use super::listener::{
 
 /// Closed profile one operation-bridge lease belongs to.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub enum BridgeProfile {
+pub(crate) enum BridgeProfile {
     /// The Contract 060 watcher profile.
     Watcher,
     /// The Contract 063 registered-tool profile.
@@ -23,7 +24,7 @@ pub enum BridgeProfile {
 impl BridgeProfile {
     /// Returns a stable public label.
     #[must_use]
-    pub const fn as_str(self) -> &'static str {
+    pub(crate) const fn as_str(self) -> &'static str {
         match self {
             Self::Watcher => "watcher",
             Self::RegisteredTool => "registered-tool",
@@ -107,9 +108,7 @@ impl Default for OperationBridgeRegistry {
 
 impl OperationBridgeRegistry {
     fn locked(&self) -> MutexGuard<'_, RegistryState> {
-        self.state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.state.lock_unpoisoned()
     }
 
     /// Reserves the next shared generation for one profile on one turn.

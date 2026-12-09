@@ -65,6 +65,10 @@ impl CodexRegisteredToolRuntime {
     ///
     /// The lease reaches ready before `turn/start` is sent, so a registered
     /// failure never leaves a provider turn running without its tool seam.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(crate) async fn open_turn(
         &self,
         services: &HostServices,

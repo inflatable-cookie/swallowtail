@@ -6,6 +6,7 @@ use futures_executor::block_on;
 use http::{handshake, open, post, spin_until, start_body, tool_watcher_id, wait_body};
 use std::thread;
 use std::time::Duration;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{SafeDiagnostic, WatcherCleanupCause};
 use swallowtail_runtime::{CleanupOutcome, RuntimeFailure, WatcherBridgeHostService};
 
@@ -87,9 +88,10 @@ fn close_propagates_stop_and_join_failure() {
     watcher.start_hold.release();
     watcher.wait_hold.release();
     let lease = open(&bridge, "turn-fail");
-    *watcher.stop_all_error.lock().expect("error") = Some(RuntimeFailure::new(
-        SafeDiagnostic::new("fixture.bridge.stop_failed", "Fixture stop failed"),
-    ));
+    *watcher.stop_all_error.lock_unpoisoned() = Some(RuntimeFailure::new(SafeDiagnostic::new(
+        "fixture.bridge.stop_failed",
+        "Fixture stop failed",
+    )));
     let failure = block_on(bridge.close(lease, WatcherCleanupCause::Failed))
         .expect_err("close surfaces host failure");
     assert_eq!(failure.diagnostic().code(), "fixture.bridge.stop_failed");

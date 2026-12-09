@@ -129,7 +129,7 @@ impl LocalHostServices {
     /// The outer selected-host lifecycle must call this after operation work
     /// and outside the task tree. It does not cancel issued or accepted work
     /// and may wait for it to settle. Calling it again is harmless.
-    pub fn shutdown_task_reapers(&self) -> Result<(), swallowtail_runtime::RuntimeFailure> {
+    pub fn shutdown_task_reapers(&self) -> Result<(), RuntimeFailure> {
         self.task_reaper_owner.shutdown()
     }
 

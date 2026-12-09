@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{HostServices, RuntimeFailure, ScopeId};
 use swallowtail_transport_http::{
     BodyDecoder, HttpRequest, HttpTransport, Method, SecretHeader, StreamError, StreamItem,
@@ -91,19 +92,13 @@ impl Gateway {
     }
 
     pub(super) fn arm(&self, budget: Arc<PromptBudget>) {
-        let mut active = self.state.active.lock().expect("gateway lock poisoned");
+        let mut active = self.state.active.lock_unpoisoned();
         *active = Some(budget);
     }
 
     fn signal_stop(&self) {
         self.state.stopping.store(true, Ordering::SeqCst);
-        if let Some(active) = self
-            .state
-            .active
-            .lock()
-            .expect("gateway lock poisoned")
-            .take()
-        {
+        if let Some(active) = self.state.active.lock_unpoisoned().take() {
             active.close();
         }
         if let Some(worker) = self.worker.as_ref() {
@@ -136,7 +131,7 @@ fn serve(listener: TcpListener, state: &State, target: &Target) {
     while !state.stopping.load(Ordering::SeqCst) {
         match listener.accept() {
             Ok((mut stream, _)) => {
-                let active = state.active.lock().expect("gateway lock poisoned").clone();
+                let active = state.active.lock_unpoisoned().clone();
                 let _ = serve_request(&mut stream, active.as_deref(), state, target);
             }
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
@@ -311,6 +306,10 @@ fn read_request(client: &mut Client<'_>, target: &Target) -> io::Result<Option<V
     Ok(Some(body))
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 async fn forward(
     client: &mut Client<'_>,
     target: &Target,
@@ -398,6 +397,10 @@ fn response_head(status: u32, content_type: &str) -> String {
     )
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn reject(client: &mut Client<'_>, status: u32, message: &'static str) -> io::Result<()> {
     let mut response = response_head(status, "application/json");
     write!(response, r#"{{"error":{{"message":"{message}"}}}}"#)

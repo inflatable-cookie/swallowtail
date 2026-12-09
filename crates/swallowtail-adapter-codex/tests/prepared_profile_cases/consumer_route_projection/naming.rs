@@ -83,7 +83,6 @@ pub(super) fn operation_shape(identity: &ConsumerRouteRowIdentity) -> &'static s
     match semantic_id(identity) {
         "feature.model-catalogue" => "model-catalogue",
         "feature.structured-run" => "structured-run",
-        "feature.interactive-session" => "interactive-session",
         "feature.streaming-events" | "feature.usage-evidence" | "feature.activity-observation" => {
             "route-observation"
         }
@@ -105,7 +104,8 @@ pub(super) fn operation_shape(identity: &ConsumerRouteRowIdentity) -> &'static s
         | "feature.bounded-workspace-text-write"
         | "feature.external-search"
         | "feature.prepared-facade" => "route-capability",
-        "control.model-selection"
+        "feature.interactive-session"
+        | "control.model-selection"
         | "control.reasoning-selection"
         | "control.session-options"
         | "control.tool-declarations"

@@ -260,7 +260,7 @@ fn probe_with_cancellation(cancellation: DiscoveryCancellation) -> CodexPreparat
 
 fn services(
     host: ExecutionHostId,
-    process: Arc<dyn swallowtail_runtime::ProcessService>,
+    process: Arc<dyn ProcessService>,
 ) -> swallowtail_runtime::HostServices {
     host_services_for(host, process).with_time(Arc::new(swallowtail_testkit::FakeClock::default()))
 }

@@ -155,6 +155,10 @@ impl Attachment {
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn check_plan<'a>(
     plan: &'a PreflightPlan,
     services: &HostServices,
@@ -204,6 +208,10 @@ impl Read<'_> {
         Ok(())
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(super) async fn execute_raw(
         &self,
         request: HttpRequest,

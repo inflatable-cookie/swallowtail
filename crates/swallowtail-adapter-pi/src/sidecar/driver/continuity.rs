@@ -38,6 +38,10 @@ pub(super) struct AttachedSession {
 }
 
 impl PiSdkSidecarDriver {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(super) async fn attach(
         &self,
         plan: PreflightPlan,

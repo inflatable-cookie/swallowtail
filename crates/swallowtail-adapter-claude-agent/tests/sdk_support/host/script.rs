@@ -283,25 +283,22 @@ fn open(scenario: SdkScenario, state: &mut ProcessState, id: &str, params: &Valu
                 .expect("account object")
                 .insert("subscriptionTypePresent".to_owned(), json!(false));
         }
-        SdkScenario::AccountNotFirstParty => data["account"]["apiProvider"] = json!("bedrock"),
-        SdkScenario::ResumeAccountMismatch => data["account"]["apiProvider"] = json!("bedrock"),
+        SdkScenario::AccountNotFirstParty | SdkScenario::ResumeAccountMismatch => {
+            data["account"]["apiProvider"] = json!("bedrock");
+        }
         SdkScenario::AccountIdentityLeak => {
             data["account"]["email"] = json!("person@example.test");
         }
         SdkScenario::IdentityMismatch => data["sdkVersion"] = json!("0.3.258"),
         SdkScenario::CwdMismatch => data["cwd"] = json!("/fixture/elsewhere"),
-        SdkScenario::CanonicalModel => {
+        SdkScenario::CanonicalModel | SdkScenario::BothIds => {
             data["supportedModels"] = json!([FIXTURE_MODEL, "claude-sonnet-5-20250929"]);
         }
         SdkScenario::AliasOnly => data["supportedModels"] = json!([FIXTURE_MODEL]),
         SdkScenario::CanonicalOnly => {
             data["supportedModels"] = json!(["claude-sonnet-5-20250929"]);
         }
-        SdkScenario::BothIds => {
-            data["supportedModels"] = json!([FIXTURE_MODEL, "claude-sonnet-5-20250929"]);
-        }
         SdkScenario::NeitherIds => data["supportedModels"] = json!(["claude-opus-5"]),
-        SdkScenario::MissingModel | SdkScenario::UnsupportedModel => {}
         SdkScenario::EmptySupportedModels => data["supportedModels"] = json!([]),
         SdkScenario::NewerNode => data["nodeVersion"] = json!("26.7.0"),
         SdkScenario::ToolsWidened => data["tools"] = json!(["Read", "Glob", "Grep", "Bash"]),
@@ -329,6 +326,7 @@ fn open(scenario: SdkScenario, state: &mut ProcessState, id: &str, params: &Valu
         SdkScenario::McpOptionalFail => {
             data["mcpServerStatus"] = mcp_status_echo(params, "failed", Some("mcp_server_failed"));
         }
+        // Missing and unsupported models leave the fixture unchanged.
         _ => {}
     }
     state.open_effort = params
@@ -517,16 +515,7 @@ fn query(scenario: SdkScenario, state: &mut ProcessState, id: &str) {
                        "toolName": "Read"}),
             );
         }
-        SdkScenario::BashAdmission => {
-            push(
-                state,
-                json!({"type": "callback", "id": "cb-1", "callback": "can_use_tool",
-                       "toolName": "Bash", "command": "git status --porcelain",
-                       "commandByteLength": 22,
-                       "description": "inspect the working tree", "truncated": false}),
-            );
-        }
-        SdkScenario::UnadmittedToolAdmission => {
+        SdkScenario::BashAdmission | SdkScenario::UnadmittedToolAdmission => {
             push(
                 state,
                 json!({"type": "callback", "id": "cb-1", "callback": "can_use_tool",

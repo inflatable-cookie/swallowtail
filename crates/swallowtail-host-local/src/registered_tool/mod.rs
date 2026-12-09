@@ -248,13 +248,13 @@ impl LocalRegisteredToolBridgeHostService {
     ) -> Result<RegisteredToolProxyLaunch, RuntimeFailure> {
         let live = self.live_for(lease)?;
         let proxy = live.proxy.as_ref().ok_or_else(|| {
-            RuntimeFailure::new(swallowtail_core::SafeDiagnostic::new(
+            RuntimeFailure::new(SafeDiagnostic::new(
                 "swallowtail.registered_tool.proxy_unavailable",
                 "This registered-tool lease does not select mediated stdio",
             ))
         })?;
         let recipe = lease.selection().proxy_recipe().ok_or_else(|| {
-            RuntimeFailure::new(swallowtail_core::SafeDiagnostic::new(
+            RuntimeFailure::new(SafeDiagnostic::new(
                 "swallowtail.registered_tool.process_recipe_unavailable",
                 "The mediated stdio lease has no resolved courier recipe",
             ))

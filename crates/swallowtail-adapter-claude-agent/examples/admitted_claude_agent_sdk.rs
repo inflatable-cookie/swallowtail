@@ -39,6 +39,11 @@
 //! Provider-free: nothing here starts Node, the SDK, the native binary, a
 //! courier, or a provider session. The example composes the same types and
 //! sequence a consumer host runs, and spends no live route.
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "examples abbreviate error handling"
+)]
 
 use std::sync::Arc;
 use swallowtail_adapter_claude_agent::sdk::{

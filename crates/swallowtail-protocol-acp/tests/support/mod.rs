@@ -1,41 +1,41 @@
 use serde_json::Value;
 
-pub const MAX_FRAME_BYTES: usize = 64 * 1024;
-pub const MAX_TRANSCRIPT_BYTES: usize = 256 * 1024;
-pub const MAX_TRANSCRIPT_FRAMES: usize = 64;
+pub(crate) const MAX_FRAME_BYTES: usize = 64 * 1024;
+pub(crate) const MAX_TRANSCRIPT_BYTES: usize = 256 * 1024;
+pub(crate) const MAX_TRANSCRIPT_FRAMES: usize = 64;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Direction {
+pub(crate) enum Direction {
     ClientToAgent,
     AgentToClient,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Frame {
+pub(crate) struct Frame {
     direction: Direction,
     message: Value,
 }
 
 impl Frame {
-    pub const fn direction(&self) -> Direction {
+    pub(crate) const fn direction(&self) -> Direction {
         self.direction
     }
 
-    pub const fn message(&self) -> &Value {
+    pub(crate) const fn message(&self) -> &Value {
         &self.message
     }
 
-    pub fn method(&self) -> Option<&str> {
+    pub(crate) fn method(&self) -> Option<&str> {
         self.message.get("method").and_then(Value::as_str)
     }
 
-    pub fn id(&self) -> Option<&Value> {
+    pub(crate) fn id(&self) -> Option<&Value> {
         self.message.get("id")
     }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ParseError {
+pub(crate) enum ParseError {
     TranscriptTooLarge,
     FrameTooLarge,
     TooManyFrames,
@@ -46,7 +46,7 @@ pub enum ParseError {
     InvalidMessageShape,
 }
 
-pub fn parse_transcript(input: &str) -> Result<Vec<Frame>, ParseError> {
+pub(crate) fn parse_transcript(input: &str) -> Result<Vec<Frame>, ParseError> {
     if input.len() > MAX_TRANSCRIPT_BYTES {
         return Err(ParseError::TranscriptTooLarge);
     }
@@ -93,7 +93,7 @@ pub fn parse_transcript(input: &str) -> Result<Vec<Frame>, ParseError> {
     Ok(frames)
 }
 
-pub fn parse_json(input: &str) -> Value {
+pub(crate) fn parse_json(input: &str) -> Value {
     assert!(
         input.len() <= MAX_TRANSCRIPT_BYTES,
         "fixture JSON is bounded"
@@ -101,6 +101,6 @@ pub fn parse_json(input: &str) -> Value {
     serde_json::from_str(input).expect("fixture JSON is valid")
 }
 
-pub fn methods(frames: &[Frame]) -> Vec<&str> {
+pub(crate) fn methods(frames: &[Frame]) -> Vec<&str> {
     frames.iter().filter_map(Frame::method).collect()
 }

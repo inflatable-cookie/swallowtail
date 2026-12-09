@@ -14,6 +14,10 @@ use swallowtail_runtime::{
 };
 use swallowtail_transport_http::HttpTransport;
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(super) async fn observe_server(
     input: &OpenCodePreparationInput,
     probe: &OpenCodePreparationProbe,

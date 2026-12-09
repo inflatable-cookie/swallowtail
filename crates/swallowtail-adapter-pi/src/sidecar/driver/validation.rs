@@ -173,7 +173,7 @@ pub(super) fn validate_attachment(
             .ok_or_else(|| plan_mismatch("load capability"))?;
         for constraint in [
             CapabilityConstraint::ReplayMaximumItems(
-                crate::sidecar::replay::MAXIMUM_REPLAY_ITEMS as u32,
+                u32::try_from(crate::sidecar::replay::MAXIMUM_REPLAY_ITEMS).unwrap_or(u32::MAX),
             ),
             CapabilityConstraint::ReplayMaximumBytes(
                 crate::sidecar::replay::MAXIMUM_REPLAY_BYTES as u64,
@@ -330,6 +330,10 @@ fn require_constraint(
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn validate_planned_attachment_services(
     plan: &PreflightPlan,
     services: &HostServices,

@@ -310,7 +310,7 @@ fn watcher_cleanup_stops_cooperative_child_processes() {
     let environment = super::support::environment_ref();
     let resource = WorkingResourceRef::new("fixture.watcher.cooperative-child")
         .expect("working resource is valid");
-    let operation = super::operation_data("sleep-with-cooperative-child-operation");
+    let operation = operation_data("sleep-with-cooperative-child-operation");
     let request = ProcessRequest::new(executable.clone())
         .with_arguments(super::support::fixture_arguments())
         .with_environment([environment.clone()])

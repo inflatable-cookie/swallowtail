@@ -21,7 +21,7 @@ fn session_resume_agreement_is_derived_and_unsupported_deadlines_fail_in_prepara
         profile.request().harness_configuration_posture()
     );
     let (process, state) = ScriptedAppServer::new(AppServerMode::CompleteTurn);
-    let load_services = support::host_services(process);
+    let load_services = host_services(process);
     let loaded = block_on(
         profile
             .load_session(
@@ -55,7 +55,7 @@ fn session_resume_agreement_is_derived_and_unsupported_deadlines_fail_in_prepara
     assert!(state.waited());
 
     let (process, state) = ScriptedAppServer::new(AppServerMode::CompleteTurn);
-    let resume_services = support::host_services(process);
+    let resume_services = host_services(process);
     let handle = block_on(
         profile
             .resume_session(

@@ -99,6 +99,10 @@ impl OperationPolicy {
 
     #[must_use]
     /// Creates an operation policy with provider-side network and search disabled.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub fn offline() -> Self {
         Self::new(
             ExternalNetworkPolicy::Denied,

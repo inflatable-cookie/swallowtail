@@ -2,6 +2,7 @@ use std::num::NonZeroU32;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Poll, Waker};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{Deadline, TimeService};
 
 /// Assigns ordinals at the only forwarding boundary of one submitted prompt.
@@ -49,7 +50,7 @@ impl PromptBudget {
     }
 
     pub(crate) fn admit(&self) -> Result<RequestPermit<'_>, Refusal> {
-        let mut state = self.state.lock().expect("prompt budget lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         if state.stopped || state.in_flight.is_some() || self.deadline_reached() {
             return Err(Refusal::Stopped);
         }
@@ -71,11 +72,7 @@ impl PromptBudget {
     }
 
     pub(super) fn is_stopped(&self) -> bool {
-        self.state
-            .lock()
-            .expect("prompt budget lock poisoned")
-            .stopped
-            || self.deadline_reached()
+        self.state.lock_unpoisoned().stopped || self.deadline_reached()
     }
 
     fn deadline_reached(&self) -> bool {
@@ -88,7 +85,7 @@ impl PromptBudget {
     }
 
     pub(crate) fn confirm_retry(&self, status: u32) -> Option<u32> {
-        let mut state = self.state.lock().expect("prompt budget lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         let (ordinal, observed_status) = state.pending_failure?;
         if observed_status != status {
             return None;
@@ -98,14 +95,11 @@ impl PromptBudget {
     }
 
     pub(crate) fn exhausted(&self) -> bool {
-        self.state
-            .lock()
-            .expect("prompt budget lock poisoned")
-            .refused
+        self.state.lock_unpoisoned().refused
     }
 
     pub(crate) fn close(&self) {
-        let mut state = self.state.lock().expect("prompt budget lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         state.stopped = true;
         if let Some(cancelled) = state.in_flight.as_ref() {
             cancelled.store(true, Ordering::SeqCst);
@@ -114,7 +108,7 @@ impl PromptBudget {
 
     pub(crate) async fn join(&self) {
         std::future::poll_fn(|cx| {
-            let mut state = self.state.lock().expect("prompt budget lock poisoned");
+            let mut state = self.state.lock_unpoisoned();
             if state.in_flight.is_none() {
                 return Poll::Ready(());
             }
@@ -131,11 +125,7 @@ impl RequestPermit<'_> {
     }
 
     pub(crate) fn failed(&self, status: u32) {
-        let mut state = self
-            .budget
-            .state
-            .lock()
-            .expect("prompt budget lock poisoned");
+        let mut state = self.budget.state.lock_unpoisoned();
         state.pending_failure = Some((state.sent, status));
     }
 }
@@ -143,11 +133,7 @@ impl RequestPermit<'_> {
 impl Drop for RequestPermit<'_> {
     fn drop(&mut self) {
         let wake = {
-            let mut state = self
-                .budget
-                .state
-                .lock()
-                .expect("prompt budget lock poisoned");
+            let mut state = self.budget.state.lock_unpoisoned();
             state.in_flight = None;
             state.idle_waiter.take()
         };

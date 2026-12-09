@@ -66,7 +66,7 @@ impl ProviderSessionCursor {
     #[must_use]
     /// Returns the number of unique candidates already observed.
     pub fn observed_candidates(&self) -> u32 {
-        self.seen_candidate_ids.len() as u32
+        u32::try_from(self.seen_candidate_ids.len()).unwrap_or(u32::MAX)
     }
 
     pub(super) const fn seen_candidate_ids(&self) -> &BTreeSet<ProviderSessionCandidateId> {

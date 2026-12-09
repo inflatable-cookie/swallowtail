@@ -195,6 +195,10 @@ pub(super) struct PendingSession {
 }
 
 impl PendingSession {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(in crate::sdk::driver) fn into_handle(
         mut self,
         plan: &PreflightPlan,
@@ -205,7 +209,7 @@ impl PendingSession {
         let runtime_id =
             RuntimeSessionId::new(format!("claude-agent-sdk:{}", self.request_id.as_str()))
                 .expect("validated request id produces a valid sidecar runtime session id");
-        let active: crate::sdk::driver::session::ActiveSlot = Arc::new(Mutex::new(None));
+        let active: session::ActiveSlot = Arc::new(Mutex::new(None));
         let permission_mode = readiness.permission_mode();
         ClaudeAgentSdkSessionHandle {
             request_id: self.request_id,
@@ -256,7 +260,7 @@ impl InteractiveSessionDriver for ClaudeAgentSdkDriver {
         _request: LoadSessionRequest,
         _services: HostServices,
     ) -> BoxFuture<'_, Result<LoadedSession, RuntimeFailure>> {
-        Box::pin(async { Err(crate::sdk::failure::unsupported("session load")) })
+        Box::pin(async { Err(unsupported("session load")) })
     }
 
     fn resume_session(
@@ -343,6 +347,10 @@ impl ClaudeAgentSdkDriver {
     /// Lists provider-owned session metadata for the exact leased working
     /// resource. This operation never opens a provider session and never
     /// treats a listing record as resume authority.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub fn list_sessions(
         &self,
         plan: PreflightPlan,
@@ -465,6 +473,10 @@ impl ClaudeAgentSdkDriver {
         })
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     fn open_with_start(
         &self,
         plan: PreflightPlan,
@@ -694,6 +706,10 @@ impl ClaudeAgentSdkDriver {
     /// It is one future so the caller's deadline covers all of it, and every
     /// acquisition inside is recorded in the guard before the next await.
     #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     async fn acquire_and_start(
         &self,
         plan: &PreflightPlan,
@@ -786,6 +802,10 @@ impl ClaudeAgentSdkDriver {
         Ok((pending, readiness))
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     async fn acquire_and_list(
         &self,
         plan: &PreflightPlan,
@@ -794,7 +814,7 @@ impl ClaudeAgentSdkDriver {
         guard: &OpenGuard,
         lease: crate::sdk::guardian::RecordingLease,
         reservations: Reservations,
-    ) -> Result<(PendingSession, Vec<startup::SessionListing>), RuntimeFailure> {
+    ) -> Result<(PendingSession, Vec<SessionListing>), RuntimeFailure> {
         let _recording = lease;
         let pending = self
             .spawn_session(

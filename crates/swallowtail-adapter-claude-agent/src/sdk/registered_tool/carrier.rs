@@ -217,8 +217,8 @@ fn admits_carrier(selection: &RegisteredToolSelection) -> bool {
             RegisteredToolAttachment::HostMediated,
             RegisteredToolTransport::HostMediatedCallback,
             false,
-        ) => true,
-        (
+        )
+        | (
             RegisteredToolAttachment::MediatedStdioProxy,
             RegisteredToolTransport::PrivateLoopbackHttp,
             true,

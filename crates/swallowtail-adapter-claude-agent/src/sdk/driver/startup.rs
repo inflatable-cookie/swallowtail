@@ -308,6 +308,10 @@ pub(crate) async fn resume(
     .await
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(crate) async fn list(
     connection: &SdkConnection,
     plan: &PreflightPlan,
@@ -388,6 +392,10 @@ fn project_listing(value: &Value, leased_cwd: &str) -> Result<SessionListing, Ru
 }
 
 #[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 async fn start(
     connection: &SdkConnection,
     plan: &PreflightPlan,
@@ -476,6 +484,10 @@ async fn start(
     readiness(response.data.as_ref(), &expected).map_err(OpenFailure::readiness_validation)
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 fn bound_version(plan: &PreflightPlan, axis: &str) -> String {
     plan.interface_versions()
         .find(|binding| binding.axis().as_str() == axis)
@@ -500,6 +512,10 @@ struct Expectation<'a> {
     expected_provider_session_ref: Option<&'a SessionRef>,
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 fn readiness(
     data: Option<&Value>,
     expected: &Expectation<'_>,

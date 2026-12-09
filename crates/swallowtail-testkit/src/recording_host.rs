@@ -489,7 +489,7 @@ impl LoopbackCallbackService for RecordingService {
     fn materialize_credential(
         &self,
         _receipt: &LoopbackCallbackReceipt,
-        _audience: &swallowtail_core::EndpointAudience,
+        _audience: &EndpointAudience,
     ) -> Result<CredentialRef, RuntimeFailure> {
         self.record(RecordedHostCall::LoopbackMaterialize)?;
         Ok(CredentialRef::new("recording.sign-in.credential")
@@ -527,7 +527,7 @@ impl DeviceCodeDisplayService for RecordingService {
     fn materialize_credential(
         &self,
         _receipt: &DeviceAuthorizationReceipt,
-        _audience: &swallowtail_core::EndpointAudience,
+        _audience: &EndpointAudience,
     ) -> Result<CredentialRef, RuntimeFailure> {
         self.record(RecordedHostCall::DeviceMaterialize)?;
         Ok(CredentialRef::new("recording.sign-in.credential")

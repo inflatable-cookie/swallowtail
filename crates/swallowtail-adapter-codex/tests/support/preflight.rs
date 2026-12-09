@@ -18,19 +18,19 @@ mod exec;
 #[path = "preflight/unqualified.rs"]
 mod unqualified;
 
-pub const CODEX_APP_SERVER_TEST_QUALIFIED_VERSION: &str = "0.161.0";
+pub(super) const CODEX_APP_SERVER_TEST_QUALIFIED_VERSION: &str = "0.161.0";
 
-pub use exec::{
+pub(crate) use exec::{
     bind_current_exec_policy, current_exec_policy, exec_policy_for_version, plan, plan_with,
     plan_with_version, unqualified_exec_plan,
 };
-pub use unqualified::unqualified_app_server_plan;
+pub(crate) use unqualified::unqualified_app_server_plan;
 
-pub fn app_server_plan(role: DriverRole) -> PreflightPlan {
+pub(crate) fn app_server_plan(role: DriverRole) -> PreflightPlan {
     app_server_plan_with(role, [], [])
 }
 
-pub fn app_server_plan_with(
+pub(crate) fn app_server_plan_with(
     role: DriverRole,
     optional_capabilities: impl IntoIterator<Item = CapabilityRequirement>,
     optional_host_services: impl IntoIterator<Item = HostServiceKind>,
@@ -46,7 +46,7 @@ pub fn app_server_plan_with(
     )
 }
 
-pub fn app_server_plan_for(
+pub(crate) fn app_server_plan_for(
     role: DriverRole,
     host_id: ExecutionHostId,
     instance_id: ConfiguredInstanceId,
@@ -65,7 +65,7 @@ pub fn app_server_plan_for(
     )
 }
 
-pub fn app_server_plan_for_version(
+pub(crate) fn app_server_plan_for_version(
     role: DriverRole,
     host_id: ExecutionHostId,
     instance_id: ConfiguredInstanceId,
@@ -90,7 +90,7 @@ pub fn app_server_plan_for_version(
 }
 
 /// Builds an interactive-session plan whose preflight binds no model route.
-pub fn app_server_session_plan_without_model_route(
+pub(crate) fn app_server_session_plan_without_model_route(
     optional_capabilities: impl IntoIterator<Item = CapabilityRequirement>,
 ) -> PreflightPlan {
     app_server_plan_for_policy(
@@ -109,7 +109,7 @@ pub fn app_server_session_plan_without_model_route(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn app_server_plan_for_policy(
+pub(super) fn app_server_plan_for_policy(
     role: DriverRole,
     host_id: ExecutionHostId,
     instance_id: ConfiguredInstanceId,
@@ -194,7 +194,7 @@ pub fn app_server_plan_for_policy(
     }
 }
 
-pub fn bounded_workspace_plan() -> PreflightPlan {
+pub(crate) fn bounded_workspace_plan() -> PreflightPlan {
     bounded_workspace_plan_for(
         ExecutionHostId::new("host.local").expect("host id is valid"),
         ConfiguredInstanceId::new("codex.app-server.local").expect("instance id is valid"),
@@ -202,7 +202,7 @@ pub fn bounded_workspace_plan() -> PreflightPlan {
     )
 }
 
-pub fn bounded_workspace_plan_for(
+pub(crate) fn bounded_workspace_plan_for(
     host_id: ExecutionHostId,
     instance_id: ConfiguredInstanceId,
     target: InstanceTargetRef,
@@ -215,7 +215,7 @@ pub fn bounded_workspace_plan_for(
     )
 }
 
-pub fn bounded_workspace_plan_for_version(
+pub(crate) fn bounded_workspace_plan_for_version(
     host_id: ExecutionHostId,
     instance_id: ConfiguredInstanceId,
     target: InstanceTargetRef,

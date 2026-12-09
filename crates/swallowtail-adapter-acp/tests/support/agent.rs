@@ -1,5 +1,5 @@
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Scenario {
+pub(super) enum Scenario {
     Success,
     UnexpectedWrite,
     Permission,
@@ -30,7 +30,7 @@ pub enum Scenario {
 }
 
 #[derive(Clone, Debug)]
-pub struct ObservedProcess {
+pub(super) struct ObservedProcess {
     pub arguments: Vec<String>,
     pub executable: swallowtail_runtime::ExecutableRef,
     pub environment: Vec<swallowtail_runtime::EnvironmentRef>,
@@ -82,7 +82,7 @@ const OH_MY_PI_SESSION_PROMPT: &str =
 const OH_MY_PI_SESSION_CANCEL: &str =
     include_str!("../oh_my_pi/fixtures/oh-my-pi-acp-18.3.4/session-cancel.json");
 
-pub fn expected_session_id(harness: &AcpHarness) -> &'static str {
+pub(super) fn expected_session_id(harness: &AcpHarness) -> &'static str {
     match harness.route_id() {
         "claude-agent.acp" => "claude-acp-0-100-0-session",
         "opencode.acp" => "ses_opencode_2_4_5_fixture",
@@ -91,7 +91,7 @@ pub fn expected_session_id(harness: &AcpHarness) -> &'static str {
     }
 }
 
-pub fn expected_prompt_output(harness: &AcpHarness) -> &'static str {
+pub(super) fn expected_prompt_output(harness: &AcpHarness) -> &'static str {
     match harness.route_id() {
         "claude-agent.acp" => "Claude display text.",
         "opencode.acp" => "Hello from fake.",
@@ -1006,7 +1006,6 @@ impl SharedAgent {
                     }
                 }
             }
-            Some("session/load") | Some("authenticate") => return Err(fixture_failure()),
             None if id == Some(900) && self.scenario == Scenario::Permission && self.harness.route_id() == "goose.acp" => {
                 let session_id = expected_session_id(self.harness);
                 let outcome = &message["result"]["outcome"];

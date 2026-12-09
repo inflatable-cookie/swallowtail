@@ -60,10 +60,7 @@ impl CodexPreparedSessionReconciliation {
     pub fn reconcile(
         &self,
         services: HostServices,
-    ) -> BoxFuture<
-        'static,
-        Result<ProviderSessionReconciliationOutcome, swallowtail_runtime::RuntimeFailure>,
-    > {
+    ) -> BoxFuture<'static, Result<ProviderSessionReconciliationOutcome, RuntimeFailure>> {
         let driver = CodexAppServerDriver::new(self.codex.environment().clone());
         let plan = self.plan().clone();
         let request = self.request.clone();

@@ -13,6 +13,10 @@ use swallowtail_core::{
 /// The transport family is the private sidecar wire, not ACP and not the
 /// Claude Code stream-JSON interface, so no existing Claude claim transfers.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn claude_agent_sdk_descriptor() -> DriverDescriptor {
     DriverDescriptor::new(
         AdapterIdentity::new(

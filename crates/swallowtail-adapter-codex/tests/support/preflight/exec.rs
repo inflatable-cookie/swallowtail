@@ -12,11 +12,11 @@ use swallowtail_core::{
 };
 use swallowtail_runtime::{OperationPolicy, ProviderRetentionPolicy};
 
-pub fn plan() -> PreflightPlan {
+pub(crate) fn plan() -> PreflightPlan {
     plan_with([], [])
 }
 
-pub fn plan_with(
+pub(crate) fn plan_with(
     optional_capabilities: impl IntoIterator<Item = CapabilityRequirement>,
     optional_host_services: impl IntoIterator<Item = HostServiceKind>,
 ) -> PreflightPlan {
@@ -27,7 +27,7 @@ pub fn plan_with(
     )
 }
 
-pub fn plan_with_version(
+pub(crate) fn plan_with_version(
     version: &str,
     optional_capabilities: impl IntoIterator<Item = CapabilityRequirement>,
     optional_host_services: impl IntoIterator<Item = HostServiceKind>,
@@ -40,7 +40,7 @@ pub fn plan_with_version(
     )
 }
 
-pub fn unqualified_exec_plan(version: Option<&str>) -> PreflightPlan {
+pub(crate) fn unqualified_exec_plan(version: Option<&str>) -> PreflightPlan {
     exec_plan(version, None, [], [])
 }
 
@@ -104,15 +104,15 @@ fn exec_plan(
     .expect("Codex fixture preflight succeeds")
 }
 
-pub fn current_exec_policy() -> OperationPolicy {
+pub(crate) fn current_exec_policy() -> OperationPolicy {
     exec_policy_for_version(CODEX_LATEST_QUALIFIED_VERSION)
 }
 
-pub fn bind_current_exec_policy(policy: OperationPolicy) -> OperationPolicy {
+pub(crate) fn bind_current_exec_policy(policy: OperationPolicy) -> OperationPolicy {
     policy.with_harness_configuration_posture(HarnessConfigurationPosture::ProviderSuppressed)
 }
 
-pub fn exec_policy_for_version(version: &str) -> OperationPolicy {
+pub(crate) fn exec_policy_for_version(version: &str) -> OperationPolicy {
     let assessment = codex_exec_claim().assess(
         codex_cli_binding(version)
             .expect("fixture Codex version is valid")

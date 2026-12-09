@@ -88,7 +88,7 @@ pub(crate) struct StreamState {
 }
 
 impl StreamState {
-    pub fn apply(
+    pub(crate) fn apply(
         &mut self,
         record: SseRecord,
         model: &ModelId,

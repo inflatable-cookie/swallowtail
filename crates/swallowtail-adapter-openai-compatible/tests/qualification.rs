@@ -1,3 +1,9 @@
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "tests assert by panicking"
+)]
+#![allow(missing_docs, reason = "integration-test crate, not documented API")]
 #[path = "support/pending_access.rs"]
 mod pending_access;
 #[path = "support/mod.rs"]

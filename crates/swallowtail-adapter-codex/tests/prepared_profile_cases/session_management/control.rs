@@ -17,8 +17,8 @@ fn pre_dispatch_cancellation_starts_no_app_server() {
         .expect("archive prepares");
     block_on(operation.request().cancellation().request()).expect("cancellation records");
     let (process, state) = ScriptedAppServer::new(AppServerMode::LifecycleSuccess);
-    let outcome = block_on(operation.execute(crate::support::host_services(process)))
-        .expect("cancelled operation resolves");
+    let outcome =
+        block_on(operation.execute(host_services(process))).expect("cancelled operation resolves");
     assert_eq!(
         outcome.effect().truth(),
         ProviderSessionEffectTruth::FailedBeforeEffect
@@ -43,7 +43,7 @@ fn after_dispatch_cancellation_and_deadline_remain_unconfirmed() {
     let cancellation = Arc::clone(operation.request().cancellation());
     let (process, state) = ScriptedAppServer::new(AppServerMode::LifecycleHold);
     let execution = std::thread::spawn({
-        let future = operation.execute(crate::support::host_services(process));
+        let future = operation.execute(host_services(process));
         move || block_on(future)
     });
     while !state.methods().contains(&"thread/archive".to_owned()) {
@@ -71,8 +71,7 @@ fn after_dispatch_cancellation_and_deadline_remain_unconfirmed() {
         )
         .expect("deadline-bound archive prepares");
     let (process, state) = ScriptedAppServer::new(AppServerMode::LifecycleHold);
-    let services =
-        crate::support::host_services(process).with_time(Arc::new(StagedDeadline::default()));
+    let services = host_services(process).with_time(Arc::new(StagedDeadline::default()));
     let outcome = block_on(operation.execute(services)).expect("deadline resolves");
     assert_eq!(
         outcome.effect().truth(),

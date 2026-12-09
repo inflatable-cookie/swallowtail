@@ -4,7 +4,10 @@ use swallowtail_core::{
     SessionAccessPolicy,
 };
 
-pub fn unqualified_app_server_plan(role: DriverRole, version: Option<&str>) -> PreflightPlan {
+pub(crate) fn unqualified_app_server_plan(
+    role: DriverRole,
+    version: Option<&str>,
+) -> PreflightPlan {
     app_server_plan_for_policy(
         role,
         ExecutionHostId::new("host.local").expect("host id is valid"),

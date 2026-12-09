@@ -18,7 +18,7 @@ pub(crate) struct AccessPolicy {
 }
 
 impl AccessPolicy {
-    pub const fn local(
+    pub(crate) const fn local(
         audience: &'static str,
         profile_label: &'static str,
         policy_id: &'static str,
@@ -38,7 +38,7 @@ impl AccessPolicy {
         }
     }
 
-    pub const fn api_key(
+    pub(crate) const fn api_key(
         audience: &'static str,
         profile_label: &'static str,
         policy_id: &'static str,
@@ -58,7 +58,7 @@ impl AccessPolicy {
         }
     }
 
-    pub const fn local_with_metering(
+    pub(crate) const fn local_with_metering(
         audience: &'static str,
         profile_label: &'static str,
         policy_id: &'static str,
@@ -79,7 +79,7 @@ impl AccessPolicy {
         }
     }
 
-    pub const fn maintainer_subscription(
+    pub(crate) const fn maintainer_subscription(
         audience: &'static str,
         profile_label: &'static str,
         policy_id: &'static str,
@@ -99,10 +99,14 @@ impl AccessPolicy {
         }
     }
 
-    pub const fn with_authority(mut self, authority: SupportAuthority) -> Self {
+    pub(crate) const fn with_authority(mut self, authority: SupportAuthority) -> Self {
         self.authority = authority;
         self
     }
+    #[expect(
+        clippy::expect_used,
+        reason = "constructor input is a static literal that always satisfies its checks"
+    )]
     fn profile(&self, id: AccessProfileId) -> AccessProfile {
         let id = match self.fixed_profile_id {
             Some(id) => AccessProfileId::new(id).expect("static access profile id is valid"),
@@ -131,7 +135,7 @@ impl AccessPolicy {
             && audience.as_str() == self.audience
     }
 
-    pub fn admits_profile(&self, profile: &AccessProfile) -> bool {
+    pub(crate) fn admits_profile(&self, profile: &AccessProfile) -> bool {
         self.matches_identity(
             profile.id(),
             profile.credential_mechanism(),
@@ -141,11 +145,11 @@ impl AccessPolicy {
             && profile.support_authority() == self.authority
     }
 
-    pub fn requirement(&self, profile_id: &AccessProfileId) -> AccessRequirement {
+    pub(crate) fn requirement(&self, profile_id: &AccessProfileId) -> AccessRequirement {
         (self.session_requirements)(profile_id.clone(), self.authority)
     }
 
-    pub fn admits_plan(&self, plan: &PreflightPlan) -> bool {
+    pub(crate) fn admits_plan(&self, plan: &PreflightPlan) -> bool {
         if !self.matches_identity(
             plan.access_profile_id(),
             plan.credential_mechanism(),

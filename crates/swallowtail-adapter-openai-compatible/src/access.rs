@@ -104,7 +104,7 @@ impl<'a> Acquisition<'a> {
 }
 
 impl<'a> Access<'a> {
-    pub async fn acquire(
+    pub(crate) async fn acquire(
         endpoint: &'a EndpointDescriptor,
         transport_base: &'a str,
         plan: &PreflightPlan,
@@ -169,7 +169,7 @@ impl<'a> Access<'a> {
         Ok(access)
     }
 
-    pub fn request(&self, request: HttpRequest) -> Result<HttpRequest, RuntimeFailure> {
+    pub(crate) fn request(&self, request: HttpRequest) -> Result<HttpRequest, RuntimeFailure> {
         if let Some(CredentialLease::Secret(key)) = &self.lease {
             let header = SecretHeader::bearer(key.expose_secret().to_vec()).map_err(|_| {
                 failure(
@@ -182,11 +182,15 @@ impl<'a> Access<'a> {
         Ok(request)
     }
 
-    pub fn base_url(&self) -> &str {
+    pub(crate) fn base_url(&self) -> &str {
         self.transport_base
     }
 
-    pub async fn release(self) -> CleanupOutcome {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
+    pub(crate) async fn release(self) -> CleanupOutcome {
         match self.lease {
             Some(lease) => {
                 self.services

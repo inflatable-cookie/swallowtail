@@ -15,6 +15,8 @@ use futures_channel::{mpsc, oneshot};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::Value;
 use std::sync::Arc;
+#[cfg(test)]
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_protocol_acp::Message;
 use swallowtail_runtime::{Deadline, TimeService};
 
@@ -35,14 +37,10 @@ async fn send_worker_event(
         let mut send = std::pin::pin!(events.send(event));
         let mut notified = false;
         std::future::poll_fn(|context| {
-            let poll = std::future::Future::poll(send.as_mut(), context);
+            let poll = Future::poll(send.as_mut(), context);
             if poll.is_pending() && !notified {
                 notified = true;
-                if let Some(hook) = BLOCKED_EVENT_SEND_HOOK
-                    .lock()
-                    .expect("blocked event send hook lock poisoned")
-                    .as_ref()
-                {
+                if let Some(hook) = BLOCKED_EVENT_SEND_HOOK.lock_unpoisoned().as_ref() {
                     hook.notify_one();
                 }
             }

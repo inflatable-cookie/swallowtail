@@ -23,6 +23,7 @@ use futures_util::{SinkExt, StreamExt};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{PreflightPlan, SafeDiagnostic};
 use swallowtail_protocol_acp::Message;
 use swallowtail_runtime::{
@@ -359,12 +360,7 @@ impl RemoteAcpConnection {
     pub async fn next_event(&mut self) -> Option<Result<Message, RemoteAcpError>> {
         match self.events.next().await {
             Some(WorkerEvent::Message(message)) => Some(Ok(message)),
-            None => self
-                .terminal_error
-                .lock()
-                .expect("remote ACP terminal error lock poisoned")
-                .take()
-                .map(Err),
+            None => self.terminal_error.lock_unpoisoned().take().map(Err),
         }
     }
 

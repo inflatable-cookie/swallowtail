@@ -230,7 +230,7 @@ fn assert_host_port_registration_and_noop() {
 }
 
 struct CountingSink {
-    calls: Arc<std::sync::atomic::AtomicUsize>,
+    calls: Arc<AtomicUsize>,
 }
 
 impl IdiomSink for CountingSink {

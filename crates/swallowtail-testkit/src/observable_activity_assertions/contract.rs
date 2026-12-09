@@ -237,9 +237,7 @@ fn assert_ordering_failures() {
     );
 }
 
-fn first_activity(
-    fixture: &ObservableActivityTraceFixture,
-) -> &swallowtail_runtime::ActivityObservation {
+fn first_activity(fixture: &ObservableActivityTraceFixture) -> &ActivityObservation {
     fixture
         .events()
         .iter()

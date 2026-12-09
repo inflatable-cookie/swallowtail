@@ -2,6 +2,7 @@ use super::{LocalWatcherEntry, LocalWatcherHostService, LocalWatcherTurn};
 use crate::output::failure;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{WatcherId, WatcherOperationData, WatcherRequester};
 use swallowtail_runtime::{
     ProcessHandle, ProcessService, RuntimeFailure, RuntimeTurnId, WatcherRegistry, WatcherSnapshot,
@@ -10,6 +11,10 @@ use swallowtail_runtime::{
 use super::support::{cleanup_process, registry_failure, watcher_scope};
 
 impl LocalWatcherHostService {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(super) fn accept_start_now(
         &self,
         turn: RuntimeTurnId,
@@ -29,10 +34,7 @@ impl LocalWatcherHostService {
                 )
             })?;
         let scope = watcher_scope(&turn)?;
-        let mut state = self
-            .state
-            .lock()
-            .expect("local watcher state lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         if state.is_retired(&turn) {
             return Err(super::support::turn_retired_failure());
         }
@@ -130,7 +132,7 @@ impl LocalWatcherHostService {
                 return self.rollback_unbound_start(&mut state, &turn, &watcher_id, process, error);
             }
         };
-        *entry.task.lock().expect("local watcher task lock poisoned") = Some(task);
+        *entry.task.lock_unpoisoned() = Some(task);
         let running = {
             let turn_state = state
                 .active
@@ -146,6 +148,10 @@ impl LocalWatcherHostService {
         Ok(running)
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     fn rollback_unbound_start(
         &self,
         state: &mut super::LocalWatcherState,

@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{ProviderExtension, ProviderRequestRef};
 use swallowtail_runtime::{
     BoxCallbackStream, BoxFuture, CallbackAbandonment, CallbackExchange, CallbackId,
@@ -125,10 +126,7 @@ impl V2CallbackHub {
             "replies": ["once", "reject"]
         }))
         .map_err(|_| malformed())?;
-        let mut state = self
-            .state
-            .lock()
-            .expect("OpenCode v2 callback lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         let callback_id = allocate_callback(&mut state, &permission.id)?;
         let provider_ref = ProviderRequestRef::new(&permission.id).map_err(|_| malformed())?;
         let request = match &operation_id {
@@ -173,10 +171,7 @@ impl V2CallbackHub {
         form: V2FormRequest,
     ) -> Result<CallbackId, RuntimeFailure> {
         let (user_input, fields) = build_form_request(&form)?;
-        let mut state = self
-            .state
-            .lock()
-            .expect("OpenCode v2 callback lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         let callback_id = allocate_callback(&mut state, &form.id)?;
         let provider_ref = ProviderRequestRef::new(&form.id).map_err(|_| malformed())?;
         let request = match &operation_id {
@@ -218,10 +213,7 @@ impl V2CallbackHub {
     /// cannot answer. The provider ID stays reserved for this hub's turn, so a
     /// replayed ID is still refused.
     pub(super) fn expire_provider_request(&self, provider_id: &str) {
-        let mut state = self
-            .state
-            .lock()
-            .expect("OpenCode v2 callback lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         let expired: BTreeSet<CallbackId> = state
             .pending
             .iter()
@@ -237,10 +229,7 @@ impl V2CallbackHub {
     }
 
     pub(super) fn abandon(&self, reason: CallbackAbandonment) {
-        let mut state = self
-            .state
-            .lock()
-            .expect("OpenCode v2 callback lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         if matches!(
             reason,
             CallbackAbandonment::TurnCancelled
@@ -296,21 +285,14 @@ impl V2CallbackHub {
     }
 
     fn in_flight_count(&self) -> usize {
-        self.state
-            .lock()
-            .expect("OpenCode v2 callback lock poisoned")
-            .in_flight
-            .len()
+        self.state.lock_unpoisoned().in_flight.len()
     }
 
     fn all_in_flight_cancelled(&self) -> bool {
         if self.cancelled.load(Ordering::SeqCst) {
             return true;
         }
-        let state = self
-            .state
-            .lock()
-            .expect("OpenCode v2 callback lock poisoned");
+        let state = self.state.lock_unpoisoned();
         state
             .in_flight
             .values()
@@ -319,10 +301,7 @@ impl V2CallbackHub {
 
     fn cancel_in_flight(&self) {
         self.cancelled.store(true, Ordering::SeqCst);
-        let state = self
-            .state
-            .lock()
-            .expect("OpenCode v2 callback lock poisoned");
+        let state = self.state.lock_unpoisoned();
         for flag in state.in_flight.values() {
             flag.store(true, Ordering::SeqCst);
         }
@@ -340,10 +319,7 @@ impl V2CallbackHub {
 
     async fn wait_drained(&self) {
         std::future::poll_fn(|context| {
-            let mut state = self
-                .state
-                .lock()
-                .expect("OpenCode v2 callback lock poisoned");
+            let mut state = self.state.lock_unpoisoned();
             if state.in_flight.is_empty() {
                 Poll::Ready(())
             } else {
@@ -379,10 +355,7 @@ struct WorkerGuard {
 impl Drop for WorkerGuard {
     fn drop(&mut self) {
         let waiter = {
-            let mut state = self
-                .state
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut state = self.state.lock_unpoisoned();
             state.in_flight.remove(&self.id);
             if state.in_flight.is_empty() {
                 state.drained_waiter.take()
@@ -412,13 +385,14 @@ impl Drop for FutureCancelGuard {
 }
 
 impl CallbackResponder for ResponseContext {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     fn respond(&self, response: CallbackResponse) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
         Box::pin(async move {
             let (request, request_cancelled, in_flight_id) = {
-                let mut state = self
-                    .state
-                    .lock()
-                    .expect("OpenCode v2 callback lock poisoned");
+                let mut state = self.state.lock_unpoisoned();
                 if state.closed {
                     return Err(closed());
                 }
@@ -485,10 +459,7 @@ impl Stream for RequestStream {
     type Item = Result<CallbackRequest, RuntimeFailure>;
 
     fn poll_next(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-        let mut state = self
-            .state
-            .lock()
-            .expect("OpenCode v2 callback lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         if let Some(request) = state.requests.pop_front() {
             Poll::Ready(Some(Ok(request)))
         } else if state.closed {

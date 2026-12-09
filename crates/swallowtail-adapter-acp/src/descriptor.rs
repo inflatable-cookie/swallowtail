@@ -86,6 +86,10 @@ impl AcpHarness {
 
     /// Describes this harness's exact discovery and interactive session roles.
     #[must_use]
+    #[expect(
+        clippy::expect_used,
+        reason = "constructor input is a static literal that always satisfies its checks"
+    )]
     pub fn driver_descriptor(&self) -> DriverDescriptor {
         let mut session_services = vec![
             HostServiceKind::Task,

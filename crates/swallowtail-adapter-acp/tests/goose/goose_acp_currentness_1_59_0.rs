@@ -342,13 +342,16 @@ fn official_hops_and_complete_source_deltas_are_frozen() {
         assert_eq!(manifest_digest(body), inventory["manifest_sha256"][version]);
         assert_eq!(
             manifests[version].len(),
-            identity["points"][version]["source_file_count"]
-                .as_u64()
-                .unwrap() as usize
+            usize::try_from(
+                identity["points"][version]["source_file_count"]
+                    .as_u64()
+                    .unwrap()
+            )
+            .unwrap()
         );
         assert_eq!(
             manifests[version].len(),
-            inventory["package_file_counts"][version].as_u64().unwrap() as usize
+            usize::try_from(inventory["package_file_counts"][version].as_u64().unwrap()).unwrap()
         );
         assert_eq!(
             identity["points"][version]["source_commit"],

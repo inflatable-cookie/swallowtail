@@ -25,6 +25,7 @@ use super::wire::{
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{
     RegisteredToolBounds, RegisteredToolBridgeLease, RegisteredToolCallId,
     RegisteredToolDeclaration, RegisteredToolEffectPosture, RegisteredToolExecutionDisposition,
@@ -199,11 +200,13 @@ impl ClaudeAgentSdkRegisteredToolMediator {
     }
 
     fn locked(&self) -> std::sync::MutexGuard<'_, MediatorState> {
-        self.state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.state.lock_unpoisoned()
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "constructor input is a static literal that always satisfies its checks"
+    )]
     fn initialize(&self, request: &ClaudeAgentSdkMcpRequest) -> ClaudeAgentSdkMcpReply {
         let id = request.id().expect("initialize is a request").clone();
         let offered = request.string_param("protocolVersion").unwrap_or_default();
@@ -238,6 +241,10 @@ impl ClaudeAgentSdkRegisteredToolMediator {
         ))
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "constructor input is a static literal that always satisfies its checks"
+    )]
     fn list_tools(&self, request: &ClaudeAgentSdkMcpRequest) -> ClaudeAgentSdkMcpReply {
         let id = request.id().expect("tools/list is a request").clone();
         if !self.locked().initialized {
@@ -262,6 +269,10 @@ impl ClaudeAgentSdkRegisteredToolMediator {
         ClaudeAgentSdkMcpReply::respond(mcp_result(&id, json!({"tools": tools})))
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "constructor input is a static literal that always satisfies its checks"
+    )]
     async fn call_tool(
         &self,
         request: &ClaudeAgentSdkMcpRequest,

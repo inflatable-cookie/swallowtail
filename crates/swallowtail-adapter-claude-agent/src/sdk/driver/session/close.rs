@@ -28,6 +28,7 @@
 use crate::sdk::close::ClaudeAgentSdkCloseState;
 use crate::sdk::guardian::{CleanupReport, Cooperative, Owned, SessionGuardian};
 use swallowtail_core::SafeDiagnostic;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::DeadlineBound;
 use swallowtail_runtime::{CleanupOutcome, Deadline, HostServices};
 
@@ -43,11 +44,7 @@ pub(super) fn activate(
     cooperative_close: bool,
 ) -> Option<SessionGuardian> {
     let guardian = session.close_guardian.take()?;
-    let active = session
-        .active
-        .lock()
-        .expect("SDK sidecar active lock poisoned")
-        .take();
+    let active = session.active.lock_unpoisoned().take();
     // Closing the session ends any live turn first. The turn must
     // reach its terminal outcome before its host-deadline task can be
     // joined: that task waits on completion or expiry, so joining it
@@ -106,6 +103,10 @@ pub(super) fn activate(
 }
 
 /// Waits for the activated guardian inside the caller's one cleanup deadline.
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(super) async fn settle(
     guardian: Option<SessionGuardian>,
     services: &HostServices,

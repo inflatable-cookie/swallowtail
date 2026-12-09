@@ -1,6 +1,7 @@
 use super::state::StoreState;
 use std::fmt;
 use std::sync::Mutex;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{AdmittedInstanceRecord, ConfiguredInstanceId, OverlayMarker};
 use swallowtail_runtime::{ConnectionLifecycleStore, ConnectionLifecycleStoreFailure};
 
@@ -23,10 +24,7 @@ impl ConnectionLifecycleStore for MemoryConnectionLifecycleStore {
         &self,
         record: AdmittedInstanceRecord,
     ) -> Result<(), ConnectionLifecycleStoreFailure> {
-        self.state
-            .lock()
-            .expect("memory store lock poisoned")
-            .put_instance(record);
+        self.state.lock_unpoisoned().put_instance(record);
         Ok(())
     }
 
@@ -34,40 +32,25 @@ impl ConnectionLifecycleStore for MemoryConnectionLifecycleStore {
         &self,
         id: &ConfiguredInstanceId,
     ) -> Result<Option<AdmittedInstanceRecord>, ConnectionLifecycleStoreFailure> {
-        Ok(self
-            .state
-            .lock()
-            .expect("memory store lock poisoned")
-            .get_instance(id))
+        Ok(self.state.lock_unpoisoned().get_instance(id))
     }
 
     fn list_instances(
         &self,
     ) -> Result<Vec<AdmittedInstanceRecord>, ConnectionLifecycleStoreFailure> {
-        Ok(self
-            .state
-            .lock()
-            .expect("memory store lock poisoned")
-            .list_instances())
+        Ok(self.state.lock_unpoisoned().list_instances())
     }
 
     fn put_overlay_marker(
         &self,
         marker: OverlayMarker,
     ) -> Result<(), ConnectionLifecycleStoreFailure> {
-        self.state
-            .lock()
-            .expect("memory store lock poisoned")
-            .put_overlay_marker(marker);
+        self.state.lock_unpoisoned().put_overlay_marker(marker);
         Ok(())
     }
 
     fn list_overlay_markers(&self) -> Result<Vec<OverlayMarker>, ConnectionLifecycleStoreFailure> {
-        Ok(self
-            .state
-            .lock()
-            .expect("memory store lock poisoned")
-            .list_overlay_markers())
+        Ok(self.state.lock_unpoisoned().list_overlay_markers())
     }
 }
 

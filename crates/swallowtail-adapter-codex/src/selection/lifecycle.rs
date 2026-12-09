@@ -42,11 +42,9 @@ impl CodexLifecycleBehavior {
     pub(crate) const fn capabilities(self) -> &'static [Capability] {
         match self {
             Self::ArchiveResponse => &[Capability::ProviderSessionArchive],
-            Self::ArchiveRestoreResponse => &[
-                Capability::ProviderSessionArchive,
-                Capability::ProviderSessionRestore,
-            ],
-            Self::ArchiveRestoreNotifications | Self::BestEffortDescendantArchive => &[
+            Self::ArchiveRestoreResponse
+            | Self::ArchiveRestoreNotifications
+            | Self::BestEffortDescendantArchive => &[
                 Capability::ProviderSessionArchive,
                 Capability::ProviderSessionRestore,
             ],
@@ -133,6 +131,10 @@ pub(crate) fn classify_lifecycle_version(
 
 #[must_use]
 /// Returns the qualified compatibility claim for app-server thread lifecycle operations.
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn codex_app_server_lifecycle_claim() -> InterfaceCompatibilityClaim {
     InterfaceCompatibilityClaim::new(
         InterfaceCompatibilityClaimId::new("codex.app-server.lifecycle-window-1")

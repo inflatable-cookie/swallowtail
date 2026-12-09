@@ -15,6 +15,7 @@ use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::Waker;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{
     WatcherCleanupCause, WatcherId, WatcherOperationData, WatcherOwningTurn, WatcherRequester,
 };
@@ -94,10 +95,7 @@ impl LocalWatcherState {
 
 impl LocalWatcherEntry {
     pub(super) fn record_join_error(&self, error: RuntimeFailure) {
-        let mut join_error = self
-            .join_error
-            .lock()
-            .expect("local watcher join error lock poisoned");
+        let mut join_error = self.join_error.lock_unpoisoned();
         if join_error.is_none() {
             *join_error = Some(error);
         }
@@ -106,10 +104,7 @@ impl LocalWatcherEntry {
     }
 
     pub(super) fn join_error(&self) -> Option<RuntimeFailure> {
-        self.join_error
-            .lock()
-            .expect("local watcher join error lock poisoned")
-            .clone()
+        self.join_error.lock_unpoisoned().clone()
     }
 }
 
@@ -122,12 +117,7 @@ pub(super) struct JoinSignal {
 impl JoinSignal {
     pub(super) fn notify(&self) {
         self.finished.store(true, Ordering::Release);
-        let wakers = self
-            .wakers
-            .lock()
-            .expect("local watcher waker lock poisoned")
-            .drain(..)
-            .collect::<Vec<_>>();
+        let wakers = self.wakers.lock_unpoisoned().drain(..).collect::<Vec<_>>();
         for waker in wakers {
             waker.wake();
         }
@@ -138,10 +128,7 @@ impl JoinSignal {
             waker.wake_by_ref();
             return;
         }
-        let mut registered = self
-            .wakers
-            .lock()
-            .expect("local watcher waker lock poisoned");
+        let mut registered = self.wakers.lock_unpoisoned();
         if !registered.iter().any(|current| current.will_wake(waker)) {
             registered.push(waker.clone());
         }

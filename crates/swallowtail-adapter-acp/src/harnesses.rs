@@ -825,6 +825,10 @@ fn gemini_cli_auth_error(message: &str) -> Option<RuntimeFailure> {
 const CLAUDE_AGENT_AXIS: &str = "claude-agent.acp-adapter";
 const CLAUDE_AGENT_LATEST_QUALIFIED: &str = "0.100.0";
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn claude_agent_claim() -> InterfaceCompatibilityClaim {
     let axis = InterfaceVersionAxis::new(CLAUDE_AGENT_AXIS).expect("static Claude Agent axis");
     let id = InterfaceCompatibilityClaimId::new("claude-agent.acp.generic-window-1")

@@ -16,8 +16,9 @@ use std::error::Error;
 use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{
     AccessProfile, AccessProfileId, AddableRouteId, AdmittedInstanceRecord, ConfiguredInstanceId,
     CredentialFieldDescriptor, CredentialFieldId, CredentialMechanism, EndpointAudience,
@@ -702,7 +703,7 @@ pub fn submit_sign_in_credential_field(
 ///
 /// Finish the retained cleanup with [`complete_sign_in_async`] or
 /// [`cancel_sign_in_async`], or drop the session once its host ports are gone.
-pub type SignInFinishFailure = (SignInFailure, SignInSession);
+pub(super) type SignInFinishFailure = (SignInFailure, SignInSession);
 
 /// Completes a ready sign-in loop and materializes opaque credential references.
 ///
@@ -1398,38 +1399,24 @@ fn reject_terminal(session: &SignInSession) -> Result<(), SignInFailure> {
 }
 
 fn take_pending_poll(session: &SignInSession) -> Option<PendingSignInPoll> {
-    session
-        .pending_poll
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .take()
+    session.pending_poll.lock_unpoisoned().take()
 }
 
 fn set_pending_poll(session: &SignInSession, pending: PendingSignInPoll) {
-    *session
-        .pending_poll
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner) = Some(pending);
+    *session.pending_poll.lock_unpoisoned() = Some(pending);
 }
 
 fn take_pending_loopback_release(
     session: &SignInSession,
 ) -> Option<BoxFuture<'static, crate::CleanupOutcome>> {
-    session
-        .pending_loopback_release
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .take()
+    session.pending_loopback_release.lock_unpoisoned().take()
 }
 
 fn set_pending_loopback_release(
     session: &SignInSession,
     pending: BoxFuture<'static, crate::CleanupOutcome>,
 ) {
-    *session
-        .pending_loopback_release
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner) = Some(pending);
+    *session.pending_loopback_release.lock_unpoisoned() = Some(pending);
 }
 
 /// Upper bound on each async sign-in teardown step so a wedged helper or lease
@@ -1471,18 +1458,11 @@ impl PendingProcessCleanup {
 }
 
 fn take_pending_process_cleanup(session: &SignInSession) -> Option<PendingProcessCleanup> {
-    session
-        .pending_process_cleanup
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .take()
+    session.pending_process_cleanup.lock_unpoisoned().take()
 }
 
 fn set_pending_process_cleanup(session: &SignInSession, pending: PendingProcessCleanup) {
-    *session
-        .pending_process_cleanup
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner) = Some(pending);
+    *session.pending_process_cleanup.lock_unpoisoned() = Some(pending);
 }
 
 fn cleanup_session_now(
@@ -1644,6 +1624,10 @@ async fn cleanup_session_async(
     Ok(())
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 fn release_loopback_now(
     session: &mut SignInSession,
     services: &HostServices,
@@ -1683,6 +1667,10 @@ fn release_loopback_now(
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 async fn release_loopback_async(
     session: &mut SignInSession,
     services: &HostServices,

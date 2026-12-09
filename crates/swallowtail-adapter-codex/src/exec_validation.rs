@@ -12,6 +12,10 @@ use swallowtail_runtime::{
 
 const JSON_SCHEMA_MEDIA_TYPE: &str = "application/schema+json";
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(crate) fn validate(
     plan: &PreflightPlan,
     request: &StructuredRunRequest,

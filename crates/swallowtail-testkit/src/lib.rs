@@ -6,6 +6,11 @@
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "test-support helpers fail the calling test by panicking"
+)]
 
 mod acp_projection_assertions;
 mod assertions;

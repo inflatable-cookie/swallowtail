@@ -27,7 +27,7 @@ mod task_time;
 
 #[derive(Clone, Copy, Debug)]
 #[allow(dead_code)]
-pub enum SidecarScenario {
+pub(crate) enum SidecarScenario {
     Complete,
     Hold,
     AbortRejected,
@@ -58,10 +58,10 @@ pub enum SidecarScenario {
 }
 
 /// Provider-session reference the fixture "persists" across sidecar processes.
-pub const FIXTURE_SESSION_REF: &str = "00000000-0000-0000-0000-000000000000";
+pub(crate) const FIXTURE_SESSION_REF: &str = "00000000-0000-0000-0000-000000000000";
 
 #[derive(Clone)]
-pub struct SidecarFixtureHost {
+pub(crate) struct SidecarFixtureHost {
     task_hosts: Option<Arc<TaskHosts>>,
     shared: Arc<Shared>,
     scenario: SidecarScenario,
@@ -147,7 +147,7 @@ impl ProcessState {
 }
 
 impl SidecarFixtureHost {
-    pub fn new(scenario: SidecarScenario) -> Self {
+    pub(crate) fn new(scenario: SidecarScenario) -> Self {
         Self {
             task_hosts: Some(Arc::default()),
             shared: Arc::new(Shared {
@@ -171,31 +171,31 @@ impl SidecarFixtureHost {
         }
     }
 
-    pub fn with_sdk_version(mut self, version: &'static str) -> Self {
+    pub(crate) fn with_sdk_version(mut self, version: &'static str) -> Self {
         self.sdk_version = version;
         self
     }
 
-    pub fn with_held_command(mut self, command: &'static str) -> Self {
+    pub(crate) fn with_held_command(mut self, command: &'static str) -> Self {
         self.held_command = Some(command);
         self
     }
 
-    pub fn with_unresponsive_shutdown(mut self) -> Self {
+    pub(crate) fn with_unresponsive_shutdown(mut self) -> Self {
         self.unresponsive_shutdown = true;
         self
     }
 
-    pub fn force_stops(&self) -> usize {
+    pub(crate) fn force_stops(&self) -> usize {
         self.shared.force_stops.load(Ordering::SeqCst)
     }
 
-    pub fn with_immediate_time(self) -> Self {
+    pub(crate) fn with_immediate_time(self) -> Self {
         self.fire_all_deadlines();
         self
     }
 
-    pub fn fire_all_deadlines(&self) {
+    pub(crate) fn fire_all_deadlines(&self) {
         let mut time = self
             .shared
             .time
@@ -208,22 +208,22 @@ impl SidecarFixtureHost {
         }
     }
 
-    pub fn with_process_wait_failure(mut self) -> Self {
+    pub(crate) fn with_process_wait_failure(mut self) -> Self {
         self.process_wait_failure = true;
         self
     }
 
-    pub fn with_process_exit_failure(mut self) -> Self {
+    pub(crate) fn with_process_exit_failure(mut self) -> Self {
         self.process_exit_failure = true;
         self
     }
 
-    pub fn with_deadline_task_spawn_failure(mut self) -> Self {
+    pub(crate) fn with_deadline_task_spawn_failure(mut self) -> Self {
         self.deadline_task_spawn_failure = true;
         self
     }
 
-    pub fn services(&self, host: ExecutionHostId) -> HostServices {
+    pub(crate) fn services(&self, host: ExecutionHostId) -> HostServices {
         let local = self
             .task_hosts
             .as_ref()
@@ -252,14 +252,14 @@ impl SidecarFixtureHost {
             .with_attachment(port)
     }
 
-    pub fn port(&self) -> Self {
+    pub(crate) fn port(&self) -> Self {
         Self {
             task_hosts: None,
             ..self.clone()
         }
     }
 
-    pub fn shutdown_task_reapers(&self) {
+    pub(crate) fn shutdown_task_reapers(&self) {
         for local in self
             .task_hosts
             .as_ref()
@@ -275,11 +275,11 @@ impl SidecarFixtureHost {
         }
     }
 
-    pub fn guardian_transfers(&self) -> usize {
+    pub(crate) fn guardian_transfers(&self) -> usize {
         self.shared.guardian_transfers.load(Ordering::SeqCst)
     }
 
-    pub fn process_started(&self) -> bool {
+    pub(crate) fn process_started(&self) -> bool {
         self.shared
             .process_request
             .lock()
@@ -287,7 +287,7 @@ impl SidecarFixtureHost {
             .is_some()
     }
 
-    pub fn process_arguments(&self) -> Vec<String> {
+    pub(crate) fn process_arguments(&self) -> Vec<String> {
         self.shared
             .process_request
             .lock()
@@ -299,7 +299,7 @@ impl SidecarFixtureHost {
             .collect()
     }
 
-    pub fn process_environment(&self) -> Vec<String> {
+    pub(crate) fn process_environment(&self) -> Vec<String> {
         self.shared
             .process_request
             .lock()
@@ -311,7 +311,7 @@ impl SidecarFixtureHost {
             .collect()
     }
 
-    pub fn wait_for_command(&self, command: &str) {
+    pub(crate) fn wait_for_command(&self, command: &str) {
         let state = self
             .shared
             .process
@@ -333,7 +333,7 @@ impl SidecarFixtureHost {
         );
     }
 
-    pub fn release_hold(&self) {
+    pub(crate) fn release_hold(&self) {
         let mut state = self
             .shared
             .process
@@ -346,7 +346,7 @@ impl SidecarFixtureHost {
         self.shared.changed.notify_all();
     }
 
-    pub fn release_late_replay(&self) {
+    pub(crate) fn release_late_replay(&self) {
         let mut state = self
             .shared
             .process
@@ -361,7 +361,7 @@ impl SidecarFixtureHost {
         self.shared.changed.notify_all();
     }
 
-    pub fn wait_for_process_exit(&self) {
+    pub(crate) fn wait_for_process_exit(&self) {
         let state = self
             .shared
             .process
@@ -378,7 +378,7 @@ impl SidecarFixtureHost {
         );
     }
 
-    pub fn inputs(&self) -> Vec<Value> {
+    pub(crate) fn inputs(&self) -> Vec<Value> {
         self.shared
             .process
             .lock()
@@ -387,11 +387,11 @@ impl SidecarFixtureHost {
             .clone()
     }
 
-    pub fn credential_acquisitions(&self) -> usize {
+    pub(crate) fn credential_acquisitions(&self) -> usize {
         self.shared.credential_acquisitions.load(Ordering::SeqCst)
     }
 
-    pub fn cleanup_events(&self) -> Vec<CleanupEvent> {
+    pub(crate) fn cleanup_events(&self) -> Vec<CleanupEvent> {
         self.shared
             .cleanup
             .lock()
@@ -399,7 +399,7 @@ impl SidecarFixtureHost {
             .clone()
     }
 
-    pub fn record_real_process_wait(&self, exit: ProcessExit) {
+    pub(crate) fn record_real_process_wait(&self, exit: ProcessExit) {
         self.shared.process.lock().unwrap().observed_exit = Some(exit);
         self.shared
             .cleanup
@@ -408,7 +408,7 @@ impl SidecarFixtureHost {
             .push(CleanupEvent::ProcessWait);
     }
 
-    pub fn owned_tree_members(&self) -> Vec<&'static str> {
+    pub(crate) fn owned_tree_members(&self) -> Vec<&'static str> {
         self.shared
             .process
             .lock()
@@ -419,7 +419,7 @@ impl SidecarFixtureHost {
             .collect()
     }
 
-    pub fn owned_tree_was_occupied(&self) -> bool {
+    pub(crate) fn owned_tree_was_occupied(&self) -> bool {
         self.shared
             .process
             .lock()
@@ -427,7 +427,7 @@ impl SidecarFixtureHost {
             .owned_tree_occupied
     }
 
-    pub fn observed_process_exit(&self) -> Option<ProcessExit> {
+    pub(crate) fn observed_process_exit(&self) -> Option<ProcessExit> {
         self.shared
             .process
             .lock()

@@ -241,7 +241,7 @@ fn malformed_notification_carries_bounded_method_context_and_stderr_tail() {
     let (process, state) = ScriptedAppServer::new(AppServerMode::MalformedNotification);
     let capture = Arc::new(DebugCapture::default());
     let services = host_services(process).with_diagnostic_observer(
-        Arc::clone(&capture) as Arc<dyn swallowtail_runtime::DiagnosticObserver>,
+        Arc::clone(&capture) as Arc<dyn DiagnosticObserver>,
     );
     let mut session = block_on(driver().open_session(
         app_server_plan(DriverRole::InteractiveSession),
@@ -462,10 +462,10 @@ impl DebugCapture {
     }
 }
 
-impl swallowtail_runtime::DiagnosticObserver for DebugCapture {
-    fn observe(&self, _diagnostic: &swallowtail_core::Diagnostic) {}
+impl DiagnosticObserver for DebugCapture {
+    fn observe(&self, _diagnostic: &Diagnostic) {}
 
-    fn observe_debug(&self, observation: &swallowtail_runtime::DebugObservation) {
+    fn observe_debug(&self, observation: &DebugObservation) {
         self.0
             .lock()
             .expect("capture lock")

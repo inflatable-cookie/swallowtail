@@ -379,9 +379,9 @@ fn open_request(
     )
 }
 
-fn call_request(label: &str) -> crate::RegisteredToolCallRequest {
-    crate::RegisteredToolCallRequest::new(
-        crate::RegisteredToolCallId::new(label).expect("call id"),
+fn call_request(label: &str) -> RegisteredToolCallRequest {
+    RegisteredToolCallRequest::new(
+        RegisteredToolCallId::new(label).expect("call id"),
         tool("echo"),
         RegisteredToolPayload::new(
             RegisteredToolSchemaMediaType::new("application/json").expect("media type"),

@@ -34,7 +34,7 @@ pub(crate) struct Race<T> {
 pub(crate) async fn race_controls<T, F>(
     work: F,
     cancellation: Option<&swallowtail_runtime::ImmediateCancellation>,
-    deadline: Option<swallowtail_runtime::BoxFuture<'static, swallowtail_runtime::DeadlineObservation>>,
+    deadline: Option<BoxFuture<'static, swallowtail_runtime::DeadlineObservation>>,
     abort: &AtomicBool,
     on_interrupt: OnInterrupt,
 ) -> Race<T>
@@ -53,9 +53,9 @@ where
 
 pub(crate) async fn race_with_wait<T>(
     work: impl Future<Output = T>,
-    mut cancellation_wait: Option<swallowtail_runtime::BoxFuture<'_, ()>>,
+    mut cancellation_wait: Option<BoxFuture<'_, ()>>,
     mut deadline: Option<
-        swallowtail_runtime::BoxFuture<'static, swallowtail_runtime::DeadlineObservation>,
+        BoxFuture<'static, swallowtail_runtime::DeadlineObservation>,
     >,
     abort: &AtomicBool,
     on_interrupt: OnInterrupt,

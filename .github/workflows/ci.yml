@@ -170,10 +170,29 @@ jobs:
           test -x "$RUNNER_TEMP/effigy-pinned-install/bin/effigy"
           echo "$RUNNER_TEMP/effigy-pinned-install/bin" >> "$GITHUB_PATH"
       - name: Install pinned shellcheck and actionlint
-        # Versions come from config/pins.env through the job's pin load.
-        uses: taiki-e/install-action@25f51f6b1bf4e18876107cece836f4f77ac17c8c # v2 (v2.90.7)
-        with:
-          tool: actionlint@${{ env.SWALLOWTAIL_ACTIONLINT_VERSION }},shellcheck@${{ env.SWALLOWTAIL_SHELLCHECK_VERSION }}
+        # The upstream release archives are downloaded and checked against the
+        # SHA-256 pins in config/pins.env before extraction, as the Effigy and
+        # Node pins are.
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/script-lint-tools"
+          mkdir -p "$tools/bin"
+          shellcheck_archive="$tools/shellcheck.tar.gz"
+          actionlint_archive="$tools/actionlint.tar.gz"
+          curl --fail --location --max-time 120 --max-filesize 67108864 \
+            "https://github.com/koalaman/shellcheck/releases/download/v$SWALLOWTAIL_SHELLCHECK_VERSION/shellcheck-v$SWALLOWTAIL_SHELLCHECK_VERSION.linux.x86_64.tar.gz" \
+            -o "$shellcheck_archive"
+          test "$(shasum -a 256 "$shellcheck_archive" | cut -d' ' -f1)" = "$SWALLOWTAIL_SHELLCHECK_SHA256_LINUX_X64"
+          tar -xzf "$shellcheck_archive" -C "$tools/bin" --strip-components=1 "shellcheck-v$SWALLOWTAIL_SHELLCHECK_VERSION/shellcheck"
+          curl --fail --location --max-time 120 --max-filesize 67108864 \
+            "https://github.com/rhysd/actionlint/releases/download/v$SWALLOWTAIL_ACTIONLINT_VERSION/actionlint_${SWALLOWTAIL_ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
+            -o "$actionlint_archive"
+          test "$(shasum -a 256 "$actionlint_archive" | cut -d' ' -f1)" = "$SWALLOWTAIL_ACTIONLINT_SHA256_LINUX_X64"
+          tar -xzf "$actionlint_archive" -C "$tools/bin" actionlint
+          test -x "$tools/bin/shellcheck"
+          test -x "$tools/bin/actionlint"
+          echo "$tools/bin" >> "$GITHUB_PATH"
       - name: Install pinned Ruff
         # A venv keeps the install off the runner's system Python.
         shell: bash

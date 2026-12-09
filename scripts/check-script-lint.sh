@@ -27,11 +27,11 @@ if (( ${#shell_scripts[@]} == 0 )); then
   exit 1
 fi
 
+# Both arguments are "tool version" strings, so the message names each once.
 require_tool_version() {
-  local tool=$1 expected=$2 found=$3
+  local expected=$1 found=$2
   if [[ "$found" != "$expected" ]]; then
-    printf 'script lint needs %s %s on PATH; found: %s\n' \
-      "$tool" "$expected" "${found:-none}" >&2
+    printf 'script lint needs %s on PATH; found: %s\n' "$expected" "${found:-none}" >&2
     printf 'Install the pinned tool and prefix PATH (see docs/guides/validation-tiers.md).\n' >&2
     exit 127
   fi
@@ -45,20 +45,20 @@ case "$1" in
     printf 'shell syntax passed: %s scripts\n' "${#shell_scripts[@]}"
     ;;
   shell)
-    shellcheck_found=$(shellcheck --version 2> /dev/null | sed -n 's/^version: //p')
-    require_tool_version shellcheck "$SWALLOWTAIL_SHELLCHECK_VERSION" "$shellcheck_found"
+    shellcheck_found=$(shellcheck --version 2> /dev/null | sed -n 's/^version: /shellcheck /p' || true)
+    require_tool_version "shellcheck $SWALLOWTAIL_SHELLCHECK_VERSION" "$shellcheck_found"
     # -P SCRIPTDIR resolves each `source` relative to the sourcing script.
     shellcheck -x -P SCRIPTDIR "${shell_scripts[@]}"
     printf 'shellcheck passed: %s scripts\n' "${#shell_scripts[@]}"
     ;;
   python)
     ruff_found=$(ruff --version 2> /dev/null || true)
-    require_tool_version ruff "ruff $SWALLOWTAIL_RUFF_VERSION" "$ruff_found"
+    require_tool_version "ruff $SWALLOWTAIL_RUFF_VERSION" "$ruff_found"
     ruff check --no-cache -- scripts
     ;;
   workflows)
-    actionlint_found=$(actionlint -version 2> /dev/null | head -n 1)
-    require_tool_version actionlint "$SWALLOWTAIL_ACTIONLINT_VERSION" "$actionlint_found"
+    actionlint_found=$(actionlint -version 2> /dev/null | head -n 1 | sed 's/^/actionlint /' || true)
+    require_tool_version "actionlint $SWALLOWTAIL_ACTIONLINT_VERSION" "$actionlint_found"
     actionlint
     printf 'actionlint passed: .github/workflows\n'
     ;;

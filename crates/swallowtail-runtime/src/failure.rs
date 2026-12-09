@@ -6,7 +6,7 @@ use swallowtail_core::{FailureClassification, SafeDiagnostic, SessionRef};
 /// Safe provider-neutral runtime failure retaining an exact diagnostic.
 pub struct RuntimeFailure {
     diagnostic: SafeDiagnostic,
-    provider_session_ref: Option<SessionRef>,
+    provider_session_ref: Option<Box<SessionRef>>,
 }
 
 impl RuntimeFailure {
@@ -30,13 +30,16 @@ impl RuntimeFailure {
     /// Its presence does not imply ownership or authority to mutate the session.
     #[must_use]
     pub const fn provider_session_ref(&self) -> Option<&SessionRef> {
-        self.provider_session_ref.as_ref()
+        match &self.provider_session_ref {
+            Some(provider_session_ref) => Some(provider_session_ref),
+            None => None,
+        }
     }
 
     /// Adds an opaque provider-session reference as contextual failure evidence.
     #[must_use]
     pub fn with_provider_session_ref(mut self, provider_session_ref: SessionRef) -> Self {
-        self.provider_session_ref = Some(provider_session_ref);
+        self.provider_session_ref = Some(Box::new(provider_session_ref));
         self
     }
 

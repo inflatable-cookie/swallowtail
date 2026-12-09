@@ -37,7 +37,10 @@ pub struct ValidatedRegisteredToolBinding {
 }
 
 impl ValidatedRegisteredToolBinding {
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "mints one call identity from its independent typed parts"
+    )]
     pub(super) const fn mint(
         execution_host_id: ExecutionHostId,
         configured_instance: ConfiguredInstanceId,

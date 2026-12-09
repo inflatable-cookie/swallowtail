@@ -1,4 +1,7 @@
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
 
 #[path = "../local_process/support.rs"]
 mod process;

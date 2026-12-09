@@ -38,7 +38,10 @@ pub struct AcpSessionListLimits {
 
 impl AcpSessionListLimits {
     /// Creates explicit response, collection, text, extension, and path limits.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "bounds record constructor: each limit is an independent size, named at the call site by the typed bounds table"
+    )]
     #[must_use]
     pub const fn new(
         maximum_response_bytes: usize,

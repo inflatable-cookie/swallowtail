@@ -1,4 +1,7 @@
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
 
 pub(crate) mod app_server;
 mod preflight;
@@ -6,7 +9,10 @@ pub(crate) mod registered;
 mod resume;
 pub(crate) mod topology;
 
-#[allow(unused_imports)]
+#[allow(
+    unused_imports,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
 pub(crate) use preflight::{
     app_server_plan, app_server_plan_for, app_server_plan_for_version, app_server_plan_with,
     app_server_session_plan_without_model_route, bind_current_exec_policy, bounded_workspace_plan,
@@ -14,7 +20,10 @@ pub(crate) use preflight::{
     exec_policy_for_version, plan, plan_with, plan_with_version, unqualified_app_server_plan,
     unqualified_exec_plan,
 };
-#[allow(unused_imports)]
+#[allow(
+    unused_imports,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
 pub(crate) use resume::{session_resume_binding, session_resume_binding_for};
 
 use std::collections::VecDeque;

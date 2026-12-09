@@ -1,6 +1,9 @@
 #[path = "legacy_corpus_support/mod.rs"]
 mod legacy_corpus_support;
-#[allow(unused_imports)]
+#[allow(
+    unused_imports,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
 use crate::support;
 
 #[path = "compatibility_corpus.rs"]

@@ -1,4 +1,7 @@
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "call-shape example: the functions are compile-checked and main is intentionally empty"
+)]
 
 //! Compose one admitted `claude-agent.sdk` sidecar instance with registered
 //! tools, end to end, without touching a live provider.

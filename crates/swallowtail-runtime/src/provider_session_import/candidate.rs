@@ -115,7 +115,10 @@ pub struct ProviderSessionCandidate {
 
 impl ProviderSessionCandidate {
     /// Creates a candidate after enforcing reference and display-content bounds.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "public record constructor: every argument is its own newtype, so a misordered call fails to compile"
+    )]
     pub fn new(
         plan: &ProviderSessionCataloguePlan,
         candidate_id: ProviderSessionCandidateId,

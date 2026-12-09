@@ -62,9 +62,15 @@ pub(crate) enum PiSdkSidecarRecord {
     Event(PiSdkSidecarEvent),
     // Redacted payloads are proven by the frozen corpus; the driver maps
     // terminal records to one distinct safe failure without surfacing them.
-    #[allow(dead_code)]
+    #[allow(
+        dead_code,
+        reason = "decoded to check the frame shape against the frozen corpus; the payload is redacted and deliberately never read"
+    )]
     Terminal(PiSdkSidecarFailure),
-    #[allow(dead_code)]
+    #[allow(
+        dead_code,
+        reason = "decoded to check the frame shape against the frozen corpus; the payload is redacted and deliberately never read"
+    )]
     Diagnostic(PiSdkSidecarDiagnostic),
 }
 
@@ -86,17 +92,26 @@ pub(crate) struct PiSdkSidecarResponse {
     pub(crate) data: Option<Value>,
     // The bounded sidecar failure payload stays redacted; drivers observe
     // only the success flag.
-    #[allow(dead_code)]
+    #[allow(
+        dead_code,
+        reason = "decoded to check the frame shape against the frozen corpus; the payload is redacted and deliberately never read"
+    )]
     pub(crate) failure: Option<PiSdkSidecarFailure>,
 }
 
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "decoded to check the frame shape against the frozen corpus; the payload is redacted and deliberately never read"
+)]
 pub(crate) struct PiSdkSidecarFailure {
     pub(crate) code: String,
     pub(crate) message: String,
 }
 
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "decoded to check the frame shape against the frozen corpus; the payload is redacted and deliberately never read"
+)]
 pub(crate) struct PiSdkSidecarDiagnostic {
     pub(crate) level: PiSdkSidecarDiagnosticLevel,
     pub(crate) code: String,

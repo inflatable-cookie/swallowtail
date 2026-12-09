@@ -1,4 +1,7 @@
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "call-shape example: the functions are compile-checked and main is intentionally empty"
+)]
 
 //! Pi SDK sidecar route: the application provisions the exact approved Node
 //! runtime, the source-tagged sidecar entry point, and the exact

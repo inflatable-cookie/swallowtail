@@ -35,7 +35,7 @@ host crates   provider adapter crates
 
 provider adapters -> swallowtail-protocol-acp | swallowtail-protocol-openai-chat
 ACP adapters -> swallowtail-acp-client -> protocol-acp | transport-acp-remote
-HTTP/SSE adapters -> swallowtail-transport-http -> runtime
+HTTP/SSE adapters -> swallowtail-transport-http -> core/runtime
 remote ACP operations -> swallowtail-transport-acp-remote -> core/runtime/protocol-acp
 protocol-openai-chat | transport-http | transport-acp-remote -> protocol-sse
 consumer and adapter tests -> swallowtail-testkit -> core/runtime contracts
@@ -46,7 +46,9 @@ consumer and adapter tests -> swallowtail-testkit -> core/runtime contracts
   instances, requirements, lifecycle, streaming, inference, customization,
   extensions, retention and deletion strengths, management capabilities,
   isolation and harness-configuration posture, and exact interface evidence.
-  Its only dependency is `semver`.
+  Its only dependency is `semver`. It also owns the small `sync` helpers that
+  apply the workspace lock-poison policy ([Rust lint
+  policy](../operations/rust-lint-policy.md#lock-poisoning)).
 - **Runtime.** `swallowtail-runtime` depends on core, `swallowtail-idioms`,
   `futures-channel`, `futures-core`, `semver`, `zeroize`, and `sha2`. It owns
   executor-neutral dynamic roles, scoped handles, bounded events and their

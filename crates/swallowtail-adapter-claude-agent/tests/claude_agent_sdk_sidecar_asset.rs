@@ -12,7 +12,10 @@
     reason = "tests assert by panicking"
 )]
 
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
 mod sdk_support;
 mod sidecar_asset_support;
 

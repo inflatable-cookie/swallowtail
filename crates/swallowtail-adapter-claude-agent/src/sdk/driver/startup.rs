@@ -283,7 +283,10 @@ pub(crate) async fn open(
     .await
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "internal step that threads independent per-operation state; a parameter struct would only rename the arguments"
+)]
 pub(crate) async fn resume(
     connection: &SdkConnection,
     plan: &PreflightPlan,
@@ -391,7 +394,10 @@ fn project_listing(value: &Value, leased_cwd: &str) -> Result<SessionListing, Ru
     })
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "internal step that threads independent per-operation state; a parameter struct would only rename the arguments"
+)]
 #[expect(
     clippy::expect_used,
     reason = "invariant established by validation earlier on this path"

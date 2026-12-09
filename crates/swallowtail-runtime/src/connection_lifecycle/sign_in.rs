@@ -716,7 +716,10 @@ pub(super) type SignInFinishFailure = (SignInFailure, SignInSession);
 /// with [`SignInFailureKind::HostPort`] without mutating the store, and returns
 /// the session with its in-flight cleanup retained. Use
 /// [`complete_sign_in_async`] when host cleanup ports are asynchronous.
-#[allow(clippy::result_large_err)] // The session must travel with the failure so pending cleanup is not abandoned.
+#[allow(
+    clippy::result_large_err,
+    reason = "The session must travel with the failure so pending cleanup is not abandoned"
+)]
 pub fn complete_sign_in(
     mut session: SignInSession,
     services: &HostServices,
@@ -734,7 +737,10 @@ pub fn complete_sign_in(
 /// As in [`complete_sign_in`], completion validates the frozen authority before
 /// writing credentials and returns the session with any failure. Host cleanup
 /// runs on both success and error paths.
-#[allow(clippy::result_large_err)] // The caller needs the session on failure, as in synchronous completion.
+#[allow(
+    clippy::result_large_err,
+    reason = "The caller needs the session on failure, as in synchronous completion"
+)]
 pub async fn complete_sign_in_async(
     mut session: SignInSession,
     services: &HostServices,
@@ -747,7 +753,10 @@ pub async fn complete_sign_in_async(
     finish_complete(session, materialization, store)
 }
 
-#[allow(clippy::result_large_err)] // Keep ownership of the session with the caller on failure.
+#[allow(
+    clippy::result_large_err,
+    reason = "Keep ownership of the session with the caller on failure"
+)]
 fn finish_complete(
     mut session: SignInSession,
     materialization: Result<(), SignInFailure>,
@@ -827,7 +836,10 @@ fn materialize_refs(
 /// Fails closed with [`SignInFailureKind::HostPort`] if cleanup futures return
 /// `Poll::Pending`, and returns the session with that cleanup retained. Use
 /// [`cancel_sign_in_async`] when host ports are asynchronous.
-#[allow(clippy::result_large_err)] // The session must travel with the failure so pending cleanup is not abandoned.
+#[allow(
+    clippy::result_large_err,
+    reason = "The session must travel with the failure so pending cleanup is not abandoned"
+)]
 pub fn cancel_sign_in(
     mut session: SignInSession,
     services: &HostServices,

@@ -1,4 +1,7 @@
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "call-shape example: the functions are compile-checked and main is intentionally empty"
+)]
 #![allow(
     clippy::expect_used,
     clippy::unwrap_used,

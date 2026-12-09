@@ -46,7 +46,10 @@ impl Default for Fixture {
 /// Everything the native-proof harness hands the shipped sidecar, including the
 /// environment allowlist it must launch with. Only the native-proof test binary
 /// constructs it, and every test binary compiles this module tree separately.
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
 pub(super) struct NativeProofLaunch<'a> {
     pub directory: &'a Path,
     pub sdk_module: &'a Path,
@@ -236,7 +239,10 @@ impl SidecarProcess {
         )
     }
 
-    #[allow(dead_code)]
+    #[allow(
+        dead_code,
+        reason = "shared test support: each test target compiles it and uses a subset"
+    )]
     /// Starts the shipped sidecar against an explicit fake-SDK module, fake
     /// native and environment. Used by the native-proof harness, which owns the
     /// fixture tree and the credential-free allowlist.
@@ -257,13 +263,19 @@ impl SidecarProcess {
         )
     }
 
-    #[allow(dead_code)]
+    #[allow(
+        dead_code,
+        reason = "shared test support: each test target compiles it and uses a subset"
+    )]
     /// The fixture directory this process was launched in.
     pub(super) fn fixture_directory(&self) -> &Path {
         &self.directory
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "test fixture entry point; the arguments are independent probe knobs"
+    )]
     fn launch(
         directory: PathBuf,
         entry: PathBuf,
@@ -675,14 +687,20 @@ impl SidecarProcess {
         self.stdin.flush().expect("wire flush");
     }
 
-    #[allow(dead_code)]
+    #[allow(
+        dead_code,
+        reason = "shared test support: each test target compiles it and uses a subset"
+    )]
     /// Writes one record without waiting for a reply. Used where the reply may
     /// never arrive because the peer already died.
     pub(super) fn send_without_reply(&mut self, record: Value) {
         self.write(record);
     }
 
-    #[allow(dead_code)]
+    #[allow(
+        dead_code,
+        reason = "shared test support: each test target compiles it and uses a subset"
+    )]
     /// Reads the next record within `timeout`, reporting a closed wire, a
     /// timeout, or an unreadable line as `None`.
     pub(super) fn next_record_within(&mut self, timeout: Duration) -> Option<Value> {
@@ -698,7 +716,10 @@ impl SidecarProcess {
         }
     }
 
-    #[allow(dead_code)]
+    #[allow(
+        dead_code,
+        reason = "shared test support: each test target compiles it and uses a subset"
+    )]
     /// Reads the next record, reporting a closed or unreadable wire as `None`
     /// instead of panicking. Used where a peer's termination is the observation.
     pub(super) fn next_record_or_closed(&mut self) -> Option<Value> {

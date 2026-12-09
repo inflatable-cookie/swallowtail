@@ -61,7 +61,10 @@ impl ClaudeAgentSdkSessionPreparation {
     /// Creates a session preparation from explicit application-approved
     /// identity, launch, access, model, and resource inputs.
     #[must_use]
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "public record constructor: every argument is its own newtype, so a misordered call fails to compile"
+    )]
     pub const fn new(
         instance_id: ConfiguredInstanceId,
         instance_revision: InstanceRevision,
@@ -236,7 +239,10 @@ impl ClaudeAgentSdkSessionPreparation {
 
     /// Builds session preparation input from one admitted SDK sidecar route
     /// record plus the explicit per-session model, resource, and request.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "public record constructor: every argument is its own newtype, so a misordered call fails to compile"
+    )]
     #[expect(
         clippy::expect_used,
         reason = "constructor input is a static literal that always satisfies its checks"
@@ -635,7 +641,10 @@ fn failure(code: &'static str, message: &'static str) -> PreparationFailure {
     preparation_failure(PreparationStage::TargetSelection, code, message)
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "public record constructor: every argument is its own newtype, so a misordered call fails to compile"
+)]
 pub(super) fn build_prepared(
     plan: PreflightPlan,
     request: OpenSessionRequest,

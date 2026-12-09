@@ -12,7 +12,10 @@ mod lifecycle;
 mod policy;
 #[path = "watcher_service/scoped_task.rs"]
 mod scoped_task;
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
 #[path = "local_process/support.rs"]
 mod support;
 #[path = "watcher_service/wait.rs"]

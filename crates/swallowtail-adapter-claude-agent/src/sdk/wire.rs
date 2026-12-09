@@ -80,7 +80,10 @@ pub(crate) enum ClaudeAgentSdkRecord {
     // one distinct safe failure or drops them without surfacing content. The
     // frozen corpus proves the decoded shape.
     Terminal(ClaudeAgentSdkFailure),
-    #[allow(dead_code)]
+    #[allow(
+        dead_code,
+        reason = "decoded to check the frame shape against the frozen corpus; the payload is redacted and deliberately never read"
+    )]
     Diagnostic(ClaudeAgentSdkDiagnostic),
 }
 
@@ -362,7 +365,10 @@ impl ClaudeAgentSdkFailureCode {
 }
 
 pub(crate) struct ClaudeAgentSdkDiagnostic {
-    #[allow(dead_code)]
+    #[allow(
+        dead_code,
+        reason = "decoded to check the frame shape against the frozen corpus; the payload is redacted and deliberately never read"
+    )]
     pub(crate) level: ClaudeAgentSdkDiagnosticLevel,
     pub(crate) code: String,
     pub(crate) evidence: Option<ClaudeAgentSdkDiagnosticEvidence>,

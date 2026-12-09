@@ -29,7 +29,10 @@ pub struct ProviderSessionManagementAgreement {
 impl ProviderSessionManagementAgreement {
     /// Creates the immutable authorization shared by a plan and request.
     #[must_use]
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "public record constructor: every argument is its own newtype, so a misordered call fails to compile"
+    )]
     pub const fn new(
         binding: ProviderSessionManagementBinding,
         action: ProviderSessionManagementAction,

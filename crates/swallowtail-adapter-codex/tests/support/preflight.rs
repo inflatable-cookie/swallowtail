@@ -108,7 +108,10 @@ pub(crate) fn app_server_session_plan_without_model_route(
     )
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "test fixture entry point; the arguments are independent probe knobs"
+)]
 pub(super) fn app_server_plan_for_policy(
     role: DriverRole,
     host_id: ExecutionHostId,

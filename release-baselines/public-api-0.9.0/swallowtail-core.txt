@@ -1,4 +1,21 @@
 pub mod swallowtail_core
+pub mod swallowtail_core::sync
+pub trait swallowtail_core::sync::CondvarExt
+pub fn swallowtail_core::sync::CondvarExt::wait_timeout_unpoisoned<'a, T>(&self, std::sync::poison::mutex::MutexGuard<'a, T>, core::time::Duration) -> (std::sync::poison::mutex::MutexGuard<'a, T>, std::sync::WaitTimeoutResult)
+pub fn swallowtail_core::sync::CondvarExt::wait_unpoisoned<'a, T>(&self, std::sync::poison::mutex::MutexGuard<'a, T>) -> std::sync::poison::mutex::MutexGuard<'a, T>
+impl swallowtail_core::sync::CondvarExt for std::sync::poison::condvar::Condvar
+pub fn std::sync::poison::condvar::Condvar::wait_timeout_unpoisoned<'a, T>(&self, std::sync::poison::mutex::MutexGuard<'a, T>, core::time::Duration) -> (std::sync::poison::mutex::MutexGuard<'a, T>, std::sync::WaitTimeoutResult)
+pub fn std::sync::poison::condvar::Condvar::wait_unpoisoned<'a, T>(&self, std::sync::poison::mutex::MutexGuard<'a, T>) -> std::sync::poison::mutex::MutexGuard<'a, T>
+pub trait swallowtail_core::sync::MutexExt<T: ?core::marker::Sized>
+pub fn swallowtail_core::sync::MutexExt::lock_unpoisoned(&self) -> std::sync::poison::mutex::MutexGuard<'_, T>
+impl<T: ?core::marker::Sized> swallowtail_core::sync::MutexExt<T> for std::sync::poison::mutex::Mutex<T>
+pub fn std::sync::poison::mutex::Mutex<T>::lock_unpoisoned(&self) -> std::sync::poison::mutex::MutexGuard<'_, T>
+pub trait swallowtail_core::sync::RwLockExt<T: ?core::marker::Sized>
+pub fn swallowtail_core::sync::RwLockExt::read_unpoisoned(&self) -> std::sync::poison::rwlock::RwLockReadGuard<'_, T>
+pub fn swallowtail_core::sync::RwLockExt::write_unpoisoned(&self) -> std::sync::poison::rwlock::RwLockWriteGuard<'_, T>
+impl<T: ?core::marker::Sized> swallowtail_core::sync::RwLockExt<T> for std::sync::poison::rwlock::RwLock<T>
+pub fn std::sync::poison::rwlock::RwLock<T>::read_unpoisoned(&self) -> std::sync::poison::rwlock::RwLockReadGuard<'_, T>
+pub fn std::sync::poison::rwlock::RwLock<T>::write_unpoisoned(&self) -> std::sync::poison::rwlock::RwLockWriteGuard<'_, T>
 pub enum swallowtail_core::ActivityContentStream
 pub swallowtail_core::ActivityContentStream::CommandOutput
 pub swallowtail_core::ActivityContentStream::FileChangeOutput

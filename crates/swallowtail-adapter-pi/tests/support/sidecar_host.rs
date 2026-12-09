@@ -26,7 +26,10 @@ mod script;
 mod task_time;
 
 #[derive(Clone, Copy, Debug)]
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
 pub(crate) enum SidecarScenario {
     Complete,
     Hold,

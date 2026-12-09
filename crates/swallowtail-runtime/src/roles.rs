@@ -1,4 +1,3 @@
-#![allow(unused_mut)]
 #![deny(missing_docs)]
 
 include!("roles/imports.rs");

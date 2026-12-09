@@ -87,7 +87,10 @@ pub(super) struct Settled<T> {
 ///
 /// Errors before the RPC carry the cleanup already merged in, so a failed
 /// release is never lost. `project` runs only on a completed success.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "internal step that threads independent per-operation state; a parameter struct would only rename the arguments"
+)]
 pub(super) async fn run_controlled_rpc<T>(
     driver: &CodexAppServerDriver,
     plan: &PreflightPlan,

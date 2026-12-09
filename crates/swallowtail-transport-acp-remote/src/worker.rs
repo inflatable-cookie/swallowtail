@@ -33,7 +33,10 @@ pub(crate) type TerminalErrorSlot = Arc<Mutex<Option<RemoteAcpError>>>;
 /// connection deadline has elapsed.
 const CLOSE_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "worker entry point that receives each channel and service the spawned thread owns; a parameter struct would only rename them"
+)]
 pub(crate) fn run(
     config: TransportConfig,
     commands: mpsc::Receiver<WorkerCommand>,

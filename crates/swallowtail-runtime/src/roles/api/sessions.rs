@@ -47,7 +47,7 @@ impl OpenSessionRequest {
     }
 
     /// Replaces the provider-facing session options.
-    pub fn with_options(mut self, options: SessionOptions) -> Self {
+    pub fn with_options(self, options: SessionOptions) -> Self {
         self.with_options_inner(options)
     }
 
@@ -155,7 +155,7 @@ impl LoadSessionRequest {
     }
 
     /// Replaces the provider-facing session options.
-    pub fn with_options(mut self, options: SessionOptions) -> Self {
+    pub fn with_options(self, options: SessionOptions) -> Self {
         self.with_options_inner(options)
     }
 
@@ -262,7 +262,7 @@ impl ResumeSessionRequest {
     }
 
     /// Replaces the provider-facing session options.
-    pub fn with_options(mut self, options: SessionOptions) -> Self {
+    pub fn with_options(self, options: SessionOptions) -> Self {
         self.with_options_inner(options)
     }
 
@@ -330,20 +330,20 @@ impl TurnRequest {
     }
 
     /// Adds the absolute turn deadline.
-    pub const fn with_deadline(mut self, deadline: Deadline) -> Self {
+    pub const fn with_deadline(self, deadline: Deadline) -> Self {
         self.with_deadline_inner(deadline)
     }
 
     /// Replaces the attachment set with the supplied descriptors.
     pub fn with_attachments(
-        mut self,
+        self,
         attachments: impl IntoIterator<Item = AttachmentDescriptor>,
     ) -> Self {
         self.with_attachments_inner(attachments)
     }
 
     /// Requests output conforming to the supplied structured descriptor.
-    pub fn with_structured_output(mut self, output: StructuredOutputDescriptor) -> Self {
+    pub fn with_structured_output(self, output: StructuredOutputDescriptor) -> Self {
         self.with_structured_output_inner(output)
     }
 

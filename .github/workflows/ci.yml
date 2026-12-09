@@ -282,8 +282,10 @@ jobs:
           cache-on-failure: true
       - uses: taiki-e/install-action@25f51f6b1bf4e18876107cece836f4f77ac17c8c # v2 (v2.90.7)
         with:
-          tool: cargo-deny@0.19.4
+          tool: cargo-deny@0.19.4,cargo-machete@0.9.2
       - run: cargo deny check advisories licenses sources
+      - name: Unused dependencies
+        run: cargo machete
 
   external-source:
     name: External Git-source consumer

@@ -1097,7 +1097,10 @@ impl ProbeFixture {
 
     /// Runs the probe. The runner itself holds the committed-ledger digest, so
     /// no caller argument can bind a substituted ledger.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "test fixture entry point; the arguments are independent probe knobs"
+    )]
     pub(super) fn run(
         &self,
         sdk_version: &str,

@@ -1,4 +1,7 @@
-#[allow(unused_imports)]
+#[allow(
+    unused_imports,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
 use crate::support;
 
 #[path = "dual_driver.rs"]

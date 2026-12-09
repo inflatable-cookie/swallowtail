@@ -33,5 +33,6 @@ swallowtail-transport-acp-remote	swallowtail-core	^0.9.0
 swallowtail-transport-acp-remote	swallowtail-protocol-acp	^0.9.0
 swallowtail-transport-acp-remote	swallowtail-protocol-sse	^0.9.0
 swallowtail-transport-acp-remote	swallowtail-runtime	^0.9.0
+swallowtail-transport-http	swallowtail-core	^0.9.0
 swallowtail-transport-http	swallowtail-protocol-sse	^0.9.0
 swallowtail-transport-http	swallowtail-runtime	^0.9.0

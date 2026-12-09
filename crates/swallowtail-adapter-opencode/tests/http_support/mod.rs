@@ -10,7 +10,10 @@ mod v2;
 pub(crate) use v2::ReadFixture;
 
 #[derive(Clone, Copy, Eq, PartialEq)]
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
 pub(crate) enum StreamFixture {
     OpenCodeV2,
     OpenCodeV2Read(ReadFixture),

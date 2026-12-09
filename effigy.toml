@@ -519,10 +519,11 @@ run = [
   { task = "validate:selectors:test" },
   { task = "format:check" },
   { task = "lint:rust" },
+  { task = "lint:deps" },
   { task = "test:rust" },
 ]
 group = "QA"
-description = "Run the full QA board: docs, provider routes, formatting, Rust lint and workspace tests."
+description = "Run the full QA board: docs, provider routes, formatting, Rust lint, unused dependencies and workspace tests."
 
 # Cheap orientation for `effigy doctor`. Full board is `effigy qa`.
 # Never alias health to qa.
@@ -568,6 +569,13 @@ run = [
 platform = "any"
 group = "Lint"
 description = "Clippy-lint the whole workspace, all targets, with and without default features; warnings denied."
+visibility = "public"
+
+[tasks."lint:deps"]
+run = "bash scripts/oxide-rust.sh machete"
+platform = "any"
+group = "Lint"
+description = "Fail on unused dependencies across the workspace (cargo-machete)."
 visibility = "public"
 
 [tasks."package:msrv"]

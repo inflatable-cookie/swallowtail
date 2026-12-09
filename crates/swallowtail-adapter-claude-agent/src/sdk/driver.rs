@@ -705,7 +705,10 @@ impl ClaudeAgentSdkDriver {
     ///
     /// It is one future so the caller's deadline covers all of it, and every
     /// acquisition inside is recorded in the guard before the next await.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "internal step that threads independent per-operation state; a parameter struct would only rename the arguments"
+    )]
     #[expect(
         clippy::expect_used,
         reason = "invariant established by validation earlier on this path"

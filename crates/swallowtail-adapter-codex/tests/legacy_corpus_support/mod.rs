@@ -1,4 +1,7 @@
-#![allow(dead_code)] // Each integration-test binary uses a different helper subset.
+#![allow(
+    dead_code,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)] // Each integration-test binary uses a different helper subset.
 
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};

@@ -271,7 +271,6 @@ fn perform_request(
     })
 }
 
-#[allow(clippy::too_many_lines)]
 fn perform_stream<Decoder>(
     url: Url,
     request: HttpRequest,

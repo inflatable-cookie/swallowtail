@@ -19,6 +19,10 @@ use swallowtail_runtime::{
 use swallowtail_runtime::{Controlled, race_controls};
 
 impl CodexAppServerDriver {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(super) async fn manage(
         &self,
         plan: ProviderSessionManagementPlan,

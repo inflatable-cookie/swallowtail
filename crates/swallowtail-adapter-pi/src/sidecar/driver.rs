@@ -117,6 +117,10 @@ impl PendingSession {
 }
 
 impl InteractiveSessionDriver for PiSdkSidecarDriver {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     fn open_session(
         &self,
         plan: PreflightPlan,
@@ -262,7 +266,14 @@ impl PiSdkSidecarDriver {
     /// Acquires the credential and resource leases, spawns the sidecar
     /// process, and starts the protocol pump, releasing leases in order on
     /// any failure.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "internal step that threads independent per-operation state; a parameter struct would only rename the arguments"
+    )]
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(super) async fn spawn_session(
         &self,
         plan: &PreflightPlan,
@@ -340,6 +351,10 @@ impl PiSdkSidecarDriver {
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(super) fn session_binding(
     plan: &PreflightPlan,
     session_ref: &str,

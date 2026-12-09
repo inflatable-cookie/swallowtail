@@ -13,6 +13,10 @@ pub(super) enum ProbeInterrupt {
     Drain,
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(super) async fn complete_probe_work<T, F>(
     work: F,
     probe: &OpenCodePreparationProbe,
@@ -31,6 +35,10 @@ where
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(super) async fn complete_probe_work_outcome<T, F>(
     work: F,
     probe: &OpenCodePreparationProbe,

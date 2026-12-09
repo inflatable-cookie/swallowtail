@@ -24,7 +24,7 @@ impl JoinedTask for WatchTurnFinish {
             let mut finished = Box::pin(self.turn.finished_future());
             let mut polls = 0usize;
             std::future::poll_fn(move |context| {
-                if std::future::Future::poll(finished.as_mut(), context).is_ready() {
+                if Future::poll(finished.as_mut(), context).is_ready() {
                     return std::task::Poll::Ready(Ok(()));
                 }
                 polls += 1;

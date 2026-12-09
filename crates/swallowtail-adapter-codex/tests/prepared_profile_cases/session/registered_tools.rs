@@ -5,7 +5,7 @@ fn registered_source_id() -> swallowtail_runtime::ConsumerRouteProjectionSourceI
 
 #[test]
 fn a_registered_preparation_declares_its_tools_and_runs_the_real_call() {
-    let admission = std::sync::Arc::new(swallowtail_testkit::ScriptedAdmissionPort::current());
+    let admission = Arc::new(swallowtail_testkit::ScriptedAdmissionPort::current());
     let dispatcher = support::registered::RouteDispatcher::new(|call| {
         Ok(support::registered::text_result(call, "three open tasks"))
     });
@@ -86,7 +86,7 @@ fn a_registered_preparation_declares_its_tools_and_runs_the_real_call() {
 
 #[test]
 fn registered_and_unregistered_declarations_cannot_share_one_session() {
-    let admission = std::sync::Arc::new(swallowtail_testkit::ScriptedAdmissionPort::current());
+    let admission = Arc::new(swallowtail_testkit::ScriptedAdmissionPort::current());
     let prepared_app = prepared(
         CodexPreparedDriver::AppServer,
         "0.145.0",
@@ -117,7 +117,7 @@ fn registered_and_unregistered_declarations_cannot_share_one_session() {
 
 #[test]
 fn a_registered_mcp_selection_is_refused_at_preparation() {
-    let admission = std::sync::Arc::new(swallowtail_testkit::ScriptedAdmissionPort::current());
+    let admission = Arc::new(swallowtail_testkit::ScriptedAdmissionPort::current());
     let prepared_app = prepared(
         CodexPreparedDriver::AppServer,
         "0.145.0",
@@ -148,7 +148,7 @@ fn a_registered_mcp_selection_is_refused_at_preparation() {
 
 #[test]
 fn a_registered_session_cannot_redeclare_its_tools_on_resume_or_load() {
-    let admission = std::sync::Arc::new(swallowtail_testkit::ScriptedAdmissionPort::current());
+    let admission = Arc::new(swallowtail_testkit::ScriptedAdmissionPort::current());
     let prepared_app = prepared(
         CodexPreparedDriver::AppServer,
         "0.145.0",
@@ -186,7 +186,7 @@ fn a_registered_session_cannot_redeclare_its_tools_on_resume_or_load() {
 
 #[test]
 fn the_registered_capability_projection_publishes_this_route_only() {
-    let admission = std::sync::Arc::new(swallowtail_testkit::ScriptedAdmissionPort::current());
+    let admission = Arc::new(swallowtail_testkit::ScriptedAdmissionPort::current());
     let dispatcher = support::registered::RouteDispatcher::new(|call| {
         Ok(support::registered::text_result(call, "unused"))
     });

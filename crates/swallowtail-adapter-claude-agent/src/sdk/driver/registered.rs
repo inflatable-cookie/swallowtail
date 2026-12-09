@@ -37,6 +37,10 @@ impl PendingRegisteredOpen {
         self.declaration.clone()
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(in crate::sdk) fn wait_until_ready(&mut self) -> Result<(), RuntimeFailure> {
         self.launch
             .as_mut()
@@ -44,6 +48,10 @@ impl PendingRegisteredOpen {
             .wait_until_ready()
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(in crate::sdk) fn claim(mut self) -> ClaudeAgentSdkRegisteredToolSession {
         self.claimed = true;
         drop(self.launch.take());
@@ -91,6 +99,10 @@ pub(in crate::sdk) async fn close_registered_lease(
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(in crate::sdk) async fn prepare_registered(
     binding: &ClaudeAgentSdkRegisteredToolBinding,
     plan: &PreflightPlan,

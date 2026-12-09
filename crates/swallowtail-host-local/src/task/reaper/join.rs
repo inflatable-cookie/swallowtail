@@ -1,6 +1,7 @@
 use std::future::poll_fn;
 use std::sync::{Arc, Mutex};
 use std::task::{Poll, Waker};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{BoxFuture, RuntimeFailure};
 
 pub(in crate::task) struct ReapJoin {
@@ -25,11 +26,7 @@ impl ReapJoin {
 
     pub(in crate::task) fn into_future(self) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
         Box::pin(poll_fn(move |context| {
-            let mut state = self
-                .completion
-                .state
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut state = self.completion.state.lock_unpoisoned();
             if let Some(outcome) = state.outcome.take() {
                 return Poll::Ready(outcome);
             }
@@ -48,10 +45,7 @@ impl ReapJoin {
 impl ReapJoinCompletion {
     pub(super) fn complete(&self, outcome: Result<(), RuntimeFailure>) {
         let waker = {
-            let mut state = self
-                .state
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut state = self.state.lock_unpoisoned();
             state.outcome = Some(outcome);
             state.waker.take()
         };

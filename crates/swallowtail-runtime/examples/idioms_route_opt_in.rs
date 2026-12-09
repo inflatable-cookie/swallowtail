@@ -3,6 +3,11 @@
 //! Shows the consumer flow: one host registration of an idiom source, one
 //! session-option field, and the runtime folding the selected idioms after
 //! consumer-supplied developer instructions.
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "examples abbreviate error handling"
+)]
 
 use std::sync::Arc;
 

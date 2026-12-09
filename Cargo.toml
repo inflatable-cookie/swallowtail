@@ -67,8 +67,29 @@ tokio = { version = "1.52" }
 url = "2"
 zeroize = "1"
 
+# Curated gate; the reason for each lint, accepted or rejected, is in
+# docs/knowledge/operations/rust-lint-policy.md. Clippy runs with `-D warnings`
+# in every gate, so `warn` here fails the board; `deny` marks the two panic
+# lints that must also fail a plain build.
 [workspace.lints.rust]
+missing_docs = "warn"
+unreachable_pub = "warn"
 unsafe_code = "forbid"
+unused_qualifications = "warn"
+
+[workspace.lints.clippy]
+cast_lossless = "warn"
+cast_possible_truncation = "warn"
+cast_possible_wrap = "warn"
+cast_precision_loss = "warn"
+cast_sign_loss = "warn"
+dbg_macro = "warn"
+expect_used = "deny"
+match_same_arms = "warn"
+todo = "warn"
+unimplemented = "warn"
+unused_async = "warn"
+unwrap_used = "deny"
 
 [profile.test]
 debug = 0

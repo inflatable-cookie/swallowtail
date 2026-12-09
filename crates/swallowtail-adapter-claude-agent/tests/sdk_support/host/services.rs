@@ -10,7 +10,7 @@ impl SdkFixtureHost {
     /// Composes the real local host so its own reservation, reapable-task,
     /// and outer reaper lifecycle back this fixture's task seam.
     #[must_use]
-    pub fn local_task_composition(
+    pub(crate) fn local_task_composition(
         host: ExecutionHostId,
     ) -> swallowtail_host_local::LocalHostServices {
         swallowtail_host_local::LocalProcessHost::builder(
@@ -22,7 +22,7 @@ impl SdkFixtureHost {
     /// Services whose task seam is the real local host's, so every guardian
     /// runs behind a handle that owns its worker thread, joins on drop, and is
     /// reaped by the outer owner rather than by this route.
-    pub fn services_with_local_tasks(
+    pub(crate) fn services_with_local_tasks(
         &self,
         host: ExecutionHostId,
         local: &swallowtail_host_local::LocalHostServices,
@@ -34,7 +34,7 @@ impl SdkFixtureHost {
 
     /// The fixture's outer reaper owner.
     #[must_use]
-    pub fn reaper(&self) -> Arc<FixtureReaper> {
+    pub(crate) fn reaper(&self) -> Arc<FixtureReaper> {
         Arc::clone(
             self.shared
                 .reaper
@@ -45,7 +45,7 @@ impl SdkFixtureHost {
         )
     }
 
-    pub fn services(&self, host: ExecutionHostId) -> HostServices {
+    pub(crate) fn services(&self, host: ExecutionHostId) -> HostServices {
         let (task_service, relinquished, reaper) = ThreadTaskService::new(host.clone());
         *self
             .shared

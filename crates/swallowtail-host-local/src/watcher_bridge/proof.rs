@@ -1,5 +1,6 @@
 //! Bounded reserved-operation names observed on the watcher HTTP bridge.
 
+use swallowtail_core::sync::MutexExt as _;
 /// Closed names of reserved watcher-bridge MCP operations.
 ///
 /// This is a proof observation, not a consumer event bus. It retains only
@@ -37,20 +38,14 @@ impl ProofLog {
     }
 
     pub(super) fn record(&self, kind: WatcherBridgeProofKind) {
-        let mut kinds = self
-            .kinds
-            .lock()
-            .expect("watcher bridge proof lock poisoned");
+        let mut kinds = self.kinds.lock_unpoisoned();
         if kinds.len() < PROOF_BOUND {
             kinds.push(kind);
         }
     }
 
     pub(super) fn snapshot(&self) -> Vec<WatcherBridgeProofKind> {
-        self.kinds
-            .lock()
-            .expect("watcher bridge proof lock poisoned")
-            .clone()
+        self.kinds.lock_unpoisoned().clone()
     }
 }
 

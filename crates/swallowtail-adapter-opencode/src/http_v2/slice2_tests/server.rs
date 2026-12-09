@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
+use swallowtail_core::sync::MutexExt as _;
 
 const SELECTED_SCHEMA: &str =
     include_str!("../../../tests/fixtures/opencode-http-2.4.5/selected-openapi.json");
@@ -43,7 +44,7 @@ struct GateState {
 impl Gate {
     pub(super) fn wait_until_entered(&self) {
         let (lock, condvar) = &*self.inner;
-        let mut state = lock.lock().expect("gate lock poisoned");
+        let mut state = lock.lock_unpoisoned();
         let deadline = Instant::now() + Duration::from_secs(5);
         while !state.entered {
             let remaining = deadline.saturating_duration_since(Instant::now());
@@ -57,14 +58,14 @@ impl Gate {
 
     pub(super) fn release(&self) {
         let (lock, condvar) = &*self.inner;
-        let mut state = lock.lock().expect("gate lock poisoned");
+        let mut state = lock.lock_unpoisoned();
         state.released = true;
         condvar.notify_all();
     }
 
     fn enter_and_wait(&self, stop: &AtomicBool) {
         let (lock, condvar) = &*self.inner;
-        let mut state = lock.lock().expect("gate lock poisoned");
+        let mut state = lock.lock_unpoisoned();
         state.entered = true;
         condvar.notify_all();
         while !state.released && !stop.load(Ordering::SeqCst) {
@@ -249,7 +250,7 @@ impl V2TestServer {
 
     pub(super) fn with_state<R>(&self, f: impl FnOnce(&mut V2ServerState) -> R) -> R {
         let (lock, condvar) = &*self.state;
-        let mut guard = lock.lock().expect("v2 server state poisoned");
+        let mut guard = lock.lock_unpoisoned();
         let result = f(&mut guard);
         condvar.notify_all();
         result
@@ -307,7 +308,7 @@ fn handle_connection(
 
     {
         let (lock, _) = &*state;
-        let mut guard = lock.lock().expect("v2 state poisoned");
+        let mut guard = lock.lock_unpoisoned();
         guard.requests.push((route.to_owned(), body.clone()));
     }
 
@@ -332,7 +333,7 @@ fn handle_connection(
             let req: Value = serde_json::from_str(&body).expect("create body is JSON");
             assert_request_schema(selected_schema(), "/api/session", "post", &req);
             let (lock, _) = &*state;
-            let mut guard = lock.lock().expect("v2 state poisoned");
+            let mut guard = lock.lock_unpoisoned();
             let id = guard
                 .override_create_id
                 .clone()
@@ -363,7 +364,7 @@ fn handle_connection(
         }
         ("GET", "/api/session/active") => {
             let (lock, _) = &*state;
-            let guard = lock.lock().expect("v2 state poisoned");
+            let guard = lock.lock_unpoisoned();
             let mut map = Map::new();
             for id in &guard.active {
                 map.insert(id.clone(), json!({"type": "running"}));
@@ -395,7 +396,7 @@ fn handle_session_route(
     match (method, segments.as_slice()) {
         ("GET", [session_id]) => {
             let (lock, _) = state;
-            let mut guard = lock.lock().expect("v2 state poisoned");
+            let mut guard = lock.lock_unpoisoned();
             if guard.mutate_session_after_messages.as_deref() == Some(*session_id)
                 && guard.messages_fetched.contains(*session_id)
                 && let Some(session) = guard.sessions.get_mut(*session_id)
@@ -423,13 +424,13 @@ fn handle_session_route(
         ("DELETE", [session_id]) => {
             let gate = {
                 let (lock, _) = state;
-                lock.lock().expect("v2 state poisoned").delete_gate.clone()
+                lock.lock_unpoisoned().delete_gate.clone()
             };
             if let Some(gate) = gate {
                 gate.enter_and_wait(stop);
             }
             let (lock, _) = state;
-            let mut guard = lock.lock().expect("v2 state poisoned");
+            let mut guard = lock.lock_unpoisoned();
             if let Some(override_status) = guard.delete_status_override {
                 return match override_status {
                     204 => (204, None),
@@ -503,7 +504,7 @@ fn handle_session_route(
                 .to_owned();
             let text = req["text"].as_str().unwrap_or("").to_owned();
             let (lock, condvar) = state;
-            let mut guard = lock.lock().expect("v2 state poisoned");
+            let mut guard = lock.lock_unpoisoned();
             guard.active.insert((*session_id).to_owned());
             if let Some(events) = guard.prompt_events.pop_front() {
                 for event in events {
@@ -542,7 +543,7 @@ fn handle_session_route(
         }
         ("POST", [session_id, "interrupt"]) => {
             let (lock, condvar) = state;
-            let mut guard = lock.lock().expect("v2 state poisoned");
+            let mut guard = lock.lock_unpoisoned();
             let interrupted = !guard.interrupt_returns_false;
             if interrupted {
                 guard.active.remove(*session_id);
@@ -566,7 +567,7 @@ fn handle_session_route(
         }
         ("GET", [session_id, "inbox"]) => {
             let (lock, _) = state;
-            let guard = lock.lock().expect("v2 state poisoned");
+            let guard = lock.lock_unpoisoned();
             let items = guard.inbox.get(*session_id).cloned().unwrap_or_default();
             let data = json!({ "data": items });
             assert_response_schema(
@@ -580,7 +581,7 @@ fn handle_session_route(
         }
         ("GET", [session_id, "message"]) => {
             let (lock, _) = state;
-            let mut guard = lock.lock().expect("v2 state poisoned");
+            let mut guard = lock.lock_unpoisoned();
             guard.messages_fetched.insert((*session_id).to_owned());
             let messages = guard.messages.get(*session_id).cloned().unwrap_or_default();
             let data = json!({ "data": messages, "cursor": {} });
@@ -595,7 +596,7 @@ fn handle_session_route(
         }
         ("GET", [session_id, "permission"]) => {
             let (lock, _) = state;
-            let guard = lock.lock().expect("v2 state poisoned");
+            let guard = lock.lock_unpoisoned();
             let items = guard
                 .permissions
                 .get(*session_id)
@@ -621,16 +622,13 @@ fn handle_session_route(
             );
             let gate = {
                 let (lock, _) = state;
-                lock.lock()
-                    .expect("v2 state poisoned")
-                    .callback_gate
-                    .clone()
+                lock.lock_unpoisoned().callback_gate.clone()
             };
             if let Some(gate) = gate {
                 gate.enter_and_wait(stop);
             }
             let (lock, condvar) = state;
-            let mut guard = lock.lock().expect("v2 state poisoned");
+            let mut guard = lock.lock_unpoisoned();
             if let Some(items) = guard.permissions.get_mut(*session_id) {
                 items.retain(|item| item["id"].as_str() != Some(*request_id));
             }
@@ -644,7 +642,7 @@ fn handle_session_route(
         }
         ("GET", [session_id, "form"]) => {
             let (lock, _) = state;
-            let guard = lock.lock().expect("v2 state poisoned");
+            let guard = lock.lock_unpoisoned();
             let items = guard.forms.get(*session_id).cloned().unwrap_or_default();
             let data = json!({ "data": items });
             assert_response_schema(
@@ -666,16 +664,13 @@ fn handle_session_route(
             );
             let gate = {
                 let (lock, _) = state;
-                lock.lock()
-                    .expect("v2 state poisoned")
-                    .callback_gate
-                    .clone()
+                lock.lock_unpoisoned().callback_gate.clone()
             };
             if let Some(gate) = gate {
                 gate.enter_and_wait(stop);
             }
             let (lock, condvar) = state;
-            let mut guard = lock.lock().expect("v2 state poisoned");
+            let mut guard = lock.lock_unpoisoned();
             if let Some(items) = guard.forms.get_mut(*session_id) {
                 items.retain(|item| item["id"].as_str() != Some(*form_id));
             }
@@ -689,7 +684,7 @@ fn handle_session_route(
         }
         ("DELETE", [session_id, "form", form_id]) => {
             let (lock, condvar) = state;
-            let mut guard = lock.lock().expect("v2 state poisoned");
+            let mut guard = lock.lock_unpoisoned();
             if let Some(items) = guard.forms.get_mut(*session_id) {
                 items.retain(|item| item["id"].as_str() != Some(*form_id));
             }
@@ -727,7 +722,7 @@ fn handle_sse(
     }
     let (lock, condvar) = &*state;
     let my_gen = {
-        let mut guard = lock.lock().expect("v2 state poisoned");
+        let mut guard = lock.lock_unpoisoned();
         guard.sse_generation += 1;
         guard.sse_connected = true;
         condvar.notify_all();
@@ -735,7 +730,7 @@ fn handle_sse(
     };
     while !stop.load(Ordering::SeqCst) {
         let next = {
-            let guard = lock.lock().expect("v2 state poisoned");
+            let guard = lock.lock_unpoisoned();
             if guard.sse_generation != my_gen {
                 return;
             }
@@ -758,7 +753,7 @@ fn handle_sse(
         if let Some(event) = next {
             assert_v2_event_schema(&event);
             if write_sse(stream, &event).is_err() {
-                let mut guard = lock.lock().expect("v2 state poisoned");
+                let mut guard = lock.lock_unpoisoned();
                 guard.live_events.push_front(event);
                 condvar.notify_all();
                 return;
@@ -926,14 +921,13 @@ fn read_request(stream: &mut TcpStream) -> Option<(String, String)> {
     let mut chunk = [0_u8; 4096];
     let header_end = loop {
         match stream.read(&mut chunk) {
-            Ok(0) => return None,
+            Ok(0) | Err(_) => return None,
             Ok(count) => {
                 buffer.extend_from_slice(&chunk[..count]);
                 if let Some(pos) = buffer.windows(4).position(|window| window == b"\r\n\r\n") {
                     break pos + 4;
                 }
             }
-            Err(_) => return None,
         }
     };
     let header_text = String::from_utf8_lossy(&buffer[..header_end]).into_owned();
@@ -949,9 +943,8 @@ fn read_request(stream: &mut TcpStream) -> Option<(String, String)> {
         .unwrap_or(0);
     while buffer.len() < header_end + content_length {
         match stream.read(&mut chunk) {
-            Ok(0) => break,
+            Ok(0) | Err(_) => break,
             Ok(count) => buffer.extend_from_slice(&chunk[..count]),
-            Err(_) => break,
         }
     }
     let body =

@@ -1,4 +1,7 @@
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "call-shape example: the functions are compile-checked and main is intentionally empty"
+)]
 
 //! Pi SDK sidecar route: the application provisions the exact approved Node
 //! runtime, the source-tagged sidecar entry point, and the exact
@@ -8,6 +11,11 @@
 //! (`PI_SDK_SIDECAR_SDK_MODULE`, `PI_SDK_SIDECAR_AGENT_DIR`,
 //! `PI_SDK_SIDECAR_SESSION_DIR`). Swallowtail never installs, discovers, or
 //! repairs any of them.
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "examples abbreviate error handling"
+)]
 
 use swallowtail_adapter_pi::{
     PiSdkSidecarPreparedSession, PiSdkSidecarSessionPreparation, prepare_pi_sdk_sidecar_session,

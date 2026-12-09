@@ -10,6 +10,7 @@ use h2::server::SendResponse;
 use http::{Request, Response, StatusCode};
 use std::sync::{Arc, Mutex};
 use swallowtail_core::RemoteAcpTransport;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_protocol_acp::Message;
 use tokio::net::TcpListener;
 use url::Url;
@@ -55,13 +56,13 @@ pub(super) async fn http2_sse_runs_raw_corpus_affinity_callback_cancel_and_close
     if joined.is_err() {
         panic!(
             "HTTP transport worker joins after DELETE observed={}",
-            evidence.lock().unwrap().delete_seen
+            evidence.lock_unpoisoned().delete_seen
         );
     }
     joined.unwrap().unwrap().unwrap();
     server.abort();
     let _ = server.await;
-    let evidence = evidence.lock().unwrap();
+    let evidence = evidence.lock_unpoisoned();
     assert!(evidence.cookie_seen);
     assert!(evidence.callback_session_seen);
     assert!(evidence.cancel_seen);
@@ -242,7 +243,7 @@ pub(super) async fn http_deadline_expiry_sends_delete_during_close_grace() {
             .expect_err("HTTP deadline fails transport");
         assert_eq!(error.kind(), RemoteAcpErrorKind::DeadlineExceeded);
         assert!(
-            evidence.lock().unwrap().delete_seen,
+            evidence.lock_unpoisoned().delete_seen,
             "HTTP peer must receive DELETE during close grace (send_command={send_command})"
         );
         server.abort();

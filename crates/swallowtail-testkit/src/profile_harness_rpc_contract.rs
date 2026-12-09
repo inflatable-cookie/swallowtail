@@ -247,7 +247,6 @@ impl Scheduler {
                 self.active = true;
                 Ack::Accepted
             }
-            HarnessMessageClass::Prompt => Ack::Rejected,
             HarnessMessageClass::Steering if self.active && self.steering.is_empty() => {
                 self.steering.push_back(class);
                 Ack::Accepted
@@ -256,7 +255,9 @@ impl Scheduler {
                 self.follow_up.push_back(class);
                 Ack::Accepted
             }
-            HarnessMessageClass::Steering | HarnessMessageClass::FollowUp => Ack::Rejected,
+            HarnessMessageClass::Prompt
+            | HarnessMessageClass::Steering
+            | HarnessMessageClass::FollowUp => Ack::Rejected,
         }
     }
 

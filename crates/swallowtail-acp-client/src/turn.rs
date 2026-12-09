@@ -10,6 +10,7 @@ use std::sync::{
     atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 use std::task::{Context, Poll};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{CancellationScope, ProviderRequestRef, SafeDiagnostic, TurnRef};
 use swallowtail_protocol_acp::{AcpMessageRole, AcpSessionUpdate};
 use swallowtail_runtime::{
@@ -299,10 +300,7 @@ struct FlushGuard<'a> {
 impl Drop for FlushGuard<'_> {
     fn drop(&mut self) {
         if self.active {
-            let mut state = self
-                .state
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut state = self.state.lock_unpoisoned();
             state.flushing = false;
         }
     }
@@ -318,11 +316,7 @@ impl Drop for ReservationGuard<'_> {
     fn drop(&mut self) {
         if self.active {
             {
-                let mut state = self
-                    .turn
-                    .state
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                let mut state = self.turn.state.lock_unpoisoned();
                 state.remove_reservation(self.sequence);
             }
             let _ = self.turn.flush_outbox();
@@ -396,10 +390,7 @@ impl ActiveTurn {
 
     #[cfg(test)]
     pub(crate) fn set_before_update_flush(&self, hook: Option<Arc<dyn Fn() + Send + Sync>>) {
-        *self
-            .before_update_flush
-            .lock()
-            .expect("test update flush hook lock poisoned") = hook;
+        *self.before_update_flush.lock_unpoisoned() = hook;
     }
 
     /// Returns whether the turn has been marked cancelled.
@@ -419,7 +410,7 @@ impl ActiveTurn {
         F: FnOnce(u64) -> Result<RuntimeEventKind, RuntimeFailure>,
     {
         let sequence = {
-            let mut state = self.state.lock().expect("turn state lock poisoned");
+            let mut state = self.state.lock_unpoisoned();
             if state.terminal {
                 return Ok(());
             }
@@ -439,7 +430,7 @@ impl ActiveTurn {
         guard.active = false;
         let result = match built {
             Ok(kind) => {
-                let mut state = self.state.lock().expect("turn state lock poisoned");
+                let mut state = self.state.lock_unpoisoned();
                 if let Some(position) = state.outbox.iter().position(
                     |item| matches!(item, PendingEvent::Reserved(seq) if *seq == sequence),
                 ) {
@@ -451,7 +442,7 @@ impl ActiveTurn {
                 Ok(())
             }
             Err(error) => {
-                let mut state = self.state.lock().expect("turn state lock poisoned");
+                let mut state = self.state.lock_unpoisoned();
                 state.remove_reservation(sequence);
                 Err(error)
             }
@@ -462,7 +453,7 @@ impl ActiveTurn {
 
     fn flush_outbox(&self) -> Result<(), RuntimeFailure> {
         {
-            let mut state = self.state.lock().expect("turn state lock poisoned");
+            let mut state = self.state.lock_unpoisoned();
             if state.flushing
                 || matches!(state.outbox.front(), None | Some(PendingEvent::Reserved(_)))
             {
@@ -477,7 +468,7 @@ impl ActiveTurn {
         let mut first_error = None;
         loop {
             let next = {
-                let mut state = self.state.lock().expect("turn state lock poisoned");
+                let mut state = self.state.lock_unpoisoned();
                 match state.outbox.front() {
                     Some(PendingEvent::Event { staged, .. }) => {
                         if *staged {
@@ -502,7 +493,7 @@ impl ActiveTurn {
                     if let Err(error) = self.events.send(*event) {
                         self.buffered.fetch_sub(1, Ordering::SeqCst);
                         {
-                            let mut state = self.state.lock().expect("turn state lock poisoned");
+                            let mut state = self.state.lock_unpoisoned();
                             if state.send_error.is_none() {
                                 state.send_error = Some(error.clone());
                             }
@@ -527,7 +518,7 @@ impl ActiveTurn {
 
     fn finish(&self, status: TerminalStatus) {
         let transitioned = {
-            let mut state = self.state.lock().expect("turn state lock poisoned");
+            let mut state = self.state.lock_unpoisoned();
             let transitioned = state.finish_locked(status);
             if transitioned {
                 self.finished.store(true, Ordering::SeqCst);
@@ -547,6 +538,10 @@ impl ActiveTurn {
         }
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     fn stop_reason_status(&self, stop_reason: &str) -> TerminalStatus {
         match stop_reason {
             "end_turn" => TerminalStatus::Completed,
@@ -601,7 +596,7 @@ impl AcpTurnSink for ActiveTurn {
         .map_err(|_| malformed())?;
         let permission_namespace = (self.config.diagnostics.permission_namespace)();
         let observation = {
-            let mut state = self.state.lock().expect("turn state lock poisoned");
+            let mut state = self.state.lock_unpoisoned();
             if !state.terminal {
                 let downstream = self.buffered.load(Ordering::SeqCst);
                 state.check_non_terminal_capacity(downstream, 1, state.terminal_reserve())?;
@@ -683,7 +678,7 @@ impl AcpTurnSink for ActiveTurn {
             };
 
         let commit = {
-            let mut state = self.state.lock().expect("turn state lock poisoned");
+            let mut state = self.state.lock_unpoisoned();
             if state.terminal {
                 return Ok(());
             }
@@ -742,11 +737,7 @@ impl AcpTurnSink for ActiveTurn {
         }
         #[cfg(test)]
         {
-            let hook = self
-                .before_update_flush
-                .lock()
-                .expect("test update flush hook lock poisoned")
-                .clone();
+            let hook = self.before_update_flush.lock_unpoisoned().clone();
             if let Some(hook) = hook {
                 hook();
             }
@@ -759,7 +750,7 @@ impl AcpTurnSink for ActiveTurn {
         // recorded, commit immediately under the lock without invoking any
         // fallback stop-reason diagnostic factory.
         let needs_fallback = {
-            let mut state = self.state.lock().expect("turn state lock poisoned");
+            let mut state = self.state.lock_unpoisoned();
             if state.terminal {
                 return;
             }
@@ -782,7 +773,7 @@ impl AcpTurnSink for ActiveTurn {
         // adapter-supplied diagnostic factories cannot deadlock or poison it.
         let fallback_status = self.stop_reason_status(stop_reason);
         let transitioned = {
-            let mut state = self.state.lock().expect("turn state lock poisoned");
+            let mut state = self.state.lock_unpoisoned();
             if state.terminal {
                 false
             } else {
@@ -944,7 +935,7 @@ impl TurnHandle for AcpTurnHandle {
                 let _ = self.cancellation.connection.cancel_session().await;
             }
             let active = {
-                let mut slot = self.active.lock().expect("ACP active-task lock poisoned");
+                let mut slot = self.active.lock_unpoisoned();
                 if slot
                     .as_ref()
                     .is_some_and(|active| Arc::ptr_eq(&active.turn, &self.cancellation.turn))

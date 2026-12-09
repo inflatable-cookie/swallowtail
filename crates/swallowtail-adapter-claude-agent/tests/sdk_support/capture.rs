@@ -15,7 +15,7 @@ use swallowtail_runtime::{
 };
 
 /// Frozen result-field names projected by the sidecar.
-pub const SDK_RESULT_FIELD_NAMES: &[&str] = &[
+pub(crate) const SDK_RESULT_FIELD_NAMES: &[&str] = &[
     "type",
     "subtype",
     "duration_ms",
@@ -53,7 +53,7 @@ pub const SDK_RESULT_FIELD_NAMES: &[&str] = &[
 
 /// Safe evidence retained from the sidecar wire.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct SanitizedWireCapture {
+pub(crate) struct SanitizedWireCapture {
     /// Fixed failure code from an open response, if one was emitted.
     pub open_sidecar_code: Option<String>,
     /// Presence map for every projected top-level SDK result field.
@@ -96,7 +96,7 @@ pub struct SanitizedWireCapture {
 
 /// Sanitized route-level record used by the provider-free harness proof.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct SanitizedHarnessRecord {
+pub(crate) struct SanitizedHarnessRecord {
     /// Stable runtime diagnostic code, if the route rejected open.
     pub route_code: Option<String>,
     /// The safe diagnostic message, including the fixed sidecar subcode.
@@ -120,13 +120,13 @@ pub struct SanitizedHarnessRecord {
 /// every observed wire update is durable before the next await. The journal
 /// contains only fixed codes, labels, bounded numbers, and field presence;
 /// it never writes paths, account values, provider payloads, or raw errors.
-pub struct SanitizedCaptureJournal {
+pub(crate) struct SanitizedCaptureJournal {
     file: File,
 }
 
 impl SanitizedCaptureJournal {
     /// Creates a fresh journal at the caller-owned path.
-    pub fn create(path: impl AsRef<Path>) -> io::Result<Self> {
+    pub(crate) fn create(path: impl AsRef<Path>) -> io::Result<Self> {
         let file = OpenOptions::new()
             .create(true)
             .truncate(true)
@@ -136,7 +136,7 @@ impl SanitizedCaptureJournal {
     }
 
     /// Persists one complete sanitized wire snapshot as one JSONL record.
-    pub fn append_snapshot(&mut self, capture: &SanitizedWireCapture) -> io::Result<()> {
+    pub(crate) fn append_snapshot(&mut self, capture: &SanitizedWireCapture) -> io::Result<()> {
         let record = json!({
             "openSidecarCode": capture.open_sidecar_code,
             "resultFieldPresence": capture.result_fields,
@@ -167,7 +167,7 @@ impl SanitizedCaptureJournal {
 
 /// Builds services that capture the same stdout/stderr process boundary used
 /// by the disposable live harness, while retaining only sanitized evidence.
-pub fn captured_services(
+pub(crate) fn captured_services(
     fixture: &SdkFixtureHost,
     host: swallowtail_core::ExecutionHostId,
 ) -> (HostServices, Arc<Mutex<SanitizedWireCapture>>) {
@@ -177,7 +177,7 @@ pub fn captured_services(
 /// Builds capture services with an optional durable journal for future live
 /// lanes. Existing callers keep the in-memory-only behavior by using
 /// [`captured_services`].
-pub fn captured_services_with_journal(
+pub(crate) fn captured_services_with_journal(
     fixture: &SdkFixtureHost,
     host: swallowtail_core::ExecutionHostId,
     journal: Option<Arc<Mutex<SanitizedCaptureJournal>>>,
@@ -195,7 +195,7 @@ pub fn captured_services_with_journal(
 
 /// Records a route open rejection, retaining diagnostic message text only as
 /// the already-safe route diagnostic and retaining no provider payload.
-pub fn record_open_failure(
+pub(crate) fn record_open_failure(
     error: &RuntimeFailure,
     capture: &Arc<Mutex<SanitizedWireCapture>>,
 ) -> SanitizedHarnessRecord {
@@ -211,7 +211,7 @@ pub fn record_open_failure(
 }
 
 /// Records a successful turn and its independent route cleanup outcome.
-pub fn record_success(
+pub(crate) fn record_success(
     terminal: &TerminalOutcome,
     cleanup: &CleanupOutcome,
     capture: &Arc<Mutex<SanitizedWireCapture>>,

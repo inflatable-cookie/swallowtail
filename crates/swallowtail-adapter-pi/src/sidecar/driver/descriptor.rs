@@ -14,6 +14,10 @@ pub fn pi_sdk_sidecar_descriptor() -> DriverDescriptor {
 
 /// Describes the catalogue and session roles for one explicitly selected wire.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn pi_sdk_sidecar_descriptor_for_wire(wire: PiSdkSidecarWire) -> DriverDescriptor {
     DriverDescriptor::new(
         AdapterIdentity::new(

@@ -5,6 +5,10 @@ use swallowtail_core::{
     ProtocolFacadeId, ResourceAccess, ResourceRepresentation,
 };
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub(super) fn configured_instance(
     input: &OpenCodePreparationInput,
     version: &InterfaceVersionBinding,
@@ -35,7 +39,7 @@ pub(crate) fn all_capabilities() -> CapabilityProfile {
             Capability::LoadSession,
             [
                 CapabilityConstraint::ReplayMaximumItems(
-                    crate::driver::CONTINUITY_MAXIMUM_ITEMS as u32,
+                    u32::try_from(crate::driver::CONTINUITY_MAXIMUM_ITEMS).unwrap_or(u32::MAX),
                 ),
                 CapabilityConstraint::ReplayMaximumBytes(
                     crate::driver::CONTINUITY_MAXIMUM_BYTES as u64,
@@ -70,6 +74,10 @@ pub(crate) fn all_capabilities() -> CapabilityProfile {
     ])
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub(crate) fn image_attachment_capability() -> CapabilityRequirement {
     CapabilityRequirement::new(
         Capability::Attachments,

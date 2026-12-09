@@ -20,7 +20,7 @@ fn handle(
     };
     let history_traversed = {
         let mut requests = requests.lock().expect("fixture request lock poisoned");
-        let history_traversed = fixture == StreamFixture::OpenCodeV2Read(v2::ReadFixture::SessionMovedAfterReplay)
+        let history_traversed = fixture == StreamFixture::OpenCodeV2Read(ReadFixture::SessionMovedAfterReplay)
             && requests.iter().any(|request| {
                 request.starts_with("GET /api/session/ses_fixture/message?")
                     && request.contains("cursor=last-message")

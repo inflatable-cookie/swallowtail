@@ -39,9 +39,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     stream.set_read_timeout(Some(COURIER_RESPONSE_STALL_TIMEOUT))?;
     stream.set_write_timeout(Some(COURIER_WRITE_TIMEOUT))?;
     negotiate(&mut stream, &document)?;
-    let stdin = std::io::stdin();
+    let stdin = io::stdin();
     let mut input = BufReader::new(stdin.lock());
-    let stdout = std::io::stdout();
+    let stdout = io::stdout();
     let mut output = stdout.lock();
     let mut record = Vec::new();
     loop {

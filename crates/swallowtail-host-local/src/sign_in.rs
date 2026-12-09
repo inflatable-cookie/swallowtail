@@ -5,6 +5,7 @@
 
 use std::sync::{Arc, Mutex};
 use swallowtail_core::EndpointAudience;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{
     ApprovedUrlRef, BoxFuture, CleanupOutcome, CredentialRef, DeviceAuthorizationId,
     DeviceAuthorizationReceipt, DeviceCodeDisplayService, DeviceCodePrompt, LoopbackCallbackId,
@@ -58,11 +59,7 @@ impl LocalSignInPorts {
     /// Returns recorded port calls in order.
     #[must_use]
     pub fn calls(&self) -> Vec<LocalSignInCall> {
-        self.state
-            .calls
-            .lock()
-            .expect("sign-in port lock poisoned")
-            .clone()
+        self.state.calls.lock_unpoisoned().clone()
     }
 
     /// Counts one recorded port interaction.
@@ -73,38 +70,18 @@ impl LocalSignInPorts {
 
     /// Delivers a loopback callback that later materializes `credential`.
     pub fn deliver_loopback(&self, audience: EndpointAudience, credential: CredentialRef) {
-        *self
-            .state
-            .loopback_credential
-            .lock()
-            .expect("sign-in port lock poisoned") = Some((audience, credential));
-        *self
-            .state
-            .loopback_ready
-            .lock()
-            .expect("sign-in port lock poisoned") = true;
+        *self.state.loopback_credential.lock_unpoisoned() = Some((audience, credential));
+        *self.state.loopback_ready.lock_unpoisoned() = true;
     }
 
     /// Delivers device authorization that later materializes `credential`.
     pub fn deliver_device(&self, audience: EndpointAudience, credential: CredentialRef) {
-        *self
-            .state
-            .device_credential
-            .lock()
-            .expect("sign-in port lock poisoned") = Some((audience, credential));
-        *self
-            .state
-            .device_ready
-            .lock()
-            .expect("sign-in port lock poisoned") = true;
+        *self.state.device_credential.lock_unpoisoned() = Some((audience, credential));
+        *self.state.device_ready.lock_unpoisoned() = true;
     }
 
     fn record(&self, call: LocalSignInCall) {
-        self.state
-            .calls
-            .lock()
-            .expect("sign-in port lock poisoned")
-            .push(call);
+        self.state.calls.lock_unpoisoned().push(call);
     }
 }
 
@@ -120,6 +97,10 @@ impl UrlOpenService for LocalSignInPorts {
 }
 
 impl LoopbackCallbackService for LocalSignInPorts {
+    #[expect(
+        clippy::expect_used,
+        reason = "constructor input is a static literal that always satisfies its checks"
+    )]
     fn bind(
         &self,
         scope: ScopeId,
@@ -139,11 +120,7 @@ impl LoopbackCallbackService for LocalSignInPorts {
         lease: &LoopbackCallbackLease,
     ) -> BoxFuture<'static, Result<Option<LoopbackCallbackReceipt>, RuntimeFailure>> {
         self.record(LocalSignInCall::LoopbackPoll);
-        let ready = *self
-            .state
-            .loopback_ready
-            .lock()
-            .expect("sign-in port lock poisoned");
+        let ready = *self.state.loopback_ready.lock_unpoisoned();
         let receipt = ready.then(|| LoopbackCallbackReceipt::new(lease.callback_id().clone()));
         Box::pin(async move { Ok(receipt) })
     }
@@ -154,12 +131,7 @@ impl LoopbackCallbackService for LocalSignInPorts {
         audience: &EndpointAudience,
     ) -> Result<CredentialRef, RuntimeFailure> {
         self.record(LocalSignInCall::LoopbackMaterialize);
-        let stored = self
-            .state
-            .loopback_credential
-            .lock()
-            .expect("sign-in port lock poisoned")
-            .clone();
+        let stored = self.state.loopback_credential.lock_unpoisoned().clone();
         match stored {
             Some((bound, credential)) if &bound == audience => Ok(credential),
             Some(_) => Err(RuntimeFailure::new(swallowtail_core::SafeDiagnostic::new(
@@ -189,16 +161,16 @@ impl DeviceCodeDisplayService for LocalSignInPorts {
         Box::pin(async { Ok(()) })
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "constructor input is a static literal that always satisfies its checks"
+    )]
     fn poll_authorization(
         &self,
         _scope: &ScopeId,
     ) -> BoxFuture<'static, Result<Option<DeviceAuthorizationReceipt>, RuntimeFailure>> {
         self.record(LocalSignInCall::DevicePoll);
-        let ready = *self
-            .state
-            .device_ready
-            .lock()
-            .expect("sign-in port lock poisoned");
+        let ready = *self.state.device_ready.lock_unpoisoned();
         let receipt = ready.then(|| {
             DeviceAuthorizationReceipt::new(
                 DeviceAuthorizationId::new("local.sign-in.device")
@@ -214,12 +186,7 @@ impl DeviceCodeDisplayService for LocalSignInPorts {
         audience: &EndpointAudience,
     ) -> Result<CredentialRef, RuntimeFailure> {
         self.record(LocalSignInCall::DeviceMaterialize);
-        let stored = self
-            .state
-            .device_credential
-            .lock()
-            .expect("sign-in port lock poisoned")
-            .clone();
+        let stored = self.state.device_credential.lock_unpoisoned().clone();
         match stored {
             Some((bound, credential)) if &bound == audience => Ok(credential),
             Some(_) => Err(RuntimeFailure::new(swallowtail_core::SafeDiagnostic::new(

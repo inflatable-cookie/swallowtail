@@ -149,9 +149,7 @@ fn prepared_session_names_route_and_release_then_drains_one_prompt_for(
     assert!(!events.is_empty());
     assert_eq!(terminal.status(), &TerminalStatus::Completed);
     assert_eq!(
-        terminal
-            .output()
-            .map(swallowtail_runtime::OperationContent::as_str),
+        terminal.output().map(OperationContent::as_str),
         Some("fixture response.")
     );
     assert_eq!(

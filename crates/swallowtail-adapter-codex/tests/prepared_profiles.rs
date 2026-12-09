@@ -57,7 +57,7 @@ fn prepared_catalogue_and_read_only_session_execute_through_bound_operations() {
     assert!(catalogue.plan().model_id().is_none());
 
     let (process, state) = ScriptedAppServer::new(AppServerMode::CompleteTurn);
-    let models = block_on(catalogue.list_models(support::host_services(process)))
+    let models = block_on(catalogue.list_models(host_services(process)))
         .expect("prepared catalogue executes");
     assert_eq!(models.len(), 2);
     assert!(state.waited());
@@ -93,8 +93,8 @@ fn prepared_catalogue_and_read_only_session_execute_through_bound_operations() {
     );
 
     let (process, state) = ScriptedAppServer::gate_enforcing(AppServerMode::CompleteTurn);
-    let services = support::host_services(process)
-        .with_time(Arc::new(swallowtail_testkit::FakeClock::default()));
+    let services =
+        host_services(process).with_time(Arc::new(swallowtail_testkit::FakeClock::default()));
     let mut handle =
         block_on(session.open_session(services.clone())).expect("prepared session opens");
     let turn = block_on(

@@ -41,7 +41,10 @@ pub struct CodexPreparationInput {
 impl CodexPreparationInput {
     /// Creates preparation input for one exact installed Codex route.
     #[must_use]
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "public record constructor: every argument is its own newtype, so a misordered call fails to compile"
+    )]
     pub const fn new(
         driver: CodexPreparedDriver,
         instance_id: ConfiguredInstanceId,
@@ -68,6 +71,10 @@ impl CodexPreparationInput {
     ///
     /// The host-owned binary path and environment remain opaque until the
     /// selected process service resolves them during discovery.
+    #[expect(
+        clippy::expect_used,
+        reason = "constructor input is a static literal that always satisfies its checks"
+    )]
     pub fn from_admitted(
         admitted: &AdmittedInstanceRecord,
         instance_revision: InstanceRevision,

@@ -4,6 +4,7 @@ use crate::output::failure;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use swallowtail_core::EndpointAudience;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{
     BoxFuture, CleanupOutcome, CredentialLease, CredentialRef, CredentialService,
     DelegatedCredential, RuntimeFailure, ScopeId, SecretLease,
@@ -16,10 +17,7 @@ pub(crate) struct LocalCredentialLeaseState {
 
 impl LocalCredentialLeaseState {
     fn issue(&self, lease: &CredentialLease) {
-        let mut issued = self
-            .issued
-            .lock()
-            .expect("local credential lease lock poisoned");
+        let mut issued = self.issued.lock_unpoisoned();
         *issued
             .entry((
                 lease.scope().clone(),
@@ -30,10 +28,7 @@ impl LocalCredentialLeaseState {
     }
 
     fn release(&self, lease: &CredentialLease) -> bool {
-        let mut issued = self
-            .issued
-            .lock()
-            .expect("local credential lease lock poisoned");
+        let mut issued = self.issued.lock_unpoisoned();
         let key = (
             lease.scope().clone(),
             lease.reference().clone(),

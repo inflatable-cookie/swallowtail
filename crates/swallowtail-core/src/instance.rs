@@ -35,7 +35,10 @@ pub struct ConfiguredInstance {
 impl ConfiguredInstance {
     /// Creates an instance without optional provider-agent or interface evidence.
     #[must_use]
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "public record constructor: every argument is its own newtype, so a misordered call fails to compile"
+    )]
     pub const fn new(
         id: ConfiguredInstanceId,
         revision: InstanceRevision,

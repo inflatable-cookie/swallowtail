@@ -10,10 +10,6 @@ use swallowtail_host_local::{LocalProcessHost, LocalProcessLimits};
 use swallowtail_runtime::*;
 
 #[path = "../../tests/http_support/mod.rs"]
-#[allow(
-    dead_code,
-    reason = "the integration target also exercises the schema refusal fixture"
-)]
 pub(super) mod http_support;
 
 use super::test_services::ThreadServices;

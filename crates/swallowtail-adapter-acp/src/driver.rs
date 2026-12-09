@@ -5,6 +5,7 @@ use swallowtail_acp_client::{
     AcpConnectionHooks, AcpSessionOpenContext, AcpTransport, SessionUpdateDisposition,
     open_acp_session_with_hooks,
 };
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{
     CredentialRef, HarnessConfigurationPosture, HarnessIsolation, HarnessMode,
     InterfaceVersionBinding, PreflightPlan, ResourceRepresentation,
@@ -107,6 +108,10 @@ impl AcpDriver {
 }
 
 impl InteractiveSessionDriver for AcpDriver {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     fn open_session(
         &self,
         plan: PreflightPlan,
@@ -238,6 +243,10 @@ impl InteractiveSessionDriver for AcpDriver {
 }
 
 impl AcpDriver {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     async fn start_session(
         &self,
         plan: &PreflightPlan,
@@ -337,17 +346,12 @@ impl AcpDriver {
                     )
                     .await?;
                 }
-                *captured_models
-                    .lock()
-                    .expect("negotiated model options lock poisoned") = models;
+                *captured_models.lock_unpoisoned() = models;
                 Ok(session_id)
             },
         )
         .await?;
-        let models = negotiated_models
-            .lock()
-            .expect("negotiated model options lock poisoned")
-            .take();
+        let models = negotiated_models.lock_unpoisoned().take();
         Ok(session.with_negotiated_model_options(models))
     }
 }

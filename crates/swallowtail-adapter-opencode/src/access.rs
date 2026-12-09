@@ -25,6 +25,10 @@ struct AccessBinding<'a> {
 }
 
 impl AccessLeases {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(crate) async fn acquire(
         plan: &PreflightPlan,
         scope: ScopeId,
@@ -119,7 +123,7 @@ impl AccessLeases {
         &mut self,
         scope: ScopeId,
         services: &HostServices,
-        reference: &swallowtail_runtime::WorkingResourceRef,
+        reference: &WorkingResourceRef,
         policy: &SessionAccessPolicy,
     ) -> Result<(), RuntimeFailure> {
         let resource_service = services.working_resource().cloned().ok_or_else(|| {

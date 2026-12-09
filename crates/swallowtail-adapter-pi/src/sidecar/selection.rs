@@ -83,6 +83,10 @@ impl PiSdkSidecarWire {
 
 /// Parses one exact sidecar SDK package semantic-version binding.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn pi_sdk_sidecar_package_binding(value: &str) -> Option<InterfaceVersionBinding> {
     swallowtail_runtime::parse_semantic_version_binding(
         &InterfaceVersionAxis::new(PI_SDK_SIDECAR_PACKAGE_AXIS)
@@ -93,6 +97,10 @@ pub fn pi_sdk_sidecar_package_binding(value: &str) -> Option<InterfaceVersionBin
 
 /// Parses one exact Node runtime semantic-version binding.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn pi_sdk_sidecar_node_binding(value: &str) -> Option<InterfaceVersionBinding> {
     swallowtail_runtime::parse_semantic_version_binding(
         &InterfaceVersionAxis::new(PI_SDK_SIDECAR_NODE_AXIS).expect("static sidecar axis is valid"),
@@ -102,6 +110,10 @@ pub fn pi_sdk_sidecar_node_binding(value: &str) -> Option<InterfaceVersionBindin
 
 /// Binds the exact opaque sidecar wire identity.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn pi_sdk_sidecar_wire_binding(value: &str) -> Option<InterfaceVersionBinding> {
     PiSdkSidecarWire::from_version(value)?;
     Some(InterfaceVersionBinding::new(
@@ -112,6 +124,10 @@ pub fn pi_sdk_sidecar_wire_binding(value: &str) -> Option<InterfaceVersionBindin
 
 /// Binds the exact opaque sidecar source tag.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn pi_sdk_sidecar_sidecar_binding(value: &str) -> Option<InterfaceVersionBinding> {
     if !matches!(
         value,
@@ -128,6 +144,10 @@ pub fn pi_sdk_sidecar_sidecar_binding(value: &str) -> Option<InterfaceVersionBin
 
 /// Returns the qualified-only SDK package claim for the published exact points.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn pi_sdk_sidecar_package_claim() -> InterfaceCompatibilityClaim {
     claim_with_segments(
         "pi.sdk-sidecar.package-window-1",
@@ -141,6 +161,10 @@ pub fn pi_sdk_sidecar_package_claim() -> InterfaceCompatibilityClaim {
     )
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub(super) fn package_claim(wire: PiSdkSidecarWire) -> InterfaceCompatibilityClaim {
     match wire {
         PiSdkSidecarWire::V1 => pi_sdk_sidecar_package_claim(),
@@ -158,6 +182,10 @@ pub(super) fn package_claim(wire: PiSdkSidecarWire) -> InterfaceCompatibilityCla
 
 /// Returns the qualified-only Node runtime claim for the maintained segment.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn pi_sdk_sidecar_node_claim() -> InterfaceCompatibilityClaim {
     InterfaceCompatibilityClaim::new(
         InterfaceCompatibilityClaimId::new("pi.sdk-sidecar.node-window-1")
@@ -184,6 +212,10 @@ pub fn pi_sdk_sidecar_wire_claim() -> InterfaceCompatibilityClaim {
     wire_claim(PiSdkSidecarWire::V1)
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub(super) fn wire_claim(wire: PiSdkSidecarWire) -> InterfaceCompatibilityClaim {
     opaque_claim(
         match wire {
@@ -202,6 +234,10 @@ pub fn pi_sdk_sidecar_sidecar_claim() -> InterfaceCompatibilityClaim {
     sidecar_claim(PiSdkSidecarWire::V1)
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub(super) fn sidecar_claim(wire: PiSdkSidecarWire) -> InterfaceCompatibilityClaim {
     opaque_claim(
         match wire {
@@ -238,6 +274,10 @@ pub(super) fn plan_wire(plan: &PreflightPlan) -> Result<PiSdkSidecarWire, Runtim
     PiSdkSidecarWire::from_version(binding.version().as_str()).ok_or_else(version_incompatible)
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(super) fn bound_version<'a>(plan: &'a PreflightPlan, axis: &str) -> &'a str {
     bound_axis(plan, axis)
         .expect("validated sidecar plan binds every axis")
@@ -300,6 +340,10 @@ fn opaque_claim(
     )
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn exact_segment(version: &str, behavior: &str) -> swallowtail_core::InterfaceVersionSegment {
     // Callers pass only the compiled-in qualified points.
     let version = InterfaceVersion::new(version)
@@ -312,6 +356,10 @@ fn exact_segment(version: &str, behavior: &str) -> swallowtail_core::InterfaceVe
     )
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn claim_with_segments(
     id: &str,
     axis: InterfaceVersionAxis,

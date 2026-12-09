@@ -8,15 +8,24 @@ use swallowtail_runtime::TokenUsage;
 pub(crate) enum PiSdkReplayItem {
     // Replay projection carries text only; image counts, stop reasons, usage,
     // tool names, and failure flags stay inside the adapter by design.
-    #[allow(dead_code)]
+    #[allow(
+        dead_code,
+        reason = "decoded to check the frame shape against the frozen corpus; the payload is redacted and deliberately never read"
+    )]
     User { text: String, images: u64 },
-    #[allow(dead_code)]
+    #[allow(
+        dead_code,
+        reason = "decoded to check the frame shape against the frozen corpus; the payload is redacted and deliberately never read"
+    )]
     Assistant {
         parts: Vec<PiSdkReplayPart>,
         stop_reason: String,
         usage: Option<TokenUsage>,
     },
-    #[allow(dead_code)]
+    #[allow(
+        dead_code,
+        reason = "decoded to check the frame shape against the frozen corpus; the payload is redacted and deliberately never read"
+    )]
     ToolResult {
         name: String,
         failed: bool,
@@ -27,7 +36,10 @@ pub(crate) enum PiSdkReplayItem {
 pub(crate) enum PiSdkReplayPart {
     Text(String),
     Reasoning(String),
-    #[allow(dead_code)]
+    #[allow(
+        dead_code,
+        reason = "decoded to check the frame shape against the frozen corpus; the payload is redacted and deliberately never read"
+    )]
     ToolCall {
         name: String,
         arguments: Value,

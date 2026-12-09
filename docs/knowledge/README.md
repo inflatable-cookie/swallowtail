@@ -18,6 +18,7 @@ vision. Specs and research stay provisional until promoted.
 | How we release | [contracts/release.md](contracts/release.md) (rules: [Contract 036](contracts/036-crate-release-and-compatibility-boundary.md)) |
 | Version currentness procedure | [operations/version-currentness-checkpoint.md](operations/version-currentness-checkpoint.md) (rules: [Contract 029](contracts/029-interface-version-qualification-and-compatibility.md)) |
 | SDK original qualification and retired prototype provenance | [operations/claude-agent-sdk-trusted-qualification.md](operations/claude-agent-sdk-trusted-qualification.md), [operations/claude-agent-sdk-prototype-retirement.md](operations/claude-agent-sdk-prototype-retirement.md) |
+| Rust lint set, lock-poison policy and lint suppression | [operations/rust-lint-policy.md](operations/rust-lint-policy.md) |
 | Writing style | [contracts/writing-style.md](contracts/writing-style.md) |
 | Specs, provisional or promoted | [specs/](specs/README.md) |
 | Open questions | [questions.md](questions.md) |

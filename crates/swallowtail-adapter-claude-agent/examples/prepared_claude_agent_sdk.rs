@@ -1,4 +1,7 @@
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "call-shape example: the functions are compile-checked and main is intentionally empty"
+)]
 
 //! Claude Agent SDK sidecar route: the application provisions the exact
 //! approved Node runtime, the source-tagged sidecar entry point, the exact
@@ -22,6 +25,11 @@
 //! `Clean` only where the host attests `OwnedTreeEmpty`; on ordinary macOS a
 //! confirmed root-only completion is the accepted `Degraded` posture, and an
 //! observed surviving descendant or unconfirmed root exit is `Failed`.
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "examples abbreviate error handling"
+)]
 
 use swallowtail_adapter_claude_agent::sdk::{
     ClaudeAgentSdkPreparedSession, ClaudeAgentSdkSessionPreparation,

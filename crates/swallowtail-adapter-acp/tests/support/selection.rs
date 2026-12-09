@@ -1,11 +1,11 @@
-pub struct FixtureSelection {
+pub(super) struct FixtureSelection {
     pub plan: PreflightPlan,
     pub resource: WorkingResourceRef,
     pub credential: Option<swallowtail_core::CredentialRef>,
 }
 
 impl FixtureSelection {
-    pub fn driver(
+    pub(super) fn driver(
         &self,
         harness: &'static AcpHarness,
         environment: swallowtail_runtime::EnvironmentRef,
@@ -18,11 +18,11 @@ impl FixtureSelection {
     }
 }
 
-pub fn selection(harness: &AcpHarness, host: ExecutionHostId) -> FixtureSelection {
+pub(super) fn selection(harness: &AcpHarness, host: ExecutionHostId) -> FixtureSelection {
     selection_with_access(harness, host, ResourceAccess::Read)
 }
 
-pub fn selection_with_access(
+pub(super) fn selection_with_access(
     harness: &AcpHarness,
     host: ExecutionHostId,
     resource_access: ResourceAccess,

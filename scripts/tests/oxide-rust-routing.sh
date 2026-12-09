@@ -329,6 +329,9 @@ PATH="$routing_fake_bin:$PATH" bash "$routing_helper" \
   deny check advisories licenses sources >/dev/null 2>&1
 routing_expect_line oxide 'oxide [deny] [check] [advisories] [licenses] [sources]'
 routing_reset
+PATH="$routing_fake_bin:$PATH" bash "$routing_helper" machete >/dev/null 2>&1
+routing_expect_line oxide 'oxide [machete]'
+routing_reset
 PATH="$routing_fake_bin:$PATH" RUSTDOCFLAGS='-D missing_docs' bash "$routing_helper" \
   doc --workspace --all-features --no-deps --locked >/dev/null 2>&1
 routing_expect_line oxide \

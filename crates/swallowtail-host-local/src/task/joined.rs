@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::task::Waker;
 use std::thread::{self, JoinHandle};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{ExecutionHostId, SafeDiagnostic};
 use swallowtail_runtime::{BoxFuture, JoinedTask, RuntimeFailure, ScopeId};
 
@@ -114,9 +115,7 @@ impl JoinedTask for LocalJoinedTask {
     }
 
     fn is_finished(&self) -> bool {
-        self.worker
-            .as_ref()
-            .is_none_or(std::thread::JoinHandle::is_finished)
+        self.worker.as_ref().is_none_or(JoinHandle::is_finished)
     }
 
     fn register_waker(&self, waker: &Waker) {
@@ -231,12 +230,7 @@ struct JoinSignal {
 impl JoinSignal {
     fn notify(&self) {
         self.finished.store(true, Ordering::Release);
-        let wakers = self
-            .wakers
-            .lock()
-            .expect("local task waker lock poisoned")
-            .drain(..)
-            .collect::<Vec<_>>();
+        let wakers = self.wakers.lock_unpoisoned().drain(..).collect::<Vec<_>>();
         for waker in wakers {
             waker.wake();
         }
@@ -247,7 +241,7 @@ impl JoinSignal {
             waker.wake_by_ref();
             return;
         }
-        let mut registered = self.wakers.lock().expect("local task waker lock poisoned");
+        let mut registered = self.wakers.lock_unpoisoned();
         if !registered.iter().any(|current| current.will_wake(waker)) {
             registered.push(waker.clone());
         }

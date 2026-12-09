@@ -1,26 +1,47 @@
 // Every integration binary compiles this module tree but uses only a subset;
 // unused-fixture lints fire per binary, not per module.
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
 mod selection;
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
 mod sidecar_host;
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
 mod sidecar_selection;
 
-#[allow(unused_imports)]
-pub use selection::turn_request;
-#[allow(unused_imports)]
-pub use sidecar_host::{FIXTURE_SESSION_REF, SidecarFixtureHost, SidecarScenario};
-#[allow(unused_imports)]
-pub use sidecar_selection::{
+#[allow(
+    unused_imports,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
+pub(crate) use selection::turn_request;
+#[allow(
+    unused_imports,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
+pub(crate) use sidecar_host::{FIXTURE_SESSION_REF, SidecarFixtureHost, SidecarScenario};
+#[allow(
+    unused_imports,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
+pub(crate) use sidecar_selection::{
     SidecarFixtureSelection, reasoning_options, sidecar_catalogue_selection, sidecar_open_request,
     sidecar_reasoning_selection, sidecar_selection, sidecar_selection_for_wire,
     sidecar_selection_with_attachments, sidecar_selection_with_instance_versions, sidecar_versions,
     sidecar_versions_for_sdk,
 };
 
-#[allow(dead_code)]
-pub fn close_session(
+#[allow(
+    dead_code,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
+pub(crate) fn close_session(
     session: Box<dyn swallowtail_runtime::InteractiveSessionHandle>,
     services: swallowtail_runtime::HostServices,
 ) -> swallowtail_runtime::BoxFuture<'static, swallowtail_runtime::CleanupOutcome> {
@@ -33,7 +54,7 @@ pub fn close_session(
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum CleanupEvent {
+pub(crate) enum CleanupEvent {
     ProcessWait,
     ResourceRelease,
     CredentialRelease,

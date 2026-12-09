@@ -153,7 +153,7 @@ The planner runs `effigy qa` on `main` at release points and after major chunks
 of work, then briefs fixes for what it finds. Release acceptance owns additional
 release gates:
 
-- workspace: `check:rust`, `check:examples`, `lint:rust`, `test:rust`, `qa`
+- workspace: `check:rust`, `check:examples`, `lint:rust`, `lint:deps`, `test:rust`, `qa`
 - package: `package:docs`, `package:msrv`, `package:release-floor`,
   `package:source-consumer`, `package:check`
 - consumer: `proof:consumers`
@@ -226,7 +226,7 @@ route runs `bash scripts/oxide-rust.sh <cargo command> <same arguments>`; the
 helper passes those arguments to Oxide unchanged and replaces itself with the
 tool, so argv, exit status, signals, stdout and stderr are the tool's own. That
 covers ordinary builds, checks, clippy, tests and nextest, and the
-non-building metadata, fmt, deny, doc and public-api routes. The maintained
+non-building metadata, fmt, deny, machete, doc and public-api routes. The maintained
 scripts that own a validation or release proof route their Cargo commands
 through the same helper.
 

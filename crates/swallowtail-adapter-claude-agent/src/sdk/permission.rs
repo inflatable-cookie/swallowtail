@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, VecDeque};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, Weak};
 use std::task::{Context, Poll, Waker};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{ExtensionNamespace, ProviderExtension, ProviderRequestRef};
 use swallowtail_runtime::{
     BoxCallbackStream, BoxFuture, CallbackAbandonment, CallbackExchange, CallbackId,
@@ -33,6 +34,10 @@ const CALLBACK_BYTES: usize = 4 * 1024;
 /// not proved portable by a second provider, so it does not reuse the ACP
 /// permission namespace.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn claude_agent_sdk_tool_admission_namespace() -> ExtensionNamespace {
     ExtensionNamespace::new(ADMISSION_NAMESPACE).expect("static namespace is valid")
 }
@@ -117,7 +122,7 @@ impl AdmissionHub {
         .map_err(|_| admission_failure("request was invalid"))?
         .with_provider_request_ref(provider_ref);
 
-        let mut state = self.state.lock().expect("SDK admission lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         if state.closed {
             return Ok(None);
         }
@@ -146,7 +151,7 @@ impl AdmissionHub {
     /// Abandons every outstanding admission request. Outstanding requests are
     /// denied on the wire by the sidecar's own close path.
     pub(crate) fn abandon(&self, _reason: CallbackAbandonment) {
-        let mut state = self.state.lock().expect("SDK admission lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         state.closed = true;
         state.requests.clear();
         state.pending.clear();
@@ -172,11 +177,15 @@ impl CallbackResponder for AdmissionResponder {
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 fn claim(
     state: &Arc<Mutex<State>>,
     response: &CallbackResponse,
 ) -> Result<(String, ClaudeAgentSdkToolDecision), RuntimeFailure> {
-    let mut state = state.lock().expect("SDK admission lock poisoned");
+    let mut state = state.lock_unpoisoned();
     if state.closed {
         return Err(closed());
     }
@@ -227,7 +236,7 @@ impl Stream for AdmissionStream {
     type Item = Result<CallbackRequest, RuntimeFailure>;
 
     fn poll_next(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-        let mut state = self.state.lock().expect("SDK admission lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         if let Some(request) = state.requests.pop_front() {
             Poll::Ready(Some(Ok(request)))
         } else if state.closed {

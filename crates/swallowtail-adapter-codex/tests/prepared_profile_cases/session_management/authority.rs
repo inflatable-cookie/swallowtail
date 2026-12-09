@@ -18,7 +18,7 @@ fn prepared_sessions_return_inactive_management_authority_after_close() {
         ))
         .expect("session prepares");
     let (process, state) = ScriptedAppServer::new(AppServerMode::CompleteTurn);
-    let services = crate::support::host_services(process);
+    let services = host_services(process);
     let handle = block_on(profile.open_session(services.clone())).expect("session opens");
     let binding = handle
         .management_binding()

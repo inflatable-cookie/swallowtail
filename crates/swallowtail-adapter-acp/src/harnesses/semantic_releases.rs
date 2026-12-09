@@ -14,10 +14,18 @@ pub(super) struct SemanticReleases {
 }
 
 impl SemanticReleases {
+    #[expect(
+        clippy::expect_used,
+        reason = "constructor input is a static literal that always satisfies its checks"
+    )]
     pub(super) fn claim(&self) -> InterfaceCompatibilityClaim {
         self.checked_claim().expect("static release claim is valid")
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "every descriptor lists at least one qualified release"
+    )]
     pub(super) const fn latest_qualified(&self) -> &'static str {
         self.qualified
             .last()
@@ -102,10 +110,18 @@ pub(super) struct SemanticWindow {
 }
 
 impl SemanticWindow {
+    #[expect(
+        clippy::expect_used,
+        reason = "constructor input is a static literal that always satisfies its checks"
+    )]
     pub(super) fn claim(&self) -> InterfaceCompatibilityClaim {
         self.checked_claim().expect("static window claim is valid")
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "every descriptor lists at least one qualified release"
+    )]
     pub(super) const fn latest_qualified(&self) -> &'static str {
         self.segments
             .last()

@@ -61,7 +61,7 @@ fn fixture_record() -> Vec<u8> {
     let mut payload = Vec::new();
     payload.extend_from_slice(b"SWST-RESUME-BIND");
     payload.extend_from_slice(&1u16.to_be_bytes());
-    payload.extend_from_slice(&(provider.len() as u16).to_be_bytes());
+    payload.extend_from_slice(&u16::try_from(provider.len()).unwrap().to_be_bytes());
     payload.extend_from_slice(provider);
     payload.push(0);
     payload.extend_from_slice(&[7; 32]);

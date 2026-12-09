@@ -689,7 +689,7 @@ mod tests {
         fn release(
             &self,
             _lease: crate::LoopbackCallbackLease,
-        ) -> crate::BoxFuture<'static, crate::CleanupOutcome> {
+        ) -> crate::BoxFuture<'static, CleanupOutcome> {
             panic!("registering a loopback port must not start sign-in");
         }
     }
@@ -792,8 +792,7 @@ mod tests {
         fn finalize_turn(
             &self,
             _turn: crate::RuntimeTurnId,
-        ) -> crate::BoxFuture<'static, Result<crate::CleanupOutcome, crate::RuntimeFailure>>
-        {
+        ) -> crate::BoxFuture<'static, Result<CleanupOutcome, crate::RuntimeFailure>> {
             panic!("registering a watcher port must not start work");
         }
 

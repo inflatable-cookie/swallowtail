@@ -11,12 +11,20 @@ pub(crate) mod cleanup;
 #[cfg(test)]
 pub(crate) mod close_tests;
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(crate) fn deadline_elapsed(deadline: Option<Deadline>, services: &HostServices) -> bool {
     deadline.is_some_and(|deadline| {
         services.time().expect("validated Pi time service").now() >= deadline.instant()
     })
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(crate) async fn start_process_before_deadline(
     scope: ScopeId,
     process_request: ProcessRequest,
@@ -66,6 +74,10 @@ pub(crate) fn grace_deadline(services: &HostServices, grace: Duration) -> Option
         .map(|time| Deadline::at(time.now().saturating_add_duration(grace)))
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(crate) async fn run_before_deadline<T, F>(
     work: F,
     deadline: Option<Deadline>,

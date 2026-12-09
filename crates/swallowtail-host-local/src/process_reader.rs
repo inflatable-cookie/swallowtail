@@ -37,7 +37,7 @@ pub(crate) fn spawn_reader<R>(
     stream: ProcessOutputStream,
     state: Arc<OutputState>,
     control: Arc<ReaderControl>,
-) -> std::io::Result<thread::JoinHandle<()>>
+) -> io::Result<thread::JoinHandle<()>>
 where
     R: AsFd + Read + Send + 'static,
 {

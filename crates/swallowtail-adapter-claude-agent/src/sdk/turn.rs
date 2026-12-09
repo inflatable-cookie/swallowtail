@@ -12,6 +12,7 @@ use super::wire::{ClaudeAgentSdkBashCommandView, ClaudeAgentSdkEvent};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{
     FailureClassification, FailureKind, FailureOrigin, FailureRecovery, SafeDiagnostic,
 };
@@ -271,10 +272,7 @@ impl SdkActiveTurn {
 
     fn output_delta(&self, delta: String) -> Result<(), RuntimeFailure> {
         {
-            let mut output = self
-                .output
-                .lock()
-                .expect("SDK sidecar output lock poisoned");
+            let mut output = self.output.lock_unpoisoned();
             if output.len().saturating_add(delta.len()) > MAXIMUM_OUTPUT_BYTES {
                 return Err(failure(
                     "swallowtail.claude-agent.sdk.output_limit_exceeded",
@@ -298,20 +296,12 @@ impl SdkActiveTurn {
     }
 
     fn project_activity(&self, event: &ClaudeAgentSdkEvent) -> Result<(), RuntimeFailure> {
-        let observations = self
-            .activity
-            .lock()
-            .expect("SDK sidecar activity lock poisoned")
-            .project(event)?;
+        let observations = self.activity.lock_unpoisoned().project(event)?;
         self.emit_activity(observations)
     }
 
     fn complete_activity(&self, status: ActivityStatus) -> Result<(), RuntimeFailure> {
-        let observations = self
-            .activity
-            .lock()
-            .expect("SDK sidecar activity lock poisoned")
-            .complete(status)?;
+        let observations = self.activity.lock_unpoisoned().complete(status)?;
         self.emit_activity(observations)
     }
 
@@ -344,11 +334,7 @@ impl SdkActiveTurn {
             return;
         }
         self.admission.abandon(CallbackAbandonment::TurnTerminated);
-        let output = self
-            .output
-            .lock()
-            .expect("SDK sidecar output lock poisoned")
-            .clone();
+        let output = self.output.lock_unpoisoned().clone();
         let mut outcome = TerminalOutcome::new(status, CleanupOutcome::NotApplicable);
         if let Ok(content) = OperationContent::new(output)
             && content.byte_len() != 0
@@ -363,10 +349,7 @@ impl SdkActiveTurn {
         }
         self.events.mark_terminal();
         let _ = self.terminal.complete(outcome);
-        let mut signal = self
-            .finish_signal
-            .lock()
-            .expect("SDK sidecar turn-finished lock poisoned");
+        let mut signal = self.finish_signal.lock_unpoisoned();
         signal.finished = true;
         if let Some(waiter) = signal.waiter.take() {
             waiter.wake();

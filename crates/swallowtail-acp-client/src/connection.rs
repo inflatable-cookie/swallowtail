@@ -13,6 +13,7 @@ use std::{
     },
     task::{Context, Poll},
 };
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_protocol_acp::{
     ACP_PROTOCOL_VERSION, Message, RpcError, is_session_scoped_metadata_update,
 };
@@ -292,7 +293,7 @@ impl AcpConnection {
     ) -> Result<PendingResponse, RuntimeFailure> {
         let (sender, receiver) = oneshot::channel();
         {
-            let mut pending = self.pending.lock().expect("ACP pending lock poisoned");
+            let mut pending = self.pending.lock_unpoisoned();
             if pending.closed {
                 return Err(pending
                     .close_error
@@ -314,11 +315,7 @@ impl AcpConnection {
             .send_request(id, method, params, &self.diagnostics)
             .await
         {
-            self.pending
-                .lock()
-                .expect("ACP pending lock poisoned")
-                .requests
-                .remove(&id);
+            self.pending.lock_unpoisoned().requests.remove(&id);
             return Err(error);
         }
         Ok(PendingResponse {
@@ -353,7 +350,7 @@ impl AcpConnection {
 
     /// Records the single active provider session identifier for this connection.
     pub fn set_session_id(&self, session_id: String) -> Result<(), RuntimeFailure> {
-        let mut current = self.session_id.lock().expect("ACP session lock poisoned");
+        let mut current = self.session_id.lock_unpoisoned();
         if current.is_some() {
             return Err((self.diagnostics.session_duplicate)());
         }
@@ -364,15 +361,12 @@ impl AcpConnection {
     /// Returns the currently bound provider session identifier, if set.
     #[must_use]
     pub fn session_id(&self) -> Option<String> {
-        self.session_id
-            .lock()
-            .expect("ACP session lock poisoned")
-            .clone()
+        self.session_id.lock_unpoisoned().clone()
     }
 
     /// Verifies that `params["sessionId"]` matches the bound session identifier.
     pub fn verify_session(&self, params: &Value) -> Result<(), RuntimeFailure> {
-        let current = self.session_id.lock().expect("ACP session lock poisoned");
+        let current = self.session_id.lock_unpoisoned();
         if params.get("sessionId").and_then(Value::as_str) == current.as_deref() {
             Ok(())
         } else {
@@ -382,7 +376,7 @@ impl AcpConnection {
 
     /// Registers an active turn sink on this connection, rejecting concurrent active turns.
     pub fn set_active_turn(&self, turn: Arc<dyn AcpTurnSink>) -> Result<(), RuntimeFailure> {
-        let mut active = self.active_turn.lock().expect("ACP active lock poisoned");
+        let mut active = self.active_turn.lock_unpoisoned();
         if active.as_ref().is_some_and(|active| !active.is_finished()) {
             return Err((self.diagnostics.turn_active)());
         }
@@ -393,15 +387,12 @@ impl AcpConnection {
     /// Returns the currently registered active turn sink, if any.
     #[must_use]
     pub fn active_turn(&self) -> Option<Arc<dyn AcpTurnSink>> {
-        self.active_turn
-            .lock()
-            .expect("ACP active lock poisoned")
-            .clone()
+        self.active_turn.lock_unpoisoned().clone()
     }
 
     /// Clears the active turn slot if it still points to `turn`.
     pub fn clear_active_turn(&self, turn: &Arc<dyn AcpTurnSink>) {
-        let mut active = self.active_turn.lock().expect("ACP active lock poisoned");
+        let mut active = self.active_turn.lock_unpoisoned();
         if active
             .as_ref()
             .is_some_and(|current| Arc::ptr_eq(current, turn))
@@ -419,10 +410,7 @@ impl AcpConnection {
     /// Returns whether the connection pump has closed and failed pending requests.
     #[must_use]
     pub fn is_closed(&self) -> bool {
-        self.pending
-            .lock()
-            .expect("ACP pending lock poisoned")
-            .closed
+        self.pending.lock_unpoisoned().closed
     }
 
     /// Forcefully stops the underlying transport.
@@ -434,15 +422,14 @@ impl AcpConnection {
     #[must_use]
     pub fn cleanup_outcome(&self) -> CleanupOutcome {
         self.cleanup
-            .lock()
-            .expect("ACP cleanup lock poisoned")
+            .lock_unpoisoned()
             .clone()
             .unwrap_or_else(|| CleanupOutcome::Failed((self.diagnostics.cleanup_missing)()))
     }
 
     /// Runs the connection receive pump until EOF, protocol error, or transport error.
     pub async fn pump(self: Arc<Self>) {
-        let Some(mut reader) = self.reader.lock().expect("ACP reader lock poisoned").take() else {
+        let Some(mut reader) = self.reader.lock_unpoisoned().take() else {
             return;
         };
         let mut transport_failure = None;
@@ -485,15 +472,11 @@ impl AcpConnection {
             self.emit_protocol_debug(&error, stage);
             transport_failure = Some(error);
         }
-        *self.cleanup.lock().expect("ACP cleanup lock poisoned") = Some(cleanup);
+        *self.cleanup.lock_unpoisoned() = Some(cleanup);
         let explicit_failure = transport_failure.clone();
         let error = transport_failure.unwrap_or_else(|| (self.diagnostics.connection_ended)());
         self.hooks.on_transport_ended(&error).await;
-        if let Some(turn) = self
-            .active_turn
-            .lock()
-            .expect("ACP active lock poisoned")
-            .take()
+        if let Some(turn) = self.active_turn.lock_unpoisoned().take()
             && !turn.is_finished()
         {
             turn.fail(&error);
@@ -508,7 +491,7 @@ impl AcpConnection {
         pending_error: RuntimeFailure,
     ) {
         let pending = {
-            let mut state = self.pending.lock().expect("ACP pending lock poisoned");
+            let mut state = self.pending.lock_unpoisoned();
             state.closed = true;
             if state.close_error.is_none() {
                 state.close_error = close_error;
@@ -545,7 +528,7 @@ impl AcpConnection {
     ) -> Result<(), RuntimeFailure> {
         let id = id.as_u64().ok_or_else(self.diagnostics.malformed)?;
         let sender = {
-            let mut pending = self.pending.lock().expect("ACP pending lock poisoned");
+            let mut pending = self.pending.lock_unpoisoned();
             if let Some(sender) = pending.requests.remove(&id) {
                 Some(sender)
             } else if pending.abandoned.remove(&id) {

@@ -32,7 +32,7 @@ pub(super) fn session_capabilities(
             Capability::LoadSession,
             [
                 CapabilityConstraint::ReplayMaximumItems(
-                    crate::session_replay::MAXIMUM_REPLAY_ITEMS as u32,
+                    u32::try_from(crate::session_replay::MAXIMUM_REPLAY_ITEMS).unwrap_or(u32::MAX),
                 ),
                 CapabilityConstraint::ReplayMaximumBytes(
                     crate::session_replay::MAXIMUM_REPLAY_BYTES as u64,
@@ -84,6 +84,10 @@ pub(super) fn session_capabilities(
     Ok((capabilities, BTreeSet::new(), access_policy))
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 fn tool_capability(
     tools: Vec<&swallowtail_runtime::ToolDeclaration>,
 ) -> Result<CapabilityRequirement, PreparationFailure> {

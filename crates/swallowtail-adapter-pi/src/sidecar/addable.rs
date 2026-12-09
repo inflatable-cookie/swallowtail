@@ -37,6 +37,10 @@ pub const PI_SDK_SIDECAR_CREDENTIAL_FIELD_ID: &str = "harness_credential";
 /// `Unavailable(HostService)`. Absence of the descriptor still means this
 /// crate is unlinked. Topology is installed; the addable row does not probe.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn pi_sdk_sidecar_addable_route_descriptor(services: &HostServices) -> AddableRouteDescriptor {
     let availability = if services.process().is_some() && services.credential().is_some() {
         AddableRouteAvailability::Available

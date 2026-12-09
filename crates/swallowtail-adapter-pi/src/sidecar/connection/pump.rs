@@ -3,6 +3,7 @@ use crate::sidecar::failure::{failure, protocol_failure};
 use crate::sidecar::wire::{PiSdkSidecarDecoder, PiSdkSidecarEvent, PiSdkSidecarRecord};
 use std::sync::Arc;
 use swallowtail_core::SafeDiagnostic;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{BoxFuture, CleanupOutcome, PumpSink, RuntimeFailure, run_line_pump};
 
 /// Decodes one sidecar's stdout into records and dispatches them.
@@ -73,7 +74,7 @@ impl SidecarPumpSink<'_> {
 }
 
 impl SidecarConnection {
-    pub(crate) async fn pump(self: std::sync::Arc<Self>) {
+    pub(crate) async fn pump(self: Arc<Self>) {
         let mut sink = SidecarPumpSink {
             connection: &self,
             decoder: PiSdkSidecarDecoder::new(),
@@ -99,24 +100,24 @@ impl SidecarConnection {
                 "Pi SDK sidecar process cleanup failed",
             )),
         };
-        *self.cleanup.lock().expect("sidecar cleanup lock poisoned") = Some(cleanup);
+        *self.cleanup.lock_unpoisoned() = Some(cleanup);
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(super) fn dispatch(
         self: &Arc<Self>,
         record: PiSdkSidecarRecord,
     ) -> Result<Option<(ResponseSender, CommandResult)>, RuntimeFailure> {
         match record {
             PiSdkSidecarRecord::Response(response) => {
-                let mut pending_commands =
-                    self.pending.lock().expect("sidecar pending lock poisoned");
+                let mut pending_commands = self.pending.lock_unpoisoned();
                 if !pending_commands.contains_key(&response.id) {
                     drop(pending_commands);
                     if response.command == "close" {
-                        let mut abandoned = self
-                            .abandoned_close
-                            .lock()
-                            .expect("sidecar close lock poisoned");
+                        let mut abandoned = self.abandoned_close.lock_unpoisoned();
                         if abandoned.as_ref() == Some(&response.id) {
                             abandoned.take();
                             return Ok(None);
@@ -125,8 +126,7 @@ impl SidecarConnection {
                     if response.command == "abort"
                         && self
                             .superseded_aborts
-                            .lock()
-                            .expect("sidecar superseded-aborts lock poisoned")
+                            .lock_unpoisoned()
                             .remove(&response.id)
                     {
                         return Ok(None);
@@ -169,7 +169,7 @@ impl SidecarConnection {
             PiSdkSidecarRecord::Event(PiSdkSidecarEvent::ReplayItem { sequence, item }) => {
                 // Replay items belong to an armed load replay phase; anywhere
                 // else they fail the transport closed.
-                let mut replay = self.replay.lock().expect("sidecar replay lock poisoned");
+                let mut replay = self.replay.lock_unpoisoned();
                 match replay.as_mut() {
                     Some(collector) => collector.push(sequence, item).map(|()| None),
                     None => Err(failure(
@@ -179,17 +179,12 @@ impl SidecarConnection {
                 }
             }
             PiSdkSidecarRecord::Event(event) => {
-                let turn = self
-                    .active_turn
-                    .lock()
-                    .expect("sidecar active lock poisoned")
-                    .clone()
-                    .ok_or_else(|| {
-                        failure(
-                            "swallowtail.pi.sdk-sidecar.event_without_turn",
-                            "Pi SDK sidecar emitted an event without an active turn",
-                        )
-                    })?;
+                let turn = self.active_turn.lock_unpoisoned().clone().ok_or_else(|| {
+                    failure(
+                        "swallowtail.pi.sdk-sidecar.event_without_turn",
+                        "Pi SDK sidecar emitted an event without an active turn",
+                    )
+                })?;
                 turn.handle_event(event).map(|()| None)
             }
             PiSdkSidecarRecord::Terminal(_) => Err(failure(

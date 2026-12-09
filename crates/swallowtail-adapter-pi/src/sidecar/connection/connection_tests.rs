@@ -67,12 +67,9 @@ fn a_pump_failure_between_command_check_and_registration_rejects_the_command() {
     );
 }
 
-fn silent_connection() -> (
-    Arc<SidecarConnection>,
-    Arc<swallowtail_testkit::ScriptedProcess>,
-) {
+fn silent_connection() -> (Arc<SidecarConnection>, Arc<ScriptedProcess>) {
     let process = Arc::new(
-        swallowtail_testkit::ScriptedProcess::new()
+        ScriptedProcess::new()
             .with_open_output()
             .with_force_stop_pending()
             .with_wait_pending(),
@@ -158,16 +155,12 @@ fn id_history_bounds_keep_duplicate_detection_and_leave_room_for_close() {
         SidecarConnection::reserve_caller_turn_id,
         SidecarConnection::reserve_caller_command_id,
     ] {
-        let overlong = reserve(
-            &connection,
-            &"x".repeat(super::MAXIMUM_TRACKED_ID_BYTES + 1),
-        )
-        .unwrap_err();
+        let overlong = reserve(&connection, &"x".repeat(MAXIMUM_TRACKED_ID_BYTES + 1)).unwrap_err();
         assert_eq!(
             overlong.diagnostic().code(),
             "swallowtail.pi.sdk-sidecar.command_id_too_long"
         );
-        for index in 0..super::MAXIMUM_TRACKED_IDS {
+        for index in 0..MAXIMUM_TRACKED_IDS {
             reserve(&connection, &format!("caller-{index}")).unwrap();
         }
         let duplicate = reserve(&connection, "caller-0").unwrap_err();
@@ -182,11 +175,11 @@ fn id_history_bounds_keep_duplicate_detection_and_leave_room_for_close() {
         );
     }
 
-    for index in 0..super::MAXIMUM_TRACKED_IDS - 2 {
-        super::reserve_id(
+    for index in 0..MAXIMUM_TRACKED_IDS - 2 {
+        reserve_id(
             &connection.used_ids,
             &format!("wire-{index}"),
-            super::MAXIMUM_TRACKED_IDS - 2,
+            MAXIMUM_TRACKED_IDS - 2,
         )
         .unwrap();
     }

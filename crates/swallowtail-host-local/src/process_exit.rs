@@ -4,6 +4,7 @@ use std::pin::Pin;
 use std::process::Child;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::RuntimeFailure;
 
 #[cfg(unix)]
@@ -33,7 +34,7 @@ impl ExitState {
         &self,
         result: Result<swallowtail_runtime::ProcessExit, RuntimeFailure>,
     ) {
-        let mut inner = self.inner.lock().expect("local process exit lock poisoned");
+        let mut inner = self.inner.lock_unpoisoned();
         if inner.result.is_none() {
             inner.result = Some(result);
         }
@@ -49,11 +50,7 @@ impl ExitState {
     }
 
     pub(crate) fn is_complete(&self) -> bool {
-        self.inner
-            .lock()
-            .expect("local process exit lock poisoned")
-            .result
-            .is_some()
+        self.inner.lock_unpoisoned().result.is_some()
     }
 }
 
@@ -65,11 +62,7 @@ impl Future for ExitFuture {
     type Output = Result<swallowtail_runtime::ProcessExit, RuntimeFailure>;
 
     fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
-        let mut inner = self
-            .state
-            .inner
-            .lock()
-            .expect("local process exit lock poisoned");
+        let mut inner = self.state.inner.lock_unpoisoned();
         if let Some(result) = &inner.result {
             Poll::Ready(result.clone())
         } else {

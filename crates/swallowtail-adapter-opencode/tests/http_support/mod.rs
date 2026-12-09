@@ -10,13 +10,16 @@ mod v2;
 pub(crate) use v2::ReadFixture;
 
 #[derive(Clone, Copy, Eq, PartialEq)]
-#[allow(dead_code)]
-pub enum StreamFixture {
+#[allow(
+    dead_code,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
+pub(crate) enum StreamFixture {
     OpenCodeV2,
     OpenCodeV2Read(ReadFixture),
 }
 
-pub struct FixtureServer {
+pub(crate) struct FixtureServer {
     endpoint: String,
     requests: Arc<Mutex<Vec<String>>>,
     stop: Arc<AtomicBool>,
@@ -25,7 +28,7 @@ pub struct FixtureServer {
 }
 
 impl FixtureServer {
-    pub fn start(fixture: StreamFixture) -> Self {
+    pub(crate) fn start(fixture: StreamFixture) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").expect("fixture listener binds");
         listener
             .set_nonblocking(true)
@@ -57,11 +60,11 @@ impl FixtureServer {
         }
     }
 
-    pub fn endpoint(&self) -> &str {
+    pub(crate) fn endpoint(&self) -> &str {
         &self.endpoint
     }
 
-    pub fn requests(&self) -> Vec<String> {
+    pub(crate) fn requests(&self) -> Vec<String> {
         self.requests
             .lock()
             .expect("fixture request lock poisoned")
@@ -72,7 +75,7 @@ impl FixtureServer {
     /// resumes any recorded fixture-thread panic. Tests that drive the fixture
     /// gate call this so a fixture defect is still a loud test failure; `Drop`
     /// itself can never do this without risking an abort.
-    pub fn shutdown(&mut self) {
+    pub(crate) fn shutdown(&mut self) {
         self.stop_and_join();
         if let Some(payload) = self.take_server_panic()
             && !thread::panicking()

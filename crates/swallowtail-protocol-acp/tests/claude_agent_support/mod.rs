@@ -5,7 +5,7 @@ use swallowtail_core::{
     InterfaceVersionScheme, InterfaceVersionSegment,
 };
 
-pub fn compatibility_claim() -> InterfaceCompatibilityClaim {
+pub(crate) fn compatibility_claim() -> InterfaceCompatibilityClaim {
     InterfaceCompatibilityClaim::new(
         valid(
             InterfaceCompatibilityClaimId::new,
@@ -39,11 +39,11 @@ pub fn compatibility_claim() -> InterfaceCompatibilityClaim {
     .expect("fixture compatibility claim is valid")
 }
 
-pub fn version(value: &str) -> InterfaceVersion {
+pub(crate) fn version(value: &str) -> InterfaceVersion {
     valid(InterfaceVersion::new, value)
 }
 
-pub fn current_model(config_options: &Value) -> Option<&str> {
+pub(crate) fn current_model(config_options: &Value) -> Option<&str> {
     config_options.as_array()?.iter().find_map(|option| {
         (option["id"] == "model")
             .then(|| option["currentValue"].as_str())

@@ -1,5 +1,6 @@
 use super::{LocalWatcherEntry, LocalWatcherState};
 use std::sync::{Arc, Mutex};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{WatcherId, WatcherTerminalCause};
 use swallowtail_runtime::RuntimeTurnId;
 
@@ -38,7 +39,7 @@ pub(super) async fn monitor_watcher(
     if let Err(error) = process_result {
         entry.record_join_error(error);
     }
-    let mut locked = state.lock().expect("local watcher state lock poisoned");
+    let mut locked = state.lock_unpoisoned();
     let snapshot = {
         let Some(turn_state) = locked.active.get_mut(&turn) else {
             return;

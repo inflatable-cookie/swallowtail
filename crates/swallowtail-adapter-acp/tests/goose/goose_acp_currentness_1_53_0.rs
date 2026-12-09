@@ -222,11 +222,11 @@ fn exact_release_identities_and_complete_tree_diffs_are_frozen() {
         assert_eq!(manifest_digest(body), inventory["manifest_sha256"][version]);
         assert_eq!(
             manifests[version].len(),
-            point["source_file_count"].as_u64().unwrap() as usize
+            usize::try_from(point["source_file_count"].as_u64().unwrap()).unwrap()
         );
         assert_eq!(
             manifests[version].len(),
-            inventory["package_file_counts"][version].as_u64().unwrap() as usize
+            usize::try_from(inventory["package_file_counts"][version].as_u64().unwrap()).unwrap()
         );
         assert_eq!(point["source_commit"], inventory["source_commits"][version]);
         assert_eq!(point["root_tree"], inventory["root_tree_ids"][version]);

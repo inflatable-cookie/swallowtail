@@ -1,6 +1,4 @@
-#[allow(unused_imports)]
 use crate::claude_agent_support;
-#[allow(unused_imports)]
 use crate::support;
 
 #[path = "acp_lifecycle_protocol_fixtures.rs"]

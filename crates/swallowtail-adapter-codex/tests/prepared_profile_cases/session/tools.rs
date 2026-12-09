@@ -45,7 +45,7 @@ fn prepared_session_derives_tool_bounds_from_bounded_declarations() {
     }));
 
     let (process, state) = ScriptedAppServer::gate_enforcing(AppServerMode::CompleteTurn);
-    let services = support::host_services(process);
+    let services = host_services(process);
     let handle = block_on(profile.open_session(services.clone()))
         .expect("prepared session opens");
     assert_eq!(

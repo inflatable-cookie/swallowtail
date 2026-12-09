@@ -21,7 +21,7 @@ pub(super) struct ThreadTaskService {
 /// The outer owner of transferred work, standing in for the host lifecycle
 /// outside the task tree.
 #[derive(Default)]
-pub struct FixtureReaper {
+pub(crate) struct FixtureReaper {
     accepting: Mutex<bool>,
     /// Reservation-backed spawns still to succeed before worker creation fails.
     ///
@@ -46,7 +46,7 @@ impl FixtureReaper {
     }
 
     /// Fails reservation-backed worker creation after `successes` more spawns.
-    pub fn fail_spawn_after(&self, successes: usize) {
+    pub(crate) fn fail_spawn_after(&self, successes: usize) {
         *self
             .spawns_before_failure
             .lock()
@@ -81,7 +81,7 @@ impl FixtureReaper {
 
     /// Closes admission and joins every retained worker, exactly as the outer
     /// host owner does. Transferred work is joined here, not discarded.
-    pub fn shutdown(&self) {
+    pub(crate) fn shutdown(&self) {
         *self
             .accepting
             .lock()
@@ -99,7 +99,7 @@ impl FixtureReaper {
 
     /// Refuses every further reservation without shutting the lane, so a
     /// preflight refusal can be observed before any effect.
-    pub fn close_admission(&self) {
+    pub(crate) fn close_admission(&self) {
         *self
             .accepting
             .lock()
@@ -107,7 +107,7 @@ impl FixtureReaper {
     }
 
     /// Models recovery from a transient reservation or worker-creation refusal.
-    pub fn restore_capacity(&self) {
+    pub(crate) fn restore_capacity(&self) {
         *self
             .accepting
             .lock()

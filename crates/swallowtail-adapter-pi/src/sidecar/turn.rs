@@ -7,6 +7,7 @@ use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{
     FailureClassification, FailureKind, FailureOrigin, FailureRecovery, SafeDiagnostic,
 };
@@ -31,7 +32,7 @@ impl Future for TurnFinishedFuture {
     type Output = ();
 
     fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
-        let mut state = self.0.lock().expect("sidecar turn-finished lock poisoned");
+        let mut state = self.0.lock_unpoisoned();
         if state.finished {
             Poll::Ready(())
         } else {
@@ -121,10 +122,7 @@ impl SidecarActiveTurn {
     }
 
     fn has_pending_settled(&self) -> bool {
-        self.abort_state
-            .lock()
-            .expect("sidecar abort-settlement lock poisoned")
-            .pending_settled
+        self.abort_state.lock_unpoisoned().pending_settled
     }
 
     pub(crate) fn handle_event(&self, event: PiSdkSidecarEvent) -> Result<(), RuntimeFailure> {
@@ -179,20 +177,14 @@ impl SidecarActiveTurn {
             | PiSdkSidecarEvent::ToolEnded { .. } => Ok(()),
             PiSdkSidecarEvent::Settled => {
                 {
-                    let mut state = self
-                        .abort_state
-                        .lock()
-                        .expect("sidecar abort-settlement lock poisoned");
+                    let mut state = self.abort_state.lock_unpoisoned();
                     if !self.timed_out.load(Ordering::SeqCst)
                         && !state.cancelled
                         && state.abort_in_flight
                     {
                         #[cfg(test)]
-                        if let Some(hook) = self
-                            .after_abort_in_flight_check
-                            .lock()
-                            .expect("sidecar test hook lock poisoned")
-                            .clone()
+                        if let Some(hook) =
+                            self.after_abort_in_flight_check.lock_unpoisoned().clone()
                         {
                             hook();
                         }
@@ -207,12 +199,8 @@ impl SidecarActiveTurn {
     }
 
     fn finish_settled(&self) -> Result<(), RuntimeFailure> {
-        let usage = *self.usage.lock().expect("sidecar usage lock poisoned");
-        let cancelled = self
-            .abort_state
-            .lock()
-            .expect("sidecar abort-settlement lock poisoned")
-            .cancelled;
+        let usage = *self.usage.lock_unpoisoned();
+        let cancelled = self.abort_state.lock_unpoisoned().cancelled;
         let (status, activity_status) = if self.timed_out.load(Ordering::SeqCst) {
             (TerminalStatus::TimedOut, ActivityStatus::Failed)
         } else if cancelled {
@@ -237,17 +225,11 @@ impl SidecarActiveTurn {
     }
 
     pub(crate) fn mark_abort_in_flight(&self) {
-        self.abort_state
-            .lock()
-            .expect("sidecar abort-settlement lock poisoned")
-            .abort_in_flight = true;
+        self.abort_state.lock_unpoisoned().abort_in_flight = true;
     }
 
     pub(crate) fn mark_abort_acknowledged(&self) {
-        let mut state = self
-            .abort_state
-            .lock()
-            .expect("sidecar abort-settlement lock poisoned");
+        let mut state = self.abort_state.lock_unpoisoned();
         state.cancelled = true;
         state.abort_in_flight = false;
         state.abort_rejected = false;
@@ -255,22 +237,14 @@ impl SidecarActiveTurn {
 
     #[cfg(test)]
     pub(crate) fn mark_abort_rejected(&self) {
-        let mut state = self
-            .abort_state
-            .lock()
-            .expect("sidecar abort-settlement lock poisoned");
+        let mut state = self.abort_state.lock_unpoisoned();
         state.abort_rejected = true;
         state.abort_in_flight = false;
     }
 
     pub(crate) fn reconcile_abort_response(&self, success: bool) -> Result<(), RuntimeFailure> {
         #[cfg(test)]
-        if let Some(hook) = self
-            .before_reconcile_lock
-            .lock()
-            .expect("sidecar test hook lock poisoned")
-            .clone()
-        {
+        if let Some(hook) = self.before_reconcile_lock.lock_unpoisoned().clone() {
             let contended = matches!(
                 self.abort_state.try_lock(),
                 Err(std::sync::TryLockError::WouldBlock)
@@ -278,10 +252,7 @@ impl SidecarActiveTurn {
             hook(contended);
         }
         let settled = {
-            let mut state = self
-                .abort_state
-                .lock()
-                .expect("sidecar abort-settlement lock poisoned");
+            let mut state = self.abort_state.lock_unpoisoned();
             if success {
                 state.cancelled = true;
                 state.abort_in_flight = false;
@@ -300,19 +271,13 @@ impl SidecarActiveTurn {
     }
 
     pub(crate) fn mark_cancelled(&self) {
-        self.abort_state
-            .lock()
-            .expect("sidecar abort-settlement lock poisoned")
-            .cancelled = true;
+        self.abort_state.lock_unpoisoned().cancelled = true;
     }
 
     /// Marks the turn cancelled and reports whether close still needs to
     /// dispatch native abort.
     pub(crate) fn cancel_for_close(&self) -> bool {
-        let mut state = self
-            .abort_state
-            .lock()
-            .expect("sidecar abort-settlement lock poisoned");
+        let mut state = self.abort_state.lock_unpoisoned();
         if self.is_finished() {
             return false;
         }
@@ -327,10 +292,7 @@ impl SidecarActiveTurn {
 
     pub(crate) fn fail_connection(&self, diagnostic: SafeDiagnostic) {
         let (cancelled, abort_in_flight, abort_rejected) = {
-            let mut state = self
-                .abort_state
-                .lock()
-                .expect("sidecar abort-settlement lock poisoned");
+            let mut state = self.abort_state.lock_unpoisoned();
             state.pending_settled = false;
             (state.cancelled, state.abort_in_flight, state.abort_rejected)
         };
@@ -356,10 +318,7 @@ impl SidecarActiveTurn {
     }
 
     pub(crate) fn fail_rejected_abort(&self, diagnostic: SafeDiagnostic) {
-        self.abort_state
-            .lock()
-            .expect("sidecar abort-settlement lock poisoned")
-            .pending_settled = false;
+        self.abort_state.lock_unpoisoned().pending_settled = false;
         let status = if self.timed_out.load(Ordering::SeqCst) {
             TerminalStatus::TimedOut
         } else {
@@ -394,7 +353,7 @@ impl SidecarActiveTurn {
 
     fn output_delta(&self, delta: String) -> Result<(), RuntimeFailure> {
         {
-            let mut output = self.output.lock().expect("sidecar output lock poisoned");
+            let mut output = self.output.lock_unpoisoned();
             if output.len().saturating_add(delta.len()) > MAXIMUM_OUTPUT_BYTES {
                 return Err(failure(
                     "swallowtail.pi.sdk-sidecar.output_limit_exceeded",
@@ -407,11 +366,7 @@ impl SidecarActiveTurn {
     }
 
     fn project_activity(&self, event: &PiSdkSidecarEvent) -> Result<(), RuntimeFailure> {
-        let observations = self
-            .activity
-            .lock()
-            .expect("sidecar activity lock poisoned")
-            .project(event)?;
+        let observations = self.activity.lock_unpoisoned().project(event)?;
         for observation in observations {
             self.events.send(RuntimeEvent::new(
                 self.next_sequence(),
@@ -422,11 +377,7 @@ impl SidecarActiveTurn {
     }
 
     fn complete_activity(&self, status: ActivityStatus) -> Result<(), RuntimeFailure> {
-        let observations = self
-            .activity
-            .lock()
-            .expect("sidecar activity lock poisoned")
-            .complete(status)?;
+        let observations = self.activity.lock_unpoisoned().complete(status)?;
         for observation in observations {
             self.events.send(RuntimeEvent::new(
                 self.next_sequence(),
@@ -443,7 +394,7 @@ impl SidecarActiveTurn {
     }
 
     fn add_usage(&self, usage: TokenUsage) -> Result<(), RuntimeFailure> {
-        let mut aggregate = self.usage.lock().expect("sidecar usage lock poisoned");
+        let mut aggregate = self.usage.lock_unpoisoned();
         *aggregate = Some(match *aggregate {
             Some(current) => current.checked_add_disjoint(usage).ok_or_else(|| {
                 failure(
@@ -473,12 +424,7 @@ impl SidecarActiveTurn {
     }
 
     fn complete_activity_best_effort(&self, status: ActivityStatus) {
-        let Ok(observations) = self
-            .activity
-            .lock()
-            .expect("sidecar activity lock poisoned")
-            .complete(status)
-        else {
+        let Ok(observations) = self.activity.lock_unpoisoned().complete(status) else {
             return;
         };
         for observation in observations {
@@ -515,11 +461,7 @@ impl SidecarActiveTurn {
         if let Some(activity_status) = complete_activity {
             self.complete_activity_best_effort(activity_status);
         }
-        let output = self
-            .output
-            .lock()
-            .expect("sidecar output lock poisoned")
-            .clone();
+        let output = self.output.lock_unpoisoned().clone();
         let output = OperationContent::new(output).ok();
         let status = self
             .events
@@ -529,10 +471,7 @@ impl SidecarActiveTurn {
             outcome = outcome.with_output(output);
         }
         let _ = self.terminal.complete(outcome);
-        let mut signal = self
-            .finish_signal
-            .lock()
-            .expect("sidecar turn-finished lock poisoned");
+        let mut signal = self.finish_signal.lock_unpoisoned();
         signal.finished = true;
         if let Some(waiter) = signal.waiter.take() {
             waiter.wake();

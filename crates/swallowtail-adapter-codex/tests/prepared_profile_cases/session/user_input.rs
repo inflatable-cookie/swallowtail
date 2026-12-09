@@ -33,7 +33,7 @@ fn prepared_session_exchanges_typed_user_input_without_enabling_approvals() {
     );
 
     let (process, state) = ScriptedAppServer::gate_enforcing(AppServerMode::ExchangeUserInput);
-    let services = support::host_services(process);
+    let services = host_services(process);
     let mut session = block_on(profile.open_session(services.clone()))
         .expect("prepared user-input session opens");
     let mut turn = block_on(session.start_turn(
@@ -151,7 +151,7 @@ fn numeric_provider_request_id_resumes_and_completes_the_same_activity() {
         .expect("numeric user-input exchange prepares");
     let (process, state) =
         ScriptedAppServer::gate_enforcing(AppServerMode::ExchangeUserInputNumericRequestId);
-    let services = support::host_services(process);
+    let services = host_services(process);
     let mut session =
         block_on(profile.open_session(services.clone())).expect("numeric user-input session opens");
     let mut turn = block_on(session.start_turn(

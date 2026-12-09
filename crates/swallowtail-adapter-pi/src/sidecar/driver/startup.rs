@@ -39,6 +39,10 @@ pub(super) fn bootstrap_params(
     params
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(super) fn identity_matches(data: &Value, expected: &Value) -> bool {
     expected
         .as_object()
@@ -51,6 +55,10 @@ pub(super) fn identity_matches(data: &Value, expected: &Value) -> bool {
 /// resource, provider, model, optional thinking level, and tool identity
 /// against the preflight-bound plan before any provider work. Returns the
 /// opaque fresh session reference.
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(super) async fn bootstrap(
     connection: &SidecarConnection,
     plan: &PreflightPlan,
@@ -98,6 +106,10 @@ pub(super) async fn bootstrap(
 /// Re-checks the live sidecar state after bootstrap, switch, or replay. When
 /// `expected_session_ref` is set (load/resume), the attached session must be
 /// exactly the bound provider session.
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(super) async fn check_state(
     connection: &SidecarConnection,
     plan: &PreflightPlan,

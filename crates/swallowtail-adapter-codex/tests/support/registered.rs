@@ -33,12 +33,12 @@ use swallowtail_runtime::{
 use swallowtail_testkit::{ScriptedAdmissionPort, fixture_admission};
 
 /// The one flat dynamic tool name the namespaced identity renders as.
-pub const REGISTERED_TOOL_WIRE_NAME: &str = "desktop__task_ledger";
+pub(crate) const REGISTERED_TOOL_WIRE_NAME: &str = "desktop__task_ledger";
 const REGISTERED_SCHEMA: &str = r#"{"type":"object","properties":{"operation":{"type":"string"}}}"#;
 const FIXTURE_CLEANUP_BUDGET: Duration = Duration::from_millis(25);
 
 /// Returns the namespaced identity every registered fixture selects.
-pub fn registered_tool_id() -> RegisteredToolId {
+pub(crate) fn registered_tool_id() -> RegisteredToolId {
     RegisteredToolId::new(
         RegisteredToolNamespace::new("desktop").expect("namespace is valid"),
         RegisteredToolLocalName::new("task_ledger").expect("local name is valid"),
@@ -100,7 +100,7 @@ fn protocol_version() -> RegisteredToolProtocolVersion {
 }
 
 /// Builds one opt-in preparation selecting the fixture tool at one exact kind.
-pub fn registered_preparation(
+pub(crate) fn registered_preparation(
     admission: &Arc<ScriptedAdmissionPort>,
     kind: RegisteredToolExecutionKind,
 ) -> RegisteredToolPreparation {
@@ -121,7 +121,9 @@ pub fn registered_preparation(
 }
 
 /// Qualifies the native fixture preparation for the Codex route.
-pub fn registered_binding(admission: &Arc<ScriptedAdmissionPort>) -> CodexRegisteredToolBinding {
+pub(crate) fn registered_binding(
+    admission: &Arc<ScriptedAdmissionPort>,
+) -> CodexRegisteredToolBinding {
     CodexRegisteredToolBinding::qualify(registered_preparation(
         admission,
         RegisteredToolExecutionKind::NativeClient,
@@ -130,7 +132,7 @@ pub fn registered_binding(admission: &Arc<ScriptedAdmissionPort>) -> CodexRegist
 }
 
 /// Mounts the real local registered-tool port beside the scripted provider.
-pub fn registered_services(
+pub(crate) fn registered_services(
     process: Arc<dyn ProcessService>,
     dispatcher: Arc<dyn RegisteredToolDispatcher>,
 ) -> (HostServices, LocalHostServices) {
@@ -150,12 +152,12 @@ pub fn registered_services(
 }
 
 /// Returns the session options a low-level registered open must transport.
-pub fn registered_options(binding: &CodexRegisteredToolBinding) -> SessionOptions {
+pub(crate) fn registered_options(binding: &CodexRegisteredToolBinding) -> SessionOptions {
     SessionOptions::default().with_tools(binding.declarations().to_vec())
 }
 
 /// Returns the preflight plan the registered fixture session agrees to.
-pub fn registered_plan() -> PreflightPlan {
+pub(crate) fn registered_plan() -> PreflightPlan {
     app_server_plan_with(
         DriverRole::InteractiveSession,
         [CapabilityRequirement::new(
@@ -172,7 +174,7 @@ pub fn registered_plan() -> PreflightPlan {
 }
 
 /// Waits for the exact provider response to the fixture tool call.
-pub fn tool_response(state: &AppServerState) -> serde_json::Value {
+pub(crate) fn tool_response(state: &AppServerState) -> serde_json::Value {
     state.wait_for_message(|message| {
         message.get("id").and_then(serde_json::Value::as_str) == Some("callback-900")
             && message.get("result").is_some()
@@ -180,7 +182,7 @@ pub fn tool_response(state: &AppServerState) -> serde_json::Value {
 }
 
 /// Returns the bounded text one provider tool result carries.
-pub fn result_text(response: &serde_json::Value) -> String {
+pub(crate) fn result_text(response: &serde_json::Value) -> String {
     response["result"]["contentItems"][0]["text"]
         .as_str()
         .expect("the tool result carries bounded text")
@@ -191,14 +193,14 @@ type ScriptedOutcome =
     dyn Fn(&RegisteredToolCall) -> Result<RegisteredToolOutcome, RuntimeFailure> + Send + Sync;
 
 /// Linked dispatcher that returns one exact scripted outcome.
-pub struct RouteDispatcher {
+pub(crate) struct RouteDispatcher {
     outcome: Box<ScriptedOutcome>,
     dispatches: AtomicUsize,
 }
 
 impl RouteDispatcher {
     /// Creates a dispatcher from one exact scripted outcome.
-    pub fn new(
+    pub(crate) fn new(
         outcome: impl Fn(&RegisteredToolCall) -> Result<RegisteredToolOutcome, RuntimeFailure>
         + Send
         + Sync
@@ -211,7 +213,7 @@ impl RouteDispatcher {
     }
 
     /// Returns how many calls the kernel committed to this dispatcher.
-    pub fn dispatches(&self) -> usize {
+    pub(crate) fn dispatches(&self) -> usize {
         self.dispatches.load(Ordering::SeqCst)
     }
 }
@@ -229,7 +231,7 @@ impl RegisteredToolDispatcher for RouteDispatcher {
 }
 
 /// Builds one bounded text result for a settled call.
-pub fn text_result(call: &RegisteredToolCall, text: &str) -> RegisteredToolOutcome {
+pub(crate) fn text_result(call: &RegisteredToolCall, text: &str) -> RegisteredToolOutcome {
     RegisteredToolOutcome::completed(
         call,
         RegisteredToolResult::new(
@@ -246,7 +248,7 @@ pub fn text_result(call: &RegisteredToolCall, text: &str) -> RegisteredToolOutco
 }
 
 /// Spins until a fixture condition holds, or fails the case.
-pub fn wait_until(condition: impl Fn() -> bool) {
+pub(crate) fn wait_until(condition: impl Fn() -> bool) {
     let deadline = Instant::now() + Duration::from_secs(5);
     while !condition() {
         assert!(Instant::now() < deadline, "fixture condition never held");

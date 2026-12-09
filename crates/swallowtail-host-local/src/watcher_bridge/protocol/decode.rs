@@ -125,9 +125,8 @@ fn require_initialize_params(params: Option<&Value>) -> Result<(), RuntimeFailur
 
 fn require_empty_params(params: Option<&Value>) -> Result<(), RuntimeFailure> {
     match params {
-        None => Ok(()),
+        None | Some(Value::Null) => Ok(()),
         Some(Value::Object(object)) if object.is_empty() => Ok(()),
-        Some(Value::Null) => Ok(()),
         _ => Err(unknown_failure()),
     }
 }

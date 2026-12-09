@@ -35,7 +35,10 @@ pub struct AcpPreparationInput {
 
 impl AcpPreparationInput {
     #[must_use]
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "public record constructor: every argument is its own newtype, so a misordered call fails to compile"
+    )]
     /// Creates explicit preparation input for one exact harness release.
     pub const fn new(
         instance_id: ConfiguredInstanceId,
@@ -258,6 +261,10 @@ fn promote(
     })
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn configured_instance(
     harness: &AcpHarness,
     input: &AcpPreparationInput,

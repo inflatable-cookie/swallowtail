@@ -64,8 +64,8 @@ impl RuntimeEventKind {
             | Self::CallbackRequested(_)
             | Self::DirectToolCallAvailable(_)
             | Self::Activity(_)
-            | Self::ProviderObservation(_) => EventDelivery::Semantic,
-            Self::HarnessUiDisplay(_) => EventDelivery::Semantic,
+            | Self::ProviderObservation(_)
+            | Self::HarnessUiDisplay(_) => EventDelivery::Semantic,
         }
     }
 }

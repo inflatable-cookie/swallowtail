@@ -72,6 +72,10 @@ pub(super) fn profile(
     })
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(super) fn with_activity(
     capabilities: CapabilityProfile,
     activity: &ObservableActivityProfile,

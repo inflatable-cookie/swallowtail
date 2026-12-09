@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::task::{Context, Poll, Waker};
 use swallowtail_core::ProviderRequestRef;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{
     BoxEventStream, CallbackAbandonment, CallbackExchange, CleanupOutcome, Deadline,
     OperationContent, ProviderRequestObservation, RuntimeEvent, RuntimeEventKind, RuntimeFailure,
@@ -39,7 +40,7 @@ impl Future for TurnFinishedFuture {
     type Output = ();
 
     fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
-        let mut state = self.0.lock().expect("turn-finished lock poisoned");
+        let mut state = self.0.lock_unpoisoned();
         if state.finished {
             Poll::Ready(())
         } else {
@@ -131,10 +132,7 @@ impl ActiveTurn {
     }
 
     pub(crate) fn set_provider_id(&self, provider_id: &str) -> Result<(), RuntimeFailure> {
-        let mut current = self
-            .provider_id
-            .lock()
-            .expect("provider turn id lock poisoned");
+        let mut current = self.provider_id.lock_unpoisoned();
         if current
             .as_ref()
             .is_some_and(|existing| existing != provider_id)
@@ -237,34 +235,19 @@ impl ActiveTurn {
         if self.finished.swap(true, Ordering::SeqCst) {
             return;
         }
-        self.admitted_child_threads
-            .lock()
-            .expect("admitted child threads lock poisoned")
-            .clear();
-        self.active_child_turns
-            .lock()
-            .expect("active child turns lock poisoned")
-            .clear();
+        self.admitted_child_threads.lock_unpoisoned().clear();
+        self.active_child_turns.lock_unpoisoned().clear();
         let abandonment = match &status {
             TerminalStatus::Cancelled => CallbackAbandonment::TurnCancelled,
             TerminalStatus::TimedOut => CallbackAbandonment::TimedOut,
-            TerminalStatus::ProviderRequestObserved(_) => CallbackAbandonment::TurnTerminated,
+            // Provider-request and every other terminal status end the turn.
             _ => CallbackAbandonment::TurnTerminated,
         };
         self.callbacks.abandon(abandonment);
-        let output = self
-            .final_output
-            .lock()
-            .expect("turn output lock poisoned")
-            .clone()
-            .or_else(|| {
-                let delta = self
-                    .delta_output
-                    .lock()
-                    .expect("turn delta lock poisoned")
-                    .clone();
-                OperationContent::new(delta).ok()
-            });
+        let output = self.final_output.lock_unpoisoned().clone().or_else(|| {
+            let delta = self.delta_output.lock_unpoisoned().clone();
+            OperationContent::new(delta).ok()
+        });
         let outcome = TerminalOutcome::new(status, cleanup);
         let outcome = match output {
             Some(output) => outcome.with_output(output),
@@ -272,10 +255,7 @@ impl ActiveTurn {
         };
         let _ = self.terminal.complete(outcome);
         self.events.mark_terminal();
-        let mut signal = self
-            .finish_signal
-            .lock()
-            .expect("turn-finished lock poisoned");
+        let mut signal = self.finish_signal.lock_unpoisoned();
         signal.finished = true;
         if let Some(waiter) = signal.waiter.take() {
             waiter.wake();

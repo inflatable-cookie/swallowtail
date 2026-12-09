@@ -3,8 +3,9 @@
 use crate::{CallbackId, OperationContent, RuntimeFailure};
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{ExtensionNamespace, ProviderRequestRef, SafeDiagnostic};
 
 /// Correlation evidence for a provider request that ended the operation.
@@ -154,14 +155,21 @@ impl CleanupOutcome {
     /// observed reason survives a later duplicate.
     #[must_use]
     pub fn merge(self, next: Self) -> Self {
-        match (&self, &next) {
-            (Self::Failed(_), _) => self,
-            (_, Self::Failed(_)) => next,
-            (Self::Degraded(_), _) => self,
-            (_, Self::Degraded(_)) => next,
-            (Self::Clean, _) => self,
-            (Self::NotApplicable, Self::Clean) => next,
-            (Self::NotApplicable, Self::NotApplicable) => self,
+        if next.severity() > self.severity() {
+            next
+        } else {
+            self
+        }
+    }
+
+    /// Ranks outcomes for [`Self::merge`]: failure, degradation, clean, then
+    /// nothing applicable.
+    const fn severity(&self) -> u8 {
+        match self {
+            Self::Failed(_) => 3,
+            Self::Degraded(_) => 2,
+            Self::Clean => 1,
+            Self::NotApplicable => 0,
         }
     }
 }
@@ -257,7 +265,7 @@ struct TerminalState {
 }
 
 fn locked(state: &Arc<Mutex<TerminalState>>) -> std::sync::MutexGuard<'_, TerminalState> {
-    state.lock().unwrap_or_else(PoisonError::into_inner)
+    state.lock_unpoisoned()
 }
 
 /// Exactly-once completion end of a terminal outcome channel.

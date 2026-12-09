@@ -12,10 +12,16 @@
 //! real native; the separate trusted-runner suite supplies original evidence.
 
 mod native_proof_support;
-#[allow(unused_imports)]
+#[allow(
+    unused_imports,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
 use crate::sdk_support;
 // Every integration binary compiles the shared fixture tree but uses a subset.
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
 mod sidecar_asset_support;
 
 use native_proof_support::{

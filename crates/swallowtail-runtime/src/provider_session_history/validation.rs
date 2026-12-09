@@ -93,11 +93,13 @@ const HISTORY_PLAN_RULES: [PlanRule<ProviderSessionHistoryAgreement>; 9] = [
             if bounds.maximum_snapshot_items().get() < bounds.maximum_page_items().get() {
                 return false;
             }
-            let capability = preflight
+            let Some(capability) = preflight
                 .requirements()
                 .capabilities()
                 .find(|required| required.capability() == Capability::ProviderSessionHistory)
-                .expect("checked capability");
+            else {
+                return false;
+            };
             let expected = [
                 CapabilityConstraint::ReplayMaximumItems(bounds.maximum_page_items().get()),
                 CapabilityConstraint::ReplayMaximumBytes(bounds.maximum_page_bytes().get()),

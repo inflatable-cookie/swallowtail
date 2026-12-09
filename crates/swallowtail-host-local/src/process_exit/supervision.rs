@@ -44,6 +44,10 @@ enum JoinOutcome {
 }
 
 /// Joins one output reader thread, cancelling it if the bound elapses.
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 fn join_with_bound(
     handle: thread::JoinHandle<()>,
     control: &ReaderControl,

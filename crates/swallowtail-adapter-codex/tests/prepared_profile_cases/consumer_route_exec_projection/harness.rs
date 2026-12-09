@@ -50,8 +50,7 @@ fn integration_with_access(
         DiscoveryCancellation::new(),
     );
     let (process, _) = FakeProcessService::completed(&format!("codex-cli {FIXTURE_VERSION}\n"));
-    let services = host_services_for(host, process).with_time(std::sync::Arc::new(
-        swallowtail_testkit::FakeClock::default(),
-    ));
+    let services = host_services_for(host, process)
+        .with_time(Arc::new(swallowtail_testkit::FakeClock::default()));
     block_on(prepare_codex(input, probe, services))
 }

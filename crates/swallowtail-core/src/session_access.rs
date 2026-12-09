@@ -195,6 +195,10 @@ impl SessionAccessPolicy {
 
     #[must_use]
     /// Returns the canonical isolated read-only policy.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub fn read_only() -> Self {
         Self::new(
             ResourceAccess::Read,
@@ -257,6 +261,10 @@ impl SessionAccessPolicy {
 
     #[must_use]
     /// Returns an isolated read-write workspace policy with observation-only callbacks.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub fn bounded_workspace(
         observed_provider_requests: impl IntoIterator<Item = ExtensionNamespace>,
     ) -> Self {

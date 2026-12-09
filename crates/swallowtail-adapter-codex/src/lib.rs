@@ -9,7 +9,11 @@
 extern crate self as swallowtail_adapter_codex;
 
 #[cfg(test)]
-#[allow(dead_code, unused_imports)]
+#[allow(
+    dead_code,
+    unused_imports,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
 #[path = "../tests/support/preflight.rs"]
 mod preflight_fixture;
 

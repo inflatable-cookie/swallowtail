@@ -2,7 +2,7 @@
 //! service refuses to answer.
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum SdkScenario {
+pub(crate) enum SdkScenario {
     /// Open, one streamed turn, and a sidecar-joined graceful close.
     Complete,
     /// The sidecar observes its native child still running at close.
@@ -172,7 +172,7 @@ pub enum SdkScenario {
 /// One host service that never answers, so a caller bound is the only thing
 /// that can end the wait.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Stall {
+pub(crate) enum Stall {
     CredentialAcquire,
     ResourceResolve,
     ProcessStart,

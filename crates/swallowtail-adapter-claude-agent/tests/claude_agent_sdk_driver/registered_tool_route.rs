@@ -115,7 +115,7 @@ impl RegisteredToolDispatcher for BlockingDispatcher {
                 let cancellation = cancellation.clone();
                 std::thread::spawn(move || {
                     while !release.load(Ordering::SeqCst) && !cancellation.is_cancelled() {
-                        std::thread::sleep(std::time::Duration::from_millis(5));
+                        std::thread::sleep(Duration::from_millis(5));
                         if let Some(waker) = waker
                             .lock()
                             .expect("blocking dispatcher waker lock")
@@ -804,7 +804,7 @@ fn snapshot(
         bounds: RegisteredToolBounds::ceiling(),
         source: RegisteredToolSource::new(
             RegisteredToolSourceId::new("desktop.registration.1").expect("source"),
-            swallowtail_runtime::MonotonicInstant::from_ticks(1),
+            MonotonicInstant::from_ticks(1),
         ),
     })
     .expect("snapshot")
@@ -914,8 +914,7 @@ fn open_route_with_scenario(
             host,
             swallowtail_core::InstanceTargetRef::new("claude-agent-sdk.fixture.launch-recipe")
                 .expect("target"),
-            swallowtail_runtime::EnvironmentRef::new("claude-agent-sdk.fixture.environment")
-                .expect("environment"),
+            EnvironmentRef::new("claude-agent-sdk.fixture.environment").expect("environment"),
             swallowtail_core::CredentialRef::new("claude-agent-sdk.fixture.delegated-subscription")
                 .expect("credential"),
             swallowtail_core::AccessProfileId::new("claude-agent-sdk.fixture.subscription")
@@ -926,9 +925,7 @@ fn open_route_with_scenario(
             swallowtail_runtime::WorkingResourceRef::new("claude-agent-sdk.fixture.workspace")
                 .expect("workspace"),
             swallowtail_runtime::RequestId::new("request-1").expect("request"),
-            swallowtail_runtime::Deadline::at(swallowtail_runtime::MonotonicInstant::from_ticks(
-                OPEN_DEADLINE_TICKS,
-            )),
+            Deadline::at(MonotonicInstant::from_ticks(OPEN_DEADLINE_TICKS)),
         )
         .with_registered_tools(preparation, local.clone())
         .expect("openable preparation binds host-resolved courier path and env"),
@@ -1521,13 +1518,10 @@ fn cancellation_during_a_registered_call_joins_the_lease() {
     let call = std::thread::spawn(move || {
         client.try_call_tool(&tool_id().to_string(), r#"{"path":"workspace/file"}"#)
     });
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let deadline = Instant::now() + Duration::from_secs(5);
     while !blocking.entered.load(Ordering::SeqCst) {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "dispatcher never entered"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(5));
+        assert!(Instant::now() < deadline, "dispatcher never entered");
+        std::thread::sleep(Duration::from_millis(5));
     }
     let local = opened.local.clone();
     close_route(opened);

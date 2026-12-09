@@ -45,6 +45,10 @@ impl OpenCodeHttpDriver {
 
 /// Describes the attached OpenCode server's separately authorized roles.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn opencode_http_descriptor() -> DriverDescriptor {
     DriverDescriptor::new(
         AdapterIdentity::new(

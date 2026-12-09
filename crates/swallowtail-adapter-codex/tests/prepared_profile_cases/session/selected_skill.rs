@@ -329,7 +329,7 @@ fn a_bound_bundle_cannot_redeclare_on_resume_or_load() {
 
 #[test]
 fn the_selected_skill_bundle_row_publishes_with_this_route() {
-    let admission = std::sync::Arc::new(swallowtail_testkit::ScriptedAdmissionPort::current());
+    let admission = Arc::new(swallowtail_testkit::ScriptedAdmissionPort::current());
     let dispatcher = support::registered::RouteDispatcher::new(|call| {
         Ok(support::registered::text_result(call, "unused"))
     });

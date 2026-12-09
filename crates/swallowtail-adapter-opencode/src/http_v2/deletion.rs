@@ -256,6 +256,10 @@ fn cancelled_or_expired(
     Ok(time.now() >= deadline.instant())
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 async fn wait_after_dispatch<F>(
     work: F,
     agreement: &ProviderSessionManagementAgreement,

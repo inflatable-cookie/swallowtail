@@ -14,13 +14,13 @@ use swallowtail_runtime::{
     SessionOptions, TurnRequest, WorkingResourceRef,
 };
 
-pub fn prepared_session(host: ExecutionHostId) -> ClaudeAgentSdkPreparedSession {
+pub(crate) fn prepared_session(host: ExecutionHostId) -> ClaudeAgentSdkPreparedSession {
     prepared_session_with(host, SessionOptions::default())
         .expect("fixture preparation succeeds with no options")
 }
 
 /// A prepared session admitting an explicit tool set and permission mode.
-pub fn prepared_session_for(
+pub(crate) fn prepared_session_for(
     host: ExecutionHostId,
     profile: ClaudeAgentSdkSessionProfile,
 ) -> ClaudeAgentSdkPreparedSession {
@@ -31,7 +31,7 @@ pub fn prepared_session_for(
     .expect("fixture preparation succeeds for an explicit profile")
 }
 
-pub fn prepared_session_with(
+pub(crate) fn prepared_session_with(
     host: ExecutionHostId,
     options: SessionOptions,
 ) -> Result<ClaudeAgentSdkPreparedSession, swallowtail_runtime::PreparationFailure> {
@@ -39,7 +39,7 @@ pub fn prepared_session_with(
 }
 
 /// A prepared session with declared stdio MCP servers beside the Copy profile.
-pub fn prepared_session_with_mcp(
+pub(crate) fn prepared_session_with_mcp(
     host: ExecutionHostId,
     binding: swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkMcpBinding,
 ) -> ClaudeAgentSdkPreparedSession {
@@ -50,11 +50,11 @@ pub fn prepared_session_with_mcp(
     .expect("fixture preparation succeeds for an MCP binding")
 }
 
-pub fn preparation(host: ExecutionHostId) -> ClaudeAgentSdkSessionPreparation {
+pub(crate) fn preparation(host: ExecutionHostId) -> ClaudeAgentSdkSessionPreparation {
     preparation_with_deadline(host, Deadline::at(MonotonicInstant::from_ticks(10_000)))
 }
 
-pub fn preparation_with_deadline(
+pub(crate) fn preparation_with_deadline(
     host: ExecutionHostId,
     deadline: Deadline,
 ) -> ClaudeAgentSdkSessionPreparation {
@@ -78,16 +78,16 @@ pub fn preparation_with_deadline(
 
 /// One caller-selected cleanup deadline, far enough ahead that a healthy close
 /// completes inside it.
-pub fn cleanup_request() -> SessionCleanupRequest {
+pub(crate) fn cleanup_request() -> SessionCleanupRequest {
     SessionCleanupRequest::new(Deadline::at(MonotonicInstant::from_ticks(10_000)))
 }
 
 /// A cleanup deadline the host clock has already passed.
-pub fn expired_cleanup_request() -> SessionCleanupRequest {
+pub(crate) fn expired_cleanup_request() -> SessionCleanupRequest {
     SessionCleanupRequest::new(Deadline::at(MonotonicInstant::from_ticks(1)))
 }
 
-pub fn turn_request(id: &str, text: &str) -> TurnRequest {
+pub(crate) fn turn_request(id: &str, text: &str) -> TurnRequest {
     TurnRequest::new(
         swallowtail_runtime::RuntimeTurnId::new(id).expect("valid turn id"),
         OperationContent::new(text).expect("valid content"),

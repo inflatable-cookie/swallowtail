@@ -13,6 +13,7 @@ use crate::{
     RuntimeFailure, ScopeId,
 };
 use std::sync::{Arc, Mutex};
+use swallowtail_core::sync::MutexExt as _;
 
 /// Why an attachment could not be materialized as bounded bytes.
 #[derive(Debug)]
@@ -61,11 +62,7 @@ impl SharedAttachmentMaterialization {
 
     /// Releases the held lease, if no earlier release already took it.
     pub async fn release(&self) -> CleanupOutcome {
-        let held = self
-            .0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take();
+        let held = self.0.lock_unpoisoned().take();
         match held {
             Some(held) => held.service.release_file(held.lease).await,
             None => CleanupOutcome::NotApplicable,
@@ -107,9 +104,7 @@ pub async fn materialize_bounded_attachment(
     let job_output = Arc::clone(&output);
     let job = Box::new(move || {
         let read = read_bounded_attachment(&path, maximum_bytes);
-        *job_output
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(read);
+        *job_output.lock_unpoisoned() = Some(read);
         Ok(())
     }) as BlockingJob;
     let held = SharedAttachmentMaterialization::new(service, lease);
@@ -117,10 +112,7 @@ pub async fn materialize_bounded_attachment(
         let _ = held.release().await;
         return Err(AttachmentMaterializationFailure::Host(error));
     }
-    let read = output
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .take();
+    let read = output.lock_unpoisoned().take();
     match read {
         Some(Ok(bytes)) => Ok((bytes, held)),
         Some(Err(reason)) => {

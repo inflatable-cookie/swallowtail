@@ -66,11 +66,11 @@ const RECONCILIATION_PLAN_RULES: [PlanRule<ProviderSessionReconciliationAgreemen
         BOUND_MISMATCH_CODE,
         BOUND_MISMATCH_MESSAGE,
         |preflight, agreement| {
-            let capability = preflight
-                .requirements()
-                .capabilities()
-                .find(|required| required.capability() == Capability::ProviderSessionReconciliation)
-                .expect("checked capability");
+            let Some(capability) = preflight.requirements().capabilities().find(|required| {
+                required.capability() == Capability::ProviderSessionReconciliation
+            }) else {
+                return false;
+            };
             let bounds = agreement.bounds();
             let expected = [
                 CapabilityConstraint::ReplayMaximumItems(bounds.maximum_replay_items().get()),

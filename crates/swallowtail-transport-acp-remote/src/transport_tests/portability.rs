@@ -2,6 +2,7 @@ use super::{assert_initialize, initialize};
 use crate::transport_tests::{host, http, websocket};
 use crate::{RemoteAcpClient, RemoteAcpConnectRequest};
 use swallowtail_core::RemoteAcpTransport;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{AuthorizedEndpoint, CleanupOutcome, EndpointRef, NetworkGrant, ScopeId};
 use swallowtail_testkit::{ExecutionTopologyFixture, RemoteAcpPreflightFixture};
 use url::Url;
@@ -46,7 +47,7 @@ async fn run_http(execution_host_id: swallowtail_core::ExecutionHostId) {
             .unwrap(),
     );
     assert_eq!(connection.close().await, CleanupOutcome::Clean);
-    assert!(evidence.lock().unwrap().delete_seen);
+    assert!(evidence.lock_unpoisoned().delete_seen);
     server.abort();
     let _ = server.await;
 }

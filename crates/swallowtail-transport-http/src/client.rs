@@ -122,10 +122,9 @@ impl HttpTransport {
                 Ok(())
             }),
         );
-        let work: Pin<Box<dyn std::future::Future<Output = ()> + Send + 'static>> =
-            Box::pin(async move {
-                let _ = work.await;
-            });
+        let work: Pin<Box<dyn Future<Output = ()> + Send + 'static>> = Box::pin(async move {
+            let _ = work.await;
+        });
         Ok(Subscription::new(
             receiver,
             terminal_receiver,
@@ -272,7 +271,6 @@ fn perform_request(
     })
 }
 
-#[allow(clippy::too_many_lines)]
 fn perform_stream<Decoder>(
     url: Url,
     request: HttpRequest,

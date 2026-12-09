@@ -313,9 +313,9 @@ impl LocalCapturedGraph {
             return Err(invalid("unclassified plugin child process"));
         }
         let mut config_value = serde_json::json!({"vendor":manifest.vendor,"idleUrl":url(&manifest.idle)?,"files":files,"edges":edges,"requireParents":require_parents,"native":native_binding,"platform":platform,"platformPrograms":platform_programs});
-        let config_object = config_value
-            .as_object_mut()
-            .expect("configuration value is a JSON object");
+        let Some(config_object) = config_value.as_object_mut() else {
+            return Err(invalid("configuration value is not a JSON object"));
+        };
         if let Some(mcp_refusal) = &manifest.mcp_refusal_fallback {
             config_object.insert("mcpRefusalUrl".into(), serde_json::json!(url(mcp_refusal)?));
         }

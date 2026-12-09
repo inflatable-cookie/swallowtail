@@ -66,7 +66,7 @@ impl ProviderSessionCursor {
     #[must_use]
     /// Returns the number of unique candidates already observed.
     pub fn observed_candidates(&self) -> u32 {
-        self.seen_candidate_ids.len() as u32
+        u32::try_from(self.seen_candidate_ids.len()).unwrap_or(u32::MAX)
     }
 
     pub(super) const fn seen_candidate_ids(&self) -> &BTreeSet<ProviderSessionCandidateId> {
@@ -115,7 +115,10 @@ pub struct ProviderSessionCandidate {
 
 impl ProviderSessionCandidate {
     /// Creates a candidate after enforcing reference and display-content bounds.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "public record constructor: every argument is its own newtype, so a misordered call fails to compile"
+    )]
     pub fn new(
         plan: &ProviderSessionCataloguePlan,
         candidate_id: ProviderSessionCandidateId,

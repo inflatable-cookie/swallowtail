@@ -8,7 +8,7 @@ use swallowtail_runtime::{
     LoopbackCallbackService, ProcessRequest, ScopeId, UrlOpenService,
 };
 
-fn poll_now<T>(future: impl std::future::Future<Output = T>) -> T {
+fn poll_now<T>(future: impl Future<Output = T>) -> T {
     use std::pin::Pin;
     use std::task::{Context, Poll, Waker};
 

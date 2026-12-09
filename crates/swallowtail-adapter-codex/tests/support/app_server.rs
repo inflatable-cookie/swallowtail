@@ -9,7 +9,7 @@ use swallowtail_runtime::{
 };
 
 #[derive(Clone, Copy)]
-pub enum AppServerMode {
+pub(crate) enum AppServerMode {
     CompleteTurn,
     FailedTurn,
     RejectModelList,
@@ -41,7 +41,7 @@ pub enum AppServerMode {
 }
 
 #[derive(Clone, Copy)]
-pub enum ThreadCatalogueMode {
+pub(crate) enum ThreadCatalogueMode {
     Available,
     IgnoreEof,
     AttachedChildHidden,
@@ -57,7 +57,7 @@ pub enum ThreadCatalogueMode {
 }
 
 #[derive(Default)]
-pub struct AppServerState {
+pub(crate) struct AppServerState {
     request: Mutex<Option<ObservedProcessRequest>>,
     messages: Mutex<Vec<serde_json::Value>>,
     messages_changed: Condvar,
@@ -72,14 +72,14 @@ pub struct AppServerState {
 }
 
 impl AppServerState {
-    pub fn started(&self) -> bool {
+    pub(crate) fn started(&self) -> bool {
         self.request
             .lock()
             .expect("request lock is available")
             .is_some()
     }
 
-    pub fn request(&self) -> ObservedProcessRequest {
+    pub(crate) fn request(&self) -> ObservedProcessRequest {
         self.request
             .lock()
             .expect("request lock is available")
@@ -87,7 +87,7 @@ impl AppServerState {
             .expect("process request was captured")
     }
 
-    pub fn methods(&self) -> Vec<String> {
+    pub(crate) fn methods(&self) -> Vec<String> {
         self.messages
             .lock()
             .expect("messages lock is available")
@@ -96,14 +96,14 @@ impl AppServerState {
             .collect()
     }
 
-    pub fn messages(&self) -> Vec<serde_json::Value> {
+    pub(crate) fn messages(&self) -> Vec<serde_json::Value> {
         self.messages
             .lock()
             .expect("messages lock is available")
             .clone()
     }
 
-    pub fn wait_for_message(
+    pub(crate) fn wait_for_message(
         &self,
         predicate: impl Fn(&serde_json::Value) -> bool,
     ) -> serde_json::Value {
@@ -125,15 +125,15 @@ impl AppServerState {
             .expect("waited fixture message exists")
     }
 
-    pub fn stop_requested(&self) -> bool {
+    pub(crate) fn stop_requested(&self) -> bool {
         self.stop_requested.load(Ordering::SeqCst)
     }
 
-    pub fn forced(&self) -> bool {
+    pub(crate) fn forced(&self) -> bool {
         self.forced.load(Ordering::SeqCst)
     }
 
-    pub fn waited(&self) -> bool {
+    pub(crate) fn waited(&self) -> bool {
         self.waited.load(Ordering::SeqCst)
     }
 
@@ -154,7 +154,7 @@ impl AppServerState {
     }
 }
 
-pub struct ScriptedAppServer {
+pub(crate) struct ScriptedAppServer {
     state: Arc<AppServerState>,
     mode: AppServerMode,
     enforce_experimental_gate: bool,
@@ -162,11 +162,11 @@ pub struct ScriptedAppServer {
 }
 
 impl ScriptedAppServer {
-    pub fn new(mode: AppServerMode) -> (Arc<Self>, Arc<AppServerState>) {
+    pub(crate) fn new(mode: AppServerMode) -> (Arc<Self>, Arc<AppServerState>) {
         Self::with_experimental_gate(mode, false)
     }
 
-    pub fn gate_enforcing(mode: AppServerMode) -> (Arc<Self>, Arc<AppServerState>) {
+    pub(crate) fn gate_enforcing(mode: AppServerMode) -> (Arc<Self>, Arc<AppServerState>) {
         Self::with_experimental_gate(mode, true)
     }
 

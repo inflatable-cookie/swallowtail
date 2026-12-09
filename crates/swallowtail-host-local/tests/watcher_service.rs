@@ -1,3 +1,9 @@
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "tests assert by panicking"
+)]
+#![allow(missing_docs, reason = "integration-test crate, not documented API")]
 #[path = "watcher_service/feed.rs"]
 mod feed;
 #[path = "watcher_service/lifecycle.rs"]
@@ -6,7 +12,10 @@ mod lifecycle;
 mod policy;
 #[path = "watcher_service/scoped_task.rs"]
 mod scoped_task;
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
 #[path = "local_process/support.rs"]
 mod support;
 #[path = "watcher_service/wait.rs"]

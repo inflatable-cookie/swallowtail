@@ -143,8 +143,8 @@ fn prepared_exec_runs_and_legacy_policy_is_derived_from_version() {
         );
 
         let (process, state) = FakeProcessService::completed(COMPLETED_JSONL);
-        let handle = block_on(profile.start_run(support::host_services(process)))
-            .expect("prepared exec starts");
+        let handle =
+            block_on(profile.start_run(host_services(process))).expect("prepared exec starts");
         assert_eq!(block_on(handle.close()), CleanupOutcome::Clean);
         assert!(state.waited());
     }

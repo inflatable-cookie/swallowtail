@@ -46,7 +46,10 @@ impl PiSdkSidecarSessionPreparation {
     /// Creates a session preparation from explicit application-approved
     /// identity, launch, access, model, and resource inputs.
     #[must_use]
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "public record constructor: every argument is its own newtype, so a misordered call fails to compile"
+    )]
     pub const fn new(
         instance_id: ConfiguredInstanceId,
         instance_revision: InstanceRevision,
@@ -100,7 +103,14 @@ impl PiSdkSidecarSessionPreparation {
     ///
     /// The admitted launch recipe, environment, and credential references
     /// stay opaque; the selected host services resolve them during use.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "public record constructor: every argument is its own newtype, so a misordered call fails to compile"
+    )]
+    #[expect(
+        clippy::expect_used,
+        reason = "constructor input is a static literal that always satisfies its checks"
+    )]
     pub fn from_admitted(
         admitted: &swallowtail_core::AdmittedInstanceRecord,
         instance_revision: InstanceRevision,
@@ -208,6 +218,10 @@ impl PiSdkSidecarPreparedSession {
     }
 
     /// Builds an exact provider-session load request with bounded replay.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub fn load_request(
         &self,
         request_id: RequestId,
@@ -227,6 +241,10 @@ impl PiSdkSidecarPreparedSession {
     }
 
     /// Builds an exact provider-session resume request without replay.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub fn resume_request(
         &self,
         request_id: RequestId,

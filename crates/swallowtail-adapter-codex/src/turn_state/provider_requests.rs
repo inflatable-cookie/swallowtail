@@ -6,6 +6,7 @@ use crate::rpc::failure;
 use crate::session_access::provider_request_namespace;
 use serde_json::Value;
 use std::sync::atomic::Ordering;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{ProviderExtension, ProviderRequestHandling};
 use swallowtail_runtime::{
     CallbackId, CallbackPayload, CallbackRequest, ProviderRequestObservation, RuntimeEvent,
@@ -70,7 +71,7 @@ impl ActiveTurn {
         self.callbacks
             .enqueue_tool(request, provider_request_id, provider_call_id.clone())?;
         let request_activity = {
-            let mut activity = self.activity.lock().expect("activity lock poisoned");
+            let mut activity = self.activity.lock_unpoisoned();
             activity.register_callback(&provider_call_id, callback_id.clone());
             activity.provider_request_started(
                 provider_request,
@@ -90,6 +91,10 @@ impl ActiveTurn {
     /// No consumer callback is exposed for a registered tool: the call is
     /// admitted, dispatched, and settled by the registered-tool kernel, and its
     /// exact result or denial travels back on the same provider request.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     fn dispatch_registered_tool(
         &self,
         provider_request_id: Value,
@@ -114,11 +119,11 @@ impl ActiveTurn {
             arguments,
             deadline,
         )?;
-        let request_activity = self
-            .activity
-            .lock()
-            .expect("activity lock poisoned")
-            .provider_request_started(provider_request, Some(provider_call_id), "dynamicTool")?;
+        let request_activity = self.activity.lock_unpoisoned().provider_request_started(
+            provider_request,
+            Some(provider_call_id),
+            "dynamicTool",
+        )?;
         self.emit(RuntimeEventKind::Activity(request_activity), None)
     }
 
@@ -170,7 +175,7 @@ impl ActiveTurn {
                 user_input,
             )?;
             let request_activity = {
-                let mut activity = self.activity.lock().expect("activity lock poisoned");
+                let mut activity = self.activity.lock_unpoisoned();
                 activity.register_callback(&provider_call_id, callback_id.clone());
                 activity.provider_request_started(
                     provider_request,
@@ -207,15 +212,11 @@ impl ActiveTurn {
             sequence,
             RuntimeEventKind::CallbackRequested(callback_id.clone()),
         ))?;
-        let request_activity = self
-            .activity
-            .lock()
-            .expect("activity lock poisoned")
-            .provider_request_started(
-                provider_request,
-                params.get("itemId").and_then(Value::as_str),
-                namespace.as_str(),
-            )?;
+        let request_activity = self.activity.lock_unpoisoned().provider_request_started(
+            provider_request,
+            params.get("itemId").and_then(Value::as_str),
+            namespace.as_str(),
+        )?;
         self.emit(RuntimeEventKind::Activity(request_activity), None)?;
         Ok(ProviderRequestDisposition::Observed(
             ProviderRequestObservation::new(callback_id, namespace, provider_request_ref),

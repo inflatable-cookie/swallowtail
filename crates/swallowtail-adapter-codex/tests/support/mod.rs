@@ -1,4 +1,7 @@
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
 
 pub(crate) mod app_server;
 mod preflight;
@@ -6,16 +9,22 @@ pub(crate) mod registered;
 mod resume;
 pub(crate) mod topology;
 
-#[allow(unused_imports)]
-pub use preflight::{
+#[allow(
+    unused_imports,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
+pub(crate) use preflight::{
     app_server_plan, app_server_plan_for, app_server_plan_for_version, app_server_plan_with,
     app_server_session_plan_without_model_route, bind_current_exec_policy, bounded_workspace_plan,
     bounded_workspace_plan_for, bounded_workspace_plan_for_version, current_exec_policy,
     exec_policy_for_version, plan, plan_with, plan_with_version, unqualified_app_server_plan,
     unqualified_exec_plan,
 };
-#[allow(unused_imports)]
-pub use resume::{session_resume_binding, session_resume_binding_for};
+#[allow(
+    unused_imports,
+    reason = "shared test support: each test target compiles it and uses a subset"
+)]
+pub(crate) use resume::{session_resume_binding, session_resume_binding_for};
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -30,7 +39,7 @@ use swallowtail_runtime::{
     SessionAccessPolicy, SessionCleanupRequest, SessionPlanAgreement, WorkingResourceRef,
 };
 
-pub fn app_server_session_agreement(policy: SessionAccessPolicy) -> SessionPlanAgreement {
+pub(crate) fn app_server_session_agreement(policy: SessionAccessPolicy) -> SessionPlanAgreement {
     SessionPlanAgreement::explicit(
         policy,
         Some(swallowtail_core::SessionProviderStatePolicy::Prohibited),
@@ -38,7 +47,7 @@ pub fn app_server_session_agreement(policy: SessionAccessPolicy) -> SessionPlanA
     )
 }
 
-pub fn close_session(
+pub(crate) fn close_session(
     handle: Box<dyn InteractiveSessionHandle>,
     services: HostServices,
 ) -> BoxFuture<'static, CleanupOutcome> {
@@ -54,14 +63,14 @@ pub fn close_session(
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ObservedProcessRequest {
+pub(crate) struct ObservedProcessRequest {
     pub executable: String,
     pub arguments: Vec<String>,
     pub environments: Vec<String>,
     pub working_resource: Option<String>,
 }
 
-pub struct ProcessState {
+pub(crate) struct ProcessState {
     request: Mutex<Option<ObservedProcessRequest>>,
     stdin: Mutex<Vec<u8>>,
     stdin_closed: AtomicBool,
@@ -84,14 +93,14 @@ impl Default for ProcessState {
 }
 
 impl ProcessState {
-    pub fn started(&self) -> bool {
+    pub(crate) fn started(&self) -> bool {
         self.request
             .lock()
             .expect("request lock is available")
             .is_some()
     }
 
-    pub fn request(&self) -> ObservedProcessRequest {
+    pub(crate) fn request(&self) -> ObservedProcessRequest {
         self.request
             .lock()
             .expect("request lock is available")
@@ -99,24 +108,24 @@ impl ProcessState {
             .expect("process request was captured")
     }
 
-    pub fn stdin(&self) -> Vec<u8> {
+    pub(crate) fn stdin(&self) -> Vec<u8> {
         self.stdin.lock().expect("stdin lock is available").clone()
     }
 
-    pub fn stdin_closed(&self) -> bool {
+    pub(crate) fn stdin_closed(&self) -> bool {
         self.stdin_closed.load(Ordering::SeqCst)
     }
 
-    pub fn force_stopped(&self) -> bool {
+    pub(crate) fn force_stopped(&self) -> bool {
         self.force_stopped.load(Ordering::SeqCst)
     }
 
-    pub fn waited(&self) -> bool {
+    pub(crate) fn waited(&self) -> bool {
         self.waited.load(Ordering::SeqCst)
     }
 }
 
-pub struct FakeProcessService {
+pub(crate) struct FakeProcessService {
     state: Arc<ProcessState>,
     output: Mutex<Option<VecDeque<ProcessOutputChunk>>>,
     hold_open: bool,
@@ -128,7 +137,7 @@ pub struct FakeProcessService {
 }
 
 impl FakeProcessService {
-    pub fn completed(jsonl: &str) -> (Arc<Self>, Arc<ProcessState>) {
+    pub(crate) fn completed(jsonl: &str) -> (Arc<Self>, Arc<ProcessState>) {
         Self::new(
             [ProcessOutputChunk::new(
                 ProcessOutputStream::Stdout,
@@ -142,11 +151,11 @@ impl FakeProcessService {
         )
     }
 
-    pub fn held_open() -> (Arc<Self>, Arc<ProcessState>) {
+    pub(crate) fn held_open() -> (Arc<Self>, Arc<ProcessState>) {
         Self::new([], true, false, false, true, Some(0))
     }
 
-    pub fn missing_executable() -> (Arc<Self>, Arc<ProcessState>) {
+    pub(crate) fn missing_executable() -> (Arc<Self>, Arc<ProcessState>) {
         let state = Arc::new(ProcessState::default());
         (
             Arc::new(Self {
@@ -163,11 +172,11 @@ impl FakeProcessService {
         )
     }
 
-    pub fn failed_exit() -> (Arc<Self>, Arc<ProcessState>) {
+    pub(crate) fn failed_exit() -> (Arc<Self>, Arc<ProcessState>) {
         Self::new([], false, false, false, false, Some(1))
     }
 
-    pub fn failed_exit_with(
+    pub(crate) fn failed_exit_with(
         code: i32,
         stderr: impl Into<Vec<u8>>,
     ) -> (Arc<Self>, Arc<ProcessState>) {
@@ -184,7 +193,7 @@ impl FakeProcessService {
         )
     }
 
-    pub fn failed_output(cleanup_failure: bool) -> (Arc<Self>, Arc<ProcessState>) {
+    pub(crate) fn failed_output(cleanup_failure: bool) -> (Arc<Self>, Arc<ProcessState>) {
         Self::new([], false, true, cleanup_failure, true, Some(0))
     }
 
@@ -342,20 +351,20 @@ impl ProcessHandle for FakeProcessHandle {
 }
 
 fn fixture_failure(message: &'static str) -> RuntimeFailure {
-    RuntimeFailure::new(swallowtail_core::SafeDiagnostic::new(
+    RuntimeFailure::new(SafeDiagnostic::new(
         "swallowtail.codex.fixture_failure",
         message,
     ))
 }
 
-pub fn host_services(process: Arc<dyn ProcessService>) -> HostServices {
+pub(crate) fn host_services(process: Arc<dyn ProcessService>) -> HostServices {
     host_services_for(
         ExecutionHostId::new("host.local").expect("host id is valid"),
         process,
     )
 }
 
-pub fn host_services_for(
+pub(crate) fn host_services_for(
     execution_host_id: ExecutionHostId,
     process: Arc<dyn ProcessService>,
 ) -> HostServices {
@@ -364,7 +373,7 @@ pub fn host_services_for(
         .with_process(process)
 }
 
-pub fn host_services_with(
+pub(crate) fn host_services_with(
     process: Arc<dyn ProcessService>,
     recording: &swallowtail_testkit::RecordingHostServices,
     optional: impl IntoIterator<Item = HostServiceKind>,
@@ -377,7 +386,7 @@ pub fn host_services_with(
     )
 }
 
-pub fn host_services_with_for(
+pub(crate) fn host_services_with_for(
     execution_host_id: ExecutionHostId,
     process: Arc<dyn ProcessService>,
     recording: &swallowtail_testkit::RecordingHostServices,
@@ -427,6 +436,6 @@ pub fn host_services_with_for(
     services
 }
 
-pub fn working_resource() -> WorkingResourceRef {
+pub(crate) fn working_resource() -> WorkingResourceRef {
     WorkingResourceRef::new("workspace.main").expect("resource is valid")
 }

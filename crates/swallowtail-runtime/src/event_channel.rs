@@ -3,9 +3,10 @@
 use crate::{OrderedEventBuffer, RuntimeEvent, RuntimeFailure};
 use futures_core::Stream;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use swallowtail_core::SafeDiagnostic;
+use swallowtail_core::sync::MutexExt as _;
 
 struct EventChannelState {
     buffer: OrderedEventBuffer,
@@ -27,7 +28,7 @@ pub struct RuntimeEventSender {
 }
 
 fn locked(state: &Arc<Mutex<EventChannelState>>) -> std::sync::MutexGuard<'_, EventChannelState> {
-    state.lock().unwrap_or_else(PoisonError::into_inner)
+    state.lock_unpoisoned()
 }
 
 impl Clone for RuntimeEventSender {

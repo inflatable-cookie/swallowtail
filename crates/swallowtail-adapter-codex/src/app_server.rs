@@ -69,6 +69,10 @@ impl CodexAppServerDriver {
 
 #[must_use]
 /// Describes Codex's interactive app-server route.
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn codex_app_server_descriptor() -> DriverDescriptor {
     DriverDescriptor::new(
         AdapterIdentity::new(
@@ -197,16 +201,9 @@ impl ModelCatalogDriver for CodexAppServerDriver {
                     },
                 )
                 .await?;
-            let result = match swallowtail_runtime::race_controls(
-                self.read_catalog(&connection),
-                None,
-                deadline,
-            )
-            .await
-            {
-                swallowtail_runtime::Controlled::Completed(result) => result,
-                swallowtail_runtime::Controlled::Deadline
-                | swallowtail_runtime::Controlled::Cancelled => Err(failure(
+            let result = match race_controls(self.read_catalog(&connection), None, deadline).await {
+                Controlled::Completed(result) => result,
+                Controlled::Deadline | Controlled::Cancelled => Err(failure(
                     "swallowtail.codex.app_server.catalog_timed_out",
                     "Codex model discovery timed out",
                 )),
@@ -262,7 +259,7 @@ fn validate_workspace_behavior(
     behavior: &CodexAppServerBehavior,
     policy: &swallowtail_core::SessionAccessPolicy,
 ) -> Result<(), RuntimeFailure> {
-    if policy.resource_access() == Some(swallowtail_core::ResourceAccess::ReadWrite)
+    if policy.resource_access() == Some(ResourceAccess::ReadWrite)
         && !behavior.supports_workspace_roots()
     {
         Err(unsupported(

@@ -14,11 +14,8 @@ autotests = false
 doctest = false
 
 [dependencies]
-futures-channel.workspace = true
 futures-core.workspace = true
-semver.workspace = true
 serde_json.workspace = true
-sha2.workspace = true
 swallowtail-core.workspace = true
 swallowtail-runtime.workspace = true
 
@@ -26,6 +23,7 @@ swallowtail-runtime.workspace = true
 futures-executor.workspace = true
 futures-util.workspace = true
 hex.workspace = true
+sha2.workspace = true
 swallowtail-host-local.workspace = true
 swallowtail-testkit.workspace = true
 

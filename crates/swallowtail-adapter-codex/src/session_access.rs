@@ -15,12 +15,20 @@ const USER_INPUT_EXTENSION: &str = "codex.app-server/provider-request/user-input
 
 #[must_use]
 /// Returns the extension namespace for Codex approval callbacks.
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn codex_approval_request_extension() -> ExtensionNamespace {
     ExtensionNamespace::new(APPROVAL_EXTENSION).expect("static extension namespace is valid")
 }
 
 #[must_use]
 /// Returns the extension namespace for Codex typed user-input callbacks.
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn codex_user_input_request_extension() -> ExtensionNamespace {
     ExtensionNamespace::new(USER_INPUT_EXTENSION).expect("static extension namespace is valid")
 }
@@ -72,6 +80,10 @@ pub(crate) struct CodexSessionAccess {
 }
 
 impl CodexSessionAccess {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(crate) async fn prepare(
         plan: &PreflightPlan,
         policy: &SessionAccessPolicy,
@@ -144,6 +156,10 @@ impl CodexSessionAccess {
         })
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "constructor input is a static literal that always satisfies its checks"
+    )]
     pub(crate) fn apply_thread(&self, params: &mut Value) {
         let object = params
             .as_object_mut()

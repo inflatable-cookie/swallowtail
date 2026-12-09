@@ -24,12 +24,12 @@ use swallowtail_runtime::{
 };
 use swallowtail_testkit::{FakeClock, FakeCredentialService, FakeTaskService};
 
-pub mod discovery;
+pub(super) mod discovery;
 
 include!("agent.rs");
 
 #[derive(Clone)]
-pub struct FixtureHost {
+pub(super) struct FixtureHost {
     agent: Arc<SharedAgent>,
     process: Arc<Mutex<Option<ObservedProcess>>>,
     releases: Arc<AtomicUsize>,
@@ -39,7 +39,7 @@ pub struct FixtureHost {
 }
 
 impl FixtureHost {
-    pub fn new(harness: &'static AcpHarness, scenario: Scenario) -> Self {
+    pub(super) fn new(harness: &'static AcpHarness, scenario: Scenario) -> Self {
         Self::with_version(
             harness,
             scenario,
@@ -49,7 +49,11 @@ impl FixtureHost {
         )
     }
 
-    pub fn with_version(harness: &'static AcpHarness, scenario: Scenario, version: &str) -> Self {
+    pub(super) fn with_version(
+        harness: &'static AcpHarness,
+        scenario: Scenario,
+        version: &str,
+    ) -> Self {
         Self {
             agent: Arc::new(SharedAgent {
                 state: Mutex::new(AgentState::default()),
@@ -66,7 +70,7 @@ impl FixtureHost {
         }
     }
 
-    pub fn services(&self, host: ExecutionHostId) -> HostServices {
+    pub(super) fn services(&self, host: ExecutionHostId) -> HostServices {
         HostServices::new(host)
             .with_time(Arc::new(FakeClock::default()))
             .with_task(self.tasks.clone())
@@ -75,7 +79,7 @@ impl FixtureHost {
             .with_working_resource(Arc::new(self.clone()))
     }
 
-    pub fn observed_process(&self) -> ObservedProcess {
+    pub(super) fn observed_process(&self) -> ObservedProcess {
         self.process
             .lock()
             .expect("fixture process lock poisoned")
@@ -83,48 +87,48 @@ impl FixtureHost {
             .expect("process was observed")
     }
 
-    pub fn process_started(&self) -> bool {
+    pub(super) fn process_started(&self) -> bool {
         self.process
             .lock()
             .expect("fixture process lock poisoned")
             .is_some()
     }
 
-    pub fn releases(&self) -> usize {
+    pub(super) fn releases(&self) -> usize {
         self.releases.load(Ordering::SeqCst)
     }
 
-    pub fn credential_acquires(&self) -> usize {
+    pub(super) fn credential_acquires(&self) -> usize {
         self.credentials.acquire_count()
     }
 
-    pub fn credential_releases(&self) -> usize {
+    pub(super) fn credential_releases(&self) -> usize {
         self.credentials.release_count()
     }
 
-    pub fn joins(&self) -> usize {
+    pub(super) fn joins(&self) -> usize {
         self.tasks.joined_count()
     }
 
-    pub fn process_waits(&self) -> usize {
+    pub(super) fn process_waits(&self) -> usize {
         self.agent.state.lock().expect("fixture agent").waits
     }
 
-    pub fn hold_process_wait(&self) {
+    pub(super) fn hold_process_wait(&self) {
         self.agent.state.lock().expect("fixture agent").hold_wait = true;
     }
 
-    pub fn release_process_wait(&self) {
+    pub(super) fn release_process_wait(&self) {
         let mut state = self.agent.state.lock().expect("fixture agent");
         state.hold_wait = false;
         self.agent.changed.notify_all();
     }
 
-    pub fn wait_entered(&self) -> bool {
+    pub(super) fn wait_entered(&self) -> bool {
         self.agent.state.lock().expect("fixture agent").wait_entered
     }
 
-    pub fn inject_session_update(&self, update: Value) {
+    pub(super) fn inject_session_update(&self, update: Value) {
         let mut state = self
             .agent
             .state
@@ -144,14 +148,14 @@ impl FixtureHost {
         self.agent.changed.notify_all();
     }
 
-    pub fn resource_access(&self) -> Option<ResourceAccess> {
+    pub(super) fn resource_access(&self) -> Option<ResourceAccess> {
         *self
             .resource_access
             .lock()
             .expect("fixture working resource")
     }
 
-    pub fn writes(&self) -> Vec<Value> {
+    pub(super) fn writes(&self) -> Vec<Value> {
         self.agent
             .state
             .lock()
@@ -161,7 +165,7 @@ impl FixtureHost {
     }
 }
 
-pub fn close_session(
+pub(super) fn close_session(
     session: Box<dyn InteractiveSessionHandle>,
     services: HostServices,
 ) -> BoxFuture<'static, CleanupOutcome> {

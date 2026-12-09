@@ -89,6 +89,7 @@ ALLOWED_VERBS = (
     "build",
     "fmt",
     "deny",
+    "machete",
     "doc",
     "metadata",
     "public-api",

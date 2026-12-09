@@ -6,6 +6,7 @@ use crate::sdk::wire::ClaudeAgentSdkCommand;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{CancellationScope, TurnRef};
 use swallowtail_runtime::DeadlineBound;
 use swallowtail_runtime::{
@@ -47,6 +48,10 @@ impl CancellationControl for TurnCancellation {
         CancellationScope::ActiveTurn
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     fn request(&self) -> BoxFuture<'_, Result<CancellationAcknowledgement, RuntimeFailure>> {
         let already = self.requested.swap(true, Ordering::SeqCst);
         Box::pin(async move {
@@ -136,12 +141,7 @@ impl CancellationControl for SessionCancellation {
     fn request(&self) -> BoxFuture<'_, Result<CancellationAcknowledgement, RuntimeFailure>> {
         let already = self.requested.swap(true, Ordering::SeqCst);
         // No awaits at all: this returns inside any caller bound by construction.
-        if let Some(active) = self
-            .active
-            .lock()
-            .expect("SDK sidecar active lock poisoned")
-            .as_ref()
-        {
+        if let Some(active) = self.active.lock_unpoisoned().as_ref() {
             active.turn.mark_cancelled();
         }
         Box::pin(async move {
@@ -249,10 +249,7 @@ impl TurnHandle for ClaudeAgentSdkTurnHandle {
                 // session guardian (or next-turn reap) owns the slot/task.
                 return CleanupOutcome::NotApplicable;
             }
-            let mut slot = self
-                .active
-                .lock()
-                .expect("SDK sidecar active lock poisoned");
+            let mut slot = self.active.lock_unpoisoned();
             if slot
                 .as_ref()
                 .is_some_and(|active| Arc::ptr_eq(&active.turn, &self.turn))

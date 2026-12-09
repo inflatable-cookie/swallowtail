@@ -25,7 +25,7 @@ const FIXTURE_KEY: &str = "fixture-only-bearer-key";
 const SOCKET_BOUND: Duration = Duration::from_secs(7);
 
 #[derive(Clone, Copy)]
-pub struct Facade {
+pub(crate) struct Facade {
     pub preset: EndpointPreset,
     pub model: &'static str,
     pub output: &'static str,
@@ -37,13 +37,13 @@ pub struct Facade {
 }
 
 #[derive(Clone, Copy)]
-pub struct HostedFacade {
+pub(crate) struct HostedFacade {
     pub base: &'static str,
     pub audience: &'static str,
 }
 
 impl Facade {
-    pub const OLLAMA: Self = Self {
+    pub(crate) const OLLAMA: Self = Self {
         preset: EndpointPreset::Ollama,
         model: "fixture-ollama:latest",
         output: "Ollama fixture",
@@ -54,7 +54,7 @@ impl Facade {
         stream: include_str!("../fixtures/ollama-chat.sse"),
     };
 
-    pub const LLAMA: Self = Self {
+    pub(crate) const LLAMA: Self = Self {
         preset: EndpointPreset::LlamaCpp,
         model: "swallowtail-fixture-stories260k",
         output: "Fixture output",
@@ -65,7 +65,7 @@ impl Facade {
         stream: include_str!("../fixtures/llama-chat.sse"),
     };
 
-    pub const KIMI: Self = Self {
+    pub(crate) const KIMI: Self = Self {
         preset: EndpointPreset::KimiPlatform,
         model: "kimi-k3",
         output: "Kimi fixture",
@@ -79,7 +79,7 @@ impl Facade {
         stream: include_str!("../fixtures/kimi-chat.sse"),
     };
 
-    pub const ALIBABA: Self = Self {
+    pub(crate) const ALIBABA: Self = Self {
         preset: EndpointPreset::AlibabaModelStudio,
         model: "qwen-fixture",
         output: "Alibaba fixture",
@@ -94,7 +94,7 @@ impl Facade {
     };
 }
 
-pub enum Reply {
+pub(crate) enum Reply {
     Catalogue,
     Complete,
     WaitForCancel,
@@ -102,13 +102,13 @@ pub enum Reply {
     Disconnect,
 }
 
-pub struct FakeServer {
+pub(crate) struct FakeServer {
     pub base: String,
     worker: Option<JoinHandle<()>>,
 }
 
 impl FakeServer {
-    pub fn start(facade: Facade, replies: Vec<Reply>) -> Self {
+    pub(crate) fn start(facade: Facade, replies: Vec<Reply>) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         let base = format!("http://{address}{}", facade.api_path);
@@ -129,7 +129,7 @@ impl FakeServer {
         }
     }
 
-    pub fn finish(mut self) {
+    pub(crate) fn finish(mut self) {
         self.worker
             .take()
             .unwrap()
@@ -274,12 +274,12 @@ fn send(stream: &mut TcpStream, facade: Facade, reply: Reply) {
     }
 }
 
-pub struct Fixture {
+pub(crate) struct Fixture {
     pub chat: PreparedChat,
     pub services: HostServices,
 }
 
-pub fn prepare(preset: EndpointPreset, selected: &str, approved: &str) -> Fixture {
+pub(crate) fn prepare(preset: EndpointPreset, selected: &str, approved: &str) -> Fixture {
     prepare_with_credentials(
         EndpointDescriptor::new(preset, selected).unwrap(),
         approved,
@@ -287,7 +287,7 @@ pub fn prepare(preset: EndpointPreset, selected: &str, approved: &str) -> Fixtur
     )
 }
 
-pub fn prepare_with_credentials(
+pub(crate) fn prepare_with_credentials(
     endpoint: EndpointDescriptor,
     approved: &str,
     credentials: Option<Arc<dyn CredentialService>>,
@@ -353,7 +353,12 @@ pub fn prepare_with_credentials(
 }
 
 impl Fixture {
-    pub fn run(&self, model: &str, request_id: &str, deadline: Option<Deadline>) -> PreparedRun {
+    pub(crate) fn run(
+        &self,
+        model: &str,
+        request_id: &str,
+        deadline: Option<Deadline>,
+    ) -> PreparedRun {
         let model = ModelRoute::new(
             ModelRouteId::new("fixture.selected").unwrap(),
             ModelRouteRevision::new("1").unwrap(),
@@ -374,6 +379,6 @@ impl Fixture {
     }
 }
 
-pub fn fixture_credentials() -> FakeCredentialService {
+pub(crate) fn fixture_credentials() -> FakeCredentialService {
     FakeCredentialService::secret(FIXTURE_KEY.as_bytes().to_vec())
 }

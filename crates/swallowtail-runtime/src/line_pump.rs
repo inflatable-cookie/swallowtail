@@ -235,7 +235,7 @@ mod tests {
         (end, hooked)
     }
 
-    fn futures_lite_block_on<F: std::future::Future>(future: F) -> F::Output {
+    fn futures_lite_block_on<F: Future>(future: F) -> F::Output {
         let mut future = std::pin::pin!(future);
         let mut context = std::task::Context::from_waker(std::task::Waker::noop());
         for _ in 0..64 {

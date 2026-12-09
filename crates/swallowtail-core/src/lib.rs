@@ -32,6 +32,7 @@ mod requirement;
 mod runtime_identity;
 mod session_access;
 mod session_provider_state;
+pub mod sync;
 mod watcher;
 
 pub use access::{

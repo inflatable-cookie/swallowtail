@@ -3,10 +3,11 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, PoisonError};
 use std::task::{Context, Poll, Waker};
 use swallowtail_core::CancellationScope;
+use swallowtail_core::sync::MutexExt as _;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 /// Immediate acknowledgement of a local cancellation request.
@@ -71,7 +72,7 @@ impl ImmediateCancellation {
     }
 
     fn locked(&self) -> std::sync::MutexGuard<'_, WaiterRegistry> {
-        self.waiters.lock().unwrap_or_else(PoisonError::into_inner)
+        self.waiters.lock_unpoisoned()
     }
 
     fn remove_waiter(&self, id: u64) {

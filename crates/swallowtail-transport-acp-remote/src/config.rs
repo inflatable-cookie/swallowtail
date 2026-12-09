@@ -16,6 +16,10 @@ pub(crate) struct TransportConfig {
 }
 
 impl TransportConfig {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(crate) fn from_bound_grant(
         plan: &PreflightPlan,
         scope: &ScopeId,

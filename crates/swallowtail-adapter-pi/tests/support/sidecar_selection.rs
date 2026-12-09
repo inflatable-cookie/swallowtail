@@ -24,7 +24,7 @@ use swallowtail_runtime::{
 };
 
 /// Builds a session-open request carrying the durable provider-state posture.
-pub fn sidecar_open_request(id: &str, resource: WorkingResourceRef) -> OpenSessionRequest {
+pub(crate) fn sidecar_open_request(id: &str, resource: WorkingResourceRef) -> OpenSessionRequest {
     OpenSessionRequest::new(
         RequestId::new(id).expect("valid request"),
         resource,
@@ -37,13 +37,13 @@ pub fn sidecar_open_request(id: &str, resource: WorkingResourceRef) -> OpenSessi
     )
 }
 
-pub struct SidecarFixtureSelection {
+pub(crate) struct SidecarFixtureSelection {
     pub plan: PreflightPlan,
     pub credential: CredentialRef,
     pub resource: WorkingResourceRef,
 }
 
-pub fn sidecar_selection(host: ExecutionHostId) -> SidecarFixtureSelection {
+pub(crate) fn sidecar_selection(host: ExecutionHostId) -> SidecarFixtureSelection {
     build_selection(
         host,
         DriverRole::InteractiveSession,
@@ -53,7 +53,7 @@ pub fn sidecar_selection(host: ExecutionHostId) -> SidecarFixtureSelection {
     )
 }
 
-pub fn sidecar_selection_with_attachments(host: ExecutionHostId) -> SidecarFixtureSelection {
+pub(crate) fn sidecar_selection_with_attachments(host: ExecutionHostId) -> SidecarFixtureSelection {
     build_selection(
         host,
         DriverRole::InteractiveSession,
@@ -67,7 +67,7 @@ pub fn sidecar_selection_with_attachments(host: ExecutionHostId) -> SidecarFixtu
 /// operation requirements request only the bindings the descriptor permits,
 /// so driver-side version validation decides the outcome for off-point or
 /// extra bindings.
-pub fn sidecar_selection_with_instance_versions(
+pub(crate) fn sidecar_selection_with_instance_versions(
     host: ExecutionHostId,
     instance_versions: Vec<InterfaceVersionBinding>,
 ) -> SidecarFixtureSelection {
@@ -80,7 +80,7 @@ pub fn sidecar_selection_with_instance_versions(
     )
 }
 
-pub fn sidecar_catalogue_selection(host: ExecutionHostId) -> SidecarFixtureSelection {
+pub(crate) fn sidecar_catalogue_selection(host: ExecutionHostId) -> SidecarFixtureSelection {
     build_selection(
         host,
         DriverRole::ModelCatalog,
@@ -90,7 +90,7 @@ pub fn sidecar_catalogue_selection(host: ExecutionHostId) -> SidecarFixtureSelec
     )
 }
 
-pub fn sidecar_selection_for_wire(
+pub(crate) fn sidecar_selection_for_wire(
     host: ExecutionHostId,
     role: DriverRole,
     wire: PiSdkSidecarWire,
@@ -110,11 +110,11 @@ pub fn sidecar_selection_for_wire(
     )
 }
 
-pub fn sidecar_versions() -> [InterfaceVersionBinding; 4] {
+pub(crate) fn sidecar_versions() -> [InterfaceVersionBinding; 4] {
     sidecar_versions_for_sdk(PI_SDK_SIDECAR_SDK_VERSION)
 }
 
-pub fn sidecar_versions_for_sdk(sdk_version: &str) -> [InterfaceVersionBinding; 4] {
+pub(crate) fn sidecar_versions_for_sdk(sdk_version: &str) -> [InterfaceVersionBinding; 4] {
     [
         version(PI_SDK_SIDECAR_PACKAGE_AXIS, sdk_version),
         version(PI_SDK_SIDECAR_NODE_AXIS, "22.23.3"),
@@ -328,7 +328,10 @@ fn capabilities(role: DriverRole, image_attachments: bool) -> Vec<CapabilityRequ
 }
 
 /// Builds an interactive-session plan for the Research 228 qualified row.
-pub fn sidecar_reasoning_selection(host: ExecutionHostId, mode: &str) -> SidecarFixtureSelection {
+pub(crate) fn sidecar_reasoning_selection(
+    host: ExecutionHostId,
+    mode: &str,
+) -> SidecarFixtureSelection {
     let mode = ReasoningMode::new(mode).expect("valid reasoning mode");
     let mut capability_requirements = capabilities(DriverRole::InteractiveSession, false);
     capability_requirements.push(CapabilityRequirement::new(
@@ -423,6 +426,6 @@ pub fn sidecar_reasoning_selection(host: ExecutionHostId, mode: &str) -> Sidecar
     }
 }
 
-pub fn reasoning_options(mode: &str) -> SessionOptions {
+pub(crate) fn reasoning_options(mode: &str) -> SessionOptions {
     SessionOptions::default().with_reasoning_mode(ReasoningMode::new(mode).expect("valid mode"))
 }

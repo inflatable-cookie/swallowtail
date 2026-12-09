@@ -58,6 +58,10 @@ pub(crate) fn activity_profile(
     .map_err(|_| profile_failure())
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(crate) fn with_activity(
     capabilities: CapabilityProfile,
     activity: &ObservableActivityProfile,

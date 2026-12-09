@@ -1,6 +1,7 @@
 use super::LocalWatcherHostService;
 use crate::output::failure;
 use std::sync::atomic::Ordering;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{WatcherCleanupCause, WatcherId, WatcherLifecyclePhase};
 use swallowtail_runtime::{
     CleanupOutcome, RuntimeFailure, RuntimeTurnId, WatcherStopAcknowledgement,
@@ -12,6 +13,10 @@ use super::support::{
 };
 
 impl LocalWatcherHostService {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(super) fn request_stop_now(
         &self,
         owning_turn: swallowtail_core::WatcherOwningTurn,
@@ -19,10 +24,7 @@ impl LocalWatcherHostService {
     ) -> Result<(WatcherStopAcknowledgement, super::WatcherSnapshot), RuntimeFailure> {
         let (entry, acknowledgement, snapshot, _turn) = {
             let turn = super::support::runtime_turn(&owning_turn)?;
-            let mut state = self
-                .state
-                .lock()
-                .expect("local watcher state lock poisoned");
+            let mut state = self.state.lock_unpoisoned();
             let turn_state = if state.active.contains_key(&turn) {
                 state
                     .active
@@ -62,6 +64,10 @@ impl LocalWatcherHostService {
         Ok((acknowledgement, snapshot))
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(super) fn stop_and_join_all_now(
         &self,
         turn: RuntimeTurnId,
@@ -69,10 +75,7 @@ impl LocalWatcherHostService {
     ) -> Result<(Vec<super::WatcherSnapshot>, CleanupOutcome), RuntimeFailure> {
         let owning_turn = owning_turn(&turn)?;
         let entries = {
-            let mut state = self
-                .state
-                .lock()
-                .expect("local watcher state lock poisoned");
+            let mut state = self.state.lock_unpoisoned();
             let turn_state = if state.active.contains_key(&turn) {
                 state
                     .active
@@ -142,10 +145,7 @@ impl LocalWatcherHostService {
         }
 
         let snapshots = {
-            let state = self
-                .state
-                .lock()
-                .expect("local watcher state lock poisoned");
+            let state = self.state.lock_unpoisoned();
             state
                 .active
                 .get(&turn)
@@ -169,10 +169,7 @@ impl LocalWatcherHostService {
                 .iter()
                 .all(|snapshot| snapshot.phase() == WatcherLifecyclePhase::Joined)
         {
-            let mut state = self
-                .state
-                .lock()
-                .expect("local watcher state lock poisoned");
+            let mut state = self.state.lock_unpoisoned();
             state.retire(&turn);
         }
         Ok((snapshots, outcome))
@@ -182,10 +179,7 @@ impl LocalWatcherHostService {
         &self,
         turn: RuntimeTurnId,
     ) -> Result<CleanupOutcome, RuntimeFailure> {
-        let mut state = self
-            .state
-            .lock()
-            .expect("local watcher state lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         let Some(turn_state) = state.active.get(&turn) else {
             return Err(if state.is_retired(&turn) {
                 super::support::turn_retired_failure()

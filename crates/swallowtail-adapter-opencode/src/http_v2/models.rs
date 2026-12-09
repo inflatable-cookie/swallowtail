@@ -251,6 +251,10 @@ struct Variant {
 }
 
 impl ModelCatalogue {
+    #[expect(
+        clippy::expect_used,
+        reason = "constructor input is a static literal that always satisfies its checks"
+    )]
     fn project(
         directory: String,
         rows: Vec<WireModel>,

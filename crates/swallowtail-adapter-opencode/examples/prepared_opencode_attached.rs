@@ -1,4 +1,8 @@
 //! Prepared operations on a qualified externally managed OpenCode 2 HTTP server.
+#![allow(
+    missing_docs,
+    reason = "examples are illustrative programs, not documented API"
+)]
 
 use swallowtail_adapter_opencode::{
     OpenCodeCatalogueProfileInput, OpenCodeModelSelection, OpenCodePreparedCatalogue,
@@ -70,7 +74,10 @@ pub async fn browse_sessions(
     catalogue.list_sessions(services).await
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "call-shape example: each argument is an independent consumer input"
+)]
 pub fn import_selected_session(
     prepared: &OpenCodePreparedIntegration,
     catalogue: &OpenCodePreparedSessionCatalogue,

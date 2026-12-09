@@ -13,6 +13,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{SafeDiagnostic, SessionRef};
 use swallowtail_runtime::{
     BoxFuture, CleanupOutcome, ControlPriority, Controlled, Deadline, DeadlineObservation,
@@ -169,7 +170,7 @@ impl SidecarConnection {
 
     pub(crate) fn complete_sibling_aborts(&self, turn: &Arc<SidecarActiveTurn>, success: bool) {
         let siblings: Vec<(String, ResponseSender)> = {
-            let mut pending = self.pending.lock().expect("sidecar pending lock poisoned");
+            let mut pending = self.pending.lock_unpoisoned();
             let ids: Vec<String> = pending
                 .iter()
                 .filter(|(_, entry)| {
@@ -191,10 +192,7 @@ impl SidecarConnection {
         if siblings.is_empty() {
             return;
         }
-        let mut superseded = self
-            .superseded_aborts
-            .lock()
-            .expect("sidecar superseded-aborts lock poisoned");
+        let mut superseded = self.superseded_aborts.lock_unpoisoned();
         for (id, sender) in siblings {
             superseded.insert(id);
             sender.complete(Ok(CommandResult {
@@ -216,12 +214,7 @@ impl SidecarConnection {
             return Err(self.closed_failure());
         }
         #[cfg(test)]
-        if let Some(gate) = self
-            .send_registration_gate
-            .lock()
-            .expect("sidecar test send gate lock poisoned")
-            .clone()
-        {
+        if let Some(gate) = self.send_registration_gate.lock_unpoisoned().clone() {
             gate.0.wait();
             gate.1.wait();
         }
@@ -238,7 +231,7 @@ impl SidecarConnection {
         let (sender, response) = response_channel();
         let is_abort = abort_turn.is_some();
         {
-            let mut pending = self.pending.lock().expect("sidecar pending lock poisoned");
+            let mut pending = self.pending.lock_unpoisoned();
             // The pump can close the connection after the fast check above.
             // Recheck under the lock used to drain pending work, so a sender
             // cannot register after that drain and wait forever.
@@ -268,14 +261,11 @@ impl SidecarConnection {
         impl Drop for PendingGuard<'_> {
             fn drop(&mut self) {
                 if let Some(id) = self.id.take() {
-                    let mut pending = self.pending.lock().expect("sidecar pending lock poisoned");
+                    let mut pending = self.pending.lock_unpoisoned();
                     if pending.remove(&id).is_some()
                         && let Some(superseded) = self.superseded_aborts
                     {
-                        superseded
-                            .lock()
-                            .expect("sidecar superseded-aborts lock poisoned")
-                            .insert(id);
+                        superseded.lock_unpoisoned().insert(id);
                     }
                 }
             }
@@ -300,10 +290,7 @@ impl SidecarConnection {
         &self,
         turn: Arc<SidecarActiveTurn>,
     ) -> Result<(), RuntimeFailure> {
-        let mut active = self
-            .active_turn
-            .lock()
-            .expect("sidecar active lock poisoned");
+        let mut active = self.active_turn.lock_unpoisoned();
         if self.closed.load(Ordering::SeqCst) {
             return Err(self.closed_failure());
         }
@@ -327,10 +314,7 @@ impl SidecarConnection {
         turn: &Arc<SidecarActiveTurn>,
         diagnostic: SafeDiagnostic,
     ) -> bool {
-        let mut active = self
-            .active_turn
-            .lock()
-            .expect("sidecar active lock poisoned");
+        let mut active = self.active_turn.lock_unpoisoned();
         let is_current_unfinished = !turn.is_finished()
             && active
                 .as_ref()
@@ -339,11 +323,8 @@ impl SidecarConnection {
             return false;
         }
         let pending = {
-            let mut pending = self.pending.lock().expect("sidecar pending lock poisoned");
-            *self
-                .terminal_error
-                .lock()
-                .expect("sidecar terminal-error lock poisoned") = Some(diagnostic.clone());
+            let mut pending = self.pending.lock_unpoisoned();
+            *self.terminal_error.lock_unpoisoned() = Some(diagnostic.clone());
             self.closed.store(true, Ordering::SeqCst);
             std::mem::take(&mut *pending)
         };
@@ -363,10 +344,7 @@ impl SidecarConnection {
     }
 
     pub(crate) fn clear_active_turn(&self, turn: &Arc<SidecarActiveTurn>) {
-        let mut active = self
-            .active_turn
-            .lock()
-            .expect("sidecar active lock poisoned");
+        let mut active = self.active_turn.lock_unpoisoned();
         if active
             .as_ref()
             .is_some_and(|current| Arc::ptr_eq(current, turn))
@@ -381,7 +359,7 @@ impl SidecarConnection {
         if self.closed.load(Ordering::SeqCst) {
             return Err(connection_closed());
         }
-        let mut replay = self.replay.lock().expect("sidecar replay lock poisoned");
+        let mut replay = self.replay.lock_unpoisoned();
         if replay.is_some() {
             return Err(failure(
                 "swallowtail.pi.sdk-sidecar.replay_active",
@@ -393,10 +371,7 @@ impl SidecarConnection {
     }
 
     pub(crate) fn take_replay(&self) -> Option<ReplayCollector> {
-        self.replay
-            .lock()
-            .expect("sidecar replay lock poisoned")
-            .take()
+        self.replay.lock_unpoisoned().take()
     }
 
     pub(crate) async fn begin_close(&self) {
@@ -420,13 +395,10 @@ impl SidecarConnection {
             Controlled::Completed(_)
         );
         if !acknowledged {
-            let mut pending = self.pending.lock().expect("sidecar pending lock poisoned");
+            let mut pending = self.pending.lock_unpoisoned();
             if pending.remove(&id).is_some() {
                 // The pump can still receive this exact acknowledgement during shutdown.
-                *self
-                    .abandoned_close
-                    .lock()
-                    .expect("sidecar close lock poisoned") = Some(id);
+                *self.abandoned_close.lock_unpoisoned() = Some(id);
             }
         }
         drop(close);
@@ -451,16 +423,12 @@ impl SidecarConnection {
     }
 
     pub(crate) fn cleanup_outcome(&self) -> CleanupOutcome {
-        self.cleanup
-            .lock()
-            .expect("sidecar cleanup lock poisoned")
-            .clone()
-            .unwrap_or_else(|| {
-                CleanupOutcome::Failed(SafeDiagnostic::new(
-                    "swallowtail.pi.sdk-sidecar.cleanup_missing",
-                    "Pi SDK sidecar process cleanup did not complete",
-                ))
-            })
+        self.cleanup.lock_unpoisoned().clone().unwrap_or_else(|| {
+            CleanupOutcome::Failed(SafeDiagnostic::new(
+                "swallowtail.pi.sdk-sidecar.cleanup_missing",
+                "Pi SDK sidecar process cleanup did not complete",
+            ))
+        })
     }
 }
 
@@ -473,7 +441,7 @@ fn reserve_id(ids: &Mutex<BTreeSet<String>>, id: &str, limit: usize) -> Result<(
             "Pi SDK sidecar exceeded the command id byte limit",
         ));
     }
-    let mut ids = ids.lock().expect("sidecar id history lock poisoned");
+    let mut ids = ids.lock_unpoisoned();
     if ids.contains(id) {
         return Err(failure(
             "swallowtail.pi.sdk-sidecar.command_id_reused",
@@ -512,7 +480,7 @@ fn response_channel() -> (ResponseSender, ResponseFuture) {
 
 impl ResponseSender {
     pub(super) fn complete(self, result: Result<CommandResult, RuntimeFailure>) {
-        let mut state = self.0.lock().expect("sidecar response lock poisoned");
+        let mut state = self.0.lock_unpoisoned();
         state.result = Some(result);
         if let Some(waiter) = state.waiter.take() {
             waiter.wake();
@@ -524,7 +492,7 @@ impl Future for ResponseFuture {
     type Output = Result<CommandResult, RuntimeFailure>;
 
     fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
-        let mut state = self.0.lock().expect("sidecar response lock poisoned");
+        let mut state = self.0.lock_unpoisoned();
         if let Some(result) = state.result.take() {
             Poll::Ready(result)
         } else {
@@ -540,11 +508,8 @@ impl SidecarConnection {
     /// one linearized transition with command registration.
     pub(crate) fn fail_connection(&self, error: &RuntimeFailure) {
         let pending = {
-            let mut pending = self.pending.lock().expect("sidecar pending lock poisoned");
-            *self
-                .terminal_error
-                .lock()
-                .expect("sidecar terminal-error lock poisoned") = Some(error.diagnostic().clone());
+            let mut pending = self.pending.lock_unpoisoned();
+            *self.terminal_error.lock_unpoisoned() = Some(error.diagnostic().clone());
             self.closed.store(true, Ordering::SeqCst);
             std::mem::take(&mut *pending)
         };
@@ -553,11 +518,7 @@ impl SidecarConnection {
                 .sender
                 .complete(Err(RuntimeFailure::new(error.diagnostic().clone())));
         }
-        if let Some(turn) = self
-            .active_turn
-            .lock()
-            .expect("sidecar active lock poisoned")
-            .take()
+        if let Some(turn) = self.active_turn.lock_unpoisoned().take()
             && !turn.is_finished()
         {
             turn.fail_connection(error.diagnostic().clone());
@@ -565,12 +526,7 @@ impl SidecarConnection {
     }
 
     fn closed_failure(&self) -> RuntimeFailure {
-        match self
-            .terminal_error
-            .lock()
-            .expect("sidecar terminal-error lock poisoned")
-            .clone()
-        {
+        match self.terminal_error.lock_unpoisoned().clone() {
             Some(diagnostic) => RuntimeFailure::new(diagnostic),
             None => connection_closed(),
         }

@@ -12,7 +12,7 @@ use std::task::{Context, Poll, Waker};
 ///
 /// The waker discards notifications: the point is the single poll and the drop
 /// that follows it, not making progress afterwards.
-pub fn poll_once<F: Future>(mut future: Pin<&mut F>) -> Poll<F::Output> {
+pub(crate) fn poll_once<F: Future>(mut future: Pin<&mut F>) -> Poll<F::Output> {
     let mut context = Context::from_waker(Waker::noop());
     future.as_mut().poll(&mut context)
 }
@@ -21,7 +21,7 @@ pub fn poll_once<F: Future>(mut future: Pin<&mut F>) -> Poll<F::Output> {
 ///
 /// A synchronous join-on-drop then shows up as a failed assertion naming the
 /// value, instead of as a hung test binary.
-pub fn drop_within<T: Send + 'static>(what: &str, bound: std::time::Duration, value: T) {
+pub(crate) fn drop_within<T: Send + 'static>(what: &str, bound: std::time::Duration, value: T) {
     let (sender, receiver) = std::sync::mpsc::channel();
     std::thread::Builder::new()
         .name("sdk-fixture-drop".to_owned())

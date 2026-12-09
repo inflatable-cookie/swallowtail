@@ -20,7 +20,7 @@ fn catalogue_and_import_preserve_local_and_remote_authoritative_hosts() {
             topology.execution_host_id().clone(),
             swallowtail_testkit::RecordingOutcome::Succeed,
         );
-        let prepared_app = super::super::prepared_on_host(
+        let prepared_app = prepared_on_host(
             CodexPreparedDriver::AppServer,
             "0.146.0",
             &recording,

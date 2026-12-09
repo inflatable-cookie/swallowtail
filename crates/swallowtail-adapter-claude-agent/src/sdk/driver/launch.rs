@@ -20,6 +20,10 @@ use swallowtail_runtime::{
 impl ClaudeAgentSdkDriver {
     /// Acquires the credential and resource leases, starts the sidecar inside
     /// the host's descendant-tree authority, and starts the protocol pump.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(super) async fn spawn_session(
         &self,
         plan: &PreflightPlan,

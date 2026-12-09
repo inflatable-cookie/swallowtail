@@ -327,7 +327,7 @@ mod tests {
             IdiomConstraint::text("use named exports").expect("constraint"),
             20,
             at(86_400),
-            crate::record::Provenance::Learned {
+            Provenance::Learned {
                 signal_count: 3,
                 last_signal: at(86_400),
             },

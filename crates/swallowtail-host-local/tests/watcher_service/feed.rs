@@ -79,12 +79,12 @@ fn interleaved_watchers_preserve_host_order_without_regression() {
     ))
     .expect("second starts");
     block_on(watcher.request_stop(
-        swallowtail_core::WatcherOwningTurn::new(turn.as_str()).expect("owning"),
+        WatcherOwningTurn::new(turn.as_str()).expect("owning"),
         first.watcher_id().clone(),
     ))
     .expect("stop first");
     block_on(watcher.request_stop(
-        swallowtail_core::WatcherOwningTurn::new(turn.as_str()).expect("owning"),
+        WatcherOwningTurn::new(turn.as_str()).expect("owning"),
         second.watcher_id().clone(),
     ))
     .expect("stop second");

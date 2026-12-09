@@ -46,6 +46,10 @@ pub(crate) fn opencode_owned_http_claim() -> InterfaceCompatibilityClaim {
     )
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn http_claim(claim_id: &str, behavior: &str) -> InterfaceCompatibilityClaim {
     InterfaceCompatibilityClaim::new(
         InterfaceCompatibilityClaimId::new(claim_id).expect("static claim id is valid"),
@@ -123,6 +127,10 @@ pub(crate) fn qualified_plan_binding(
     Ok((binding, assessment))
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn axis() -> InterfaceVersionAxis {
     InterfaceVersionAxis::new(OPENCODE_SERVER_AXIS).expect("static version axis is valid")
 }

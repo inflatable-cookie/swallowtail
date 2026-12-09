@@ -60,6 +60,10 @@ impl Error for WatcherActivityProjectionFailure {
 /// The activity id is presentation identity only. Watcher control still requires
 /// the watcher id and owning turn. Joined cleanup is returned separately so it
 /// cannot duplicate a completed activity observation.
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub fn project_watcher_activity(
     runtime_turn: &RuntimeTurnId,
     snapshot: &WatcherSnapshot,

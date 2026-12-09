@@ -27,21 +27,22 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-pub const PLAN: &str = include_str!("../fixtures/claude-agent-sdk-native-proof/probe-plan.json");
-pub const PLAN_SCHEMA: &str =
+pub(super) const PLAN: &str =
+    include_str!("../fixtures/claude-agent-sdk-native-proof/probe-plan.json");
+pub(super) const PLAN_SCHEMA: &str =
     include_str!("../fixtures/claude-agent-sdk-native-proof/probe-plan.schema.json");
-pub const SELECTED_FLOW: &str =
+pub(super) const SELECTED_FLOW: &str =
     include_str!("../fixtures/claude-agent-sdk-native-proof/selected-flow.json");
 
 const SDK_FIXTURE_IDENTITY: &str =
     include_str!("../fixtures/claude-agent-sdk-0.3.322/identity.json");
 
 /// How long a fixture may wait for a peer before the harness fails closed.
-pub const PROOF_BOUND: Duration = Duration::from_secs(120);
+pub(super) const PROOF_BOUND: Duration = Duration::from_secs(120);
 
 /// One exact SDK/native tuple from the plan, with both platform artifacts.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Hop {
+pub(super) struct Hop {
     pub sdk_version: String,
     pub native_version: String,
     pub wrapper_tarball_sha256: String,
@@ -49,17 +50,17 @@ pub struct Hop {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PlatformArtifact {
+pub(super) struct PlatformArtifact {
     pub platform: String,
     pub binary_sha256: String,
     pub binary_bytes: u64,
 }
 
-pub fn plan() -> Value {
+pub(super) fn plan() -> Value {
     serde_json::from_str(PLAN).expect("the committed probe plan is valid JSON")
 }
 
-pub fn hops() -> Vec<Hop> {
+pub(super) fn hops() -> Vec<Hop> {
     let plan = plan();
     let mut hops = Vec::new();
     for artifact in plan["artifacts"]
@@ -171,7 +172,7 @@ fn fixture_path(relative: &str) -> PathBuf {
 /// Cross-checks every digest in the plan against the committed identity
 /// fixtures. A typo, a re-pack or a drifted ledger fails here rather than
 /// silently steering an original run at the wrong bytes.
-pub fn verify_plan_against_fixtures() -> Result<(), String> {
+pub(super) fn verify_plan_against_fixtures() -> Result<(), String> {
     let plan = plan();
     let identity: Value = serde_json::from_str(SDK_FIXTURE_IDENTITY)
         .map_err(|error| format!("SDK identity fixture is not JSON: {error}"))?;
@@ -249,7 +250,7 @@ pub fn verify_plan_against_fixtures() -> Result<(), String> {
 
 /// The two harness modes. `Original` executes vendor artifacts and is disabled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Mode {
+pub(super) enum Mode {
     Fake,
     Original,
 }
@@ -257,7 +258,7 @@ pub enum Mode {
 impl Mode {
     /// Parses the requested mode. Whether `original` may run is decided by
     /// `resolve_mode` against the plan and the presented authority.
-    pub fn from_request(requested: Option<&str>) -> Result<Self, ModeRefusal> {
+    pub(super) fn from_request(requested: Option<&str>) -> Result<Self, ModeRefusal> {
         match requested {
             None | Some("") | Some("fake") => Ok(Mode::Fake),
             Some("original") => Ok(Mode::Original),
@@ -268,7 +269,7 @@ impl Mode {
 
 /// Resolves a mode the way the harness does, with the plan and token supplied
 /// explicitly so the decision is testable without mutating process state.
-pub fn resolve_mode(
+pub(super) fn resolve_mode(
     plan: &Value,
     requested: Option<&str>,
     authority: Option<&str>,
@@ -289,7 +290,7 @@ pub fn resolve_mode(
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ModeRefusal {
+pub(super) enum ModeRefusal {
     Disabled,
     AuthorityMissing,
     UnknownMode(String),
@@ -315,7 +316,7 @@ impl std::fmt::Display for ModeRefusal {
 }
 
 /// A loopback endpoint that records every connection and answers locally.
-pub struct FakeEndpoint {
+pub(super) struct FakeEndpoint {
     port: u16,
     contacts: Arc<AtomicUsize>,
     requests: Arc<Mutex<Vec<String>>>,
@@ -323,7 +324,7 @@ pub struct FakeEndpoint {
 }
 
 impl FakeEndpoint {
-    pub fn start() -> Self {
+    pub(super) fn start() -> Self {
         let listener = TcpListener::bind(("127.0.0.1", 0)).expect("loopback endpoint binds");
         listener
             .set_nonblocking(true)
@@ -357,15 +358,15 @@ impl FakeEndpoint {
         }
     }
 
-    pub fn address(&self) -> String {
+    pub(super) fn address(&self) -> String {
         format!("127.0.0.1:{}", self.port)
     }
 
-    pub fn contacts(&self) -> usize {
+    pub(super) fn contacts(&self) -> usize {
         self.contacts.load(Ordering::Relaxed)
     }
 
-    pub fn requests(&self) -> Vec<String> {
+    pub(super) fn requests(&self) -> Vec<String> {
         self.requests
             .lock()
             .expect("endpoint request log lock")
@@ -410,7 +411,7 @@ impl Drop for FakeEndpoint {
     }
 }
 
-pub struct FixtureOptions<'a> {
+pub(super) struct FixtureOptions<'a> {
     pub scenario: &'a str,
     pub sdk_version: &'a str,
     pub native_version: &'a str,
@@ -420,7 +421,7 @@ pub struct FixtureOptions<'a> {
 }
 
 impl<'a> FixtureOptions<'a> {
-    pub fn new(scenario: &'a str, sdk_version: &'a str, native_version: &'a str) -> Self {
+    pub(super) fn new(scenario: &'a str, sdk_version: &'a str, native_version: &'a str) -> Self {
         Self {
             scenario,
             sdk_version,
@@ -432,14 +433,14 @@ impl<'a> FixtureOptions<'a> {
 }
 
 /// One isolated fake-backed proof fixture.
-pub struct NativeProofFixture {
+pub(super) struct NativeProofFixture {
     sidecar: SidecarProcess,
     endpoint: FakeEndpoint,
     root: PathBuf,
 }
 
 impl NativeProofFixture {
-    pub fn start(options: &FixtureOptions<'_>) -> Self {
+    pub(super) fn start(options: &FixtureOptions<'_>) -> Self {
         let root = unique_fixture_root("swallowtail-native-proof");
         for directory in ["", "home", "workspace", "settings", "tmp", "peer"] {
             std::fs::create_dir_all(root.join(directory)).expect("fixture directory is created");
@@ -530,23 +531,23 @@ impl NativeProofFixture {
         }
     }
 
-    pub fn sidecar(&mut self) -> &mut SidecarProcess {
+    pub(super) fn sidecar(&mut self) -> &mut SidecarProcess {
         &mut self.sidecar
     }
 
-    pub fn root(&self) -> &Path {
+    pub(super) fn root(&self) -> &Path {
         &self.root
     }
 
-    pub fn endpoint(&self) -> &FakeEndpoint {
+    pub(super) fn endpoint(&self) -> &FakeEndpoint {
         &self.endpoint
     }
 
-    pub fn sdk_observations(&self) -> Value {
+    pub(super) fn sdk_observations(&self) -> Value {
         read_json(&self.root.join("observations.json"), "SDK observations")
     }
 
-    pub fn native_observations(&self) -> Value {
+    pub(super) fn native_observations(&self) -> Value {
         read_json(
             &self.root.join("native-observations.json"),
             "native observations",
@@ -554,7 +555,7 @@ impl NativeProofFixture {
     }
 
     /// Waits, bounded, until the native process recorded its exit.
-    pub fn wait_for_native_exit(&self) -> Value {
+    pub(super) fn wait_for_native_exit(&self) -> Value {
         let deadline = Instant::now() + PROOF_BOUND;
         loop {
             let path = self.root.join("native-observations.json");
@@ -573,7 +574,7 @@ impl NativeProofFixture {
     }
 
     /// Waits, bounded, until the SDK module observed the native exit.
-    pub fn wait_for_sdk_native_exit(&self) -> Value {
+    pub(super) fn wait_for_sdk_native_exit(&self) -> Value {
         let deadline = Instant::now() + PROOF_BOUND;
         loop {
             let observations = self.sdk_observations();
@@ -588,7 +589,7 @@ impl NativeProofFixture {
         }
     }
 
-    pub fn native_environment_keys(&self) -> Vec<String> {
+    pub(super) fn native_environment_keys(&self) -> Vec<String> {
         self.native_observations()["envKeys"]
             .as_array()
             .expect("native recorded its environment keys")
@@ -605,7 +606,7 @@ fn read_json(path: &Path, what: &str) -> Value {
 }
 
 /// Names in the plan's forbidden list that appear in a peer's environment.
-pub fn forbidden_environment_hits(keys: &[String]) -> Vec<String> {
+pub(super) fn forbidden_environment_hits(keys: &[String]) -> Vec<String> {
     let plan = plan();
     let forbidden: Vec<String> = plan["environment"]["forbidden_names"]
         .as_array()
@@ -620,13 +621,13 @@ pub fn forbidden_environment_hits(keys: &[String]) -> Vec<String> {
 }
 
 /// The value that follows `flag` in an argv list, when the flag is present.
-pub fn arg_value<'a>(argv: &'a [Value], flag: &str) -> Option<&'a Value> {
+pub(super) fn arg_value<'a>(argv: &'a [Value], flag: &str) -> Option<&'a Value> {
     let index = argv.iter().position(|value| value == &json!(flag))?;
     argv.get(index + 1)
 }
 
 /// `--flag=value` entries, which carry their value inline.
-pub fn arg_with_value<'a>(argv: &'a [Value], flag: &str) -> Option<&'a Value> {
+pub(super) fn arg_with_value<'a>(argv: &'a [Value], flag: &str) -> Option<&'a Value> {
     argv.iter().find(|value| {
         value
             .as_str()
@@ -634,7 +635,7 @@ pub fn arg_with_value<'a>(argv: &'a [Value], flag: &str) -> Option<&'a Value> {
     })
 }
 
-pub fn argv_strings(observations: &Value) -> Vec<Value> {
+pub(super) fn argv_strings(observations: &Value) -> Vec<Value> {
     observations["argv"]
         .as_array()
         .expect("peer recorded its argv")
@@ -645,11 +646,11 @@ pub fn argv_strings(observations: &Value) -> Vec<Value> {
 // Temporary probe-only admission
 // ---------------------------------------------------------------------------
 
-pub const PROBE_ADMISSION: &str =
+pub(super) const PROBE_ADMISSION: &str =
     include_str!("../fixtures/claude-agent-sdk-native-proof/probe-admission.json");
-pub const PROBE_ADMISSION_SCHEMA: &str =
+pub(super) const PROBE_ADMISSION_SCHEMA: &str =
     include_str!("../fixtures/claude-agent-sdk-native-proof/probe-admission.schema.json");
-pub const PROBE_OPTIONS: &str =
+pub(super) const PROBE_OPTIONS: &str =
     include_str!("../fixtures/claude-agent-sdk-native-proof/probe-options.json");
 const PROBE_RUNNER: &str = include_str!("probe-runner.mjs");
 const EXECUTION_DIGESTS: &str =
@@ -660,7 +661,7 @@ const MANAGED_DENIAL_CONTRACT: &str =
     include_str!("../fixtures/claude-agent-sdk-v2/managed-denial-contract.json");
 const SIDECAR_ASSET: &str = include_str!("../../sidecar/claude-agent-sdk-sidecar.mjs");
 
-pub fn probe_admission() -> Value {
+pub(super) fn probe_admission() -> Value {
     serde_json::from_str(PROBE_ADMISSION).expect("the committed probe admission is valid JSON")
 }
 
@@ -692,7 +693,7 @@ fn canonical_options_surface(value: &Value) -> Value {
 /// The digest of the selected option surface the probe admits. The harness
 /// computes it with the same normalisation the runner uses, so an option change
 /// on either side fails the ledger check.
-pub fn selected_options_digest(options: &Value) -> String {
+pub(super) fn selected_options_digest(options: &Value) -> String {
     let surface = sorted_json(&canonical_options_surface(options));
     format!(
         "sha256:{}",
@@ -723,14 +724,14 @@ fn sorted_json(value: &Value) -> Value {
     }
 }
 
-pub fn probe_options() -> Value {
+pub(super) fn probe_options() -> Value {
     let document: Value =
         serde_json::from_str(PROBE_OPTIONS).expect("the committed probe options are valid JSON");
     document["options"].clone()
 }
 
 /// Recomputes every binding in the probe admission and refuses drift.
-pub fn verify_probe_admission() -> Result<(), String> {
+pub(super) fn verify_probe_admission() -> Result<(), String> {
     let admission = probe_admission();
     let plan = plan();
     if admission["schema"] != "claude-agent-sdk-probe-admission-v1" {
@@ -921,12 +922,12 @@ pub fn verify_probe_admission() -> Result<(), String> {
 }
 
 /// One isolated peer tree for a probe-only run.
-pub struct ProbeFixture {
+pub(super) struct ProbeFixture {
     root: PathBuf,
     ownership_nonce: String,
 }
 
-pub struct ProbeRun {
+pub(super) struct ProbeRun {
     pub status: i32,
     pub stdout: String,
     pub stderr: String,
@@ -937,7 +938,7 @@ impl ProbeFixture {
     /// Builds a peer tree for one admitted tuple and platform. `scenario` drives
     /// the fake native; `overrides` rewrites the admission copy so the refusal
     /// paths can be exercised.
-    pub fn start(scenario: &str, overrides: &dyn Fn(&mut Value)) -> Self {
+    pub(super) fn start(scenario: &str, overrides: &dyn Fn(&mut Value)) -> Self {
         let root = unique_fixture_root("swallowtail-probe");
         for directory in ["", "peer", "home", "workspace", "tmp", "settings"] {
             std::fs::create_dir_all(root.join(directory)).expect("probe directory is created");
@@ -1007,14 +1008,14 @@ impl ProbeFixture {
         }
     }
 
-    pub fn root(&self) -> &Path {
+    pub(super) fn root(&self) -> &Path {
         &self.root
     }
 
     /// Points the peer at one tuple's identity. Called separately so a test can
     /// substitute a version without touching the admitted ledger.
     /// Writes the peer SDK's misbehaviour knobs for a refusal scenario.
-    pub fn configure_sdk(&self, config: Value) {
+    pub(super) fn configure_sdk(&self, config: Value) {
         std::fs::write(
             self.root.join("peer/sdk-config.json"),
             serde_json::to_string(&config).expect("peer configuration serialises"),
@@ -1024,7 +1025,7 @@ impl ProbeFixture {
 
     /// Rewrites the peer ownership record with a foreign nonce, so the
     /// ownership boundary can be exercised.
-    pub fn forge_peer_ownership(&self) {
+    pub(super) fn forge_peer_ownership(&self) {
         std::fs::write(
             self.root.join("peer/ownership.json"),
             json!({"nonce": "not-this-run-nonce"}).to_string(),
@@ -1035,7 +1036,7 @@ impl ProbeFixture {
     /// Rewrites the admission copy and the peer SDK together, the way a
     /// substitution would try to keep them consistent. The committed digest is
     /// still what a caller binds, so the pair must be refused.
-    pub fn substitute_ledger_and_peer(&self) {
+    pub(super) fn substitute_ledger_and_peer(&self) {
         let mut admission = probe_admission();
         let tampered = format!("{}\n// substituted peer bytes\n", PROBE_FAKE_SDK);
         std::fs::write(self.root.join("peer/probe-sdk.mjs"), &tampered)
@@ -1058,7 +1059,7 @@ impl ProbeFixture {
     }
 
     /// Points the peer native at a symlink that escapes the peer directory.
-    pub fn symlink_peer_native_outside(&self) {
+    pub(super) fn symlink_peer_native_outside(&self) {
         let link = self.root.join("peer/fake-native-link.mjs");
         let outside = self.root.join("outside-native.mjs");
         std::fs::copy(self.root.join("peer/fake-native.mjs"), &outside)
@@ -1073,7 +1074,7 @@ impl ProbeFixture {
     }
 
     /// Replaces the peer SDK bytes without touching its declared identity.
-    pub fn substitute_sdk_bytes(&self) {
+    pub(super) fn substitute_sdk_bytes(&self) {
         std::fs::write(
             self.root.join("peer/probe-sdk.mjs"),
             format!("{}\n// substituted peer bytes\n", PROBE_FAKE_SDK),
@@ -1081,7 +1082,7 @@ impl ProbeFixture {
         .expect("peer SDK bytes are substituted");
     }
 
-    pub fn bind_peer(&self, sdk_version: &str, native_version: &str) {
+    pub(super) fn bind_peer(&self, sdk_version: &str, native_version: &str) {
         std::fs::write(
             self.root.join("peer/package.json"),
             json!({"name": "@anthropic-ai/claude-agent-sdk", "version": sdk_version}).to_string(),
@@ -1096,8 +1097,11 @@ impl ProbeFixture {
 
     /// Runs the probe. The runner itself holds the committed-ledger digest, so
     /// no caller argument can bind a substituted ledger.
-    #[allow(clippy::too_many_arguments)]
-    pub fn run(
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "test fixture entry point; the arguments are independent probe knobs"
+    )]
+    pub(super) fn run(
         &self,
         sdk_version: &str,
         platform: &str,
@@ -1167,7 +1171,7 @@ impl ProbeFixture {
         }
     }
 
-    pub fn native_observations(&self) -> Value {
+    pub(super) fn native_observations(&self) -> Value {
         read_json(
             &self.root.join("peer/native-observations.json"),
             "probe native observations",

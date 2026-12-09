@@ -27,7 +27,7 @@ impl TimeService for SidecarFixtureHost {
 }
 
 impl SidecarFixtureHost {
-    pub fn advance_time(&self, ticks: u64) {
+    pub(crate) fn advance_time(&self, ticks: u64) {
         let waiters = {
             let mut time = self
                 .shared
@@ -49,7 +49,7 @@ struct DeadlineFuture {
     deadline: Deadline,
 }
 
-impl std::future::Future for DeadlineFuture {
+impl Future for DeadlineFuture {
     type Output = DeadlineObservation;
 
     fn poll(

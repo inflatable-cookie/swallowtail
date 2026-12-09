@@ -125,6 +125,10 @@ impl CodexPreparedSession {
     }
 
     /// Builds an exact provider-thread resume request without replay.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub fn resume_request(
         &self,
         request_id: swallowtail_runtime::RequestId,
@@ -156,6 +160,10 @@ impl CodexPreparedSession {
     }
 
     /// Builds an exact provider-thread load request with bounded replay.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub fn load_request(
         &self,
         request_id: swallowtail_runtime::RequestId,
@@ -197,6 +205,10 @@ impl CodexPreparedSession {
         Ok(self.clone().load_prepared_session(request, services))
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(crate) fn load_prepared_session(
         self,
         request: LoadSessionRequest,

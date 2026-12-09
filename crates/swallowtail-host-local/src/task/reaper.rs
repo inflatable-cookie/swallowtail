@@ -2,6 +2,8 @@ use super::joined::{reap_worker, task_failure};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::thread::{self, JoinHandle};
+#[cfg(test)]
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::RuntimeFailure;
 
 mod join;
@@ -122,11 +124,7 @@ impl ReaperSupervisor {
 
     #[cfg(test)]
     fn tracked_reaper_count(&self) -> usize {
-        self.state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .reapers
-            .len()
+        self.state.lock_unpoisoned().reapers.len()
     }
 }
 

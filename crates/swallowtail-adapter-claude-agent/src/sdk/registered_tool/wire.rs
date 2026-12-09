@@ -80,7 +80,7 @@ impl ClaudeAgentSdkMcpMethod {
 /// The MCP schema admits a string or a number. Both are preserved exactly so a
 /// response can echo the caller's own spelling rather than a normalized one.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub enum ClaudeAgentSdkMcpRequestId {
+pub(super) enum ClaudeAgentSdkMcpRequestId {
     /// Numeric request identity.
     Number(i64),
     /// Bounded textual request identity.
@@ -90,7 +90,7 @@ pub enum ClaudeAgentSdkMcpRequestId {
 impl ClaudeAgentSdkMcpRequestId {
     /// Returns the exact JSON value this identity was decoded from.
     #[must_use]
-    pub fn to_value(&self) -> Value {
+    pub(super) fn to_value(&self) -> Value {
         match self {
             Self::Number(value) => json!(value),
             Self::Text(value) => json!(value),
@@ -99,7 +99,7 @@ impl ClaudeAgentSdkMcpRequestId {
 
     /// Returns a bounded stable rendering for correlation identities.
     #[must_use]
-    pub fn as_correlation_text(&self) -> String {
+    pub(super) fn as_correlation_text(&self) -> String {
         match self {
             Self::Number(value) => format!("n{value}"),
             Self::Text(value) => format!("s{value}"),
@@ -119,7 +119,7 @@ impl ClaudeAgentSdkMcpRequestId {
 
 /// One decoded, bounded carrier request or notification.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ClaudeAgentSdkMcpRequest {
+pub(super) struct ClaudeAgentSdkMcpRequest {
     id: Option<ClaudeAgentSdkMcpRequestId>,
     method: ClaudeAgentSdkMcpMethod,
     params: Map<String, Value>,
@@ -131,7 +131,7 @@ impl ClaudeAgentSdkMcpRequest {
     /// A record that is oversized, not JSON, not a JSON-RPC 2.0 object, carries
     /// an unknown method, or mismatches the notification/request id rule is
     /// rejected here rather than anywhere closer to the kernel.
-    pub fn decode(record: &[u8]) -> Result<Self, RuntimeFailure> {
+    pub(super) fn decode(record: &[u8]) -> Result<Self, RuntimeFailure> {
         if record.is_empty() || record.len() > MAXIMUM_MCP_RECORD_BYTES {
             return Err(wire_failure("record was outside its byte bound"));
         }
@@ -168,32 +168,32 @@ impl ClaudeAgentSdkMcpRequest {
 
     /// Returns the request identity, absent for a notification.
     #[must_use]
-    pub const fn id(&self) -> Option<&ClaudeAgentSdkMcpRequestId> {
+    pub(super) const fn id(&self) -> Option<&ClaudeAgentSdkMcpRequestId> {
         self.id.as_ref()
     }
 
     /// Returns the admitted method.
     #[must_use]
-    pub const fn method(&self) -> ClaudeAgentSdkMcpMethod {
+    pub(super) const fn method(&self) -> ClaudeAgentSdkMcpMethod {
         self.method
     }
 
     /// Returns the decoded params object.
     #[must_use]
-    pub const fn params(&self) -> &Map<String, Value> {
+    pub(super) const fn params(&self) -> &Map<String, Value> {
         &self.params
     }
 
     /// Returns one bounded string parameter.
     #[must_use]
-    pub fn string_param(&self, name: &str) -> Option<&str> {
+    pub(super) fn string_param(&self, name: &str) -> Option<&str> {
         self.params.get(name).and_then(Value::as_str)
     }
 }
 
 /// Builds one JSON-RPC success response for an exact request identity.
 #[must_use]
-pub fn mcp_result(id: &ClaudeAgentSdkMcpRequestId, result: Value) -> Value {
+pub(super) fn mcp_result(id: &ClaudeAgentSdkMcpRequestId, result: Value) -> Value {
     json!({"jsonrpc": MCP_JSONRPC_VERSION, "id": id.to_value(), "result": result})
 }
 
@@ -202,7 +202,7 @@ pub fn mcp_result(id: &ClaudeAgentSdkMcpRequestId, result: Value) -> Value {
 /// The message is a bounded safe reason code. Tool arguments, results, host
 /// paths, endpoints, and credential material never appear in it.
 #[must_use]
-pub fn mcp_error(id: &ClaudeAgentSdkMcpRequestId, code: i64, safe_code: &str) -> Value {
+pub(super) fn mcp_error(id: &ClaudeAgentSdkMcpRequestId, code: i64, safe_code: &str) -> Value {
     json!({
         "jsonrpc": MCP_JSONRPC_VERSION,
         "id": id.to_value(),

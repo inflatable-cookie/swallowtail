@@ -4,6 +4,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, TryLockError};
 use std::task::{Context, Poll, Waker};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{WatcherId, WatcherLifecyclePhase, WatcherOwningTurn, WatcherTerminalCause};
 use swallowtail_runtime::{
     RuntimeFailure, RuntimeTurnId, WatcherWaitOptions, WatcherWaitRepresentation,
@@ -43,6 +44,10 @@ impl<'a> LocalWatcherWait<'a> {
 impl Future for LocalWatcherWait<'_> {
     type Output = Result<WatcherWaitRepresentation, RuntimeFailure>;
 
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
         let this = self.get_mut();
         if let Some(outcome) = this.options.poll(context) {
@@ -70,11 +75,7 @@ impl Future for LocalWatcherWait<'_> {
         }
 
         let task = {
-            let mut task_slot = this
-                .entry
-                .task
-                .lock()
-                .expect("local watcher task lock poisoned");
+            let mut task_slot = this.entry.task.lock_unpoisoned();
             let Some(task) = task_slot.as_ref() else {
                 drop(join_guard);
                 let error = failure(
@@ -168,10 +169,7 @@ impl Future for LocalWatcherWait<'_> {
 
 impl LocalWatcherWait<'_> {
     fn mark_joined(&self) -> Result<WatcherWaitRepresentation, RuntimeFailure> {
-        let mut state = self
-            .state
-            .lock()
-            .expect("local watcher state lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         let Some(turn_state) = state.active.get_mut(&self.turn) else {
             return Err(if state.is_retired(&self.turn) {
                 super::support::turn_retired_failure()
@@ -222,10 +220,7 @@ impl LocalWatcherWait<'_> {
     }
 
     fn representation(&self) -> Result<WatcherWaitRepresentation, RuntimeFailure> {
-        let state = self
-            .state
-            .lock()
-            .expect("local watcher state lock poisoned");
+        let state = self.state.lock_unpoisoned();
         let Some(turn_state) = state.active.get(&self.turn) else {
             return Err(if state.is_retired(&self.turn) {
                 super::support::turn_retired_failure()

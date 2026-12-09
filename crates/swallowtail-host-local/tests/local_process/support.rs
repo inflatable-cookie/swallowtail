@@ -101,8 +101,7 @@ fn process_fixture() {
             std::fs::write("host-owned-marker", b"created")
                 .expect("fixture writes inside the host-owned resource");
         }
-        "hold" => hold_forever(),
-        "sleep" => hold_forever(),
+        "hold" | "sleep" => hold_forever(),
         // A foreign-language sidecar whose SDK launches a further
         // provider-owned process: the parent stays alive while the native
         // grandchild runs.

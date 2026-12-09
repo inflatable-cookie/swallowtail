@@ -174,6 +174,10 @@ impl InterfaceCompatibilityClaim {
 
     #[must_use]
     /// Returns the first ordered boundary or canonical opaque member.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub fn baseline(&self) -> &InterfaceVersion {
         self.segments
             .first()
@@ -183,6 +187,10 @@ impl InterfaceCompatibilityClaim {
 
     #[must_use]
     /// Returns the last ordered boundary or canonical opaque member.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub fn latest_qualified(&self) -> &InterfaceVersion {
         self.segments
             .last()
@@ -236,6 +244,10 @@ impl InterfaceCompatibilityClaim {
 
     #[must_use]
     /// Assesses `version` as qualified, unverified newer, or incompatible.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub fn assess(&self, version: &InterfaceVersion) -> InterfaceCompatibilityAssessment {
         if self.excludes(version) || validate_version(self.scheme, version).is_err() {
             return InterfaceCompatibilityAssessment::Incompatible;

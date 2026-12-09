@@ -8,6 +8,7 @@ use crate::sdk::turn::SdkActiveTurn;
 use crate::sdk::wire::ClaudeAgentSdkCommand;
 use serde_json::json;
 use std::sync::Arc;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{
     ControlPriority, Controlled, Deadline, HostServices, JoinedTask, RuntimeFailure, ScopeId,
     race_with_controls,
@@ -20,6 +21,10 @@ use swallowtail_runtime::{
 /// The reap reservation is taken first, before the turn's query reaches the
 /// sidecar, so this task can always be handed back to its owning host rather
 /// than joined by dropping it.
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(super) fn spawn_turn_deadline(
     services: &HostServices,
     connection: Arc<SdkConnection>,
@@ -77,6 +82,10 @@ pub(super) fn spawn_turn_deadline(
     .map(|task| (task, scope))
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(super) async fn reap_finished(
     active: &ActiveSlot,
     services: &HostServices,
@@ -92,7 +101,7 @@ pub(super) async fn reap_finished(
         deadline,
     );
     let finished = {
-        let mut active = active.lock().expect("SDK sidecar active lock poisoned");
+        let mut active = active.lock_unpoisoned();
         if active
             .as_ref()
             .is_some_and(|active| connection.may_release_turn(&active.turn))

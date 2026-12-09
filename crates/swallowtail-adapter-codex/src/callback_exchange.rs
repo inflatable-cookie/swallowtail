@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, Weak};
 use std::task::{Context, Poll, Waker};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{
     BoxCallbackStream, BoxFuture, CallbackAbandonment, CallbackExchange, CallbackFailureKind,
     CallbackId, CallbackOperationId, CallbackRequest, CallbackResponder, CallbackResponse,
@@ -100,7 +101,7 @@ impl CallbackHub {
         kind: PendingCallbackKind,
         duplicate_message: &'static str,
     ) -> Result<(), RuntimeFailure> {
-        let mut state = self.state.lock().expect("callback state lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         if state.closed {
             return Err(callback_closed());
         }
@@ -131,7 +132,7 @@ impl CallbackHub {
     }
 
     pub(crate) fn observe_and_close(&self, request: CallbackRequest) -> Result<(), RuntimeFailure> {
-        let mut state = self.state.lock().expect("callback state lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         if state.closed {
             return Err(callback_closed());
         }
@@ -148,7 +149,7 @@ impl CallbackHub {
     }
 
     pub(crate) fn abandon(&self, _reason: CallbackAbandonment) {
-        let mut state = self.state.lock().expect("callback state lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         if state.closed {
             return;
         }
@@ -163,13 +164,7 @@ impl CallbackHub {
     }
 
     pub(crate) fn take_abandoned_provider_requests(&self) -> Vec<Value> {
-        std::mem::take(
-            &mut self
-                .state
-                .lock()
-                .expect("callback state lock poisoned")
-                .abandoned_provider_requests,
-        )
+        std::mem::take(&mut self.state.lock_unpoisoned().abandoned_provider_requests)
     }
 }
 
@@ -181,7 +176,7 @@ impl Stream for CallbackRequestStream {
     type Item = Result<CallbackRequest, RuntimeFailure>;
 
     fn poll_next(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-        let mut state = self.state.lock().expect("callback state lock poisoned");
+        let mut state = self.state.lock_unpoisoned();
         if let Some(request) = state.requests.pop_front() {
             Poll::Ready(Some(Ok(request)))
         } else if state.closed {
@@ -220,11 +215,15 @@ impl CallbackResponder for CodexCallbackResponder {
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 fn claim_response(
     state: &Arc<Mutex<CallbackState>>,
     response: &CallbackResponse,
 ) -> Result<(Value, Value, bool), RuntimeFailure> {
-    let mut state = state.lock().expect("callback state lock poisoned");
+    let mut state = state.lock_unpoisoned();
     if state.closed {
         return Err(callback_closed());
     }

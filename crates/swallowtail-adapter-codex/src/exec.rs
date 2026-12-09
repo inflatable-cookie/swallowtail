@@ -46,6 +46,10 @@ impl CodexExecDriver {
 
 #[must_use]
 /// Describes Codex's one-shot exec JSONL route.
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn codex_exec_descriptor() -> DriverDescriptor {
     DriverDescriptor::new(
         AdapterIdentity::new(
@@ -87,6 +91,10 @@ impl StructuredRunDriver for CodexExecDriver {
 }
 
 impl CodexExecDriver {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     async fn start(
         &self,
         plan: PreflightPlan,

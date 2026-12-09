@@ -1,6 +1,7 @@
 use super::{LocalWatcherEntry, LocalWatcherHostService};
 use crate::output::failure;
 use std::sync::Arc;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{WatcherId, WatcherOwningTurn};
 use swallowtail_runtime::{RuntimeFailure, RuntimeTurnId, WatcherSnapshot, WatcherWaitOptions};
 
@@ -12,10 +13,7 @@ impl LocalWatcherHostService {
         owning_turn: WatcherOwningTurn,
         watcher_id: WatcherId,
     ) -> Result<WatcherSnapshot, RuntimeFailure> {
-        let state = self
-            .state
-            .lock()
-            .expect("local watcher state lock poisoned");
+        let state = self.state.lock_unpoisoned();
         let turn = runtime_turn(&owning_turn)?;
         let turn_state = state.active.get(&turn).ok_or_else(|| {
             if state.is_retired(&turn) {
@@ -40,10 +38,7 @@ impl LocalWatcherHostService {
         &self,
         owning_turn: WatcherOwningTurn,
     ) -> Result<Vec<WatcherSnapshot>, RuntimeFailure> {
-        let state = self
-            .state
-            .lock()
-            .expect("local watcher state lock poisoned");
+        let state = self.state.lock_unpoisoned();
         let turn = runtime_turn(&owning_turn)?;
         let turn_state = state.active.get(&turn).ok_or_else(|| {
             if state.is_retired(&turn) {
@@ -70,10 +65,7 @@ impl LocalWatcherHostService {
         watcher_id: &WatcherId,
     ) -> Result<(RuntimeTurnId, Arc<LocalWatcherEntry>), RuntimeFailure> {
         let turn = runtime_turn(owning_turn)?;
-        let state = self
-            .state
-            .lock()
-            .expect("local watcher state lock poisoned");
+        let state = self.state.lock_unpoisoned();
         let turn_state = state.active.get(&turn).ok_or_else(|| {
             if state.is_retired(&turn) {
                 super::support::turn_retired_failure()

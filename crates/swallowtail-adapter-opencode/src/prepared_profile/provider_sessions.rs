@@ -57,7 +57,10 @@ pub(super) fn require_history_qualified(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "internal step that threads independent per-operation state; a parameter struct would only rename the arguments"
+)]
 pub(super) fn provider_session_requirements(
     prepared: &OpenCodePreparedIntegration,
     shape: OperationShape,

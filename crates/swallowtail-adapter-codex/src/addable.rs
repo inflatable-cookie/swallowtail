@@ -29,6 +29,10 @@ pub const CODEX_APP_SERVER_ENVIRONMENT_FIELD_ID: &str = "environment";
 /// is not [`swallowtail_core::ExecutionLayer`]. Discovery of the executable
 /// stays Contract 008 on the selected driver; the addable row does not probe.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn codex_app_server_addable_route_descriptor(
     services: &HostServices,
 ) -> AddableRouteDescriptor {

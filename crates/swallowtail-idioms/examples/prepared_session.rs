@@ -4,6 +4,11 @@
 //! records, resolve a bounded session-preparation delivery, and merge a
 //! registry package into a local store — all without prompt composition,
 //! permission authority, or transport.
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "examples abbreviate error handling"
+)]
 
 use swallowtail_idioms::{
     BoundedText, Idiom, IdiomConstraint, IdiomId, IdiomRecorder, IdiomScope, MonotonicInstant,

@@ -8,6 +8,7 @@ use crate::failure::failure;
 use crate::sidecar::{PiSdkSidecarWire, connection::SidecarConnection};
 use serde_json::json;
 use std::sync::Arc;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{CredentialRef, EndpointAudience};
 use swallowtail_runtime::{
     BoxFuture, CleanupOutcome, CredentialLease, Deadline, HostServices, JoinedTask, ProcessHandle,
@@ -41,6 +42,10 @@ pub(super) enum OwnedProcess {
 }
 
 impl CleanupGuardian {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(super) fn arm(services: &HostServices, scope: ScopeId) -> Result<Self, RuntimeFailure> {
         let tasks = services.task().expect("validated sidecar task service");
         let reservation = tasks.reserve_reap(scope.clone())?;
@@ -62,6 +67,10 @@ impl CleanupGuardian {
         })
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(super) async fn acquire_credential(
         &mut self,
         reference: &CredentialRef,
@@ -148,11 +157,7 @@ impl Drop for CleanupGuardian {
 
 impl CleanupWork {
     pub(super) async fn run(self, services: &HostServices) -> CleanupOutcome {
-        let active = self.active.and_then(|slot| {
-            slot.lock()
-                .expect("sidecar active-task lock poisoned")
-                .take()
-        });
+        let active = self.active.and_then(|slot| slot.lock_unpoisoned().take());
         let interrupt = active
             .as_ref()
             .map(|active| &active.turn)

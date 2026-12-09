@@ -4,15 +4,15 @@ use std::fmt;
 use std::num::NonZeroU32;
 
 /// Portable maximum candidates in one provider-session page.
-pub const MAX_PROVIDER_SESSION_PAGE_SIZE: u32 = 1_000;
+pub(crate) const MAX_PROVIDER_SESSION_PAGE_SIZE: u32 = 1_000;
 /// Portable maximum candidates traversed by one catalogue operation.
-pub const MAX_PROVIDER_SESSION_TOTAL_CANDIDATES: u32 = 10_000;
+pub(crate) const MAX_PROVIDER_SESSION_TOTAL_CANDIDATES: u32 = 10_000;
 /// Portable maximum bytes in an opaque catalogue cursor.
-pub const MAX_PROVIDER_SESSION_CURSOR_BYTES: u32 = 4_096;
+pub(crate) const MAX_PROVIDER_SESSION_CURSOR_BYTES: u32 = 4_096;
 /// Portable maximum bytes in candidate display content.
-pub const MAX_PROVIDER_SESSION_CONTENT_BYTES: u32 = 16_384;
+pub(crate) const MAX_PROVIDER_SESSION_CONTENT_BYTES: u32 = 16_384;
 /// Portable maximum bytes in an opaque provider-session reference.
-pub const MAX_PROVIDER_SESSION_REFERENCE_BYTES: u32 = 4_096;
+pub(crate) const MAX_PROVIDER_SESSION_REFERENCE_BYTES: u32 = 4_096;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 /// Resource scope within which provider sessions are discovered.

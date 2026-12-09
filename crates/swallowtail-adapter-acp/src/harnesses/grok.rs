@@ -140,6 +140,10 @@ fn no_grok_auth_error(_: &str) -> Option<RuntimeFailure> {
     None
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn grok_axis() -> InterfaceVersionAxis {
     InterfaceVersionAxis::new(GROK_AXIS).expect("static Grok release axis is valid")
 }
@@ -148,10 +152,18 @@ fn version(value: &str) -> Option<InterfaceVersion> {
     InterfaceVersion::new(value).ok()
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn behavior(value: &str) -> InterfaceBehaviorRevision {
     InterfaceBehaviorRevision::new(value).expect("static Grok behavior is valid")
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 fn grok_acp_claim() -> InterfaceCompatibilityClaim {
     InterfaceCompatibilityClaim::new(
         InterfaceCompatibilityClaimId::new("grok-build.acp.executable-window-2")

@@ -61,7 +61,10 @@ impl ClaudeAgentSdkSessionPreparation {
     /// Creates a session preparation from explicit application-approved
     /// identity, launch, access, model, and resource inputs.
     #[must_use]
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "public record constructor: every argument is its own newtype, so a misordered call fails to compile"
+    )]
     pub const fn new(
         instance_id: ConfiguredInstanceId,
         instance_revision: InstanceRevision,
@@ -236,7 +239,14 @@ impl ClaudeAgentSdkSessionPreparation {
 
     /// Builds session preparation input from one admitted SDK sidecar route
     /// record plus the explicit per-session model, resource, and request.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "public record constructor: every argument is its own newtype, so a misordered call fails to compile"
+    )]
+    #[expect(
+        clippy::expect_used,
+        reason = "constructor input is a static literal that always satisfies its checks"
+    )]
     pub fn from_admitted(
         admitted: &swallowtail_core::AdmittedInstanceRecord,
         instance_revision: InstanceRevision,
@@ -517,6 +527,10 @@ impl ClaudeAgentSdkPreparedSession {
     }
 
     /// Builds an exact Contract 017 resume request without replay.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub fn resume_request(
         &self,
         request_id: RequestId,
@@ -587,6 +601,10 @@ impl ClaudeAgentSdkPreparedSession {
 
     /// Lists bounded provider-owned session metadata for the leased cwd.
     /// Listing is not a resume or attachment authority.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub fn list_sessions(
         &self,
         services: HostServices,
@@ -615,7 +633,7 @@ pub(super) fn preparation_failure(
 ) -> PreparationFailure {
     PreparationFailure::new(
         stage,
-        swallowtail_core::Diagnostic::new(swallowtail_core::SafeDiagnostic::new(code, message)),
+        Diagnostic::new(swallowtail_core::SafeDiagnostic::new(code, message)),
     )
 }
 
@@ -623,7 +641,10 @@ fn failure(code: &'static str, message: &'static str) -> PreparationFailure {
     preparation_failure(PreparationStage::TargetSelection, code, message)
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "public record constructor: every argument is its own newtype, so a misordered call fails to compile"
+)]
 pub(super) fn build_prepared(
     plan: PreflightPlan,
     request: OpenSessionRequest,

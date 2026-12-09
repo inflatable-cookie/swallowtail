@@ -49,10 +49,7 @@ impl OpenCodePreparedSessionReconciliation {
     pub fn reconcile(
         &self,
         services: HostServices,
-    ) -> BoxFuture<
-        'static,
-        Result<ProviderSessionReconciliationOutcome, swallowtail_runtime::RuntimeFailure>,
-    > {
+    ) -> BoxFuture<'static, Result<ProviderSessionReconciliationOutcome, RuntimeFailure>> {
         let driver = self.prepared.low_level_driver();
         let plan = self.plan().clone();
         let request = self.request.clone();

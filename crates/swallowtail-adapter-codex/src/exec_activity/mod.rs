@@ -456,7 +456,7 @@ mod bounded_tests {
 
     #[test]
     fn repeated_oversized_provider_item_ids_use_fixed_size_keys_and_bounded_table() {
-        assert_eq!(std::mem::size_of::<super::ItemKey>(), 32);
+        assert_eq!(size_of::<super::ItemKey>(), 32);
         let mut projection = ExecActivityProjection::with_item_capacity(
             RuntimeRunId::new("exec-run-bounded-keys").expect("run id"),
             Version::new(0, 164, 0),

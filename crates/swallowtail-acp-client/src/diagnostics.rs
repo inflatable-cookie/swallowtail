@@ -150,6 +150,10 @@ impl fmt::Debug for AcpDiagnostics {
 
 /// Default ACP permission observation namespace (`acp/session/request-permission`).
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn default_permission_namespace() -> ExtensionNamespace {
     ExtensionNamespace::new("acp/session/request-permission").expect("static namespace is valid")
 }

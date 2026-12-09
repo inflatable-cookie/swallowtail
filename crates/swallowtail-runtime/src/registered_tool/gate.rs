@@ -20,6 +20,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Mutex;
 use std::task::{Context, Poll, Waker};
+use swallowtail_core::sync::MutexExt as _;
 
 #[derive(Default)]
 struct GateInner {
@@ -36,9 +37,7 @@ pub(super) struct AdmissionGate {
 
 impl AdmissionGate {
     fn locked(&self) -> std::sync::MutexGuard<'_, GateInner> {
-        self.inner
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.inner.lock_unpoisoned()
     }
 
     /// Waits for exclusive admission for one complete sequence.

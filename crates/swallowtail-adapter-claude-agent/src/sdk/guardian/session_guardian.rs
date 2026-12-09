@@ -47,6 +47,10 @@ impl SessionGuardian {
     /// nothing: no credential, no working resource, no sidecar process, no
     /// pump, and no provider contact. After it returns, activation is
     /// infallible.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(crate) fn arm(
         services: &HostServices,
         reservation: Box<dyn TaskReapReservation>,

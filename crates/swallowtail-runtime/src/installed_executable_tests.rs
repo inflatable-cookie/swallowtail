@@ -101,7 +101,7 @@ fn request(host: &str) -> InstalledExecutableDiscoveryRequest {
     )
 }
 
-fn poll_immediate<T>(future: impl std::future::Future<Output = T>) -> T {
+fn poll_immediate<T>(future: impl Future<Output = T>) -> T {
     use std::pin::Pin;
     use std::task::{Context, Poll, Waker};
 

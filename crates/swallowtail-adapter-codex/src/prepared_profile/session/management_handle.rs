@@ -38,6 +38,10 @@ pub(super) fn lifecycle_management_instance(
     Some(instance_with_capabilities(prepared, capabilities))
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(super) async fn wrap_management_handle(
     handle: Box<dyn InteractiveSessionHandle>,
     instance: Option<swallowtail_core::ConfiguredInstance>,

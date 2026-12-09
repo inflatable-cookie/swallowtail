@@ -72,6 +72,10 @@ pub const CLAUDE_AGENT_SDK_LIVE_QUALIFIED_NATIVE_VERSION: &str = "2.1.259";
 
 /// Binds the exact opaque registered-tool carrier revision.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn claude_agent_sdk_registered_tool_carrier_binding(
     value: &str,
 ) -> Option<InterfaceVersionBinding> {
@@ -90,6 +94,10 @@ pub fn claude_agent_sdk_registered_tool_carrier_binding(
 /// `QualifiedOnly` is deliberate: an unverified newer carrier revision is not
 /// admissible, exactly as on this route's other five axes.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn claude_agent_sdk_registered_tool_carrier_claim() -> InterfaceCompatibilityClaim {
     InterfaceCompatibilityClaim::new(
         InterfaceCompatibilityClaimId::new("claude-agent.sdk.registered-tool-carrier-v1")

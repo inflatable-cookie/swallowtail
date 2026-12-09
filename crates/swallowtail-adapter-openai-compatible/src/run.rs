@@ -105,6 +105,10 @@ struct Exchange {
 }
 
 impl Exchange {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     async fn run(
         self,
         events: &RuntimeEventSender,
@@ -301,6 +305,10 @@ async fn pump(
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 fn append_text(
     output: &mut String,
     emitted: &mut usize,
@@ -377,6 +385,10 @@ impl RunHandle for ChatHandle {
     fn take_terminal_outcome(&mut self) -> Option<BoxFuture<'static, TerminalOutcome>> {
         self.terminal.take()
     }
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     fn close(mut self: Box<Self>) -> BoxFuture<'static, CleanupOutcome> {
         Box::pin(async move {
             let _ = self.cancellation.request().await;

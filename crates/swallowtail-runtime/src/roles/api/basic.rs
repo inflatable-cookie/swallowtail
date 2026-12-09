@@ -30,7 +30,7 @@ impl ModelCatalogRequest {
     }
 
     /// Adds the absolute deadline for the catalogue operation.
-    pub const fn with_deadline(mut self, deadline: Deadline) -> Self {
+    pub const fn with_deadline(self, deadline: Deadline) -> Self {
         self.with_deadline_inner(deadline)
     }
 
@@ -61,35 +61,35 @@ impl StructuredRunRequest {
     }
 
     /// Binds one opaque working resource to the run.
-    pub fn with_working_resource(mut self, working_resource: WorkingResourceRef) -> Self {
+    pub fn with_working_resource(self, working_resource: WorkingResourceRef) -> Self {
         self.with_working_resource_inner(working_resource)
     }
 
     /// Adds the absolute run deadline.
-    pub const fn with_deadline(mut self, deadline: Deadline) -> Self {
+    pub const fn with_deadline(self, deadline: Deadline) -> Self {
         self.with_deadline_inner(deadline)
     }
 
     /// Replaces the attachment set with the supplied descriptors.
     pub fn with_attachments(
-        mut self,
+        self,
         attachments: impl IntoIterator<Item = AttachmentDescriptor>,
     ) -> Self {
         self.with_attachments_inner(attachments)
     }
 
     /// Replaces the portable tool set exposed to the provider.
-    pub fn with_tools(mut self, tools: impl IntoIterator<Item = ToolDeclaration>) -> Self {
+    pub fn with_tools(self, tools: impl IntoIterator<Item = ToolDeclaration>) -> Self {
         self.with_tools_inner(tools)
     }
 
     /// Requests output conforming to the supplied structured descriptor.
-    pub fn with_structured_output(mut self, output: StructuredOutputDescriptor) -> Self {
+    pub fn with_structured_output(self, output: StructuredOutputDescriptor) -> Self {
         self.with_structured_output_inner(output)
     }
 
     /// Adds a maximum generated-token bound.
-    pub const fn with_maximum_output_tokens(mut self, maximum: NonZeroU64) -> Self {
+    pub const fn with_maximum_output_tokens(self, maximum: NonZeroU64) -> Self {
         self.with_maximum_output_tokens_inner(maximum)
     }
 

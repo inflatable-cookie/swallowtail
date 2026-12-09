@@ -75,6 +75,10 @@ pub struct OpenCodeOwnedPreparedSession {
 /// The approved executable must match a qualified Darwin arm64 artifact.
 /// The native provider configuration is replaced with a single admitted
 /// Chat Completions gateway target. An omitted maximum means three requests.
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn prepare_opencode_owned(
     input: OpenCodePreparationInput,
     target: OpenCodeOwnedTarget,

@@ -392,7 +392,7 @@ fn deadline_during_replay_stops_the_load_without_a_handle() {
     );
     let services = fixture.services(host_id);
     let driver = driver(selected.credential.clone());
-    let worker = std::thread::spawn(move || {
+    let worker = thread::spawn(move || {
         block_on(driver.load_session(selected.plan, request, services))
             .err()
             .expect("cancelled load fails")

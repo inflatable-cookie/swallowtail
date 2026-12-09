@@ -16,6 +16,7 @@ impl InteractiveSessionHandle for CodexSessionHandle {
         Some(&self.resume_binding)
     }
 
+    #[expect(clippy::expect_used, reason = "invariant established by validation earlier on this path")]
     fn reasoning_effort(&self) -> Option<swallowtail_runtime::SessionReasoningEffort> {
         self.runtime.reasoning_effort.as_deref().map(|effort| {
             swallowtail_runtime::SessionReasoningEffort::Requested(
@@ -30,14 +31,14 @@ impl InteractiveSessionHandle for CodexSessionHandle {
         effort: swallowtail_core::ReasoningMode,
     ) -> BoxFuture<'_, Result<swallowtail_runtime::SessionReasoningEffort, RuntimeFailure>> {
         let result = match self.runtime.reasoning_effort.as_deref() {
-            None => Err(crate::rpc::failure(
+            None => Err(failure(
                 "swallowtail.codex.app_server.reasoning_selection_unplanned",
                 "Codex session plan does not admit reasoning effort selection",
             )),
             Some(planned) if planned == effort.as_str() => {
                 Ok(swallowtail_runtime::SessionReasoningEffort::Requested(effort))
             }
-            Some(_) => Err(crate::rpc::failure(
+            Some(_) => Err(failure(
                 "swallowtail.codex.app_server.reasoning_effort_not_admitted",
                 "Codex session plan does not admit changing to a different reasoning effort",
             )),
@@ -45,6 +46,7 @@ impl InteractiveSessionHandle for CodexSessionHandle {
         Box::pin(async move { result })
     }
 
+    #[expect(clippy::expect_used, reason = "constructor input is a static literal that always satisfies its checks")]
     fn start_turn<'a>(
         &'a mut self,
         request: TurnRequest,
@@ -262,10 +264,10 @@ impl InteractiveSessionHandle for CodexSessionHandle {
     }
 }
 
-async fn close_registered(registered: Option<&Arc<crate::registered_tools::CodexRegisteredTurn>>) {
+async fn close_registered(registered: Option<&Arc<CodexRegisteredTurn>>) {
     if let Some(registered) = registered {
         let _ = registered
-            .close(swallowtail_runtime::RegisteredToolCleanupCause::ProviderFailure)
+            .close(RegisteredToolCleanupCause::ProviderFailure)
             .await;
     }
 }
@@ -302,6 +304,7 @@ fn validate_turn_request(
     Ok(())
 }
 
+#[expect(clippy::expect_used, reason = "invariant established by validation earlier on this path")]
 fn start_deadline_task(
     request: &TurnRequest,
     services: &HostServices,

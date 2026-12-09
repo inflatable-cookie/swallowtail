@@ -10,6 +10,10 @@ use swallowtail_core::{
 };
 use swallowtail_runtime::{PreparationFailure, PreparationStage};
 
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub(super) fn configured_instance(
     input: &CodexPreparationInput,
     observation: &InstalledExecutableObservation,

@@ -2,31 +2,29 @@ use super::{LocalWatcherEntry, LocalWatcherHostService};
 use crate::output::failure;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{WatcherId, WatcherLifecyclePhase, WatcherTerminalCause};
 use swallowtail_runtime::{RuntimeFailure, RuntimeTurnId};
 
 use super::support::{owning_turn, registry_failure, summary, turn_missing_failure};
 
 impl LocalWatcherHostService {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     pub(super) fn join_entry(
         &self,
         turn: &RuntimeTurnId,
         watcher_id: &WatcherId,
         entry: &Arc<LocalWatcherEntry>,
     ) -> Result<(), RuntimeFailure> {
-        let _join_guard = entry
-            .join_lock
-            .lock()
-            .expect("local watcher join lock poisoned");
+        let _join_guard = entry.join_lock.lock_unpoisoned();
         if let Some(error) = entry.join_error() {
             return Err(error);
         }
         if !entry.joined.load(Ordering::Acquire) {
-            let task = entry
-                .task
-                .lock()
-                .expect("local watcher task lock poisoned")
-                .take();
+            let task = entry.task.lock_unpoisoned().take();
             if let Some(task) = task {
                 if let Err(error) = super::support::drive_future(task.join()) {
                     entry.record_join_error(error.clone());
@@ -51,10 +49,7 @@ impl LocalWatcherHostService {
             }
 
             let owning_turn = owning_turn(turn)?;
-            let mut state = self
-                .state
-                .lock()
-                .expect("local watcher state lock poisoned");
+            let mut state = self.state.lock_unpoisoned();
             if !state.active.contains_key(turn) {
                 return Err(if state.is_retired(turn) {
                     super::support::turn_retired_failure()

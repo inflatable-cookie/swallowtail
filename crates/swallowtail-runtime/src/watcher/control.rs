@@ -2,7 +2,8 @@ use super::{
     WatcherFailure, WatcherRegistry, WatcherSnapshot, WatcherStopAcknowledgement,
     WatcherWaitRepresentation,
 };
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{
     WatcherCleanupCause, WatcherId, WatcherOperationData, WatcherOwningTurn, WatcherRequester,
 };
@@ -248,7 +249,7 @@ fn with_locked_registry<T>(
     registry: &SharedWatcherRegistry,
     operation: impl FnOnce(&mut WatcherRegistry) -> Result<T, WatcherFailure>,
 ) -> Result<T, WatcherFailure> {
-    let mut guard = registry.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut guard = registry.lock_unpoisoned();
     operation(&mut guard)
 }
 

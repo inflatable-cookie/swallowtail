@@ -3,9 +3,7 @@ use crate::child::{LocalProcessHandle, LocalProcessParts};
 use crate::host::LocalProcessHost;
 use crate::output::failure;
 use std::io;
-#[cfg(all(unix, not(target_os = "linux")))]
-use std::process::Child;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use swallowtail_runtime::{EXECUTABLE_NOT_FOUND_CODE, ProcessRequest, RuntimeFailure, ScopeId};
 
 #[cfg(unix)]
@@ -42,7 +40,11 @@ impl LocalProcessHost {
         self.apply_environment(&mut command, &request)?;
         self.apply_working_resource(&mut command, scope, &request)?;
         #[cfg(all(unix, not(target_os = "linux")))]
-        let mut group_owner = Some(spawn_process_group_owner()?);
+        let (mut group_owner, group_owner_id) = {
+            let owner = spawn_process_group_owner()?;
+            let owner_id = owner.id();
+            (Some(owner), owner_id)
+        };
         #[cfg(target_os = "linux")]
         let mut group_owner = None;
         #[cfg(target_os = "linux")]
@@ -51,13 +53,7 @@ impl LocalProcessHost {
         let mut group_owner = None;
         #[cfg(all(unix, not(target_os = "linux")))]
         {
-            let group_id = i32::try_from(
-                group_owner
-                    .as_ref()
-                    .expect("Unix process group owner is present")
-                    .id(),
-            )
-            .map_err(|_| {
+            let group_id = i32::try_from(group_owner_id).map_err(|_| {
                 failure(
                     "swallowtail.local_process.tree_ownership_unavailable",
                     "Local process tree identity is outside the supported range",
@@ -186,7 +182,7 @@ fn spawn_process_group_owner() -> Result<Child, RuntimeFailure> {
     })
 }
 
-fn discard_process_group_owner(owner: Option<std::process::Child>) {
+fn discard_process_group_owner(owner: Option<Child>) {
     if let Some(mut owner) = owner {
         let _ = owner.kill();
         let _ = owner.wait();

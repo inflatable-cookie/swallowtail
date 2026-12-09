@@ -216,6 +216,10 @@ pub fn project_claude_agent_sdk_registered_tool_with_selected_skill_from_source(
 /// registered-tool mediation. The shared registered-capability builder needs
 /// a real selection to publish its carrier rows; this path publishes only the
 /// direct prepared input and therefore cannot imply Card 125 qualification.
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub(crate) fn project_claude_agent_sdk_selected_skill_from_source(
     applicability: &ConsumerRouteApplicability,
     source_id: ConsumerRouteProjectionSourceId,

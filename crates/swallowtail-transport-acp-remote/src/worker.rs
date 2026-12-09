@@ -7,6 +7,7 @@ use std::collections::VecDeque;
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 use swallowtail_core::RemoteAcpTransport;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_protocol_acp::Message;
 use swallowtail_runtime::{
     Deadline, DebugObservationKind, HostServices, RuntimeFailure, TimeService,
@@ -32,7 +33,10 @@ pub(crate) type TerminalErrorSlot = Arc<Mutex<Option<RemoteAcpError>>>;
 /// connection deadline has elapsed.
 const CLOSE_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "worker entry point that receives each channel and service the spawned thread owns; a parameter struct would only rename them"
+)]
 pub(crate) fn run(
     config: TransportConfig,
     commands: mpsc::Receiver<WorkerCommand>,
@@ -59,9 +63,7 @@ pub(crate) fn run(
         };
         if let Err(error) = &result {
             emit_worker_failure_debug(&services, error);
-            *terminal_error
-                .lock()
-                .expect("remote ACP terminal error lock poisoned") = Some(error.clone());
+            *terminal_error.lock_unpoisoned() = Some(error.clone());
         }
         drop(events);
         result.map_err(runtime_failure)
@@ -284,7 +286,7 @@ where
 pub(crate) fn take_ready(
     ready: &ReadySignal,
 ) -> Option<futures_channel::oneshot::Sender<Result<(), RemoteAcpError>>> {
-    ready.lock().expect("remote ACP ready lock poisoned").take()
+    ready.lock_unpoisoned().take()
 }
 
 fn runtime_failure(error: RemoteAcpError) -> RuntimeFailure {

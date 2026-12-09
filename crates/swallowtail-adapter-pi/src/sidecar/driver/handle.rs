@@ -8,6 +8,7 @@ use crate::sidecar::wire::PiSdkSidecarCommand;
 use serde_json::json;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{CancellationScope, HarnessMessageClass, TurnRef};
 use swallowtail_runtime::{
     BoxEventStream, BoxFuture, CallbackExchange, CancellationAcknowledgement, CancellationControl,
@@ -129,12 +130,7 @@ impl CancellationControl for SessionCancellation {
             if already {
                 return Ok(CancellationAcknowledgement::AlreadyRequested);
             }
-            if let Some(active) = self
-                .active
-                .lock()
-                .expect("sidecar active-task lock poisoned")
-                .as_ref()
-            {
+            if let Some(active) = self.active.lock_unpoisoned().as_ref() {
                 active.turn.mark_cancelled();
             }
             self.connection.force_stop().await?;
@@ -285,10 +281,7 @@ impl TurnHandle for PiSdkSidecarTurnHandle {
                 }
             };
             let active = {
-                let mut slot = self
-                    .active
-                    .lock()
-                    .expect("sidecar active-task lock poisoned");
+                let mut slot = self.active.lock_unpoisoned();
                 if slot
                     .as_ref()
                     .is_some_and(|active| Arc::ptr_eq(&active.turn, &self.cancellation.turn))
@@ -343,7 +336,7 @@ mod tests {
                 let mut finished = Box::pin(self.turn.finished_future());
                 let mut polls = 0usize;
                 std::future::poll_fn(move |context| {
-                    if std::future::Future::poll(finished.as_mut(), context).is_ready() {
+                    if Future::poll(finished.as_mut(), context).is_ready() {
                         return std::task::Poll::Ready(Ok(()));
                     }
                     polls += 1;
@@ -413,7 +406,7 @@ mod tests {
             RuntimeTurnId::new("sidecar-turn-close").expect("turn id is valid"),
             events,
             Box::pin(terminal),
-            super::PiSdkSidecarTurnBinding {
+            PiSdkSidecarTurnBinding {
                 connection,
                 turn: Arc::clone(&turn),
                 active,
@@ -513,7 +506,7 @@ mod tests {
             RuntimeTurnId::new("sidecar-turn-1").expect("turn id is valid"),
             events1,
             Box::pin(terminal1),
-            super::PiSdkSidecarTurnBinding {
+            PiSdkSidecarTurnBinding {
                 connection: Arc::clone(&connection),
                 turn: Arc::clone(&turn1),
                 active,
@@ -600,7 +593,7 @@ mod tests {
             RuntimeTurnId::new("sidecar-cancel-rejected").expect("turn id is valid"),
             events,
             Box::pin(terminal),
-            super::PiSdkSidecarTurnBinding {
+            PiSdkSidecarTurnBinding {
                 connection,
                 turn,
                 active,
@@ -650,7 +643,7 @@ mod tests {
             RuntimeTurnId::new("sidecar-abort-eof").expect("turn id is valid"),
             events,
             Box::pin(terminal),
-            super::PiSdkSidecarTurnBinding {
+            PiSdkSidecarTurnBinding {
                 connection: Arc::clone(&connection),
                 turn,
                 active,
@@ -719,7 +712,7 @@ mod tests {
             RuntimeTurnId::new("sidecar-ack-eof").expect("turn id is valid"),
             events,
             Box::pin(terminal),
-            super::PiSdkSidecarTurnBinding {
+            PiSdkSidecarTurnBinding {
                 connection: Arc::clone(&connection),
                 turn,
                 active,
@@ -775,7 +768,7 @@ mod tests {
             RuntimeTurnId::new("sidecar-normal-race").expect("turn id is valid"),
             events,
             Box::pin(terminal),
-            super::PiSdkSidecarTurnBinding {
+            PiSdkSidecarTurnBinding {
                 connection: Arc::clone(&connection),
                 turn: Arc::clone(&turn),
                 active,
@@ -838,7 +831,7 @@ mod tests {
             RuntimeTurnId::new("sidecar-settle-ack").expect("turn id is valid"),
             events,
             Box::pin(terminal),
-            super::PiSdkSidecarTurnBinding {
+            PiSdkSidecarTurnBinding {
                 connection: Arc::clone(&connection),
                 turn,
                 active,
@@ -891,7 +884,7 @@ mod tests {
             RuntimeTurnId::new("sidecar-nack-eof").expect("turn id is valid"),
             events,
             Box::pin(terminal),
-            super::PiSdkSidecarTurnBinding {
+            PiSdkSidecarTurnBinding {
                 connection: Arc::clone(&connection),
                 turn,
                 active,
@@ -952,7 +945,7 @@ mod tests {
             RuntimeTurnId::new("sidecar-overflow").expect("turn id is valid"),
             events,
             Box::pin(terminal),
-            super::PiSdkSidecarTurnBinding {
+            PiSdkSidecarTurnBinding {
                 connection: Arc::clone(&connection),
                 turn: Arc::clone(&turn),
                 active,

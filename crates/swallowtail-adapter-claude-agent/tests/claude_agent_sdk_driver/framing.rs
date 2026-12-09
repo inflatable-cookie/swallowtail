@@ -802,7 +802,7 @@ fn timed_out_recipient_blocks_reuse_until_its_exact_terminal_is_drained() {
             &TerminalStatus::TimedOut,
             "old outcome never changes"
         );
-        let old_events = block_on(futures_util::StreamExt::collect::<Vec<_>>(first_events));
+        let old_events = block_on(StreamExt::collect::<Vec<_>>(first_events));
         assert!(
             !old_events.iter().any(|e| e.as_ref().is_ok_and(|e| matches!(
                 e.kind(),

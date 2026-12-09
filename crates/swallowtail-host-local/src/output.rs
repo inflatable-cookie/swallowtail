@@ -4,6 +4,7 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use swallowtail_core::SafeDiagnostic;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{ProcessOutputChunk, RuntimeFailure};
 
 #[derive(Default)]
@@ -23,19 +24,13 @@ pub(crate) struct OutputState {
 
 impl OutputState {
     pub(crate) fn push(&self, chunk: ProcessOutputChunk) {
-        let mut inner = self
-            .inner
-            .lock()
-            .expect("local process output lock poisoned");
+        let mut inner = self.inner.lock_unpoisoned();
         inner.chunks.push_back(chunk);
         wake_all(&mut inner.waiters);
     }
 
     pub(crate) fn fail_limit(&self) {
-        let mut inner = self
-            .inner
-            .lock()
-            .expect("local process output lock poisoned");
+        let mut inner = self.inner.lock_unpoisoned();
         if inner.failure.is_none() {
             inner.failure = Some(failure(
                 "swallowtail.local_process.output_limit_exceeded",
@@ -46,10 +41,7 @@ impl OutputState {
     }
 
     pub(crate) fn fail_read(&self) {
-        let mut inner = self
-            .inner
-            .lock()
-            .expect("local process output lock poisoned");
+        let mut inner = self.inner.lock_unpoisoned();
         if inner.failure.is_none() {
             inner.failure = Some(failure(
                 "swallowtail.local_process.output_read_failed",
@@ -60,20 +52,14 @@ impl OutputState {
     }
 
     pub(crate) fn close_reader(&self) {
-        let mut inner = self
-            .inner
-            .lock()
-            .expect("local process output lock poisoned");
+        let mut inner = self.inner.lock_unpoisoned();
         inner.closed_readers = inner.closed_readers.saturating_add(1);
         wake_all(&mut inner.waiters);
     }
 
     /// Records a reader-supervision failure and wakes output consumers.
     pub(crate) fn fail_supervision(&self) {
-        let mut inner = self
-            .inner
-            .lock()
-            .expect("local process output lock poisoned");
+        let mut inner = self.inner.lock_unpoisoned();
         if inner.failure.is_none() {
             inner.failure = Some(failure(
                 "swallowtail.local_process.reader_join_failed",
@@ -86,10 +72,7 @@ impl OutputState {
     }
 
     pub(crate) fn complete_supervision(&self) {
-        let mut inner = self
-            .inner
-            .lock()
-            .expect("local process output lock poisoned");
+        let mut inner = self.inner.lock_unpoisoned();
         inner.supervision_complete = true;
         wake_all(&mut inner.waiters);
     }
@@ -109,11 +92,7 @@ impl Future for OutputFuture {
     type Output = Result<Option<ProcessOutputChunk>, RuntimeFailure>;
 
     fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
-        let mut inner = self
-            .state
-            .inner
-            .lock()
-            .expect("local process output lock poisoned");
+        let mut inner = self.state.inner.lock_unpoisoned();
         if inner.terminal {
             Poll::Ready(Ok(None))
         } else if let Some(chunk) = inner.chunks.pop_front() {

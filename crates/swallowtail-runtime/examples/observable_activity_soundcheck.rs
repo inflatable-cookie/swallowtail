@@ -1,3 +1,7 @@
+#![allow(
+    missing_docs,
+    reason = "examples are illustrative programs, not documented API"
+)]
 use swallowtail_runtime::{
     ActivityKey, ActivityKindClass, ActivityLifecyclePhase, ObservableActivityAvailability,
     PreparedOperationEvidence, RuntimeEvent, RuntimeEventKind,

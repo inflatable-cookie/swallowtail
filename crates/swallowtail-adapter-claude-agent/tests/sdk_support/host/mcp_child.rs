@@ -464,9 +464,7 @@ fn write_line(child: &SpawnedMcpChild, body: &[u8]) -> Result<(), String> {
 /// The courier's stdio handle completes synchronously, so its future is settled
 /// in place. Nesting an executor here would panic inside the host's own
 /// `block_on` that drives the admission answer.
-fn settle<T>(
-    future: swallowtail_runtime::BoxFuture<'_, Result<T, swallowtail_runtime::RuntimeFailure>>,
-) -> Result<T, swallowtail_runtime::RuntimeFailure> {
+fn settle<T>(future: BoxFuture<'_, Result<T, RuntimeFailure>>) -> Result<T, RuntimeFailure> {
     future
         .now_or_never()
         .expect("courier stdio completes without suspending")

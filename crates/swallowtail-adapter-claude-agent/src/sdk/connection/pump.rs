@@ -7,6 +7,7 @@ use crate::sdk::wire::{
 };
 use serde_json::json;
 use std::sync::Arc;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{
     BoxFuture, DebugObservation, DebugObservationKind, PumpSink, RuntimeFailure, run_line_pump,
 };
@@ -91,19 +92,20 @@ impl SdkConnection {
         // An observed exit is the only evidence of exit, and it carries the
         // host's own owned-tree completion evidence. A wait failure records no
         // exit at all, never a clean stop.
-        *self.exit.lock().expect("SDK sidecar exit lock poisoned") = end.exit.ok();
+        *self.exit.lock_unpoisoned() = end.exit.ok();
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
     async fn dispatch(
         self: &Arc<Self>,
         record: ClaudeAgentSdkRecord,
     ) -> Result<(), RuntimeFailure> {
         match record {
             ClaudeAgentSdkRecord::Response(response) => {
-                let mut pending_commands = self
-                    .pending
-                    .lock()
-                    .expect("SDK sidecar pending lock poisoned");
+                let mut pending_commands = self.pending.lock_unpoisoned();
                 let pending = pending_commands.get(&response.id).ok_or_else(|| {
                     failure(
                         "swallowtail.claude-agent.sdk.response_unknown",
@@ -130,11 +132,7 @@ impl SdkConnection {
             }
             ClaudeAgentSdkRecord::Event(event) => self.dispatch_turn_event(event),
             ClaudeAgentSdkRecord::Callback(callback) => {
-                let active = self
-                    .active_turn
-                    .lock()
-                    .expect("SDK sidecar active lock poisoned")
-                    .clone();
+                let active = self.active_turn.lock_unpoisoned().clone();
                 match active {
                     Some(turn) => match turn.handle_admission(
                         &callback.id,

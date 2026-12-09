@@ -41,6 +41,10 @@ pub const CLAUDE_AGENT_SDK_CREDENTIAL_FIELD_ID: &str = "delegated_subscription";
 /// the route rather than shipping a lifecycle it cannot establish. Topology is
 /// installed; the row does not probe.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
 pub fn claude_agent_sdk_addable_route_descriptor(
     services: &HostServices,
 ) -> AddableRouteDescriptor {

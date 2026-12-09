@@ -77,7 +77,7 @@ fn structured_run_translates_request_and_normalizes_jsonl() {
         terminal.output().map(|content| content.as_str()),
         Some("finished")
     );
-    assert_eq!(cleanup, swallowtail_runtime::CleanupOutcome::Clean);
+    assert_eq!(cleanup, CleanupOutcome::Clean);
     let observed = state.request();
     assert_eq!(observed.executable, "codex-executable");
     assert_eq!(
@@ -188,10 +188,7 @@ fn structured_inputs_use_only_host_materializations_and_explicit_policy() {
             .expect("terminal outcome is available"),
     );
     assert_eq!(terminal.status(), &TerminalStatus::Completed);
-    assert_eq!(
-        block_on(handle.close()),
-        swallowtail_runtime::CleanupOutcome::Clean
-    );
+    assert_eq!(block_on(handle.close()), CleanupOutcome::Clean);
 
     assert_eq!(
         state.request().arguments,
@@ -305,7 +302,7 @@ fn cancellation_force_stops_and_joins_the_owned_process() {
     let cleanup = block_on(handle.close());
 
     assert_eq!(terminal.status(), &TerminalStatus::Cancelled);
-    assert_eq!(cleanup, swallowtail_runtime::CleanupOutcome::Clean);
+    assert_eq!(cleanup, CleanupOutcome::Clean);
     assert!(state.force_stopped());
     assert!(state.waited());
 }

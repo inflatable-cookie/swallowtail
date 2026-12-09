@@ -12,6 +12,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::RuntimeFailure;
 use zeroize::Zeroizing;
 
@@ -130,11 +131,7 @@ pub(crate) struct OperationBridgeRoute {
 impl Drop for OperationBridgeRoute {
     fn drop(&mut self) {
         {
-            let mut routes = self
-                .owner
-                .routes
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut routes = self.owner.routes.lock_unpoisoned();
             // Remove only this registration: a replacement at the same path stays.
             if routes
                 .get(&self.path)
@@ -145,13 +142,7 @@ impl Drop for OperationBridgeRoute {
         }
         // Wake the idle readers that authenticated on this registration, so they
         // end now rather than on their next poll.
-        for connection in self
-            .owner
-            .connections
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .iter()
-        {
+        for connection in self.owner.connections.lock_unpoisoned().iter() {
             if connection.bound.load(Ordering::SeqCst) == self.id {
                 shutdown_wake(&connection.wake);
             }
@@ -177,11 +168,7 @@ struct AcceptedConnection {
 
 /// Shuts the read side of one connection's wake, if the connection still holds it.
 fn shutdown_wake(wake: &Mutex<Option<TcpStream>>) {
-    if let Some(stream) = wake
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .as_ref()
-    {
+    if let Some(stream) = wake.lock_unpoisoned().as_ref() {
         let _ = stream.shutdown(Shutdown::Read);
     }
 }
@@ -248,10 +235,7 @@ impl OperationBridgeListener {
                     "Operation bridge could not start its listener",
                 )
             })?;
-        *owner
-            .accept_thread
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(thread);
+        *owner.accept_thread.lock_unpoisoned() = Some(thread);
         Ok(owner)
     }
 
@@ -270,10 +254,7 @@ impl OperationBridgeListener {
         generation: u64,
         spec: OperationBridgeRouteSpec,
     ) -> Result<OperationBridgeRoute, RuntimeFailure> {
-        let mut routes = self
-            .routes
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut routes = self.routes.lock_unpoisoned();
         if self.closed.load(Ordering::Acquire) || routes.contains_key(spec.path) {
             return Err(failure(
                 "swallowtail.operation_bridge.route_unavailable",
@@ -310,34 +291,15 @@ impl OperationBridgeListener {
         // still writes its response before its loop exits. The idle poll and
         // the write timeout remain the backstop for a peer that resists
         // shutdown, and for a stream whose clone could not be taken.
-        for connection in self
-            .connections
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .iter()
-        {
+        for connection in self.connections.lock_unpoisoned().iter() {
             shutdown_wake(&connection.wake);
         }
         wake_accept(self.listener_addr);
-        if let Some(thread) = self
-            .accept_thread
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take()
-        {
+        if let Some(thread) = self.accept_thread.lock_unpoisoned().take() {
             let _ = thread.join();
         }
-        let _ = self
-            .listener
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take();
-        let connections = std::mem::take(
-            &mut *self
-                .connections
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner),
-        );
+        let _ = self.listener.lock_unpoisoned().take();
+        let connections = std::mem::take(&mut *self.connections.lock_unpoisoned());
         for connection in connections {
             shutdown_wake(&connection.wake);
             let _ = connection.thread.join();
@@ -347,10 +309,7 @@ impl OperationBridgeListener {
     /// Returns how many accepted connections the listener still tracks.
     #[cfg(test)]
     fn tracked_connection_count(&self) -> usize {
-        self.connections
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .len()
+        self.connections.lock_unpoisoned().len()
     }
 
     fn accept_loop(self: Arc<Self>) {
@@ -359,10 +318,7 @@ impl OperationBridgeListener {
                 break;
             }
             let accepted = {
-                let listener = self
-                    .listener
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                let listener = self.listener.lock_unpoisoned();
                 let Some(listener) = listener.as_ref() else {
                     break;
                 };
@@ -374,10 +330,7 @@ impl OperationBridgeListener {
                     // one lock section so a concurrent close either sees this
                     // connection in the registry or observes `closed` before
                     // spawning; a spawned connection is always joined.
-                    let mut connections = self
-                        .connections
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    let mut connections = self.connections.lock_unpoisoned();
                     if self.closed.load(Ordering::Acquire) {
                         drop(stream);
                         break;
@@ -410,10 +363,7 @@ impl OperationBridgeListener {
                             connection_owner.connection_loop(stream, connection_id, thread_bound);
                             // Release the wake clone's descriptor with the
                             // connection. The join handle stays with the listener.
-                            thread_wake
-                                .lock()
-                                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                                .take();
+                            thread_wake.lock_unpoisoned().take();
                         })
                     {
                         connections.push(AcceptedConnection {
@@ -423,7 +373,7 @@ impl OperationBridgeListener {
                         });
                     }
                 }
-                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(error) if error.kind() == ErrorKind::Interrupted => continue,
                 Err(_) => break,
             }
         }
@@ -477,21 +427,16 @@ impl OperationBridgeListener {
                 let _ = stream.shutdown(Shutdown::Write);
                 break;
             }
-            let route = self
-                .routes
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .get(&frame.path)
-                .map(|route| {
-                    (
-                        route.id,
-                        route.namespace,
-                        route.generation,
-                        route.transport_generation,
-                        route.server_name,
-                        Arc::clone(&route.handler),
-                    )
-                });
+            let route = self.routes.lock_unpoisoned().get(&frame.path).map(|route| {
+                (
+                    route.id,
+                    route.namespace,
+                    route.generation,
+                    route.transport_generation,
+                    route.server_name,
+                    Arc::clone(&route.handler),
+                )
+            });
             let Some((
                 route_id,
                 _namespace,
@@ -582,8 +527,7 @@ impl OperationBridgeListener {
                     // Revoked, or replaced by another registration at the same path.
                     let current = self
                         .routes
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .lock_unpoisoned()
                         .get(path)
                         .map(|route| route.id);
                     if current != Some(route_id) {
@@ -979,7 +923,7 @@ mod tests {
             .expect("first frame");
         assert_eq!(read_status(&mut stream), Some(200));
         // Idle for four IO timeouts with no frame in flight.
-        std::thread::sleep(TIMING.io * 4);
+        thread::sleep(TIMING.io * 4);
         stream
             .write_all(&frame(&bearer, b"{}"))
             .expect("second frame");
@@ -992,7 +936,7 @@ mod tests {
         let fixture = fixture();
         let bearer = fixture.listener.bearer();
         let mut stream = connect(&fixture.listener);
-        std::thread::sleep(TIMING.io * 4);
+        thread::sleep(TIMING.io * 4);
         // The write may land in the socket buffer or fail after the server
         // closed; either way no response may come back.
         let _ = stream.write_all(&frame(&bearer, b"{}"));
@@ -1075,7 +1019,7 @@ mod tests {
                 break;
             }
             assert!(Instant::now() < deadline, "slot was never freed");
-            std::thread::sleep(Duration::from_millis(20));
+            thread::sleep(Duration::from_millis(20));
         }
     }
 
@@ -1149,7 +1093,7 @@ mod tests {
                 write_failed = true;
                 break;
             }
-            std::thread::sleep(TIMING.io / 2);
+            thread::sleep(TIMING.io / 2);
             if started.elapsed() > Duration::from_secs(3) {
                 break;
             }
@@ -1273,7 +1217,7 @@ mod tests {
         for _ in 0..3 {
             drop(connect(&fixture.listener));
         }
-        std::thread::sleep(TIMING.io);
+        thread::sleep(TIMING.io);
         let bearer = fixture.listener.bearer();
         let mut live = connect(&fixture.listener);
         live.write_all(&frame(&bearer, b"{}")).expect("live frame");

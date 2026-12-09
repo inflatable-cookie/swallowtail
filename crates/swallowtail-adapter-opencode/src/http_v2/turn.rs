@@ -20,6 +20,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::Poll;
 use std::time::Duration;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{
     CancellationScope, InterfaceVersionBinding, PreflightPlan, ResourceAccess, SafeDiagnostic,
     SessionAccessPolicy, SessionRef, TurnRef,
@@ -437,8 +438,7 @@ impl CancellationControl for V2SessionCancellation {
             let already = self.requested.swap(true, Ordering::SeqCst);
             let active = self
                 .active
-                .lock()
-                .expect("OpenCode v2 active turn lock poisoned")
+                .lock_unpoisoned()
                 .as_ref()
                 .map(|turn| Arc::clone(&turn.cancellation));
             if let Some(turn) = active {
@@ -546,12 +546,7 @@ impl V2SessionHandle {
             ));
         }
         reap_finished(&self.active).await?;
-        if self
-            .active
-            .lock()
-            .expect("OpenCode v2 active turn lock poisoned")
-            .is_some()
-        {
+        if self.active.lock_unpoisoned().is_some() {
             return Err(failure(
                 "swallowtail.opencode.v2.turn_active",
                 "OpenCode v2 session already has an active turn",
@@ -684,10 +679,7 @@ impl V2SessionHandle {
     }
 
     fn install_active_turn(&self, turn: ActiveTurn) -> Result<(), RuntimeFailure> {
-        let mut active = self
-            .active
-            .lock()
-            .expect("OpenCode v2 active turn lock poisoned");
+        let mut active = self.active.lock_unpoisoned();
         if self.cancellation.requested.load(Ordering::SeqCst) {
             return Err(failure(
                 "swallowtail.opencode.v2.session_cancelled",
@@ -699,19 +691,14 @@ impl V2SessionHandle {
     }
 
     async fn stop_active_turn(&mut self) -> CleanupOutcome {
-        let active = self
-            .active
-            .lock()
-            .expect("OpenCode v2 active turn lock poisoned")
-            .as_ref()
-            .map(|turn| {
-                (
-                    Arc::clone(&turn.cancellation),
-                    turn.detachment.clone(),
-                    Arc::clone(&turn.terminal),
-                    turn.attachment.clone(),
-                )
-            });
+        let active = self.active.lock_unpoisoned().as_ref().map(|turn| {
+            (
+                Arc::clone(&turn.cancellation),
+                turn.detachment.clone(),
+                Arc::clone(&turn.terminal),
+                turn.attachment.clone(),
+            )
+        });
         let cancel_cleanup = match &active {
             Some((cancellation, detachment, terminal, _))
                 if !terminal.load(Ordering::SeqCst)
@@ -1189,6 +1176,10 @@ enum TurnSignal {
     Data(Vec<u8>),
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 async fn spawn_turn_pump(
     services: &HostServices,
     turn_scope: &ScopeId,
@@ -1202,11 +1193,7 @@ async fn spawn_turn_pump(
     match task_service.spawn(
         turn_scope.clone(),
         Box::pin(async move {
-            let Some(pump) = spawned_slot
-                .lock()
-                .expect("OpenCode v2 pump slot lock poisoned")
-                .take()
-            else {
+            let Some(pump) = spawned_slot.lock_unpoisoned().take() else {
                 return;
             };
             TurnPump::new(pump).run().await;
@@ -1215,10 +1202,7 @@ async fn spawn_turn_pump(
         Ok(task) => Ok(task),
         Err(error) => {
             stream_cancelled.store(true, Ordering::SeqCst);
-            let unspawned = pump_slot
-                .lock()
-                .expect("OpenCode v2 pump slot lock poisoned")
-                .take();
+            let unspawned = pump_slot.lock_unpoisoned().take();
             if let Some(pump) = unspawned {
                 let _ = pump.subscription.close().await;
             }
@@ -1255,11 +1239,12 @@ async fn wait_for_sse_connected(
                 ));
             }
             TurnSignal::Failure(error) => return Err(error),
-            TurnSignal::Data(data) => match parse_event(&data, session_id)? {
-                V2Event::Connected => return Ok(()),
-                V2Event::Foreign | V2Event::Ignored | V2Event::Unknown(_) => {}
-                _ => {}
-            },
+            TurnSignal::Data(data) => {
+                // Foreign, ignored and unknown events are not the handshake.
+                if matches!(parse_event(&data, session_id)?, V2Event::Connected) {
+                    return Ok(());
+                }
+            }
         }
     }
 }
@@ -2038,9 +2023,7 @@ fn cancellation_cleanup(
 
 async fn reap_finished(active: &ActiveSlot) -> Result<(), RuntimeFailure> {
     let finished = {
-        let mut slot = active
-            .lock()
-            .expect("OpenCode v2 active turn lock poisoned");
+        let mut slot = active.lock_unpoisoned();
         if slot
             .as_ref()
             .is_some_and(|turn| turn.terminal.load(Ordering::SeqCst))
@@ -2061,9 +2044,7 @@ async fn reap_finished(active: &ActiveSlot) -> Result<(), RuntimeFailure> {
 
 async fn join_active(active: &ActiveSlot) -> CleanupOutcome {
     let task = {
-        let mut slot = active
-            .lock()
-            .expect("OpenCode v2 active turn lock poisoned");
+        let mut slot = active.lock_unpoisoned();
         slot.take().and_then(|mut turn| turn.task.take())
     };
     match task {
@@ -2116,7 +2097,7 @@ mod tests {
         (state, stream)
     }
 
-    fn feed(state: &mut TurnPumpState, event: serde_json::Value) -> PumpStep {
+    fn feed(state: &mut TurnPumpState, event: Value) -> PumpStep {
         let bytes = serde_json::to_vec(&event).unwrap();
         state.step_signal(TurnSignal::Data(bytes))
     }

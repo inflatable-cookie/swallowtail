@@ -4,6 +4,7 @@ use crate::task::joined::task_failure;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
+use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::RuntimeFailure;
 
 pub(super) enum ReapCommand {
@@ -76,10 +77,7 @@ impl ReapPermit {
         join_completion: Option<Arc<ReapJoinCompletion>>,
     ) -> Result<(), (RuntimeFailure, JoinHandle<()>, Self)> {
         let sender = {
-            let mut state = self
-                .state
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut state = self.state.lock_unpoisoned();
             match std::mem::replace(&mut *state, ReapPermitState::HandedOff) {
                 ReapPermitState::Live(sender) => sender,
                 ReapPermitState::Completed => {
@@ -106,11 +104,7 @@ impl ReapPermit {
         }) {
             Ok(()) => Ok(()),
             Err(mpsc::SendError(ReapCommand::Reap { worker, .. })) => {
-                *self
-                    .state
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner) =
-                    ReapPermitState::Completed;
+                *self.state.lock_unpoisoned() = ReapPermitState::Completed;
                 Err((
                     task_failure(
                         "swallowtail.local_task.reaper_handoff_failed",
@@ -140,9 +134,7 @@ impl Drop for ReapPermit {
 }
 
 fn release_if_live(state: &Mutex<ReapPermitState>) {
-    let mut state = state
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut state = state.lock_unpoisoned();
     if let ReapPermitState::Live(sender) =
         std::mem::replace(&mut *state, ReapPermitState::Completed)
     {

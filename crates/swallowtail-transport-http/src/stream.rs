@@ -2,6 +2,7 @@ use crate::TransportError;
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Condvar, Mutex};
 use std::task::{Context, Poll, Waker};
+use swallowtail_core::sync::{CondvarExt as _, MutexExt as _};
 
 /// One buffered streaming item produced by a shared HTTP exchange.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -105,17 +106,9 @@ impl<Item> ChannelSender<Item> {
     /// condition that abandons a provider stream.
     pub(crate) fn send(&self, item: Item) -> bool {
         let waker = {
-            let mut state = self
-                .shared
-                .state
-                .lock()
-                .expect("shared HTTP channel lock is not poisoned");
+            let mut state = self.shared.state.lock_unpoisoned();
             while state.items.len() >= self.shared.capacity && !state.closed {
-                state = self
-                    .shared
-                    .available
-                    .wait(state)
-                    .expect("shared HTTP channel lock is not poisoned");
+                state = self.shared.available.wait_unpoisoned(state);
             }
             if state.closed {
                 return false;
@@ -133,11 +126,7 @@ impl<Item> ChannelSender<Item> {
 impl<Item> Drop for ChannelSender<Item> {
     fn drop(&mut self) {
         let waker = {
-            let mut state = self
-                .shared
-                .state
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut state = self.shared.state.lock_unpoisoned();
             state.senders = state.senders.saturating_sub(1);
             state.waker.take()
         };
@@ -158,11 +147,7 @@ impl<Item> ChannelReceiver<Item> {
     }
 
     pub(crate) fn poll_next(&mut self, context: &mut Context<'_>) -> Poll<Option<Item>> {
-        let mut state = self
-            .shared
-            .state
-            .lock()
-            .expect("shared HTTP channel lock is not poisoned");
+        let mut state = self.shared.state.lock_unpoisoned();
         if let Some(item) = state.items.pop_front() {
             self.shared.available.notify_one();
             return Poll::Ready(Some(item));
@@ -175,28 +160,20 @@ impl<Item> ChannelReceiver<Item> {
     }
 
     fn try_take(&self) -> Option<Item> {
-        let mut state = self
-            .shared
-            .state
-            .lock()
-            .expect("shared HTTP channel lock is not poisoned");
+        let mut state = self.shared.state.lock_unpoisoned();
         state.items.pop_front()
     }
 }
 
 impl<Item> Drop for ChannelReceiver<Item> {
     fn drop(&mut self) {
-        let mut state = self
-            .shared
-            .state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut state = self.shared.state.lock_unpoisoned();
         state.closed = true;
         self.shared.available.notify_all();
     }
 }
 
-type WorkerFuture = std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'static>>;
+type WorkerFuture = std::pin::Pin<Box<dyn Future<Output = ()> + Send + 'static>>;
 
 /// Bounded, backpressured subscription to one streamed HTTP exchange.
 ///
@@ -244,10 +221,9 @@ impl<Item, Error> Subscription<Item, Error> {
             work.await;
         }
         match self.terminal.try_take() {
-            Some(Ok(())) => Ok(()),
             Some(Err(StreamError::Transport(error))) if error.is_cancelled() => Ok(()),
             Some(Err(error)) => Err(error),
-            None => Ok(()),
+            Some(Ok(())) | None => Ok(()),
         }
     }
 

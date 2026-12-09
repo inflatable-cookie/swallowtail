@@ -104,6 +104,10 @@ fn explicit_target_required<T>() -> BoxFuture<'static, Result<T, RuntimeFailure>
     })
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 async fn probe_joined(
     request: InstalledExecutableDiscoveryRequest,
     services: HostServices,
@@ -143,6 +147,10 @@ async fn probe_joined(
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 async fn probe_process(
     request: InstalledExecutableDiscoveryRequest,
     services: HostServices,

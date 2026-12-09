@@ -3,7 +3,6 @@
 use super::handle::{ClaudeAgentSdkTurnHandle, SessionCancellation, TurnBinding};
 use super::startup::SessionReadiness;
 use super::validation::validate_turn;
-use crate::sdk::bounded::HostBound;
 use crate::sdk::connection::SdkConnection;
 use crate::sdk::failure::{command_rejected, failure, session_rejected_terminal};
 use crate::sdk::profile::{ClaudeAgentSdkPermissionMode, ClaudeAgentSdkSessionProfile};
@@ -11,6 +10,7 @@ use crate::sdk::turn::SdkActiveTurn;
 use crate::sdk::wire::{ClaudeAgentSdkCommand, ClaudeAgentSdkFailureCode};
 use serde_json::json;
 use std::sync::{Arc, Mutex};
+use swallowtail_runtime::DeadlineBound;
 use swallowtail_runtime::{
     BoxFuture, CancellationControl, CleanupOutcome, CredentialLease, HostServices,
     InteractiveSessionHandle, JoinedTask, RequestId, ResourceLease, RuntimeFailure,
@@ -175,7 +175,7 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
             });
             // The public start is raced against the caller's turn deadline, so
             // a sidecar that stops answering cannot hold this future open.
-            let bounded = HostBound::new(
+            let bounded = DeadlineBound::new(
                 services
                     .time()
                     .cloned()
@@ -372,7 +372,7 @@ impl ClaudeAgentSdkSessionHandle {
             {
                 return Err(model_unsupported());
             }
-            let bounded = HostBound::new(
+            let bounded = DeadlineBound::new(
                 services
                     .time()
                     .cloned()
@@ -474,7 +474,7 @@ impl ClaudeAgentSdkSessionHandle {
     ) -> BoxFuture<'a, Result<ClaudeAgentSdkPermissionMode, RuntimeFailure>> {
         Box::pin(async move {
             services.require_execution_host(&self.execution_host_id)?;
-            let bounded = HostBound::new(
+            let bounded = DeadlineBound::new(
                 services
                     .time()
                     .cloned()

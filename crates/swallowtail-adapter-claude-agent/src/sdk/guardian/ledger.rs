@@ -15,11 +15,9 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use swallowtail_runtime::{
-    CredentialLease, JoinedTask, ProcessHandle, RegisteredToolBridgeLease,
+    CredentialLease, JoinedTask, OneShotSignal, ProcessHandle, RegisteredToolBridgeLease,
     RegisteredToolCleanupCause, ResourceLease,
 };
-
-use super::Signal;
 
 /// Everything the open path has acquired so far.
 ///
@@ -52,7 +50,7 @@ pub(crate) struct GuardLedger {
     state: Mutex<State>,
     /// Triggered when the open future can no longer record, so cleanup knows
     /// the ledger it takes is the final one.
-    recording_ended: Arc<Signal>,
+    recording_ended: Arc<OneShotSignal>,
 }
 
 impl GuardLedger {
@@ -63,7 +61,7 @@ impl GuardLedger {
                 acquisitions: Acquisitions::default(),
                 recording: true,
             }),
-            recording_ended: Arc::new(Signal::default()),
+            recording_ended: OneShotSignal::new(),
         });
         let lease = RecordingLease {
             ledger: Arc::clone(&ledger),

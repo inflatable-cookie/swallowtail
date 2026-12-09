@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::task::Poll;
 use std::time::Duration;
 use swallowtail_runtime::{
-    Deadline, HostServices, ProcessHandle, ProcessRequest, RuntimeFailure, ScopeId,
+    Deadline, DeadlineBound, HostServices, ProcessHandle, ProcessRequest, RuntimeFailure, ScopeId,
 };
 
 pub(crate) mod cleanup;
@@ -79,20 +79,15 @@ where
     let Some(deadline) = deadline else {
         return work.await;
     };
-    let time = services.time().expect("validated Pi time service");
-    if time.now() >= deadline.instant() {
+    let bound = DeadlineBound::new(
+        services.time().expect("validated Pi time service").clone(),
+        deadline,
+    );
+    if bound.expired() {
         return Err(failure(timeout_code, timeout_message));
     }
-    let mut wait = time.wait_until(deadline);
-    let mut work = Box::pin(work);
-    poll_fn(|context| {
-        if let Poll::Ready(result) = work.as_mut().poll(context) {
-            return Poll::Ready(result);
-        }
-        if wait.as_mut().poll(context).is_ready() {
-            return Poll::Ready(Err(failure(timeout_code, timeout_message)));
-        }
-        Poll::Pending
-    })
-    .await
+    bound
+        .run(work)
+        .await
+        .unwrap_or_else(|| Err(failure(timeout_code, timeout_message)))
 }

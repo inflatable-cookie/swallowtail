@@ -15,8 +15,9 @@ use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 use swallowtail_core::{SafeDiagnostic, SessionRef};
 use swallowtail_runtime::{
-    BoxFuture, CleanupOutcome, Deadline, DeadlineObservation, DebugObservationKind, HostServices,
-    ProcessHandle, ProcessInputChunk, RuntimeFailure,
+    BoxFuture, CleanupOutcome, ControlPriority, Controlled, Deadline, DeadlineObservation,
+    DebugObservationKind, HostServices, ProcessHandle, ProcessInputChunk, RuntimeFailure,
+    race_with_controls,
 };
 
 #[cfg(test)]
@@ -414,19 +415,10 @@ impl SidecarConnection {
     pub(crate) async fn close_session(&self, id: String, shutdown_deadline: Option<Deadline>) {
         let mut close = Box::pin(self.command(id.clone(), PiSdkSidecarCommand::Close, json!({})));
         let mut grace = self.close_acknowledgement_wait(shutdown_deadline);
-        let acknowledged = std::future::poll_fn(|context| {
-            if close.as_mut().poll(context).is_ready() {
-                return Poll::Ready(true);
-            }
-            if grace
-                .as_mut()
-                .is_some_and(|wait| wait.as_mut().poll(context).is_ready())
-            {
-                return Poll::Ready(false);
-            }
-            Poll::Pending
-        })
-        .await;
+        let acknowledged = matches!(
+            race_with_controls(&mut close, None, grace.as_mut(), ControlPriority::WorkFirst,).await,
+            Controlled::Completed(_)
+        );
         if !acknowledged {
             let mut pending = self.pending.lock().expect("sidecar pending lock poisoned");
             if pending.remove(&id).is_some() {

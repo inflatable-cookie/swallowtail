@@ -13,10 +13,10 @@ use super::{
 };
 use crate::CodexAppServerDriver;
 use crate::app_server::{INITIALIZE_TIMED_OUT, InitBound, InitControl, initialize_control};
-use crate::control_wait::Controlled;
 use crate::process_close::close_budget;
 use serde_json::Value;
 use swallowtail_core::PreflightPlan;
+use swallowtail_runtime::Controlled;
 use swallowtail_runtime::{
     CleanupOutcome, Deadline, HostServices, ImmediateCancellation, ProviderSessionOperationFailure,
     ProviderSessionOperationFailureStage, ScopeId,

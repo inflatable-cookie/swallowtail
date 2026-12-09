@@ -5,7 +5,7 @@
 //! bounded exchange. Pending work is capped, so a stalled consumer cannot
 //! make the sidecar an unbounded buffer.
 
-use self::stderr::StderrTail;
+use self::stderr::safe_excerpt;
 use super::failure::{failure, protocol_failure};
 use super::turn::SdkActiveTurn;
 use super::wire::{
@@ -86,7 +86,7 @@ pub(crate) struct SdkConnection {
     active_turn: Mutex<Option<Arc<SdkActiveTurn>>>,
     closed: AtomicBool,
     terminal_error: Mutex<Option<SafeDiagnostic>>,
-    stderr_tail: Mutex<StderrTail>,
+    stderr_tail: Mutex<swallowtail_runtime::StderrTail>,
     exit: Mutex<Option<ProcessExit>>,
     #[cfg(test)]
     send_registration_gate: Mutex<Option<Arc<(Barrier, Barrier)>>>,
@@ -102,7 +102,7 @@ impl SdkConnection {
             active_turn: Mutex::new(None),
             closed: AtomicBool::new(false),
             terminal_error: Mutex::new(None),
-            stderr_tail: Mutex::new(StderrTail::default()),
+            stderr_tail: Mutex::new(swallowtail_runtime::StderrTail::default()),
             exit: Mutex::new(None),
             #[cfg(test)]
             send_registration_gate: Mutex::new(None),
@@ -417,12 +417,12 @@ impl SdkConnection {
     }
 
     pub(crate) fn diagnostic_with_stderr(&self, diagnostic: SafeDiagnostic) -> SafeDiagnostic {
-        let Some(excerpt) = self
-            .stderr_tail
-            .lock()
-            .expect("SDK sidecar stderr-tail lock poisoned")
-            .excerpt()
-        else {
+        let Some(excerpt) = safe_excerpt(
+            &self
+                .stderr_tail
+                .lock()
+                .expect("SDK sidecar stderr-tail lock poisoned"),
+        ) else {
             return diagnostic;
         };
         SafeDiagnostic::new(

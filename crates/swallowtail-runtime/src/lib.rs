@@ -9,11 +9,13 @@
 mod activity;
 mod async_types;
 mod attachment;
+mod bounded_teardown;
 mod callback;
 mod cancellation;
 mod connection_lifecycle;
 mod consumer_route_projection;
 mod content;
+mod control_race;
 mod debug_observation;
 mod detachment;
 mod event;
@@ -32,6 +34,7 @@ mod idioms;
 mod input;
 mod installed_discovery;
 mod installed_executable;
+mod line_pump;
 mod ndjson;
 mod negotiated_session_options;
 mod network;
@@ -52,6 +55,7 @@ mod provider_session_import;
 mod provider_session_management;
 mod provider_session_operation;
 mod provider_session_reconciliation;
+mod reap_guardian;
 mod registered_tool;
 mod registration;
 mod roles;
@@ -87,6 +91,7 @@ pub use attachment::{
     AttachmentReadFailure, AttachmentRepresentation, AttachmentRole, LeaseCleanupAuthority,
     SharedAttachmentMaterialization, materialize_bounded_attachment, read_bounded_attachment,
 };
+pub use bounded_teardown::TeardownTimer;
 pub use callback::{
     CallbackAbandonment, CallbackExchange, CallbackFailureKind, CallbackOperationId,
     CallbackPayload, CallbackRequest, CallbackRequestKind, CallbackResponder, CallbackResponse,
@@ -140,6 +145,9 @@ pub use consumer_route_projection::{
     registered_capability_feature_id,
 };
 pub use content::OperationContent;
+pub use control_race::{
+    ControlPriority, Controlled, DeadlineBound, race_controls, race_with_controls,
+};
 pub use debug_observation::{
     DEBUG_DETAIL_TRUNCATED_SUFFIX, DebugObservation, DebugObservationKind, MAX_DEBUG_DETAIL_CHARS,
     failure_debug_observation,
@@ -195,6 +203,7 @@ pub use installed_executable::{
     DiscoveryCancellation, InstalledExecutableDiscoveryRequest, InstalledExecutableTarget,
     PreparationProbe, validate_installed_executable_discovery_services,
 };
+pub use line_pump::{PumpEnd, PumpSink, STDERR_TAIL_LIMIT, StderrTail, run_line_pump};
 pub use ndjson::{scan_lines, strip_carriage_return};
 pub use negotiated_session_options::{
     EffectiveReasoningSetup, NegotiatedReasoningSetup, NegotiatedSessionModelOption,
@@ -269,6 +278,9 @@ pub use provider_session_reconciliation::{
     ProviderSessionReconciliationRequest, bound_provider_session_replay_tail,
     validate_provider_session_reconciliation_execution,
     validate_provider_session_reconciliation_request,
+};
+pub use reap_guardian::{
+    OneShotSignal, ReapGuardian, ReapedTask, SignalFuture, TaskEvidence, TaskOwner, bounded_join,
 };
 pub use registered_tool::{
     AdmissionPhase, AdmissionVerdict, AdmittedAttemptId, AdmittedSessionId, AdmittedTaskId,

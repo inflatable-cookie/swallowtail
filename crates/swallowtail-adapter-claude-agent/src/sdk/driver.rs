@@ -11,13 +11,13 @@ pub use self::session::ClaudeAgentSdkSessionHandle;
 use self::validation::{
     resolve_effective_profile, validate_open, validate_resume, validate_session_profile_shape,
 };
-use crate::sdk::bounded::HostBound;
 use crate::sdk::connection::SdkConnection;
 use crate::sdk::failure::{failure, unsupported};
 use crate::sdk::guardian::OpenGuard;
 use crate::sdk::prepared::ClaudeAgentSdkSessionListing;
 use std::sync::{Arc, Mutex};
 use swallowtail_core::PreflightPlan;
+use swallowtail_runtime::DeadlineBound;
 use swallowtail_runtime::{
     BoxFuture, EnvironmentRef, HostServices, InteractiveSessionDriver, InteractiveSessionHandle,
     LoadSessionRequest, LoadedSession, OpenSessionRequest, ResumeSessionRequest, RuntimeFailure,
@@ -376,7 +376,7 @@ impl ClaudeAgentSdkDriver {
                 &self.mcp_servers,
             )?;
             validate_open(&plan, &request, &services, &self.credential, self.profile)?;
-            let bounded = HostBound::new(
+            let bounded = DeadlineBound::new(
                 services
                     .time()
                     .cloned()
@@ -425,7 +425,7 @@ impl ClaudeAgentSdkDriver {
             let (pending, listing) = match started {
                 Some(Ok(value)) => value,
                 Some(Err(error)) => {
-                    let cleaned = guard.fire(&bounded, &services).await.is_some();
+                    let cleaned = guard.fire(&bounded).await.is_some();
                     return Err(if cleaned {
                         error
                     } else {
@@ -436,7 +436,7 @@ impl ClaudeAgentSdkDriver {
                     });
                 }
                 None => {
-                    let cleaned = guard.fire(&bounded, &services).await.is_some();
+                    let cleaned = guard.fire(&bounded).await.is_some();
                     return Err(if cleaned {
                         failure(
                             "swallowtail.claude-agent.sdk.listing_timed_out",
@@ -451,7 +451,7 @@ impl ClaudeAgentSdkDriver {
                 }
             };
             pending.connection.begin_close().await;
-            let cleaned = guard.fire(&bounded, &services).await.is_some();
+            let cleaned = guard.fire(&bounded).await.is_some();
             if !cleaned {
                 return Err(failure(
                     "swallowtail.claude-agent.sdk.listing_cleanup_unconfirmed",
@@ -542,7 +542,7 @@ impl ClaudeAgentSdkDriver {
                 }
             }
             let deadline = request.deadline().expect("validated open deadline");
-            let bounded = HostBound::new(
+            let bounded = DeadlineBound::new(
                 services
                     .time()
                     .cloned()
@@ -627,7 +627,7 @@ impl ClaudeAgentSdkDriver {
                     // atomic transition. What this open acquired is already
                     // being terminated, so reporting success would be a lie.
                     None => {
-                        let report = guard.fire(&bounded, &services).await;
+                        let report = guard.fire(&bounded).await;
                         let cleanup = report.as_ref().map_or_else(
                             ClaudeAgentSdkFailedOpenCleanup::unconfirmed,
                             ClaudeAgentSdkFailedOpenCleanup::from_report,
@@ -647,7 +647,7 @@ impl ClaudeAgentSdkDriver {
                     // terminated at the deadline is reported as the deadline,
                     // not as whatever the collapsing connection said next.
                     let expired = bounded.expired() || guard.deadline_fired();
-                    let report = guard.fire(&bounded, &services).await;
+                    let report = guard.fire(&bounded).await;
                     let cleanup = report.as_ref().map_or_else(
                         ClaudeAgentSdkFailedOpenCleanup::unconfirmed,
                         ClaudeAgentSdkFailedOpenCleanup::from_report,
@@ -671,7 +671,7 @@ impl ClaudeAgentSdkDriver {
                     // The bound expired inside acquisition or startup. The
                     // guard still terminates and releases under host ownership;
                     // this future returns now either way.
-                    let report = guard.fire(&bounded, &services).await;
+                    let report = guard.fire(&bounded).await;
                     let cleanup = report.as_ref().map_or_else(
                         ClaudeAgentSdkFailedOpenCleanup::unconfirmed,
                         ClaudeAgentSdkFailedOpenCleanup::from_report,

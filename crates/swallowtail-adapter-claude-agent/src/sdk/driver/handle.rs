@@ -1,5 +1,4 @@
 use super::session::ActiveSlot;
-use crate::sdk::bounded::HostBound;
 use crate::sdk::connection::SdkConnection;
 use crate::sdk::failure::{command_rejected, failure};
 use crate::sdk::turn::SdkActiveTurn;
@@ -8,6 +7,7 @@ use serde_json::{Value, json};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use swallowtail_core::{CancellationScope, TurnRef};
+use swallowtail_runtime::DeadlineBound;
 use swallowtail_runtime::{
     BoxEventStream, BoxFuture, CallbackAbandonment, CallbackExchange, CancellationAcknowledgement,
     CancellationControl, CleanupOutcome, HarnessCommandResponse, HarnessScheduledMessage,
@@ -21,7 +21,7 @@ pub(super) struct TurnCancellation {
     connection: Arc<SdkConnection>,
     turn: Arc<SdkActiveTurn>,
     receipts_advertised: bool,
-    bounded: HostBound,
+    bounded: DeadlineBound,
     requested: AtomicBool,
 }
 
@@ -30,7 +30,7 @@ impl TurnCancellation {
         connection: Arc<SdkConnection>,
         turn: Arc<SdkActiveTurn>,
         receipts_advertised: bool,
-        bounded: HostBound,
+        bounded: DeadlineBound,
     ) -> Self {
         Self {
             connection,
@@ -170,7 +170,7 @@ pub(super) struct TurnBinding {
     pub(super) turn: Arc<SdkActiveTurn>,
     pub(super) active: ActiveSlot,
     pub(super) receipts_advertised: bool,
-    pub(super) bounded: HostBound,
+    pub(super) bounded: DeadlineBound,
 }
 
 impl ClaudeAgentSdkTurnHandle {

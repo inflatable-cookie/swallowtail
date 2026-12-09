@@ -595,6 +595,13 @@ pub swallowtail_runtime::ConsumerRouteValueKind::Observation
 pub swallowtail_runtime::ConsumerRouteValueKind::StructuredContent
 pub swallowtail_runtime::ConsumerRouteValueKind::StructuredDeclarations
 pub swallowtail_runtime::ConsumerRouteValueKind::StructuredOptions
+pub enum swallowtail_runtime::ControlPriority
+pub swallowtail_runtime::ControlPriority::ControlsFirst
+pub swallowtail_runtime::ControlPriority::WorkFirst
+pub enum swallowtail_runtime::Controlled<T>
+pub swallowtail_runtime::Controlled::Cancelled
+pub swallowtail_runtime::Controlled::Completed(T)
+pub swallowtail_runtime::Controlled::Deadline
 pub enum swallowtail_runtime::CredentialLease
 pub swallowtail_runtime::CredentialLease::Delegated(swallowtail_runtime::DelegatedCredential)
 pub swallowtail_runtime::CredentialLease::Secret(swallowtail_runtime::SecretLease)
@@ -1018,6 +1025,10 @@ pub swallowtail_runtime::SubagentStatus::Waiting
 pub enum swallowtail_runtime::SubjectObservationFailureKind
 pub swallowtail_runtime::SubjectObservationFailureKind::InstanceAbsent
 pub swallowtail_runtime::SubjectObservationFailureKind::Store
+pub enum swallowtail_runtime::TaskEvidence
+pub swallowtail_runtime::TaskEvidence::Joined
+pub swallowtail_runtime::TaskEvidence::Relinquished
+pub swallowtail_runtime::TaskEvidence::Unresolved
 pub enum swallowtail_runtime::TaskListItemPriority
 pub swallowtail_runtime::TaskListItemPriority::High
 pub swallowtail_runtime::TaskListItemPriority::Low
@@ -1596,6 +1607,12 @@ pub struct swallowtail_runtime::Deadline(_)
 impl swallowtail_runtime::Deadline
 pub const fn swallowtail_runtime::Deadline::at(swallowtail_runtime::MonotonicInstant) -> Self
 pub const fn swallowtail_runtime::Deadline::instant(self) -> swallowtail_runtime::MonotonicInstant
+pub struct swallowtail_runtime::DeadlineBound
+impl swallowtail_runtime::DeadlineBound
+pub const fn swallowtail_runtime::DeadlineBound::deadline(&self) -> swallowtail_runtime::Deadline
+pub fn swallowtail_runtime::DeadlineBound::expired(&self) -> bool
+pub fn swallowtail_runtime::DeadlineBound::new(alloc::sync::Arc<dyn swallowtail_runtime::TimeService>, swallowtail_runtime::Deadline) -> Self
+pub async fn swallowtail_runtime::DeadlineBound::run<F: core::future::future::Future>(&self, F) -> core::option::Option<<F as core::future::future::Future>::Output>
 pub struct swallowtail_runtime::DeadlineObservation
 impl swallowtail_runtime::DeadlineObservation
 pub const fn swallowtail_runtime::DeadlineObservation::deadline(self) -> swallowtail_runtime::Deadline
@@ -2083,6 +2100,11 @@ pub const fn swallowtail_runtime::NetworkGrant::authorized(&self) -> &swallowtai
 pub const fn swallowtail_runtime::NetworkGrant::endpoint(&self) -> &swallowtail_runtime::EndpointRef
 pub const fn swallowtail_runtime::NetworkGrant::new(swallowtail_runtime::ScopeId, swallowtail_runtime::EndpointRef, swallowtail_core::runtime_identity::EndpointAudience, swallowtail_runtime::AuthorizedEndpoint) -> Self
 pub const fn swallowtail_runtime::NetworkGrant::scope(&self) -> &swallowtail_runtime::ScopeId
+pub struct swallowtail_runtime::OneShotSignal
+impl swallowtail_runtime::OneShotSignal
+pub fn swallowtail_runtime::OneShotSignal::future(&alloc::sync::Arc<Self>) -> swallowtail_runtime::SignalFuture
+pub fn swallowtail_runtime::OneShotSignal::new() -> alloc::sync::Arc<Self>
+pub fn swallowtail_runtime::OneShotSignal::trigger(&self)
 pub struct swallowtail_runtime::OpenSessionRequest
 impl swallowtail_runtime::OpenSessionRequest
 pub const fn swallowtail_runtime::OpenSessionRequest::access_policy(&self) -> &swallowtail_core::session_access::SessionAccessPolicy
@@ -2545,6 +2567,9 @@ pub const fn swallowtail_runtime::ProviderSessionReconciliationRequest::cancella
 pub fn swallowtail_runtime::ProviderSessionReconciliationRequest::from_plan(swallowtail_runtime::RequestId, &swallowtail_runtime::ProviderSessionReconciliationPlan) -> core::result::Result<Self, swallowtail_runtime::RuntimeFailure>
 pub fn swallowtail_runtime::ProviderSessionReconciliationRequest::new(swallowtail_runtime::RequestId, &swallowtail_runtime::ProviderSessionReconciliationPlan, alloc::sync::Arc<swallowtail_runtime::ImmediateCancellation>) -> core::result::Result<Self, swallowtail_runtime::RuntimeFailure>
 pub const fn swallowtail_runtime::ProviderSessionReconciliationRequest::request_id(&self) -> &swallowtail_runtime::RequestId
+pub struct swallowtail_runtime::PumpEnd
+pub swallowtail_runtime::PumpEnd::exit: core::result::Result<swallowtail_runtime::ProcessExit, swallowtail_runtime::RuntimeFailure>
+pub swallowtail_runtime::PumpEnd::failure: core::option::Option<swallowtail_runtime::RuntimeFailure>
 pub struct swallowtail_runtime::ReadinessRefreshFailure
 impl swallowtail_runtime::ReadinessRefreshFailure
 pub const fn swallowtail_runtime::ReadinessRefreshFailure::diagnostic(&self) -> &swallowtail_core::diagnostic::SafeDiagnostic
@@ -2557,6 +2582,21 @@ impl swallowtail_runtime::ReadinessRefreshRequest
 pub const fn swallowtail_runtime::ReadinessRefreshRequest::access_status(&self) -> &swallowtail_core::access::AccessStatus
 pub const fn swallowtail_runtime::ReadinessRefreshRequest::instance_id(&self) -> &swallowtail_core::runtime_identity::ConfiguredInstanceId
 pub const fn swallowtail_runtime::ReadinessRefreshRequest::new(swallowtail_core::runtime_identity::ConfiguredInstanceId, swallowtail_core::access::AccessStatus) -> Self
+pub struct swallowtail_runtime::ReapGuardian<W, R>
+impl<W: core::marker::Send + 'static, R: core::marker::Send + 'static> swallowtail_runtime::ReapGuardian<W, R>
+pub fn swallowtail_runtime::ReapGuardian<W, R>::activate(&self, W)
+pub fn swallowtail_runtime::ReapGuardian<W, R>::arm(&swallowtail_runtime::HostServices, alloc::boxed::Box<dyn swallowtail_runtime::TaskReapReservation>, swallowtail_runtime::ScopeId, impl core::ops::function::FnOnce(W) -> swallowtail_runtime::BoxFuture<'static, R> + core::marker::Send + 'static) -> core::result::Result<Self, swallowtail_runtime::RuntimeFailure>
+pub async fn swallowtail_runtime::ReapGuardian<W, R>::finish(&self) -> core::option::Option<R>
+pub async fn swallowtail_runtime::ReapGuardian<W, R>::settle(&self, &swallowtail_runtime::DeadlineBound) -> core::option::Option<R>
+impl<W, R> core::ops::drop::Drop for swallowtail_runtime::ReapGuardian<W, R>
+pub fn swallowtail_runtime::ReapGuardian<W, R>::drop(&mut self)
+pub struct swallowtail_runtime::ReapedTask
+impl swallowtail_runtime::ReapedTask
+pub async fn swallowtail_runtime::ReapedTask::join_when_finished(&self) -> core::result::Result<(), swallowtail_runtime::RuntimeFailure>
+pub async fn swallowtail_runtime::ReapedTask::join_within(&self, &swallowtail_runtime::DeadlineBound) -> core::option::Option<swallowtail_runtime::TaskEvidence>
+pub fn swallowtail_runtime::ReapedTask::new(&swallowtail_runtime::HostServices, swallowtail_runtime::ScopeId, alloc::boxed::Box<dyn swallowtail_runtime::JoinedTask>) -> Self
+impl core::ops::drop::Drop for swallowtail_runtime::ReapedTask
+pub fn swallowtail_runtime::ReapedTask::drop(&mut self)
 pub struct swallowtail_runtime::RegisteredCapabilityProjectionInput<'a>
 impl<'a> swallowtail_runtime::RegisteredCapabilityProjectionInput<'a>
 pub const fn swallowtail_runtime::RegisteredCapabilityProjectionInput<'a>::new(swallowtail_runtime::ConsumerRouteApplicability, swallowtail_runtime::ConsumerRouteProjectionSourceIdentity, &'a swallowtail_runtime::RegisteredToolSelection, &'a swallowtail_runtime::RegisteredToolReadiness) -> Self
@@ -3280,6 +3320,16 @@ impl swallowtail_runtime::SignInStartRequest
 pub fn swallowtail_runtime::SignInStartRequest::new(swallowtail_runtime::ScopeId, swallowtail_core::runtime_identity::ConfiguredInstanceId, swallowtail_core::runtime_identity::IntegrationFamilyId, swallowtail_core::connection_lifecycle::identity::AddableRouteId, swallowtail_runtime::SignInAuthorityBinding, swallowtail_runtime::SignInMethod) -> Self
 pub fn swallowtail_runtime::SignInStartRequest::with_credential_authority(self, impl core::ops::function::Fn(&swallowtail_runtime::ScopeId, &swallowtail_core::runtime_identity::CredentialRef) -> core::result::Result<swallowtail_core::access::AccessProfile, swallowtail_runtime::RuntimeFailure> + core::marker::Send + core::marker::Sync + 'static) -> Self
 pub const fn swallowtail_runtime::SignInStartRequest::with_deadline(self, swallowtail_runtime::Deadline) -> Self
+pub struct swallowtail_runtime::SignalFuture(_)
+impl core::future::future::Future for swallowtail_runtime::SignalFuture
+pub type swallowtail_runtime::SignalFuture::Output = ()
+pub fn swallowtail_runtime::SignalFuture::poll(core::pin::Pin<&mut Self>, &mut core::task::wake::Context<'_>) -> core::task::poll::Poll<Self::Output>
+pub struct swallowtail_runtime::StderrTail
+impl swallowtail_runtime::StderrTail
+pub fn swallowtail_runtime::StderrTail::append(&mut self, &[u8])
+pub fn swallowtail_runtime::StderrTail::bytes(&self) -> &[u8]
+pub fn swallowtail_runtime::StderrTail::take(&mut self) -> alloc::vec::Vec<u8>
+pub const fn swallowtail_runtime::StderrTail::was_truncated(&self) -> bool
 pub struct swallowtail_runtime::StructuredOutputDescriptor
 impl swallowtail_runtime::StructuredOutputDescriptor
 pub fn swallowtail_runtime::StructuredOutputDescriptor::dialect(&self) -> &str
@@ -3386,6 +3436,17 @@ pub fn swallowtail_runtime::TaskListSnapshot::items(&self) -> impl core::iter::t
 pub fn swallowtail_runtime::TaskListSnapshot::new(impl core::iter::traits::collect::IntoIterator<Item = swallowtail_runtime::TaskListItem>, usize, usize) -> core::result::Result<Self, swallowtail_runtime::InvalidActivityRecord>
 impl core::fmt::Debug for swallowtail_runtime::TaskListSnapshot
 pub fn swallowtail_runtime::TaskListSnapshot::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct swallowtail_runtime::TaskOwner<'a>
+impl<'a> swallowtail_runtime::TaskOwner<'a>
+pub const fn swallowtail_runtime::TaskOwner<'a>::new(&'a swallowtail_runtime::HostServices, &'a swallowtail_core::runtime_identity::ExecutionHostId, &'a swallowtail_runtime::ScopeId) -> Self
+pub fn swallowtail_runtime::TaskOwner<'a>::transfer(&self, alloc::boxed::Box<dyn swallowtail_runtime::JoinedTask>) -> core::result::Result<swallowtail_runtime::TaskRelinquishOutcome, alloc::boxed::Box<dyn swallowtail_runtime::JoinedTask>>
+pub struct swallowtail_runtime::TeardownTimer
+impl swallowtail_runtime::TeardownTimer
+pub fn swallowtail_runtime::TeardownTimer::capped_by(self, core::option::Option<swallowtail_runtime::Deadline>) -> Self
+pub fn swallowtail_runtime::TeardownTimer::from_services(&swallowtail_runtime::HostServices, core::time::Duration) -> Self
+pub fn swallowtail_runtime::TeardownTimer::has_clock(&self) -> bool
+pub fn swallowtail_runtime::TeardownTimer::new(core::option::Option<alloc::sync::Arc<dyn swallowtail_runtime::TimeService>>, core::time::Duration) -> Self
+pub async fn swallowtail_runtime::TeardownTimer::race<T>(&mut self, impl core::future::future::Future<Output = T>) -> core::option::Option<T>
 pub struct swallowtail_runtime::TerminalAlreadySet
 impl core::convert::From<swallowtail_runtime::TerminalAlreadySet> for swallowtail_runtime::RuntimeFailure
 pub fn swallowtail_runtime::RuntimeFailure::from(swallowtail_runtime::TerminalAlreadySet) -> Self
@@ -3690,6 +3751,7 @@ pub const swallowtail_runtime::REGISTERED_TOOL_TRANSPORT_SEMANTIC_ID: &str
 pub const swallowtail_runtime::ROUTE_DIMENSION_UNSUPPORTED_CODE: &str
 pub const swallowtail_runtime::SCHEDULING_WITHHELD_CODE: &str
 pub const swallowtail_runtime::SELECTED_SKILL_BUNDLE_SEMANTIC_ID: &str
+pub const swallowtail_runtime::STDERR_TAIL_LIMIT: usize
 pub const swallowtail_runtime::WATCHER_BRIDGE_BEARER_BYTE_LEN: usize
 pub const swallowtail_runtime::WATCHER_BRIDGE_HTTP_PATH: &str
 pub const swallowtail_runtime::WATCHER_BRIDGE_INITIALIZED_NOTIFICATION: &str
@@ -3830,6 +3892,11 @@ pub fn swallowtail_runtime::ProviderSessionManagementDriver::delete_session(&sel
 pub fn swallowtail_runtime::ProviderSessionManagementDriver::restore_session(&self, swallowtail_runtime::ProviderSessionManagementPlan, swallowtail_runtime::RestoreProviderSessionRequest, swallowtail_runtime::HostServices) -> swallowtail_runtime::BoxFuture<'_, core::result::Result<swallowtail_runtime::ProviderSessionManagementOutcome, swallowtail_runtime::RuntimeFailure>>
 pub trait swallowtail_runtime::ProviderSessionReconciliationDriver: core::marker::Send + core::marker::Sync
 pub fn swallowtail_runtime::ProviderSessionReconciliationDriver::reconcile_provider_session(&self, swallowtail_runtime::ProviderSessionReconciliationPlan, swallowtail_runtime::ProviderSessionReconciliationRequest, swallowtail_runtime::HostServices) -> swallowtail_runtime::BoxFuture<'_, core::result::Result<swallowtail_runtime::ProviderSessionReconciliationOutcome, swallowtail_runtime::RuntimeFailure>>
+pub trait swallowtail_runtime::PumpSink: core::marker::Send
+pub fn swallowtail_runtime::PumpSink::finish(&mut self) -> swallowtail_runtime::BoxFuture<'_, core::result::Result<(), swallowtail_runtime::RuntimeFailure>>
+pub fn swallowtail_runtime::PumpSink::read_failed(&mut self, &swallowtail_runtime::RuntimeFailure)
+pub fn swallowtail_runtime::PumpSink::stderr(&mut self, &[u8])
+pub fn swallowtail_runtime::PumpSink::stdout<'a>(&'a mut self, &'a [u8]) -> swallowtail_runtime::BoxFuture<'a, core::result::Result<(), swallowtail_runtime::RuntimeFailure>>
 pub trait swallowtail_runtime::RegisteredToolBridgeHostService: core::marker::Send + core::marker::Sync
 pub fn swallowtail_runtime::RegisteredToolBridgeHostService::close(&self, swallowtail_runtime::RegisteredToolBridgeLease, swallowtail_runtime::RegisteredToolCleanupCause) -> swallowtail_runtime::BoxFuture<'_, core::result::Result<swallowtail_runtime::CleanupOutcome, swallowtail_runtime::RuntimeFailure>>
 pub fn swallowtail_runtime::RegisteredToolBridgeHostService::completion_gate(&self, &swallowtail_runtime::RegisteredToolBridgeLease) -> swallowtail_runtime::BoxFuture<'_, core::result::Result<swallowtail_runtime::RegisteredToolCompletionState, swallowtail_runtime::RuntimeFailure>>
@@ -3922,6 +3989,7 @@ pub fn swallowtail_runtime::apply_stored_model_presentation_overlay(&dyn swallow
 pub fn swallowtail_runtime::base_requirements(swallowtail_core::runtime_identity::ExecutionLayer, swallowtail_core::runtime_identity::OperationShape, swallowtail_core::runtime_identity::DriverRole, &swallowtail_core::instance::ConfiguredInstance, &swallowtail_core::access::AccessProfile, impl core::iter::traits::collect::IntoIterator<Item = swallowtail_core::access::CredentialState>, impl core::iter::traits::collect::IntoIterator<Item = swallowtail_core::requirement::CapabilityRequirement>) -> swallowtail_core::requirement::operation::OperationRequirements
 pub fn swallowtail_runtime::bound_provider_session_replay_tail(alloc::vec::Vec<swallowtail_runtime::SessionReplayItem>, swallowtail_runtime::ProviderSessionReconciliationBounds) -> (alloc::vec::Vec<swallowtail_runtime::SessionReplayItem>, bool)
 pub fn swallowtail_runtime::bound_session_cleanup(swallowtail_core::runtime_identity::ExecutionHostId, swallowtail_runtime::SessionCleanupRequest, swallowtail_runtime::HostServices, swallowtail_runtime::BoxFuture<'static, swallowtail_runtime::CleanupOutcome>) -> swallowtail_runtime::BoxFuture<'static, swallowtail_runtime::CleanupOutcome>
+pub async fn swallowtail_runtime::bounded_join(&swallowtail_runtime::DeadlineBound, &swallowtail_runtime::TaskOwner<'_>, alloc::boxed::Box<dyn swallowtail_runtime::JoinedTask>) -> swallowtail_runtime::TaskEvidence
 pub fn swallowtail_runtime::build_plan(&swallowtail_core::registration::DriverDescriptor, &swallowtail_core::instance::ConfiguredInstance, core::option::Option<&swallowtail_core::instance::ModelRoute>, &swallowtail_core::requirement::operation::OperationRequirements, &swallowtail_core::access::AccessProfile, &swallowtail_core::access::AccessStatus, impl core::iter::traits::collect::IntoIterator<Item = swallowtail_core::runtime_identity::HostServiceKind>) -> core::result::Result<swallowtail_core::preflight::PreflightPlan, swallowtail_runtime::PreparationFailure>
 pub fn swallowtail_runtime::cancel_sign_in(swallowtail_runtime::SignInSession, &swallowtail_runtime::HostServices) -> core::result::Result<swallowtail_runtime::SignInStatus, (swallowtail_runtime::SignInFailure, swallowtail_runtime::SignInSession)>
 pub async fn swallowtail_runtime::cancel_sign_in_async(swallowtail_runtime::SignInSession, &swallowtail_runtime::HostServices) -> core::result::Result<swallowtail_runtime::SignInStatus, swallowtail_runtime::SignInFailure>
@@ -3953,11 +4021,14 @@ pub fn swallowtail_runtime::probe_runtime_failure(&swallowtail_runtime::RuntimeF
 pub fn swallowtail_runtime::project_registered_capability(swallowtail_runtime::RegisteredCapabilityProjectionInput<'_>) -> core::result::Result<swallowtail_runtime::ConsumerRouteProjectionContribution, swallowtail_runtime::ConsumerRouteProjectionFailure>
 pub fn swallowtail_runtime::project_watcher_activity(&swallowtail_runtime::RuntimeTurnId, &swallowtail_runtime::WatcherSnapshot) -> core::result::Result<swallowtail_runtime::WatcherActivityProjection, swallowtail_runtime::WatcherActivityProjectionFailure>
 pub fn swallowtail_runtime::provider_status(swallowtail_runtime::RuntimeFailure) -> swallowtail_runtime::TerminalStatus
+pub async fn swallowtail_runtime::race_controls<T>(impl core::future::future::Future<Output = T>, core::option::Option<&swallowtail_runtime::ImmediateCancellation>, core::option::Option<swallowtail_runtime::BoxFuture<'_, swallowtail_runtime::DeadlineObservation>>) -> swallowtail_runtime::Controlled<T>
+pub async fn swallowtail_runtime::race_with_controls<T>(impl core::future::future::Future<Output = T>, core::option::Option<&mut swallowtail_runtime::BoxFuture<'_, ()>>, core::option::Option<&mut swallowtail_runtime::BoxFuture<'_, swallowtail_runtime::DeadlineObservation>>, swallowtail_runtime::ControlPriority) -> swallowtail_runtime::Controlled<T>
 pub fn swallowtail_runtime::read_bounded_attachment(&str, u64) -> core::result::Result<alloc::vec::Vec<u8>, swallowtail_runtime::AttachmentReadFailure>
 pub fn swallowtail_runtime::refresh_readiness(&dyn swallowtail_runtime::ConnectionLifecycleStore, swallowtail_runtime::ReadinessRefreshRequest) -> core::result::Result<swallowtail_core::connection_lifecycle::records::AdmittedInstanceRecord, swallowtail_runtime::ReadinessRefreshFailure>
 pub fn swallowtail_runtime::registered_capability_control_id(&str, &swallowtail_runtime::RegisteredToolProtocolVersion, &str) -> core::result::Result<swallowtail_runtime::ConsumerRouteControlId, swallowtail_runtime::ConsumerRouteProjectionFailure>
 pub fn swallowtail_runtime::registered_capability_feature_id(&str, &swallowtail_runtime::RegisteredToolProtocolVersion, &str) -> core::result::Result<swallowtail_runtime::ConsumerRouteFeatureId, swallowtail_runtime::ConsumerRouteProjectionFailure>
 pub fn swallowtail_runtime::resolve_idiom_instructions(&swallowtail_runtime::HostServices, &swallowtail_runtime::SessionOptions) -> core::result::Result<core::option::Option<swallowtail_runtime::OperationContent>, swallowtail_runtime::IdiomSourceUnavailable>
+pub async fn swallowtail_runtime::run_line_pump<S: swallowtail_runtime::PumpSink + ?core::marker::Sized>(&dyn swallowtail_runtime::ProcessHandle, &mut S, impl core::ops::function::FnOnce(core::option::Option<&swallowtail_runtime::RuntimeFailure>)) -> swallowtail_runtime::PumpEnd
 pub fn swallowtail_runtime::runtime_event_channel(usize) -> core::result::Result<(swallowtail_runtime::RuntimeEventSender, swallowtail_runtime::RuntimeEventStream), swallowtail_runtime::RuntimeFailure>
 pub fn swallowtail_runtime::scan_lines<E>(&mut alloc::vec::Vec<u8>, &[u8], usize, impl core::ops::function::Fn() -> E, impl core::ops::function::FnMut(&[u8]) -> core::result::Result<(), E>) -> core::result::Result<(), E>
 pub fn swallowtail_runtime::settled_session_plans_share_binding(&swallowtail_core::preflight::PreflightPlan, &swallowtail_core::preflight::PreflightPlan) -> bool

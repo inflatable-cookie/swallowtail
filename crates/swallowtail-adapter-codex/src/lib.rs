@@ -20,7 +20,6 @@ mod app_server_activity;
 mod callback_exchange;
 mod cli_version;
 mod consumer_route_projection;
-mod control_wait;
 mod discovery;
 mod exec;
 mod exec_activity;

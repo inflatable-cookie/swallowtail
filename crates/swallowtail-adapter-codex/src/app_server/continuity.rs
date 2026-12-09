@@ -1,4 +1,4 @@
-use crate::control_wait::{Controlled, wait_controlled_optional};
+use swallowtail_runtime::{Controlled, race_controls};
 use crate::process_close::{AppServerTask, CloseBudget};
 use std::collections::BTreeSet;
 
@@ -83,7 +83,7 @@ impl CodexAppServerDriver {
             ),
             None => None,
         };
-        let initialized = wait_controlled_optional(
+        let initialized = race_controls(
             connection.initialize(bound.experimental_api),
             bound.cancellation,
             deadline,

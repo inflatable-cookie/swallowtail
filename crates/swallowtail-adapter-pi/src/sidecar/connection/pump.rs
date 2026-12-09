@@ -3,82 +3,96 @@ use crate::sidecar::failure::{failure, protocol_failure};
 use crate::sidecar::wire::{PiSdkSidecarDecoder, PiSdkSidecarEvent, PiSdkSidecarRecord};
 use std::sync::Arc;
 use swallowtail_core::SafeDiagnostic;
-use swallowtail_runtime::{CleanupOutcome, ProcessOutputStream, RuntimeFailure};
+use swallowtail_runtime::{BoxFuture, CleanupOutcome, PumpSink, RuntimeFailure, run_line_pump};
 
-impl SidecarConnection {
-    pub(crate) async fn pump(self: std::sync::Arc<Self>) {
-        let mut decoder = PiSdkSidecarDecoder::new();
-        let mut transport_failure = None;
-        loop {
-            match self.process.read_output().await {
-                Ok(Some(chunk)) if chunk.stream() == ProcessOutputStream::Stdout => {
-                    match decoder.push(chunk.bytes()) {
-                        Ok(records) => {
-                            let mut completions = Vec::new();
-                            for record in records {
-                                match self.dispatch(record) {
-                                    Ok(Some(completion)) => completions.push(completion),
-                                    Ok(None) => {}
-                                    Err(error) => {
-                                        self.emit_protocol_debug(
-                                            &error,
-                                            "sdk-sidecar.pump.dispatch",
-                                        );
-                                        for (sender, _) in completions.drain(..) {
-                                            sender.complete(Err(error.clone()));
-                                        }
-                                        transport_failure = Some(error);
-                                        break;
-                                    }
-                                }
-                            }
-                            for (sender, result) in completions {
-                                sender.complete(Ok(result));
-                            }
-                        }
-                        Err(_) => {
-                            let error = protocol_failure();
-                            self.emit_protocol_debug(&error, "sdk-sidecar.pump.decode");
-                            transport_failure = Some(error);
-                        }
-                    }
-                    if transport_failure.is_some() {
-                        break;
-                    }
-                }
-                // Sidecar stderr carries only bounded host-owned diagnostics;
-                // chunks are dropped without inspection.
-                Ok(Some(_)) => {}
-                Ok(None) => break,
+/// Decodes one sidecar's stdout into records and dispatches them.
+struct SidecarPumpSink<'a> {
+    connection: &'a Arc<SidecarConnection>,
+    decoder: PiSdkSidecarDecoder,
+}
+
+impl PumpSink for SidecarPumpSink<'_> {
+    fn stdout<'a>(&'a mut self, bytes: &'a [u8]) -> BoxFuture<'a, Result<(), RuntimeFailure>> {
+        let result = match self.decoder.push(bytes) {
+            Ok(records) => self.dispatch_records(records),
+            Err(_) => {
+                let error = protocol_failure();
+                self.connection
+                    .emit_protocol_debug(&error, "sdk-sidecar.pump.decode");
+                Err(error)
+            }
+        };
+        Box::pin(async move { result })
+    }
+
+    // Sidecar stderr carries only bounded host-owned diagnostics; chunks are
+    // dropped without inspection.
+    fn stderr(&mut self, _: &[u8]) {}
+
+    fn read_failed(&mut self, error: &RuntimeFailure) {
+        self.connection
+            .emit_protocol_debug(error, "sdk-sidecar.pump.read");
+    }
+
+    fn finish(&mut self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
+        let decoder = std::mem::replace(&mut self.decoder, PiSdkSidecarDecoder::new());
+        let result = if decoder.finish().is_err() {
+            let error = protocol_failure();
+            self.connection
+                .emit_protocol_debug(&error, "sdk-sidecar.pump.finish");
+            Err(error)
+        } else {
+            Ok(())
+        };
+        Box::pin(async move { result })
+    }
+}
+
+impl SidecarPumpSink<'_> {
+    fn dispatch_records(&self, records: Vec<PiSdkSidecarRecord>) -> Result<(), RuntimeFailure> {
+        let mut completions = Vec::new();
+        for record in records {
+            match self.connection.dispatch(record) {
+                Ok(Some(completion)) => completions.push(completion),
+                Ok(None) => {}
                 Err(error) => {
-                    self.emit_protocol_debug(&error, "sdk-sidecar.pump.read");
-                    transport_failure = Some(error);
-                    break;
+                    self.connection
+                        .emit_protocol_debug(&error, "sdk-sidecar.pump.dispatch");
+                    for (sender, _) in completions {
+                        sender.complete(Err(error.clone()));
+                    }
+                    return Err(error);
                 }
             }
         }
-        if transport_failure.is_none() && decoder.finish().is_err() {
-            let error = protocol_failure();
-            self.emit_protocol_debug(&error, "sdk-sidecar.pump.finish");
-            transport_failure = Some(error);
+        for (sender, result) in completions {
+            sender.complete(Ok(result));
         }
-        let needs_stop = transport_failure.is_some();
-        let error = transport_failure.unwrap_or_else(|| {
-            failure(
-                "swallowtail.pi.sdk-sidecar.connection_ended",
-                "Pi SDK sidecar connection ended",
-            )
-        });
-        // No response can arrive after this pump has ended. Close command
-        // admission and resolve existing waiters before force-stop or process
-        // wait can suspend, so a later command cannot register against a dead
-        // reader and hang the load.
-        self.fail_connection(&error);
-        if needs_stop {
-            let _ = self.process.force_stop().await;
-        }
-        let waited = self.process.wait().await;
-        let cleanup = match waited {
+        Ok(())
+    }
+}
+
+impl SidecarConnection {
+    pub(crate) async fn pump(self: std::sync::Arc<Self>) {
+        let mut sink = SidecarPumpSink {
+            connection: &self,
+            decoder: PiSdkSidecarDecoder::new(),
+        };
+        let end = run_line_pump(self.process.as_ref(), &mut sink, |observed| {
+            let error = observed.cloned().unwrap_or_else(|| {
+                failure(
+                    "swallowtail.pi.sdk-sidecar.connection_ended",
+                    "Pi SDK sidecar connection ended",
+                )
+            });
+            // No response can arrive after this pump has ended. Close command
+            // admission and resolve existing waiters before force-stop or
+            // process wait can suspend, so a later command cannot register
+            // against a dead reader and hang the load.
+            self.fail_connection(&error);
+        })
+        .await;
+        let cleanup = match end.exit {
             Ok(exit) if exit.success() => CleanupOutcome::Clean,
             Ok(_) | Err(_) => CleanupOutcome::Failed(SafeDiagnostic::new(
                 "swallowtail.pi.sdk-sidecar.process_cleanup_failed",

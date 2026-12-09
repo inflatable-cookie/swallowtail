@@ -13,8 +13,7 @@
 //! and is refused, and a shutdown that begins after the grant still cannot
 //! refuse the handoff.
 
-use super::{TaskEvidence, TaskOwner, bounded_join, reserve_reap, spawn_reserved};
-use crate::sdk::bounded::HostBound;
+use super::{reserve_reap, spawn_reserved};
 use futures_executor::block_on;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -23,8 +22,8 @@ use std::time::{Duration, Instant};
 use swallowtail_core::ExecutionHostId;
 use swallowtail_host_local::{LocalHostServices, LocalProcessHost, LocalProcessLimits};
 use swallowtail_runtime::{
-    BoxFuture, Deadline, DeadlineObservation, HostServices, JoinedTask, MonotonicInstant, ScopeId,
-    TimeService,
+    BoxFuture, Deadline, DeadlineBound, DeadlineObservation, HostServices, JoinedTask,
+    MonotonicInstant, ScopeId, TaskEvidence, TaskOwner, TimeService, bounded_join,
 };
 
 /// A clock whose deadline is always already observed, so the bound is the only
@@ -102,8 +101,8 @@ fn unreserved_stalled_task(services: &HostServices, gate: &Arc<Gate>) -> Box<dyn
         .expect("local task service spawns")
 }
 
-fn bound() -> HostBound {
-    HostBound::new(
+fn bound() -> DeadlineBound {
+    DeadlineBound::new(
         Arc::new(ElapsedTime),
         Deadline::at(MonotonicInstant::from_ticks(1)),
     )

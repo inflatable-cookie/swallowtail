@@ -23,63 +23,12 @@ impl RpcConnection {
     }
 
     async fn pump_body(&self) {
-        let mut pending_bytes = Vec::new();
-        let mut protocol_failure = None;
-        loop {
-            match self.process.read_output().await {
-                Ok(Some(chunk)) if chunk.stream() == ProcessOutputStream::Stdout => {
-                    let mut lines = Vec::new();
-                    let scanned = swallowtail_runtime::scan_lines(
-                        &mut pending_bytes,
-                        chunk.bytes(),
-                        MAX_STDOUT_LINE_BYTES,
-                        line_too_large,
-                        |line| {
-                            lines.push(swallowtail_runtime::strip_carriage_return(line).to_vec());
-                            Ok(())
-                        },
-                    );
-                    // Every line that completed before an oversized line is
-                    // dispatched in arrival order, so the framing bound is the
-                    // only thing that ends a chunk early.
-                    for line in lines {
-                        if let Err(error) = self.dispatch(&line).await {
-                            let error = with_inbound_context(error, &line);
-                            self.emit_malformed_inbound_debug(&error, &line);
-                            protocol_failure = Some(error);
-                            break;
-                        }
-                    }
-                    if protocol_failure.is_none()
-                        && let Err(error) = scanned
-                    {
-                        protocol_failure = Some(error);
-                    }
-                    if protocol_failure.is_some() {
-                        break;
-                    }
-                }
-                Ok(Some(chunk)) => self.record_stderr(chunk.bytes()),
-                Ok(None) => break,
-                Err(error) => {
-                    protocol_failure = Some(error);
-                    break;
-                }
-            }
-        }
-        if protocol_failure.is_none()
-            && !pending_bytes.is_empty()
-            && let Err(error) = self.dispatch(&pending_bytes).await
-        {
-            let error = with_inbound_context(error, &pending_bytes);
-            self.emit_malformed_inbound_debug(&error, &pending_bytes);
-            protocol_failure = Some(error);
-        }
-        if protocol_failure.is_some() {
-            let _ = self.process.force_stop().await;
-        }
-        let exit = self.process.wait().await;
-        self.finish_pump(exit.is_ok(), protocol_failure);
+        let mut sink = RpcPumpSink {
+            connection: self,
+            pending_bytes: Vec::new(),
+        };
+        let end = swallowtail_runtime::run_line_pump(self.process.as_ref(), &mut sink, |_| {}).await;
+        self.finish_pump(end.exit.is_ok(), end.failure);
     }
 
     fn finish_pump_aborted(&self) {
@@ -312,25 +261,19 @@ impl RpcConnection {
     }
 
     fn record_stderr(&self, bytes: &[u8]) {
-        let mut tail = self
-            .stderr_tail
+        self.stderr_tail
             .lock()
-            .expect("RPC stderr-tail lock poisoned");
-        tail.extend_from_slice(bytes);
-        if tail.len() > MAX_STDERR_TAIL_BYTES {
-            let overflow = tail.len() - MAX_STDERR_TAIL_BYTES;
-            tail.drain(..overflow);
-        }
+            .expect("RPC stderr-tail lock poisoned")
+            .append(bytes);
     }
 
     fn protocol_terminal(&self, error: &RuntimeFailure) -> SafeDiagnostic {
         let diagnostic = error.diagnostic();
-        let tail = std::mem::take(
-            &mut *self
-                .stderr_tail
-                .lock()
-                .expect("RPC stderr-tail lock poisoned"),
-        );
+        let tail = self
+            .stderr_tail
+            .lock()
+            .expect("RPC stderr-tail lock poisoned")
+            .take();
         // The stderr tail is raw provider output: it goes only to the opt-in
         // debug observer, never into the public diagnostic.
         if let Some(excerpt) = sanitize_stderr(&tail, false) {
@@ -385,7 +328,6 @@ impl RpcConnection {
     }
 }
 
-const MAX_STDERR_TAIL_BYTES: usize = 2048;
 const MAX_METHOD_CHARS: usize = 64;
 
 fn with_inbound_context(error: RuntimeFailure, line: &[u8]) -> RuntimeFailure {
@@ -422,4 +364,63 @@ fn bounded_method(method: &str) -> String {
         bounded.push_str("...");
     }
     bounded
+}
+
+/// Feeds one app-server's stdout through line framing into request dispatch.
+struct RpcPumpSink<'a> {
+    connection: &'a RpcConnection,
+    /// The trailing partial line held between chunks.
+    pending_bytes: Vec<u8>,
+}
+
+impl RpcPumpSink<'_> {
+    async fn dispatch_line(&self, line: &[u8]) -> Result<(), RuntimeFailure> {
+        match self.connection.dispatch(line).await {
+            Ok(()) => Ok(()),
+            Err(error) => {
+                let error = with_inbound_context(error, line);
+                self.connection.emit_malformed_inbound_debug(&error, line);
+                Err(error)
+            }
+        }
+    }
+}
+
+impl swallowtail_runtime::PumpSink for RpcPumpSink<'_> {
+    fn stdout<'a>(&'a mut self, bytes: &'a [u8]) -> BoxFuture<'a, Result<(), RuntimeFailure>> {
+        Box::pin(async move {
+            let mut lines = Vec::new();
+            let scanned = swallowtail_runtime::scan_lines(
+                &mut self.pending_bytes,
+                bytes,
+                MAX_STDOUT_LINE_BYTES,
+                line_too_large,
+                |line| {
+                    lines.push(swallowtail_runtime::strip_carriage_return(line).to_vec());
+                    Ok(())
+                },
+            );
+            // Every line that completed before an oversized line is
+            // dispatched in arrival order, so the framing bound is the only
+            // thing that ends a chunk early.
+            for line in lines {
+                self.dispatch_line(&line).await?;
+            }
+            scanned
+        })
+    }
+
+    fn stderr(&mut self, bytes: &[u8]) {
+        self.connection.record_stderr(bytes);
+    }
+
+    fn finish(&mut self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
+        Box::pin(async move {
+            if self.pending_bytes.is_empty() {
+                return Ok(());
+            }
+            let line = std::mem::take(&mut self.pending_bytes);
+            self.dispatch_line(&line).await
+        })
+    }
 }

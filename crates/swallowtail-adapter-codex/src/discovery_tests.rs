@@ -1,6 +1,6 @@
 use super::{
-    CODEX_INSTALL_GUIDANCE, ExitSignal, attach_install_guidance, parse_version, probe_process,
-    stop_and_classify, wait_for_exit,
+    CODEX_INSTALL_GUIDANCE, attach_install_guidance, parse_version, probe_process,
+    stop_and_classify,
 };
 use crate::selection::CODEX_CLI_AXIS;
 use crate::{CodexAppServerDriver, CodexExecDriver};
@@ -9,10 +9,11 @@ use swallowtail_core::{
     DiscoveryOutcome, DiscoveryStatus, ExecutionHostId, InterfaceVersionAxis, SafeDiagnostic,
 };
 use swallowtail_runtime::{
-    BoxFuture, Deadline, DeadlineObservation, DiscoveryCancellation, ExecutableRef, HostServices,
-    InstalledExecutableDiscoveryRequest, InstalledExecutableTarget, MonotonicInstant, ProcessExit,
-    ProcessHandle, ProcessInputChunk, ProcessOutputChunk, ProcessRequest, ProcessService,
-    RequestId, RuntimeFailure, ScopeId, TimeService,
+    BoxFuture, ControlPriority, Controlled, Deadline, DeadlineObservation, DiscoveryCancellation,
+    ExecutableRef, HostServices, InstalledExecutableDiscoveryRequest, InstalledExecutableTarget,
+    MonotonicInstant, ProcessExit, ProcessHandle, ProcessInputChunk, ProcessOutputChunk,
+    ProcessRequest, ProcessService, RequestId, RuntimeFailure, ScopeId, TimeService,
+    race_with_controls,
 };
 
 #[test]
@@ -153,7 +154,7 @@ impl ProcessService for HangingWaitProcessService {
 fn stop_and_classify_preserves_desired_outcome_when_force_stop_errors_after_clean_graceful_stop() {
     let result = futures_executor::block_on(stop_and_classify(
         &ExitedOnGracefulStop,
-        &ImmediateTime,
+        &(Arc::new(ImmediateTime) as Arc<dyn TimeService>),
         DiscoveryOutcome::new(DiscoveryStatus::TimedOut, None),
     ));
     assert_eq!(result.status(), DiscoveryStatus::TimedOut);
@@ -166,12 +167,13 @@ fn wait_for_exit_bounds_hanging_wait_by_deadline() {
         DeadlineObservation::new(Deadline::at(deadline_instant), deadline_instant)
     });
     let mut cancelled: BoxFuture<'static, ()> = Box::pin(std::future::pending());
-    let signal = futures_executor::block_on(wait_for_exit(
-        &HangingWaitProcess,
-        &mut deadline,
-        &mut cancelled,
+    let signal = futures_executor::block_on(race_with_controls(
+        HangingWaitProcess.wait(),
+        Some(&mut cancelled),
+        Some(&mut deadline),
+        ControlPriority::ControlsFirst,
     ));
-    assert!(matches!(signal, ExitSignal::TimedOut));
+    assert!(matches!(signal, Controlled::Deadline));
 }
 
 struct HangingStopProcess {

@@ -154,6 +154,8 @@ pub(super) struct V2ServerState {
     pub(super) sse_generation: u64,
     pub(super) close_sse_after_queue: bool,
     pub(super) override_create_id: Option<String>,
+    pub(super) override_create_directory: Option<String>,
+    pub(super) malformed_create_body: bool,
     pub(super) interrupt_returns_false: bool,
     pub(super) emit_interrupted_on_interrupt: bool,
     pub(super) delete_status_override: Option<u16>,
@@ -180,6 +182,8 @@ impl Default for V2ServerState {
             sse_generation: 0,
             close_sse_after_queue: false,
             override_create_id: None,
+            override_create_directory: None,
+            malformed_create_body: false,
             interrupt_returns_false: false,
             emit_interrupted_on_interrupt: true,
             delete_status_override: None,
@@ -334,14 +338,27 @@ fn handle_connection(
                 .clone()
                 .or_else(|| req.get("id").and_then(Value::as_str).map(str::to_owned))
                 .unwrap_or_else(|| "ses_created".to_owned());
-            let dir = req["location"]["directory"]
+            let requested_dir = req["location"]["directory"]
                 .as_str()
                 .unwrap_or("/fixture/workspace");
+            let dir = guard
+                .override_create_directory
+                .as_deref()
+                .unwrap_or(requested_dir);
             let mut record = SessionRecord::new(&id, dir);
             record.rules = req.get("permissions").cloned();
-            let data = json!({ "data": record.to_json() });
+            // A malformed body still creates the session under its ID; the body
+            // carries only the ID, so it cannot parse as a session.
+            let malformed = guard.malformed_create_body;
+            let data = if malformed {
+                json!({ "data": { "id": id } })
+            } else {
+                json!({ "data": record.to_json() })
+            };
             guard.sessions.insert(id, record);
-            assert_response_schema(selected_schema(), "/api/session", "post", "200", &data);
+            if !malformed {
+                assert_response_schema(selected_schema(), "/api/session", "post", "200", &data);
+            }
             (200, Some(data))
         }
         ("GET", "/api/session/active") => {

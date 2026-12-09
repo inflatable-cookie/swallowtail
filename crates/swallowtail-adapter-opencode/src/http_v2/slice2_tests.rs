@@ -2148,6 +2148,56 @@ fn v2_open_never_deletes_a_session_it_did_not_request_under_a_private_id() {
 }
 
 #[test]
+fn v2_open_never_deletes_a_foreign_session_even_when_its_location_is_also_wrong() {
+    block_on(async {
+        let mut server = V2TestServer::start(V2ServerState {
+            override_create_id: Some("ses_foreign".to_owned()),
+            override_create_directory: Some("/fixture/elsewhere".to_owned()),
+            ..Default::default()
+        });
+        let env = TestEnv::new(server.endpoint());
+        let attachment = env.probe().await;
+        let code = open_error_code(
+            &attachment,
+            &env,
+            "open_foreign_location",
+            Some("ses_priv_owned"),
+        )
+        .await;
+        assert_eq!(code, super::binding_mismatch().diagnostic().code());
+        assert!(
+            delete_requests(&server).is_empty(),
+            "a session under an unrequested ID is never deleted, whichever check fails"
+        );
+        server.shutdown();
+    });
+}
+
+#[test]
+fn v2_open_reclaims_its_session_when_the_create_body_is_malformed() {
+    block_on(async {
+        let mut server = V2TestServer::start(V2ServerState {
+            malformed_create_body: true,
+            ..Default::default()
+        });
+        let env = TestEnv::new(server.endpoint());
+        let attachment = env.probe().await;
+        let code = open_error_code(&attachment, &env, "open_malformed_body", None).await;
+        assert_eq!(
+            code,
+            super::malformed().diagnostic().code(),
+            "a confirmed reclaim keeps the open's own failure"
+        );
+        assert_eq!(
+            delete_requests(&server),
+            ["DELETE /api/session/ses_created"]
+        );
+        server.with_state(|s| assert!(!s.sessions.contains_key("ses_created")));
+        server.shutdown();
+    });
+}
+
+#[test]
 fn v2_expired_provider_request_leaves_no_queued_callback_and_keeps_its_id_reserved() {
     block_on(async {
         let mut server = V2TestServer::start(V2ServerState::default());

@@ -182,10 +182,10 @@ impl V2SessionHandle {
                             "OpenCode v2 refused session creation",
                         ));
                     }
-                    // The server has created a session from here on. Every later
-                    // failure reclaims it, except where its ID cannot be addressed
-                    // safely or it is not the session this open asked for.
-                    created = Created::from_body(&response.body);
+                    // The server has created a session from here on. Classify it
+                    // before any other check, so every later failure applies the
+                    // same reclaim rule to it.
+                    created = Created::from_body(&response.body, config.private_session_id.as_deref());
                     let Data { data }: Data<Session> =
                         serde_json::from_slice(&response.body).map_err(|_| malformed())?;
                     data.location.check(&directory)?;
@@ -195,7 +195,6 @@ impl V2SessionHandle {
                     if let Some(expected_private) = &config.private_session_id
                         && &data.id != expected_private
                     {
-                        created = Created::Foreign;
                         return Err(failure(
                             "swallowtail.opencode.v2.private_session_ownership_mismatch",
                             "OpenCode v2 returned a different session ID than the requested private session",
@@ -290,7 +289,10 @@ enum Created {
 }
 
 impl Created {
-    fn from_body(body: &[u8]) -> Self {
+    /// Classifies the created session from its raw `data.id`, so the ownership
+    /// rule holds whatever the rest of the body does: an ID other than the one
+    /// requested is `Foreign` and is never deleted.
+    fn from_body(body: &[u8], requested_private: Option<&str>) -> Self {
         let session_id = serde_json::from_slice::<Value>(body)
             .ok()
             .and_then(|value| {
@@ -300,6 +302,11 @@ impl Created {
                     .map(str::to_owned)
             });
         match session_id {
+            Some(session_id)
+                if requested_private.is_some_and(|expected| expected != session_id) =>
+            {
+                Self::Foreign
+            }
             Some(session_id) if is_valid_session_id(&session_id) => Self::Session(session_id),
             _ => Self::Unaddressable,
         }

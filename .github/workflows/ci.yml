@@ -20,8 +20,7 @@ env:
 # The root rust-toolchain.toml selects the Rust toolchain (and its rustfmt and
 # clippy components) for every bare cargo command in the checkout, so jobs do
 # not install a stable toolchain that would go unused. Jobs that need another
-# toolchain name it explicitly: nightly-2026-08-05 for docs and the public API
-# baseline, and the MSRV floor from release-baselines.
+# toolchain or pinned runtime load it from config/pins.env.
 jobs:
   stable-format-and-lint:
     name: Stable format and lint
@@ -89,10 +88,13 @@ jobs:
       - uses: taiki-e/install-action@25f51f6b1bf4e18876107cece836f4f77ac17c8c # v2 (v2.90.7)
         with:
           tool: cargo-nextest@0.9.145
+      - name: Load repo pins
+        shell: bash
+        run: grep -E '^[A-Z0-9_]+=' config/pins.env >> "$GITHUB_ENV"
       - name: Node runtime for the Claude Agent SDK sidecar asset proof
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: 22.23.2
+          node-version: ${{ env.SWALLOWTAIL_NODE_VERSION }}
       - name: Build process-spawning test archive
         # The test binaries build in the workspace target that Swatinem/rust-cache
         # restores and saves. The archive lets the run step use them without a
@@ -118,17 +120,13 @@ jobs:
     name: Stable examples, metadata, and route contracts
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      # Pinned Effigy source archive behind the docs link gate (swallowtail#300).
-      # The job installs it once per commit, toolchain and runner OS, then
-      # restores that install from the cache entry below on every later run.
-      EFFIGY_COMMIT: 651d102a8c4e1fd34cbeca378c36bb42f7a6497a
-      EFFIGY_ARCHIVE_DIGEST: 4f39192d247adc1837b16af9b8e91c35718c6504a1b3d0ae5b159d4faf4786eb
-      EFFIGY_TOOLCHAIN: 1.100.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Load repo pins
+        shell: bash
+        run: grep -E '^[A-Z0-9_]+=' config/pins.env >> "$GITHUB_ENV"
       - name: Package metadata and topology
         run: bash scripts/check-package-metadata.sh
       - name: Route and guide contracts
@@ -147,7 +145,7 @@ jobs:
         with:
           # Keep this path in step with the two Effigy steps below.
           path: ${{ runner.temp }}/effigy-pinned-install
-          key: effigy-${{ env.EFFIGY_COMMIT }}-rust-${{ env.EFFIGY_TOOLCHAIN }}-${{ runner.os }}
+          key: effigy-${{ env.SWALLOWTAIL_EFFIGY_COMMIT }}-rust-${{ env.SWALLOWTAIL_CURRENT_STABLE }}-${{ runner.os }}
       - name: Ephemeral pinned Effigy for docs link gate
         # A cache hit carries the debug build made from this exact commit, so
         # the toolchain download, archive fetch and build stay off the run.
@@ -156,14 +154,14 @@ jobs:
         run: |
           set -euo pipefail
           tools=$(mktemp -d "$RUNNER_TEMP/effigy-tools.XXXXXXXX")
-          archive="$tools/effigy-$EFFIGY_COMMIT.tar.gz"
+          archive="$tools/effigy-$SWALLOWTAIL_EFFIGY_COMMIT.tar.gz"
           source="$tools/source"
-          rustup toolchain install "$EFFIGY_TOOLCHAIN" --profile minimal
-          curl --fail --location --max-time 60 --max-filesize 67108864 "https://github.com/inflatable-cookie/effigy/archive/$EFFIGY_COMMIT.tar.gz" -o "$archive"
-          test "$(shasum -a 256 "$archive" | cut -d' ' -f1)" = "$EFFIGY_ARCHIVE_DIGEST"
+          rustup toolchain install "$SWALLOWTAIL_CURRENT_STABLE" --profile minimal
+          curl --fail --location --max-time 60 --max-filesize 67108864 "https://github.com/inflatable-cookie/effigy/archive/$SWALLOWTAIL_EFFIGY_COMMIT.tar.gz" -o "$archive"
+          test "$(shasum -a 256 "$archive" | cut -d' ' -f1)" = "$SWALLOWTAIL_EFFIGY_ARCHIVE_DIGEST"
           mkdir -p "$source"
           tar -xzf "$archive" --strip-components=1 -C "$source"
-          cargo "+$EFFIGY_TOOLCHAIN" install --debug --locked --path "$source" --root "$RUNNER_TEMP/effigy-pinned-install"
+          cargo "+$SWALLOWTAIL_CURRENT_STABLE" install --debug --locked --path "$source" --root "$RUNNER_TEMP/effigy-pinned-install"
       - name: Put pinned Effigy on PATH
         shell: bash
         run: |
@@ -194,18 +192,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Load repo pins
+        shell: bash
+        run: grep -E '^[A-Z0-9_]+=' config/pins.env >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
-          toolchain: nightly-2026-08-05
+          toolchain: ${{ env.SWALLOWTAIL_PUBLIC_API_TOOLCHAIN }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           shared-key: docs-api
           cache-on-failure: true
       - uses: taiki-e/install-action@25f51f6b1bf4e18876107cece836f4f77ac17c8c # v2 (v2.90.7)
         with:
-          tool: cargo-public-api@0.52.0
+          tool: cargo-public-api@${{ env.SWALLOWTAIL_CARGO_PUBLIC_API_VERSION }}
       - name: Deny missing public documentation
-        run: RUSTDOCFLAGS='-D missing_docs' cargo +nightly-2026-08-05 doc --workspace --all-features --no-deps --locked
+        run: RUSTDOCFLAGS='-D missing_docs' cargo "+$SWALLOWTAIL_PUBLIC_API_TOOLCHAIN" doc --workspace --all-features --no-deps --locked
       - name: Semantic public API baseline
         run: bash scripts/check-public-api.sh
 
@@ -230,17 +231,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Install pinned MSRV from baseline
+      - name: Install pinned MSRV from config/pins.env
         run: |
-          source release-baselines/rust-toolchains-0.7.0.env
-          echo "RUST_MSRV=$SWALLOWTAIL_MSRV" >> "$GITHUB_ENV"
+          grep -E '^[A-Z0-9_]+=' config/pins.env >> "$GITHUB_ENV"
+          source config/pins.env
           rustup toolchain install "$SWALLOWTAIL_MSRV" --profile minimal --component clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          key: rust-${{ env.RUST_MSRV }}
+          key: rust-${{ env.SWALLOWTAIL_MSRV }}
           cache-on-failure: true
       - name: Clippy
-        run: cargo +${{ env.RUST_MSRV }} clippy --workspace --all-targets --all-features --locked -- -D warnings
+        run: cargo +${{ env.SWALLOWTAIL_MSRV }} clippy --workspace --all-targets --all-features --locked -- -D warnings
 
   rust-floor-test:
     name: Pinned MSRV floor tests
@@ -251,21 +252,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Install pinned MSRV from baseline
+      - name: Install pinned MSRV from config/pins.env
         run: |
-          source release-baselines/rust-toolchains-0.7.0.env
-          echo "RUST_MSRV=$SWALLOWTAIL_MSRV" >> "$GITHUB_ENV"
+          grep -E '^[A-Z0-9_]+=' config/pins.env >> "$GITHUB_ENV"
+          source config/pins.env
           rustup toolchain install "$SWALLOWTAIL_MSRV" --profile minimal
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          key: rust-${{ env.RUST_MSRV }}
+          key: rust-${{ env.SWALLOWTAIL_MSRV }}
           cache-on-failure: true
       - name: Node runtime for the Claude Agent SDK sidecar asset proof
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: 22.23.2
+          node-version: ${{ env.SWALLOWTAIL_NODE_VERSION }}
       - name: Test
-        run: bash scripts/run-with-owned-cargo-target.sh cargo +${{ env.RUST_MSRV }} test --workspace --all-features --locked
+        run: bash scripts/run-with-owned-cargo-target.sh cargo +${{ env.SWALLOWTAIL_MSRV }} test --workspace --all-features --locked
 
   supply-chain:
     name: Dependency security, licenses, and sources

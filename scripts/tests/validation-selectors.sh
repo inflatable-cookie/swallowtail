@@ -70,6 +70,9 @@ validation_expect_failure \
   bash scripts/ensure-pinned-node.sh --print-bin extra
 
 # A verified cache entry is used without any network request.
+# shellcheck source=config/pins.env
+source config/pins.env
+validation_pinned_node=$SWALLOWTAIL_NODE_VERSION
 validation_pinned_cache=$(mktemp -d "${validation_scratch_base}/validation-pinned-node.XXXXXXXX")
 validation_cleanup_paths+=("$validation_pinned_cache")
 case "$(uname -s)-$(uname -m)" in
@@ -78,12 +81,12 @@ case "$(uname -s)-$(uname -m)" in
   Linux-x86_64) validation_pinned_platform=linux-x64 ;;
   Linux-aarch64 | Linux-arm64) validation_pinned_platform=linux-arm64 ;;
 esac
-mkdir -p "$validation_pinned_cache/node-v22.23.2-$validation_pinned_platform/bin"
-cat >"$validation_pinned_cache/node-v22.23.2-$validation_pinned_platform/bin/node" <<'EOF'
+mkdir -p "$validation_pinned_cache/node-v${validation_pinned_node}-$validation_pinned_platform/bin"
+cat >"$validation_pinned_cache/node-v${validation_pinned_node}-$validation_pinned_platform/bin/node" <<EOF
 #!/usr/bin/env bash
-printf '%s\n' v22.23.2
+printf '%s\n' "v${validation_pinned_node}"
 EOF
-chmod +x "$validation_pinned_cache/node-v22.23.2-$validation_pinned_platform/bin/node"
+chmod +x "$validation_pinned_cache/node-v${validation_pinned_node}-$validation_pinned_platform/bin/node"
 # A wrong-version host Node forces the cache path even where the host default
 # already matches the pin.
 mkdir -p "$validation_pinned_cache/wrong-bin"
@@ -102,11 +105,11 @@ chmod +x "$validation_pinned_cache/no-network/"*
 validation_pinned_bin=$(PATH="$validation_pinned_cache/no-network:$validation_pinned_cache/wrong-bin:$PATH" \
   SWALLOWTAIL_PINNED_NODE_CACHE="$validation_pinned_cache" \
   bash scripts/ensure-pinned-node.sh --print-bin)
-[[ "$validation_pinned_bin" == "$validation_pinned_cache/node-v22.23.2-$validation_pinned_platform/bin" ]]
+[[ "$validation_pinned_bin" == "$validation_pinned_cache/node-v${validation_pinned_node}-$validation_pinned_platform/bin" ]]
 validation_pinned_version=$(PATH="$validation_pinned_cache/no-network:$validation_pinned_cache/wrong-bin:$PATH" \
   SWALLOWTAIL_PINNED_NODE_CACHE="$validation_pinned_cache" \
   bash scripts/ensure-pinned-node.sh -- node --version)
-[[ "$validation_pinned_version" == "v22.23.2" ]]
+[[ "$validation_pinned_version" == "v${validation_pinned_node}" ]]
 rm -rf "$validation_pinned_cache"
 
 validation_affected_plan=$(

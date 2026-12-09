@@ -8,10 +8,13 @@ cd "$release_repo_root"
 source "$release_repo_root/scripts/release-version-identity.sh"
 release_load_version_identity
 
+# shellcheck source=config/pins.env
+source "$release_repo_root/config/pins.env"
+
 release_immutable_baseline_dir=release-baselines/public-api-$release_previous_version
 release_baseline_dir=release-baselines/public-api-$release_current_version
-release_toolchain=nightly-2026-08-05
-release_tool_version='cargo-public-api 0.52.0'
+release_toolchain=$SWALLOWTAIL_PUBLIC_API_TOOLCHAIN
+release_tool_version="cargo-public-api $SWALLOWTAIL_CARGO_PUBLIC_API_VERSION"
 
 if [[ ! -d $release_baseline_dir ]]; then
   printf 'missing working baseline directory %s\n' "$release_baseline_dir" >&2
@@ -23,7 +26,8 @@ if [[ ! -d $release_immutable_baseline_dir ]]; then
 fi
 
 if ! command -v cargo-public-api >/dev/null 2>&1; then
-  printf 'cargo-public-api 0.52.0 is required; install it with cargo install cargo-public-api --version 0.52.0 --locked\n' >&2
+  printf 'cargo-public-api %s is required; install it with cargo install cargo-public-api --version %s --locked\n' \
+    "$SWALLOWTAIL_CARGO_PUBLIC_API_VERSION" "$SWALLOWTAIL_CARGO_PUBLIC_API_VERSION" >&2
   exit 1
 fi
 

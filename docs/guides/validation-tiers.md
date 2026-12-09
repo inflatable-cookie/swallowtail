@@ -89,25 +89,26 @@ map changes.
 
 ## Python Format Prerequisite
 
-`effigy check:python-format` needs Ruff `0.14.1` on `PATH`. The check refuses
+`effigy check:python-format` needs the Ruff version pinned in
+`config/pins.env` (`0.17.6`) on `PATH`. The check refuses
 any other version. It never rewrites files. Install the pinned formatter in a
 task-owned environment, not globally:
 
 ```sh
-python3 -m venv "$HOME/.local/share/swallowtail/ruff-0.14.1"
-"$HOME/.local/share/swallowtail/ruff-0.14.1/bin/pip" install ruff==0.14.1
-PATH="$HOME/.local/share/swallowtail/ruff-0.14.1/bin:$PATH" \
+python3 -m venv "$HOME/.local/share/swallowtail/ruff-0.17.6"
+"$HOME/.local/share/swallowtail/ruff-0.17.6/bin/pip" install ruff==0.17.6
+PATH="$HOME/.local/share/swallowtail/ruff-0.17.6/bin:$PATH" \
   effigy check:python-format scripts/check-docs-links.py
 ```
 
 Prefix `PATH` on the one validation invocation only. Do not edit shell startup
-files. `pipx install ruff==0.14.1` or `uv tool install ruff==0.14.1` also
+files. `pipx install ruff==0.17.6` or `uv tool install ruff==0.17.6` also
 work. No workflow or manifest installs Ruff.
 
 ## Pinned Node Prerequisite
 
 The Pi SDK sidecar wire tests assert the exact qualified Node runtime, and
-CI pins that runtime through setup-node `22.23.2`. The selectors that run
+CI pins that runtime from `config/pins.env` (`22.23.3`). The selectors that run
 those tests provision the pinned runtime themselves through
 `scripts/ensure-pinned-node.sh`, so local runs match CI whatever the host
 default Node is:

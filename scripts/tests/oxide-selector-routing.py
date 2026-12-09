@@ -894,19 +894,32 @@ def check_workflows():
             # the released binary predates task platform support.
             # swallowtail#320 keeps an explicit workflow_dispatch for manual
             # re-runs while the pull_request filter stays narrowed to SDK paths.
+            pins_path = ROOT / "config" / "pins.env"
+            if not pins_path.is_file():
+                fail("config/pins.env is missing")
+            pins_text = pins_path.read_text()
+            for key in (
+                "SWALLOWTAIL_EFFIGY_COMMIT=",
+                "SWALLOWTAIL_EFFIGY_ARCHIVE_DIGEST=",
+                "SWALLOWTAIL_CURRENT_STABLE=",
+                "SWALLOWTAIL_MSRV=",
+            ):
+                if key not in pins_text:
+                    fail("config/pins.env lost required pin %s" % key)
             required = (
                 "pull_request:",
+                "- 'config/pins.env'",
                 "contents: read",
                 "persist-credentials: false",
                 "timeout-minutes: 20",
                 "effigy validate:claude-agent-sdk-trusted-native",
-                "commit=651d102a8c4e1fd34cbeca378c36bb42f7a6497a",
-                "archive_digest=4f39192d247adc1837b16af9b8e91c35718c6504a1b3d0ae5b159d4faf4786eb",
-                'test "$(shasum -a 256 "$archive" | cut -d\' \' -f1)" = "$archive_digest"',
+                "source config/pins.env",
+                'archive="$tools/effigy-$SWALLOWTAIL_EFFIGY_COMMIT.tar.gz"',
+                'test "$(shasum -a 256 "$archive" | cut -d\' \' -f1)" = "$SWALLOWTAIL_EFFIGY_ARCHIVE_DIGEST"',
             )
             effigy_install = (
-                'cargo +1.100.0 install --debug --locked --path "$source" '
-                '--root "$install_root"'
+                'cargo "+$SWALLOWTAIL_CURRENT_STABLE" install --debug --locked '
+                '--path "$source" --root "$install_root"'
             )
             if text.count(effigy_install) != 1 or any(
                 token not in text for token in required

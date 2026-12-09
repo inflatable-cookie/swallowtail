@@ -3,7 +3,10 @@ set -euo pipefail
 
 # Check-only: never rewrites files, so frozen proof runners keep their bytes.
 # The formatter is pinned so every checkout judges the same bytes the same way.
-format_ruff_version="0.14.1"
+format_repo_root=$(cd "$(dirname "$0")/.." && pwd)
+# shellcheck source=config/pins.env
+source "$format_repo_root/config/pins.env"
+format_ruff_version="$SWALLOWTAIL_RUFF_VERSION"
 
 if (( $# < 1 )); then
   printf 'python format check requires one or more file paths\n' >&2

@@ -30,7 +30,7 @@ if [[ ${SWALLOWTAIL_OXIDE_EXEC_CHILD:-} != 1 ]]; then
     --host-tool bash "$release_repo_root/scripts/verify-consumers.sh" "$@"
 fi
 
-source release-baselines/rust-toolchains-0.7.0.env
+source "$release_repo_root/config/pins.env"
 
 proof_data="$release_repo_root/config/consumer-proof.json"
 command -v jq > /dev/null || { printf 'consumer proof needs jq\n' >&2; exit 2; }

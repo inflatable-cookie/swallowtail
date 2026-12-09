@@ -434,7 +434,7 @@ description = "Run the hermetic Oxide routing tests and the selector routing inv
 [tasks."check:python-format"]
 run = "bash scripts/check-python-format.sh {args}"
 group = "Format"
-description = "Check Python formatting of named files with the repo format helper (Ruff 0.14.1)."
+description = "Check Python formatting of named files with the repo format helper (pinned Ruff in config/pins.env)."
 
 [tasks."qa:routes"]
 run = "bash scripts/check-provider-route-matrix.sh"

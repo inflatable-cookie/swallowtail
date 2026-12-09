@@ -11,7 +11,10 @@ recovered from their tags, for example
 | `production-routes-0.3.3.txt`, `production-routes-0.5.4.txt` | frozen route-behavior ledger check in `effigy qa:routes` |
 | `internal-dependencies-<current>.tsv`, `internal-dependencies-<previous>.tsv` | package metadata reads current; previous pairs with it |
 | `removals-<current>.txt` | route, front door and public-API gates |
-| `rust-toolchains-0.7.0.env` | MSRV and toolchain gates |
+
+Active Rust toolchain, Node, Effigy, public-API, and Ruff pins live in
+`config/pins.env`. Earlier `rust-toolchains-*.env` files are recovered from
+their tags.
 
 ## Public API Roles
 

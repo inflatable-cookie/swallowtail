@@ -309,7 +309,7 @@ fn set_reasoning_effort_enforces_plan_constraints_for_admitted_and_unplanned_ses
         CleanupOutcome::Clean
     );
 
-    // 2. Session whose plan explicitly admits both low and high allows switching to high and rejects medium.
+    // 2. Multi-mode ReasoningSelection in a plan is rejected at open before provider work.
     let (process, state) = ScriptedAppServer::new(AppServerMode::CompleteTurn);
     let services = host_services(process);
     let multi_effort = CapabilityRequirement::new(
@@ -323,7 +323,7 @@ fn set_reasoning_effort_enforces_plan_constraints_for_admitted_and_unplanned_ses
             ),
         ],
     );
-    let mut admitted_session = block_on(driver().open_session(
+    let multi_err = block_on(driver().open_session(
         app_server_plan_with(DriverRole::InteractiveSession, [multi_effort], []),
         read_only_open_request(
             RequestId::new("session-multi-effort").expect("request id valid"),
@@ -334,32 +334,59 @@ fn set_reasoning_effort_enforces_plan_constraints_for_admitted_and_unplanned_ses
             SessionOptions::default()
                 .with_reasoning_mode(ReasoningMode::new("low").expect("reasoning mode valid")),
         ),
+        services,
+    ))
+    .err()
+    .expect("multi-mode ReasoningSelection plan must be rejected");
+    assert_eq!(
+        multi_err.diagnostic().code(),
+        "swallowtail.codex.app_server.preflight_mismatch"
+    );
+    assert!(
+        state.messages().is_empty(),
+        "no RPC message may be sent when multi-mode reasoning preflight fails"
+    );
+
+    // 3. Single-mode bound session accepts its exact planned mode and rejects switching to another.
+    let (process, state) = ScriptedAppServer::new(AppServerMode::CompleteTurn);
+    let services = host_services(process);
+    let mut bound_session = block_on(driver().open_session(
+        app_server_plan_with(DriverRole::InteractiveSession, [reasoning_capability()], []),
+        read_only_open_request(
+            RequestId::new("session-single-effort").expect("request id valid"),
+            working_resource(),
+            None,
+        )
+        .with_options(
+            SessionOptions::default()
+                .with_reasoning_mode(ReasoningMode::new("low").expect("reasoning mode valid")),
+        ),
         services.clone(),
     ))
-    .expect("multi-effort session opens");
-    let rejected = block_on(
-        admitted_session
-            .set_reasoning_effort(ReasoningMode::new("medium").expect("reasoning mode valid")),
+    .expect("single-mode bound session opens");
+    let confirmed = block_on(
+        bound_session
+            .set_reasoning_effort(ReasoningMode::new("low").expect("reasoning mode valid")),
     )
-    .expect_err("un-admitted medium effort must be rejected");
+    .expect("re-selecting the exact planned mode succeeds");
+    assert_eq!(
+        confirmed,
+        swallowtail_runtime::SessionReasoningEffort::Requested(
+            ReasoningMode::new("low").expect("reasoning mode valid"),
+        )
+    );
+    let rejected = block_on(
+        bound_session
+            .set_reasoning_effort(ReasoningMode::new("high").expect("reasoning mode valid")),
+    )
+    .expect_err("switching to an un-planned mode must be rejected");
     assert_eq!(
         rejected.diagnostic().code(),
         "swallowtail.codex.app_server.reasoning_effort_not_admitted"
     );
-    let updated = block_on(
-        admitted_session
-            .set_reasoning_effort(ReasoningMode::new("high").expect("reasoning mode valid")),
-    )
-    .expect("admitted high effort succeeds");
-    assert_eq!(
-        updated,
-        swallowtail_runtime::SessionReasoningEffort::Requested(
-            ReasoningMode::new("high").expect("reasoning mode valid"),
-        )
-    );
-    let mut turn = block_on(admitted_session.start_turn(
+    let mut turn = block_on(bound_session.start_turn(
         TurnRequest::new(
-            RuntimeTurnId::new("turn-admitted-effort").expect("turn id valid"),
+            RuntimeTurnId::new("turn-bound-effort").expect("turn id valid"),
             OperationContent::new("hello").expect("content valid"),
         ),
         services.clone(),
@@ -372,11 +399,11 @@ fn set_reasoning_effort_enforces_plan_constraints_for_admitted_and_unplanned_ses
             message.get("method").and_then(serde_json::Value::as_str) == Some("turn/start")
         })
         .expect("turn/start sent");
-    assert_eq!(turn_start["params"]["effort"], "high");
+    assert_eq!(turn_start["params"]["effort"], "low");
     let _ = block_on(turn.take_terminal_outcome().expect("terminal exists"));
     assert_eq!(block_on(turn.close()), CleanupOutcome::NotApplicable);
     assert_eq!(
-        block_on(support::close_session(admitted_session, services)),
+        block_on(support::close_session(bound_session, services)),
         CleanupOutcome::Clean
     );
 }

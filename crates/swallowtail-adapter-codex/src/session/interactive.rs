@@ -29,36 +29,20 @@ impl InteractiveSessionHandle for CodexSessionHandle {
         &mut self,
         effort: swallowtail_core::ReasoningMode,
     ) -> BoxFuture<'_, Result<swallowtail_runtime::SessionReasoningEffort, RuntimeFailure>> {
-        if !self
-            .runtime
-            .admitted_reasoning_efforts
-            .contains(effort.as_str())
-        {
-            let error = if self.runtime.admitted_reasoning_efforts.is_empty() {
-                crate::rpc::failure(
-                    "swallowtail.codex.app_server.reasoning_selection_unplanned",
-                    "Codex session plan does not admit reasoning effort selection",
-                )
-            } else {
-                crate::rpc::failure(
-                    "swallowtail.codex.app_server.reasoning_effort_not_admitted",
-                    "Codex session plan does not admit the requested reasoning effort",
-                )
-            };
-            return Box::pin(async move { Err(error) });
-        }
-        let value = effort.as_str().to_owned();
-        self.runtime.reasoning_effort = Some(value.clone());
-        if let Some(settings) = self
-            .runtime
-            .collaboration_mode
-            .as_mut()
-            .and_then(|mode| mode.get_mut("settings"))
-            .and_then(Value::as_object_mut)
-        {
-            settings.insert("reasoning_effort".to_owned(), Value::String(value));
-        }
-        Box::pin(async move { Ok(swallowtail_runtime::SessionReasoningEffort::Requested(effort)) })
+        let result = match self.runtime.reasoning_effort.as_deref() {
+            None => Err(crate::rpc::failure(
+                "swallowtail.codex.app_server.reasoning_selection_unplanned",
+                "Codex session plan does not admit reasoning effort selection",
+            )),
+            Some(planned) if planned == effort.as_str() => {
+                Ok(swallowtail_runtime::SessionReasoningEffort::Requested(effort))
+            }
+            Some(_) => Err(crate::rpc::failure(
+                "swallowtail.codex.app_server.reasoning_effort_not_admitted",
+                "Codex session plan does not admit changing to a different reasoning effort",
+            )),
+        };
+        Box::pin(async move { result })
     }
 
     fn start_turn<'a>(

@@ -1,83 +1,84 @@
 use crate::error::{RemoteAcpError, capacity_error, protocol_error};
+use swallowtail_protocol_sse::{RecordLimit, SseFramer};
 
 pub(crate) struct SseDecoder {
     maximum_event_bytes: usize,
-    pending: Vec<u8>,
-    data: String,
+    framer: SseFramer,
 }
 
 impl SseDecoder {
     pub(crate) fn new(maximum_event_bytes: usize) -> Self {
         Self {
             maximum_event_bytes,
-            pending: Vec::new(),
-            data: String::new(),
+            framer: SseFramer::new(RecordLimit::Wire(maximum_event_bytes.saturating_mul(2))),
         }
     }
 
     pub(crate) fn push(&mut self, bytes: &[u8]) -> Result<Vec<String>, RemoteAcpError> {
-        if self.pending.len().saturating_add(bytes.len())
-            > self.maximum_event_bytes.saturating_mul(2)
-        {
-            return Err(capacity_error());
-        }
-        self.pending.extend_from_slice(bytes);
         let mut events = Vec::new();
-        while let Some(position) = self.pending.iter().position(|byte| *byte == b'\n') {
-            let mut line = self.pending.drain(..=position).collect::<Vec<_>>();
-            line.pop();
-            if line.last() == Some(&b'\r') {
-                line.pop();
-            }
-            if line.is_empty() {
-                if !self.data.is_empty() {
-                    if self.data.ends_with('\n') {
-                        self.data.pop();
-                    }
-                    events.push(std::mem::take(&mut self.data));
-                }
-                continue;
-            }
-            if line.first() == Some(&b':') {
-                continue;
-            }
-            if let Some(value) = line.strip_prefix(b"data:") {
-                let value = value.strip_prefix(b" ").unwrap_or(value);
-                let value = std::str::from_utf8(value).map_err(|_| protocol_error())?;
-                if self
-                    .data
-                    .len()
-                    .saturating_add(value.len())
-                    .saturating_add(1)
-                    > self.maximum_event_bytes
-                {
-                    return Err(capacity_error());
-                }
-                self.data.push_str(value);
-                self.data.push('\n');
+        let mut remaining = bytes;
+        while let Some(record) = self
+            .framer
+            .next_record(&mut remaining)
+            .map_err(|_| capacity_error())?
+        {
+            if let Some(data) = decode_data(&record, self.maximum_event_bytes)? {
+                events.push(data);
             }
         }
         Ok(events)
     }
 }
 
+fn decode_data(
+    record: &[u8],
+    maximum_event_bytes: usize,
+) -> Result<Option<String>, RemoteAcpError> {
+    let mut data = String::new();
+    for line in record.split(|&byte| byte == b'\n') {
+        let Some(value) = line.strip_prefix(b"data:") else {
+            continue;
+        };
+        let value = value.strip_prefix(b" ").unwrap_or(value);
+        let value = std::str::from_utf8(value).map_err(|_| protocol_error())?;
+        // ACP counts one joining newline per data line, including the last.
+        if data.len().saturating_add(value.len()).saturating_add(1) > maximum_event_bytes {
+            return Err(capacity_error());
+        }
+        data.push_str(value);
+        data.push('\n');
+    }
+    if data.pop().is_some() {
+        Ok(Some(data))
+    } else {
+        Ok(None)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::SseDecoder;
+    use crate::RemoteAcpErrorKind;
 
     #[test]
-    fn fragmented_events_are_bounded_and_comments_are_ignored() {
-        let mut decoder = SseDecoder::new(64);
-        assert!(
-            decoder
-                .push(b": keepalive\ndata: {\"json")
-                .unwrap()
-                .is_empty()
-        );
+    fn sse_keeps_the_decoded_data_limit_and_error_mapping() {
+        let mut decoder = SseDecoder::new(12);
         assert_eq!(
-            decoder.push(b"rpc\":\"2.0\"}\n\n").unwrap(),
-            ["{\"jsonrpc\":\"2.0\"}"]
+            decoder.push(&b"data: 12345678901\n\n".repeat(3)).unwrap(),
+            ["12345678901"; 3]
         );
-        assert!(SseDecoder::new(4).push(b"data: too-large\n").is_err());
+        for input in [
+            b"data: 123456789012\n\n".as_slice(),
+            b": 123456789012345678901234\n\n",
+        ] {
+            assert_eq!(
+                SseDecoder::new(12).push(input).unwrap_err().kind(),
+                RemoteAcpErrorKind::CapacityExceeded
+            );
+        }
+        assert_eq!(
+            decoder.push(b"data: \xff\n\n").unwrap_err().kind(),
+            RemoteAcpErrorKind::ProtocolRejected
+        );
     }
 }

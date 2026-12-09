@@ -81,7 +81,7 @@ Each package is independently selectable.
 | --- | --- |
 | Portable contracts and execution | `swallowtail-core`, `swallowtail-runtime` |
 | Host integration, idioms, and conformance | `swallowtail-host-local`, `swallowtail-idioms`, `swallowtail-testkit` |
-| Protocols and transport | `swallowtail-acp-client`, `swallowtail-protocol-acp`, `swallowtail-protocol-openai-chat`, `swallowtail-transport-acp-remote`, `swallowtail-transport-http` |
+| Protocols and transport | `swallowtail-acp-client`, `swallowtail-protocol-acp`, `swallowtail-protocol-openai-chat`, `swallowtail-protocol-sse`, `swallowtail-transport-acp-remote`, `swallowtail-transport-http` |
 | Installed agent harnesses | `swallowtail-adapter-acp`, `swallowtail-adapter-claude-agent`, `swallowtail-adapter-codex`, `swallowtail-adapter-opencode`, `swallowtail-adapter-pi` |
 | Attached Chat Completions | `swallowtail-adapter-openai-compatible` |
 

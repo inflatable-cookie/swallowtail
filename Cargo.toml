@@ -12,6 +12,7 @@ members = [
   "crates/swallowtail-idioms",
   "crates/swallowtail-protocol-acp",
   "crates/swallowtail-protocol-openai-chat",
+  "crates/swallowtail-protocol-sse",
   "crates/swallowtail-runtime",
   "crates/swallowtail-testkit",
   "crates/swallowtail-transport-acp-remote",
@@ -35,6 +36,7 @@ swallowtail-host-local = { path = "crates/swallowtail-host-local", version = "0.
 swallowtail-idioms = { path = "crates/swallowtail-idioms", version = "0.9.0" }
 swallowtail-protocol-acp = { path = "crates/swallowtail-protocol-acp", version = "0.9.0" }
 swallowtail-protocol-openai-chat = { path = "crates/swallowtail-protocol-openai-chat", version = "0.9.0" }
+swallowtail-protocol-sse = { path = "crates/swallowtail-protocol-sse", version = "0.9.0" }
 swallowtail-runtime = { path = "crates/swallowtail-runtime", version = "0.9.0" }
 swallowtail-testkit = { path = "crates/swallowtail-testkit", version = "0.9.0" }
 swallowtail-transport-acp-remote = { path = "crates/swallowtail-transport-acp-remote", version = "0.9.0" }

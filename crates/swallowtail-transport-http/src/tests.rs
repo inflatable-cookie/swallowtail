@@ -246,8 +246,9 @@ fn streaming_backpressure_delivers_every_frame_beyond_the_channel_capacity() {
         read_request(&mut stream);
         write_all(&mut stream, b"HTTP/1.1 200 OK\r\n\r\n");
         let mut body = Vec::new();
+        body.extend_from_slice(b": keep-alive\r\n\n");
         for index in 0..FRAMES {
-            body.extend_from_slice(format!("event: delta\ndata: {index}\n\n").as_bytes());
+            body.extend_from_slice(format!("event: delta\r\ndata: {index}\n\r\n").as_bytes());
         }
         write_all(&mut stream, &body);
     });
@@ -278,14 +279,18 @@ fn streaming_backpressure_delivers_every_frame_beyond_the_channel_capacity() {
         }
         items
     });
-    let frames = items
-        .iter()
-        .filter(|item| matches!(item, StreamItem::Body(_)))
-        .count();
-    assert_eq!(
-        frames, FRAMES,
-        "backpressure must not abort a stream that outruns the channel capacity"
-    );
+    let frames: Vec<_> = items
+        .into_iter()
+        .filter_map(|item| match item {
+            StreamItem::Body(frame) => Some(frame),
+            StreamItem::Headers(_) => None,
+        })
+        .collect();
+    assert_eq!(frames.len(), FRAMES);
+    for (index, frame) in frames.iter().enumerate() {
+        assert_eq!(frame.name(), Some("delta"));
+        assert_eq!(frame.data(), index.to_string().as_bytes());
+    }
 }
 
 #[test]
@@ -430,47 +435,11 @@ fn endpoints_reject_credentials_queries_and_fragments() {
 }
 
 #[test]
-fn sse_decoder_frames_names_payloads_and_keep_alives() {
-    let mut decoder = SseDecoder::new();
-    let frames = decoder
-        .push(b": keep-alive\n\nevent: delta\r\ndata: first\r\ndata: second\r\n\r\n")
-        .expect("frames decode");
-    assert_eq!(frames.len(), 1);
-    assert_eq!(frames[0].name(), Some("delta"));
-    assert_eq!(frames[0].data(), b"first\nsecond");
-    decoder.finish().expect("drained stream finishes");
-}
-
-#[test]
-fn sse_decoder_applies_the_byte_limit_to_each_event() {
-    let data = "a".repeat(DEFAULT_EVENT_LIMIT - "data: \n\n".len());
-    let event = format!("data: {data}\n\n");
-
-    let mut decoder = SseDecoder::new();
-    let frames = decoder
-        .push(event.repeat(2).as_bytes())
-        .expect("each event fits the bound");
-    assert_eq!(frames.len(), 2);
-    assert_eq!(frames[1].data(), data.as_bytes());
-
-    let mut decoder = SseDecoder::new();
-    let error = decoder
-        .push(format!("data: ok\n\ndata: {data}a\n\n").as_bytes())
-        .expect_err("an oversized event fails even after a bounded event");
+fn sse_decoder_classifies_framing_and_encoding_errors() {
+    let too_large = vec![b'x'; DEFAULT_EVENT_LIMIT + 1];
+    let error = SseDecoder::new().push(&too_large).unwrap_err();
     assert_eq!(error.kind(), SseDecodeErrorKind::LimitExceeded);
 
-    let mut decoder = SseDecoder::new();
-    decoder
-        .push(format!("data: {data}\r\n").as_bytes())
-        .expect("the partial event fits");
-    let error = decoder
-        .push(b"\r\n")
-        .expect_err("raw CRLF bytes count toward the event bound");
-    assert_eq!(error.kind(), SseDecodeErrorKind::LimitExceeded);
-}
-
-#[test]
-fn sse_decoder_bounds_events_and_rejects_partial_streams() {
     let mut decoder = SseDecoder::new();
     decoder
         .push(b"event: delta\ndata: partial")
@@ -633,20 +602,6 @@ fn sse_decoder_strips_at_most_one_leading_space_in_data() {
     assert_eq!(frames[1].data(), b"\ttab");
     assert_eq!(frames[2].data(), b"nospace");
     decoder.finish().expect("drained stream finishes");
-}
-
-#[test]
-fn sse_decoder_rejects_oversized_boundary_free_chunk_without_growing_pending() {
-    let mut decoder = SseDecoder::new();
-    let oversized = vec![b'x'; DEFAULT_EVENT_LIMIT + 1];
-    let error = decoder
-        .push(&oversized)
-        .expect_err("oversized boundary-free chunk must fail");
-    assert_eq!(error.kind(), SseDecodeErrorKind::LimitExceeded);
-    // Since pending was not grown, finish() sees an empty buffer (no incomplete frame).
-    decoder
-        .finish()
-        .expect("pending was not grown by the rejected chunk");
 }
 
 #[test]

@@ -1,4 +1,5 @@
 use crate::{CodecLimits, ProtocolError, ProtocolErrorKind};
+use swallowtail_protocol_sse::{FramingError, RecordLimit, SseFramer};
 
 /// One decoded server-sent event from a compatible chat stream.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -11,8 +12,7 @@ pub enum SseRecord {
 
 /// Incremental, bounded decoder for compatible chat SSE records.
 pub struct SseDecoder {
-    limits: CodecLimits,
-    pending: Vec<u8>,
+    framer: SseFramer,
 }
 
 impl SseDecoder {
@@ -20,8 +20,7 @@ impl SseDecoder {
     #[must_use]
     pub fn new(limits: CodecLimits) -> Self {
         Self {
-            limits,
-            pending: Vec::new(),
+            framer: SseFramer::new(RecordLimit::Body(limits.maximum_wire_bytes())),
         }
     }
 
@@ -29,36 +28,13 @@ impl SseDecoder {
     pub fn push(&mut self, input: &[u8]) -> Result<Vec<SseRecord>, ProtocolError> {
         let mut records = Vec::new();
         let mut remaining = input;
-        while !remaining.is_empty() {
-            // Leave room for a delimiter split across transport chunks.
-            let take = self
-                .limits
-                .maximum_wire_bytes()
-                .saturating_add(4)
-                .saturating_sub(self.pending.len())
-                .max(1)
-                .min(remaining.len());
-            let (piece, rest) = remaining.split_at(take);
-            remaining = rest;
-            self.pending.extend_from_slice(piece);
-            while let Some((end, separator_length)) = boundary(&self.pending) {
-                if end > self.limits.maximum_wire_bytes() {
-                    return Err(ProtocolError::new(ProtocolErrorKind::WireLimitExceeded));
-                }
-                let frame: Vec<_> = self.pending.drain(..end).collect();
-                self.pending.drain(..separator_length);
-                if let Some(record) = decode_frame(&frame)? {
-                    records.push(record);
-                }
-            }
-            let delimiter_prefix = [b"\r\n\r".as_slice(), b"\n\r", b"\r\n", b"\n", b"\r"]
-                .into_iter()
-                .find(|prefix| self.pending.ends_with(prefix))
-                .map_or(0, <[u8]>::len);
-            if self.pending.len().saturating_sub(delimiter_prefix)
-                > self.limits.maximum_wire_bytes()
-            {
-                return Err(ProtocolError::new(ProtocolErrorKind::BufferLimitExceeded));
+        while let Some(frame) = self
+            .framer
+            .next_record(&mut remaining)
+            .map_err(framing_error)?
+        {
+            if let Some(record) = decode_frame(&frame)? {
+                records.push(record);
             }
         }
         Ok(records)
@@ -66,11 +42,7 @@ impl SseDecoder {
 
     /// Verifies that the input ended outside a partial SSE record.
     pub fn finish(self) -> Result<(), ProtocolError> {
-        if self.pending.iter().all(u8::is_ascii_whitespace) {
-            Ok(())
-        } else {
-            Err(ProtocolError::new(ProtocolErrorKind::IncompleteRecord))
-        }
+        self.framer.finish().map_err(framing_error)
     }
 }
 
@@ -80,25 +52,11 @@ impl Default for SseDecoder {
     }
 }
 
-fn boundary(buffer: &[u8]) -> Option<(usize, usize)> {
-    buffer.windows(2).enumerate().find_map(|(index, pair)| {
-        if pair == b"\n\n" {
-            let start = if index > 0 && buffer[index - 1] == b'\r' {
-                index - 1
-            } else {
-                index
-            };
-            Some((start, index + 2 - start))
-        } else if pair == b"\n\r" && buffer.get(index + 2) == Some(&b'\n') {
-            let start = if index > 0 && buffer[index - 1] == b'\r' {
-                index - 1
-            } else {
-                index
-            };
-            Some((start, index + 3 - start))
-        } else {
-            None
-        }
+fn framing_error(error: FramingError) -> ProtocolError {
+    ProtocolError::new(match error {
+        FramingError::RecordLimitExceeded => ProtocolErrorKind::WireLimitExceeded,
+        FramingError::BufferLimitExceeded => ProtocolErrorKind::BufferLimitExceeded,
+        FramingError::IncompleteRecord => ProtocolErrorKind::IncompleteRecord,
     })
 }
 
@@ -107,7 +65,7 @@ fn decode_frame(frame: &[u8]) -> Result<Option<SseRecord>, ProtocolError> {
         .map_err(|_| ProtocolError::new(ProtocolErrorKind::InvalidUtf8))?;
     let mut data = Vec::new();
     let mut observed_data = false;
-    for line in text.lines() {
+    for line in text.split_terminator('\n') {
         if line.starts_with(':') {
             continue;
         }

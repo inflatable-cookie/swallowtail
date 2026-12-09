@@ -14,6 +14,7 @@ doctest = false
 
 [dependencies]
 curl.workspace = true
+swallowtail-protocol-sse.workspace = true
 swallowtail-runtime.workspace = true
 url.workspace = true
 zeroize.workspace = true

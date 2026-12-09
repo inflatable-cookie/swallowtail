@@ -1,5 +1,6 @@
 use crate::BodyDecoder;
 use std::fmt;
+use swallowtail_protocol_sse::{FramingError, RecordLimit, SseFramer};
 use zeroize::Zeroize;
 
 /// Default bound on one buffered, undecoded event.
@@ -48,52 +49,13 @@ impl fmt::Display for SseDecodeError {
 
 impl std::error::Error for SseDecodeError {}
 
-fn has_boundary_across(pending: &[u8], piece: &[u8]) -> bool {
-    if boundary(piece).is_some() {
-        return true;
-    }
-    let tail_len = pending.len().min(3);
-    let head_len = piece.len().min(3);
-    if tail_len == 0 || head_len == 0 {
-        return false;
-    }
-    let mut seam = [0u8; 6];
-    seam[..tail_len].copy_from_slice(&pending[pending.len() - tail_len..]);
-    seam[tail_len..tail_len + head_len].copy_from_slice(&piece[..head_len]);
-    boundary(&seam[..tail_len + head_len]).is_some()
-}
-
-fn boundary(buffer: &[u8]) -> Option<(usize, usize)> {
-    let line_feed = buffer
-        .windows(2)
-        .position(|window| window == b"\n\n")
-        .map(|end| (end, 2));
-    let carriage_return = buffer
-        .windows(4)
-        .position(|window| window == b"\r\n\r\n")
-        .map(|end| (end, 4));
-    match (line_feed, carriage_return) {
-        (Some(left), Some(right)) => Some(if left.0 <= right.0 { left } else { right }),
-        (Some(found), None) | (None, Some(found)) => Some(found),
-        (None, None) => None,
-    }
-}
-
-fn normalize_line_endings(frame: Vec<u8>) -> Vec<u8> {
-    if !frame.contains(&b'\r') {
-        return frame;
-    }
-    let mut normalized = Vec::with_capacity(frame.len());
-    let mut index = 0;
-    while index < frame.len() {
-        if frame[index] == b'\r' && frame.get(index + 1) == Some(&b'\n') {
-            index += 1;
-            continue;
+fn framing_error(error: FramingError) -> SseDecodeError {
+    SseDecodeError::new(match error {
+        FramingError::RecordLimitExceeded | FramingError::BufferLimitExceeded => {
+            SseDecodeErrorKind::LimitExceeded
         }
-        normalized.push(frame[index]);
-        index += 1;
-    }
-    normalized
+        FramingError::IncompleteRecord => SseDecodeErrorKind::IncompleteFrame,
+    })
 }
 
 /// One decoded server-sent event with a redacted payload.
@@ -145,16 +107,21 @@ impl fmt::Debug for SseFrame {
 
 /// Incremental, bounded server-sent event decoder.
 ///
-/// Concrete adapters keep their provider event grammar and treat this decoder
-/// as the one framing authority shared across every HTTP/SSE adapter.
-#[derive(Debug, Default)]
+/// This decoder exposes event names and data for HTTP callers.
+#[derive(Debug)]
 pub struct SseDecoder {
-    pending: Vec<u8>,
+    framer: SseFramer,
 }
 
 impl Drop for SseDecoder {
     fn drop(&mut self) {
-        self.pending.zeroize();
+        self.framer.zeroize();
+    }
+}
+
+impl Default for SseDecoder {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -162,7 +129,9 @@ impl SseDecoder {
     /// Creates a decoder bounded by [`DEFAULT_EVENT_LIMIT`] per event.
     #[must_use]
     pub fn new() -> Self {
-        Self::default()
+        Self {
+            framer: SseFramer::new(RecordLimit::Wire(DEFAULT_EVENT_LIMIT)),
+        }
     }
 
     /// Accepts one transport chunk and returns every complete decoded frame.
@@ -175,8 +144,17 @@ impl SseDecoder {
     /// Returns a classified [`SseDecodeError`] when a frame is not UTF-8 or a
     /// configured bound would be exceeded.
     pub fn push(&mut self, chunk: &[u8]) -> Result<Vec<SseFrame>, SseDecodeError> {
+        let mut raw_frames = Vec::new();
+        let mut remaining = chunk;
+        while let Some(frame) = self
+            .framer
+            .next_record(&mut remaining)
+            .map_err(framing_error)?
+        {
+            raw_frames.push(frame);
+        }
         let mut frames = Vec::new();
-        for frame in self.push_frames(chunk)? {
+        for frame in raw_frames {
             if let Some(frame) = decode_frame(&frame)? {
                 frames.push(frame);
             }
@@ -191,44 +169,7 @@ impl SseDecoder {
     /// Returns [`SseDecodeErrorKind::IncompleteFrame`] when undecoded
     /// non-whitespace bytes remain.
     pub fn finish(self) -> Result<(), SseDecodeError> {
-        if self.pending.iter().all(u8::is_ascii_whitespace) {
-            Ok(())
-        } else {
-            Err(SseDecodeError::new(SseDecodeErrorKind::IncompleteFrame))
-        }
-    }
-
-    fn push_frames(&mut self, chunk: &[u8]) -> Result<Vec<Vec<u8>>, SseDecodeError> {
-        let mut frames = Vec::new();
-        let limit = DEFAULT_EVENT_LIMIT;
-        let mut remaining = chunk;
-        while !remaining.is_empty() {
-            let take = limit
-                .saturating_add(1)
-                .saturating_sub(self.pending.len())
-                .max(1)
-                .min(remaining.len());
-            let (piece, rest) = remaining.split_at(take);
-            remaining = rest;
-            if self.pending.len().saturating_add(piece.len()) > limit
-                && !has_boundary_across(&self.pending, piece)
-            {
-                return Err(SseDecodeError::new(SseDecodeErrorKind::LimitExceeded));
-            }
-            self.pending.extend_from_slice(piece);
-            while let Some((end, separator)) = boundary(&self.pending) {
-                let frame_len = end + separator;
-                if frame_len > limit {
-                    return Err(SseDecodeError::new(SseDecodeErrorKind::LimitExceeded));
-                }
-                let frame: Vec<u8> = self.pending.drain(..frame_len).collect();
-                frames.push(normalize_line_endings(frame));
-            }
-            if self.pending.len() > limit {
-                return Err(SseDecodeError::new(SseDecodeErrorKind::LimitExceeded));
-            }
-        }
-        Ok(frames)
+        self.framer.finish().map_err(framing_error)
     }
 }
 
@@ -246,13 +187,12 @@ impl BodyDecoder for SseDecoder {
 }
 
 fn decode_frame(frame: &[u8]) -> Result<Option<SseFrame>, SseDecodeError> {
-    let body = frame.strip_suffix(b"\n\n").unwrap_or(frame);
-    let text = std::str::from_utf8(body)
+    let text = std::str::from_utf8(frame)
         .map_err(|_| SseDecodeError::new(SseDecodeErrorKind::InvalidUtf8))?;
     let mut name = None;
     let mut data = Vec::new();
     let mut observed_data = false;
-    for line in text.lines() {
+    for line in text.split_terminator('\n') {
         if line.starts_with(':') {
             continue;
         }

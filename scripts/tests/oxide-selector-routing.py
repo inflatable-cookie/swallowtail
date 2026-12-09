@@ -15,6 +15,9 @@ maintained selector and script that reaches Cargo:
 * script - the selector runs one maintained script that owns its route
   (`SCRIPT_CLASSES`), including the private-target and temporary-workspace
   drivers that enter once through the helper's `--host-tool` mode;
+* wrapper - the test-environment provisioner a selector may run before its
+  helper route or maintained script; it never reaches Cargo itself, and the
+  token after it must be the helper or a maintained routed script;
 * delegated - a maintained script that reaches Cargo only by running another
   routed script;
 * genuine - hosted CI, a route whose subject is the pinned original
@@ -452,6 +455,30 @@ def script_path(command):
     return candidate
 
 
+def wrapper_tail(command):
+    """The argument words after a leading provisioning-wrapper invocation.
+
+    Returns None when the selector does not start with the wrapper (after
+    any environment assignments), so checks scoped to the wrapper leave
+    every other selector alone.
+    """
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return None
+    position = 0
+    while position < len(words) and ENV_ASSIGNMENT.match(words[position]):
+        position += 1
+    if (
+        position + 3 <= len(words)
+        and words[position] in ("bash", "sh")
+        and words[position + 1] == PINNED_NODE_WRAPPER
+        and words[position + 2] == "--"
+    ):
+        return words[position + 3 :]
+    return None
+
+
 def script_cargo_lines(path):
     """Lines in a shell script that run `cargo` as a command word."""
     found = []
@@ -545,24 +572,35 @@ def classify_selectors(tasks):
                 )
 
         for command in strings:
+            tail = wrapper_tail(command)
+            if tail is None:
+                continue
+            if tail[:2] == ["bash", HELPER]:
+                continue
             if (
-                CARGO_WORD in shlex.split(command)
-                and HELPER_INVOCATION.search(command) is None
-            ):
-                routed = script_path(command)
-                kind = SCRIPT_CLASSES.get(routed) if routed else None
-                if kind not in (
+                len(tail) >= 2
+                and tail[0] in ("bash", "sh")
+                and SCRIPT_CLASSES.get(tail[1])
+                in (
                     "switched",
                     "delegated",
                     "host-tool",
                     "private-build",
                     "foreign-workspace",
-                ):
-                    fail(
-                        "selector %s hides a Cargo command behind %s without "
-                        "a helper invocation or a maintained routed script: %r"
-                        % (name, PINNED_NODE_WRAPPER, command)
-                    )
+                )
+            ):
+                continue
+            if tail[:1] == [CARGO_WORD]:
+                fail(
+                    "selector %s hides a Cargo command behind the "
+                    "provisioning wrapper without a helper invocation or a "
+                    "maintained routed script: %r" % (name, command)
+                )
+            fail(
+                "selector %s runs the provisioning wrapper without a helper "
+                "invocation or a maintained routed script behind it: %r"
+                % (name, command)
+            )
 
         if helpers:
             for command in helpers:

@@ -57,6 +57,8 @@ format_expect_failure \
 format_expect_failure \
   "is not an exact workspace package" \
   bash scripts/format-packages.sh "swallowtail-core;touch $format_work/pwned"
+# The argument is a literal that must reach the selector unexpanded.
+# shellcheck disable=SC2016
 format_expect_failure \
   "is not an exact workspace package" \
   bash scripts/format-packages.sh 'swallowtail-core $(touch pwned)'

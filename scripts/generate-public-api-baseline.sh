@@ -77,6 +77,8 @@ if [[ ! $release_jobs =~ ^[1-9][0-9]*$ ]]; then
   exit 2
 fi
 
+# The bash -c body is a single-quoted script whose $ expansions belong to its child.
+# shellcheck disable=SC2016
 printf '%s\n' "$release_packages" | xargs -P "$release_jobs" -I {} \
   bash -c '
     release_status=0

@@ -82,6 +82,8 @@ Run only the relevant static truth:
 - `effigy lint:current <pkg>` for warnings-denied all-target Clippy on a single
   currentness crate
 - `effigy check:python-format <file>...` for any other Python file, same rules
+- `effigy lint:scripts` for shellcheck, Ruff and actionlint over the maintained
+  scripts, hooks and workflows (see the Script Lint Prerequisite below)
 - `effigy package:api` for public Rust declarations
 - `effigy package:metadata` for package topology
 
@@ -106,7 +108,18 @@ PATH="$HOME/.local/share/swallowtail/ruff-0.17.6/bin:$PATH" \
 
 Prefix `PATH` on the one validation invocation only. Do not edit shell startup
 files. `pipx install ruff==0.17.6` or `uv tool install ruff==0.17.6` also
-work. No workflow or manifest installs Ruff.
+work. Hosted CI installs the same Ruff pin into a venv for `effigy lint:scripts`.
+
+## Script Lint Prerequisite
+
+`effigy lint:scripts` runs three gates: `lint:shell` (shellcheck over every
+maintained shell script and git hook), `lint:python` (Ruff over `scripts/`,
+rules in `ruff.toml`) and `lint:workflows` (actionlint over
+`.github/workflows`). Shellcheck and actionlint must be on `PATH` at the
+versions pinned in `config/pins.env` (`SWALLOWTAIL_SHELLCHECK_VERSION=0.11.0`,
+`SWALLOWTAIL_ACTIONLINT_VERSION=1.7.12`); the gate refuses any other version,
+and Ruff follows the prerequisite above. Hosted CI installs all three at these
+pins in the `stable-contracts` job.
 
 ## Pinned Node Prerequisite
 

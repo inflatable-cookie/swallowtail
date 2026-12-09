@@ -1,5 +1,7 @@
 import csv
-import re
+
+# assertions.py reads `re` from this shared namespace, so it is not unused.
+import re  # noqa: F401
 import sys
 from collections import Counter
 

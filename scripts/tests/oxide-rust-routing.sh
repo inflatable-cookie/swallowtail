@@ -301,6 +301,8 @@ routing_expect_absent cargo
 # 12. Nextest-shaped argv survives intact: profile, filters with spaces and
 #     metacharacters, an empty argument, `--`, and warnings-denied flags.
 routing_reset
+# The filter is a literal with $ and backticks, so single quotes are intended.
+# shellcheck disable=SC2016
 routing_filter='test(a b|c) & d$e`f"\g'
 PATH="$routing_fake_bin:$PATH" bash "$routing_helper" \
   nextest run --locked --profile ci -p swallowtail-protocol-acp \

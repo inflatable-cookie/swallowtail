@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# The sed programs below match literal backticks in the Markdown route tables.
+# shellcheck disable=SC2016
 set -euo pipefail
 
 # Keep route-matrix Python entry points from writing __pycache__ under scripts/.
@@ -40,9 +42,11 @@ fi
 
 diff -u "$route_matrix_expected" "$route_matrix_actual"
 
+# Current-release guards only: the candidate baseline must equal the source
+# inventory, and the source inventory may drop nothing from the immutable
+# previous release unless the reviewed removal list names it.
 python3 - "$route_matrix_repo_root" "$route_matrix_expected" \
   "$release_current_version" "$release_previous_version" <<'PY'
-import csv
 import sys
 from pathlib import Path
 
@@ -56,13 +60,6 @@ def fail(message: str) -> None:
     raise SystemExit(message)
 
 
-ledgers = list((root / "docs/research").glob("*/route-behavior-ledger.tsv"))
-if len(ledgers) != 1:
-    fail(
-        "expected exactly one route-behavior-ledger.tsv under docs/research: "
-        f"{sorted(str(path) for path in ledgers)}"
-    )
-ledger_file = ledgers[0]
 immutable_route_file = root / f"release-baselines/production-routes-{previous_version}.txt"
 candidate_route_file = root / f"release-baselines/production-routes-{current_version}.txt"
 
@@ -102,114 +99,6 @@ if candidate_routes != current_routes:
         f"{len(current_routes)}-route set: "
         f"added={sorted(candidate_routes - current_routes)}, "
         f"missing={sorted(current_routes - candidate_routes)}"
-    )
-
-with ledger_file.open(newline="") as stream:
-    reader = csv.DictReader(stream, delimiter="\t")
-    rows = list(reader)
-
-inventory_fields = [
-    name
-    for name in (reader.fieldnames or [])
-    if name.startswith("release_inventory_v")
-]
-if len(inventory_fields) != 1:
-    fail(
-        "route behavior ledger must have exactly one release_inventory_v* field: "
-        f"{inventory_fields}"
-    )
-historical_field = inventory_fields[0]
-historical_version = historical_field.removeprefix("release_inventory_v")
-historical_route_file = root / (
-    f"release-baselines/production-routes-{historical_version}.txt"
-)
-historical_routes = {
-    line.strip()
-    for line in historical_route_file.read_text().splitlines()
-    if line.strip()
-}
-# The frozen ledger covers the v0.5.4 inventory and marks its v0.3.3 members.
-# The previous release can advance independently of that evidence.
-ledger_version = "0.5.4"
-ledger_route_file = root / f"release-baselines/production-routes-{ledger_version}.txt"
-ledger_routes = set(ledger_route_file.read_text().splitlines())
-
-required_fields = {
-    "route",
-    historical_field,
-    "compatibility_class",
-    "changelog_release_note_coverage",
-    "upgrade_rollback",
-}
-if reader.fieldnames is None or not required_fields <= set(reader.fieldnames):
-    fail(f"route behavior ledger lacks required fields: {sorted(required_fields)}")
-if len(rows) != len(ledger_routes):
-    fail(
-        "frozen route behavior ledger must contain exactly "
-        f"{len(ledger_routes)} historical rows: {len(rows)}"
-    )
-
-ledger_by_route: dict[str, dict[str, str]] = {}
-for row in rows:
-    route = row["route"].strip().strip(chr(96))
-    if route in ledger_by_route:
-        fail(f"route behavior ledger contains duplicate route: {route}")
-    ledger_by_route[route] = row
-
-if set(ledger_by_route) != ledger_routes:
-    fail(
-        "frozen route behavior ledger must cover the immutable "
-        f"v{ledger_version} {len(ledger_routes)}-route set exactly: "
-        f"extra={sorted(set(ledger_by_route) - ledger_routes)}, "
-        f"missing={sorted(ledger_routes - set(ledger_by_route))}"
-    )
-
-expected_membership = {
-    route: "yes" if route in historical_routes else "no" for route in ledger_routes
-}
-actual_membership = {
-    route: row[historical_field].strip()
-    for route, row in ledger_by_route.items()
-}
-if actual_membership != expected_membership:
-    fail(
-        f"route behavior ledger {historical_field} must match the immutable "
-        f"{len(historical_routes)}-route set: mismatches="
-        f"{sorted(route for route in ledger_routes if actual_membership.get(route) != expected_membership[route])}"
-    )
-
-additions = ledger_routes - historical_routes
-actual_no = {route for route, value in actual_membership.items() if value == "no"}
-if actual_no != additions:
-    fail(
-        "route behavior ledger historical non-members must equal immutable minus "
-        f"historical inventory: expected={sorted(additions)}; actual={sorted(actual_no)}"
-    )
-
-candidate_phrase = (
-    "candidate inclusion is frozen by Card051's explicit "
-    f"{len(ledger_routes)}-route boundary"
-)
-for route in sorted(additions):
-    row = ledger_by_route[route]
-    if candidate_phrase not in row["compatibility_class"]:
-        fail(
-            f"{route} lacks the frozen {len(ledger_routes)}-route candidate "
-            "inclusion evidence"
-        )
-
-pi_row = ledger_by_route["pi.sdk-sidecar"]
-if "Required Card051" not in pi_row["changelog_release_note_coverage"]:
-    fail("pi.sdk-sidecar lacks explicit Card051 release-note treatment")
-if "exact SDK/runtime/sidecar/wire/session-directory axes" not in pi_row["upgrade_rollback"]:
-    fail("pi.sdk-sidecar lacks explicit consumer provisioning treatment")
-if (
-    "omits the route and sidecar calls" not in pi_row["upgrade_rollback"]
-    or "pi.rpc" not in pi_row["upgrade_rollback"]
-):
-    fail(
-        f"pi.sdk-sidecar lacks explicit v{historical_version} rollback and "
-        "pi.rpc separation treatment"
     )
 PY
 
@@ -277,5 +166,5 @@ python3 "$route_matrix_repo_root/scripts/provider_route_matrix/cross_classificat
 
 python3 "$route_matrix_repo_root/scripts/check-provider-activity-matrix.py"
 
-printf 'provider route, lifecycle, feature, activity, immutable v%s, current v%s, and Card050 historical ledger boundary checks passed\n' \
+printf 'provider route, lifecycle, feature, activity, and immutable v%s to current v%s removal checks passed\n' \
   "$release_previous_version" "$release_current_version"

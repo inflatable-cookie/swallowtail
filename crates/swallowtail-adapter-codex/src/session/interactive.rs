@@ -16,6 +16,35 @@ impl InteractiveSessionHandle for CodexSessionHandle {
         Some(&self.resume_binding)
     }
 
+    fn reasoning_effort(&self) -> Option<swallowtail_runtime::SessionReasoningEffort> {
+        self.runtime.reasoning_effort.as_deref().map(|effort| {
+            swallowtail_runtime::SessionReasoningEffort::Requested(
+                swallowtail_core::ReasoningMode::new(effort)
+                    .expect("validated Codex reasoning effort is a valid reasoning mode"),
+            )
+        })
+    }
+
+    fn set_reasoning_effort(
+        &mut self,
+        effort: swallowtail_core::ReasoningMode,
+    ) -> BoxFuture<'_, Result<swallowtail_runtime::SessionReasoningEffort, RuntimeFailure>> {
+        let result = match self.runtime.reasoning_effort.as_deref() {
+            None => Err(crate::rpc::failure(
+                "swallowtail.codex.app_server.reasoning_selection_unplanned",
+                "Codex session plan does not admit reasoning effort selection",
+            )),
+            Some(planned) if planned == effort.as_str() => {
+                Ok(swallowtail_runtime::SessionReasoningEffort::Requested(effort))
+            }
+            Some(_) => Err(crate::rpc::failure(
+                "swallowtail.codex.app_server.reasoning_effort_not_admitted",
+                "Codex session plan does not admit changing to a different reasoning effort",
+            )),
+        };
+        Box::pin(async move { result })
+    }
+
     fn start_turn<'a>(
         &'a mut self,
         request: TurnRequest,

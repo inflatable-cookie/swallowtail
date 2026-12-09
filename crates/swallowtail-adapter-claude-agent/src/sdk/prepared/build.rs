@@ -25,15 +25,32 @@ use swallowtail_core::{
 use swallowtail_runtime::{OpenSessionRequest, PreparationFailure, SessionOptions};
 
 pub(super) fn prepare(
-    input: ClaudeAgentSdkSessionPreparation,
+    mut input: ClaudeAgentSdkSessionPreparation,
     options: SessionOptions,
 ) -> Result<ClaudeAgentSdkPreparedSession, PreparationFailure> {
-    if !options.is_empty() {
+    if options.harness_mode().is_some()
+        || options.developer_instructions().is_some()
+        || options.idioms().is_some()
+        || options.tools().len() != 0
+    {
         return Err(preparation_failure(
             swallowtail_runtime::PreparationStage::Preflight,
             "swallowtail.claude-agent.sdk.preparation.unsupported_options",
-            "Claude Agent SDK preparation admits no session options in this layer",
+            "Claude Agent SDK preparation admits only portable reasoning mode in session options",
         ));
+    }
+    if let Some(mode) = options.reasoning_mode() {
+        let parsed = crate::sdk::profile::ClaudeAgentSdkEffort::parse(mode.as_str())?;
+        if let Some(existing) = input.profile.effort()
+            && existing != parsed
+        {
+            return Err(preparation_failure(
+                swallowtail_runtime::PreparationStage::Preflight,
+                "swallowtail.claude-agent.sdk.preparation.effort_conflict",
+                "Claude Agent SDK session reasoning mode conflicts with the profile effort",
+            ));
+        }
+        input.profile = input.profile.with_effort(parsed);
     }
     if let Some((code, message)) = crate::sdk::profile::registered_only_shape_error(
         &input.profile,
@@ -82,6 +99,12 @@ pub(super) fn prepare(
         capability_requirements.push(CapabilityRequirement::new(
             Capability::ProviderDurableRetention,
             [],
+        ));
+    }
+    if let Some(mode) = options.reasoning_mode() {
+        capability_requirements.push(CapabilityRequirement::new(
+            Capability::ReasoningSelection,
+            [CapabilityConstraint::ReasoningMode(mode.clone())],
         ));
     }
     let capabilities = CapabilityProfile::new(capability_requirements.clone());

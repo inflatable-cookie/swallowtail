@@ -101,6 +101,74 @@ impl CancellationControl for DiscoveryCancellation {
     }
 }
 
+/// Caller-owned lifecycle controls for a bounded installed-executable preparation probe.
+#[derive(Clone, Debug)]
+pub struct PreparationProbe {
+    request_id: RequestId,
+    scope_id: ScopeId,
+    deadline: Deadline,
+    cancellation: DiscoveryCancellation,
+}
+
+impl PreparationProbe {
+    #[must_use]
+    /// Creates a cancellable, deadline-bound preparation probe.
+    pub const fn new(
+        request_id: RequestId,
+        scope_id: ScopeId,
+        deadline: Deadline,
+        cancellation: DiscoveryCancellation,
+    ) -> Self {
+        Self {
+            request_id,
+            scope_id,
+            deadline,
+            cancellation,
+        }
+    }
+
+    #[must_use]
+    /// Returns the consumer request identity.
+    pub const fn request_id(&self) -> &RequestId {
+        &self.request_id
+    }
+
+    #[must_use]
+    /// Returns the operation scope that owns probe work and cleanup.
+    pub const fn scope_id(&self) -> &ScopeId {
+        &self.scope_id
+    }
+
+    #[must_use]
+    /// Returns the exact monotonic probe deadline.
+    pub const fn deadline(&self) -> Deadline {
+        self.deadline
+    }
+
+    #[must_use]
+    /// Returns the shared operation-scoped cancellation signal.
+    pub const fn cancellation(&self) -> &DiscoveryCancellation {
+        &self.cancellation
+    }
+
+    #[must_use]
+    /// Binds this probe to one execution host and installed-executable target.
+    pub fn into_discovery_request(
+        self,
+        execution_host_id: ExecutionHostId,
+        target: InstalledExecutableTarget,
+    ) -> InstalledExecutableDiscoveryRequest {
+        InstalledExecutableDiscoveryRequest::new(
+            self.request_id,
+            self.scope_id,
+            execution_host_id,
+            target,
+            self.deadline,
+            self.cancellation,
+        )
+    }
+}
+
 /// Bounded request for one installed-executable version observation.
 #[derive(Clone, Debug)]
 pub struct InstalledExecutableDiscoveryRequest {

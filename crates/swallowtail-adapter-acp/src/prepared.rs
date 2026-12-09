@@ -15,9 +15,8 @@ use swallowtail_core::{
     InstanceOwnership, InstancePolicyId, InstanceRevision, InstanceTargetRef, ProtocolFacadeId,
 };
 use swallowtail_runtime::{
-    Deadline, DiscoveryCancellation, DiscoveryDriver, EnvironmentRef, HostServices,
-    InstalledExecutableDiscoveryRequest, InstalledExecutableTarget, PreparationFailure,
-    PreparationStage, PreparedAccessEvidence, RequestId, ScopeId,
+    DiscoveryDriver, EnvironmentRef, HostServices, InstalledExecutableTarget, PreparationFailure,
+    PreparationProbe, PreparationStage, PreparedAccessEvidence,
 };
 
 const PROTOCOL_FACADE_ID: &str = "acp-v1";
@@ -59,32 +58,8 @@ impl AcpPreparationInput {
     }
 }
 
-#[derive(Clone, Debug)]
 /// Bounded installed-executable probe used during ACP preparation.
-pub struct AcpPreparationProbe {
-    request_id: RequestId,
-    scope_id: ScopeId,
-    deadline: Deadline,
-    cancellation: DiscoveryCancellation,
-}
-
-impl AcpPreparationProbe {
-    #[must_use]
-    /// Creates a cancellable, deadline-bound discovery probe.
-    pub const fn new(
-        request_id: RequestId,
-        scope_id: ScopeId,
-        deadline: Deadline,
-        cancellation: DiscoveryCancellation,
-    ) -> Self {
-        Self {
-            request_id,
-            scope_id,
-            deadline,
-            cancellation,
-        }
-    }
-}
+pub type AcpPreparationProbe = PreparationProbe;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 /// Qualified ACP integration ready to prepare one bounded session.
@@ -192,14 +167,8 @@ pub async fn prepare_acp(
         ));
     }
     let available_host_services = services.available_kinds();
-    let request = InstalledExecutableDiscoveryRequest::new(
-        probe.request_id,
-        probe.scope_id,
-        input.execution_host_id.clone(),
-        input.target.clone(),
-        probe.deadline,
-        probe.cancellation,
-    );
+    let request =
+        probe.into_discovery_request(input.execution_host_id.clone(), input.target.clone());
     let driver = AcpDriver::new(harness, input.environment.clone());
     let outcome = driver
         .discover_installed_executable(request, services)

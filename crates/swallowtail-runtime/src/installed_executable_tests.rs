@@ -1,12 +1,42 @@
 use super::{
     DiscoveryCancellation, InstalledExecutableDiscoveryRequest, InstalledExecutableTarget,
-    validate_installed_executable_discovery_services,
+    PreparationProbe, validate_installed_executable_discovery_services,
 };
 use crate::{
     CancellationControl, Deadline, ExecutableRef, HostServices, MonotonicInstant, RequestId,
     ScopeId,
 };
 use swallowtail_core::{CancellationScope, ExecutionHostId, InterfaceVersionAxis};
+
+#[test]
+fn preparation_probe_binds_to_discovery_request() {
+    let request_id = RequestId::new("probe-request").expect("request id is valid");
+    let scope_id = ScopeId::new("probe-scope").expect("scope id is valid");
+    let deadline = Deadline::at(MonotonicInstant::from_ticks(250));
+    let cancellation = DiscoveryCancellation::new();
+    let probe = PreparationProbe::new(
+        request_id.clone(),
+        scope_id.clone(),
+        deadline,
+        cancellation.clone(),
+    );
+    assert_eq!(probe.request_id(), &request_id);
+    assert_eq!(probe.scope_id(), &scope_id);
+    assert_eq!(probe.deadline(), deadline);
+    assert!(!probe.cancellation().is_requested());
+
+    let host_id = ExecutionHostId::new("fixture.host.local").expect("host id is valid");
+    let target = InstalledExecutableTarget::new(
+        ExecutableRef::new("/private/provider/bin").expect("reference is valid"),
+        InterfaceVersionAxis::new("fixture.harness.package").expect("axis is valid"),
+    );
+    let discovery = probe.into_discovery_request(host_id.clone(), target.clone());
+    assert_eq!(discovery.request_id(), &request_id);
+    assert_eq!(discovery.scope_id(), &scope_id);
+    assert_eq!(discovery.execution_host_id(), &host_id);
+    assert_eq!(discovery.target(), &target);
+    assert_eq!(discovery.deadline(), deadline);
+}
 
 #[test]
 fn request_retains_exact_target_and_redacts_host_values() {

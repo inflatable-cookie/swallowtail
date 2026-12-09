@@ -401,6 +401,7 @@ impl swallowtail_runtime::handles::InteractiveSessionHandle for swallowtail_adap
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle::cancellation(&self) -> &dyn swallowtail_runtime::cancellation::CancellationControl
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle::close(alloc::boxed::Box<Self>, swallowtail_runtime::session_cleanup::SessionCleanupRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'static, swallowtail_runtime::outcome::CleanupOutcome>
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle::provider_session_ref(&self) -> core::option::Option<&swallowtail_core::provider_reference::SessionRef>
+pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle::reasoning_effort(&self) -> core::option::Option<swallowtail_runtime::handles::SessionReasoningEffort>
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle::request_id(&self) -> &swallowtail_runtime::identity::RequestId
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle::resume_binding(&self) -> core::option::Option<&swallowtail_runtime::session_binding::SessionResumeBinding>
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle::session_id(&self) -> &swallowtail_runtime::identity::RuntimeSessionId

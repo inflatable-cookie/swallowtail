@@ -8,7 +8,9 @@
 //! binary and everything it spawns stay enrolled in one host-owned tree.
 
 pub use self::session::ClaudeAgentSdkSessionHandle;
-use self::validation::{validate_open, validate_resume, validate_session_profile_shape};
+use self::validation::{
+    resolve_effective_profile, validate_open, validate_resume, validate_session_profile_shape,
+};
 use crate::sdk::bounded::HostBound;
 use crate::sdk::connection::SdkConnection;
 use crate::sdk::failure::{failure, unsupported};
@@ -731,12 +733,14 @@ impl ClaudeAgentSdkDriver {
             registered_courier = Some(pending_registered.declaration());
             registered_pending = Some(pending_registered);
         }
+        let effective_profile = resolve_effective_profile(self.profile, request.options())
+            .map_err(OpenFailure::admission)?;
         let readiness = match start {
             SessionStart::Fresh => match startup::open(
                 &pending.connection,
                 plan,
                 &pending.leased_cwd,
-                self.profile,
+                effective_profile,
                 &self.mcp_servers,
                 registered_courier,
                 self.selected_skill.as_deref(),
@@ -761,7 +765,7 @@ impl ClaudeAgentSdkDriver {
                     &pending.connection,
                     plan,
                     &pending.leased_cwd,
-                    self.profile,
+                    effective_profile,
                     &self.mcp_servers,
                     None,
                     binding.provider_session_ref(),

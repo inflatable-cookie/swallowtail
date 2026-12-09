@@ -467,13 +467,11 @@ fn an_interrupt_receipt_requires_a_runtime_advertised_capability() {
 }
 
 #[test]
-fn preparation_admits_no_session_options_in_this_layer() {
+fn preparation_rejects_unsupported_session_options() {
     let host = host_id("claude-agent-sdk.fixture.options");
-    let options = SessionOptions::default().with_reasoning_mode(
-        swallowtail_core::ReasoningMode::new("high").expect("valid reasoning mode"),
-    );
+    let options = SessionOptions::default().with_harness_mode(swallowtail_core::HarnessMode::Plan);
     let Err(failure) = prepared_session_with(host, options) else {
-        panic!("reasoning selection is a later layer");
+        panic!("harness mode is not supported on Claude Agent SDK preparation");
     };
     assert_eq!(
         failure.diagnostic().safe().code(),

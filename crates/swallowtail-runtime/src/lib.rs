@@ -38,6 +38,7 @@ mod network;
 mod operation_policy;
 mod outcome;
 mod plan_family;
+pub mod prelude;
 mod preparation;
 mod prepared_access;
 mod prepared_operation;
@@ -151,7 +152,7 @@ pub use event_buffer::{
 pub use event_channel::{RuntimeEventSender, RuntimeEventStream, runtime_event_channel};
 pub use failure::RuntimeFailure;
 pub use guarded_node::{ExpectedSource, FrozenGuardedNodeCapture};
-pub use handles::{InteractiveSessionHandle, RunHandle, TurnHandle};
+pub use handles::{InteractiveSessionHandle, RunHandle, SessionReasoningEffort, TurnHandle};
 pub use harness_rpc::{
     HarnessCommandAcknowledgement, HarnessCommandResponse, HarnessScheduledMessage,
     HarnessUiDisplay, HarnessUiDisplayKind,
@@ -192,7 +193,7 @@ pub use installed_discovery::{
 };
 pub use installed_executable::{
     DiscoveryCancellation, InstalledExecutableDiscoveryRequest, InstalledExecutableTarget,
-    validate_installed_executable_discovery_services,
+    PreparationProbe, validate_installed_executable_discovery_services,
 };
 pub use ndjson::{scan_lines, strip_carriage_return};
 pub use negotiated_session_options::{

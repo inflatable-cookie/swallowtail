@@ -66,9 +66,6 @@ pub struct swallowtail_adapter_codex::CodexPreparationInput
 impl swallowtail_adapter_codex::CodexPreparationInput
 pub fn swallowtail_adapter_codex::CodexPreparationInput::from_admitted(&swallowtail_core::connection_lifecycle::records::AdmittedInstanceRecord, swallowtail_core::runtime_identity::InstanceRevision, swallowtail_core::runtime_identity::ExecutionHostId, swallowtail_core::access::AccessProfile, swallowtail_runtime::prepared_access::PreparedAccessEvidence) -> core::result::Result<Self, swallowtail_runtime::preparation::PreparationFailure>
 pub const fn swallowtail_adapter_codex::CodexPreparationInput::new(swallowtail_adapter_codex::CodexPreparedDriver, swallowtail_core::runtime_identity::ConfiguredInstanceId, swallowtail_core::runtime_identity::InstanceRevision, swallowtail_core::runtime_identity::ExecutionHostId, swallowtail_runtime::installed_executable::InstalledExecutableTarget, swallowtail_runtime::host_reference::EnvironmentRef, swallowtail_core::access::AccessProfile, swallowtail_runtime::prepared_access::PreparedAccessEvidence) -> Self
-pub struct swallowtail_adapter_codex::CodexPreparationProbe
-impl swallowtail_adapter_codex::CodexPreparationProbe
-pub const fn swallowtail_adapter_codex::CodexPreparationProbe::new(swallowtail_runtime::identity::RequestId, swallowtail_runtime::identity::ScopeId, swallowtail_runtime::time::Deadline, swallowtail_runtime::installed_executable::DiscoveryCancellation) -> Self
 pub struct swallowtail_adapter_codex::CodexPreparedArchive
 impl swallowtail_adapter_codex::CodexPreparedArchive
 pub fn swallowtail_adapter_codex::CodexPreparedArchive::consumer_route_projection_contribution(&self, swallowtail_runtime::consumer_route_projection::identity::ConsumerRouteProjectionSourceId) -> core::result::Result<swallowtail_runtime::consumer_route_projection::contribution::ConsumerRouteProjectionContribution, swallowtail_runtime::consumer_route_projection::failure::ConsumerRouteProjectionFailure>
@@ -277,5 +274,6 @@ pub fn swallowtail_adapter_codex::codex_exec_descriptor() -> swallowtail_core::r
 pub fn swallowtail_adapter_codex::codex_provider_request_extensions() -> [swallowtail_core::event::ExtensionNamespace; 2]
 pub fn swallowtail_adapter_codex::codex_user_input_request_extension() -> swallowtail_core::event::ExtensionNamespace
 pub async fn swallowtail_adapter_codex::prepare_codex(swallowtail_adapter_codex::CodexPreparationInput, swallowtail_adapter_codex::CodexPreparationProbe, swallowtail_runtime::host_registry::HostServices) -> core::result::Result<swallowtail_adapter_codex::CodexPreparedIntegration, swallowtail_runtime::preparation::PreparationFailure>
+pub type swallowtail_adapter_codex::CodexPreparationProbe = swallowtail_runtime::installed_executable::PreparationProbe
 pub type swallowtail_adapter_codex::CodexPreparedSessionFuture = swallowtail_runtime::async_types::BoxFuture<'static, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::handles::InteractiveSessionHandle>, swallowtail_runtime::failure::RuntimeFailure>>
 pub type swallowtail_adapter_codex::CodexPreparedSessionLoadFuture = swallowtail_runtime::async_types::BoxFuture<'static, core::result::Result<swallowtail_runtime::roles::LoadedSession, swallowtail_runtime::failure::RuntimeFailure>>

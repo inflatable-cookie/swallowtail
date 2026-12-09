@@ -289,12 +289,10 @@ fn validate_reasoning(
     };
     let requirement = capability_requirement(plan, Capability::ReasoningSelection)
         .expect("feature binding was validated");
-    if requirement.constraints().any(|constraint| {
-        matches!(constraint, CapabilityConstraint::ReasoningMode(value) if value == mode)
-    }) {
-        Ok(())
-    } else {
-        Err(plan_mismatch("reasoning mode"))
+    let constraints = requirement.constraints().collect::<Vec<_>>();
+    match constraints.as_slice() {
+        [CapabilityConstraint::ReasoningMode(value)] if value == mode => Ok(()),
+        _ => Err(plan_mismatch("reasoning mode")),
     }
 }
 

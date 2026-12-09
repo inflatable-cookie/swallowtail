@@ -92,6 +92,24 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
         self.resume_binding.as_ref()
     }
 
+    fn reasoning_effort(&self) -> Option<swallowtail_runtime::SessionReasoningEffort> {
+        match self.readiness.effort() {
+            crate::sdk::profile::ClaudeAgentSdkEffortOutcome::NotRequested => None,
+            crate::sdk::profile::ClaudeAgentSdkEffortOutcome::RequestedOnly(effort) => {
+                Some(swallowtail_runtime::SessionReasoningEffort::Requested(
+                    swallowtail_core::ReasoningMode::new(effort.as_str())
+                        .expect("static Claude Agent SDK effort is a valid reasoning mode"),
+                ))
+            }
+            crate::sdk::profile::ClaudeAgentSdkEffortOutcome::Confirmed(effort) => {
+                Some(swallowtail_runtime::SessionReasoningEffort::Confirmed(
+                    swallowtail_core::ReasoningMode::new(effort.as_str())
+                        .expect("static Claude Agent SDK effort is a valid reasoning mode"),
+                ))
+            }
+        }
+    }
+
     fn start_turn<'a>(
         &'a mut self,
         request: TurnRequest,

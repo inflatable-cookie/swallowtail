@@ -91,8 +91,22 @@ fn admitted_modes_prepare_bootstrap_and_confirm_effective_state() {
 
         let fixture = SidecarFixtureHost::new(SidecarScenario::Complete);
         let services = fixture.services(host_id);
-        let session = block_on(prepared.open_session(services.clone()))
+        let mut session = block_on(prepared.open_session(services.clone()))
             .unwrap_or_else(|error| panic!("{mode} reasoning session opens: {error:?}"));
+        assert_eq!(
+            session.reasoning_effort(),
+            Some(swallowtail_runtime::SessionReasoningEffort::Confirmed(
+                swallowtail_core::ReasoningMode::new(mode).expect("valid reasoning mode"),
+            ))
+        );
+        let unsupported = block_on(session.set_reasoning_effort(
+            swallowtail_core::ReasoningMode::new("high").expect("valid reasoning mode"),
+        ))
+        .expect_err("Pi sidecar does not support mid-session effort changes");
+        assert_eq!(
+            unsupported.diagnostic().code(),
+            "swallowtail.reasoning_effort_selection_unsupported"
+        );
         assert_eq!(
             block_on(close_session(session, services)),
             CleanupOutcome::Clean

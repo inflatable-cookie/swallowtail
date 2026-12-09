@@ -12,9 +12,8 @@ use swallowtail_core::{
     InstanceRevision, InterfaceVersionAxis,
 };
 use swallowtail_runtime::{
-    Deadline, DiscoveryCancellation, DiscoveryDriver, EnvironmentRef, ExecutableRef, HostServices,
-    InstalledExecutableDiscoveryRequest, InstalledExecutableTarget, PreparationFailure,
-    PreparationStage, PreparedAccessEvidence, RequestId, ScopeId,
+    DiscoveryDriver, EnvironmentRef, ExecutableRef, HostServices, InstalledExecutableTarget,
+    PreparationFailure, PreparationProbe, PreparationStage, PreparedAccessEvidence,
 };
 
 /// The Codex transport selected before preparation.
@@ -119,31 +118,7 @@ impl CodexPreparationInput {
 }
 
 /// Caller-owned lifecycle controls for the bounded installed-version probe.
-#[derive(Clone, Debug)]
-pub struct CodexPreparationProbe {
-    request_id: RequestId,
-    scope_id: ScopeId,
-    deadline: Deadline,
-    cancellation: DiscoveryCancellation,
-}
-
-impl CodexPreparationProbe {
-    /// Creates a bounded installed-version probe.
-    #[must_use]
-    pub const fn new(
-        request_id: RequestId,
-        scope_id: ScopeId,
-        deadline: Deadline,
-        cancellation: DiscoveryCancellation,
-    ) -> Self {
-        Self {
-            request_id,
-            scope_id,
-            deadline,
-            cancellation,
-        }
-    }
-}
+pub type CodexPreparationProbe = PreparationProbe;
 
 /// One prepared Codex driver bound to one host-approved executable observation.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -231,14 +206,7 @@ pub async fn prepare_codex(
 ) -> Result<CodexPreparedIntegration, PreparationFailure> {
     validate_input(&input)?;
     let available_host_services = services.available_kinds();
-    let probe = InstalledExecutableDiscoveryRequest::new(
-        probe.request_id,
-        probe.scope_id,
-        input.execution_host_id.clone(),
-        input.target.clone(),
-        probe.deadline,
-        probe.cancellation,
-    );
+    let probe = probe.into_discovery_request(input.execution_host_id.clone(), input.target.clone());
     let outcome = match input.driver {
         CodexPreparedDriver::StructuredExec => {
             CodexExecDriver::new(input.environment.clone())

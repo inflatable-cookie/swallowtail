@@ -95,6 +95,7 @@ impl PendingSession {
         self,
         plan: &PreflightPlan,
         binding: SessionResumeBinding,
+        reasoning_mode: Option<swallowtail_core::ReasoningMode>,
     ) -> Result<PiSdkSidecarSessionHandle, RuntimeFailure> {
         let runtime_id =
             match RuntimeSessionId::new(format!("pi-sdk-sidecar:{}", self.request_id.as_str())) {
@@ -128,6 +129,7 @@ impl PendingSession {
                 .requirements()
                 .capabilities()
                 .any(|required| required.capability() == swallowtail_core::Capability::Attachments),
+            reasoning_mode,
         })
     }
 }
@@ -221,7 +223,9 @@ impl InteractiveSessionDriver for PiSdkSidecarDriver {
                     return Err(error);
                 }
             };
-            let handle = pending.into_handle(&plan, binding).await?;
+            let handle = pending
+                .into_handle(&plan, binding, request.options().reasoning_mode().cloned())
+                .await?;
             Ok(Box::new(handle) as Box<dyn InteractiveSessionHandle>)
         })
     }

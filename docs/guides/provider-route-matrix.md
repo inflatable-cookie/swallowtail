@@ -1,6 +1,6 @@
 # Provider Route Matrix
 
-This is the integration front door for Swallowtail's 26 production routes.
+This is the integration front door for Swallowtail's 18 production routes.
 Choose one row explicitly. Swallowtail does not select a provider, driver,
 model, target, endpoint, credential, billing arrangement, execution host, or
 fallback route.
@@ -17,7 +17,7 @@ a clean close or a route-specific timeout.
 The companion
 [provider and feature CSV](provider-solution-feature-matrix.csv) groups
 complementary routes where one public solution facade exists, then compares
-runtime posture, version posture, and qualified feature coverage across all 26
+runtime posture, version posture, and qualified feature coverage across all 18
 routes. Composite-row notes name the branch that owns each route-specific
 capability; the cells remain a solution-conversion scoreboard. Permission
 exchange and question exchange are separate columns: authorization stays
@@ -32,7 +32,7 @@ remain pinned to their recorded artifacts.
 
 ### Feature Matrix Value Vocabulary
 
-The 39 feature columns use three plain values plus exact exceptions:
+The 36 feature columns use three plain values plus exact exceptions:
 
 - `yes` — the solution supports the feature
 - `no` — the solution does not support the feature

@@ -19,9 +19,9 @@ capability cell, or validation recipe; those have other owners.
 
 ## Crate Families And Dependency Direction
 
-The workspace is forty-one current-source packages: one contract kernel, one
+The workspace is sixteen current-source packages: one contract kernel, one
 runtime, one shared ACP client engine, three support crates, four protocol and
-transport crates, and thirty-one provider adapters. Every adapter carries at
+transport crates, and six provider adapters. Every adapter carries at
 least one production route; no package exists only as scaffolding. The root
 manifests own the exact roster, version shape, and dependency topology, and
 [Release And Package Topology](release-and-package-topology.md) records them.

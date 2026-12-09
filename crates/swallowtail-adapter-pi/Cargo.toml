@@ -10,9 +10,6 @@ rust-version.workspace = true
 description = "Pi SDK sidecar adapter for Swallowtail"
 autotests = false
 
-[features]
-live-probes = []
-
 [lib]
 doctest = false
 

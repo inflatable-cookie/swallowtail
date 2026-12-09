@@ -133,14 +133,14 @@ impl Exchange {
                 return TerminalOutcome::new(status, cleanup);
             }
         };
-        let (result, stream_cleanup) = if cancellation.is_requested() {
-            (RunResult::Cancelled, CleanupOutcome::NotApplicable)
-        } else if self
-            .deadline
-            .is_some_and(|deadline| time.now() >= deadline.instant())
-        {
-            (RunResult::TimedOut, CleanupOutcome::NotApplicable)
-        } else {
+        let stop = pre_dispatch_stop(cancellation.is_requested(), || {
+            self.deadline
+                .is_some_and(|deadline| time.now() >= deadline.instant())
+        });
+        if let Some(status) = stop {
+            return stopped_before_dispatch(status, access.release().await);
+        }
+        let (result, stream_cleanup) = {
             let request = HttpRequest::new(Method::Post, "chat/completions")
                 .with_header("content-type", "application/json")
                 .with_header("accept", "text/event-stream")
@@ -191,6 +191,23 @@ impl Exchange {
             RunResult::Failed(error) => TerminalOutcome::new(provider_status(error), cleanup),
         }
     }
+}
+
+fn pre_dispatch_stop(
+    cancelled: bool,
+    deadline_elapsed: impl FnOnce() -> bool,
+) -> Option<TerminalStatus> {
+    if cancelled {
+        Some(TerminalStatus::Cancelled)
+    } else if deadline_elapsed() {
+        Some(TerminalStatus::TimedOut)
+    } else {
+        None
+    }
+}
+
+fn stopped_before_dispatch(status: TerminalStatus, cleanup: CleanupOutcome) -> TerminalOutcome {
+    TerminalOutcome::new(status, cleanup)
 }
 
 enum RunResult {
@@ -373,5 +390,25 @@ impl RunHandle for ChatHandle {
 impl Drop for ChatHandle {
     fn drop(&mut self) {
         drop(self.cancellation.request());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pre_dispatch_stops_have_no_provider_cancellation_evidence() {
+        for (cancelled, elapsed, expected) in [
+            (true, false, TerminalStatus::Cancelled),
+            (false, true, TerminalStatus::TimedOut),
+        ] {
+            let status = pre_dispatch_stop(cancelled, || elapsed).expect("run stops");
+            let outcome = stopped_before_dispatch(status, CleanupOutcome::NotApplicable);
+            assert_eq!(outcome.status(), &expected);
+            assert_eq!(outcome.cleanup(), &CleanupOutcome::NotApplicable);
+            assert_eq!(outcome.provider_cancellation(), None);
+        }
+        assert!(pre_dispatch_stop(false, || false).is_none());
     }
 }

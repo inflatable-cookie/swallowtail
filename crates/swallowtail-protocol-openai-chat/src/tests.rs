@@ -50,6 +50,35 @@ fn decoder_rejects_unsupported_fields_disconnect_and_limits() {
 }
 
 #[test]
+fn decoder_bounds_each_record_and_accepts_mixed_line_endings() {
+    let limits = CodecLimits::new(16, 4, 1, 1, 8);
+    let mut decoder = SseDecoder::new(limits);
+    let batch = b"data: one\n\r\ndata: two\r\n\ndata: three\r\n\r\n".repeat(20);
+    let records = decoder
+        .push(&batch)
+        .expect("small records fit in one large read");
+    assert_eq!(records.len(), 60);
+    assert_eq!(records[0], SseRecord::Data(b"one".to_vec()));
+    assert_eq!(records[1], SseRecord::Data(b"two".to_vec()));
+    assert_eq!(records[2], SseRecord::Data(b"three".to_vec()));
+    decoder.finish().unwrap();
+
+    let mut decoder = SseDecoder::new(limits);
+    for byte in b"data: x\n\r\n" {
+        let records = decoder.push(&[*byte]).unwrap();
+        if !records.is_empty() {
+            assert_eq!(records, [SseRecord::Data(b"x".to_vec())]);
+        }
+    }
+    decoder.finish().unwrap();
+    assert!(
+        SseDecoder::new(limits)
+            .push(b"data: 12345678901\n\n")
+            .is_err()
+    );
+}
+
+#[test]
 fn request_encoding_is_explicit_and_extension_names_do_not_collide() {
     let mut request = ChatRequest::new(
         "fixture-model",

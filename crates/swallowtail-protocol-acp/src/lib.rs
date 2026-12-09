@@ -230,20 +230,26 @@ impl NdjsonDecoder {
 
     /// Adds input bytes and returns every complete message now available.
     pub fn push(&mut self, input: &[u8]) -> Result<Vec<Message>, ProtocolError> {
-        if self.pending.len().saturating_add(input.len()) > self.limits.maximum_buffer_bytes {
-            return Err(ProtocolError::new(ProtocolErrorKind::BufferLimitExceeded));
-        }
-        self.pending.extend_from_slice(input);
         let mut messages = Vec::new();
-        while let Some(position) = self.pending.iter().position(|byte| *byte == b'\n') {
-            if position > self.limits.maximum_frame_bytes {
+        for piece in input.split_inclusive(|byte| *byte == b'\n') {
+            let complete = piece.ends_with(b"\n");
+            let frame_piece = if complete {
+                &piece[..piece.len() - 1]
+            } else {
+                piece
+            };
+            let length = self.pending.len().saturating_add(frame_piece.len());
+            if length > self.limits.maximum_frame_bytes {
                 return Err(ProtocolError::new(ProtocolErrorKind::FrameLimitExceeded));
             }
-            let frame: Vec<_> = self.pending.drain(..=position).collect();
-            messages.push(decode_frame(&frame[..position])?);
-        }
-        if self.pending.len() > self.limits.maximum_frame_bytes {
-            return Err(ProtocolError::new(ProtocolErrorKind::FrameLimitExceeded));
+            if !complete && length > self.limits.maximum_buffer_bytes {
+                return Err(ProtocolError::new(ProtocolErrorKind::BufferLimitExceeded));
+            }
+            self.pending.extend_from_slice(frame_piece);
+            if complete {
+                messages.push(decode_frame(&self.pending)?);
+                self.pending.clear();
+            }
         }
         Ok(messages)
     }

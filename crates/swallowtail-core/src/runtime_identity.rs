@@ -1,26 +1,6 @@
 use crate::diagnostic::{ValueRequired, required_text};
+use crate::text_identity::text_identity;
 use std::fmt;
-
-macro_rules! text_identity {
-    ($name:ident, $field:literal) => {
-        #[doc = concat!("Validated, non-empty ", $field, ".")]
-        #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-        pub struct $name(String);
-
-        impl $name {
-            #[doc = concat!("Creates a ", $field, " after rejecting blank text.")]
-            pub fn new(value: impl Into<String>) -> Result<Self, ValueRequired> {
-                required_text($field, value).map(Self)
-            }
-
-            /// Returns the validated text.
-            #[must_use]
-            pub fn as_str(&self) -> &str {
-                &self.0
-            }
-        }
-    };
-}
 
 text_identity!(IntegrationFamilyId, "integration family id");
 text_identity!(TransportFamilyId, "transport family id");
@@ -124,6 +104,7 @@ impl fmt::Debug for InstanceTargetRef {
 
 /// Provider interaction layer used by one route.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[non_exhaustive]
 pub enum ExecutionLayer {
     /// A provider or third-party agent harness owns model interaction.
     HarnessInteraction,
@@ -133,6 +114,7 @@ pub enum ExecutionLayer {
 
 /// Runtime lifecycle shape exposed by one driver role.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[non_exhaustive]
 pub enum OperationShape {
     /// One bounded run produces one terminal outcome.
     StructuredRun,
@@ -163,6 +145,7 @@ pub enum InstanceOwnership {
 
 /// Portable role implemented by a registered driver.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[non_exhaustive]
 pub enum DriverRole {
     /// Observe an approved provider target and compatibility.
     Discovery,
@@ -186,6 +169,7 @@ pub enum DriverRole {
 
 /// Host service capability required by a preflight plan.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[non_exhaustive]
 pub enum HostServiceKind {
     /// Scoped asynchronous task execution.
     Task,

@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use swallowtail_core::{
     AccessRequirement, Capability, CapabilityConstraint, CapabilityProfile, CapabilityRequirement,
-    ConfiguredInstance, CredentialMechanism, CredentialState, Diagnostic, DriverRole,
+    ConfiguredInstanceBuilder, CredentialMechanism, CredentialState, Diagnostic, DriverRole,
     EndpointAuthorization, EntitlementState, ExecutionLayer, ExtensionNamespace,
     HarnessConfigurationPosture, HarnessIsolation, HostServiceKind, InstanceOwnership,
     InstancePolicyId, ModelRoute, NamedCapabilityConstraint, OperationRequirements, OperationShape,
@@ -166,19 +166,21 @@ pub fn prepare_opencode_owned(
     if image {
         capabilities.push(crate::prepared::image_attachment_capability());
     }
-    let instance = ConfiguredInstance::new(
-        input.instance_id,
-        input.instance_revision,
-        descriptor.identity().id().clone(),
-        input.execution_host_id,
-        input.endpoint_target,
-        InstanceOwnership::HostOwnedEphemeral,
-        input.access_profile.id().clone(),
-        input.access_profile.support_authority(),
-        ProtocolFacadeId::new(crate::selection::HTTP_FACADE_ID).expect("fixed facade"),
-        InstancePolicyId::new("opencode-owned-host-gateway").expect("fixed policy"),
-        CapabilityProfile::new(capabilities.clone()),
-    )
+    let instance = ConfiguredInstanceBuilder {
+        id: input.instance_id,
+        revision: input.instance_revision,
+        driver_id: descriptor.identity().id().clone(),
+        execution_host_id: input.execution_host_id,
+        target_reference: input.endpoint_target,
+        ownership: InstanceOwnership::HostOwnedEphemeral,
+        access_profile_id: input.access_profile.id().clone(),
+        support_authority: input.access_profile.support_authority(),
+        protocol_facade_id: ProtocolFacadeId::new(crate::selection::HTTP_FACADE_ID)
+            .expect("fixed facade"),
+        policy_id: InstancePolicyId::new("opencode-owned-host-gateway").expect("fixed policy"),
+        capabilities: CapabilityProfile::new(capabilities.clone()),
+    }
+    .build()
     .with_interface_versions([version.clone()])
     .with_harness_configuration_posture(HarnessConfigurationPosture::ProviderSuppressed);
     let route = ModelRoute::new(

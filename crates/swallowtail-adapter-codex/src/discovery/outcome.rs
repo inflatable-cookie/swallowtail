@@ -91,8 +91,8 @@ const fn status_code(status: DiscoveryStatus) -> &'static str {
         DiscoveryStatus::Malformed => SWALLOWTAIL_CODEX_PROBE_CODES.malformed,
         DiscoveryStatus::TimedOut => SWALLOWTAIL_CODEX_PROBE_CODES.timed_out,
         DiscoveryStatus::Cancelled => SWALLOWTAIL_CODEX_PROBE_CODES.cancelled,
-        DiscoveryStatus::Failed => SWALLOWTAIL_CODEX_PROBE_CODES.failed,
         DiscoveryStatus::CleanupFailed => SWALLOWTAIL_CODEX_PROBE_CODES.cleanup_failed,
+        _ => SWALLOWTAIL_CODEX_PROBE_CODES.failed,
     }
 }
 

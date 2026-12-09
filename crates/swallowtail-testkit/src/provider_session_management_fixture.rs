@@ -92,19 +92,20 @@ impl ProviderSessionManagementFixture {
         };
         let driver = driver(adapter_id.clone());
         let capabilities = capabilities(case);
-        let instance = ConfiguredInstance::new(
-            topology.configured_instance_id().clone(),
-            value(InstanceRevision::new, "fixture-revision-1"),
-            adapter_id,
-            topology.execution_host_id().clone(),
-            topology.instance_target().clone(),
-            InstanceOwnership::ExternalAttached,
-            access_id.clone(),
-            SupportAuthority::IntegrationMaintainerSupported,
-            value(ProtocolFacadeId::new, "fixture.session-facade"),
-            value(InstancePolicyId::new, "fixture.session-policy"),
+        let instance = swallowtail_core::ConfiguredInstanceBuilder {
+            id: topology.configured_instance_id().clone(),
+            revision: value(InstanceRevision::new, "fixture-revision-1"),
+            driver_id: adapter_id,
+            execution_host_id: topology.execution_host_id().clone(),
+            target_reference: topology.instance_target().clone(),
+            ownership: InstanceOwnership::ExternalAttached,
+            access_profile_id: access_id.clone(),
+            support_authority: SupportAuthority::IntegrationMaintainerSupported,
+            protocol_facade_id: value(ProtocolFacadeId::new, "fixture.session-facade"),
+            policy_id: value(InstancePolicyId::new, "fixture.session-policy"),
             capabilities,
-        )
+        }
+        .build()
         .with_interface_versions([InterfaceVersionBinding::new(
             value(InterfaceVersionAxis::new, VERSION_AXIS),
             value(InterfaceVersion::new, version),

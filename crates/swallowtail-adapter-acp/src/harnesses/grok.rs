@@ -13,7 +13,7 @@ use swallowtail_core::{
     InterfaceBehaviorRevision, InterfaceCompatibilityClaim, InterfaceCompatibilityClaimId,
     InterfaceNewerVersionPosture, InterfaceSupportStatus, InterfaceVersion, InterfaceVersionAxis,
     InterfaceVersionBinding, InterfaceVersionScheme, InterfaceVersionSegment, SafeDiagnostic,
-    SupportAuthority,
+    SemanticVersionPolicy, SupportAuthority,
 };
 use swallowtail_runtime::{RuntimeFailure, installed_probe_codes};
 
@@ -136,7 +136,7 @@ pub static GROK: AcpHarness = AcpHarness {
     },
 };
 
-fn no_grok_auth_error(_: &str) -> Option<RuntimeFailure> {
+fn no_grok_auth_error(_: &swallowtail_protocol_acp::RpcError) -> Option<RuntimeFailure> {
     None
 }
 
@@ -196,21 +196,11 @@ fn grok_acp_claim() -> InterfaceCompatibilityClaim {
 }
 
 fn bind_grok_release(value: &str) -> Option<InterfaceVersionBinding> {
-    if value.is_empty()
-        || value.len() > MAX_VERSION_BYTES
-        || value.trim() != value
-        || value.chars().any(char::is_control)
-    {
+    if value.len() > MAX_VERSION_BYTES {
         return None;
     }
-    let parsed = semver::Version::parse(value).ok()?;
-    if !parsed.pre.is_empty() {
-        return None;
-    }
-    Some(InterfaceVersionBinding::new(
-        grok_axis(),
-        InterfaceVersion::new(value).ok()?,
-    ))
+    let version = InterfaceVersion::parse_semantic(value, SemanticVersionPolicy::Stable).ok()?;
+    Some(InterfaceVersionBinding::new(grok_axis(), version))
 }
 
 fn parse_grok_stdout(output: &[u8]) -> Option<InterfaceVersionBinding> {

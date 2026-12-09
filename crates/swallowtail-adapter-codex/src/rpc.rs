@@ -1,5 +1,3 @@
-use crate::limits::MAX_STDOUT_LINE_BYTES;
-use crate::safe_excerpt::{normalized_ascii, sanitize_stderr};
 use crate::turn_state::ActiveTurn;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -11,8 +9,8 @@ use std::task::{Context, Poll, Waker};
 use swallowtail_core::SafeDiagnostic;
 use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{
-    BoxFuture, CallbackId, CleanupOutcome, DebugObservation, DebugObservationKind, HostServices,
-    ProcessHandle, ProcessInputChunk, RuntimeFailure, RuntimeTurnId, StderrTail, TerminalStatus,
+    CallbackId, CleanupOutcome, HostServices, ProcessHandle, ProcessInputChunk, RuntimeFailure,
+    RuntimeTurnId, StderrTail,
 };
 
 /// Lifecycle notifications retained for the confirmation that reads them.
@@ -333,7 +331,7 @@ impl RpcConnection {
     }
 }
 
-include!("rpc/pump.rs");
+mod pump;
 
 struct ResponseState {
     result: Option<Result<Value, RuntimeFailure>>,

@@ -2,7 +2,7 @@ use crate::error::{RemoteAcpError, capacity_error, protocol_error};
 use agent_client_protocol::TransportFrame;
 use swallowtail_protocol_acp::{
     FramingLimits, Message, ProtocolErrorKind, decode_message_with_limits,
-    encode_message_with_limits,
+    encode_message_with_limits, initialize_version_matches,
 };
 
 pub(crate) fn encode(
@@ -59,6 +59,21 @@ pub(crate) fn decode(text: &str, maximum_frame_bytes: usize) -> Result<Message, 
             protocol_error()
         }
     })
+}
+
+pub(crate) fn validate_initialize_response(message: &Message) -> Result<(), RemoteAcpError> {
+    match message {
+        Message::Response {
+            result: Ok(result), ..
+        } if initialize_version_matches(
+            result,
+            u64::from(swallowtail_core::REMOTE_ACP_WIRE_VERSION),
+        ) =>
+        {
+            Ok(())
+        }
+        _ => Err(protocol_error()),
+    }
 }
 
 #[cfg(test)]

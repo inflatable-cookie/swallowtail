@@ -1,40 +1,16 @@
-use crate::ValueRequired;
+use crate::text_identity::text_identity;
 use std::num::NonZeroU32;
 
-macro_rules! evidence_text {
-    ($name:ident, $field:literal) => {
-        #[doc = concat!("Validated, non-empty ", $field, ".")]
-        #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-        pub struct $name(String);
-
-        impl $name {
-            #[doc = concat!("Creates a ", $field, " after rejecting blank text.")]
-            pub fn new(value: impl Into<String>) -> Result<Self, ValueRequired> {
-                let value = value.into();
-                if value.trim().is_empty() {
-                    return Err(ValueRequired::for_field($field));
-                }
-                Ok(Self(value))
-            }
-
-            /// Returns the validated evidence text.
-            #[must_use]
-            pub fn as_str(&self) -> &str {
-                &self.0
-            }
-        }
-    };
-}
-
-evidence_text!(RemoteAcpRfdRevision, "remote ACP RFD revision");
-evidence_text!(
+text_identity!(RemoteAcpRfdRevision, "remote ACP RFD revision");
+text_identity!(
     RemoteAcpTransportSdkVersion,
     "remote ACP transport SDK version"
 );
-evidence_text!(RemoteAcpCoreSdkVersion, "remote ACP core SDK version");
+text_identity!(RemoteAcpCoreSdkVersion, "remote ACP core SDK version");
 
 /// Qualification status of the remote ACP transport design.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[non_exhaustive]
 pub enum RemoteAcpRfdStatus {
     /// The selected RFD revision is active.
     Active,

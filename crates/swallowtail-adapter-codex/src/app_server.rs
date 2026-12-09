@@ -1,25 +1,16 @@
 use crate::process_close::close_budget;
 use crate::registered_tools::CodexRegisteredToolBinding;
-use crate::rpc::{RpcConnection, failure};
-use crate::selection::{CodexAppServerBehavior, classify_app_server_plan, codex_app_server_claim};
-use crate::session_access::{CodexSessionAccess, codex_provider_request_extensions};
-use crate::session_input::CodexSessionInput;
-use crate::session_open::PendingSessionOpen;
-use crate::session_replay::{MAXIMUM_REPLAY_BYTES, MAXIMUM_REPLAY_ITEMS};
-use serde_json::Value;
-use std::sync::Arc;
+use crate::rpc::failure;
+use crate::selection::{CodexAppServerBehavior, codex_app_server_claim};
+use crate::session_access::codex_provider_request_extensions;
 use swallowtail_core::{
     AdapterId, AdapterIdentity, AdapterVersion, Capability, CapabilityConstraint, DriverDescriptor,
     DriverRole, ExecutionLayer, HarnessConfigurationPosture, HostServiceKind, IntegrationFamilyId,
-    ModelCatalogEntry, ModelId, ModelMetadata, OperationShape, PreflightPlan, ReasoningMetadata,
-    ReasoningMode, ResourceAccess, TransportFamilyId,
+    ModelCatalogEntry, OperationShape, PreflightPlan, ResourceAccess, TransportFamilyId,
 };
 use swallowtail_runtime::{
-    BoxFuture, CleanupOutcome, EnvironmentRef, ExecutableRef, HostServices,
-    InteractiveSessionDriver, InteractiveSessionHandle, LoadSessionRequest, LoadedSession,
-    ModelCatalogDriver, ModelCatalogRequest, OpenSessionRequest, ProcessHandle, ProcessRequest,
-    RequestId, ResolvedSkillBundle, ResumeSessionRequest, RuntimeFailure, ScopeId,
-    WorkingResourceRef, validate_session_plan_agreement,
+    BoxFuture, CleanupOutcome, Controlled, EnvironmentRef, HostServices, ModelCatalogDriver,
+    ModelCatalogRequest, ResolvedSkillBundle, RuntimeFailure, race_controls,
 };
 
 /// Low-level driver for Codex app-server sessions and thread operations.
@@ -222,7 +213,7 @@ impl ModelCatalogDriver for CodexAppServerDriver {
     }
 }
 
-include!("app_server/session_role.rs");
+mod session_role;
 
 impl CodexAppServerDriver {
     /// Refuses a registered binding on a resumed or loaded provider thread.
@@ -301,7 +292,13 @@ fn validate_app_server_plan(
     Ok(())
 }
 
-include!("app_server/continuity.rs");
+mod continuity;
+
+use continuity::unsupported;
+pub(crate) use continuity::{
+    INITIALIZE_TIMED_OUT, InitBound, InitControl, cancel_connection, close_connection,
+    initialize_control, scope,
+};
 
 #[cfg(test)]
 #[path = "app_server/continuity_tests.rs"]

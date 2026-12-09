@@ -121,6 +121,45 @@ fn integer_and_calendar_versions_reject_non_canonical_spellings() {
 }
 
 #[test]
+fn semantic_ranges_use_precedence_and_exact_pins_keep_build_identity() {
+    let window = InterfaceCompatibilityClaim::new(
+        claim_id(),
+        axis(),
+        InterfaceVersionScheme::Semantic,
+        InterfaceNewerVersionPosture::AllowUnverified,
+        [segment(
+            "1.0.0",
+            "2.0.0",
+            "stable-v1",
+            InterfaceSupportStatus::Maintained,
+        )],
+        [],
+    )
+    .expect("window");
+    assert!(window.supports(&version("2.0.0+build")));
+
+    let pin = InterfaceCompatibilityClaim::new(
+        claim_id(),
+        axis(),
+        InterfaceVersionScheme::Semantic,
+        InterfaceNewerVersionPosture::AllowUnverified,
+        [segment(
+            "2.0.0",
+            "2.0.0",
+            "stable-v1",
+            InterfaceSupportStatus::Maintained,
+        )],
+        [],
+    )
+    .expect("exact pin");
+    assert!(pin.supports(&version("2.0.0")));
+    assert_eq!(
+        pin.assess(&version("2.0.0+build")),
+        InterfaceCompatibilityAssessment::Incompatible,
+    );
+}
+
+#[test]
 fn exclusions_compare_under_the_claim_scheme() {
     let excluded_by_metadata = InterfaceCompatibilityClaim::new(
         claim_id(),

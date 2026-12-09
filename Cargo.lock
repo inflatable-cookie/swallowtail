@@ -2098,7 +2098,6 @@ dependencies = [
  "futures-executor",
  "futures-util",
  "hex",
- "semver",
  "serde_json",
  "sha2",
  "swallowtail-acp-client",

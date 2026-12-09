@@ -4,11 +4,11 @@ use super::{
 };
 use swallowtail_adapter_codex::{codex_cli_binding, codex_exec_claim, codex_exec_descriptor};
 use swallowtail_core::{
-    AccessProfileId, Capability, CapabilityProfile, CapabilityRequirement, ConfiguredInstance,
-    ConfiguredInstanceId, DriverRole, ExecutionHostId, ExecutionLayer, HarnessConfigurationPosture,
-    HostServiceKind, InstanceOwnership, InstancePolicyId, InstanceRevision, InstanceTargetRef,
-    InterfaceSupportStatus, OperationRequirements, OperationShape, PreflightContext, PreflightPlan,
-    ProtocolFacadeId, SupportAuthority, preflight,
+    AccessProfileId, Capability, CapabilityProfile, CapabilityRequirement,
+    ConfiguredInstanceBuilder, ConfiguredInstanceId, DriverRole, ExecutionHostId, ExecutionLayer,
+    HarnessConfigurationPosture, HostServiceKind, InstanceOwnership, InstancePolicyId,
+    InstanceRevision, InstanceTargetRef, InterfaceSupportStatus, OperationRequirements,
+    OperationShape, PreflightContext, PreflightPlan, ProtocolFacadeId, SupportAuthority, preflight,
 };
 use swallowtail_runtime::{OperationPolicy, ProviderRetentionPolicy};
 
@@ -63,19 +63,20 @@ fn exec_plan(
     host_services.extend(optional_host_services);
     let capabilities = CapabilityProfile::new(capability_requirements.clone());
     let instance = bind_instance_version(
-        ConfiguredInstance::new(
-            ConfiguredInstanceId::new("codex.local").expect("instance id is valid"),
-            InstanceRevision::new("1").expect("revision is valid"),
-            descriptor.identity().id().clone(),
-            host_id.clone(),
-            InstanceTargetRef::new("codex-executable").expect("target is valid"),
-            InstanceOwnership::HostOwnedEphemeral,
-            access_id.clone(),
-            SupportAuthority::ProviderSupported,
-            ProtocolFacadeId::new("codex-exec-jsonl").expect("facade is valid"),
-            InstancePolicyId::new("read-only").expect("policy is valid"),
-            capabilities.clone(),
-        )
+        ConfiguredInstanceBuilder {
+            id: ConfiguredInstanceId::new("codex.local").expect("instance id is valid"),
+            revision: InstanceRevision::new("1").expect("revision is valid"),
+            driver_id: descriptor.identity().id().clone(),
+            execution_host_id: host_id.clone(),
+            target_reference: InstanceTargetRef::new("codex-executable").expect("target is valid"),
+            ownership: InstanceOwnership::HostOwnedEphemeral,
+            access_profile_id: access_id.clone(),
+            support_authority: SupportAuthority::ProviderSupported,
+            protocol_facade_id: ProtocolFacadeId::new("codex-exec-jsonl").expect("facade is valid"),
+            policy_id: InstancePolicyId::new("read-only").expect("policy is valid"),
+            capabilities: capabilities.clone(),
+        }
+        .build()
         .with_harness_configuration_posture(posture),
         instance_version,
     );

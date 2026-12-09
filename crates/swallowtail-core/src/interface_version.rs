@@ -1,6 +1,6 @@
 #![deny(missing_docs)]
 
-use crate::diagnostic::{ValueRequired, required_text};
+use crate::text_identity::text_identity;
 
 mod assessment;
 mod claim;
@@ -13,34 +13,52 @@ pub use assessment::{
 pub use claim::{InterfaceCompatibilityClaim, InterfaceVersionSegment};
 pub use error::InvalidInterfaceCompatibilityClaim;
 
-macro_rules! text_value {
-    ($name:ident, $field:literal) => {
-        #[doc = concat!("Validated, non-empty ", $field, ".")]
-        #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-        pub struct $name(String);
-
-        impl $name {
-            #[doc = concat!("Creates a ", $field, " after rejecting blank text.")]
-            pub fn new(value: impl Into<String>) -> Result<Self, ValueRequired> {
-                required_text($field, value).map(Self)
-            }
-
-            /// Returns the validated text.
-            #[must_use]
-            pub fn as_str(&self) -> &str {
-                &self.0
-            }
-        }
-    };
-}
-
-text_value!(InterfaceVersionAxis, "interface version axis");
-text_value!(InterfaceVersion, "interface version");
-text_value!(InterfaceBehaviorRevision, "interface behavior revision");
-text_value!(
+text_identity!(InterfaceVersionAxis, "interface version axis");
+text_identity!(InterfaceVersion, "interface version");
+text_identity!(InterfaceBehaviorRevision, "interface behavior revision");
+text_identity!(
     InterfaceCompatibilityClaimId,
     "interface compatibility claim id"
 );
+
+/// Accepted semantic version forms for an observed interface version.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum SemanticVersionPolicy {
+    /// Accept any valid semantic version.
+    Any,
+    /// Reject prereleases while retaining build metadata.
+    Stable,
+    /// Reject both prereleases and build metadata.
+    StableWithoutBuildMetadata,
+}
+
+impl InterfaceVersion {
+    /// Parses semantic version text and applies the requested release policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the text is invalid or does not meet the policy.
+    pub fn parse_semantic(
+        value: &str,
+        policy: SemanticVersionPolicy,
+    ) -> Result<Self, InvalidInterfaceCompatibilityClaim> {
+        let parsed = ordering::parse_semantic_version(value)?;
+        let allowed = match policy {
+            SemanticVersionPolicy::Any => true,
+            SemanticVersionPolicy::Stable => parsed.pre.is_empty(),
+            SemanticVersionPolicy::StableWithoutBuildMetadata => {
+                parsed.pre.is_empty() && parsed.build.is_empty()
+            }
+        };
+        if !allowed {
+            return Err(InvalidInterfaceCompatibilityClaim::new(
+                "Semantic version does not match the release policy",
+            ));
+        }
+        Ok(Self(value.to_owned()))
+    }
+}
 
 /// One exact, safe version point observed or selected for an interface axis.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -71,6 +89,7 @@ impl InterfaceVersionBinding {
 
 /// Ordering scheme used to compare versions on one interface axis.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum InterfaceVersionScheme {
     /// Semantic version ordering.
     Semantic,
@@ -84,6 +103,7 @@ pub enum InterfaceVersionScheme {
 
 /// Maintainer support status for one qualified interface segment.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum InterfaceSupportStatus {
     /// The claim's newest-revision segment: targeted for new integrations.
     Maintained,
@@ -96,6 +116,7 @@ pub enum InterfaceSupportStatus {
 
 /// Policy for stable versions newer than the latest qualified segment.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum InterfaceNewerVersionPosture {
     /// Reject every version outside qualified segments.
     QualifiedOnly,

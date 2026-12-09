@@ -206,19 +206,21 @@ fn instance(
     capabilities: CapabilityProfile,
     observed: InterfaceVersionBinding,
 ) -> ConfiguredInstance {
-    ConfiguredInstance::new(
-        ConfiguredInstanceId::new("fixture.instance").expect("instance id is valid"),
-        InstanceRevision::new("revision-1").expect("instance revision is valid"),
-        adapter_id,
-        host_id,
-        InstanceTargetRef::new("private-target").expect("target ref is valid"),
-        InstanceOwnership::ExternalAttached,
-        access_id,
-        SupportAuthority::IntegrationMaintainerSupported,
-        ProtocolFacadeId::new("fixture.protocol").expect("protocol facade is valid"),
-        InstancePolicyId::new("fixture.policy").expect("policy id is valid"),
+    swallowtail_core::ConfiguredInstanceBuilder {
+        id: ConfiguredInstanceId::new("fixture.instance").expect("instance id is valid"),
+        revision: InstanceRevision::new("revision-1").expect("instance revision is valid"),
+        driver_id: adapter_id,
+        execution_host_id: host_id,
+        target_reference: InstanceTargetRef::new("private-target").expect("target ref is valid"),
+        ownership: InstanceOwnership::ExternalAttached,
+        access_profile_id: access_id,
+        support_authority: SupportAuthority::IntegrationMaintainerSupported,
+        protocol_facade_id: ProtocolFacadeId::new("fixture.protocol")
+            .expect("protocol facade is valid"),
+        policy_id: InstancePolicyId::new("fixture.policy").expect("policy id is valid"),
         capabilities,
-    )
+    }
+    .build()
     .with_interface_versions([observed])
 }
 

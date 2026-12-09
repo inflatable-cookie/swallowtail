@@ -133,9 +133,9 @@ pub fn project_watcher_activity(
 const fn activity_status_for_cause(cause: WatcherTerminalCause) -> ActivityStatus {
     match cause {
         WatcherTerminalCause::Completed => ActivityStatus::Completed,
-        WatcherTerminalCause::Failed => ActivityStatus::Failed,
         WatcherTerminalCause::Cancelled
         | WatcherTerminalCause::TimedOut
         | WatcherTerminalCause::Stopped => ActivityStatus::Cancelled,
+        _ => ActivityStatus::Failed,
     }
 }

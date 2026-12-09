@@ -222,7 +222,7 @@ mod tests {
             constraint,
             confidence,
             at(0),
-            Provenance::Static(BoundedText::new("team rules", 256).expect("bounded source")),
+            Provenance::Static(BoundedText::new("team rules").expect("bounded source")),
         )
         .expect("idiom")
     }

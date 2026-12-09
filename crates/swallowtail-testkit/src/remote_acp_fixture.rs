@@ -37,13 +37,9 @@ impl RemoteAcpPreflightFixture {
 #[must_use]
 /// Returns the canonical remote ACP requirements for `transport`.
 pub fn remote_acp_requirements(transport: RemoteAcpTransport) -> RemoteAcpRequirements {
-    let affinity = match transport {
-        RemoteAcpTransport::StreamableHttpSse | RemoteAcpTransport::WebSocket => {
-            RemoteAcpAffinityPolicy::ConnectionScopedCookies {
-                maximum_cookie_count: NonZeroU32::new(16).unwrap(),
-                maximum_cookie_bytes: NonZeroU64::new(16 * 1024).unwrap(),
-            }
-        }
+    let affinity = RemoteAcpAffinityPolicy::ConnectionScopedCookies {
+        maximum_cookie_count: NonZeroU32::new(16).unwrap(),
+        maximum_cookie_bytes: NonZeroU64::new(16 * 1024).unwrap(),
     };
     RemoteAcpRequirements::new(
         transport,

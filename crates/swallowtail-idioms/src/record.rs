@@ -1,6 +1,6 @@
 use crate::bounded::{
     BoundedText, DEFAULT_MAX_CORRELATION_BYTES, DEFAULT_MAX_ID_BYTES, DEFAULT_MAX_PATTERN_BYTES,
-    DEFAULT_MAX_TARGET_BYTES,
+    DEFAULT_MAX_SOURCE_BYTES, DEFAULT_MAX_TARGET_BYTES,
 };
 use crate::confidence::{Confidence, DEFAULT_DECAY_HALF_LIFE_TICKS};
 use crate::error::{IdiomError, require_bounded, require_confidence};
@@ -8,12 +8,12 @@ use crate::time::MonotonicInstant;
 
 /// Stable idiom identity, opaque and consistent across scopes.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct IdiomId(BoundedText);
+pub struct IdiomId(BoundedText<DEFAULT_MAX_ID_BYTES>);
 
 impl IdiomId {
     /// Creates an idiom id after rejecting blank or overlong text.
     pub fn new(value: impl Into<String>) -> Result<Self, IdiomError> {
-        require_bounded("idiom id", value, DEFAULT_MAX_ID_BYTES).map(Self)
+        require_bounded("idiom id", value).map(Self)
     }
 
     /// Returns the stable idiom id text.
@@ -31,13 +31,13 @@ pub enum IdiomScope {
     /// Applies to one project.
     Project,
     /// Applies to one named package.
-    Package(BoundedText),
+    Package(BoundedText<DEFAULT_MAX_ID_BYTES>),
 }
 
 impl IdiomScope {
     /// Creates a package scope after rejecting blank or overlong names.
     pub fn package(name: impl Into<String>) -> Result<Self, IdiomError> {
-        require_bounded("package name", name, DEFAULT_MAX_ID_BYTES).map(Self::Package)
+        require_bounded("package name", name).map(Self::Package)
     }
 }
 
@@ -45,18 +45,21 @@ impl IdiomScope {
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub enum IdiomConstraint {
     /// Free-text preference (for example "use named exports").
-    Text(BoundedText),
+    Text(BoundedText<DEFAULT_MAX_PATTERN_BYTES>),
     /// File-path pattern using gitignore-style matching.
-    File(BoundedText),
+    File(BoundedText<DEFAULT_MAX_PATTERN_BYTES>),
     /// Tool-name pattern (for example `edit_*`).
-    Tool(BoundedText),
+    Tool(BoundedText<DEFAULT_MAX_PATTERN_BYTES>),
     /// Command pattern (for example `npm run *`).
-    Command(BoundedText),
+    Command(BoundedText<DEFAULT_MAX_PATTERN_BYTES>),
 }
 
 impl IdiomConstraint {
-    fn bounded(field: &'static str, value: impl Into<String>) -> Result<BoundedText, IdiomError> {
-        require_bounded(field, value, DEFAULT_MAX_PATTERN_BYTES)
+    fn bounded(
+        field: &'static str,
+        value: impl Into<String>,
+    ) -> Result<BoundedText<DEFAULT_MAX_PATTERN_BYTES>, IdiomError> {
+        require_bounded(field, value)
     }
 
     /// Creates a text constraint after rejecting blank or overlong patterns.
@@ -87,7 +90,7 @@ impl IdiomConstraint {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Provenance {
     /// A written rule with a source reference.
-    Static(BoundedText),
+    Static(BoundedText<DEFAULT_MAX_SOURCE_BYTES>),
     /// Learned from signals with the count and latest signal instant.
     Learned {
         /// Number of signals that shaped the record.
@@ -98,7 +101,7 @@ pub enum Provenance {
     /// Pulled from a registry package with its merge base.
     Imported {
         /// Package reference the record came from.
-        package_ref: BoundedText,
+        package_ref: BoundedText<DEFAULT_MAX_SOURCE_BYTES>,
         /// Merge base instant of the pulled package.
         merge_base: MonotonicInstant,
     },
@@ -193,27 +196,6 @@ impl Idiom {
     }
 }
 
-#[cfg(test)]
-impl Idiom {
-    /// Builds a record without validation so lint fixtures can exercise
-    /// shapes constructors reject.
-    pub(crate) fn unchecked(
-        id: IdiomId,
-        scope: IdiomScope,
-        constraint: IdiomConstraint,
-        confidence: Confidence,
-        provenance: Provenance,
-    ) -> Self {
-        Self {
-            id,
-            scope,
-            constraint,
-            confidence,
-            provenance,
-        }
-    }
-}
-
 /// What one interaction signal reported about a suggestion.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SignalKind {
@@ -229,8 +211,8 @@ pub enum SignalKind {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct IdiomSignal {
     kind: SignalKind,
-    target: BoundedText,
-    correlation: BoundedText,
+    target: BoundedText<DEFAULT_MAX_TARGET_BYTES>,
+    correlation: BoundedText<DEFAULT_MAX_CORRELATION_BYTES>,
     scope: IdiomScope,
     sequence: u64,
     observed_at: MonotonicInstant,
@@ -248,12 +230,8 @@ impl IdiomSignal {
     ) -> Result<Self, IdiomError> {
         Ok(Self {
             kind,
-            target: require_bounded("signal target", target, DEFAULT_MAX_TARGET_BYTES)?,
-            correlation: require_bounded(
-                "signal correlation",
-                correlation,
-                DEFAULT_MAX_CORRELATION_BYTES,
-            )?,
+            target: require_bounded("signal target", target)?,
+            correlation: require_bounded("signal correlation", correlation)?,
             scope,
             sequence,
             observed_at,

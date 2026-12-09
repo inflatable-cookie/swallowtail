@@ -300,83 +300,95 @@ fn kiro_emission_preserves_every_frozen_gate_and_no_acceptance() {
 
 #[test]
 fn auth_classifiers_redact_provider_errors_and_preserve_route_codes() {
-    fn classify(harness: &AcpHarness, text: &str) -> swallowtail_runtime::RuntimeFailure {
-        let error = swallowtail_protocol_acp::RpcError::new(-32603, text);
+    fn classify(
+        harness: &AcpHarness,
+        rpc_code: i64,
+        text: &str,
+    ) -> swallowtail_runtime::RuntimeFailure {
+        let error = swallowtail_protocol_acp::RpcError::new(rpc_code, text);
         (harness.diagnostics.classify_rpc_error)(&error)
     }
-    for (harness, message, code) in [
+    for (harness, rpc_code, message, code) in [
         (
             &GOOSE,
-            "auth_required",
+            swallowtail_protocol_acp::ACP_AUTH_REQUIRED,
+            "unrelated provider text: placement-canary",
             "swallowtail.goose.acp.auth_required",
         ),
         (
             &GOOSE,
+            -32603,
             "Failed to resolve provider: placement-canary",
             "swallowtail.goose.acp.host_provider_unconfigured",
         ),
         (
             &GOOSE,
+            -32603,
             "Failed to resolve model: placement-canary",
             "swallowtail.goose.acp.host_provider_unconfigured",
         ),
         (
             &KIRO,
+            swallowtail_protocol_acp::ACP_AUTH_REQUIRED,
+            "unrelated provider text: placement-canary",
+            "swallowtail.kiro.acp.host_auth_required",
+        ),
+        (
+            &KIRO,
+            -32603,
             "not authenticated: placement-canary",
-            "swallowtail.kiro.acp.host_auth_required",
-        ),
-        (
-            &KIRO,
-            "sign in: placement-canary",
-            "swallowtail.kiro.acp.host_auth_required",
-        ),
-        (
-            &KIRO,
-            "API key: placement-canary",
-            "swallowtail.kiro.acp.host_auth_required",
+            "swallowtail.kiro.acp.request_rejected",
         ),
         (
             &GOOSE,
+            -32603,
             "placement-canary",
             "swallowtail.goose.acp.request_rejected",
         ),
         (
             &KIRO,
+            -32603,
             "placement-canary",
             "swallowtail.kiro.acp.request_rejected",
         ),
         (
             &CLAUDE_AGENT,
-            "Authentication required: placement-canary",
+            swallowtail_protocol_acp::ACP_AUTH_REQUIRED,
+            "unrelated provider text: placement-canary",
             "swallowtail.claude-agent.acp.auth_required",
         ),
         (
             &CLAUDE_AGENT,
+            -32603,
             "placement-canary",
             "swallowtail.claude-agent.acp.request_rejected",
         ),
         (
             &OPENCODE,
-            "unauthorized: placement-canary",
+            swallowtail_protocol_acp::ACP_AUTH_REQUIRED,
+            "unrelated provider text: placement-canary",
             "swallowtail.opencode.acp.auth_required",
         ),
         (
             &OPENCODE,
+            -32603,
             "placement-canary",
             "swallowtail.opencode.acp.request_rejected",
         ),
         (
             &OH_MY_PI,
-            "API key missing: placement-canary",
+            swallowtail_protocol_acp::ACP_AUTH_REQUIRED,
+            "unrelated provider text: placement-canary",
             "swallowtail.oh-my-pi.acp.auth_required",
         ),
         (
             &OH_MY_PI,
+            -32603,
             "placement-canary",
             "swallowtail.oh-my-pi.acp.request_rejected",
         ),
     ] {
-        let error = classify(harness, message);
+        let error = classify(harness, rpc_code, message);
         assert_eq!(error.diagnostic().code(), code);
         assert_redacted(&error);
     }

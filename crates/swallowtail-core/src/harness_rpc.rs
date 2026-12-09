@@ -14,6 +14,7 @@ pub enum HarnessMessageClass {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 /// Harness-owned configuration source admitted for an operation.
+#[non_exhaustive]
 pub enum HarnessConfigurationSource {
     /// Installed extension packages.
     Extensions,
@@ -27,6 +28,7 @@ pub enum HarnessConfigurationSource {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 /// Ambient harness background action requiring explicit policy.
+#[non_exhaustive]
 pub enum HarnessBackgroundAction {
     /// Check for harness updates.
     UpdateCheck,

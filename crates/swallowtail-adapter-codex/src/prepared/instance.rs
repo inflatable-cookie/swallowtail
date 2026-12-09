@@ -55,19 +55,20 @@ pub(super) fn configured_instance(
             HarnessConfigurationPosture::Ambient,
         ),
     };
-    Ok(ConfiguredInstance::new(
-        input.instance_id.clone(),
-        input.instance_revision.clone(),
-        descriptor.identity().id().clone(),
-        input.execution_host_id.clone(),
-        target,
+    Ok(swallowtail_core::ConfiguredInstanceBuilder {
+        id: input.instance_id.clone(),
+        revision: input.instance_revision.clone(),
+        driver_id: descriptor.identity().id().clone(),
+        execution_host_id: input.execution_host_id.clone(),
+        target_reference: target,
         ownership,
-        input.access_profile.id().clone(),
-        input.access_profile.support_authority(),
-        ProtocolFacadeId::new(facade).expect("static Codex facade is valid"),
-        InstancePolicyId::new(policy).expect("static Codex policy is valid"),
+        access_profile_id: input.access_profile.id().clone(),
+        support_authority: input.access_profile.support_authority(),
+        protocol_facade_id: ProtocolFacadeId::new(facade).expect("static Codex facade is valid"),
+        policy_id: InstancePolicyId::new(policy).expect("static Codex policy is valid"),
         capabilities,
-    )
+    }
+    .build()
     .with_interface_versions([observation.version().clone()])
     .with_harness_configuration_posture(posture))
 }

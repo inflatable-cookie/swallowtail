@@ -19,6 +19,7 @@ pub enum RouteTopology {
 
 /// Why an addable route is currently unavailable.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[non_exhaustive]
 pub enum AddableRouteMissingRequirement {
     /// A required install is missing.
     Install,
@@ -30,6 +31,7 @@ pub enum AddableRouteMissingRequirement {
 
 /// Observed availability of one addable route on the current host.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[non_exhaustive]
 pub enum AddableRouteAvailability {
     /// The route can be admitted on this host.
     Available,
@@ -95,6 +97,7 @@ impl CredentialFieldDescriptor {
 
 /// Kind of host-private configuration described by one field.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[non_exhaustive]
 pub enum ConfigFieldKind {
     /// Host-owned binary path. The path itself stays private.
     BinaryPath,

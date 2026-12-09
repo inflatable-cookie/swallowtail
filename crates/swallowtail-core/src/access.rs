@@ -30,6 +30,7 @@ pub enum CredentialMechanism {
 
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 /// Source against which provider usage is metered.
+#[non_exhaustive]
 pub enum EntitlementMetering {
     /// Usage consumes an interactive subscription allowance.
     SubscriptionAllowance,

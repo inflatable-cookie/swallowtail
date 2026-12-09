@@ -68,19 +68,24 @@ impl ProviderOperationFixture {
         );
         let instance_id = ConfiguredInstanceId::new("fixture.provider-operation-instance")
             .expect("instance id is valid");
-        let instance = ConfiguredInstance::new(
-            instance_id.clone(),
-            InstanceRevision::new("revision-1").expect("revision is valid"),
-            adapter_id,
-            ExecutionHostId::new("fixture.provider-operation-host").expect("host id is valid"),
-            InstanceTargetRef::new("private/provider-operation-target").expect("target is valid"),
-            InstanceOwnership::ExternalAttached,
-            access_id.clone(),
-            SupportAuthority::IntegrationMaintainerSupported,
-            ProtocolFacadeId::new("fixture.provider-operation-facade").expect("facade is valid"),
-            InstancePolicyId::new("fixture.provider-operation-policy").expect("policy is valid"),
-            capabilities.clone(),
-        )
+        let instance = swallowtail_core::ConfiguredInstanceBuilder {
+            id: instance_id.clone(),
+            revision: InstanceRevision::new("revision-1").expect("revision is valid"),
+            driver_id: adapter_id,
+            execution_host_id: ExecutionHostId::new("fixture.provider-operation-host")
+                .expect("host id is valid"),
+            target_reference: InstanceTargetRef::new("private/provider-operation-target")
+                .expect("target is valid"),
+            ownership: InstanceOwnership::ExternalAttached,
+            access_profile_id: access_id.clone(),
+            support_authority: SupportAuthority::IntegrationMaintainerSupported,
+            protocol_facade_id: ProtocolFacadeId::new("fixture.provider-operation-facade")
+                .expect("facade is valid"),
+            policy_id: InstancePolicyId::new("fixture.provider-operation-policy")
+                .expect("policy is valid"),
+            capabilities: capabilities.clone(),
+        }
+        .build()
         .with_interface_versions([InterfaceVersionBinding::new(axis, version)]);
         let route = ModelRoute::new(
             ModelRouteId::new("fixture.provider-operation-route").expect("route id is valid"),

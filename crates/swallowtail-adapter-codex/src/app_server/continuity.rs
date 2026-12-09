@@ -1,10 +1,25 @@
-use swallowtail_runtime::{Controlled, race_controls};
+use super::{CodexAppServerDriver, validate_app_server_plan};
+use crate::process_close::close_budget;
 use crate::process_close::{AppServerTask, CloseBudget};
+use crate::rpc::{RpcConnection, failure};
+use crate::selection::{CodexAppServerBehavior, classify_app_server_plan};
+use crate::session_replay::{MAXIMUM_REPLAY_BYTES, MAXIMUM_REPLAY_ITEMS};
+use serde_json::Value;
 use std::collections::BTreeSet;
+use std::sync::Arc;
+use swallowtail_core::{
+    Capability, CapabilityConstraint, ModelCatalogEntry, ModelId, ModelMetadata, PreflightPlan,
+    ReasoningMetadata, ReasoningMode,
+};
+use swallowtail_runtime::{
+    CleanupOutcome, ExecutableRef, HostServices, ProcessHandle, ProcessRequest, RequestId,
+    RuntimeFailure, ScopeId, WorkingResourceRef,
+};
+use swallowtail_runtime::{Controlled, race_controls};
 
 /// Upper bound on `model/list` pages, so a server that keeps issuing cursors
 /// cannot keep one discovery call running indefinitely.
-const MAXIMUM_MODEL_CATALOG_PAGES: usize = 64;
+pub(super) const MAXIMUM_MODEL_CATALOG_PAGES: usize = 64;
 
 /// Caller bounds for the `initialize` handshake run while a connection starts.
 pub(crate) struct InitBound<'a> {
@@ -145,9 +160,10 @@ impl CodexAppServerDriver {
         let connection = RpcConnection::new(Arc::clone(&process), services.clone());
         let pump_connection = Arc::clone(&connection);
         let task = match AppServerTask::spawn(
-            task_service, scope, Box::pin(async move { pump_connection.pump().await }),
-        )
-        {
+            task_service,
+            scope,
+            Box::pin(async move { pump_connection.pump().await }),
+        ) {
             Ok(task) => task,
             Err(error) => {
                 let _ = process.force_stop().await;
@@ -158,7 +174,7 @@ impl CodexAppServerDriver {
         Ok((connection, task))
     }
 
-    async fn read_catalog(
+    pub(super) async fn read_catalog(
         &self,
         connection: &RpcConnection,
     ) -> Result<Vec<ModelCatalogEntry>, RuntimeFailure> {
@@ -177,7 +193,9 @@ impl CodexAppServerDriver {
 /// Walks `model/list` pages through `fetch_page`, bounding both the page count
 /// and the cursor chain: a page count over [`MAXIMUM_MODEL_CATALOG_PAGES`] or a
 /// cursor the server has already issued is a malformed catalogue.
-async fn collect_model_pages<F, Fut>(mut fetch_page: F) -> Result<Vec<ModelCatalogEntry>, RuntimeFailure>
+pub(super) async fn collect_model_pages<F, Fut>(
+    mut fetch_page: F,
+) -> Result<Vec<ModelCatalogEntry>, RuntimeFailure>
 where
     F: FnMut(Option<String>) -> Fut,
     Fut: Future<Output = Result<Value, RuntimeFailure>>,
@@ -219,7 +237,7 @@ where
     ))
 }
 
-fn validate_attachment_binding(
+pub(super) fn validate_attachment_binding(
     plan: &PreflightPlan,
     binding: &swallowtail_runtime::SessionResumeBinding,
     working_resource: &WorkingResourceRef,
@@ -235,7 +253,7 @@ fn validate_attachment_binding(
     }
 }
 
-fn require_continuity_capabilities(
+pub(super) fn require_continuity_capabilities(
     plan: &PreflightPlan,
     capability: Capability,
 ) -> Result<(), RuntimeFailure> {
@@ -251,9 +269,10 @@ fn require_continuity_capabilities(
         })?;
     if capability == Capability::LoadSession
         && (!requirement.constraints().any(|constraint| {
-            constraint == &CapabilityConstraint::ReplayMaximumItems(
-                u32::try_from(MAXIMUM_REPLAY_ITEMS).unwrap_or(u32::MAX),
-            )
+            constraint
+                == &CapabilityConstraint::ReplayMaximumItems(
+                    u32::try_from(MAXIMUM_REPLAY_ITEMS).unwrap_or(u32::MAX),
+                )
         }) || !requirement.constraints().any(|constraint| {
             constraint == &CapabilityConstraint::ReplayMaximumBytes(MAXIMUM_REPLAY_BYTES as u64)
         }))
@@ -266,7 +285,7 @@ fn require_continuity_capabilities(
     Ok(())
 }
 
-fn supports_exclude_turns(plan: &PreflightPlan) -> Result<bool, RuntimeFailure> {
+pub(super) fn supports_exclude_turns(plan: &PreflightPlan) -> Result<bool, RuntimeFailure> {
     let binding = crate::cli_version::bound_codex_cli_version(plan).ok_or_else(|| {
         failure(
             "swallowtail.codex.app_server.version_missing",
@@ -378,14 +397,17 @@ fn malformed_response() -> RuntimeFailure {
     )
 }
 
-fn unsupported(feature: &str) -> RuntimeFailure {
+pub(super) fn unsupported(feature: &str) -> RuntimeFailure {
     failure(
         "swallowtail.codex.app_server.unsupported_input",
         format!("Codex app-server driver does not support {feature}"),
     )
 }
 
-#[expect(clippy::expect_used, reason = "invariant established by validation earlier on this path")]
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
 pub(crate) fn scope(kind: &str, request_id: &RequestId) -> ScopeId {
     ScopeId::new(format!("codex-app-server:{kind}:{}", request_id.as_str()))
         .expect("request id produces a valid scope id")

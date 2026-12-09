@@ -7,57 +7,53 @@ pub(super) fn validate_version(
     version: &InterfaceVersion,
 ) -> Result<(), InvalidInterfaceCompatibilityClaim> {
     match scheme {
-        InterfaceVersionScheme::Semantic => Version::parse(version.as_str())
-            .map(|_| ())
-            .map_err(|_| InvalidInterfaceCompatibilityClaim::new("Semantic version is invalid")),
+        InterfaceVersionScheme::Semantic => parse_semantic_version(version.as_str()).map(|_| ()),
         InterfaceVersionScheme::Integer => parse_integer_version(version).map(|_| ()),
         InterfaceVersionScheme::CalendarDate => parse_calendar_date(version).map(|_| ()),
         InterfaceVersionScheme::Opaque => Ok(()),
     }
 }
 
-pub(super) fn compare_versions(
-    scheme: InterfaceVersionScheme,
-    left: &InterfaceVersion,
-    right: &InterfaceVersion,
-) -> Result<Ordering, InvalidInterfaceCompatibilityClaim> {
-    match scheme {
-        InterfaceVersionScheme::Semantic => {
-            Ok(Version::parse(left.as_str())?.cmp(&Version::parse(right.as_str())?))
+impl InterfaceVersionScheme {
+    /// Compares two version points under this scheme.
+    ///
+    /// Semantic version precedence ignores build metadata. Opaque values
+    /// have only exact equality, so unequal values cannot be ordered.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for invalid versions or unequal opaque values.
+    pub fn compare(
+        self,
+        left: &InterfaceVersion,
+        right: &InterfaceVersion,
+    ) -> Result<Ordering, InvalidInterfaceCompatibilityClaim> {
+        match self {
+            InterfaceVersionScheme::Semantic => Ok(parse_semantic_version(left.as_str())?
+                .cmp_precedence(&parse_semantic_version(right.as_str())?)),
+            InterfaceVersionScheme::Integer => {
+                Ok(parse_integer_version(left)?.cmp(&parse_integer_version(right)?))
+            }
+            InterfaceVersionScheme::CalendarDate => {
+                Ok(parse_calendar_date(left)?.cmp(&parse_calendar_date(right)?))
+            }
+            InterfaceVersionScheme::Opaque if left == right => Ok(Ordering::Equal),
+            InterfaceVersionScheme::Opaque => Err(InvalidInterfaceCompatibilityClaim::new(
+                "Unequal opaque versions cannot be ordered",
+            )),
         }
-        InterfaceVersionScheme::Integer => {
-            Ok(parse_integer_version(left)?.cmp(&parse_integer_version(right)?))
-        }
-        InterfaceVersionScheme::CalendarDate => {
-            Ok(parse_calendar_date(left)?.cmp(&parse_calendar_date(right)?))
-        }
-        InterfaceVersionScheme::Opaque => Ok(left.cmp(right)),
     }
 }
 
-/// Reports whether two spellings name the same version point.
-///
-/// Exclusions deny a version, so they compare at the scheme's version-point
-/// granularity rather than by raw text: semver precedence ignores build
-/// metadata (spec item 9), so an exclusion written `1.2.3+build1` must also
-/// deny the observed `1.2.3`. Segment containment keeps the total ordering, so
-/// a build-metadata spelling never widens a qualified window by itself.
-pub(super) fn same_version_point(
-    scheme: InterfaceVersionScheme,
-    left: &InterfaceVersion,
-    right: &InterfaceVersion,
-) -> bool {
-    if scheme == InterfaceVersionScheme::Semantic {
-        return Version::parse(left.as_str())
-            .ok()
-            .zip(Version::parse(right.as_str()).ok())
-            .is_some_and(|(left, right)| left.cmp_precedence(&right) == Ordering::Equal);
-    }
-    compare_versions(scheme, left, right).is_ok_and(|ordering| ordering == Ordering::Equal)
+pub(super) fn parse_semantic_version(
+    value: &str,
+) -> Result<Version, InvalidInterfaceCompatibilityClaim> {
+    Version::parse(value)
+        .map_err(|_| InvalidInterfaceCompatibilityClaim::new("Semantic version is invalid"))
 }
 
 pub(super) fn is_semantic_prerelease(version: &InterfaceVersion) -> bool {
-    Version::parse(version.as_str()).is_ok_and(|version| !version.pre.is_empty())
+    parse_semantic_version(version.as_str()).is_ok_and(|version| !version.pre.is_empty())
 }
 
 /// Parses one canonical ordered integer version.

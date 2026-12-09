@@ -53,6 +53,7 @@ impl InstallGuidance {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 /// Terminal state of one bounded discovery attempt.
+#[non_exhaustive]
 pub enum DiscoveryStatus {
     /// No candidate was found.
     Absent,

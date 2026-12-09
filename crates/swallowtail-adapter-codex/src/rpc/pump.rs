@@ -1,3 +1,19 @@
+use super::{
+    LifecycleNotification, MAX_RETAINED_LIFECYCLE_NOTIFICATIONS, RpcConnection, failure,
+    line_too_large, malformed_inbound,
+};
+use crate::limits::MAX_STDOUT_LINE_BYTES;
+use crate::safe_excerpt::{normalized_ascii, sanitize_stderr};
+use serde_json::Value;
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::task::Poll;
+use swallowtail_core::SafeDiagnostic;
+use swallowtail_core::sync::MutexExt as _;
+use swallowtail_runtime::{
+    BoxFuture, CleanupOutcome, DebugObservation, DebugObservationKind, RuntimeFailure,
+    TerminalStatus,
+};
 impl RpcConnection {
     pub(crate) async fn pump(self: Arc<Self>) {
         // Race the entire pump lifecycle (stdout reads, pump-owned dispatch
@@ -27,7 +43,8 @@ impl RpcConnection {
             connection: self,
             pending_bytes: Vec::new(),
         };
-        let end = swallowtail_runtime::run_line_pump(self.process.as_ref(), &mut sink, |_| {}).await;
+        let end =
+            swallowtail_runtime::run_line_pump(self.process.as_ref(), &mut sink, |_| {}).await;
         self.finish_pump(end.exit.is_ok(), end.failure);
     }
 
@@ -40,9 +57,7 @@ impl RpcConnection {
             // Setting `closed` under the pending lock orders it against
             // request registration: a request either lands before this drain
             // or observes the closed flag and is refused.
-            let _pending = self
-                .pending
-                .lock_unpoisoned();
+            let _pending = self.pending.lock_unpoisoned();
             self.closed.store(true, Ordering::SeqCst);
         }
         let cleanup = if exit_ok {
@@ -67,11 +82,7 @@ impl RpcConnection {
         } else {
             TerminalStatus::Cancelled
         };
-        if let Some(turn) = self
-            .active_turn
-            .lock_unpoisoned()
-            .take()
-        {
+        if let Some(turn) = self.active_turn.lock_unpoisoned().take() {
             turn.finish(terminal, cleanup);
         }
         self.fail_pending(failure(
@@ -80,7 +91,7 @@ impl RpcConnection {
         ));
     }
 
-    async fn dispatch(&self, line: &[u8]) -> Result<(), RuntimeFailure> {
+    pub(super) async fn dispatch(&self, line: &[u8]) -> Result<(), RuntimeFailure> {
         if line.iter().all(u8::is_ascii_whitespace) {
             return Ok(());
         }
@@ -90,23 +101,15 @@ impl RpcConnection {
                 return self.dispatch_server_request(&message).await;
             }
             let id = id_value.as_u64().ok_or_else(malformed_inbound)?;
-            if self
-                .ignored_responses
-                .lock_unpoisoned()
-                .remove(&id)
-            {
+            if self.ignored_responses.lock_unpoisoned().remove(&id) {
                 return Ok(());
             }
-            let sender = self
-                .pending
-                .lock_unpoisoned()
-                .remove(&id)
-                .ok_or_else(|| {
-                    failure(
-                        "swallowtail.codex.app_server.unknown_response",
-                        "Codex app-server returned an unknown response id",
-                    )
-                })?;
+            let sender = self.pending.lock_unpoisoned().remove(&id).ok_or_else(|| {
+                failure(
+                    "swallowtail.codex.app_server.unknown_response",
+                    "Codex app-server returned an unknown response id",
+                )
+            })?;
             let response = if message.get("error").is_some() {
                 Err(failure(
                     "swallowtail.codex.app_server.request_failed",
@@ -123,11 +126,7 @@ impl RpcConnection {
             .and_then(Value::as_str)
             .ok_or_else(malformed_inbound)?;
         let params = message.get("params").cloned().unwrap_or(Value::Null);
-        let active_turn = {
-            self.active_turn
-                .lock_unpoisoned()
-                .clone()
-        };
+        let active_turn = { self.active_turn.lock_unpoisoned().clone() };
         if let Some(turn) = active_turn {
             turn.handle_notification(method, &params)?;
             if turn.is_finished() {
@@ -136,9 +135,7 @@ impl RpcConnection {
                 self.clear_active_turn(&turn);
             }
         } else if let Some(notification) = LifecycleNotification::from_message(method, &params) {
-            let mut retained = self
-                .lifecycle_notifications
-                .lock_unpoisoned();
+            let mut retained = self.lifecycle_notifications.lock_unpoisoned();
             if retained.len() >= MAX_RETAINED_LIFECYCLE_NOTIFICATIONS {
                 retained.pop_front();
             }
@@ -153,16 +150,12 @@ impl RpcConnection {
             .get("method")
             .and_then(Value::as_str)
             .ok_or_else(malformed_inbound)?;
-        let turn = self
-            .active_turn
-            .lock_unpoisoned()
-            .clone()
-            .ok_or_else(|| {
-                failure(
-                    "swallowtail.codex.app_server.callback_without_turn",
-                    "Codex app-server requested a callback without an active turn",
-                )
-            });
+        let turn = self.active_turn.lock_unpoisoned().clone().ok_or_else(|| {
+            failure(
+                "swallowtail.codex.app_server.callback_without_turn",
+                "Codex app-server requested a callback without an active turn",
+            )
+        });
         let turn = match turn {
             Ok(turn) => turn,
             Err(error) => {
@@ -225,7 +218,7 @@ impl RpcConnection {
         Ok(())
     }
 
-    async fn reject_server_request(
+    pub(super) async fn reject_server_request(
         &self,
         id: &Value,
         code: i64,
@@ -242,28 +235,19 @@ impl RpcConnection {
     }
 
     fn fail_pending(&self, error: RuntimeFailure) {
-        let pending = std::mem::take(
-            &mut *self
-                .pending
-                .lock_unpoisoned(),
-        );
+        let pending = std::mem::take(&mut *self.pending.lock_unpoisoned());
         for (_, sender) in pending {
             sender.complete(Err(error.clone()));
         }
     }
 
     fn record_stderr(&self, bytes: &[u8]) {
-        self.stderr_tail
-            .lock_unpoisoned()
-            .append(bytes);
+        self.stderr_tail.lock_unpoisoned().append(bytes);
     }
 
     fn protocol_terminal(&self, error: &RuntimeFailure) -> SafeDiagnostic {
         let diagnostic = error.diagnostic();
-        let tail = self
-            .stderr_tail
-            .lock_unpoisoned()
-            .take();
+        let tail = self.stderr_tail.lock_unpoisoned().take();
         // The stderr tail is raw provider output: it goes only to the opt-in
         // debug observer, never into the public diagnostic.
         if let Some(excerpt) = sanitize_stderr(&tail, false) {

@@ -100,9 +100,10 @@ pub use callback::{
 pub use cancellation::{CancellationAcknowledgement, CancellationControl, ImmediateCancellation};
 pub use connection_lifecycle::{
     AddableRouteCatalog, AddableRouteCatalogFailure, AddableRouteCatalogFailureKind,
-    ConnectionLifecycleStore, ConnectionLifecycleStoreFailure, InstanceAdmissionFailure,
-    InstanceAdmissionFailureKind, InstanceAdmissionRequest, ModelPresentationOverlay,
-    ModelPresentationOverlayEntry, ModelPresentationOverlayFailure,
+    ApiKeySignInSession, ConnectionLifecycleStore, ConnectionLifecycleStoreFailure,
+    DelegatedSignInSession, DeviceSignInSession, InstanceAdmissionFailure,
+    InstanceAdmissionFailureKind, InstanceAdmissionRequest, InteractiveSignInSession,
+    ModelPresentationOverlay, ModelPresentationOverlayEntry, ModelPresentationOverlayFailure,
     ModelPresentationOverlayFailureKind, ReadinessRefreshFailure, ReadinessRefreshFailureKind,
     ReadinessRefreshRequest, SignInAuthorityBinding, SignInFailure, SignInFailureKind, SignInKind,
     SignInMethod, SignInOutcome, SignInSession, SignInStartRequest, SignInStatus,

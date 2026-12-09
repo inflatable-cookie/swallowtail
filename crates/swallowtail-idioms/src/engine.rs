@@ -188,7 +188,7 @@ mod tests {
     }
 
     fn static_source() -> Provenance {
-        Provenance::Static(BoundedText::new("team rules", 256).expect("bounded source"))
+        Provenance::Static(BoundedText::new("team rules").expect("bounded source"))
     }
 
     fn idiom(id: &str, scope: IdiomScope, confidence: u8, at_ticks: u64) -> Idiom {
@@ -220,7 +220,7 @@ mod tests {
         let candidates = vec![
             idiom(
                 "pkg",
-                IdiomScope::Package(BoundedText::new("core", 64).expect("name")),
+                IdiomScope::Package(BoundedText::new("core").expect("name")),
                 90,
                 0,
             ),

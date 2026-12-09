@@ -15,7 +15,8 @@ use std::{
 };
 use swallowtail_core::sync::MutexExt as _;
 use swallowtail_protocol_acp::{
-    ACP_PROTOCOL_VERSION, Message, RpcError, is_session_scoped_metadata_update,
+    ACP_PROTOCOL_VERSION, Message, RpcError, initialize_version_matches,
+    is_session_scoped_metadata_update,
 };
 use swallowtail_runtime::{
     BoxFuture, CleanupOutcome, DebugObservationKind, HostServices, RuntimeFailure,
@@ -225,7 +226,7 @@ impl AcpConnection {
                 }),
             )
             .await?;
-        if response.get("protocolVersion").and_then(Value::as_u64) != Some(ACP_PROTOCOL_VERSION) {
+        if !initialize_version_matches(&response, ACP_PROTOCOL_VERSION) {
             return Err((self.diagnostics.version_mismatch)());
         }
         Ok(response)

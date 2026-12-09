@@ -143,7 +143,7 @@ pub fn swallowtail_acp_client::AcpSessionHandle::provider_session_ref(&self) -> 
 pub fn swallowtail_acp_client::AcpSessionHandle::request_id(&self) -> &swallowtail_runtime::identity::RequestId
 pub fn swallowtail_acp_client::AcpSessionHandle::resume_binding(&self) -> core::option::Option<&swallowtail_runtime::session_binding::SessionResumeBinding>
 pub fn swallowtail_acp_client::AcpSessionHandle::session_id(&self) -> &swallowtail_runtime::identity::RuntimeSessionId
-pub fn swallowtail_acp_client::AcpSessionHandle::start_turn<'a>(&'a mut self, swallowtail_runtime::roles::TurnRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'a, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::handles::TurnHandle>, swallowtail_runtime::failure::RuntimeFailure>>
+pub fn swallowtail_acp_client::AcpSessionHandle::start_turn<'a>(&'a mut self, swallowtail_runtime::roles::sessions::TurnRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'a, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::handles::TurnHandle>, swallowtail_runtime::failure::RuntimeFailure>>
 pub struct swallowtail_acp_client::AcpSessionOpenContext
 pub swallowtail_acp_client::AcpSessionOpenContext::config: swallowtail_acp_client::AcpSessionConfig
 pub swallowtail_acp_client::AcpSessionOpenContext::execution_host_id: swallowtail_core::runtime_identity::ExecutionHostId

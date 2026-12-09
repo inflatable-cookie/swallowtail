@@ -268,142 +268,89 @@ async fn probe_process(
             ));
         }
     };
-    match race_with_controls(
-        process.close_stdin(),
-        Some(&mut cancelled),
-        Some(&mut deadline),
-        ControlPriority::WorkFirst,
-    )
-    .await
-    {
-        Controlled::Completed(Ok(())) => {}
-        Controlled::Completed(Err(_)) => {
-            return Ok(stop_and_classify(
-                process.as_ref(),
-                &services,
-                codes,
-                solution,
-                DiscoveryStatus::Failed,
-            )
-            .await);
-        }
-        Controlled::Cancelled => {
-            return Ok(stop_and_classify(
-                process.as_ref(),
-                &services,
-                codes,
-                solution,
-                DiscoveryStatus::Cancelled,
-            )
-            .await);
-        }
-        Controlled::Deadline => {
-            return Ok(stop_and_classify(
-                process.as_ref(),
-                &services,
-                codes,
-                solution,
-                DiscoveryStatus::TimedOut,
-            )
-            .await);
-        }
-    }
-
     let mut stdout = Vec::new();
-    loop {
+    let process_result = 'probe: {
         match race_with_controls(
-            process.read_output(),
+            process.close_stdin(),
+            Some(&mut cancelled),
+            Some(&mut deadline),
+            ControlPriority::WorkFirst,
+        )
+        .await
+        {
+            Controlled::Completed(Ok(())) => {}
+            Controlled::Completed(Err(_)) => {
+                break 'probe Err(DiscoveryStatus::Failed);
+            }
+            Controlled::Cancelled => {
+                break 'probe Err(DiscoveryStatus::Cancelled);
+            }
+            Controlled::Deadline => {
+                break 'probe Err(DiscoveryStatus::TimedOut);
+            }
+        }
+
+        loop {
+            match race_with_controls(
+                process.read_output(),
+                Some(&mut cancelled),
+                Some(&mut deadline),
+                ControlPriority::ControlsFirst,
+            )
+            .await
+            {
+                Controlled::Cancelled => {
+                    break 'probe Err(DiscoveryStatus::Cancelled);
+                }
+                Controlled::Deadline => {
+                    break 'probe Err(DiscoveryStatus::TimedOut);
+                }
+                Controlled::Completed(Err(_)) => {
+                    break 'probe Err(DiscoveryStatus::Failed);
+                }
+                Controlled::Completed(Ok(Some(chunk)))
+                    if chunk.stream() == ProcessOutputStream::Stdout =>
+                {
+                    if stdout.len().saturating_add(chunk.bytes().len()) > MAX_VERSION_OUTPUT_BYTES {
+                        break 'probe Err(DiscoveryStatus::Malformed);
+                    }
+                    stdout.extend_from_slice(chunk.bytes());
+                }
+                Controlled::Completed(Ok(Some(_))) => {}
+                Controlled::Completed(Ok(None)) => break,
+            }
+        }
+        match race_with_controls(
+            process.wait(),
             Some(&mut cancelled),
             Some(&mut deadline),
             ControlPriority::ControlsFirst,
         )
         .await
         {
-            Controlled::Cancelled => {
-                return Ok(stop_and_classify(
-                    process.as_ref(),
+            Controlled::Completed(Ok(exit)) => Ok(exit),
+            Controlled::Completed(Err(_)) => {
+                return Ok(outcome(
                     &services,
                     codes,
                     solution,
-                    DiscoveryStatus::Cancelled,
-                )
-                .await);
+                    DiscoveryStatus::CleanupFailed,
+                ));
+            }
+            Controlled::Cancelled => {
+                break 'probe Err(DiscoveryStatus::Cancelled);
             }
             Controlled::Deadline => {
-                return Ok(stop_and_classify(
-                    process.as_ref(),
-                    &services,
-                    codes,
-                    solution,
-                    DiscoveryStatus::TimedOut,
-                )
-                .await);
+                break 'probe Err(DiscoveryStatus::TimedOut);
             }
-            Controlled::Completed(Err(_)) => {
-                return Ok(stop_and_classify(
-                    process.as_ref(),
-                    &services,
-                    codes,
-                    solution,
-                    DiscoveryStatus::Failed,
-                )
-                .await);
-            }
-            Controlled::Completed(Ok(Some(chunk)))
-                if chunk.stream() == ProcessOutputStream::Stdout =>
-            {
-                if stdout.len().saturating_add(chunk.bytes().len()) > MAX_VERSION_OUTPUT_BYTES {
-                    return Ok(stop_and_classify(
-                        process.as_ref(),
-                        &services,
-                        codes,
-                        solution,
-                        DiscoveryStatus::Malformed,
-                    )
-                    .await);
-                }
-                stdout.extend_from_slice(chunk.bytes());
-            }
-            Controlled::Completed(Ok(Some(_))) => {}
-            Controlled::Completed(Ok(None)) => break,
         }
-    }
-    let exit = match race_with_controls(
-        process.wait(),
-        Some(&mut cancelled),
-        Some(&mut deadline),
-        ControlPriority::ControlsFirst,
-    )
-    .await
-    {
-        Controlled::Completed(Ok(exit)) => exit,
-        Controlled::Completed(Err(_)) => {
-            return Ok(outcome(
-                &services,
-                codes,
-                solution,
-                DiscoveryStatus::CleanupFailed,
-            ));
-        }
-        Controlled::Cancelled => {
-            return Ok(stop_and_classify(
-                process.as_ref(),
-                &services,
-                codes,
-                solution,
-                DiscoveryStatus::Cancelled,
-            )
-            .await);
-        }
-        Controlled::Deadline => {
-            return Ok(stop_and_classify(
-                process.as_ref(),
-                &services,
-                codes,
-                solution,
-                DiscoveryStatus::TimedOut,
-            )
-            .await);
+    };
+    let exit = match process_result {
+        Ok(exit) => exit,
+        Err(status) => {
+            return Ok(
+                stop_and_classify(process.as_ref(), &services, codes, solution, status).await,
+            );
         }
     };
     if !exit.success() {
@@ -485,8 +432,8 @@ fn outcome(
         DiscoveryStatus::Malformed => codes.malformed,
         DiscoveryStatus::TimedOut => codes.timed_out,
         DiscoveryStatus::Cancelled => codes.cancelled,
-        DiscoveryStatus::Failed => codes.failed,
         DiscoveryStatus::CleanupFailed => codes.cleanup_failed,
+        _ => codes.failed,
     };
     let message =
         format!("{solution} installed discovery did not produce a compatible observation");
@@ -495,11 +442,8 @@ fn outcome(
             DebugObservationKind::InterfaceVersion
         }
         DiscoveryStatus::CleanupFailed => DebugObservationKind::Cleanup,
-        DiscoveryStatus::Failed
-        | DiscoveryStatus::TimedOut
-        | DiscoveryStatus::Cancelled
-        | DiscoveryStatus::Absent => DebugObservationKind::HostProcess,
         DiscoveryStatus::Discovered => DebugObservationKind::Lifecycle,
+        _ => DebugObservationKind::HostProcess,
     };
     services.emit_failure_debug(
         kind,

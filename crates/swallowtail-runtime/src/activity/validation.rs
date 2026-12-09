@@ -82,6 +82,7 @@ pub(super) fn validate_content(
                 | ActivityKind::ImageView
         ),
         ActivityContentStream::NormalizedSummary => true,
+        _ => false,
     };
     if !compatible {
         return Err(InvalidActivityRecord::new(

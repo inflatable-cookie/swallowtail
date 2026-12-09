@@ -95,7 +95,7 @@ pub static CURSOR: AcpHarness = AcpHarness {
     },
 };
 
-fn no_cursor_auth_error(_: &str) -> Option<RuntimeFailure> {
+fn no_cursor_auth_error(_: &swallowtail_protocol_acp::RpcError) -> Option<RuntimeFailure> {
     None
 }
 

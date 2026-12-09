@@ -994,6 +994,17 @@ pub swallowtail_runtime::SignInMethod::DeviceOauth::prompt: swallowtail_runtime:
 pub swallowtail_runtime::SignInMethod::InteractiveOauth
 pub swallowtail_runtime::SignInMethod::InteractiveOauth::authorize_url: swallowtail_runtime::ApprovedUrlRef
 pub swallowtail_runtime::SignInMethod::InteractiveOauth::credential_field: swallowtail_core::connection_lifecycle::identity::CredentialFieldId
+#[non_exhaustive] pub enum swallowtail_runtime::SignInSession
+pub swallowtail_runtime::SignInSession::ApiKeyCollection(alloc::boxed::Box<swallowtail_runtime::ApiKeySignInSession>)
+pub swallowtail_runtime::SignInSession::DelegatedCliLogin(alloc::boxed::Box<swallowtail_runtime::DelegatedSignInSession>)
+pub swallowtail_runtime::SignInSession::DeviceOauth(alloc::boxed::Box<swallowtail_runtime::DeviceSignInSession>)
+pub swallowtail_runtime::SignInSession::InteractiveOauth(alloc::boxed::Box<swallowtail_runtime::InteractiveSignInSession>)
+impl swallowtail_runtime::SignInSession
+pub const fn swallowtail_runtime::SignInSession::binding(&self) -> &swallowtail_runtime::SignInAuthorityBinding
+pub const fn swallowtail_runtime::SignInSession::kind(&self) -> swallowtail_runtime::SignInKind
+pub const fn swallowtail_runtime::SignInSession::status(&self) -> swallowtail_runtime::SignInStatus
+impl core::fmt::Debug for swallowtail_runtime::SignInSession
+pub fn swallowtail_runtime::SignInSession::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum swallowtail_runtime::SignInStatus
 pub swallowtail_runtime::SignInStatus::Cancelled
 pub swallowtail_runtime::SignInStatus::Completed
@@ -1219,6 +1230,7 @@ pub fn swallowtail_runtime::AdmittedTaskId::as_host_value(&self) -> &str
 pub fn swallowtail_runtime::AdmittedTaskId::new(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, swallowtail_runtime::RegisteredToolFailure>
 impl core::fmt::Debug for swallowtail_runtime::AdmittedTaskId
 pub fn swallowtail_runtime::AdmittedTaskId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct swallowtail_runtime::ApiKeySignInSession
 pub struct swallowtail_runtime::ApprovedUrlRef(_)
 impl swallowtail_runtime::ApprovedUrlRef
 pub fn swallowtail_runtime::ApprovedUrlRef::as_host_value(&self) -> &str
@@ -1652,6 +1664,7 @@ pub const fn swallowtail_runtime::DelegatedCredential::audience(&self) -> &swall
 pub const fn swallowtail_runtime::DelegatedCredential::new(swallowtail_runtime::ScopeId, swallowtail_core::runtime_identity::CredentialRef, swallowtail_core::runtime_identity::EndpointAudience) -> Self
 pub const fn swallowtail_runtime::DelegatedCredential::reference(&self) -> &swallowtail_core::runtime_identity::CredentialRef
 pub const fn swallowtail_runtime::DelegatedCredential::scope(&self) -> &swallowtail_runtime::ScopeId
+pub struct swallowtail_runtime::DelegatedSignInSession
 pub struct swallowtail_runtime::DeleteProviderSessionRequest
 impl swallowtail_runtime::DeleteProviderSessionRequest
 pub const fn swallowtail_runtime::DeleteProviderSessionRequest::agreement(&self) -> &swallowtail_runtime::ProviderSessionManagementAgreement
@@ -1677,6 +1690,7 @@ pub const fn swallowtail_runtime::DeviceCodePrompt::verification_url(&self) -> c
 pub fn swallowtail_runtime::DeviceCodePrompt::with_verification_url(self, swallowtail_runtime::ApprovedUrlRef) -> Self
 impl core::fmt::Debug for swallowtail_runtime::DeviceCodePrompt
 pub fn swallowtail_runtime::DeviceCodePrompt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct swallowtail_runtime::DeviceSignInSession
 pub struct swallowtail_runtime::DirectToolCallId(_)
 impl swallowtail_runtime::DirectToolCallId
 pub fn swallowtail_runtime::DirectToolCallId::as_str(&self) -> &str
@@ -1975,6 +1989,7 @@ pub fn swallowtail_runtime::InstanceAdmissionRequest::with_config_refs(self, imp
 pub fn swallowtail_runtime::InstanceAdmissionRequest::with_credential_refs(self, impl core::iter::traits::collect::IntoIterator<Item = (swallowtail_core::connection_lifecycle::identity::CredentialFieldId, swallowtail_core::runtime_identity::CredentialRef)>) -> Self
 pub const fn swallowtail_runtime::InstanceAdmissionRequest::with_enablement(self, swallowtail_core::connection_lifecycle::records::InstanceEnablement) -> Self
 pub fn swallowtail_runtime::InstanceAdmissionRequest::with_label(self, swallowtail_core::connection_lifecycle::identity::InstanceLabel) -> Self
+pub struct swallowtail_runtime::InteractiveSignInSession
 pub struct swallowtail_runtime::InvalidActivityRecord
 impl swallowtail_runtime::InvalidActivityRecord
 pub const fn swallowtail_runtime::InvalidActivityRecord::diagnostic(&self) -> &swallowtail_core::diagnostic::SafeDiagnostic
@@ -3314,13 +3329,6 @@ pub fn swallowtail_runtime::SignInOutcome::credential_refs(&self) -> impl core::
 pub const fn swallowtail_runtime::SignInOutcome::instance_id(&self) -> &swallowtail_core::runtime_identity::ConfiguredInstanceId
 pub const fn swallowtail_runtime::SignInOutcome::mechanism(&self) -> &swallowtail_core::access::CredentialMechanism
 pub const fn swallowtail_runtime::SignInOutcome::route_id(&self) -> &swallowtail_core::connection_lifecycle::identity::AddableRouteId
-pub struct swallowtail_runtime::SignInSession
-impl swallowtail_runtime::SignInSession
-pub const fn swallowtail_runtime::SignInSession::binding(&self) -> &swallowtail_runtime::SignInAuthorityBinding
-pub const fn swallowtail_runtime::SignInSession::kind(&self) -> swallowtail_runtime::SignInKind
-pub const fn swallowtail_runtime::SignInSession::status(&self) -> swallowtail_runtime::SignInStatus
-impl core::fmt::Debug for swallowtail_runtime::SignInSession
-pub fn swallowtail_runtime::SignInSession::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct swallowtail_runtime::SignInStartRequest
 impl swallowtail_runtime::SignInStartRequest
 pub fn swallowtail_runtime::SignInStartRequest::new(swallowtail_runtime::ScopeId, swallowtail_core::runtime_identity::ConfiguredInstanceId, swallowtail_core::runtime_identity::IntegrationFamilyId, swallowtail_core::connection_lifecycle::identity::AddableRouteId, swallowtail_runtime::SignInAuthorityBinding, swallowtail_runtime::SignInMethod) -> Self

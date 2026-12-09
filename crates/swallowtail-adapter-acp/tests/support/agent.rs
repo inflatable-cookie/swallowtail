@@ -352,7 +352,7 @@ impl SharedAgent {
                         "jsonrpc": "2.0",
                         "id": id,
                         "error": {
-                            "code": -32603,
+                            "code": swallowtail_protocol_acp::ACP_AUTH_REQUIRED,
                             "message": auth_error_message(self.harness)
                         }
                     }),
@@ -957,7 +957,7 @@ impl SharedAgent {
                             "jsonrpc": "2.0",
                             "id": id,
                             "error": {
-                                "code": -32603,
+                                "code": swallowtail_protocol_acp::ACP_AUTH_REQUIRED,
                                 "message": auth_error_message(self.harness)
                             }
                         }),

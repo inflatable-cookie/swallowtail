@@ -27,7 +27,7 @@ fn static_rule(id: &str, scope: IdiomScope, confidence: u8) -> Idiom {
         IdiomConstraint::text("use named exports").expect("constraint"),
         confidence,
         at(0),
-        Provenance::Static(BoundedText::new("team rules", 256).expect("bounded source")),
+        Provenance::Static(BoundedText::new("team rules").expect("bounded source")),
     )
     .expect("idiom")
 }
@@ -64,8 +64,7 @@ fn main() {
         RegistryPackageRef::new(RegistryNamespace::new("myorg").expect("namespace"), "cli")
             .expect("reference"),
         vec![static_rule("lowercase-flags", IdiomScope::Project, 85)],
-    )
-    .expect("package");
+    );
     let local = source.records().to_vec();
     let outcome = pull_package(&local, &package, at(0));
     println!("pull summary: {:?}", outcome.summary());

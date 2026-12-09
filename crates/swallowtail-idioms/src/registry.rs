@@ -1,18 +1,17 @@
 use crate::bounded::{BoundedText, DEFAULT_MAX_ID_BYTES};
 use crate::error::{IdiomError, require_bounded};
-use crate::lint::{LintIssue, lint_idiom};
 use crate::merge::MergeOutcome;
 use crate::record::{Idiom, IdiomScope};
 use crate::time::MonotonicInstant;
 
 /// Registry namespace owning one set of packages.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct RegistryNamespace(BoundedText);
+pub struct RegistryNamespace(BoundedText<DEFAULT_MAX_ID_BYTES>);
 
 impl RegistryNamespace {
     /// Creates a namespace after rejecting blank or overlong text.
     pub fn new(value: impl Into<String>) -> Result<Self, IdiomError> {
-        require_bounded("registry namespace", value, DEFAULT_MAX_ID_BYTES).map(Self)
+        require_bounded("registry namespace", value).map(Self)
     }
 
     /// Returns the namespace text.
@@ -26,13 +25,13 @@ impl RegistryNamespace {
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct RegistryPackageRef {
     namespace: RegistryNamespace,
-    name: BoundedText,
+    name: BoundedText<DEFAULT_MAX_ID_BYTES>,
 }
 
 impl RegistryPackageRef {
     /// Creates a package reference after rejecting blank or overlong names.
     pub fn new(namespace: RegistryNamespace, name: impl Into<String>) -> Result<Self, IdiomError> {
-        let name = require_bounded("registry package name", name, DEFAULT_MAX_ID_BYTES)?;
+        let name = require_bounded("registry package name", name)?;
         Ok(Self { namespace, name })
     }
 
@@ -59,8 +58,7 @@ impl std::fmt::Display for RegistryPackageRef {
 
 /// One portable registry package: a reference and its idiom records.
 ///
-/// Construction fails closed when any record is malformed; a registry
-/// payload never bypasses lint.
+/// Records are validated by their constructors before they enter a package.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RegistryPackage {
     reference: RegistryPackageRef,
@@ -68,14 +66,10 @@ pub struct RegistryPackage {
 }
 
 impl RegistryPackage {
-    /// Creates a package after lint-validating every record.
-    pub fn new(reference: RegistryPackageRef, records: Vec<Idiom>) -> Result<Self, LintIssue> {
-        for (index, record) in records.iter().enumerate() {
-            if let Some(reason) = lint_idiom(record).into_iter().next() {
-                return Err(LintIssue::new(index, reason));
-            }
-        }
-        Ok(Self { reference, records })
+    /// Creates a package from validated records.
+    #[must_use]
+    pub const fn new(reference: RegistryPackageRef, records: Vec<Idiom>) -> Self {
+        Self { reference, records }
     }
 
     /// Returns the package reference.
@@ -84,7 +78,7 @@ impl RegistryPackage {
         &self.reference
     }
 
-    /// Returns the lint-clean records in the package.
+    /// Returns the validated records in the package.
     #[must_use]
     pub fn records(&self) -> &[Idiom] {
         &self.records
@@ -226,7 +220,7 @@ mod tests {
     }
 
     fn static_source() -> Provenance {
-        Provenance::Static(BoundedText::new("team rules", 256).expect("bounded source"))
+        Provenance::Static(BoundedText::new("team rules").expect("bounded source"))
     }
 
     fn idiom(id: &str, scope: IdiomScope, confidence: u8) -> Idiom {
@@ -247,30 +241,10 @@ mod tests {
     }
 
     #[test]
-    fn package_rejects_malformed_records() {
-        let mut malformed = idiom("a", IdiomScope::Project, 80);
-        malformed = Idiom::unchecked(
-            malformed.id().clone(),
-            malformed.scope().clone(),
-            malformed.constraint().clone(),
-            crate::confidence::Confidence::unchecked(101, at(0), 1),
-            malformed.provenance().clone(),
-        );
-        let error = RegistryPackage::new(reference("broken"), vec![malformed])
-            .expect_err("malformed package must fail closed");
-        assert_eq!(error.index(), 0);
-        assert_eq!(
-            error.reason(),
-            crate::lint::LintReason::ConfidenceOutOfRange
-        );
-    }
-
-    #[test]
     fn pull_adds_new_records_and_reports_new() {
         let local = vec![idiom("a", IdiomScope::Project, 80)];
         let package =
-            RegistryPackage::new(reference("cli"), vec![idiom("b", IdiomScope::Project, 60)])
-                .expect("package");
+            RegistryPackage::new(reference("cli"), vec![idiom("b", IdiomScope::Project, 60)]);
         let outcome = pull_package(&local, &package, at(0));
         assert_eq!(outcome.store().len(), 2);
         assert_eq!(
@@ -292,8 +266,7 @@ mod tests {
                 idiom("a", IdiomScope::Project, 40),
                 idiom("a", IdiomScope::Project, 80),
             ],
-        )
-        .expect("package");
+        );
         let outcome = pull_package(&local, &package, at(0));
         assert_eq!(outcome.store().len(), 1);
         assert_eq!(
@@ -333,8 +306,7 @@ mod tests {
             },
         )
         .expect("idiom");
-        let package =
-            RegistryPackage::new(reference("cli"), vec![incoming.clone()]).expect("package");
+        let package = RegistryPackage::new(reference("cli"), vec![incoming.clone()]);
 
         let outcome = pull_package(&[existing], &package, at(86_400));
 
@@ -358,8 +330,7 @@ mod tests {
     fn same_id_in_different_scopes_stays_distinct() {
         let local = vec![idiom("a", IdiomScope::Project, 80)];
         let package =
-            RegistryPackage::new(reference("cli"), vec![idiom("a", IdiomScope::User, 90)])
-                .expect("package");
+            RegistryPackage::new(reference("cli"), vec![idiom("a", IdiomScope::User, 90)]);
         let outcome = pull_package(&local, &package, at(0));
         assert_eq!(outcome.store().len(), 2, "scope and id key the store");
         assert_eq!(outcome.summary().new, 1);

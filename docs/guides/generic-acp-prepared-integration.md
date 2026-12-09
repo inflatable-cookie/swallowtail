@@ -49,7 +49,8 @@ Initialize and session negotiation can narrow a descriptor's evidence or
 stop the session. Advertisements for model options, native close, load, or
 resume do not qualify those operations on generic ACP descriptors. Use the
 portable terminal and cleanup results and retain route-scoped diagnostics for
-support.
+support. Authentication diagnostics use ACP JSON-RPC code `-32000`. An
+internal error with login wording remains a route-scoped request rejection.
 
 ## Consumer-declared HTTP MCP
 
@@ -129,7 +130,7 @@ with the single argument `acp`. Text goes in the ACP `prompt` field.
 The `kiro-cli.release` axis admits exactly the installer-manifest release
 `2.21.4`. `KIRO.access_profile(id)` binds the `kiro.local-account` audience.
 The host owns the login or API key and explicitly delegates the environment.
-Missing host authentication maps to `swallowtail.kiro.acp.host_auth_required`.
+A typed ACP authentication error maps to `swallowtail.kiro.acp.host_auth_required`.
 Initialize may omit `agentInfo`. Any reported name and version must agree with
 `kiro-cli` and the selected release.
 

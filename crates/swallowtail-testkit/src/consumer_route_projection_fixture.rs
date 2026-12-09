@@ -112,20 +112,23 @@ impl ConsumerRouteProjectionFixture {
             CapabilityRequirement::new(Capability::InteractiveSession, []),
             CapabilityRequirement::new(Capability::StreamingEvents, []),
         ]);
-        let instance = ConfiguredInstance::new(
-            ConfiguredInstanceId::new("fixture.instance.consumer-route")
+        let instance = swallowtail_core::ConfiguredInstanceBuilder {
+            id: ConfiguredInstanceId::new("fixture.instance.consumer-route")
                 .expect("instance id is valid"),
-            InstanceRevision::new(revision).expect("instance revision is valid"),
-            adapter_id,
-            host_id,
-            InstanceTargetRef::new(CONSUMER_ROUTE_PRIVATE_TARGET).expect("target is valid"),
-            InstanceOwnership::HostOwnedPersistent,
-            access_id.clone(),
-            SupportAuthority::ProviderSupported,
-            ProtocolFacadeId::new("fixture-facade").expect("facade id is valid"),
-            InstancePolicyId::new("fixture-policy").expect("policy id is valid"),
-            capabilities.clone(),
-        );
+            revision: InstanceRevision::new(revision).expect("instance revision is valid"),
+            driver_id: adapter_id,
+            execution_host_id: host_id,
+            target_reference: InstanceTargetRef::new(CONSUMER_ROUTE_PRIVATE_TARGET)
+                .expect("target is valid"),
+            ownership: InstanceOwnership::HostOwnedPersistent,
+            access_profile_id: access_id.clone(),
+            support_authority: SupportAuthority::ProviderSupported,
+            protocol_facade_id: ProtocolFacadeId::new("fixture-facade")
+                .expect("facade id is valid"),
+            policy_id: InstancePolicyId::new("fixture-policy").expect("policy id is valid"),
+            capabilities: capabilities.clone(),
+        }
+        .build();
         let model_route = ModelRoute::new(
             ModelRouteId::new("fixture.route.model").expect("route id is valid"),
             ModelRouteRevision::new("route-revision-1").expect("route revision is valid"),

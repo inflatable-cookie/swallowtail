@@ -153,19 +153,20 @@ impl TestEnv {
                 .chain(recon_caps.iter().cloned())
                 .chain(mgmt_caps.iter().cloned()),
         );
-        let instance = ConfiguredInstance::new(
-            id.clone(),
-            InstanceRevision::new("one").unwrap(),
-            driver.identity().id().clone(),
-            host_id.clone(),
-            target,
-            InstanceOwnership::ExternalAttached,
-            access_id.clone(),
-            authority,
-            ProtocolFacadeId::new(crate::selection::HTTP_FACADE_ID).unwrap(),
-            InstancePolicyId::new("slice2").unwrap(),
-            capabilities.clone(),
-        )
+        let instance = ConfiguredInstanceBuilder {
+            id: id.clone(),
+            revision: InstanceRevision::new("one").unwrap(),
+            driver_id: driver.identity().id().clone(),
+            execution_host_id: host_id.clone(),
+            target_reference: target,
+            ownership: InstanceOwnership::ExternalAttached,
+            access_profile_id: access_id.clone(),
+            support_authority: authority,
+            protocol_facade_id: ProtocolFacadeId::new(crate::selection::HTTP_FACADE_ID).unwrap(),
+            policy_id: InstancePolicyId::new("slice2").unwrap(),
+            capabilities: capabilities.clone(),
+        }
+        .build()
         .with_interface_versions([binding.clone()])
         .with_harness_configuration_posture(HarnessConfigurationPosture::Ambient);
         let route = ModelRoute::new(

@@ -88,7 +88,7 @@ mod tests {
     }
 
     fn static_source() -> Provenance {
-        Provenance::Static(BoundedText::new("team rules", 256).expect("bounded source"))
+        Provenance::Static(BoundedText::new("team rules").expect("bounded source"))
     }
 
     fn idiom(id: &str, scope: IdiomScope, confidence: u8) -> Idiom {
@@ -107,7 +107,7 @@ mod tests {
     fn user_records_apply_to_every_context() {
         assert!(scope_applies(&IdiomScope::User, &IdiomScope::User));
         assert!(scope_applies(&IdiomScope::User, &IdiomScope::Project));
-        let package = IdiomScope::Package(BoundedText::new("core", 64).expect("name"));
+        let package = IdiomScope::Package(BoundedText::new("core").expect("name"));
         assert!(scope_applies(&IdiomScope::User, &package));
     }
 
@@ -115,14 +115,14 @@ mod tests {
     fn non_user_records_require_exact_scope_match() {
         assert!(scope_applies(&IdiomScope::Project, &IdiomScope::Project));
         assert!(!scope_applies(&IdiomScope::Project, &IdiomScope::User));
-        let package = IdiomScope::Package(BoundedText::new("core", 64).expect("name"));
+        let package = IdiomScope::Package(BoundedText::new("core").expect("name"));
         assert!(!scope_applies(&IdiomScope::Project, &package));
         assert!(scope_applies(&package, &package));
     }
 
     #[test]
     fn static_source_selects_user_and_matching_scope() {
-        let package = IdiomScope::Package(BoundedText::new("core", 64).expect("name"));
+        let package = IdiomScope::Package(BoundedText::new("core").expect("name"));
         let source = StaticRulesSource::new(vec![
             idiom("user", IdiomScope::User, 90),
             idiom("proj", IdiomScope::Project, 80),

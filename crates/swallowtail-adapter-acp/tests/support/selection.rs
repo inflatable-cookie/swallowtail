@@ -69,19 +69,19 @@ pub(super) fn selection_with_access(
     } else {
         (base_access, None, CredentialState::NotRequired)
     };
-    let instance = ConfiguredInstance::new(
-        instance_id.clone(),
-        InstanceRevision::new("fixture-revision").expect("valid revision"),
-        descriptor.identity().id().clone(),
-        host.clone(),
-        InstanceTargetRef::new("acp.fixture.executable").expect("valid target"),
-        InstanceOwnership::HostOwnedEphemeral,
-        access_id.clone(),
-        authority,
-        ProtocolFacadeId::new("acp-v1").expect("valid facade"),
-        InstancePolicyId::new("acp.fixture.isolated").expect("valid policy"),
-        capabilities.clone(),
-    )
+    let instance = swallowtail_core::ConfiguredInstanceBuilder {
+id: instance_id.clone(),
+revision: InstanceRevision::new("fixture-revision").expect("valid revision"),
+driver_id: descriptor.identity().id().clone(),
+execution_host_id: host.clone(),
+target_reference: InstanceTargetRef::new("acp.fixture.executable").expect("valid target"),
+ownership: InstanceOwnership::HostOwnedEphemeral,
+access_profile_id: access_id.clone(),
+support_authority: authority,
+protocol_facade_id: ProtocolFacadeId::new("acp-v1").expect("valid facade"),
+policy_id: InstancePolicyId::new("acp.fixture.isolated").expect("valid policy"),
+capabilities: capabilities.clone(),
+}.build()
     .with_interface_versions([version_binding.clone()])
     .with_harness_configuration_posture(HarnessConfigurationPosture::Ambient);
     let status = AccessStatus::new(

@@ -328,7 +328,7 @@ mod tests {
     use std::task::Poll;
     use swallowtail_core::{
         AccessProfileId, AccessStatus, CancellationScope, Capability, CapabilityProfile,
-        CapabilityRequirement, ConfiguredInstance, ConfiguredInstanceId, CredentialState,
+        CapabilityRequirement, ConfiguredInstanceBuilder, ConfiguredInstanceId, CredentialState,
         EndpointAuthorization, EntitlementState, ExecutionHostId, HarnessConfigurationPosture,
         InstanceOwnership, InstancePolicyId, InstanceRevision, InstanceTargetRef, ProtocolFacadeId,
         ProviderSessionActivityEvidence, ProviderSessionBindingOrigin,
@@ -370,23 +370,24 @@ mod tests {
         let authority = SupportAuthority::ProviderSupported;
         let version_binding =
             crate::opencode_server_binding(crate::selection::OPENCODE_BASELINE_VERSION).unwrap();
-        let instance = ConfiguredInstance::new(
-            ConfiguredInstanceId::new("inst-1").unwrap(),
-            InstanceRevision::new("one").unwrap(),
-            driver.identity().id().clone(),
-            host_id(),
-            InstanceTargetRef::new("opencode-test").unwrap(),
-            InstanceOwnership::ExternalAttached,
-            access_id.clone(),
-            authority,
-            ProtocolFacadeId::new(crate::selection::HTTP_FACADE_ID).unwrap(),
-            InstancePolicyId::new("del-test").unwrap(),
-            CapabilityProfile::new([
+        let instance = ConfiguredInstanceBuilder {
+            id: ConfiguredInstanceId::new("inst-1").unwrap(),
+            revision: InstanceRevision::new("one").unwrap(),
+            driver_id: driver.identity().id().clone(),
+            execution_host_id: host_id(),
+            target_reference: InstanceTargetRef::new("opencode-test").unwrap(),
+            ownership: InstanceOwnership::ExternalAttached,
+            access_profile_id: access_id.clone(),
+            support_authority: authority,
+            protocol_facade_id: ProtocolFacadeId::new(crate::selection::HTTP_FACADE_ID).unwrap(),
+            policy_id: InstancePolicyId::new("del-test").unwrap(),
+            capabilities: CapabilityProfile::new([
                 CapabilityRequirement::new(Capability::ProviderSessionDelete, []),
                 CapabilityRequirement::new(Capability::ProviderDurableRetention, []),
                 crate::prepared::working_resource_capability(ResourceAccess::Read),
             ]),
-        )
+        }
+        .build()
         .with_interface_versions([version_binding])
         .with_harness_configuration_posture(HarnessConfigurationPosture::Ambient);
         let access_evidence = PreparedAccessEvidence::caller_asserted(AccessStatus::new(

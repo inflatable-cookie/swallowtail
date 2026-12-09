@@ -405,19 +405,20 @@ fn configured_instance(
     ownership: InstanceOwnership,
     support_authority: SupportAuthority,
 ) -> ConfiguredInstance {
-    ConfiguredInstance::new(
-        valid_text!(ConfiguredInstanceId, INSTANCE_ID),
+    swallowtail_core::ConfiguredInstanceBuilder {
+        id: valid_text!(ConfiguredInstanceId, INSTANCE_ID),
         revision,
-        adapter_id(),
-        execution_host_id(),
-        valid_text!(InstanceTargetRef, "fixture-host-target"),
+        driver_id: adapter_id(),
+        execution_host_id: execution_host_id(),
+        target_reference: valid_text!(InstanceTargetRef, "fixture-host-target"),
         ownership,
-        access_profile_id(),
+        access_profile_id: access_profile_id(),
         support_authority,
-        valid_text!(ProtocolFacadeId, "fixture-protocol"),
-        valid_text!(InstancePolicyId, "fixture-policy"),
+        protocol_facade_id: valid_text!(ProtocolFacadeId, "fixture-protocol"),
+        policy_id: valid_text!(InstancePolicyId, "fixture-policy"),
         capabilities,
-    )
+    }
+    .build()
 }
 
 fn adapter_id() -> AdapterId {

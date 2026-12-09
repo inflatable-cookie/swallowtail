@@ -60,6 +60,7 @@ impl<'a> PreflightContext<'a> {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 /// Admission dimension responsible for a preflight rejection.
+#[non_exhaustive]
 pub enum PreflightDimension {
     /// Driver identity or descriptor mismatch.
     Driver,

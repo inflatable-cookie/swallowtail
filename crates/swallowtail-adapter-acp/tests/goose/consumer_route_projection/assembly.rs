@@ -1,6 +1,6 @@
 use swallowtail_adapter_acp::GOOSE;
 use swallowtail_core::{
-    AccessProfileId, AdapterId, AdapterIdentity, CapabilityProfile, ConfiguredInstance,
+    AccessProfileId, AdapterId, AdapterIdentity, CapabilityProfile, ConfiguredInstanceBuilder,
     CredentialState, DriverDescriptor, DriverRole, EndpointAuthorization, EntitlementState,
     ExecutionLayer, HarnessConfigurationPosture, HostServiceKind, IntegrationFamilyId,
     OperationShape, PreflightContext, RuntimeReadiness, SupportAuthority, TransportFamilyId,
@@ -134,19 +134,20 @@ fn applicability(neighbour: bool) -> ConsumerRouteApplicability {
     } else {
         plan.driver_identity().id().clone()
     };
-    let instance = ConfiguredInstance::new(
-        plan.instance_id().clone(),
-        plan.instance_revision().clone(),
-        driver_id.clone(),
-        plan.execution_host_id().clone(),
-        plan.instance_target_ref().clone(),
-        plan.ownership(),
-        plan.access_profile_id().clone(),
-        plan.access_status().support_authority(),
-        plan.protocol_facade_id().clone(),
-        plan.instance_policy_id().clone(),
-        CapabilityProfile::new(plan.requirements().capabilities().cloned()),
-    )
+    let instance = ConfiguredInstanceBuilder {
+        id: plan.instance_id().clone(),
+        revision: plan.instance_revision().clone(),
+        driver_id: driver_id.clone(),
+        execution_host_id: plan.execution_host_id().clone(),
+        target_reference: plan.instance_target_ref().clone(),
+        ownership: plan.ownership(),
+        access_profile_id: plan.access_profile_id().clone(),
+        support_authority: plan.access_status().support_authority(),
+        protocol_facade_id: plan.protocol_facade_id().clone(),
+        policy_id: plan.instance_policy_id().clone(),
+        capabilities: CapabilityProfile::new(plan.requirements().capabilities().cloned()),
+    }
+    .build()
     .with_interface_versions(plan.interface_versions().cloned())
     .with_harness_configuration_posture(HarnessConfigurationPosture::Ambient);
     let descriptor = if neighbour {

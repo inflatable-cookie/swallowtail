@@ -33,6 +33,7 @@ mod runtime_identity;
 mod session_access;
 mod session_provider_state;
 pub mod sync;
+mod text_identity;
 mod watcher;
 
 pub use access::{
@@ -65,13 +66,13 @@ pub use installed_executable::{
     InstalledExecutableCompatibility, InstalledExecutableObservation,
     InvalidInstalledExecutableObservation,
 };
-pub use instance::{ConfiguredInstance, ModelRoute};
+pub use instance::{ConfiguredInstance, ConfiguredInstanceBuilder, ModelRoute};
 pub use interface_version::{
     InterfaceBehaviorRevision, InterfaceCompatibilityAssessment, InterfaceCompatibilityClaim,
     InterfaceCompatibilityClaimId, InterfaceCompatibilityMatch, InterfaceNewerVersionPosture,
     InterfaceSupportStatus, InterfaceUnverifiedNewer, InterfaceVersion, InterfaceVersionAxis,
     InterfaceVersionBinding, InterfaceVersionScheme, InterfaceVersionSegment,
-    InvalidInterfaceCompatibilityClaim,
+    InvalidInterfaceCompatibilityClaim, SemanticVersionPolicy,
 };
 pub use model::{
     ModelCatalogEntry, ModelId, ModelMetadata, ModelTokenLimits, ProviderId, ReasoningMetadata,

@@ -83,7 +83,7 @@ advertisement means unsupported, not "use developer instructions instead".
 
 This contract is the host-gated exception to 055's "no prompt composition"
 boundary: the fold is mechanism plumbing into an opted-in field under a
-fixed rule, and 055's record, merge, lint, and selection semantics are
+fixed rule, and 055's record, merge, and selection semantics are
 unchanged. Amendment note appended to 055.
 
 ## Conformance

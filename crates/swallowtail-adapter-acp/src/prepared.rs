@@ -282,19 +282,22 @@ fn configured_instance(
                 ),
             )
         })?;
-    Ok(ConfiguredInstance::new(
-        input.instance_id.clone(),
-        input.instance_revision.clone(),
-        harness.driver_descriptor().identity().id().clone(),
-        input.execution_host_id.clone(),
-        target,
-        InstanceOwnership::HostOwnedEphemeral,
-        input.access_profile.id().clone(),
-        input.access_profile.support_authority(),
-        ProtocolFacadeId::new(PROTOCOL_FACADE_ID).expect("static ACP facade is valid"),
-        InstancePolicyId::new(harness.access.policy_id).expect("static ACP policy is valid"),
-        session::advertised_capabilities(None),
-    )
+    Ok(swallowtail_core::ConfiguredInstanceBuilder {
+        id: input.instance_id.clone(),
+        revision: input.instance_revision.clone(),
+        driver_id: harness.driver_descriptor().identity().id().clone(),
+        execution_host_id: input.execution_host_id.clone(),
+        target_reference: target,
+        ownership: InstanceOwnership::HostOwnedEphemeral,
+        access_profile_id: input.access_profile.id().clone(),
+        support_authority: input.access_profile.support_authority(),
+        protocol_facade_id: ProtocolFacadeId::new(PROTOCOL_FACADE_ID)
+            .expect("static ACP facade is valid"),
+        policy_id: InstancePolicyId::new(harness.access.policy_id)
+            .expect("static ACP policy is valid"),
+        capabilities: session::advertised_capabilities(None),
+    }
+    .build()
     .with_interface_versions([observation.version().clone()])
     .with_harness_configuration_posture(HarnessConfigurationPosture::Ambient))
 }

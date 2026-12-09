@@ -150,19 +150,21 @@ pub(super) fn app_server_plan_for_policy(
     host_services.extend(optional_host_services);
     let capabilities = CapabilityProfile::new(capability_requirements.clone());
     let instance = bind_instance_version(
-        ConfiguredInstance::new(
-            instance_id,
-            InstanceRevision::new("1").expect("revision is valid"),
-            descriptor.identity().id().clone(),
-            host_id.clone(),
-            target,
-            InstanceOwnership::HostOwnedPersistent,
-            access_id.clone(),
-            SupportAuthority::ProviderSupported,
-            ProtocolFacadeId::new("codex-app-server-v2").expect("facade is valid"),
-            InstancePolicyId::new("read-only-no-approval").expect("policy is valid"),
-            capabilities.clone(),
-        )
+        swallowtail_core::ConfiguredInstanceBuilder {
+            id: instance_id,
+            revision: InstanceRevision::new("1").expect("revision is valid"),
+            driver_id: descriptor.identity().id().clone(),
+            execution_host_id: host_id.clone(),
+            target_reference: target,
+            ownership: InstanceOwnership::HostOwnedPersistent,
+            access_profile_id: access_id.clone(),
+            support_authority: SupportAuthority::ProviderSupported,
+            protocol_facade_id: ProtocolFacadeId::new("codex-app-server-v2")
+                .expect("facade is valid"),
+            policy_id: InstancePolicyId::new("read-only-no-approval").expect("policy is valid"),
+            capabilities: capabilities.clone(),
+        }
+        .build()
         .with_harness_configuration_posture(HarnessConfigurationPosture::Ambient),
         instance_version,
     );

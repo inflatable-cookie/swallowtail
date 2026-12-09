@@ -137,19 +137,24 @@ impl SessionAccessPreflightFixture {
         .with_extension_namespaces([extension.clone()]);
         let instance_id =
             ConfiguredInstanceId::new(INSTANCE_ID).expect("fixture instance id is valid");
-        let instance = ConfiguredInstance::new(
-            instance_id.clone(),
-            InstanceRevision::new("fixture-revision-1").expect("fixture revision is valid"),
-            descriptor.identity().id().clone(),
-            host_id.clone(),
-            InstanceTargetRef::new("fixture-session-target").expect("fixture target is valid"),
-            InstanceOwnership::HostOwnedPersistent,
-            access_id.clone(),
-            SupportAuthority::ProviderSupported,
-            ProtocolFacadeId::new("fixture-session-facade").expect("fixture facade is valid"),
-            InstancePolicyId::new("fixture-session-policy").expect("fixture policy is valid"),
-            capability_profile.clone(),
-        );
+        let instance = swallowtail_core::ConfiguredInstanceBuilder {
+            id: instance_id.clone(),
+            revision: InstanceRevision::new("fixture-revision-1")
+                .expect("fixture revision is valid"),
+            driver_id: descriptor.identity().id().clone(),
+            execution_host_id: host_id.clone(),
+            target_reference: InstanceTargetRef::new("fixture-session-target")
+                .expect("fixture target is valid"),
+            ownership: InstanceOwnership::HostOwnedPersistent,
+            access_profile_id: access_id.clone(),
+            support_authority: SupportAuthority::ProviderSupported,
+            protocol_facade_id: ProtocolFacadeId::new("fixture-session-facade")
+                .expect("fixture facade is valid"),
+            policy_id: InstancePolicyId::new("fixture-session-policy")
+                .expect("fixture policy is valid"),
+            capabilities: capability_profile.clone(),
+        }
+        .build();
         let route = ModelRoute::new(
             ModelRouteId::new(ROUTE_ID).expect("fixture route id is valid"),
             ModelRouteRevision::new("fixture-route-revision-1")

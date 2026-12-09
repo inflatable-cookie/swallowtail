@@ -27,19 +27,20 @@ pub fn instance_with_capabilities(
     base: &ConfiguredInstance,
     capabilities: CapabilityProfile,
 ) -> ConfiguredInstance {
-    ConfiguredInstance::new(
-        base.id().clone(),
-        base.revision().clone(),
-        base.driver_id().clone(),
-        base.execution_host_id().clone(),
-        base.target_reference().clone(),
-        base.ownership(),
-        base.access_profile_id().clone(),
-        base.support_authority(),
-        base.protocol_facade_id().clone(),
-        base.policy_id().clone(),
+    swallowtail_core::ConfiguredInstanceBuilder {
+        id: base.id().clone(),
+        revision: base.revision().clone(),
+        driver_id: base.driver_id().clone(),
+        execution_host_id: base.execution_host_id().clone(),
+        target_reference: base.target_reference().clone(),
+        ownership: base.ownership(),
+        access_profile_id: base.access_profile_id().clone(),
+        support_authority: base.support_authority(),
+        protocol_facade_id: base.protocol_facade_id().clone(),
+        policy_id: base.policy_id().clone(),
         capabilities,
-    )
+    }
+    .build()
     .with_interface_versions(base.interface_versions().cloned())
 }
 
@@ -121,19 +122,20 @@ mod tests {
     };
 
     fn base() -> (ConfiguredInstance, AccessProfile, DriverDescriptor) {
-        let instance = ConfiguredInstance::new(
-            ConfiguredInstanceId::new("fixture.instance").expect("instance id is valid"),
-            InstanceRevision::new("1").expect("revision is valid"),
-            AdapterId::new("fixture.adapter").expect("adapter id is valid"),
-            ExecutionHostId::new("fixture.host").expect("host id is valid"),
-            InstanceTargetRef::new("fixture.target").expect("target is valid"),
-            InstanceOwnership::ExternalAttached,
-            AccessProfileId::new("fixture.access").expect("access id is valid"),
-            SupportAuthority::ProviderSupported,
-            ProtocolFacadeId::new("fixture.facade").expect("facade is valid"),
-            InstancePolicyId::new("fixture.policy").expect("policy is valid"),
-            CapabilityProfile::new([]),
-        );
+        let instance = swallowtail_core::ConfiguredInstanceBuilder {
+            id: ConfiguredInstanceId::new("fixture.instance").expect("instance id is valid"),
+            revision: InstanceRevision::new("1").expect("revision is valid"),
+            driver_id: AdapterId::new("fixture.adapter").expect("adapter id is valid"),
+            execution_host_id: ExecutionHostId::new("fixture.host").expect("host id is valid"),
+            target_reference: InstanceTargetRef::new("fixture.target").expect("target is valid"),
+            ownership: InstanceOwnership::ExternalAttached,
+            access_profile_id: AccessProfileId::new("fixture.access").expect("access id is valid"),
+            support_authority: SupportAuthority::ProviderSupported,
+            protocol_facade_id: ProtocolFacadeId::new("fixture.facade").expect("facade is valid"),
+            policy_id: InstancePolicyId::new("fixture.policy").expect("policy is valid"),
+            capabilities: CapabilityProfile::new([]),
+        }
+        .build();
         let access = AccessProfile::new(
             AccessProfileId::new("fixture.access").expect("access id is valid"),
             CredentialMechanism::Unauthenticated,

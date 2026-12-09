@@ -27,7 +27,7 @@ fn main() {
         IdiomConstraint::text("use named exports").expect("constraint"),
         90,
         MonotonicInstant::from_ticks(0),
-        Provenance::Static(BoundedText::new("team rules", 256).expect("bounded source")),
+        Provenance::Static(BoundedText::new("team rules").expect("bounded source")),
     )
     .expect("idiom");
     let source = StaticRulesSource::new(vec![rule]);

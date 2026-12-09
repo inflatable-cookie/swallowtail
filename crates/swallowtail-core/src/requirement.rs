@@ -55,6 +55,7 @@ pub enum OperationDetachmentScope {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 /// Authority responsible for enforcing structured output.
+#[non_exhaustive]
 pub enum StructuredOutputEnforcement {
     /// Provider API or model service enforces the schema.
     ProviderNative,
@@ -96,6 +97,7 @@ impl NamedCapabilityConstraint {
 
 /// A requirement parameter. Unknown provider parameters remain named and explicit.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[non_exhaustive]
 pub enum CapabilityConstraint {
     /// Bounds the operation surface affected by cancellation.
     CancellationScope(CancellationScope),

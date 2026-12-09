@@ -31,6 +31,15 @@ pub use session_list::{
 
 /// Stable ACP wire protocol version supported by this transport.
 pub const ACP_PROTOCOL_VERSION: u64 = 1;
+
+/// ACP's JSON-RPC error code for authentication required.
+pub const ACP_AUTH_REQUIRED: i64 = -32000;
+
+/// Reports whether an initialize result advertises the expected ACP wire version.
+#[must_use]
+pub fn initialize_version_matches(result: &Value, expected_version: u64) -> bool {
+    result.get("protocolVersion").and_then(Value::as_u64) == Some(expected_version)
+}
 /// Default maximum bytes accepted for one newline-delimited JSON frame.
 pub const DEFAULT_MAX_FRAME_BYTES: usize = 64 * 1024;
 /// Default maximum bytes retained across incomplete input frames.

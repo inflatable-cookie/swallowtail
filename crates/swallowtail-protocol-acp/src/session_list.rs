@@ -1,4 +1,4 @@
-use crate::{ACP_PROTOCOL_VERSION, Message, encode_message};
+use crate::{ACP_PROTOCOL_VERSION, Message, encode_message, initialize_version_matches};
 use serde_json::{Map, Value};
 use std::error::Error;
 use std::fmt;
@@ -109,7 +109,7 @@ pub fn decode_session_list_capabilities(
     let result = initialize_result
         .as_object()
         .ok_or_else(|| error(AcpSessionListDecodeErrorKind::CapabilityInvalid))?;
-    if result.get("protocolVersion").and_then(Value::as_u64) != Some(ACP_PROTOCOL_VERSION) {
+    if !initialize_version_matches(initialize_result, ACP_PROTOCOL_VERSION) {
         return Err(error(AcpSessionListDecodeErrorKind::CapabilityInvalid));
     }
     let agent = result

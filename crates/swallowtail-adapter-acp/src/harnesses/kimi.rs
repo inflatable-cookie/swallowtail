@@ -12,7 +12,8 @@ use swallowtail_core::{
     CredentialMechanism, CredentialState, EntitlementMetering, InterfaceBehaviorRevision,
     InterfaceCompatibilityClaim, InterfaceCompatibilityClaimId, InterfaceNewerVersionPosture,
     InterfaceSupportStatus, InterfaceVersion, InterfaceVersionAxis, InterfaceVersionBinding,
-    InterfaceVersionScheme, InterfaceVersionSegment, SafeDiagnostic, SupportAuthority,
+    InterfaceVersionScheme, InterfaceVersionSegment, SafeDiagnostic, SemanticVersionPolicy,
+    SupportAuthority,
 };
 use swallowtail_runtime::{RuntimeFailure, installed_probe_codes};
 
@@ -88,7 +89,7 @@ pub static KIMI: AcpHarness = AcpHarness {
     },
 };
 
-fn no_kimi_auth_error(_: &str) -> Option<RuntimeFailure> {
+fn no_kimi_auth_error(_: &swallowtail_protocol_acp::RpcError) -> Option<RuntimeFailure> {
     None
 }
 
@@ -144,17 +145,12 @@ fn kimi_acp_claim() -> InterfaceCompatibilityClaim {
 }
 
 fn bind_kimi_release(value: &str) -> Option<InterfaceVersionBinding> {
-    if value.is_empty()
-        || value.len() > MAX_VERSION_BYTES
-        || value.trim() != value
-        || value.chars().any(char::is_control)
-        || semver::Version::parse(value).is_err()
-    {
+    if value.len() > MAX_VERSION_BYTES {
         return None;
     }
     Some(InterfaceVersionBinding::new(
         kimi_axis(),
-        InterfaceVersion::new(value).ok()?,
+        InterfaceVersion::parse_semantic(value, SemanticVersionPolicy::Any).ok()?,
     ))
 }
 

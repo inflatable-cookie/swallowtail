@@ -123,168 +123,95 @@ impl AcpHarness {
         response: &Value,
         selected: &InterfaceVersionBinding,
     ) -> Result<(), RuntimeFailure> {
-        match self.agent_info {
-            AgentInfo::Required {
-                name: expected_name,
-            } => {
-                let Some(info) = response.get("agentInfo") else {
-                    return Err(self.malformed());
-                };
-                if !info.is_object() {
-                    return Err(self.malformed());
-                }
-                let name_matches = info.get("name").and_then(Value::as_str) == Some(expected_name);
-                let version_matches = info
-                    .get("version")
-                    .and_then(Value::as_str)
-                    .and_then(|reported| self.release_binding(reported))
-                    .as_ref()
-                    == Some(selected);
-                if !name_matches || !version_matches {
-                    return Err(self.failure(
-                        RouteFailure::AgentVersionRejected,
-                        format!(
-                            "{} ACP identity does not match the preflight version",
-                            self.label
-                        ),
-                    ));
-                }
-            }
-            AgentInfo::MatchWhenPresent {
-                name: expected_name,
-            } => {
-                if let Some(info) = response.get("agentInfo") {
-                    if !info.is_object() {
-                        return Err(self.malformed());
-                    }
-                    let name = info.get("name");
-                    let version = info.get("version");
-                    let name_matches =
-                        name.is_none() || name.and_then(Value::as_str) == Some(expected_name);
-                    let version_matches = version.is_none()
-                        || version
-                            .and_then(Value::as_str)
-                            .and_then(|reported| self.release_binding(reported))
-                            .as_ref()
-                            == Some(selected);
-                    if !name_matches || !version_matches {
-                        return Err(self.failure(
-                            RouteFailure::AgentVersionRejected,
-                            format!(
-                                "{} ACP identity does not match the preflight version",
-                                self.label
-                            ),
-                        ));
-                    }
-                }
-            }
-            AgentInfo::MatchNameWhenPresent {
-                name: expected_name,
-            } => {
-                if let Some(info) = response.get("agentInfo") {
-                    if !info.is_object() {
-                        return Err(self.malformed());
-                    }
-                    if let Some(version) = info.get("version")
-                        && !version.is_string()
-                    {
-                        return Err(self.malformed());
-                    }
-                    let name = info.get("name");
-                    let name_matches =
-                        name.is_none() || name.and_then(Value::as_str) == Some(expected_name);
-                    if !name_matches {
-                        return Err(self.failure(
-                            RouteFailure::AgentVersionRejected,
-                            format!(
-                                "{} ACP identity does not match the preflight version",
-                                self.label
-                            ),
-                        ));
-                    }
-                }
-            }
-            AgentInfo::MatchVersionWhenPresent => {
-                if let Some(info) = response.get("agentInfo") {
-                    if !info.is_object() {
-                        return Err(self.malformed());
-                    }
-                    let version = info.get("version");
-                    let version_matches = version.is_none()
-                        || version
-                            .and_then(Value::as_str)
-                            .and_then(|reported| self.release_binding(reported))
-                            .as_ref()
-                            == Some(selected);
-                    if !version_matches {
-                        return Err(self.failure(
-                            RouteFailure::AgentVersionRejected,
-                            format!(
-                                "{} ACP identity does not match the preflight version",
-                                self.label
-                            ),
-                        ));
-                    }
-                }
-            }
-            AgentInfo::MetaAgentVersion => {
-                let metadata = response.get("_meta").ok_or_else(|| self.malformed())?;
-                let matches = metadata
-                    .get("agentVersion")
-                    .and_then(Value::as_str)
-                    .and_then(|reported| self.release_binding(reported))
-                    .as_ref()
-                    == Some(selected);
-                if !matches {
-                    return Err(self.failure(
-                        RouteFailure::AgentVersionRejected,
-                        format!(
-                            "{} ACP identity does not match the preflight version",
-                            self.label
-                        ),
-                    ));
-                }
-            }
+        if !self.initialize_identity_matches(response, selected)? {
+            return Err(self.failure(
+                RouteFailure::AgentVersionRejected,
+                format!(
+                    "{} ACP identity does not match the preflight version",
+                    self.label
+                ),
+            ));
         }
-        if let Some(auth) = self.post_initialize_auth {
-            let advertised = response
+        let advertises = |required| {
+            response
                 .get("authMethods")
                 .and_then(Value::as_array)
                 .is_some_and(|methods| {
-                    methods.iter().any(|method| {
-                        method.get("id").and_then(Value::as_str) == Some(auth.method_id)
-                    })
-                });
-            if !advertised {
-                return Err(self.failure(
-                    RouteFailure::AuthMethodUnavailable,
-                    format!(
-                        "{} ACP did not advertise its required authentication method",
-                        self.label
-                    ),
-                ));
-            }
+                    methods
+                        .iter()
+                        .any(|method| method.get("id").and_then(Value::as_str) == Some(required))
+                })
+        };
+        if let Some(auth) = self.post_initialize_auth
+            && !advertises(auth.method_id)
+        {
+            return Err(self.failure(
+                RouteFailure::AuthMethodUnavailable,
+                format!(
+                    "{} ACP did not advertise its required authentication method",
+                    self.label
+                ),
+            ));
         }
-        if let Some(required_method) = self.required_auth_method {
-            let advertised = response
-                .get("authMethods")
-                .and_then(Value::as_array)
-                .is_some_and(|methods| {
-                    methods.iter().any(|method| {
-                        method.get("id").and_then(Value::as_str) == Some(required_method)
-                    })
-                });
-            if !advertised {
-                return Err(self.failure(
-                    RouteFailure::ApiKeyUnavailable,
-                    format!(
-                        "{} did not advertise the configured API-key access method",
-                        self.label
-                    ),
-                ));
-            }
+        if let Some(required_method) = self.required_auth_method
+            && !advertises(required_method)
+        {
+            return Err(self.failure(
+                RouteFailure::ApiKeyUnavailable,
+                format!(
+                    "{} did not advertise the configured API-key access method",
+                    self.label
+                ),
+            ));
         }
         Ok(())
+    }
+
+    fn initialize_identity_matches(
+        &self,
+        response: &Value,
+        selected: &InterfaceVersionBinding,
+    ) -> Result<bool, RuntimeFailure> {
+        let version_matches = |value: &Value| {
+            value
+                .as_str()
+                .and_then(|reported| self.release_binding(reported))
+                .as_ref()
+                == Some(selected)
+        };
+        if matches!(self.agent_info, AgentInfo::MetaAgentVersion) {
+            let metadata = response.get("_meta").ok_or_else(|| self.malformed())?;
+            return Ok(metadata.get("agentVersion").is_some_and(version_matches));
+        }
+        let required = matches!(self.agent_info, AgentInfo::Required { .. });
+        let Some(info) = response.get("agentInfo") else {
+            return if required {
+                Err(self.malformed())
+            } else {
+                Ok(true)
+            };
+        };
+        let info = info.as_object().ok_or_else(|| self.malformed())?;
+        let name = info.get("name");
+        let version = info.get("version");
+        Ok(match self.agent_info {
+            AgentInfo::Required { name: expected } => {
+                name.and_then(Value::as_str) == Some(expected)
+                    && version.is_some_and(version_matches)
+            }
+            AgentInfo::MatchWhenPresent { name: expected } => {
+                name.is_none_or(|value| value.as_str() == Some(expected))
+                    && version.is_none_or(version_matches)
+            }
+            AgentInfo::MatchNameWhenPresent { name: expected } => {
+                if version.is_some_and(|value| !value.is_string()) {
+                    return Err(self.malformed());
+                }
+                name.is_none_or(|value| value.as_str() == Some(expected))
+            }
+            AgentInfo::MatchVersionWhenPresent => version.is_none_or(version_matches),
+            AgentInfo::MetaAgentVersion => unreachable!("metadata identity handled above"),
+        })
     }
 
     pub(super) fn parse_new_session(&self, response: &Value) -> Result<String, RuntimeFailure> {

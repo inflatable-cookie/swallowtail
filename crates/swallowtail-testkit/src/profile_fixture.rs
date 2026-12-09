@@ -54,19 +54,20 @@ impl ProfilePreflightFixture {
         .with_required_host_services(shape.role, shape.required_services.iter().copied())
         .with_extension_namespaces([extension_namespace()]);
         let instance_id = valid(ConfiguredInstanceId::new, shape.instance_id);
-        let instance = ConfiguredInstance::new(
-            instance_id.clone(),
-            valid(InstanceRevision::new, "fixture-revision-1"),
-            adapter_id,
-            host_id.clone(),
-            valid(InstanceTargetRef::new, "fixture-profile-target"),
-            shape.ownership,
-            access_profile_id.clone(),
+        let instance = swallowtail_core::ConfiguredInstanceBuilder {
+            id: instance_id.clone(),
+            revision: valid(InstanceRevision::new, "fixture-revision-1"),
+            driver_id: adapter_id,
+            execution_host_id: host_id.clone(),
+            target_reference: valid(InstanceTargetRef::new, "fixture-profile-target"),
+            ownership: shape.ownership,
+            access_profile_id: access_profile_id.clone(),
             support_authority,
-            valid(ProtocolFacadeId::new, shape.transport_family),
-            valid(InstancePolicyId::new, "fixture-profile-policy"),
-            capabilities.clone(),
-        );
+            protocol_facade_id: valid(ProtocolFacadeId::new, shape.transport_family),
+            policy_id: valid(InstancePolicyId::new, "fixture-profile-policy"),
+            capabilities: capabilities.clone(),
+        }
+        .build();
         let route = ModelRoute::new(
             valid(ModelRouteId::new, shape.route_id),
             valid(ModelRouteRevision::new, "fixture-route-revision-1"),

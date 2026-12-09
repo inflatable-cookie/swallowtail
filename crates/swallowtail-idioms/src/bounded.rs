@@ -13,19 +13,23 @@ pub const DEFAULT_MAX_TARGET_BYTES: usize = 256;
 
 /// Bounded non-blank text value carried by idiom records.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct BoundedText {
+pub struct BoundedText<const MAX_BYTES: usize> {
     value: String,
 }
 
-impl BoundedText {
-    /// Creates bounded text after rejecting blank or overlong values.
-    pub fn new(value: impl Into<String>, maximum_bytes: usize) -> Result<Self, BoundedTextError> {
+impl<const MAX_BYTES: usize> BoundedText<MAX_BYTES> {
+    /// Creates text bounded by the field's compile-time byte limit.
+    ///
+    /// # Errors
+    ///
+    /// Rejects blank text or text longer than `MAX_BYTES`.
+    pub fn new(value: impl Into<String>) -> Result<Self, BoundedTextError> {
         let value = value.into();
         if value.trim().is_empty() {
             return Err(BoundedTextError::Blank);
         }
-        if value.len() > maximum_bytes {
-            return Err(BoundedTextError::TooLong(maximum_bytes));
+        if value.len() > MAX_BYTES {
+            return Err(BoundedTextError::TooLong(MAX_BYTES));
         }
         Ok(Self { value })
     }
@@ -77,7 +81,7 @@ mod tests {
 
     #[test]
     fn accepts_bounded_text() {
-        let value = BoundedText::new("named exports", 64).expect("bounded text");
+        let value = BoundedText::<64>::new("named exports").expect("bounded text");
         assert_eq!(value.as_str(), "named exports");
         assert_eq!(value.len(), 13);
     }
@@ -85,11 +89,11 @@ mod tests {
     #[test]
     fn rejects_blank_and_overflow() {
         assert_eq!(
-            BoundedText::new("   ", 64).expect_err("blank"),
+            BoundedText::<64>::new("   ").expect_err("blank"),
             BoundedTextError::Blank
         );
         assert_eq!(
-            BoundedText::new("x".repeat(65), 64).expect_err("long"),
+            BoundedText::<64>::new("x".repeat(65)).expect_err("long"),
             BoundedTextError::TooLong(64)
         );
     }

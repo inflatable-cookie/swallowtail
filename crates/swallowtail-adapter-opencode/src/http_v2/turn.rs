@@ -27,13 +27,14 @@ use swallowtail_core::{
 use swallowtail_runtime::{
     ActivityStatus, AttachmentRole, BoxEventStream, BoxFuture, CallbackAbandonment,
     CallbackExchange, CallbackOperationId, CancellationAcknowledgement, CancellationControl,
-    CleanupOutcome, Deadline, DeadlineObservation, HostServices, InteractiveSessionHandle,
-    JoinedTask, OperationContent, OperationDetachmentAcknowledgement, OperationDetachmentControl,
-    OperationDetachmentScope, ProviderManagedRecoveryObservation, ProviderObservation, RequestId,
-    RuntimeEvent, RuntimeEventKind, RuntimeEventSender, RuntimeEventStream, RuntimeFailure,
-    RuntimeSessionId, RuntimeTurnId, ScopeId, SessionCleanupRequest, SessionResumeBinding,
-    TerminalOutcome, TerminalOutcomeSender, TerminalStatus, TokenUsage, TurnHandle, TurnRequest,
-    WorkingResourceRef, runtime_event_channel, terminal_outcome_channel,
+    CleanupOutcome, ControlPriority, Controlled, Deadline, DeadlineObservation, HostServices,
+    InteractiveSessionHandle, JoinedTask, OperationContent, OperationDetachmentAcknowledgement,
+    OperationDetachmentControl, OperationDetachmentScope, ProviderManagedRecoveryObservation,
+    ProviderObservation, RequestId, RuntimeEvent, RuntimeEventKind, RuntimeEventSender,
+    RuntimeEventStream, RuntimeFailure, RuntimeSessionId, RuntimeTurnId, ScopeId,
+    SessionCleanupRequest, SessionResumeBinding, TerminalOutcome, TerminalOutcomeSender,
+    TerminalStatus, TokenUsage, TurnHandle, TurnRequest, WorkingResourceRef, race_with_controls,
+    runtime_event_channel, terminal_outcome_channel,
 };
 use swallowtail_transport_http::HttpTransport;
 
@@ -516,6 +517,173 @@ impl V2SessionHandle {
         ))
     }
 
+    async fn prepare_turn_session(
+        &mut self,
+        request: &TurnRequest,
+        services: &HostServices,
+        turn_scope: &ScopeId,
+    ) -> Result<(), RuntimeFailure> {
+        services.require_execution_host(self.resume_binding.execution_host_id())?;
+        validate_turn(request, services, self.image_attachments)?;
+        if self.cancellation.requested.load(Ordering::SeqCst) {
+            return Err(failure(
+                "swallowtail.opencode.v2.session_cancelled",
+                "OpenCode v2 session was cancelled",
+            ));
+        }
+        reap_finished(&self.active).await?;
+        if self
+            .active
+            .lock()
+            .expect("OpenCode v2 active turn lock poisoned")
+            .is_some()
+        {
+            return Err(failure(
+                "swallowtail.opencode.v2.turn_active",
+                "OpenCode v2 session already has an active turn",
+            ));
+        }
+        let read = super::Read {
+            endpoint: &self.endpoint.url,
+            auth: self.endpoint.auth.as_ref(),
+            directory: Some(&self.directory),
+            scope: turn_scope.clone(),
+            services,
+            control: ReadControl {
+                cancellation: None,
+                deadline: request.deadline(),
+            },
+        };
+        read.verify_version(&self.version).await?;
+        let provider_ref = self.resume_binding.provider_session_ref();
+        let session = read.session(provider_ref).await?;
+        if read.active().await?.contains_key(&session.id) {
+            return Err(failure(
+                "swallowtail.opencode.v2.session_active",
+                "OpenCode v2 cannot start a turn on an already active provider session",
+            ));
+        }
+        check_permissions(&session, self.provider_callbacks)?;
+        if !session
+            .model
+            .as_ref()
+            .is_some_and(|current| self.model.matches_current(current))
+        {
+            if self.managed.is_some() {
+                return Err(binding_mismatch());
+            }
+            let body =
+                serde_json::to_vec(&json!({"model": &self.model})).map_err(|_| malformed())?;
+            let switch_path = format!("{}/model", session_path(provider_ref)?);
+            let response = read.execute_raw(post(switch_path, Some(body))).await?;
+            if response.status != 204 {
+                return Err(failure(
+                    "swallowtail.opencode.v2.model_switch_failed",
+                    "OpenCode v2 rejected session model switch",
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    async fn open_turn_stream(
+        &mut self,
+        turn_scope: &ScopeId,
+        deadline: Option<Deadline>,
+        services: &HostServices,
+        stream_cancelled: &Arc<AtomicBool>,
+    ) -> Result<EventSubscription, RuntimeFailure> {
+        let mut subscription = subscribe_events(
+            turn_scope.clone(),
+            &self.endpoint,
+            services,
+            Arc::clone(stream_cancelled),
+        )?;
+        // Wait for `server.connected` before enqueuing the prompt so the
+        // volatile `/api/event` stream is live before execution starts.
+        if let Err(error) = wait_for_sse_connected(
+            &mut subscription,
+            &self.provider_session_id,
+            deadline,
+            services,
+            stream_cancelled,
+        )
+        .await
+        {
+            stream_cancelled.store(true, Ordering::SeqCst);
+            let _ = subscription.close().await;
+            return Err(error);
+        }
+        Ok(subscription)
+    }
+
+    fn build_callbacks(
+        &self,
+        turn_scope: &ScopeId,
+        services: &HostServices,
+    ) -> (Option<V2CallbackHub>, Option<CallbackExchange>) {
+        if self.provider_callbacks {
+            let (hub, exchange) = V2CallbackHub::new(
+                turn_scope.clone(),
+                self.provider_session_id.clone(),
+                self.endpoint.clone(),
+                services.clone(),
+            );
+            (Some(hub), Some(exchange))
+        } else {
+            (None, None)
+        }
+    }
+
+    async fn submit_prompt(
+        &mut self,
+        turn_scope: &ScopeId,
+        inbox_id: &str,
+        prompt_body: Vec<u8>,
+        deadline: Option<Deadline>,
+        services: &HostServices,
+    ) -> Result<(), RuntimeFailure> {
+        let prompt_path = format!("/api/session/{}/prompt", self.provider_session_id);
+        let prompt_cancelled = Arc::new(AtomicBool::new(false));
+        let prompt_req_cancelled = Arc::clone(&prompt_cancelled);
+        let response = complete_before_deadline(
+            async {
+                HttpTransport::new()
+                    .execute(
+                        turn_scope.clone(),
+                        &self.endpoint.url,
+                        self.endpoint.request(post(prompt_path, Some(prompt_body))),
+                        services,
+                        prompt_req_cancelled,
+                    )
+                    .await
+                    .map_err(crate::transport::transport_failure)
+            },
+            deadline,
+            services,
+            prompt_cancelled,
+            "swallowtail.opencode.v2.prompt_timed_out",
+            "OpenCode v2 prompt submission timed out",
+        )
+        .await?;
+        verify_prompt_response(&response, inbox_id, &self.provider_session_id)
+    }
+
+    fn install_active_turn(&self, turn: ActiveTurn) -> Result<(), RuntimeFailure> {
+        let mut active = self
+            .active
+            .lock()
+            .expect("OpenCode v2 active turn lock poisoned");
+        if self.cancellation.requested.load(Ordering::SeqCst) {
+            return Err(failure(
+                "swallowtail.opencode.v2.session_cancelled",
+                "OpenCode v2 session was cancelled",
+            ));
+        }
+        *active = Some(turn);
+        Ok(())
+    }
+
     async fn stop_active_turn(&mut self) -> CleanupOutcome {
         let active = self
             .active
@@ -576,68 +744,10 @@ impl InteractiveSessionHandle for V2SessionHandle {
         services: HostServices,
     ) -> BoxFuture<'a, Result<Box<dyn TurnHandle>, RuntimeFailure>> {
         Box::pin(async move {
-            services.require_execution_host(self.resume_binding.execution_host_id())?;
-            validate_turn(&request, &services, self.image_attachments)?;
             let turn_scope = scope("turn", request.turn_id().as_str())?;
-            if self.cancellation.requested.load(Ordering::SeqCst) {
-                return Err(failure(
-                    "swallowtail.opencode.v2.session_cancelled",
-                    "OpenCode v2 session was cancelled",
-                ));
-            }
-            reap_finished(&self.active).await?;
-            if self
-                .active
-                .lock()
-                .expect("OpenCode v2 active turn lock poisoned")
-                .is_some()
-            {
-                return Err(failure(
-                    "swallowtail.opencode.v2.turn_active",
-                    "OpenCode v2 session already has an active turn",
-                ));
-            }
+            self.prepare_turn_session(&request, &services, &turn_scope)
+                .await?;
             let inbox_id = make_inbox_id(request.turn_id());
-            let read = super::Read {
-                endpoint: &self.endpoint.url,
-                auth: self.endpoint.auth.as_ref(),
-                directory: Some(&self.directory),
-                scope: turn_scope.clone(),
-                services: &services,
-                control: ReadControl {
-                    cancellation: None,
-                    deadline: request.deadline(),
-                },
-            };
-            read.verify_version(&self.version).await?;
-            let provider_ref = self.resume_binding.provider_session_ref();
-            let session = read.session(provider_ref).await?;
-            if read.active().await?.contains_key(&session.id) {
-                return Err(failure(
-                    "swallowtail.opencode.v2.session_active",
-                    "OpenCode v2 cannot start a turn on an already active provider session",
-                ));
-            }
-            check_permissions(&session, self.provider_callbacks)?;
-            if !session
-                .model
-                .as_ref()
-                .is_some_and(|current| self.model.matches_current(current))
-            {
-                if self.managed.is_some() {
-                    return Err(binding_mismatch());
-                }
-                let body =
-                    serde_json::to_vec(&json!({"model": &self.model})).map_err(|_| malformed())?;
-                let switch_path = format!("{}/model", session_path(provider_ref)?);
-                let response = read.execute_raw(post(switch_path, Some(body))).await?;
-                if response.status != 204 {
-                    return Err(failure(
-                        "swallowtail.opencode.v2.model_switch_failed",
-                        "OpenCode v2 rejected session model switch",
-                    ));
-                }
-            }
             let provider_turn_ref = TurnRef::new(inbox_id.clone()).map_err(|_| malformed())?;
             let (event_sender, event_stream) = runtime_event_channel(EVENT_CAPACITY)?;
             let events_dropped = Arc::new(AtomicBool::new(false));
@@ -656,52 +766,28 @@ impl InteractiveSessionHandle for V2SessionHandle {
             let prompt_body =
                 encode_prompt_body(&inbox_id, request.content().as_str(), file.as_ref())?;
             let stream_cancelled = Arc::new(AtomicBool::new(false));
-            let mut subscription = match subscribe_events(
-                turn_scope.clone(),
-                &self.endpoint,
-                &services,
-                Arc::clone(&stream_cancelled),
-            ) {
+            let subscription = match self
+                .open_turn_stream(
+                    &turn_scope,
+                    request.deadline(),
+                    &services,
+                    &stream_cancelled,
+                )
+                .await
+            {
                 Ok(subscription) => subscription,
                 Err(error) => {
                     let _ = attachment.release().await;
                     return Err(error);
                 }
             };
-            // Wait for `server.connected` before enqueuing the prompt so the
-            // volatile `/api/event` stream is live before execution starts.
-            if let Err(error) = wait_for_sse_connected(
-                &mut subscription,
-                &self.provider_session_id,
-                request.deadline(),
-                &services,
-                &stream_cancelled,
-            )
-            .await
-            {
-                stream_cancelled.store(true, Ordering::SeqCst);
-                let _ = subscription.close().await;
-                let _ = attachment.release().await;
-                return Err(error);
-            }
             if let Err(error) = event_sender.send(RuntimeEvent::new(1, RuntimeEventKind::Started)) {
                 stream_cancelled.store(true, Ordering::SeqCst);
                 let _ = subscription.close().await;
                 let _ = attachment.release().await;
                 return Err(error);
             }
-            let (callback_hub, callback_exchange) = if self.provider_callbacks {
-                let (hub, exchange) = V2CallbackHub::new(
-                    turn_scope.clone(),
-                    self.provider_session_id.clone(),
-                    self.endpoint.clone(),
-                    services.clone(),
-                );
-                (Some(hub), Some(exchange))
-            } else {
-                (None, None)
-            };
-            let detachment_stream = Arc::clone(&stream_cancelled);
+            let (callback_hub, callback_exchange) = self.build_callbacks(&turn_scope, &services);
             let budget = self
                 .managed
                 .as_ref()
@@ -718,124 +804,60 @@ impl InteractiveSessionHandle for V2SessionHandle {
             });
             let detachment = self.active_turn_detachment.then(|| {
                 Arc::new(V2TurnDetachment {
-                    stream_cancelled: detachment_stream,
+                    stream_cancelled: Arc::clone(&stream_cancelled),
                     terminal: Arc::clone(&terminal_flag),
                     cancellation: Arc::clone(&cancellation),
                     requested: AtomicBool::new(false),
                 })
             });
-            let task_service = services.task().cloned().expect("validated task service");
             let deadline = request.deadline();
             let turn_id = request.turn_id().clone();
-            let callback_operation = CallbackOperationId::Turn(turn_id.clone());
-            let subscription_slot = Arc::new(Mutex::new(Some(subscription)));
-            let pump_subscription_slot = Arc::clone(&subscription_slot);
-            let pump_cancellation = Arc::clone(&cancellation);
-            let pump_detachment = detachment.clone();
-            let pump_terminal = Arc::clone(&terminal_flag);
-            let pump_services = services.clone();
-            let pump_callback_hub = callback_hub.clone();
-            let pump_turn_id = turn_id.clone();
-            let pump_inbox_id = inbox_id.clone();
-            let pump_directory = self.directory.clone();
-            let task = match task_service.spawn(
-                turn_scope.clone(),
-                Box::pin(async move {
-                    let Some(subscription) = pump_subscription_slot
-                        .lock()
-                        .expect("OpenCode v2 subscription slot lock poisoned")
-                        .take()
-                    else {
-                        return;
-                    };
-                    pump_turn(V2TurnPump {
-                        turn_id: pump_turn_id,
-                        inbox_id: pump_inbox_id,
-                        directory: pump_directory,
-                        subscription,
-                        deadline,
-                        services: pump_services,
-                        cancellation: pump_cancellation,
-                        detachment: pump_detachment,
-                        events: event_sender,
-                        events_dropped,
-                        terminal: terminal_sender,
-                        terminal_flag: pump_terminal,
-                        callback_hub: pump_callback_hub,
-                        callback_operation,
-                    })
-                    .await;
-                }),
-            ) {
+            let pump = V2TurnPump {
+                turn_id: turn_id.clone(),
+                inbox_id: inbox_id.clone(),
+                directory: self.directory.clone(),
+                subscription,
+                deadline,
+                services: services.clone(),
+                cancellation: Arc::clone(&cancellation),
+                detachment: detachment.clone(),
+                events: event_sender,
+                events_dropped,
+                terminal: terminal_sender,
+                terminal_flag: Arc::clone(&terminal_flag),
+                callback_hub: callback_hub.clone(),
+                callback_operation: CallbackOperationId::Turn(turn_id.clone()),
+            };
+            let task = match spawn_turn_pump(
+                &services,
+                &turn_scope,
+                pump,
+                &stream_cancelled,
+                callback_hub.as_ref(),
+            )
+            .await
+            {
                 Ok(task) => task,
                 Err(error) => {
-                    stream_cancelled.store(true, Ordering::SeqCst);
-                    let unspawned = subscription_slot
-                        .lock()
-                        .expect("OpenCode v2 subscription slot lock poisoned")
-                        .take();
-                    if let Some(subscription) = unspawned {
-                        let _ = subscription.close().await;
-                    }
-                    if let Some(callbacks) = callback_hub {
-                        callbacks.abandon(CallbackAbandonment::Closed);
-                    }
                     let _ = attachment.release().await;
                     return Err(error);
                 }
             };
-            let prompt_path = format!("/api/session/{}/prompt", self.provider_session_id);
             if let (Some(owner), Some(budget)) = (&self.managed, budget) {
                 owner.arm(budget);
             }
-            let prompt_cancelled = Arc::new(AtomicBool::new(false));
-            let prompt_req_cancelled = Arc::clone(&prompt_cancelled);
-            let prompt_response = complete_before_deadline(
-                async {
-                    HttpTransport::new()
-                        .execute(
-                            turn_scope.clone(),
-                            &self.endpoint.url,
-                            self.endpoint.request(post(prompt_path, Some(prompt_body))),
-                            &services,
-                            prompt_req_cancelled,
-                        )
-                        .await
-                        .map_err(crate::transport::transport_failure)
-                },
-                deadline,
-                &services,
-                prompt_cancelled,
-                "swallowtail.opencode.v2.prompt_timed_out",
-                "OpenCode v2 prompt submission timed out",
-            )
-            .await;
-            let prompt_result = match prompt_response {
-                Ok(response) => {
-                    verify_prompt_response(&response, &inbox_id, &self.provider_session_id)
-                }
-                Err(error) => Err(error),
-            };
+            let prompt_result = self
+                .submit_prompt(&turn_scope, &inbox_id, prompt_body, deadline, &services)
+                .await;
             let mut task = Some(task);
             let start_result = prompt_result.and_then(|()| {
-                let mut active = self
-                    .active
-                    .lock()
-                    .expect("OpenCode v2 active turn lock poisoned");
-                if self.cancellation.requested.load(Ordering::SeqCst) {
-                    return Err(failure(
-                        "swallowtail.opencode.v2.session_cancelled",
-                        "OpenCode v2 session was cancelled",
-                    ));
-                }
-                *active = Some(ActiveTurn {
+                self.install_active_turn(ActiveTurn {
                     task: task.take(),
                     cancellation: Arc::clone(&cancellation),
                     detachment: detachment.clone(),
                     terminal: Arc::clone(&terminal_flag),
                     attachment: attachment.clone(),
-                });
-                Ok(())
+                })
             });
             if let Err(error) = start_result {
                 let _ = cancellation.request_bounded().await;
@@ -1153,6 +1175,47 @@ enum TurnSignal {
     Data(Vec<u8>),
 }
 
+async fn spawn_turn_pump(
+    services: &HostServices,
+    turn_scope: &ScopeId,
+    pump: V2TurnPump,
+    stream_cancelled: &Arc<AtomicBool>,
+    callback_hub: Option<&V2CallbackHub>,
+) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
+    let task_service = services.task().cloned().expect("validated task service");
+    let pump_slot = Arc::new(Mutex::new(Some(pump)));
+    let spawned_slot = Arc::clone(&pump_slot);
+    match task_service.spawn(
+        turn_scope.clone(),
+        Box::pin(async move {
+            let Some(pump) = spawned_slot
+                .lock()
+                .expect("OpenCode v2 pump slot lock poisoned")
+                .take()
+            else {
+                return;
+            };
+            TurnPump::new(pump).run().await;
+        }),
+    ) {
+        Ok(task) => Ok(task),
+        Err(error) => {
+            stream_cancelled.store(true, Ordering::SeqCst);
+            let unspawned = pump_slot
+                .lock()
+                .expect("OpenCode v2 pump slot lock poisoned")
+                .take();
+            if let Some(pump) = unspawned {
+                let _ = pump.subscription.close().await;
+            }
+            if let Some(callbacks) = callback_hub {
+                callbacks.abandon(CallbackAbandonment::Closed);
+            }
+            Err(error)
+        }
+    }
+}
+
 async fn wait_for_sse_connected(
     subscription: &mut EventSubscription,
     session_id: &str,
@@ -1191,699 +1254,561 @@ async fn next_signal(
     subscription: &mut EventSubscription,
     deadline: &mut Option<BoxFuture<'static, DeadlineObservation>>,
 ) -> TurnSignal {
-    std::future::poll_fn(|context| {
-        if let Some(wait) = deadline.as_mut()
-            && wait.as_mut().poll(context).is_ready()
-        {
-            return Poll::Ready(TurnSignal::Deadline);
-        }
-        match subscription.poll_next(context) {
-            Poll::Ready(Some(Ok(data))) => Poll::Ready(TurnSignal::Data(data)),
-            Poll::Ready(Some(Err(error))) => Poll::Ready(TurnSignal::Failure(error)),
-            Poll::Ready(None) => Poll::Ready(TurnSignal::Closed),
-            Poll::Pending => Poll::Pending,
-        }
-    })
+    let next = std::future::poll_fn(|context| subscription.poll_next(context));
+    match race_with_controls(
+        next,
+        None,
+        deadline.as_mut(),
+        ControlPriority::ControlsFirst,
+    )
     .await
+    {
+        Controlled::Deadline | Controlled::Cancelled => TurnSignal::Deadline,
+        Controlled::Completed(Some(Ok(data))) => TurnSignal::Data(data),
+        Controlled::Completed(Some(Err(error))) => TurnSignal::Failure(error),
+        Controlled::Completed(None) => TurnSignal::Closed,
+    }
 }
 
-async fn pump_turn(pump: V2TurnPump) {
-    let V2TurnPump {
-        turn_id,
-        inbox_id,
-        directory,
-        mut subscription,
-        deadline,
-        services,
-        cancellation,
-        detachment,
-        events,
-        events_dropped,
-        terminal,
-        terminal_flag,
-        callback_hub,
-        callback_operation,
-    } = pump;
-    let mut deadline_wait =
-        deadline.and_then(|deadline| services.time().map(|time| time.wait_until(deadline)));
-    let mut sequence = 2_u64;
-    let mut delivered = false;
-    let mut output: Option<OperationContent> = None;
-    let mut usage: Option<TokenUsage> = None;
-    let mut usage_step_ids = BTreeSet::new();
-    let mut tool_names: BTreeMap<String, String> = BTreeMap::new();
-    let mut activity = OpenCodeActivityProjection::new(turn_id);
-    let mut retry_evidence = RetryEvidence::default();
+enum PumpStep {
+    Continue,
+    Finish(TerminalStatus),
+    Abort(TerminalStatus),
+}
 
-    let status = loop {
-        let signal = next_signal(&mut subscription, &mut deadline_wait).await;
-        if let TurnSignal::Data(data) = &signal
-            && let Some(budget) = &cancellation.budget
-        {
-            let evidence =
-                retry_evidence.observe(data, &cancellation.session_id, &inbox_id, budget);
-            let projected = match evidence {
-                Ok(Some(observation)) => {
-                    let event = RuntimeEventKind::ProviderObservation(
-                        ProviderObservation::ManagedRecovery(observation),
-                    );
-                    match events.send(RuntimeEvent::new(sequence, event)) {
-                        Ok(()) => {
-                            sequence += 1;
-                            continue;
-                        }
-                        Err(error) => Err(error),
-                    }
-                }
-                Ok(None) => Ok(()),
-                Err(error) => Err(error),
-            };
-            if let Err(error) = projected {
-                let abort = cancellation.request_bounded().await;
-                break (
-                    TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                    cleanup_from_result(abort.map(|_| ())),
-                );
-            }
-        }
-        match signal {
-            TurnSignal::Deadline => {
-                let abort = cancellation.request_bounded().await;
-                break (
-                    TerminalStatus::TimedOut,
-                    cleanup_from_result(abort.map(|_| ())),
-                );
-            }
-            TurnSignal::Closed => {
-                if cancellation.is_requested() {
-                    break (TerminalStatus::Cancelled, CleanupOutcome::Clean);
-                }
-                if detachment
-                    .as_ref()
-                    .is_some_and(|detachment| detachment.is_requested())
-                {
-                    break (TerminalStatus::Detached, CleanupOutcome::Clean);
-                }
-                break (
-                    TerminalStatus::RuntimeFailed(SafeDiagnostic::new(
-                        "swallowtail.opencode.v2.sse_disconnected",
-                        "OpenCode v2 SSE stream disconnected before terminal state",
-                    )),
-                    CleanupOutcome::Clean,
-                );
-            }
-            TurnSignal::Failure(error) => {
-                if cancellation.is_requested() {
-                    break (TerminalStatus::Cancelled, CleanupOutcome::Clean);
-                }
-                if detachment
-                    .as_ref()
-                    .is_some_and(|detachment| detachment.is_requested())
-                {
-                    break (TerminalStatus::Detached, CleanupOutcome::Clean);
-                }
-                break (
-                    TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                    CleanupOutcome::Clean,
-                );
-            }
-            TurnSignal::Data(data) => match parse_event(&data, &cancellation.session_id) {
-                Ok(V2Event::Connected | V2Event::Foreign | V2Event::Ignored) => {}
-                Ok(V2Event::Unknown(name)) => {
-                    if let Err(error) = project_activity(
-                        &mut activity,
-                        &events,
-                        &mut sequence,
-                        &ActivityEvent::Unknown(name),
-                    ) {
-                        let abort = cancellation.request_bounded().await;
-                        break (
-                            TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                            cleanup_from_result(abort.map(|_| ())),
-                        );
-                    }
-                }
-                Ok(V2Event::SessionUsageUpdated) => {
-                    // Session-cumulative usage must never be imported into turn usage.
-                }
-                Ok(V2Event::SessionDeleted) => {
-                    break (
-                        TerminalStatus::RuntimeFailed(SafeDiagnostic::new(
-                            "swallowtail.opencode.v2.session_deleted",
-                            "OpenCode v2 session was deleted while a turn was active",
-                        )),
-                        CleanupOutcome::Clean,
-                    );
-                }
-                Ok(V2Event::SessionMoved {
-                    directory: observed_dir,
-                }) => {
-                    if observed_dir != directory {
-                        let abort = cancellation.request_bounded().await;
-                        break (
-                            TerminalStatus::RuntimeFailed(SafeDiagnostic::new(
-                                "swallowtail.opencode.v2.binding_mismatch",
-                                "OpenCode v2 session moved outside its bound working resource",
-                            )),
-                            cleanup_from_result(abort.map(|_| ())),
-                        );
-                    }
-                }
-                Ok(V2Event::InboxDelivered {
-                    inbox_id: observed_id,
-                }) => {
-                    if observed_id == inbox_id {
-                        delivered = true;
-                    }
-                }
-                Ok(V2Event::InboxCancelled {
-                    inbox_id: observed_id,
-                }) => {
-                    if observed_id == inbox_id {
-                        if cancellation.is_requested() {
-                            break (TerminalStatus::Cancelled, CleanupOutcome::Clean);
-                        }
-                        break (
-                            TerminalStatus::RuntimeFailed(SafeDiagnostic::new(
-                                "swallowtail.opencode.v2.inbox_cancelled",
-                                "OpenCode v2 cancelled the queued turn before execution",
-                            )),
-                            CleanupOutcome::Clean,
-                        );
-                    }
-                }
-                Ok(_) if !delivered => {
-                    // Ignore events belonging to an earlier execution window on the same session.
-                }
-                Ok(V2Event::ExecutionStarted) => {
-                    if let Err(error) =
-                        events.send(RuntimeEvent::new(sequence, RuntimeEventKind::Progress))
-                    {
-                        let abort = cancellation.request_bounded().await;
-                        break (
-                            TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                            cleanup_from_result(abort.map(|_| ())),
-                        );
-                    }
-                    sequence += 1;
-                }
-                Ok(V2Event::TextDelta {
-                    assistant_message_id,
-                    ordinal,
-                    delta,
-                }) => {
-                    let part_id = format!("{assistant_message_id}:text:{ordinal}");
-                    if let Err(error) = project_activity(
-                        &mut activity,
-                        &events,
-                        &mut sequence,
-                        &ActivityEvent::Output { part_id },
-                    ) {
-                        let abort = cancellation.request_bounded().await;
-                        break (
-                            TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                            cleanup_from_result(abort.map(|_| ())),
-                        );
-                    }
-                    if let Ok(content) = OperationContent::new(delta) {
-                        if let Err(error) = events.send(RuntimeEvent::with_content(
-                            sequence,
-                            RuntimeEventKind::OutputDelta,
-                            content,
-                        )) {
-                            let abort = cancellation.request_bounded().await;
-                            break (
-                                TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                                cleanup_from_result(abort.map(|_| ())),
-                            );
-                        }
-                        sequence += 1;
-                    }
-                }
-                Ok(V2Event::TextEnded {
-                    assistant_message_id,
-                    ordinal,
-                    text,
-                }) => {
-                    let part_id = format!("{assistant_message_id}:text:{ordinal}");
-                    if let Err(error) = project_activity(
-                        &mut activity,
-                        &events,
-                        &mut sequence,
-                        &ActivityEvent::Output { part_id },
-                    ) {
-                        let abort = cancellation.request_bounded().await;
-                        break (
-                            TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                            cleanup_from_result(abort.map(|_| ())),
-                        );
-                    }
-                    if let Ok(content) = OperationContent::new(text) {
-                        output = Some(content.clone());
-                        if let Err(error) = events.send(RuntimeEvent::with_content(
-                            sequence,
-                            RuntimeEventKind::OutputAvailable,
-                            content,
-                        )) {
-                            let abort = cancellation.request_bounded().await;
-                            break (
-                                TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                                cleanup_from_result(abort.map(|_| ())),
-                            );
-                        }
-                        sequence += 1;
-                    }
-                }
-                Ok(V2Event::ReasoningDelta {
-                    assistant_message_id,
-                    ordinal,
-                    delta,
-                }) => {
-                    let part_id = format!("{assistant_message_id}:reasoning:{ordinal}");
-                    if let Err(error) = project_activity(
-                        &mut activity,
-                        &events,
-                        &mut sequence,
-                        &ActivityEvent::ReasoningSnapshot {
-                            part_id,
-                            text: delta.clone(),
-                        },
-                    ) {
-                        let abort = cancellation.request_bounded().await;
-                        break (
-                            TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                            cleanup_from_result(abort.map(|_| ())),
-                        );
-                    }
-                    if let Ok(content) = OperationContent::new(delta) {
-                        if let Err(error) = events.send(RuntimeEvent::with_content(
-                            sequence,
-                            RuntimeEventKind::ReasoningProgress,
-                            content,
-                        )) {
-                            let abort = cancellation.request_bounded().await;
-                            break (
-                                TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                                cleanup_from_result(abort.map(|_| ())),
-                            );
-                        }
-                        sequence += 1;
-                    }
-                }
-                Ok(V2Event::ReasoningEnded {
-                    assistant_message_id,
-                    ordinal,
-                    text,
-                }) => {
-                    let part_id = format!("{assistant_message_id}:reasoning:{ordinal}");
-                    if let Err(error) = project_activity(
-                        &mut activity,
-                        &events,
-                        &mut sequence,
-                        &ActivityEvent::ReasoningSnapshot {
-                            part_id,
-                            text: text.clone(),
-                        },
-                    ) {
-                        let abort = cancellation.request_bounded().await;
-                        break (
-                            TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                            cleanup_from_result(abort.map(|_| ())),
-                        );
-                    }
-                    if let Ok(content) = OperationContent::new(text) {
-                        if let Err(error) = events.send(RuntimeEvent::with_content(
-                            sequence,
-                            RuntimeEventKind::ReasoningProgress,
-                            content,
-                        )) {
-                            let abort = cancellation.request_bounded().await;
-                            break (
-                                TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                                cleanup_from_result(abort.map(|_| ())),
-                            );
-                        }
-                        sequence += 1;
-                    }
-                }
-                Ok(V2Event::ToolStarted {
-                    assistant_message_id,
-                    id,
-                    name,
-                }) => {
-                    tool_names.insert(id.clone(), name.clone());
-                    let part_id = format!("{assistant_message_id}:tool:{id}");
-                    if let Err(error) = project_activity(
-                        &mut activity,
-                        &events,
-                        &mut sequence,
-                        &ActivityEvent::ToolState {
-                            part_id,
-                            call_id: id,
-                            name,
-                            status: ToolStatus::Pending,
-                        },
-                    ) {
-                        let abort = cancellation.request_bounded().await;
-                        break (
-                            TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                            cleanup_from_result(abort.map(|_| ())),
-                        );
-                    }
-                }
-                Ok(V2Event::ToolCalled {
-                    assistant_message_id,
-                    id,
-                }) => {
-                    let name = tool_names
-                        .get(&id)
-                        .cloned()
-                        .unwrap_or_else(|| "tool".to_owned());
-                    let part_id = format!("{assistant_message_id}:tool:{id}");
-                    if let Err(error) = project_activity(
-                        &mut activity,
-                        &events,
-                        &mut sequence,
-                        &ActivityEvent::ToolState {
-                            part_id,
-                            call_id: id,
-                            name,
-                            status: ToolStatus::Running,
-                        },
-                    ) {
-                        let abort = cancellation.request_bounded().await;
-                        break (
-                            TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                            cleanup_from_result(abort.map(|_| ())),
-                        );
-                    }
-                }
-                Ok(V2Event::ToolCompleted {
-                    assistant_message_id,
-                    id,
-                }) => {
-                    let name = tool_names
-                        .get(&id)
-                        .cloned()
-                        .unwrap_or_else(|| "tool".to_owned());
-                    let part_id = format!("{assistant_message_id}:tool:{id}");
-                    if let Err(error) = project_activity(
-                        &mut activity,
-                        &events,
-                        &mut sequence,
-                        &ActivityEvent::ToolState {
-                            part_id,
-                            call_id: id,
-                            name,
-                            status: ToolStatus::Completed,
-                        },
-                    ) {
-                        let abort = cancellation.request_bounded().await;
-                        break (
-                            TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                            cleanup_from_result(abort.map(|_| ())),
-                        );
-                    }
-                }
-                Ok(V2Event::ToolFailed {
-                    assistant_message_id,
-                    id,
-                }) => {
-                    let name = tool_names
-                        .get(&id)
-                        .cloned()
-                        .unwrap_or_else(|| "tool".to_owned());
-                    let part_id = format!("{assistant_message_id}:tool:{id}");
-                    if let Err(error) = project_activity(
-                        &mut activity,
-                        &events,
-                        &mut sequence,
-                        &ActivityEvent::ToolState {
-                            part_id,
-                            call_id: id,
-                            name,
-                            status: ToolStatus::Failed,
-                        },
-                    ) {
-                        let abort = cancellation.request_bounded().await;
-                        break (
-                            TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                            cleanup_from_result(abort.map(|_| ())),
-                        );
-                    }
-                }
-                Ok(V2Event::StepEnded {
-                    assistant_message_id,
-                    usage: observed,
-                }) => {
-                    if let Err(diagnostic) = accumulate_usage(
-                        &mut usage,
-                        &mut usage_step_ids,
-                        assistant_message_id.clone(),
-                        observed,
-                    ) {
-                        let abort = cancellation.request_bounded().await;
-                        break (
-                            TerminalStatus::RuntimeFailed(diagnostic),
-                            cleanup_from_result(abort.map(|_| ())),
-                        );
-                    }
-                    if let Err(error) = project_activity(
-                        &mut activity,
-                        &events,
-                        &mut sequence,
-                        &ActivityEvent::StepFinished(assistant_message_id),
-                    ) {
-                        let abort = cancellation.request_bounded().await;
-                        break (
-                            TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                            cleanup_from_result(abort.map(|_| ())),
-                        );
-                    }
-                }
-                Ok(V2Event::StepFailed {
-                    assistant_message_id,
-                    usage: Some(observed),
-                }) => {
-                    if let Err(diagnostic) = accumulate_usage(
-                        &mut usage,
-                        &mut usage_step_ids,
-                        assistant_message_id,
-                        observed,
-                    ) {
-                        let abort = cancellation.request_bounded().await;
-                        break (
-                            TerminalStatus::RuntimeFailed(diagnostic),
-                            cleanup_from_result(abort.map(|_| ())),
-                        );
-                    }
-                }
-                Ok(V2Event::StepFailed { usage: None, .. }) => {}
-                Ok(V2Event::PermissionAsked(permission)) => {
-                    let Some(callbacks) = &callback_hub else {
-                        let abort = cancellation.request_bounded().await;
-                        break (
-                            TerminalStatus::RuntimeFailed(SafeDiagnostic::new(
-                                "swallowtail.opencode.v2.provider_request_rejected",
-                                "OpenCode v2 requested unsupported permission interaction",
-                            )),
-                            cleanup_from_result(abort.map(|_| ())),
-                        );
-                    };
-                    match callbacks.enqueue_permission(
-                        callback_operation.clone(),
-                        sequence,
-                        deadline,
-                        permission,
-                    ) {
-                        Ok(callback_id) => {
-                            if let Err(error) = events.send(RuntimeEvent::new(
-                                sequence,
-                                RuntimeEventKind::CallbackRequested(callback_id),
-                            )) {
-                                let abort = cancellation.request_bounded().await;
-                                break (
-                                    TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                                    cleanup_from_result(abort.map(|_| ())),
-                                );
-                            }
-                            sequence += 1;
-                        }
-                        Err(error) => {
-                            let abort = cancellation.request_bounded().await;
-                            break (
-                                TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                                cleanup_from_result(abort.map(|_| ())),
-                            );
-                        }
-                    }
-                }
-                Ok(V2Event::FormCreated(form)) => {
-                    let Some(callbacks) = &callback_hub else {
-                        let abort = cancellation.request_bounded().await;
-                        break (
-                            TerminalStatus::RuntimeFailed(SafeDiagnostic::new(
-                                "swallowtail.opencode.v2.provider_request_rejected",
-                                "OpenCode v2 requested unsupported form interaction",
-                            )),
-                            cleanup_from_result(abort.map(|_| ())),
-                        );
-                    };
-                    match callbacks.enqueue_form(
-                        callback_operation.clone(),
-                        sequence,
-                        deadline,
-                        form,
-                    ) {
-                        Ok(callback_id) => {
-                            if let Err(error) = events.send(RuntimeEvent::new(
-                                sequence,
-                                RuntimeEventKind::CallbackRequested(callback_id),
-                            )) {
-                                let abort = cancellation.request_bounded().await;
-                                break (
-                                    TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                                    cleanup_from_result(abort.map(|_| ())),
-                                );
-                            }
-                            sequence += 1;
-                        }
-                        Err(error) => {
-                            let abort = cancellation.request_bounded().await;
-                            break (
-                                TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                                cleanup_from_result(abort.map(|_| ())),
-                            );
-                        }
-                    }
-                }
-                Ok(V2Event::PermissionReplied { request_id }) => {
-                    if let Some(callbacks) = &callback_hub {
-                        callbacks.expire_provider_request(&request_id);
-                    }
-                }
-                Ok(V2Event::FormReplied { form_id } | V2Event::FormCancelled { form_id }) => {
-                    if let Some(callbacks) = &callback_hub {
-                        callbacks.expire_provider_request(&form_id);
-                    }
-                }
-                Ok(V2Event::ExecutionSucceeded) => {
-                    if cancellation
-                        .budget
-                        .as_ref()
-                        .is_some_and(|budget| budget.exhausted())
-                    {
-                        break (
-                            TerminalStatus::RuntimeFailed(SafeDiagnostic::new(
-                                "swallowtail.opencode.managed.settlement_invalid",
-                                "OpenCode reported success after the gateway rejected a provider request",
-                            )),
-                            CleanupOutcome::Clean,
-                        );
-                    }
-                    if usage.is_some() {
-                        break (TerminalStatus::Completed, CleanupOutcome::Clean);
-                    }
-                    break (
-                        TerminalStatus::RuntimeFailed(SafeDiagnostic::new(
-                            "swallowtail.opencode.v2.usage_missing",
-                            "OpenCode v2 completed without per-step token usage",
-                        )),
-                        CleanupOutcome::Clean,
-                    );
-                }
-                Ok(V2Event::ExecutionFailed) => {
-                    if let Some(budget) = &cancellation.budget
-                        && budget.exhausted()
-                    {
-                        let event = RuntimeEventKind::ProviderObservation(
-                            ProviderObservation::ManagedRecovery(
-                                ProviderManagedRecoveryObservation::BudgetExhausted {
-                                    maximum_requests: budget.maximum(),
-                                },
-                            ),
-                        );
-                        if let Err(error) = events.send(RuntimeEvent::new(sequence, event)) {
-                            break (
-                                TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                                CleanupOutcome::Clean,
-                            );
-                        }
-                        sequence += 1;
-                        break (
-                            TerminalStatus::ProviderFailed(SafeDiagnostic::new(
-                                "swallowtail.opencode.managed.budget_exhausted",
-                                "OpenCode model gateway refused a request beyond the prompt budget",
-                            )),
-                            CleanupOutcome::Clean,
-                        );
-                    }
-                    break (
-                        TerminalStatus::ProviderFailed(SafeDiagnostic::new(
-                            "swallowtail.opencode.v2.provider_failed",
-                            "OpenCode v2 reported a provider failure",
-                        )),
-                        CleanupOutcome::Clean,
-                    );
-                }
-                Ok(V2Event::ExecutionInterrupted { reason }) => {
-                    if reason == InterruptReason::User || cancellation.is_requested() {
-                        break (TerminalStatus::Cancelled, CleanupOutcome::Clean);
-                    }
-                    break (
-                        TerminalStatus::RuntimeFailed(SafeDiagnostic::new(
-                            "swallowtail.opencode.v2.execution_interrupted",
-                            "OpenCode v2 execution was interrupted before settlement",
-                        )),
-                        CleanupOutcome::Clean,
-                    );
-                }
-                Err(error) => {
-                    let abort = cancellation.request_bounded().await;
-                    break (
-                        TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
-                        cleanup_from_result(abort.map(|_| ())),
-                    );
-                }
+struct TurnPump {
+    subscription: EventSubscription,
+    services: HostServices,
+    events_dropped: Arc<AtomicBool>,
+    terminal: TerminalOutcomeSender,
+    terminal_flag: Arc<AtomicBool>,
+    state: TurnPumpState,
+}
+
+struct TurnPumpState {
+    inbox_id: String,
+    directory: String,
+    deadline: Option<Deadline>,
+    cancellation: Arc<V2TurnCancellation>,
+    detachment: Option<Arc<V2TurnDetachment>>,
+    events: RuntimeEventSender,
+    callback_hub: Option<V2CallbackHub>,
+    callback_operation: CallbackOperationId,
+    sequence: u64,
+    delivered: bool,
+    output: Option<OperationContent>,
+    usage: Option<TokenUsage>,
+    usage_step_ids: BTreeSet<String>,
+    tool_names: BTreeMap<String, String>,
+    activity: OpenCodeActivityProjection,
+    retry_evidence: RetryEvidence,
+}
+
+impl TurnPump {
+    fn new(pump: V2TurnPump) -> Self {
+        Self {
+            subscription: pump.subscription,
+            services: pump.services,
+            events_dropped: pump.events_dropped,
+            terminal: pump.terminal,
+            terminal_flag: pump.terminal_flag,
+            state: TurnPumpState {
+                inbox_id: pump.inbox_id,
+                directory: pump.directory,
+                deadline: pump.deadline,
+                cancellation: pump.cancellation,
+                detachment: pump.detachment,
+                events: pump.events,
+                callback_hub: pump.callback_hub,
+                callback_operation: pump.callback_operation,
+                sequence: 2,
+                delivered: false,
+                output: None,
+                usage: None,
+                usage_step_ids: BTreeSet::new(),
+                tool_names: BTreeMap::new(),
+                activity: OpenCodeActivityProjection::new(pump.turn_id),
+                retry_evidence: RetryEvidence::default(),
             },
         }
-    };
+    }
 
-    if let Some(budget) = &cancellation.budget {
-        budget.close();
-        budget.join().await;
+    async fn run(mut self) {
+        let (status, abort_cleanup) = self.drive_events().await;
+        self.teardown_and_complete(status, abort_cleanup).await;
     }
-    let stream_cleanup = cleanup_from_result(subscription.close().await);
-    let callback_cleanup = match &callback_hub {
-        Some(callbacks) => {
-            let reason = match &status.0 {
-                TerminalStatus::TimedOut => CallbackAbandonment::TimedOut,
-                TerminalStatus::Cancelled => CallbackAbandonment::TurnCancelled,
-                _ => CallbackAbandonment::TurnTerminated,
-            };
-            callbacks.abandon_and_join(reason, &services).await
+
+    async fn drive_events(&mut self) -> (TerminalStatus, CleanupOutcome) {
+        let mut deadline_wait = self
+            .state
+            .deadline
+            .and_then(|deadline| self.services.time().map(|time| time.wait_until(deadline)));
+        loop {
+            let signal = next_signal(&mut self.subscription, &mut deadline_wait).await;
+            match self.state.step_signal(signal) {
+                PumpStep::Continue => {}
+                PumpStep::Finish(status) => return (status, CleanupOutcome::Clean),
+                PumpStep::Abort(status) => {
+                    let abort = self.state.cancellation.request_bounded().await;
+                    return (status, cleanup_from_result(abort.map(|_| ())));
+                }
+            }
         }
-        None => CleanupOutcome::NotApplicable,
-    };
-    let cleanup = CleanupOutcome::merge(
-        CleanupOutcome::merge(status.1, stream_cleanup),
-        callback_cleanup,
-    );
-    let final_status = finalize_turn_events(
-        &mut activity,
-        &events,
-        &events_dropped,
-        sequence,
-        status.0,
-        usage,
-    );
-    events.mark_terminal();
-    let mut outcome = TerminalOutcome::new(final_status, cleanup);
-    if let Some(output) = output {
-        outcome = outcome.with_output(output);
     }
-    terminal_flag.store(true, Ordering::SeqCst);
-    let _ = terminal.complete(outcome);
+
+    async fn teardown_and_complete(
+        mut self,
+        status: TerminalStatus,
+        abort_cleanup: CleanupOutcome,
+    ) {
+        if let Some(budget) = &self.state.cancellation.budget {
+            budget.close();
+            budget.join().await;
+        }
+        let stream_cleanup = cleanup_from_result(self.subscription.close().await);
+        let callback_cleanup = match &self.state.callback_hub {
+            Some(callbacks) => {
+                let reason = match &status {
+                    TerminalStatus::TimedOut => CallbackAbandonment::TimedOut,
+                    TerminalStatus::Cancelled => CallbackAbandonment::TurnCancelled,
+                    _ => CallbackAbandonment::TurnTerminated,
+                };
+                callbacks.abandon_and_join(reason, &self.services).await
+            }
+            None => CleanupOutcome::NotApplicable,
+        };
+        let cleanup = CleanupOutcome::merge(
+            CleanupOutcome::merge(abort_cleanup, stream_cleanup),
+            callback_cleanup,
+        );
+        let final_status = finalize_turn_events(
+            &mut self.state.activity,
+            &self.state.events,
+            &self.events_dropped,
+            self.state.sequence,
+            status,
+            self.state.usage,
+        );
+        self.state.events.mark_terminal();
+        let mut outcome = TerminalOutcome::new(final_status, cleanup);
+        if let Some(output) = self.state.output {
+            outcome = outcome.with_output(output);
+        }
+        self.terminal_flag.store(true, Ordering::SeqCst);
+        let _ = self.terminal.complete(outcome);
+    }
+}
+
+impl TurnPumpState {
+    fn step_signal(&mut self, signal: TurnSignal) -> PumpStep {
+        match signal {
+            TurnSignal::Deadline => PumpStep::Abort(TerminalStatus::TimedOut),
+            TurnSignal::Closed => self.handle_stream_end(SafeDiagnostic::new(
+                "swallowtail.opencode.v2.sse_disconnected",
+                "OpenCode v2 SSE stream disconnected before terminal state",
+            )),
+            TurnSignal::Failure(error) => self.handle_stream_end(error.diagnostic().clone()),
+            TurnSignal::Data(data) => match self.handle_data(&data) {
+                Ok(step) => step,
+                Err(diagnostic) => PumpStep::Abort(TerminalStatus::RuntimeFailed(diagnostic)),
+            },
+        }
+    }
+
+    fn handle_stream_end(&self, fallback: SafeDiagnostic) -> PumpStep {
+        if self.cancellation.is_requested() {
+            return PumpStep::Finish(TerminalStatus::Cancelled);
+        }
+        if self
+            .detachment
+            .as_ref()
+            .is_some_and(|detachment| detachment.is_requested())
+        {
+            return PumpStep::Finish(TerminalStatus::Detached);
+        }
+        PumpStep::Finish(TerminalStatus::RuntimeFailed(fallback))
+    }
+
+    fn handle_data(&mut self, data: &[u8]) -> Result<PumpStep, SafeDiagnostic> {
+        if self.observe_retry_evidence(data)? {
+            return Ok(PumpStep::Continue);
+        }
+        let event = parse_event(data, &self.cancellation.session_id)
+            .map_err(|error| error.diagnostic().clone())?;
+        self.handle_event(event)
+    }
+
+    fn observe_retry_evidence(&mut self, data: &[u8]) -> Result<bool, SafeDiagnostic> {
+        let Some(budget) = &self.cancellation.budget else {
+            return Ok(false);
+        };
+        let observation = self
+            .retry_evidence
+            .observe(data, &self.cancellation.session_id, &self.inbox_id, budget)
+            .map_err(|error| error.diagnostic().clone())?;
+        let Some(observation) = observation else {
+            return Ok(false);
+        };
+        self.send_event(RuntimeEventKind::ProviderObservation(
+            ProviderObservation::ManagedRecovery(observation),
+        ))?;
+        Ok(true)
+    }
+
+    fn handle_event(&mut self, event: V2Event) -> Result<PumpStep, SafeDiagnostic> {
+        match event {
+            V2Event::Connected
+            | V2Event::Foreign
+            | V2Event::Ignored
+            | V2Event::SessionUsageUpdated => {
+                // Session-cumulative usage must never be imported into turn usage.
+                Ok(PumpStep::Continue)
+            }
+            V2Event::Unknown(name) => {
+                self.project_activity(&ActivityEvent::Unknown(name))?;
+                Ok(PumpStep::Continue)
+            }
+            V2Event::SessionDeleted => Ok(PumpStep::Finish(TerminalStatus::RuntimeFailed(
+                SafeDiagnostic::new(
+                    "swallowtail.opencode.v2.session_deleted",
+                    "OpenCode v2 session was deleted while a turn was active",
+                ),
+            ))),
+            V2Event::SessionMoved {
+                directory: observed_dir,
+            } => {
+                if observed_dir != self.directory {
+                    return Err(SafeDiagnostic::new(
+                        "swallowtail.opencode.v2.binding_mismatch",
+                        "OpenCode v2 session moved outside its bound working resource",
+                    ));
+                }
+                Ok(PumpStep::Continue)
+            }
+            V2Event::InboxDelivered {
+                inbox_id: observed_id,
+            } => {
+                if observed_id == self.inbox_id {
+                    self.delivered = true;
+                }
+                Ok(PumpStep::Continue)
+            }
+            V2Event::InboxCancelled {
+                inbox_id: observed_id,
+            } => Ok(self.handle_inbox_cancelled(&observed_id)),
+            // Ignore events belonging to an earlier execution window on the same session.
+            _ if !self.delivered => Ok(PumpStep::Continue),
+            V2Event::ExecutionStarted => {
+                self.send_event(RuntimeEventKind::Progress)?;
+                Ok(PumpStep::Continue)
+            }
+            V2Event::TextDelta {
+                assistant_message_id,
+                ordinal,
+                delta,
+            } => self.handle_text_delta(&assistant_message_id, ordinal, delta),
+            V2Event::TextEnded {
+                assistant_message_id,
+                ordinal,
+                text,
+            } => self.handle_text_ended(&assistant_message_id, ordinal, text),
+            V2Event::ReasoningDelta {
+                assistant_message_id,
+                ordinal,
+                delta,
+            }
+            | V2Event::ReasoningEnded {
+                assistant_message_id,
+                ordinal,
+                text: delta,
+            } => self.handle_reasoning(&assistant_message_id, ordinal, delta),
+            V2Event::ToolStarted {
+                assistant_message_id,
+                id,
+                name,
+            } => {
+                self.tool_names.insert(id.clone(), name.clone());
+                self.project_tool_state(&assistant_message_id, id, name, ToolStatus::Pending)
+            }
+            V2Event::ToolCalled {
+                assistant_message_id,
+                id,
+            } => self.project_known_tool_state(&assistant_message_id, id, ToolStatus::Running),
+            V2Event::ToolCompleted {
+                assistant_message_id,
+                id,
+            } => self.project_known_tool_state(&assistant_message_id, id, ToolStatus::Completed),
+            V2Event::ToolFailed {
+                assistant_message_id,
+                id,
+            } => self.project_known_tool_state(&assistant_message_id, id, ToolStatus::Failed),
+            V2Event::StepEnded {
+                assistant_message_id,
+                usage,
+            } => {
+                accumulate_usage(
+                    &mut self.usage,
+                    &mut self.usage_step_ids,
+                    assistant_message_id.clone(),
+                    usage,
+                )?;
+                self.project_activity(&ActivityEvent::StepFinished(assistant_message_id))?;
+                Ok(PumpStep::Continue)
+            }
+            V2Event::StepFailed {
+                assistant_message_id,
+                usage: Some(observed),
+            } => {
+                accumulate_usage(
+                    &mut self.usage,
+                    &mut self.usage_step_ids,
+                    assistant_message_id,
+                    observed,
+                )?;
+                Ok(PumpStep::Continue)
+            }
+            V2Event::StepFailed { usage: None, .. } => Ok(PumpStep::Continue),
+            V2Event::PermissionAsked(permission) => self.handle_permission_asked(permission),
+            V2Event::FormCreated(form) => self.handle_form_created(form),
+            V2Event::PermissionReplied { request_id } => {
+                if let Some(callbacks) = &self.callback_hub {
+                    callbacks.expire_provider_request(&request_id);
+                }
+                Ok(PumpStep::Continue)
+            }
+            V2Event::FormReplied { form_id } | V2Event::FormCancelled { form_id } => {
+                if let Some(callbacks) = &self.callback_hub {
+                    callbacks.expire_provider_request(&form_id);
+                }
+                Ok(PumpStep::Continue)
+            }
+            V2Event::ExecutionSucceeded => Ok(self.handle_execution_succeeded()),
+            V2Event::ExecutionFailed => Ok(self.handle_execution_failed()),
+            V2Event::ExecutionInterrupted { reason } => {
+                Ok(self.handle_execution_interrupted(reason))
+            }
+        }
+    }
+
+    fn handle_inbox_cancelled(&self, observed_id: &str) -> PumpStep {
+        if observed_id != self.inbox_id {
+            return PumpStep::Continue;
+        }
+        if self.cancellation.is_requested() {
+            return PumpStep::Finish(TerminalStatus::Cancelled);
+        }
+        PumpStep::Finish(TerminalStatus::RuntimeFailed(SafeDiagnostic::new(
+            "swallowtail.opencode.v2.inbox_cancelled",
+            "OpenCode v2 cancelled the queued turn before execution",
+        )))
+    }
+
+    fn handle_text_delta(
+        &mut self,
+        assistant_message_id: &str,
+        ordinal: u64,
+        delta: String,
+    ) -> Result<PumpStep, SafeDiagnostic> {
+        let part_id = format!("{assistant_message_id}:text:{ordinal}");
+        self.project_activity(&ActivityEvent::Output { part_id })?;
+        if let Ok(content) = OperationContent::new(delta) {
+            self.send_content_event(RuntimeEventKind::OutputDelta, content)?;
+        }
+        Ok(PumpStep::Continue)
+    }
+
+    fn handle_text_ended(
+        &mut self,
+        assistant_message_id: &str,
+        ordinal: u64,
+        text: String,
+    ) -> Result<PumpStep, SafeDiagnostic> {
+        let part_id = format!("{assistant_message_id}:text:{ordinal}");
+        self.project_activity(&ActivityEvent::Output { part_id })?;
+        if let Ok(content) = OperationContent::new(text) {
+            self.output = Some(content.clone());
+            self.send_content_event(RuntimeEventKind::OutputAvailable, content)?;
+        }
+        Ok(PumpStep::Continue)
+    }
+
+    fn handle_reasoning(
+        &mut self,
+        assistant_message_id: &str,
+        ordinal: u64,
+        text: String,
+    ) -> Result<PumpStep, SafeDiagnostic> {
+        let part_id = format!("{assistant_message_id}:reasoning:{ordinal}");
+        self.project_activity(&ActivityEvent::ReasoningSnapshot {
+            part_id,
+            text: text.clone(),
+        })?;
+        if let Ok(content) = OperationContent::new(text) {
+            self.send_content_event(RuntimeEventKind::ReasoningProgress, content)?;
+        }
+        Ok(PumpStep::Continue)
+    }
+
+    fn project_known_tool_state(
+        &mut self,
+        assistant_message_id: &str,
+        id: String,
+        status: ToolStatus,
+    ) -> Result<PumpStep, SafeDiagnostic> {
+        let name = self
+            .tool_names
+            .get(&id)
+            .cloned()
+            .unwrap_or_else(|| "tool".to_owned());
+        self.project_tool_state(assistant_message_id, id, name, status)
+    }
+
+    fn project_tool_state(
+        &mut self,
+        assistant_message_id: &str,
+        call_id: String,
+        name: String,
+        status: ToolStatus,
+    ) -> Result<PumpStep, SafeDiagnostic> {
+        let part_id = format!("{assistant_message_id}:tool:{call_id}");
+        self.project_activity(&ActivityEvent::ToolState {
+            part_id,
+            call_id,
+            name,
+            status,
+        })?;
+        Ok(PumpStep::Continue)
+    }
+
+    fn handle_permission_asked(
+        &mut self,
+        permission: super::events::V2PermissionRequest,
+    ) -> Result<PumpStep, SafeDiagnostic> {
+        let callbacks = self.callback_hub.as_ref().ok_or_else(|| {
+            SafeDiagnostic::new(
+                "swallowtail.opencode.v2.provider_request_rejected",
+                "OpenCode v2 requested unsupported permission interaction",
+            )
+        })?;
+        let callback_id = callbacks
+            .enqueue_permission(
+                self.callback_operation.clone(),
+                self.sequence,
+                self.deadline,
+                permission,
+            )
+            .map_err(|error| error.diagnostic().clone())?;
+        self.send_event(RuntimeEventKind::CallbackRequested(callback_id))?;
+        Ok(PumpStep::Continue)
+    }
+
+    fn handle_form_created(
+        &mut self,
+        form: super::events::V2FormRequest,
+    ) -> Result<PumpStep, SafeDiagnostic> {
+        let callbacks = self.callback_hub.as_ref().ok_or_else(|| {
+            SafeDiagnostic::new(
+                "swallowtail.opencode.v2.provider_request_rejected",
+                "OpenCode v2 requested unsupported form interaction",
+            )
+        })?;
+        let callback_id = callbacks
+            .enqueue_form(
+                self.callback_operation.clone(),
+                self.sequence,
+                self.deadline,
+                form,
+            )
+            .map_err(|error| error.diagnostic().clone())?;
+        self.send_event(RuntimeEventKind::CallbackRequested(callback_id))?;
+        Ok(PumpStep::Continue)
+    }
+
+    fn handle_execution_succeeded(&self) -> PumpStep {
+        if self
+            .cancellation
+            .budget
+            .as_ref()
+            .is_some_and(|budget| budget.exhausted())
+        {
+            return PumpStep::Finish(TerminalStatus::RuntimeFailed(SafeDiagnostic::new(
+                "swallowtail.opencode.managed.settlement_invalid",
+                "OpenCode reported success after the gateway rejected a provider request",
+            )));
+        }
+        if self.usage.is_some() {
+            return PumpStep::Finish(TerminalStatus::Completed);
+        }
+        PumpStep::Finish(TerminalStatus::RuntimeFailed(SafeDiagnostic::new(
+            "swallowtail.opencode.v2.usage_missing",
+            "OpenCode v2 completed without per-step token usage",
+        )))
+    }
+
+    fn handle_execution_failed(&mut self) -> PumpStep {
+        if let Some(budget) = &self.cancellation.budget
+            && budget.exhausted()
+        {
+            let event =
+                RuntimeEventKind::ProviderObservation(ProviderObservation::ManagedRecovery(
+                    ProviderManagedRecoveryObservation::BudgetExhausted {
+                        maximum_requests: budget.maximum(),
+                    },
+                ));
+            if let Err(diagnostic) = self.send_event(event) {
+                return PumpStep::Finish(TerminalStatus::RuntimeFailed(diagnostic));
+            }
+            return PumpStep::Finish(TerminalStatus::ProviderFailed(SafeDiagnostic::new(
+                "swallowtail.opencode.managed.budget_exhausted",
+                "OpenCode model gateway refused a request beyond the prompt budget",
+            )));
+        }
+        PumpStep::Finish(TerminalStatus::ProviderFailed(SafeDiagnostic::new(
+            "swallowtail.opencode.v2.provider_failed",
+            "OpenCode v2 reported a provider failure",
+        )))
+    }
+
+    fn handle_execution_interrupted(&self, reason: InterruptReason) -> PumpStep {
+        if reason == InterruptReason::User || self.cancellation.is_requested() {
+            return PumpStep::Finish(TerminalStatus::Cancelled);
+        }
+        PumpStep::Finish(TerminalStatus::RuntimeFailed(SafeDiagnostic::new(
+            "swallowtail.opencode.v2.execution_interrupted",
+            "OpenCode v2 execution was interrupted before settlement",
+        )))
+    }
+
+    fn send_event(&mut self, kind: RuntimeEventKind) -> Result<(), SafeDiagnostic> {
+        self.events
+            .send(RuntimeEvent::new(self.sequence, kind))
+            .map_err(|error| error.diagnostic().clone())?;
+        self.sequence += 1;
+        Ok(())
+    }
+
+    fn send_content_event(
+        &mut self,
+        kind: RuntimeEventKind,
+        content: OperationContent,
+    ) -> Result<(), SafeDiagnostic> {
+        self.events
+            .send(RuntimeEvent::with_content(self.sequence, kind, content))
+            .map_err(|error| error.diagnostic().clone())?;
+        self.sequence += 1;
+        Ok(())
+    }
+
+    fn project_activity(&mut self, event: &ActivityEvent) -> Result<(), SafeDiagnostic> {
+        let observations = self
+            .activity
+            .project(event)
+            .map_err(|error| error.diagnostic().clone())?;
+        for observation in observations {
+            self.send_event(RuntimeEventKind::Activity(observation))?;
+        }
+        Ok(())
+    }
 }
 
 fn accumulate_usage(
@@ -1907,22 +1832,6 @@ fn accumulate_usage(
         })?),
         None => Some(observed),
     };
-    Ok(())
-}
-
-fn project_activity(
-    activity: &mut OpenCodeActivityProjection,
-    events: &RuntimeEventSender,
-    sequence: &mut u64,
-    event: &ActivityEvent,
-) -> Result<(), RuntimeFailure> {
-    for observation in activity.project(event)? {
-        events.send(RuntimeEvent::new(
-            *sequence,
-            RuntimeEventKind::Activity(observation),
-        ))?;
-        *sequence += 1;
-    }
     Ok(())
 }
 
@@ -2146,5 +2055,244 @@ async fn join_active(active: &ActiveSlot) -> CleanupOutcome {
     match task {
         Some(task) => cleanup_from_result(task.join().await),
         None => CleanupOutcome::NotApplicable,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_pump_state() -> (TurnPumpState, RuntimeEventStream) {
+        let (events, stream) = runtime_event_channel(64).unwrap();
+        events
+            .send(RuntimeEvent::new(1, RuntimeEventKind::Started))
+            .unwrap();
+        let turn_id = RuntimeTurnId::new("turn-1").unwrap();
+        let cancellation = Arc::new(V2TurnCancellation {
+            scope: ScopeId::new("opencode-v2.turn.turn-1").unwrap(),
+            session_id: "ses_1".to_owned(),
+            endpoint: ControlEndpoint {
+                url: "http://127.0.0.1:1".to_owned(),
+                auth: None,
+            },
+            services: HostServices::new(swallowtail_core::ExecutionHostId::new("host-1").unwrap()),
+            stream_cancelled: Arc::new(AtomicBool::new(false)),
+            requested: AtomicBool::new(false),
+            callbacks: None,
+            budget: None,
+        });
+        let state = TurnPumpState {
+            inbox_id: "msg_turn-1".to_owned(),
+            directory: "/work".to_owned(),
+            deadline: None,
+            cancellation,
+            detachment: None,
+            events,
+            callback_hub: None,
+            callback_operation: CallbackOperationId::Turn(turn_id.clone()),
+            sequence: 2,
+            delivered: false,
+            output: None,
+            usage: None,
+            usage_step_ids: BTreeSet::new(),
+            tool_names: BTreeMap::new(),
+            activity: OpenCodeActivityProjection::new(turn_id),
+            retry_evidence: RetryEvidence::default(),
+        };
+        (state, stream)
+    }
+
+    fn feed(state: &mut TurnPumpState, event: serde_json::Value) -> PumpStep {
+        let bytes = serde_json::to_vec(&event).unwrap();
+        state.step_signal(TurnSignal::Data(bytes))
+    }
+
+    #[test]
+    fn ignores_out_of_order_events_before_matching_inbox_delivery() {
+        let (mut state, _stream) = test_pump_state();
+
+        // Premature execution/text/usage/completion events before InboxDelivered are ignored
+        assert!(matches!(
+            feed(
+                &mut state,
+                json!({
+                    "type": "session.text.ended",
+                    "data": { "sessionID": "ses_1", "assistantMessageID": "msg_old", "ordinal": 0, "text": "stale" }
+                })
+            ),
+            PumpStep::Continue
+        ));
+        assert!(matches!(
+            feed(
+                &mut state,
+                json!({
+                    "type": "session.execution.succeeded",
+                    "data": { "sessionID": "ses_1" }
+                })
+            ),
+            PumpStep::Continue
+        ));
+        assert!(state.output.is_none());
+        assert!(!state.delivered);
+
+        // Foreign inbox delivery does not unlock this turn
+        assert!(matches!(
+            feed(
+                &mut state,
+                json!({
+                    "type": "session.inbox.delivered",
+                    "data": { "sessionID": "ses_1", "inboxID": "msg_other" }
+                })
+            ),
+            PumpStep::Continue
+        ));
+        assert!(!state.delivered);
+
+        // Matching inbox delivery unlocks event processing
+        assert!(matches!(
+            feed(
+                &mut state,
+                json!({
+                    "type": "session.inbox.delivered",
+                    "data": { "sessionID": "ses_1", "inboxID": "msg_turn-1" }
+                })
+            ),
+            PumpStep::Continue
+        ));
+        assert!(state.delivered);
+    }
+
+    #[test]
+    fn handles_out_of_order_tool_events_and_rejects_missing_or_duplicate_usage() {
+        let (mut state, _stream) = test_pump_state();
+        state.delivered = true;
+
+        // ToolCalled arriving before ToolStarted is rejected as activity drift
+        let PumpStep::Abort(TerminalStatus::RuntimeFailed(diag)) = feed(
+            &mut state,
+            json!({
+                "type": "session.tool.called",
+                "data": { "sessionID": "ses_1", "assistantMessageID": "msg_a1", "id": "call_1" }
+            }),
+        ) else {
+            panic!("expected Abort(RuntimeFailed) for out-of-order tool call");
+        };
+        assert_eq!(diag.code(), "swallowtail.opencode.activity_invalid");
+
+        // SessionUsageUpdated must not satisfy per-step turn usage
+        assert!(matches!(
+            feed(
+                &mut state,
+                json!({
+                    "type": "session.usage.updated",
+                    "data": {
+                        "sessionID": "ses_1",
+                        "tokens": { "input": 10, "output": 5, "reasoning": 0, "cache": { "read": 0, "write": 0 } }
+                    }
+                })
+            ),
+            PumpStep::Continue
+        ));
+        let PumpStep::Finish(TerminalStatus::RuntimeFailed(diag)) = feed(
+            &mut state,
+            json!({
+                "type": "session.execution.succeeded",
+                "data": { "sessionID": "ses_1" }
+            }),
+        ) else {
+            panic!("expected Finish(RuntimeFailed) for missing step usage");
+        };
+        assert_eq!(diag.code(), "swallowtail.opencode.v2.usage_missing");
+
+        // Duplicate StepEnded for the same assistantMessageID triggers Abort(usage_duplicate)
+        let step_event = json!({
+            "type": "session.step.ended",
+            "data": {
+                "sessionID": "ses_1",
+                "assistantMessageID": "msg_a1",
+                "tokens": { "input": 10, "output": 5, "reasoning": 0, "cache": { "read": 0, "write": 0 } }
+            }
+        });
+        assert!(matches!(
+            feed(&mut state, step_event.clone()),
+            PumpStep::Continue
+        ));
+        let PumpStep::Abort(TerminalStatus::RuntimeFailed(diag)) = feed(&mut state, step_event)
+        else {
+            panic!("expected Abort(RuntimeFailed) for duplicate step usage");
+        };
+        assert_eq!(diag.code(), "swallowtail.opencode.v2.usage_duplicate");
+    }
+
+    #[test]
+    fn aborts_on_session_move_mismatch_and_unsupported_callbacks() {
+        let (mut state, _stream) = test_pump_state();
+        state.delivered = true;
+
+        // Matching directory move continues
+        assert!(matches!(
+            feed(
+                &mut state,
+                json!({
+                    "type": "session.moved",
+                    "data": { "sessionID": "ses_1", "location": { "directory": "/work" } }
+                })
+            ),
+            PumpStep::Continue
+        ));
+
+        // Different directory move aborts with binding_mismatch
+        let PumpStep::Abort(TerminalStatus::RuntimeFailed(diag)) = feed(
+            &mut state,
+            json!({
+                "type": "session.moved",
+                "data": { "sessionID": "ses_1", "location": { "directory": "/elsewhere" } }
+            }),
+        ) else {
+            panic!("expected Abort on session move mismatch");
+        };
+        assert_eq!(diag.code(), "swallowtail.opencode.v2.binding_mismatch");
+
+        // PermissionAsked without callback hub aborts
+        let PumpStep::Abort(TerminalStatus::RuntimeFailed(diag)) = feed(
+            &mut state,
+            json!({
+                "type": "permission.asked",
+                "data": { "sessionID": "ses_1", "id": "per_1", "action": "write", "resources": ["a"] }
+            }),
+        ) else {
+            panic!("expected Abort on unsupported permission request");
+        };
+        assert_eq!(
+            diag.code(),
+            "swallowtail.opencode.v2.provider_request_rejected"
+        );
+    }
+
+    #[test]
+    fn accumulate_usage_detects_overflow_and_make_inbox_id_hashes_unsafe_names() {
+        let mut usage = None;
+        let mut seen = BTreeSet::new();
+        accumulate_usage(
+            &mut usage,
+            &mut seen,
+            "msg_1".to_owned(),
+            TokenUsage::new(Some(u64::MAX), Some(1)),
+        )
+        .unwrap();
+        let err = accumulate_usage(
+            &mut usage,
+            &mut seen,
+            "msg_2".to_owned(),
+            TokenUsage::new(Some(1), Some(0)),
+        )
+        .unwrap_err();
+        assert_eq!(err.code(), "swallowtail.opencode.v2.usage_overflow");
+
+        let safe = RuntimeTurnId::new("turn_1-a").unwrap();
+        assert_eq!(make_inbox_id(&safe), "msg_turn_1-a");
+
+        let with_slash = RuntimeTurnId::new("turn/1").unwrap();
+        assert!(make_inbox_id(&with_slash).starts_with("msg_~"));
     }
 }

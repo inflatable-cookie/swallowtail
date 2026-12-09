@@ -431,3 +431,175 @@ fn replay_limit() -> RuntimeFailure {
         "OpenCode v2 message history exceeded the bounded replay window",
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn parse_message(value: serde_json::Value) -> Message {
+        serde_json::from_value(value).expect("valid test message")
+    }
+
+    #[test]
+    fn projects_user_assistant_shell_and_metadata_messages() {
+        let user = parse_message(json!({
+            "id": "msg_1",
+            "type": "user",
+            "text": "hello",
+            "files": [{ "data": "abc", "mime": "image/png", "source": { "type": "inline" } }]
+        }));
+        let parts = user.kind.parts("/work").unwrap();
+        assert_eq!(parts.len(), 2);
+        assert_eq!(parts[0].0, SessionReplayKind::UserMessage);
+        assert_eq!(parts[0].1.as_deref(), Some("hello"));
+        assert_eq!(parts[1].0, SessionReplayKind::Configuration);
+
+        let assistant = parse_message(json!({
+            "id": "msg_2",
+            "type": "assistant",
+            "content": [
+                { "type": "reasoning", "text": "thinking" },
+                { "type": "tool", "state": { "status": "running" } },
+                {
+                    "type": "tool",
+                    "state": {
+                        "status": "completed",
+                        "content": [
+                            { "type": "text", "text": "ok" },
+                            { "type": "file", "uri": "file:///a", "mime": "text/plain" }
+                        ]
+                    }
+                },
+                { "type": "text", "text": "done" }
+            ]
+        }));
+        let parts = assistant.kind.parts("/work").unwrap();
+        let kinds: Vec<_> = parts.iter().map(|part| part.0).collect();
+        assert_eq!(
+            kinds,
+            vec![
+                SessionReplayKind::AgentReasoning,
+                SessionReplayKind::ToolCall,
+                SessionReplayKind::ToolCallUpdate,
+                SessionReplayKind::Configuration,
+                SessionReplayKind::AgentMessage,
+            ]
+        );
+
+        let empty_assistant = parse_message(json!({
+            "id": "msg_3",
+            "type": "assistant",
+            "content": []
+        }));
+        let parts = empty_assistant.kind.parts("/work").unwrap();
+        assert_eq!(parts.len(), 1);
+        assert_eq!(parts[0].0, SessionReplayKind::Configuration);
+
+        let running_shell = parse_message(json!({
+            "id": "msg_4",
+            "type": "shell",
+            "status": "running"
+        }));
+        assert_eq!(
+            running_shell.kind.parts("/work").unwrap()[0].0,
+            SessionReplayKind::ToolCall
+        );
+
+        let exited_shell = parse_message(json!({
+            "id": "msg_5",
+            "type": "shell",
+            "status": "exited"
+        }));
+        assert_eq!(
+            exited_shell.kind.parts("/work").unwrap()[0].0,
+            SessionReplayKind::ToolCallUpdate
+        );
+
+        for kind in [
+            "agent-switched",
+            "model-switched",
+            "synthetic",
+            "system",
+            "skill",
+            "compaction",
+            "idle",
+        ] {
+            let msg = parse_message(json!({ "id": "msg_meta", "type": kind }));
+            let parts = msg.kind.parts("/work").unwrap();
+            assert_eq!(parts.len(), 1, "metadata kind {kind}");
+            assert_eq!(parts[0].0, SessionReplayKind::Configuration);
+        }
+    }
+
+    #[test]
+    fn location_switched_checks_current_and_previous_directory() {
+        let matching = parse_message(json!({
+            "id": "msg_loc_ok",
+            "type": "location-switched",
+            "location": { "directory": "/work" },
+            "previous": { "location": { "directory": "/work" } }
+        }));
+        assert_eq!(
+            matching.kind.parts("/work").unwrap()[0].0,
+            SessionReplayKind::Configuration
+        );
+
+        let bad_current = parse_message(json!({
+            "id": "msg_loc_bad",
+            "type": "location-switched",
+            "location": { "directory": "/other" }
+        }));
+        assert_eq!(
+            bad_current
+                .kind
+                .parts("/work")
+                .err()
+                .expect("mismatched current directory")
+                .diagnostic()
+                .code(),
+            "swallowtail.opencode.v2.binding_mismatch"
+        );
+
+        let bad_previous = parse_message(json!({
+            "id": "msg_loc_prev_bad",
+            "type": "location-switched",
+            "location": { "directory": "/work" },
+            "previous": { "location": { "directory": "/other" } }
+        }));
+        assert_eq!(
+            bad_previous
+                .kind
+                .parts("/work")
+                .err()
+                .expect("mismatched previous directory")
+                .diagnostic()
+                .code(),
+            "swallowtail.opencode.v2.binding_mismatch"
+        );
+    }
+
+    #[test]
+    fn part_projection_omits_empty_text_and_preserves_non_empty_text() {
+        let session = SessionRef::new("ses_1").unwrap();
+        let with_text = Part(SessionReplayKind::UserMessage, Some("hello".to_owned()))
+            .project(&session, 0)
+            .unwrap();
+        assert_eq!(with_text.sequence(), 0);
+        assert_eq!(
+            with_text.content().map(OperationContent::as_str),
+            Some("hello")
+        );
+
+        let empty_text = Part(SessionReplayKind::UserMessage, Some(String::new()))
+            .project(&session, 1)
+            .unwrap();
+        assert_eq!(empty_text.sequence(), 1);
+        assert!(empty_text.content().is_none());
+
+        let no_text = Part(SessionReplayKind::Configuration, None)
+            .project(&session, 2)
+            .unwrap();
+        assert!(no_text.content().is_none());
+    }
+}

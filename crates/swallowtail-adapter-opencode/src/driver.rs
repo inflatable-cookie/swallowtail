@@ -1,9 +1,8 @@
 use crate::failure::{failure, unsupported};
 use crate::http_v2::{Attachment, ReadControl, ReplayRequest, V2SessionConfig};
 use crate::selection::{HTTP_DRIVER_ID, classify_plan, opencode_http_claim};
-use std::future::{Future, poll_fn};
+use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::task::Poll;
 use swallowtail_core::{
     AdapterId, AdapterIdentity, AdapterVersion, Capability, CapabilityConstraint, DriverDescriptor,
     DriverRole, ExecutionLayer, HostServiceKind, IntegrationFamilyId,

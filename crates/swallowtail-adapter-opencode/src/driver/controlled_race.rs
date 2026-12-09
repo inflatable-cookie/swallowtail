@@ -54,44 +54,44 @@ where
 pub(crate) async fn race_with_wait<T>(
     work: impl Future<Output = T>,
     mut cancellation_wait: Option<swallowtail_runtime::BoxFuture<'_, ()>>,
-    mut deadline: Option<swallowtail_runtime::BoxFuture<'static, swallowtail_runtime::DeadlineObservation>>,
+    mut deadline: Option<
+        swallowtail_runtime::BoxFuture<'static, swallowtail_runtime::DeadlineObservation>,
+    >,
     abort: &AtomicBool,
     on_interrupt: OnInterrupt,
 ) -> Race<T> {
+    use swallowtail_runtime::{ControlPriority, Controlled, race_with_controls};
+
     let mut work = std::pin::pin!(work);
-    let mut interrupt = None;
-    let value = poll_fn(|context| {
-        if let Poll::Ready(value) = work.as_mut().poll(context) {
-            return Poll::Ready(Some(value));
-        }
-        if interrupt.is_none() {
-            let fired = if cancellation_wait
-                .as_mut()
-                .is_some_and(|wait| wait.as_mut().poll(context).is_ready())
-            {
-                Some(Interrupt::Cancelled)
-            } else if deadline
-                .as_mut()
-                .is_some_and(|wait| wait.as_mut().poll(context).is_ready())
-            {
-                Some(Interrupt::Deadline)
-            } else {
-                None
+    match race_with_controls(
+        work.as_mut(),
+        cancellation_wait.as_mut(),
+        deadline.as_mut(),
+        ControlPriority::WorkFirst,
+    )
+    .await
+    {
+        Controlled::Completed(value) => Race {
+            value: Some(value),
+            interrupt: None,
+        },
+        control => {
+            let interrupt = match control {
+                Controlled::Cancelled => Interrupt::Cancelled,
+                Controlled::Deadline => Interrupt::Deadline,
+                Controlled::Completed(_) => unreachable!(),
             };
-            if let Some(kind) = fired {
-                interrupt = Some(kind);
-                abort.store(true, Ordering::SeqCst);
-                match on_interrupt {
-                    OnInterrupt::Abandon => return Poll::Ready(None),
-                    // Re-poll at once so the work observes the abort flag.
-                    OnInterrupt::Drain => context.waker().wake_by_ref(),
-                }
+            abort.store(true, Ordering::SeqCst);
+            let value = match on_interrupt {
+                OnInterrupt::Abandon => None,
+                OnInterrupt::Drain => Some(work.await),
+            };
+            Race {
+                value,
+                interrupt: Some(interrupt),
             }
         }
-        Poll::Pending
-    })
-    .await;
-    Race { value, interrupt }
+    }
 }
 
 #[cfg(test)]

@@ -15,7 +15,7 @@ doctest = false
 
 [dependencies]
 serde_json.workspace = true
-time = { version = "0.3.54", features = ["parsing"] }
+time = { workspace = true, features = ["parsing"] }
 
 [dev-dependencies]
 futures-executor.workspace = true

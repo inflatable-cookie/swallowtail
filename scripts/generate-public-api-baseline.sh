@@ -19,13 +19,17 @@ if [[ ! -f $release_baseline_packages ]]; then
   exit 1
 fi
 
+# shellcheck source=config/pins.env
+source "$release_repo_root/config/pins.env"
+
 release_output_dir=$1
-release_toolchain=nightly-2026-08-05
-release_tool_version='cargo-public-api 0.52.0'
+release_toolchain=$SWALLOWTAIL_PUBLIC_API_TOOLCHAIN
+release_tool_version="cargo-public-api $SWALLOWTAIL_CARGO_PUBLIC_API_VERSION"
 release_expected_packages=$(wc -l < "$release_baseline_packages" | tr -d ' ')
 
 if ! command -v cargo-public-api >/dev/null 2>&1; then
-  printf 'cargo-public-api 0.52.0 is required; install it with cargo install cargo-public-api --version 0.52.0 --locked\n' >&2
+  printf 'cargo-public-api %s is required; install it with cargo install cargo-public-api --version %s --locked\n' \
+    "$SWALLOWTAIL_CARGO_PUBLIC_API_VERSION" "$SWALLOWTAIL_CARGO_PUBLIC_API_VERSION" >&2
   exit 1
 fi
 

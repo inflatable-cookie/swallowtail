@@ -4,7 +4,7 @@ set -euo pipefail
 release_repo_root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$release_repo_root"
 
-source release-baselines/rust-toolchains-0.7.0.env
+source "$release_repo_root/config/pins.env"
 
 release_installed_toolchains=$(rustup toolchain list)
 for release_toolchain in \

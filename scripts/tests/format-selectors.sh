@@ -113,10 +113,12 @@ if [[ -e "$format_work/cargo.log" || -e "$format_work/pwned" ]]; then
 fi
 
 # Fake ruff detects a scratch fixture by marker; the proof runner must never run.
+# shellcheck source=config/pins.env
+source config/pins.env
 cat >"$format_shim/ruff" <<EOF
 #!/usr/bin/env bash
 if [[ "\$1" == --version ]]; then
-  printf 'ruff 0.14.1\n'
+  printf 'ruff %s\n' '$SWALLOWTAIL_RUFF_VERSION'
   exit 0
 fi
 printf '[%s]' "\$@" >>"$format_work/ruff.log"
@@ -169,7 +171,7 @@ if PATH=/usr/bin:/bin command -v ruff > /dev/null 2>&1; then
   exit 1
 fi
 format_expect_failure \
-  "needs ruff 0.14.1 on PATH; found: none" \
+  "needs ruff $SWALLOWTAIL_RUFF_VERSION on PATH; found: none" \
   env PATH=/usr/bin:/bin "$format_real_bash" scripts/check-python-format.sh \
     "$format_scratch/formatted.py"
 

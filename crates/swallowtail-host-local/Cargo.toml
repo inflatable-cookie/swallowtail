@@ -17,9 +17,9 @@ doctest = false
 mediated-stdio-proxy = []
 
 [dependencies]
-async-io = "2"
+async-io.workspace = true
 futures-executor.workspace = true
-futures-lite = "2"
+futures-lite.workspace = true
 getrandom.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -33,7 +33,7 @@ swallowtail-testkit.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 nix = { workspace = true, features = ["fs", "signal", "user"] }
-rustix = { version = "1", features = ["process"] }
+rustix = { workspace = true, features = ["process"] }
 
 [lints]
 workspace = true

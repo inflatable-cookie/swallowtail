@@ -7,7 +7,7 @@ set -euo pipefail
 #   bash scripts/ensure-pinned-node.sh --print-bin
 #
 # The Pi SDK sidecar wire tests assert the exact qualified Node runtime, and
-# CI pins that runtime through setup-node 22.23.2. A host whose default Node
+# CI pins that runtime from config/pins.env. A host whose default Node
 # is anything else fails those tests, so the QA and test selectors that run
 # them execute through this wrapper: local runs match CI without changing the
 # host default. The exact-version assertion in the tests stays; this wrapper
@@ -26,7 +26,11 @@ set -euo pipefail
 # network request, so provisioned runs work offline. Any download, checksum,
 # or extraction failure exits non-zero and names the cause.
 
-pinned_version=22.23.2
+pinned_repo_root=$(cd "$(dirname "$0")/.." && pwd)
+# shellcheck source=config/pins.env
+source "$pinned_repo_root/config/pins.env"
+
+pinned_version=$SWALLOWTAIL_NODE_VERSION
 pinned_base="https://nodejs.org/dist/v${pinned_version}"
 
 pinned_print_bin=false
@@ -54,13 +58,13 @@ case "$(uname -s)-$(uname -m)" in
     ;;
 esac
 
-# Official SHA-256 of node-v22.23.2-<platform>.tar.xz from
-# https://nodejs.org/dist/v22.23.2/SHASUMS256.txt.
+# Official SHA-256 checksums for node-v${pinned_version}-<platform>.tar.xz
+# are pinned alongside SWALLOWTAIL_NODE_VERSION in config/pins.env.
 case "$pinned_platform" in
-  darwin-arm64) pinned_sha256=5eff7a9011895aae3f29d06f167b84a62b028a591370c7cafb59103559fd26e1 ;;
-  darwin-x64) pinned_sha256=96dff79f4e19a78715da559ec7cac2028f4985a175ea0c3454625a269c21deb7 ;;
-  linux-arm64) pinned_sha256=fff4078c5def658577f92c88db7db3bc0072924bfb93fe52c1e744a54e94abb8 ;;
-  linux-x64) pinned_sha256=d60acfe00a2932254bb0ad20e01b0d74397a0875595de719654b214f4b03f307 ;;
+  darwin-arm64) pinned_sha256=$SWALLOWTAIL_NODE_SHA256_DARWIN_ARM64 ;;
+  darwin-x64) pinned_sha256=$SWALLOWTAIL_NODE_SHA256_DARWIN_X64 ;;
+  linux-arm64) pinned_sha256=$SWALLOWTAIL_NODE_SHA256_LINUX_ARM64 ;;
+  linux-x64) pinned_sha256=$SWALLOWTAIL_NODE_SHA256_LINUX_X64 ;;
 esac
 
 pinned_cache=${SWALLOWTAIL_PINNED_NODE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/swallowtail/pinned-node}

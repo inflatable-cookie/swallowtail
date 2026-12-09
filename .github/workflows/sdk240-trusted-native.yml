@@ -36,11 +36,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          source config/pins.env
           work=$(mktemp -d "$RUNNER_TEMP/sdk240-trusted.XXXXXXXX")
           tools=$(mktemp -d "$RUNNER_TEMP/sdk240-tools.XXXXXXXX")
-          commit=651d102a8c4e1fd34cbeca378c36bb42f7a6497a
-          archive_digest=4f39192d247adc1837b16af9b8e91c35718c6504a1b3d0ae5b159d4faf4786eb
-          archive="$tools/effigy-$commit.tar.gz"
+          archive="$tools/effigy-$SWALLOWTAIL_EFFIGY_COMMIT.tar.gz"
           source="$tools/source"
           install_root="$tools/install"
           if [[ "$RUNNER_OS" == macOS ]]; then
@@ -50,16 +49,17 @@ jobs:
             echo "unsupported runner OS: $RUNNER_OS" >&2
             exit 1
           fi
-          rustup toolchain install 1.100.0 --profile minimal
-          curl --fail --location --max-time 60 --max-filesize 67108864 "https://github.com/inflatable-cookie/effigy/archive/$commit.tar.gz" -o "$archive"
-          test "$(shasum -a 256 "$archive" | cut -d' ' -f1)" = "$archive_digest"
+          rustup toolchain install "$SWALLOWTAIL_CURRENT_STABLE" --profile minimal
+          curl --fail --location --max-time 60 --max-filesize 67108864 "https://github.com/inflatable-cookie/effigy/archive/$SWALLOWTAIL_EFFIGY_COMMIT.tar.gz" -o "$archive"
+          test "$(shasum -a 256 "$archive" | cut -d' ' -f1)" = "$SWALLOWTAIL_EFFIGY_ARCHIVE_DIGEST"
           mkdir -p "$source"
           tar -xzf "$archive" --strip-components=1 -C "$source"
-          cargo +1.100.0 install --debug --locked --path "$source" --root "$install_root"
+          cargo "+$SWALLOWTAIL_CURRENT_STABLE" install --debug --locked --path "$source" --root "$install_root"
           {
             echo "$install_root/bin"
           } >> "$GITHUB_PATH"
           {
+            echo "SWALLOWTAIL_MSRV=$SWALLOWTAIL_MSRV"
             echo "SDK240_TRUSTED_WORK=$work"
             echo "TMPDIR=$work"
             echo "TMP=$work"
@@ -67,9 +67,9 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Build real prepared consumer once
         env:
-          RUSTUP_TOOLCHAIN: 1.97.1
+          RUSTUP_TOOLCHAIN: ${{ env.SWALLOWTAIL_MSRV }}
         run: |
-          rustup toolchain install 1.97.1 --profile minimal
+          rustup toolchain install "$SWALLOWTAIL_MSRV" --profile minimal
           effigy build:claude-agent-sdk-trusted-prepared
       - name: Bounded owned-fake self-test
         run: effigy validate:claude-agent-sdk-trusted-native

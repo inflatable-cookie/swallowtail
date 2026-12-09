@@ -104,6 +104,25 @@ Prefix `PATH` on the one validation invocation only. Do not edit shell startup
 files. `pipx install ruff==0.14.1` or `uv tool install ruff==0.14.1` also
 work. No workflow or manifest installs Ruff.
 
+## Pinned Node Prerequisite
+
+The Pi SDK sidecar wire tests assert the exact qualified Node runtime, and
+CI pins that runtime through setup-node `22.23.2`. The selectors that run
+those tests provision the pinned runtime themselves through
+`scripts/ensure-pinned-node.sh`, so local runs match CI whatever the host
+default Node is:
+
+- `effigy test:rust`
+- `effigy validate:current-pi-sdk-sidecar`
+- `effigy validate:current-pi-sdk-sidecar-node`
+- `effigy validate:focused swallowtail-adapter-pi`
+
+The wrapper prefers a host `node` that already reports the pinned version,
+else reuses a verified copy in the local cache, else fetches the official
+`nodejs.org` tarball and checks its SHA-256 before extracting it. It never
+skips the version assertion and never loosens what the tests accept. CI
+keeps its own setup-node pin; the wrapper is a local-run concern.
+
 ## Milestone And Release Gates
 
 The planner runs `effigy qa` on `main` at release points and after major chunks

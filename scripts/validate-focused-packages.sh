@@ -18,6 +18,12 @@ if [[ "$validation_plan" == true ]]; then
 fi
 
 validation_started=$SECONDS
+if validation_package_selected swallowtail-adapter-pi; then
+  # The Pi package suite embeds the real-Node sidecar wire proof, which
+  # asserts the pinned runtime; provision it so local runs match CI.
+  validation_pinned_node_bin=$(bash "$validation_repo_root/scripts/ensure-pinned-node.sh" --print-bin)
+  export PATH="$validation_pinned_node_bin:$PATH"
+fi
 bash "$validation_repo_root/scripts/oxide-rust.sh" nextest run \
   --locked \
   "${validation_cargo_package_args[@]}"

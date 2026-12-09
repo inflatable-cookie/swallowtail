@@ -118,6 +118,13 @@ jobs:
     name: Stable examples, metadata, and route contracts
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # Pinned Effigy source archive behind the docs link gate (swallowtail#300).
+      # The job installs it once per commit, toolchain and runner OS, then
+      # restores that install from the cache entry below on every later run.
+      EFFIGY_COMMIT: 651d102a8c4e1fd34cbeca378c36bb42f7a6497a
+      EFFIGY_ARCHIVE_DIGEST: 4f39192d247adc1837b16af9b8e91c35718c6504a1b3d0ae5b159d4faf4786eb
+      EFFIGY_TOOLCHAIN: 1.100.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -134,23 +141,35 @@ jobs:
       - uses: taiki-e/install-action@25f51f6b1bf4e18876107cece836f4f77ac17c8c # v2 (v2.90.7)
         with:
           tool: ripgrep@15.2.0
+      - name: Restore pinned Effigy install
+        id: effigy-install
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6 (v6.1.0)
+        with:
+          # Keep this path in step with the two Effigy steps below.
+          path: ${{ runner.temp }}/effigy-pinned-install
+          key: effigy-${{ env.EFFIGY_COMMIT }}-rust-${{ env.EFFIGY_TOOLCHAIN }}-${{ runner.os }}
       - name: Ephemeral pinned Effigy for docs link gate
+        # A cache hit carries the debug build made from this exact commit, so
+        # the toolchain download, archive fetch and build stay off the run.
+        if: steps.effigy-install.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
           tools=$(mktemp -d "$RUNNER_TEMP/effigy-tools.XXXXXXXX")
-          commit=651d102a8c4e1fd34cbeca378c36bb42f7a6497a
-          archive_digest=4f39192d247adc1837b16af9b8e91c35718c6504a1b3d0ae5b159d4faf4786eb
-          archive="$tools/effigy-$commit.tar.gz"
+          archive="$tools/effigy-$EFFIGY_COMMIT.tar.gz"
           source="$tools/source"
-          install_root="$tools/install"
-          rustup toolchain install 1.100.0 --profile minimal
-          curl --fail --location --max-time 60 --max-filesize 67108864 "https://github.com/inflatable-cookie/effigy/archive/$commit.tar.gz" -o "$archive"
-          test "$(shasum -a 256 "$archive" | cut -d' ' -f1)" = "$archive_digest"
+          rustup toolchain install "$EFFIGY_TOOLCHAIN" --profile minimal
+          curl --fail --location --max-time 60 --max-filesize 67108864 "https://github.com/inflatable-cookie/effigy/archive/$EFFIGY_COMMIT.tar.gz" -o "$archive"
+          test "$(shasum -a 256 "$archive" | cut -d' ' -f1)" = "$EFFIGY_ARCHIVE_DIGEST"
           mkdir -p "$source"
           tar -xzf "$archive" --strip-components=1 -C "$source"
-          cargo +1.100.0 install --debug --locked --path "$source" --root "$install_root"
-          echo "$install_root/bin" >> "$GITHUB_PATH"
+          cargo "+$EFFIGY_TOOLCHAIN" install --debug --locked --path "$source" --root "$RUNNER_TEMP/effigy-pinned-install"
+      - name: Put pinned Effigy on PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -x "$RUNNER_TEMP/effigy-pinned-install/bin/effigy"
+          echo "$RUNNER_TEMP/effigy-pinned-install/bin" >> "$GITHUB_PATH"
       - name: Docs links and selector gate tests
         run: |
           python3 scripts/check-docs-links.py

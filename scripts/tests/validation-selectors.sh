@@ -130,7 +130,7 @@ rm -rf "$validation_pinned_cache"
 # in an error after the lock logic has run. The tests below drive that logic.
 validation_lock_cache=$(mktemp -d "${validation_scratch_base}/validation-pinned-lock.XXXXXXXX")
 validation_cleanup_paths+=("$validation_lock_cache")
-validation_lock_dir="$validation_lock_cache/.lock-node-v22.23.2-$validation_pinned_platform"
+validation_lock_dir="$validation_lock_cache/.lock-node-v${validation_pinned_node}-$validation_pinned_platform"
 validation_lock_stub="$validation_lock_cache/stubs"
 mkdir -p "$validation_lock_stub"
 printf '#!/usr/bin/env bash\nprintf "curl-stub\\n" >&2\nexit 22\n' >"$validation_lock_stub/curl"
@@ -163,11 +163,11 @@ validation_lock_output=$(PATH="$validation_lock_stub:$PATH" \
 # lock, a run that sees the cache fill in leaves that lock alone.
 mkdir "$validation_lock_dir"
 printf '%s\n' "$$" >"$validation_lock_dir/pid"
-validation_lock_runtime="$validation_lock_cache/node-v22.23.2-$validation_pinned_platform/bin"
+validation_lock_runtime="$validation_lock_cache/node-v${validation_pinned_node}-$validation_pinned_platform/bin"
 (
   sleep 2
   mkdir -p "$validation_lock_runtime"
-  printf '#!/usr/bin/env bash\nprintf "%%s\\n" v22.23.2\n' >"$validation_lock_runtime/node"
+  printf '#!/usr/bin/env bash\nprintf "%%s\\n" v%s\n' "$validation_pinned_node" >"$validation_lock_runtime/node"
   chmod +x "$validation_lock_runtime/node"
 ) &
 validation_lock_filler=$!
@@ -175,7 +175,7 @@ validation_lock_version=$(PATH="$validation_lock_stub:$PATH" \
   SWALLOWTAIL_PINNED_NODE_CACHE="$validation_lock_cache" \
   bash scripts/ensure-pinned-node.sh -- node --version)
 wait "$validation_lock_filler"
-[[ "$validation_lock_version" == "v22.23.2" ]]
+[[ "$validation_lock_version" == "v${validation_pinned_node}" ]]
 [[ -e "$validation_lock_dir/pid" ]]
 rm -rf "$validation_lock_cache"
 

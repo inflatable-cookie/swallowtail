@@ -164,7 +164,29 @@ pub fn fixture_payload(bytes: usize, max_bytes: usize) -> RegisteredToolPayload 
 /// prove deadline behavior without waiting on wall-clock time.
 #[derive(Default)]
 pub struct FakeClock {
-    ticks: Mutex<u64>,
+    state: Arc<Mutex<FakeClockState>>,
+}
+
+struct FakeClockState {
+    ticks: u64,
+    next_waiter_id: u64,
+    waiters: Vec<FakeClockWaiter>,
+}
+
+impl Default for FakeClockState {
+    fn default() -> Self {
+        Self {
+            ticks: 0,
+            next_waiter_id: 1,
+            waiters: Vec::new(),
+        }
+    }
+}
+
+struct FakeClockWaiter {
+    id: u64,
+    deadline: Deadline,
+    waker: Waker,
 }
 
 impl FakeClock {
@@ -172,25 +194,105 @@ impl FakeClock {
     #[must_use]
     pub fn at(ticks: u64) -> Self {
         Self {
-            ticks: Mutex::new(ticks),
+            state: Arc::new(Mutex::new(FakeClockState {
+                ticks,
+                next_waiter_id: 1,
+                waiters: Vec::new(),
+            })),
         }
     }
 
-    /// Advances the clock by an exact number of ticks.
+    /// Advances the clock by an exact number of ticks and wakes any expired waits.
     pub fn advance(&self, ticks: u64) {
-        let mut current = self.ticks.lock().expect("fake clock lock");
-        *current = current.saturating_add(ticks);
+        let ready_wakers = {
+            let mut state = self.state.lock().expect("fake clock lock");
+            let current = state.ticks.saturating_add(ticks);
+            state.ticks = current;
+            let mut ready = Vec::new();
+            let mut pending = Vec::with_capacity(state.waiters.len());
+            for waiter in state.waiters.drain(..) {
+                if waiter.deadline.instant().ticks() <= current {
+                    ready.push(waiter.waker);
+                } else {
+                    pending.push(waiter);
+                }
+            }
+            state.waiters = pending;
+            ready
+        };
+        for waker in ready_wakers {
+            waker.wake();
+        }
+    }
+}
+
+struct FakeClockWaitFuture {
+    state: Arc<Mutex<FakeClockState>>,
+    deadline: Deadline,
+    waiter_id: Option<u64>,
+}
+
+impl Future for FakeClockWaitFuture {
+    type Output = DeadlineObservation;
+
+    fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
+        let this = self.get_mut();
+        let deadline = this.deadline;
+        let mut state = this.state.lock().expect("fake clock lock");
+        let now = MonotonicInstant::from_ticks(state.ticks);
+        if now >= deadline.instant() {
+            if let Some(id) = this.waiter_id.take() {
+                state.waiters.retain(|waiter| waiter.id != id);
+            }
+            return Poll::Ready(DeadlineObservation::new(deadline, now));
+        }
+        let id = match this.waiter_id {
+            Some(id) => id,
+            None => {
+                let id = state.next_waiter_id;
+                state.next_waiter_id = state.next_waiter_id.wrapping_add(1);
+                this.waiter_id = Some(id);
+                id
+            }
+        };
+        if let Some(existing) = state.waiters.iter_mut().find(|waiter| waiter.id == id) {
+            if !existing.waker.will_wake(context.waker()) {
+                existing.waker = context.waker().clone();
+            }
+        } else {
+            state.waiters.push(FakeClockWaiter {
+                id,
+                deadline,
+                waker: context.waker().clone(),
+            });
+        }
+        Poll::Pending
+    }
+}
+
+impl Drop for FakeClockWaitFuture {
+    fn drop(&mut self) {
+        if let Some(id) = self.waiter_id.take() {
+            self.state
+                .lock()
+                .expect("fake clock lock")
+                .waiters
+                .retain(|waiter| waiter.id != id);
+        }
     }
 }
 
 impl TimeService for FakeClock {
     fn now(&self) -> MonotonicInstant {
-        MonotonicInstant::from_ticks(*self.ticks.lock().expect("fake clock lock"))
+        MonotonicInstant::from_ticks(self.state.lock().expect("fake clock lock").ticks)
     }
 
     fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-        let observed = self.now();
-        Box::pin(ready(DeadlineObservation::new(deadline, observed)))
+        Box::pin(FakeClockWaitFuture {
+            state: Arc::clone(&self.state),
+            deadline,
+            waiter_id: None,
+        })
     }
 }
 
@@ -500,4 +602,58 @@ pub fn interleave_fixtures<T>(
         first_done.expect("the first fixture future never settled"),
         second_done.expect("the second fixture future never settled"),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FakeClock, poll_fixture_once};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::task::{Context, Poll, Wake, Waker};
+    use swallowtail_runtime::{Deadline, MonotonicInstant, TimeService};
+
+    struct FlagWaker(AtomicBool);
+
+    impl Wake for FlagWaker {
+        fn wake(self: Arc<Self>) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn fake_clock_wait_until_waits_for_advance_and_wakes_on_deadline() {
+        let clock = FakeClock::at(10);
+        let deadline = Deadline::at(MonotonicInstant::from_ticks(25));
+        let mut wait = clock.wait_until(deadline);
+
+        let flag = Arc::new(FlagWaker(AtomicBool::new(false)));
+        let waker = Waker::from(Arc::clone(&flag));
+        let mut context = Context::from_waker(&waker);
+
+        assert!(matches!(wait.as_mut().poll(&mut context), Poll::Pending));
+        clock.advance(10);
+        assert!(
+            !flag.0.load(Ordering::SeqCst),
+            "waker must stay silent before deadline is reached"
+        );
+        assert!(matches!(wait.as_mut().poll(&mut context), Poll::Pending));
+
+        clock.advance(7);
+        assert!(
+            flag.0.load(Ordering::SeqCst),
+            "waker must fire once advance reaches the deadline"
+        );
+        let Poll::Ready(observation) = wait.as_mut().poll(&mut context) else {
+            panic!("wait_until must be ready after clock passes deadline");
+        };
+        assert_eq!(observation.deadline(), deadline);
+        assert_eq!(observation.observed_at(), MonotonicInstant::from_ticks(27));
+
+        let expired = Deadline::at(MonotonicInstant::from_ticks(20));
+        let Poll::Ready(immediate) = poll_fixture_once(&mut clock.wait_until(expired)) else {
+            panic!("already-reached deadline must be ready immediately");
+        };
+        assert_eq!(immediate.deadline(), expired);
+        assert_eq!(immediate.observed_at(), MonotonicInstant::from_ticks(27));
+    }
 }

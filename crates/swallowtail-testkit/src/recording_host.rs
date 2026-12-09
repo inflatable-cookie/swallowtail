@@ -1,3 +1,4 @@
+use crate::registered_tool_fixture::FakeClock;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
@@ -152,6 +153,7 @@ impl RecordingState {
 struct RecordingService {
     state: Arc<RecordingState>,
     outcome: RecordingOutcome,
+    clock: Arc<FakeClock>,
 }
 
 impl RecordingService {
@@ -208,12 +210,12 @@ impl BlockingWorkService for RecordingService {
 impl TimeService for RecordingService {
     fn now(&self) -> MonotonicInstant {
         self.state.record(RecordedHostCall::TimeNow);
-        MonotonicInstant::from_ticks(17)
+        self.clock.now()
     }
 
     fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
         self.state.record(RecordedHostCall::TimeWaitUntil);
-        Box::pin(async move { DeadlineObservation::new(deadline, deadline.instant()) })
+        self.clock.wait_until(deadline)
     }
 }
 
@@ -516,6 +518,7 @@ impl DeviceCodeDisplayService for RecordingService {
 pub struct RecordingHostServices {
     state: Arc<RecordingState>,
     outcome: RecordingOutcome,
+    clock: Arc<FakeClock>,
     services: HostServices,
 }
 
@@ -533,9 +536,11 @@ impl RecordingHostServices {
     #[must_use]
     pub fn for_host(execution_host_id: ExecutionHostId, outcome: RecordingOutcome) -> Self {
         let state = Arc::new(RecordingState::default());
+        let clock = Arc::new(FakeClock::at(17));
         let service = Arc::new(RecordingService {
             state: Arc::clone(&state),
             outcome: outcome.clone(),
+            clock: Arc::clone(&clock),
         });
         let services = HostServices::new(execution_host_id)
             .with_task(service.clone())
@@ -552,6 +557,7 @@ impl RecordingHostServices {
         Self {
             state,
             outcome,
+            clock,
             services,
         }
     }
@@ -562,6 +568,7 @@ impl RecordingHostServices {
         let service = Arc::new(RecordingService {
             state: Arc::clone(&self.state),
             outcome: self.outcome.clone(),
+            clock: Arc::clone(&self.clock),
         });
         self.services = self
             .services
@@ -569,6 +576,11 @@ impl RecordingHostServices {
             .with_loopback_callback(service.clone())
             .with_device_code_display(service);
         self
+    }
+
+    /// Advances the recording host clock by an exact number of ticks.
+    pub fn advance_time(&self, ticks: u64) {
+        self.clock.advance(ticks);
     }
 
     /// Returns the provider-neutral host service registry.
@@ -690,12 +702,14 @@ mod tests {
         );
 
         let state = Arc::new(RecordingState::default());
+        let clock = Arc::new(crate::registered_tool_fixture::FakeClock::at(17));
         let handle = RecordingProcessHandle(RecordingService {
             state: Arc::clone(&state),
             outcome: RecordingOutcome::Fail(SafeDiagnostic::new(
                 "fixture.process_io_failed",
                 "Process IO rejected",
             )),
+            clock,
         });
 
         let write_err = poll_immediate(handle.write_stdin(ProcessInputChunk::new(b"x".to_vec())))

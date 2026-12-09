@@ -113,6 +113,7 @@ fn exact_observation_distinguishes_incompatible_malformed_and_cancelled() {
 #[test]
 fn host_deadline_wins_and_joins_the_probe_process() {
     let recording = RecordingHostServices::default();
+    recording.advance_time(83);
     let (process, state) = FakeProcessService::completed("codex-cli 0.145.0\n");
     let outcome = block_on(exec_driver().discover_installed_executable(
         request(DiscoveryCancellation::new()),

@@ -89,13 +89,7 @@ pub(super) fn assert_topologies_and_cleanup() {
             plan.preflight().execution_host_id().clone(),
             RecordingOutcome::Succeed,
         );
-        let (outcome, events) = execute(
-            &fixture,
-            plan,
-            host.services().clone(),
-            FixtureBehavior::Apply,
-            false,
-        );
+        let (outcome, events) = execute(&fixture, plan, &host, FixtureBehavior::Apply, false);
         assert_eq!(
             outcome.effect().truth(),
             ProviderSessionEffectTruth::Applied

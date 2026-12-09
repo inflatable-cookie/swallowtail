@@ -1,6 +1,9 @@
 use super::trace::{FixtureEvent, record};
-use crate::{ProviderSessionManagementFixture, poll_immediate};
+use crate::{
+    ProviderSessionManagementFixture, RecordingHostServices, poll_fixture_once, poll_immediate,
+};
 use std::sync::{Arc, Mutex};
+use std::task::Poll;
 use swallowtail_core::{ProviderRequestRef, ProviderSessionManagementAction};
 use swallowtail_runtime::{
     ArchiveProviderSessionRequest, BoxFuture, CancellationControl, DeleteProviderSessionRequest,
@@ -203,7 +206,7 @@ impl ProviderSessionManagementDriver for FixtureDriver {
 pub(super) fn execute(
     fixture: &ProviderSessionManagementFixture,
     plan: ProviderSessionManagementPlan,
-    services: HostServices,
+    host: &RecordingHostServices,
     behavior: FixtureBehavior,
     cancel_before: bool,
 ) -> (ProviderSessionManagementOutcome, Vec<FixtureEvent>) {
@@ -220,14 +223,16 @@ pub(super) fn execute(
         .expect("fixture management role is registered");
     let request_id =
         swallowtail_runtime::RequestId::new("fixture-management").expect("request id is valid");
-    let outcome = match plan.agreement().action() {
+    let services = host.services().clone();
+    let deadline = plan.agreement().deadline();
+    let mut future = match plan.agreement().action() {
         ProviderSessionManagementAction::Archive => {
             let request =
                 ArchiveProviderSessionRequest::from_plan(request_id, &plan).expect("request valid");
             if cancel_before {
                 poll_immediate(request.cancellation().request()).expect("cancellation succeeds");
             }
-            poll_immediate(role.archive_session(plan, request, services))
+            role.archive_session(plan, request, services)
         }
         ProviderSessionManagementAction::Restore => {
             let request =
@@ -235,7 +240,7 @@ pub(super) fn execute(
             if cancel_before {
                 poll_immediate(request.cancellation().request()).expect("cancellation succeeds");
             }
-            poll_immediate(role.restore_session(plan, request, services))
+            role.restore_session(plan, request, services)
         }
         ProviderSessionManagementAction::Delete(_) => {
             let request =
@@ -243,10 +248,20 @@ pub(super) fn execute(
             if cancel_before {
                 poll_immediate(request.cancellation().request()).expect("cancellation succeeds");
             }
-            poll_immediate(role.delete_session(plan, request, services))
+            role.delete_session(plan, request, services)
         }
+    };
+    if behavior == FixtureBehavior::DeadlineAfterDispatch {
+        let deadline = deadline.expect("deadline behavior requires a deadline");
+        let now = host
+            .services()
+            .time()
+            .expect("fixture plan requires time")
+            .now();
+        assert!(matches!(poll_fixture_once(&mut future), Poll::Pending));
+        host.advance_time(deadline.instant().ticks().saturating_sub(now.ticks()));
     }
-    .expect("fixture management operation succeeds");
+    let outcome = poll_immediate(future).expect("fixture management operation succeeds");
     let recorded = events
         .lock()
         .expect("fixture event lock is not poisoned")

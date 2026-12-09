@@ -27,6 +27,14 @@ fn cancellation_and_deadline_remain_distinct_safe_preparation_failures() {
     let fixture = fixture(CodexPreparedDriver::StructuredExec, "host.local", "codex");
     let (process, state) = FakeProcessService::completed("codex-cli 0.145.0\n");
     let recording = RecordingHostServices::default();
+    recording.advance_time(
+        fixture
+            .probe
+            .deadline()
+            .instant()
+            .ticks()
+            .saturating_sub(17),
+    );
     let services = services(fixture.host, process).with_time(
         recording
             .services()

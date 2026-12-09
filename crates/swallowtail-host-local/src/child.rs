@@ -80,8 +80,14 @@ enum StdinPipeState {
     Raw(ChildStdin),
     Bootstrapping,
     ActorRunning,
+    Poisoned,
     Closing,
     Closed,
+}
+
+struct ActiveStdinWrite {
+    reply: Arc<WriteReply>,
+    written_bytes: usize,
 }
 
 /// Maximum number of queued stdin write requests allowed while an active write
@@ -91,6 +97,7 @@ const MAX_QUEUED_STDIN_REQUESTS: usize = 64;
 struct StdinInbox {
     pipe: StdinPipeState,
     close_requested: bool,
+    poisoned: bool,
     queue: VecDeque<WriteRequest>,
     actor_waker: Option<Waker>,
     actor_handle: Option<thread::JoinHandle<()>>,
@@ -99,6 +106,7 @@ struct StdinInbox {
     written_bytes: usize,
     active_remaining_bytes: usize,
     active_write_in_progress: bool,
+    active_write: Option<ActiveStdinWrite>,
     queued_bytes: usize,
 }
 
@@ -115,7 +123,25 @@ impl StdinInbox {
         self.queue = retained;
         self.queued_bytes = retained_bytes;
     }
+
+    fn is_poisoned(&self) -> bool {
+        self.poisoned
+            || matches!(self.pipe, StdinPipeState::Poisoned)
+            || self
+                .active_write
+                .as_ref()
+                .is_some_and(|active| active.written_bytes > 0 && active.reply.is_cancelled())
+    }
+
+    fn poison_and_drain_queue(&mut self) -> Vec<WriteRequest> {
+        self.poisoned = true;
+        self.queued_bytes = 0;
+        self.queue.drain(..).collect()
+    }
 }
+
+#[cfg(all(unix, test))]
+type PartialWriteHook = Box<dyn FnMut(usize) + Send>;
 
 pub(crate) struct StdinCoordinator {
     inbox: Mutex<StdinInbox>,
@@ -124,6 +150,8 @@ pub(crate) struct StdinCoordinator {
     blocking_close: bool,
     #[cfg(test)]
     before_raw_drop: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    #[cfg(all(unix, test))]
+    after_partial_write: Mutex<Option<PartialWriteHook>>,
 }
 
 impl StdinCoordinator {
@@ -132,6 +160,7 @@ impl StdinCoordinator {
             inbox: Mutex::new(StdinInbox {
                 pipe: StdinPipeState::Raw(stdin),
                 close_requested: false,
+                poisoned: false,
                 queue: VecDeque::new(),
                 actor_waker: None,
                 actor_handle: None,
@@ -140,6 +169,7 @@ impl StdinCoordinator {
                 written_bytes: 0,
                 active_remaining_bytes: 0,
                 active_write_in_progress: false,
+                active_write: None,
                 queued_bytes: 0,
             }),
             actor_notify: Condvar::new(),
@@ -147,7 +177,21 @@ impl StdinCoordinator {
             blocking_close: cfg!(not(unix)),
             #[cfg(test)]
             before_raw_drop: Mutex::new(None),
+            #[cfg(all(unix, test))]
+            after_partial_write: Mutex::new(None),
         })
+    }
+
+    #[cfg(all(unix, test))]
+    fn run_after_partial_write_hook(&self, offset: usize) {
+        let mut hook = self
+            .after_partial_write
+            .lock()
+            .expect("after_partial_write lock poisoned")
+            .take();
+        if let Some(ref mut callback) = hook {
+            callback(offset);
+        }
     }
 
     #[cfg(any(not(unix), test))]
@@ -159,14 +203,30 @@ impl StdinCoordinator {
     }
 
     fn cancel_queued_and_wake(&self) {
-        let waker = {
+        let (waker, poisoned_pending, close_requested) = {
             let mut inbox = self
                 .inbox
                 .lock()
                 .expect("local process stdin lock poisoned");
             inbox.purge_cancelled_queue();
-            inbox.actor_waker.take()
+            let poisoned_pending = if inbox.is_poisoned() {
+                inbox.poison_and_drain_queue()
+            } else {
+                Vec::new()
+            };
+            (
+                inbox.actor_waker.take(),
+                poisoned_pending,
+                inbox.close_requested,
+            )
         };
+        for request in poisoned_pending {
+            request.reply.complete(Err(if close_requested {
+                stdin_closed_failure()
+            } else {
+                stdin_poisoned_failure()
+            }));
+        }
         if let Some(waker) = waker {
             waker.wake();
         }
@@ -174,23 +234,37 @@ impl StdinCoordinator {
     }
 
     fn finish_actor_close(&self) {
-        let (pending, waiters) = {
+        let (pending, waiters, poisoned_only) = {
             let mut inbox = self
                 .inbox
                 .lock()
                 .expect("local process stdin lock poisoned");
-            inbox.pipe = StdinPipeState::Closed;
+            let poisoned_only = inbox.poisoned && !inbox.close_requested;
+            inbox.pipe = if poisoned_only {
+                StdinPipeState::Poisoned
+            } else {
+                StdinPipeState::Closed
+            };
             inbox.actor_waker = None;
             inbox.active_remaining_bytes = 0;
             inbox.active_write_in_progress = false;
+            inbox.active_write = None;
             inbox.queued_bytes = 0;
             let pending = std::mem::take(&mut inbox.queue);
-            let waiters = std::mem::take(&mut inbox.close_done_waiters);
-            (pending, waiters)
+            let waiters = if poisoned_only {
+                Vec::new()
+            } else {
+                std::mem::take(&mut inbox.close_done_waiters)
+            };
+            (pending, waiters, poisoned_only)
         };
         self.actor_notify.notify_all();
         for request in pending {
-            request.reply.complete(Err(stdin_closed_failure()));
+            request.reply.complete(Err(if poisoned_only {
+                stdin_poisoned_failure()
+            } else {
+                stdin_closed_failure()
+            }));
         }
         for (_, waker) in waiters {
             waker.wake();
@@ -302,7 +376,7 @@ impl StdinCoordinator {
                     (None, pending, None, Vec::new())
                 }
                 StdinPipeState::Closing => (None, pending, None, Vec::new()),
-                StdinPipeState::Closed => {
+                StdinPipeState::Poisoned | StdinPipeState::Closed => {
                     inbox.pipe = StdinPipeState::Closed;
                     let waiters = std::mem::take(&mut inbox.close_done_waiters);
                     (None, pending, None, waiters)
@@ -340,9 +414,18 @@ impl StdinCoordinator {
                 return Err(stdin_closed_failure());
             }
             inbox.purge_cancelled_queue();
+            let active_remaining = if inbox
+                .active_write
+                .as_ref()
+                .is_some_and(|active| active.reply.is_cancelled())
+            {
+                0
+            } else {
+                inbox.active_remaining_bytes
+            };
             let committed = inbox
                 .written_bytes
-                .saturating_add(inbox.active_remaining_bytes)
+                .saturating_add(active_remaining)
                 .saturating_add(inbox.queued_bytes);
             if bytes.len() > self.stdin_limit.saturating_sub(committed)
                 || inbox.queue.len() >= MAX_QUEUED_STDIN_REQUESTS
@@ -351,6 +434,14 @@ impl StdinCoordinator {
                     "swallowtail.local_process.stdin_limit_exceeded",
                     "Local process input exceeded its host-approved limit",
                 ));
+            }
+            if inbox.is_poisoned() {
+                let drained = inbox.poison_and_drain_queue();
+                drop(inbox);
+                for request in drained {
+                    request.reply.complete(Err(stdin_poisoned_failure()));
+                }
+                return Err(stdin_poisoned_failure());
             }
             if matches!(inbox.pipe, StdinPipeState::Raw(_)) {
                 let StdinPipeState::Raw(stdin) =
@@ -517,13 +608,17 @@ fn run_stdin_actor(coordinator: Arc<StdinCoordinator>, stdin: ChildStdin) {
                     .inbox
                     .lock()
                     .expect("local process stdin lock poisoned");
-                if inbox.close_requested {
+                if inbox.close_requested || inbox.poisoned {
                     return Poll::Ready(None);
                 }
                 while let Some(request) = inbox.queue.pop_front() {
                     inbox.queued_bytes = inbox.queued_bytes.saturating_sub(request.bytes.len());
                     if !request.reply.is_cancelled() {
                         inbox.active_remaining_bytes = request.bytes.len();
+                        inbox.active_write = Some(ActiveStdinWrite {
+                            reply: Arc::clone(&request.reply),
+                            written_bytes: 0,
+                        });
                         return Poll::Ready(Some(request));
                     }
                 }
@@ -553,8 +648,15 @@ fn run_stdin_actor(coordinator: Arc<StdinCoordinator>, stdin: ChildStdin) {
                     inbox.written_bytes += count;
                     inbox.active_remaining_bytes =
                         inbox.active_remaining_bytes.saturating_sub(count);
+                    if let Some(active) = &mut inbox.active_write {
+                        active.written_bytes += count;
+                    }
                     drop(inbox);
                     offset += count;
+                    #[cfg(test)]
+                    if offset < request.bytes.len() {
+                        coordinator.run_after_partial_write_hook(offset);
+                    }
                 }
                 Ok(())
             };
@@ -588,11 +690,29 @@ fn run_stdin_actor(coordinator: Arc<StdinCoordinator>, stdin: ChildStdin) {
                 },
             )
             .await;
-            coordinator
-                .inbox
-                .lock()
-                .expect("local process stdin lock poisoned")
-                .active_remaining_bytes = 0;
+            let (should_poison, drained, close_requested) = {
+                let mut inbox = coordinator
+                    .inbox
+                    .lock()
+                    .expect("local process stdin lock poisoned");
+                let wrote_partial = inbox
+                    .active_write
+                    .as_ref()
+                    .is_some_and(|active| active.written_bytes > 0);
+                inbox.active_remaining_bytes = 0;
+                inbox.active_write = None;
+                let should_poison = !inbox.close_requested
+                    && (inbox.poisoned
+                        || (wrote_partial
+                            && (matches!(outcome, WriteOutcome::Cancelled)
+                                || request.reply.is_cancelled())));
+                let drained = if should_poison {
+                    inbox.poison_and_drain_queue()
+                } else {
+                    Vec::new()
+                };
+                (should_poison, drained, inbox.close_requested)
+            };
             match outcome {
                 WriteOutcome::Finished(result) => request.reply.complete(result),
                 WriteOutcome::Closed => {
@@ -600,6 +720,16 @@ fn run_stdin_actor(coordinator: Arc<StdinCoordinator>, stdin: ChildStdin) {
                     break;
                 }
                 WriteOutcome::Cancelled => {}
+            }
+            if should_poison {
+                for queued in drained {
+                    queued.reply.complete(Err(if close_requested {
+                        stdin_closed_failure()
+                    } else {
+                        stdin_poisoned_failure()
+                    }));
+                }
+                break;
             }
         }
         // Drop the Async<ChildStdin> before marking Closed so EOF is guaranteed
@@ -626,7 +756,7 @@ fn run_blocking_stdin_actor<W: Write + Send + 'static>(
                 .lock()
                 .expect("local process stdin lock poisoned");
             loop {
-                if inbox.close_requested {
+                if inbox.close_requested || inbox.poisoned {
                     break None;
                 }
                 let mut found = None;
@@ -635,6 +765,10 @@ fn run_blocking_stdin_actor<W: Write + Send + 'static>(
                     if !request.reply.is_cancelled() {
                         inbox.active_remaining_bytes = request.bytes.len();
                         inbox.active_write_in_progress = true;
+                        inbox.active_write = Some(ActiveStdinWrite {
+                            reply: Arc::clone(&request.reply),
+                            written_bytes: 0,
+                        });
                         found = Some(request);
                         break;
                     }
@@ -670,30 +804,50 @@ fn run_blocking_stdin_actor<W: Write + Send + 'static>(
                     inbox.written_bytes += count;
                     inbox.active_remaining_bytes =
                         inbox.active_remaining_bytes.saturating_sub(count);
+                    if let Some(active) = &mut inbox.active_write {
+                        active.written_bytes += count;
+                    }
                     offset += count;
                 }
             }
         }
-        let close_requested = {
+        let (close_requested, should_poison, drained) = {
             let mut inbox = coordinator
                 .inbox
                 .lock()
                 .expect("local process stdin lock poisoned");
+            let wrote_partial = inbox
+                .active_write
+                .as_ref()
+                .is_some_and(|active| active.written_bytes > 0);
             inbox.active_remaining_bytes = 0;
             inbox.active_write_in_progress = false;
-            inbox.close_requested
+            inbox.active_write = None;
+            let should_poison = !inbox.close_requested
+                && (inbox.poisoned || (wrote_partial && request.reply.is_cancelled()));
+            let drained = if should_poison {
+                inbox.poison_and_drain_queue()
+            } else {
+                Vec::new()
+            };
+            (inbox.close_requested, should_poison, drained)
         };
         if close_requested {
             request.reply.complete(Err(stdin_closed_failure()));
             break;
         }
-        if request.reply.is_cancelled() {
-            continue;
+        if !request.reply.is_cancelled() {
+            if failed || writer.flush().is_err() {
+                request.reply.complete(Err(stdin_write_failed_failure()));
+            } else {
+                request.reply.complete(Ok(()));
+            }
         }
-        if failed || writer.flush().is_err() {
-            request.reply.complete(Err(stdin_write_failed_failure()));
-        } else {
-            request.reply.complete(Ok(()));
+        if should_poison {
+            for queued in drained {
+                queued.reply.complete(Err(stdin_poisoned_failure()));
+            }
+            break;
         }
     }
     // Drop the writer before marking Closed so close_stdin() only reports Ok(())
@@ -983,6 +1137,13 @@ fn stdin_closed_failure() -> RuntimeFailure {
     )
 }
 
+fn stdin_poisoned_failure() -> RuntimeFailure {
+    failure(
+        "swallowtail.local_process.stdin_poisoned",
+        "Local process input was poisoned by a cancelled partial write",
+    )
+}
+
 fn stdin_write_failed_failure() -> RuntimeFailure {
     failure(
         "swallowtail.local_process.stdin_write_failed",
@@ -1070,6 +1231,7 @@ mod tests {
             inbox: Mutex::new(StdinInbox {
                 pipe: StdinPipeState::ActorRunning,
                 close_requested: false,
+                poisoned: false,
                 queue: VecDeque::new(),
                 actor_waker: None,
                 actor_handle: None,
@@ -1078,12 +1240,15 @@ mod tests {
                 written_bytes: 0,
                 active_remaining_bytes: 0,
                 active_write_in_progress: false,
+                active_write: None,
                 queued_bytes: 0,
             }),
             actor_notify: Condvar::new(),
             stdin_limit,
             blocking_close: true,
             before_raw_drop: Mutex::new(None),
+            #[cfg(unix)]
+            after_partial_write: Mutex::new(None),
         });
         let worker = Arc::clone(&coordinator);
         let handle = thread::Builder::new()
@@ -1456,5 +1621,212 @@ mod tests {
         // Both successful closes strictly imply EOF on the child pipe.
         let status = child.wait().expect("cat exits after stdin EOF");
         assert!(status.success());
+    }
+
+    struct PartialThenStallWriter {
+        state: Arc<BlockingWriterState>,
+        writes: Arc<Mutex<Vec<Vec<u8>>>>,
+        first_call: bool,
+    }
+
+    impl Write for PartialThenStallWriter {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.writes.lock().expect("writes lock").push(buf.to_vec());
+            if self.first_call {
+                self.first_call = false;
+                return Ok(buf.len().min(4));
+            }
+            {
+                let mut entered = self.state.entered.lock().expect("entered lock");
+                *entered = true;
+                self.state.entered_cv.notify_all();
+            }
+            let mut release = self.state.release.lock().expect("release lock");
+            while !*release {
+                release = self.state.release_cv.wait(release).expect("release wait");
+            }
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl Drop for PartialThenStallWriter {
+        fn drop(&mut self) {
+            self.state.dropped.store(true, Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn blocking_cancelled_partial_write_poisons_pipe_and_never_interleaves() {
+        let state = Arc::new(BlockingWriterState {
+            entered: Mutex::new(false),
+            entered_cv: Condvar::new(),
+            release: Mutex::new(false),
+            release_cv: Condvar::new(),
+            dropped: AtomicBool::new(false),
+        });
+        let writes = Arc::new(Mutex::new(Vec::new()));
+        let coordinator = blocking_coordinator_with_writer(
+            PartialThenStallWriter {
+                state: Arc::clone(&state),
+                writes: Arc::clone(&writes),
+                first_call: true,
+            },
+            1024,
+        );
+
+        let first_reply = coordinator
+            .enqueue_write(b"AAAAAAAA".to_vec())
+            .expect("first write enqueues");
+        let first_future = WriteFuture {
+            coordinator: Arc::clone(&coordinator),
+            reply: first_reply,
+        };
+        {
+            let mut entered = state.entered.lock().expect("entered lock");
+            while !*entered {
+                entered = state.entered_cv.wait(entered).expect("entered wait");
+            }
+        }
+        let queued_reply = coordinator
+            .enqueue_write(b"BBBB".to_vec())
+            .expect("queued write enqueues while first is active");
+
+        // Cancel the in-flight partial write after 4 bytes were written, then
+        // unblock the writer so the blocking actor observes the cancellation.
+        drop(first_future);
+        {
+            let mut release = state.release.lock().expect("release lock");
+            *release = true;
+            state.release_cv.notify_all();
+        }
+
+        let queued_err = futures_lite::future::block_on(WriteFuture {
+            coordinator: Arc::clone(&coordinator),
+            reply: queued_reply,
+        })
+        .expect_err("queued write must fail once partial write is cancelled");
+        assert_eq!(
+            queued_err.diagnostic().code(),
+            "swallowtail.local_process.stdin_poisoned"
+        );
+
+        let Err(later_err) = coordinator.enqueue_write(b"CCCC".to_vec()) else {
+            panic!("subsequent write must fail on poisoned pipe");
+        };
+        assert_eq!(
+            later_err.diagnostic().code(),
+            "swallowtail.local_process.stdin_poisoned"
+        );
+
+        coordinator.shutdown_and_join();
+        futures_lite::future::block_on(coordinator.wait_closed_done())
+            .expect("close succeeds once poisoned writer is dropped");
+        assert!(state.dropped.load(Ordering::SeqCst));
+        let recorded = writes.lock().expect("writes lock");
+        assert!(
+            recorded
+                .iter()
+                .all(|chunk| !chunk.contains(&b'B') && !chunk.contains(&b'C')),
+            "queued and subsequent writes must never reach the underlying writer"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unix_cancelled_partial_write_closes_pipe_even_when_write_finishes_first() {
+        use std::io::Read;
+        use std::os::fd::OwnedFd;
+
+        let (mut pipe_read, pipe_write) = std::io::pipe().expect("os pipe");
+        let stdin = ChildStdin::from(OwnedFd::from(pipe_write));
+        let coordinator = StdinCoordinator::new(stdin, 1024 * 1024);
+
+        let partial_state = Arc::new((Mutex::new(None::<usize>), Condvar::new()));
+        let allow_finish = Arc::new((Mutex::new(false), Condvar::new()));
+        {
+            let partial = Arc::clone(&partial_state);
+            let allow = Arc::clone(&allow_finish);
+            *coordinator
+                .after_partial_write
+                .lock()
+                .expect("after_partial_write lock") = Some(Box::new(move |offset| {
+                {
+                    let mut observed = partial.0.lock().expect("partial lock");
+                    *observed = Some(offset);
+                    partial.1.notify_all();
+                }
+                let mut ready = allow.0.lock().expect("allow lock");
+                while !*ready {
+                    ready = allow.1.wait(ready).expect("allow wait");
+                }
+            }));
+        }
+
+        let total = 70 * 1024;
+        let reply = coordinator
+            .enqueue_write(vec![b'A'; total])
+            .expect("write enqueues");
+        let write_future = WriteFuture {
+            coordinator: Arc::clone(&coordinator),
+            reply,
+        };
+
+        let partial_offset = {
+            let mut observed = partial_state.0.lock().expect("partial lock");
+            while observed.is_none() {
+                observed = partial_state.1.wait(observed).expect("partial wait");
+            }
+            observed.expect("partial offset recorded")
+        };
+        assert!(partial_offset > 0 && partial_offset < total);
+
+        // Cancel after partial progress has been accounted for, before write_all
+        // completes the remaining bytes.
+        drop(write_future);
+        assert!(
+            coordinator.inbox.lock().expect("stdin lock").poisoned,
+            "cancelling after partial progress must mark inbox poisoned"
+        );
+
+        // Drain the partial prefix so the remaining bytes fit in one write and
+        // WriteOutcome::Finished wins the race against interrupt.
+        let mut prefix = vec![0u8; partial_offset];
+        pipe_read
+            .read_exact(&mut prefix)
+            .expect("drain partial prefix");
+        {
+            let mut ready = allow_finish.0.lock().expect("allow lock");
+            *ready = true;
+            allow_finish.1.notify_all();
+        }
+
+        // The pipe must reach EOF without close_stdin() even though Finished won
+        // the race after poisoning was committed.
+        let mut rest = Vec::new();
+        pipe_read
+            .read_to_end(&mut rest)
+            .expect("poisoned actor must close pipe and deliver EOF");
+        assert_eq!(
+            partial_offset + rest.len(),
+            total,
+            "WriteOutcome::Finished completed the remaining bytes before closing"
+        );
+
+        let Err(later_err) = coordinator.enqueue_write(b"CCCC".to_vec()) else {
+            panic!("subsequent write must fail on poisoned pipe");
+        };
+        assert_eq!(
+            later_err.diagnostic().code(),
+            "swallowtail.local_process.stdin_poisoned"
+        );
+
+        coordinator.close_nonblocking();
+        futures_lite::future::block_on(coordinator.wait_closed_done())
+            .expect("close succeeds on poisoned pipe");
+        coordinator.shutdown_and_join();
     }
 }

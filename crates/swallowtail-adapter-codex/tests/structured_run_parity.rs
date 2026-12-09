@@ -177,6 +177,7 @@ fn public_deadline_path_times_out_joins_and_releases_materialization() {
         host_services_with(process, &recording, optional_services),
     ))
     .expect("deadline-bound run starts");
+    recording.advance_time(3);
     let terminal = block_on(
         handle
             .take_terminal_outcome()

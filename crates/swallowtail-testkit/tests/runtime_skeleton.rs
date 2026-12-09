@@ -47,7 +47,13 @@ fn every_recording_host_service_exposes_attempted_effects() {
     let time = services.time().expect("time service is registered");
     assert_eq!(time.now(), MonotonicInstant::from_ticks(17));
     let deadline = Deadline::at(MonotonicInstant::from_ticks(20));
-    let observation = poll_immediate(time.wait_until(deadline));
+    let mut wait = time.wait_until(deadline);
+    assert!(matches!(
+        swallowtail_testkit::poll_fixture_once(&mut wait),
+        std::task::Poll::Pending
+    ));
+    recording.advance_time(3);
+    let observation = poll_immediate(wait);
     assert_eq!(observation.deadline(), deadline);
     assert_eq!(observation.observed_at(), deadline.instant());
 

@@ -1,7 +1,8 @@
 use crate::{
     CommonContract, ConformanceAssertion, ConformanceReport, ProfilePreflightFixture,
-    RecordedHostCall, RecordingHostServices, SyntheticProfile, poll_immediate,
+    RecordedHostCall, RecordingHostServices, SyntheticProfile, poll_fixture_once, poll_immediate,
 };
+use std::task::Poll;
 use swallowtail_runtime::{Deadline, ExecutableRef, MonotonicInstant, ProcessRequest, ScopeId};
 
 pub(crate) fn run() -> ConformanceReport {
@@ -19,12 +20,14 @@ pub(crate) fn run_with_common_contract(common: &CommonContract) -> ConformanceRe
     let recording = RecordingHostServices::default();
     let services = recording.services();
     let deadline = Deadline::at(MonotonicInstant::from_ticks(25));
-    poll_immediate(
-        services
-            .time()
-            .expect("time service is available")
-            .wait_until(deadline),
-    );
+    let mut wait = services
+        .time()
+        .expect("time service is available")
+        .wait_until(deadline);
+    assert!(matches!(poll_fixture_once(&mut wait), Poll::Pending));
+    recording.advance_time(8);
+    let observation = poll_immediate(wait);
+    assert_eq!(observation.observed_at(), deadline.instant());
     let request = ProcessRequest::new(
         ExecutableRef::new("fixture-one-shot-executable").expect("reference is valid"),
     );

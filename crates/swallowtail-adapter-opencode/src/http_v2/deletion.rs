@@ -313,3 +313,194 @@ fn with_cleanup(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use futures_executor::block_on;
+    use std::collections::BTreeMap;
+    use std::future::poll_fn;
+    use std::sync::atomic::Ordering;
+    use std::task::Poll;
+    use swallowtail_core::{
+        AccessProfileId, AccessStatus, CancellationScope, Capability, CapabilityProfile,
+        CapabilityRequirement, ConfiguredInstance, ConfiguredInstanceId, CredentialState,
+        EndpointAuthorization, EntitlementState, ExecutionHostId, HarnessConfigurationPosture,
+        InstanceOwnership, InstancePolicyId, InstanceRevision, InstanceTargetRef, ProtocolFacadeId,
+        ProviderSessionActivityEvidence, ProviderSessionBindingOrigin,
+        ProviderSessionCancellationPosture, ProviderSessionInitialStateRequirement,
+        RuntimeReadiness, SessionRef, SupportAuthority,
+    };
+    use swallowtail_runtime::{
+        BoxFuture, CancellationControl, Deadline, DeadlineObservation, MonotonicInstant,
+        PreparedAccessEvidence, ProviderSessionManagementBinding, TimeService, WorkingResourceRef,
+    };
+
+    struct FixedClock(u64);
+
+    impl TimeService for FixedClock {
+        fn now(&self) -> MonotonicInstant {
+            MonotonicInstant::from_ticks(self.0)
+        }
+
+        fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
+            let now = self.0;
+            if now >= deadline.instant().ticks() {
+                Box::pin(std::future::ready(DeadlineObservation::new(
+                    deadline,
+                    MonotonicInstant::from_ticks(now),
+                )))
+            } else {
+                Box::pin(std::future::pending())
+            }
+        }
+    }
+
+    fn host_id() -> ExecutionHostId {
+        ExecutionHostId::new("host-1").unwrap()
+    }
+
+    fn test_agreement(deadline: Option<Deadline>) -> ProviderSessionManagementAgreement {
+        let driver = crate::opencode_http_descriptor();
+        let access_id = AccessProfileId::new("access-1").unwrap();
+        let authority = SupportAuthority::ProviderSupported;
+        let version_binding =
+            crate::opencode_server_binding(crate::selection::OPENCODE_BASELINE_VERSION).unwrap();
+        let instance = ConfiguredInstance::new(
+            ConfiguredInstanceId::new("inst-1").unwrap(),
+            InstanceRevision::new("one").unwrap(),
+            driver.identity().id().clone(),
+            host_id(),
+            InstanceTargetRef::new("opencode-test").unwrap(),
+            InstanceOwnership::ExternalAttached,
+            access_id.clone(),
+            authority,
+            ProtocolFacadeId::new(crate::selection::HTTP_FACADE_ID).unwrap(),
+            InstancePolicyId::new("del-test").unwrap(),
+            CapabilityProfile::new([
+                CapabilityRequirement::new(Capability::ProviderSessionDelete, []),
+                CapabilityRequirement::new(Capability::ProviderDurableRetention, []),
+                crate::prepared::working_resource_capability(ResourceAccess::Read),
+            ]),
+        )
+        .with_interface_versions([version_binding])
+        .with_harness_configuration_posture(HarnessConfigurationPosture::Ambient);
+        let access_evidence = PreparedAccessEvidence::caller_asserted(AccessStatus::new(
+            access_id,
+            CredentialState::Ready,
+            EntitlementState::Available,
+            EndpointAuthorization::Allowed,
+            RuntimeReadiness::Ready,
+            authority,
+        ));
+        let binding = ProviderSessionManagementBinding::from_bound_session(
+            SessionRef::new("ses_del_1").unwrap(),
+            &driver,
+            &instance,
+            access_evidence,
+            Some(WorkingResourceRef::new("res-1").unwrap()),
+            ProviderSessionBindingOrigin::Created,
+        )
+        .unwrap();
+        ProviderSessionManagementAgreement::new(
+            binding,
+            ProviderSessionManagementAction::Delete(
+                ProviderSessionDeletionStrength::ProviderDataDeleted,
+            ),
+            ProviderSessionInitialStateRequirement::UnarchivedOrArchived,
+            ProviderSessionAffectedScope::ProviderDefinedDescendants,
+            ProviderSessionActivityEvidence::CallerAssertedInactive,
+            ProviderSessionCancellationPosture::BeforeDispatchOnly,
+            deadline,
+        )
+    }
+
+    #[test]
+    fn cancelled_or_expired_checks_cancellation_deadline_and_time_service() {
+        let services_without_time = HostServices::new(host_id());
+        let cancel = ImmediateCancellation::new(CancellationScope::InteractiveSession);
+        let no_deadline = test_agreement(None);
+        assert!(!cancelled_or_expired(&no_deadline, &cancel, &services_without_time).unwrap());
+
+        let with_deadline = test_agreement(Some(Deadline::at(MonotonicInstant::from_ticks(100))));
+        assert_eq!(
+            cancelled_or_expired(&with_deadline, &cancel, &services_without_time)
+                .unwrap_err()
+                .diagnostic()
+                .code(),
+            "swallowtail.opencode.v2.lifecycle.time_service_missing"
+        );
+
+        let before = HostServices::new(host_id()).with_time(Arc::new(FixedClock(50)));
+        assert!(!cancelled_or_expired(&with_deadline, &cancel, &before).unwrap());
+
+        let at_deadline = HostServices::new(host_id()).with_time(Arc::new(FixedClock(100)));
+        assert!(cancelled_or_expired(&with_deadline, &cancel, &at_deadline).unwrap());
+
+        block_on(cancel.request()).unwrap();
+        assert!(cancelled_or_expired(&with_deadline, &cancel, &services_without_time).unwrap());
+    }
+
+    #[test]
+    fn wait_after_dispatch_drains_work_and_marks_interrupted() {
+        let services = HostServices::new(host_id()).with_time(Arc::new(FixedClock(100)));
+        let agreement = test_agreement(Some(Deadline::at(MonotonicInstant::from_ticks(100))));
+        let cancel = ImmediateCancellation::new(CancellationScope::InteractiveSession);
+        let aborted = Arc::new(AtomicBool::new(false));
+        let mut yielded = false;
+        let work = poll_fn(|_| {
+            if yielded {
+                Poll::Ready(Ok(HttpResponse {
+                    status: 204,
+                    headers: BTreeMap::new(),
+                    body: Vec::new(),
+                }))
+            } else {
+                yielded = true;
+                Poll::Pending
+            }
+        });
+        let (result, interrupted) = block_on(wait_after_dispatch(
+            work,
+            &agreement,
+            &cancel,
+            &services,
+            Arc::clone(&aborted),
+        ))
+        .unwrap();
+        assert!(interrupted);
+        assert!(aborted.load(Ordering::SeqCst));
+        assert_eq!(result.unwrap().status, 204);
+    }
+
+    #[test]
+    fn with_cleanup_attaches_only_degraded_or_failed_diagnostics() {
+        let agreement = test_agreement(None);
+        let action = agreement.action();
+        let base = outcome(
+            &agreement,
+            ProviderSessionManagementEffect::applied(
+                action,
+                ProviderSessionAffectedScope::ProviderDefinedDescendants,
+            ),
+        );
+        assert!(
+            with_cleanup(base.clone(), CleanupOutcome::Clean)
+                .diagnostic()
+                .is_none()
+        );
+        assert!(
+            with_cleanup(base.clone(), CleanupOutcome::NotApplicable)
+                .diagnostic()
+                .is_none()
+        );
+        let degraded = with_cleanup(
+            base,
+            CleanupOutcome::Failed(SafeDiagnostic::new("test.cleanup", "cleanup failed")),
+        );
+        assert_eq!(
+            degraded.diagnostic().map(SafeDiagnostic::code),
+            Some("test.cleanup")
+        );
+    }
+}

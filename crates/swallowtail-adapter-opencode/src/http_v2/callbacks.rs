@@ -1,5 +1,5 @@
 use super::events::{V2FormFieldKind, V2FormOption, V2FormRequest, V2PermissionRequest};
-use super::{complete_before_deadline, delete, execute_tracked, post};
+use super::{delete, execute_tracked, post};
 use crate::driver::callback::permission_namespace;
 use crate::failure::failure;
 use crate::managed::ControlEndpoint;
@@ -18,7 +18,7 @@ use swallowtail_runtime::{
     CleanupOutcome, Deadline, HarnessQuestionId, HarnessQuestionOptionId,
     HarnessUserInputChoiceMode, HarnessUserInputOption, HarnessUserInputQuestion,
     HarnessUserInputQuestionKind, HarnessUserInputRequest, HarnessUserInputResponse, HostServices,
-    OperationContent, RuntimeFailure, ScopeId,
+    OperationContent, RuntimeFailure, ScopeId, TeardownTimer,
 };
 use swallowtail_transport_http::HttpRequest;
 
@@ -361,22 +361,11 @@ impl V2CallbackHub {
         timeout_code: &'static str,
         timeout_message: &'static str,
     ) -> Result<(), RuntimeFailure> {
-        let deadline = services
-            .time()
-            .map(|time| Deadline::at(time.now().saturating_add_duration(budget)));
-        let drain_aborted = Arc::new(AtomicBool::new(false));
-        complete_before_deadline(
-            async {
-                self.wait_drained().await;
-                Ok(())
-            },
-            deadline,
-            services,
-            drain_aborted,
-            timeout_code,
-            timeout_message,
-        )
-        .await
+        let mut timer = TeardownTimer::from_services(services, budget);
+        match timer.race(self.wait_drained()).await {
+            Some(()) => Ok(()),
+            None => Err(failure(timeout_code, timeout_message)),
+        }
     }
 }
 

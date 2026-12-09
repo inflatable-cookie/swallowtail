@@ -305,3 +305,100 @@ fn operation_failure(
 ) -> ProviderSessionOperationFailure {
     ProviderSessionOperationFailure::new(stage, error.diagnostic().clone())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_session(parent_id: Option<&str>, archived: Option<u64>) -> Session {
+        Session {
+            id: "ses_abc-1.2~3".to_owned(),
+            model: None,
+            permissions: None,
+            title: Some("Title".to_owned()),
+            parent_id: parent_id.map(str::to_owned),
+            outcome: Some(SessionOutcome::Succeeded),
+            time: SessionTime {
+                updated: 1_700_000_000_000,
+                busy: None,
+                idle: Some(1_700_000_000_000),
+                archived,
+            },
+            location: Location {
+                directory: "/work".to_owned(),
+            },
+        }
+    }
+
+    #[test]
+    fn validates_session_ids_and_builds_paths() {
+        let ok = SessionRef::new("ses_abc-1.2~3").unwrap();
+        assert_eq!(session_path(&ok).unwrap(), "/api/session/ses_abc-1.2~3");
+        assert!(session_ref("ses_123".to_owned()).is_ok());
+
+        for bad in ["other_1", "ses/traversal", "ses?query=1", "ses with space"] {
+            assert_eq!(
+                check_id(bad)
+                    .expect_err("invalid session id")
+                    .diagnostic()
+                    .code(),
+                "swallowtail.opencode.v2.malformed",
+                "id {bad:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn scope_key_separates_endpoint_and_directory_boundaries() {
+        let a = scope_key("http://127.0.0.1:4096", "/work/a");
+        let b = scope_key("http://127.0.0.1:4096/", "work/a");
+        assert!(a.ends_with(':'));
+        assert_ne!(a, b);
+        assert_eq!(a, scope_key("http://127.0.0.1:4096", "/work/a"));
+    }
+
+    #[test]
+    fn session_activity_and_availability_follow_precedence() {
+        let mut active_map = BTreeMap::new();
+        active_map.insert("ses_abc-1.2~3".to_owned(), Active::Running);
+
+        // Archived beats parent_id and active
+        let archived_child = sample_session(Some("ses_parent"), Some(100));
+        let act = archived_child.activity(&active_map);
+        assert_eq!(act, ProviderSessionActivityState::Active);
+        assert_eq!(
+            archived_child.availability(act),
+            ProviderSessionImportAvailability::Unavailable(
+                ProviderSessionImportUnavailableReason::Archived
+            )
+        );
+
+        // Child session (parent_id) beats active
+        let child = sample_session(Some("ses_parent"), None);
+        assert_eq!(
+            child.availability(ProviderSessionActivityState::Active),
+            ProviderSessionImportAvailability::Unavailable(
+                ProviderSessionImportUnavailableReason::ProviderReportedUnavailable
+            )
+        );
+
+        // Active root session is unavailable(Active)
+        let root = sample_session(None, None);
+        assert_eq!(
+            root.availability(ProviderSessionActivityState::Active),
+            ProviderSessionImportAvailability::Unavailable(
+                ProviderSessionImportUnavailableReason::Active
+            )
+        );
+
+        // Inactive non-archived root session is available
+        assert_eq!(
+            root.activity(&BTreeMap::new()),
+            ProviderSessionActivityState::Inactive
+        );
+        assert_eq!(
+            root.availability(ProviderSessionActivityState::Inactive),
+            ProviderSessionImportAvailability::Available
+        );
+    }
+}

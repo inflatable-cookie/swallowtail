@@ -1,9 +1,8 @@
 use super::OpenCodePreparationProbe;
+use crate::driver::{Interrupt, OnInterrupt, race_with_wait};
 use std::future::Future;
-use std::future::poll_fn;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::task::Poll;
+use std::sync::atomic::AtomicBool;
 use swallowtail_runtime::{HostServices, RuntimeFailure};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -42,38 +41,27 @@ pub(super) async fn complete_probe_work_outcome<T, F>(
 where
     F: Future<Output = Result<T, RuntimeFailure>>,
 {
-    let mut work = Box::pin(work);
-    let mut deadline = services
+    let deadline = services
         .time()
         .expect("validated time service")
         .wait_until(probe.deadline);
-    let mut cancellation = probe.cancellation.wait_requested();
-    let mut terminal = None;
-    let result = poll_fn(|context| {
-        if let Poll::Ready(result) = work.as_mut().poll(context) {
-            return Poll::Ready(Some(result));
-        }
-        if terminal.is_none() {
-            let fired = if cancellation.as_mut().poll(context).is_ready() {
-                Some(ProbeTerminal::Cancelled)
-            } else if deadline.as_mut().poll(context).is_ready() {
-                Some(ProbeTerminal::TimedOut)
-            } else {
-                None
-            };
-            if let Some(kind) = fired {
-                terminal = Some(kind);
-                cancelled.store(true, Ordering::SeqCst);
-                match on_interrupt {
-                    ProbeInterrupt::Abandon => return Poll::Ready(None),
-                    ProbeInterrupt::Drain => context.waker().wake_by_ref(),
-                }
-            }
-        }
-        Poll::Pending
-    })
+    let mode = match on_interrupt {
+        ProbeInterrupt::Abandon => OnInterrupt::Abandon,
+        ProbeInterrupt::Drain => OnInterrupt::Drain,
+    };
+    let race = race_with_wait(
+        work,
+        Some(probe.cancellation.wait_requested()),
+        Some(deadline),
+        &cancelled,
+        mode,
+    )
     .await;
-    (result, terminal)
+    let terminal = race.interrupt.map(|interrupt| match interrupt {
+        Interrupt::Cancelled => ProbeTerminal::Cancelled,
+        Interrupt::Deadline => ProbeTerminal::TimedOut,
+    });
+    (race.value, terminal)
 }
 
 pub(super) fn terminal_failure(terminal: ProbeTerminal) -> RuntimeFailure {

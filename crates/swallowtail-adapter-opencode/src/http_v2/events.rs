@@ -555,3 +555,523 @@ fn provider_request_invalid() -> RuntimeFailure {
         "OpenCode v2 provider request was malformed",
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    const SESSION: &str = "ses_test_01";
+
+    fn parse(value: Value) -> Result<V2Event, RuntimeFailure> {
+        let bytes = serde_json::to_vec(&value).expect("serialize test event");
+        parse_event(&bytes, SESSION)
+    }
+
+    fn tokens_json() -> Value {
+        json!({
+            "input": 10,
+            "output": 20,
+            "reasoning": 5,
+            "cache": { "read": 3, "write": 2 }
+        })
+    }
+
+    #[test]
+    fn rejects_malformed_envelopes_and_uncorrelated_events() {
+        assert_eq!(
+            parse_event(b"not-json", SESSION)
+                .unwrap_err()
+                .diagnostic()
+                .code(),
+            "swallowtail.opencode.v2.event_invalid"
+        );
+        assert_eq!(
+            parse(json!({"data": {}})).unwrap_err().diagnostic().code(),
+            "swallowtail.opencode.v2.event_invalid"
+        );
+        assert_eq!(
+            parse(json!({"type": "server.connected"}))
+                .unwrap_err()
+                .diagnostic()
+                .code(),
+            "swallowtail.opencode.v2.event_invalid"
+        );
+        assert_eq!(
+            parse(json!({"type": "server.connected", "data": "not-an-object"}))
+                .unwrap_err()
+                .diagnostic()
+                .code(),
+            "swallowtail.opencode.v2.event_invalid"
+        );
+        assert_eq!(
+            parse(json!({"type": "location.shutdown", "data": null}))
+                .unwrap_err()
+                .diagnostic()
+                .code(),
+            "swallowtail.opencode.v2.event_invalid"
+        );
+        assert_eq!(
+            parse(json!({"type": "session.execution.started", "data": "bad"}))
+                .unwrap_err()
+                .diagnostic()
+                .code(),
+            "swallowtail.opencode.v2.event_invalid"
+        );
+        assert_eq!(
+            parse(json!({"type": "session.execution.started", "data": {}}))
+                .unwrap_err()
+                .diagnostic()
+                .code(),
+            "swallowtail.opencode.v2.event_unknown"
+        );
+    }
+
+    #[test]
+    fn classifies_connected_server_wide_and_foreign_events() {
+        assert_eq!(
+            parse(json!({"type": "server.connected", "data": {}})).unwrap(),
+            V2Event::Connected
+        );
+        for kind in [
+            "location.shutdown",
+            "pty.created",
+            "persistent-pty.closed",
+            "shell.output",
+            "tui.refresh",
+            "experimental.flag",
+            "rpc.call",
+        ] {
+            assert_eq!(
+                parse(json!({"type": kind, "data": {}})).unwrap(),
+                V2Event::Foreign,
+                "server-wide event {kind}"
+            );
+        }
+        assert_eq!(
+            parse(json!({
+                "type": "session.execution.started",
+                "data": { "sessionID": "ses_other" }
+            }))
+            .unwrap(),
+            V2Event::Foreign
+        );
+        assert_eq!(
+            parse(json!({
+                "type": "form.created",
+                "data": { "form": { "sessionID": "ses_other" } }
+            }))
+            .unwrap(),
+            V2Event::Foreign
+        );
+    }
+
+    #[test]
+    fn parses_core_execution_text_reasoning_tool_and_step_events() {
+        assert_eq!(
+            parse(json!({
+                "type": "session.inbox.delivered",
+                "data": { "sessionID": SESSION, "inboxID": "msg_1" }
+            }))
+            .unwrap(),
+            V2Event::InboxDelivered {
+                inbox_id: "msg_1".to_owned()
+            }
+        );
+        assert_eq!(
+            parse(json!({
+                "type": "session.inbox.cancelled",
+                "data": { "sessionID": SESSION, "inboxID": "msg_1" }
+            }))
+            .unwrap(),
+            V2Event::InboxCancelled {
+                inbox_id: "msg_1".to_owned()
+            }
+        );
+        assert_eq!(
+            parse(json!({
+                "type": "session.execution.started",
+                "data": { "sessionID": SESSION }
+            }))
+            .unwrap(),
+            V2Event::ExecutionStarted
+        );
+        assert_eq!(
+            parse(json!({
+                "type": "session.execution.succeeded",
+                "data": { "sessionID": SESSION }
+            }))
+            .unwrap(),
+            V2Event::ExecutionSucceeded
+        );
+        assert_eq!(
+            parse(json!({
+                "type": "session.execution.failed",
+                "data": {
+                    "sessionID": SESSION,
+                    "error": { "type": "api_error", "message": "upstream 500" }
+                }
+            }))
+            .unwrap(),
+            V2Event::ExecutionFailed
+        );
+        for (raw, expected) in [
+            ("user", InterruptReason::User),
+            ("shutdown", InterruptReason::Shutdown),
+            ("superseded", InterruptReason::Superseded),
+            ("inactivity", InterruptReason::Inactivity),
+        ] {
+            assert_eq!(
+                parse(json!({
+                    "type": "session.execution.interrupted",
+                    "data": { "sessionID": SESSION, "reason": raw }
+                }))
+                .unwrap(),
+                V2Event::ExecutionInterrupted { reason: expected }
+            );
+        }
+        assert_eq!(
+            parse(json!({
+                "type": "session.step.ended",
+                "data": {
+                    "sessionID": SESSION,
+                    "assistantMessageID": "msg_asst_1",
+                    "tokens": tokens_json()
+                }
+            }))
+            .unwrap(),
+            V2Event::StepEnded {
+                assistant_message_id: "msg_asst_1".to_owned(),
+                usage: TokenUsage::new(Some(10), Some(20))
+                    .with_reasoning_tokens(Some(5))
+                    .with_cache_tokens(Some(3), Some(2)),
+            }
+        );
+        assert_eq!(
+            parse(json!({
+                "type": "session.step.failed",
+                "data": {
+                    "sessionID": SESSION,
+                    "assistantMessageID": "msg_asst_2"
+                }
+            }))
+            .unwrap(),
+            V2Event::StepFailed {
+                assistant_message_id: "msg_asst_2".to_owned(),
+                usage: None,
+            }
+        );
+        assert_eq!(
+            parse(json!({
+                "type": "session.text.delta",
+                "data": {
+                    "sessionID": SESSION,
+                    "assistantMessageID": "msg_a",
+                    "ordinal": 0,
+                    "delta": "hi"
+                }
+            }))
+            .unwrap(),
+            V2Event::TextDelta {
+                assistant_message_id: "msg_a".to_owned(),
+                ordinal: 0,
+                delta: "hi".to_owned(),
+            }
+        );
+        assert_eq!(
+            parse(json!({
+                "type": "session.tool.input.started",
+                "data": {
+                    "sessionID": SESSION,
+                    "assistantMessageID": "msg_a",
+                    "id": "call_1",
+                    "name": "read"
+                }
+            }))
+            .unwrap(),
+            V2Event::ToolStarted {
+                assistant_message_id: "msg_a".to_owned(),
+                id: "call_1".to_owned(),
+                name: "read".to_owned(),
+            }
+        );
+        assert_eq!(
+            parse(json!({
+                "type": "session.moved",
+                "data": { "sessionID": SESSION, "location": { "directory": "/tmp/work" } }
+            }))
+            .unwrap(),
+            V2Event::SessionMoved {
+                directory: "/tmp/work".to_owned()
+            }
+        );
+        assert_eq!(
+            parse(json!({
+                "type": "session.usage.updated",
+                "data": { "sessionID": SESSION, "tokens": tokens_json() }
+            }))
+            .unwrap(),
+            V2Event::SessionUsageUpdated
+        );
+    }
+
+    #[test]
+    fn rejects_malformed_event_fields_and_unsafe_ids() {
+        // Bad execution.failed error object
+        assert!(
+            parse(json!({
+                "type": "session.execution.failed",
+                "data": { "sessionID": SESSION, "error": { "type": "x" } }
+            }))
+            .is_err()
+        );
+        // Unknown interrupt reason
+        assert!(
+            parse(json!({
+                "type": "session.execution.interrupted",
+                "data": { "sessionID": SESSION, "reason": "other" }
+            }))
+            .is_err()
+        );
+        // Relative directory in session.moved
+        assert!(
+            parse(json!({
+                "type": "session.moved",
+                "data": { "sessionID": SESSION, "location": { "directory": "relative/path" } }
+            }))
+            .is_err()
+        );
+        // Missing msg_ prefix or path-traversal IDs
+        for bad_id in ["", ".", "..", "other_1", "msg_bad/slash", "msg_bad space"] {
+            assert!(
+                parse(json!({
+                    "type": "session.inbox.delivered",
+                    "data": { "sessionID": SESSION, "inboxID": bad_id }
+                }))
+                .is_err(),
+                "expected bad_id {bad_id:?} to be rejected"
+            );
+        }
+        // Missing tokens.cache field
+        assert!(
+            parse(json!({
+                "type": "session.step.ended",
+                "data": {
+                    "sessionID": SESSION,
+                    "assistantMessageID": "msg_1",
+                    "tokens": { "input": 1, "output": 2, "reasoning": 0 }
+                }
+            }))
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn enforces_oversized_id_text_list_and_unknown_event_bounds() {
+        // ID length boundary: 1024 accepted, 1025 rejected
+        let ok_id = format!("msg_{}", "a".repeat(1020));
+        let too_long_id = format!("msg_{}", "a".repeat(1021));
+        assert!(
+            parse(json!({
+                "type": "session.inbox.delivered",
+                "data": { "sessionID": SESSION, "inboxID": ok_id }
+            }))
+            .is_ok()
+        );
+        assert!(
+            parse(json!({
+                "type": "session.inbox.delivered",
+                "data": { "sessionID": SESSION, "inboxID": too_long_id }
+            }))
+            .is_err()
+        );
+
+        // Text length boundary: 4096 accepted, 4097 rejected
+        let ok_text = "x".repeat(MAXIMUM_TEXT_BYTES);
+        let too_long_text = "x".repeat(MAXIMUM_TEXT_BYTES + 1);
+        assert!(
+            parse(json!({
+                "type": "session.tool.input.started",
+                "data": {
+                    "sessionID": SESSION,
+                    "assistantMessageID": "msg_1",
+                    "id": "call_1",
+                    "name": ok_text
+                }
+            }))
+            .is_ok()
+        );
+        assert!(
+            parse(json!({
+                "type": "session.tool.input.started",
+                "data": {
+                    "sessionID": SESSION,
+                    "assistantMessageID": "msg_1",
+                    "id": "call_1",
+                    "name": too_long_text
+                }
+            }))
+            .is_err()
+        );
+
+        // List length boundary on permission.asked resources: 32 accepted, 33 rejected
+        let ok_resources: Vec<String> = (0..MAXIMUM_LIST_ITEMS).map(|i| format!("r{i}")).collect();
+        let too_many_resources: Vec<String> =
+            (0..=MAXIMUM_LIST_ITEMS).map(|i| format!("r{i}")).collect();
+        assert!(
+            parse(json!({
+                "type": "permission.asked",
+                "data": {
+                    "sessionID": SESSION,
+                    "id": "per_1",
+                    "action": "write",
+                    "resources": ok_resources
+                }
+            }))
+            .is_ok()
+        );
+        assert_eq!(
+            parse(json!({
+                "type": "permission.asked",
+                "data": {
+                    "sessionID": SESSION,
+                    "id": "per_1",
+                    "action": "write",
+                    "resources": too_many_resources
+                }
+            }))
+            .unwrap_err()
+            .diagnostic()
+            .code(),
+            "swallowtail.opencode.v2.provider_request_invalid"
+        );
+
+        // Unknown session.* event name boundary: <= 80 lowercase chars -> Unknown; > 80 or uppercase -> Ignored
+        let ok_unknown = format!("session.{}", "a".repeat(72));
+        let too_long_unknown = format!("session.{}", "a".repeat(73));
+        assert_eq!(
+            parse(json!({ "type": ok_unknown, "data": { "sessionID": SESSION } })).unwrap(),
+            V2Event::Unknown(ok_unknown)
+        );
+        assert_eq!(
+            parse(json!({ "type": too_long_unknown, "data": { "sessionID": SESSION } })).unwrap(),
+            V2Event::Ignored
+        );
+        assert_eq!(
+            parse(json!({ "type": "session.UpperCase", "data": { "sessionID": SESSION } }))
+                .unwrap(),
+            V2Event::Ignored
+        );
+    }
+
+    #[test]
+    fn validates_form_and_permission_provider_requests() {
+        let valid_form = parse(json!({
+            "type": "form.created",
+            "data": {
+                "form": {
+                    "sessionID": SESSION,
+                    "id": "frm_1",
+                    "title": "Confirm",
+                    "fields": [
+                        { "key": "note", "type": "string", "title": "Note", "description": null },
+                        {
+                            "key": "choice",
+                            "type": "string",
+                            "custom": true,
+                            "options": [
+                                { "value": "a", "label": "Alpha", "description": "First" }
+                            ]
+                        },
+                        {
+                            "key": "tags",
+                            "type": "multiselect",
+                            "options": [
+                                { "value": "x", "label": "X" },
+                                { "value": "y", "label": "Y" }
+                            ]
+                        }
+                    ]
+                }
+            }
+        }))
+        .unwrap();
+        let V2Event::FormCreated(form) = valid_form else {
+            panic!("expected FormCreated");
+        };
+        assert_eq!(form.id, "frm_1");
+        assert_eq!(form.fields.len(), 3);
+        assert_eq!(form.fields[0].kind, V2FormFieldKind::StringText);
+        assert!(matches!(
+            form.fields[1].kind,
+            V2FormFieldKind::StringChoice {
+                allow_other: true,
+                ..
+            }
+        ));
+        assert!(matches!(
+            form.fields[2].kind,
+            V2FormFieldKind::Multiselect {
+                allow_other: false,
+                ..
+            }
+        ));
+
+        // Reject hidden fields, non-empty `when`, duplicate field keys, duplicate options, >32 fields
+        let bad_forms = [
+            json!({ "sessionID": SESSION, "id": "frm_1", "title": "T", "fields": [] }),
+            json!({
+                "sessionID": SESSION, "id": "frm_1", "title": "T",
+                "fields": [{ "key": "k", "type": "string", "hidden": true }]
+            }),
+            json!({
+                "sessionID": SESSION, "id": "frm_1", "title": "T",
+                "fields": [{ "key": "k", "type": "string", "when": ["a"] }]
+            }),
+            json!({
+                "sessionID": SESSION, "id": "frm_1", "title": "T",
+                "fields": [
+                    { "key": "dup", "type": "string" },
+                    { "key": "dup", "type": "string" }
+                ]
+            }),
+            json!({
+                "sessionID": SESSION, "id": "frm_1", "title": "T",
+                "fields": [{ "key": "m", "type": "multiselect" }]
+            }),
+            json!({
+                "sessionID": SESSION, "id": "frm_1", "title": "T",
+                "fields": [{
+                    "key": "c", "type": "string",
+                    "options": [
+                        { "value": "same", "label": "One" },
+                        { "value": "same", "label": "Two" }
+                    ]
+                }]
+            }),
+        ];
+        for bad in bad_forms {
+            assert_eq!(
+                parse(json!({ "type": "form.created", "data": { "form": bad } }))
+                    .unwrap_err()
+                    .diagnostic()
+                    .code(),
+                "swallowtail.opencode.v2.provider_request_invalid"
+            );
+        }
+
+        let too_many_fields: Vec<Value> = (0..=MAXIMUM_LIST_ITEMS)
+            .map(|i| json!({ "key": format!("k{i}"), "type": "string" }))
+            .collect();
+        assert_eq!(
+            parse(json!({
+                "type": "form.created",
+                "data": { "form": { "sessionID": SESSION, "id": "frm_1", "title": "T", "fields": too_many_fields } }
+            }))
+            .unwrap_err()
+            .diagnostic()
+            .code(),
+            "swallowtail.opencode.v2.provider_request_invalid"
+        );
+    }
+}

@@ -20,7 +20,7 @@ struct Model {
     variants: BTreeSet<String>,
 }
 
-#[derive(Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub(crate) struct ModelRef {
     id: String,
     #[serde(rename = "providerID")]
@@ -317,4 +317,143 @@ fn variants(rows: Vec<Variant>) -> Result<BTreeSet<String>, RuntimeFailure> {
         }
     }
     Ok(variants)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wire_model(provider_id: &str, id: &str, enabled: bool, kind: Option<&str>) -> WireModel {
+        WireModel {
+            id: id.to_owned(),
+            provider_id: provider_id.to_owned(),
+            name: format!("{provider_id}/{id}"),
+            kind: kind.map(str::to_owned),
+            enabled,
+            capabilities: Capabilities { tools: true },
+            limit: Limits {
+                input: Some(128_000),
+                output: 8_192,
+            },
+            variants: vec![Variant {
+                id: "high".to_owned(),
+            }],
+        }
+    }
+
+    #[test]
+    fn model_ref_canonicalizes_omitted_variant_as_default() {
+        let omitted = ModelRef::configured("openai".to_owned(), "gpt-5".to_owned());
+        let explicit_default = ModelRef {
+            id: "gpt-5".to_owned(),
+            provider_id: "openai".to_owned(),
+            variant: Some("default".to_owned()),
+        };
+        let explicit_high = ModelRef {
+            id: "gpt-5".to_owned(),
+            provider_id: "openai".to_owned(),
+            variant: Some("high".to_owned()),
+        };
+        let other_model = ModelRef::configured("openai".to_owned(), "gpt-4".to_owned());
+
+        assert!(omitted.matches_current(&explicit_default));
+        assert!(explicit_default.matches_current(&omitted));
+        assert!(!omitted.matches_current(&explicit_high));
+        assert!(!omitted.matches_current(&other_model));
+    }
+
+    #[test]
+    fn project_filters_disabled_and_non_chat_models_and_resolves_variants() {
+        let chat = wire_model("openai", "gpt-5", true, Some("chat"));
+        let disabled = wire_model("openai", "gpt-disabled", false, Some("chat"));
+        let embedding = wire_model("openai", "embed-1", true, Some("embedding"));
+        let default = wire_model("openai", "gpt-5", true, Some("chat"));
+
+        let catalogue = ModelCatalogue::project(
+            "/work".to_owned(),
+            vec![chat, disabled, embedding],
+            Some(default),
+        )
+        .unwrap();
+
+        assert_eq!(catalogue.directory(), "/work");
+        assert_eq!(catalogue.entries().len(), 1);
+        let entry = catalogue.entries().next().unwrap();
+        assert!(entry.metadata().is_default());
+
+        let provider = ProviderId::new("openai").unwrap();
+        let model = ModelId::new("gpt-5").unwrap();
+        assert_eq!(
+            catalogue.select(&provider, &model, Some("high")).unwrap(),
+            ModelRef {
+                id: "gpt-5".to_owned(),
+                provider_id: "openai".to_owned(),
+                variant: Some("high".to_owned()),
+            }
+        );
+        assert_eq!(
+            catalogue
+                .select(&provider, &model, Some("missing"))
+                .expect_err("missing variant")
+                .diagnostic()
+                .code(),
+            "swallowtail.opencode.v2.model_unavailable"
+        );
+    }
+
+    #[test]
+    fn project_rejects_duplicate_models_invalid_variants_and_snapshot_drift() {
+        // Duplicate (provider_id, id)
+        let dup_a = wire_model("openai", "gpt-5", true, Some("chat"));
+        let dup_b = wire_model("openai", "gpt-5", true, Some("chat"));
+        assert_eq!(
+            ModelCatalogue::project("/work".to_owned(), vec![dup_a, dup_b], None)
+                .err()
+                .expect("duplicate model")
+                .diagnostic()
+                .code(),
+            "swallowtail.opencode.v2.malformed"
+        );
+
+        // Invalid variants: blank, control char, duplicate
+        for bad in [
+            vec![Variant {
+                id: "   ".to_owned(),
+            }],
+            vec![Variant {
+                id: "bad\nvariant".to_owned(),
+            }],
+            vec![
+                Variant {
+                    id: "dup".to_owned(),
+                },
+                Variant {
+                    id: "dup".to_owned(),
+                },
+            ],
+        ] {
+            assert_eq!(
+                variants(bad)
+                    .expect_err("invalid variant")
+                    .diagnostic()
+                    .code(),
+                "swallowtail.opencode.v2.malformed"
+            );
+        }
+
+        // Default absent from list or with drifted variants -> model_snapshot_changed
+        let listed = wire_model("openai", "gpt-5", true, Some("chat"));
+        let mut drifted_default = wire_model("openai", "gpt-5", true, Some("chat"));
+        drifted_default.variants.push(Variant {
+            id: "extra".to_owned(),
+        });
+        assert_eq!(
+            ModelCatalogue::project("/work".to_owned(), vec![listed], Some(drifted_default))
+                .err()
+                .expect("drifted default")
+                .diagnostic()
+                .code(),
+            "swallowtail.opencode.v2.model_snapshot_changed"
+        );
+    }
 }

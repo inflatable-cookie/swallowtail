@@ -73,7 +73,7 @@ Run only the relevant static truth:
 - `effigy format:check` for Rust formatting across the workspace
 - `effigy format:package <pkg>...` for Rust formatting of one to four exact
   workspace packages; runs `cargo fmt` for that scope only. The check-only
-  workspace gate is `effigy format:check`, which CI runs too
+  workspace gate is `effigy format:check`; CI runs `cargo fmt --all -- --check`
 - `effigy check:current <pkg>` for locked all-target compile checks on a single
   currentness crate
 - `effigy lint:current <pkg>` for warnings-denied all-target Clippy on a single

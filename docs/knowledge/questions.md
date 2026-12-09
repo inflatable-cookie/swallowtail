@@ -20,16 +20,7 @@ Research 352, 355, 361, 364, 492, and 494.
 
 ## Q-002 — Which command validates a fresh checkout before merge?
 
-Status: answered 2026-09-26
-Answer: no separate Queue validation for now (Tom, 2026-09-28); GitHub CI
-gates merges. `AGENTS.md` "Validate". Revisit through the Queue lead.
-Asked: 2026-09-26
-
-Queue does not yet run plain pre-merge validation. The command must validate a
-fresh disposable checkout, install its own dependencies and exit 0 on pass.
-Candidate: `effigy qa:docs && effigy qa:routes && effigy format:check`, with
-package-scoped `effigy validate:focused` named per brief. Full `effigy qa`
-runs the whole workspace test suite and is likely too slow per task.
+Answered: see [merge validation](../../AGENTS.md#validate).
 
 ## Q-004 — How should `kimi-code.local-server` qualify past `0.39.1`?
 
@@ -40,71 +31,21 @@ remains on tag `v0.7.1` and in [Research 354](../research/354-kimi-code-local-se
 
 ## Q-006 — Should Cline ACP expose its advertised `session/load` operation?
 
-Status: answered 2026-12-08
-Answer: not on the generic ACP descriptor (`lane:reframe-0-8`, M2a). `cline.acp` moved onto `swallowtail-adapter-acp` (`CLINE` descriptor), which exposes one bounded interactive session without per-harness `session/load` or resume mapping. `cline.acp load_session` is classified as `producer_gap` (`lane:reframe-0-8`) in the feature matrix.
-Asked: 2026-10-08
-
-Research 397 confirmed that Cline advertises and implements ACP `session/load`. Under the v0.8 reframe, `cline.acp` is a generic ACP descriptor and carries no route-specific load/resume mapping.
+Answered: see [Cline route and feature matrix](../guides/provider-route-matrix.md#installed-harnesses).
 
 <a id="q-007"></a>
 ## Q-007 — Does the consumed Copilot no-child original initialize stand under decision e05b517f?
 
-Status: answered 2026-10-09
-Answer: Approve (Tom). Limited archive-identity exception for this one
-consumed diagnostic; see
-[Consumed Initialize Archive Exception](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/knowledge/contracts/023-harness-operation-isolation-and-native-boundary.md#consumed-initialize-archive-exception).
-Asked: 2026-10-09
-
-The brief named archive `98640ca0…`; the executed pairing is executable
-`df347f…` with archive `f254651a…`. The stop-rule breach is not erased.
-Future identity mismatches still stop. Initialize was not reached; startup
-cause unknown. Parent 119 and the exact `1.0.80` claim are unchanged.
-Retired with `swallowtail-adapter-copilot-cli` in M2a (`copilot-cli.acp` now runs on the `COPILOT_CLI` descriptor in `swallowtail-adapter-acp`).
+Answered: see [consumed initialize archive exception](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/knowledge/contracts/023-harness-operation-isolation-and-native-boundary.md#consumed-initialize-archive-exception).
 
 <a id="q-008"></a>
 ## Q-008 — How should the frozen Copilot host-permission runner meet the Python format check?
 
-Status: answered 2026-11-21
-Answer: neither option was taken; the runner was retired (Tom, authorised
-2026-11-20 in lane `workspace-slimming-and-acp-consolidation`, Wave 1B).
-Asked: 2026-10-11
-
-`ruff format --check` at the pinned `0.14.1` would have reformatted
-`scripts/copilot-acp-host-permission-proof.py`, whose live sha256 the frozen
-task-173 plan, authority and fake-pass records bound. Reformatting would have
-failed `check:copilot-acp-host-permission-task-173-binding`, and a successor
-binding needed new operator authority. Wave 1B removed the runner and its
-selectors instead, so there is no subject left to reformat, exempt or rebind.
-Frozen plans, authority, fake-pass, original records and consumed guards, and
-the retained research records, stay byte-for-byte unchanged. No formatting
-decision was made, and no historical evidence was rewritten.
-Retired with `swallowtail-adapter-copilot-cli` in M2a (`copilot-cli.acp` now runs on the `COPILOT_CLI` descriptor in `swallowtail-adapter-acp`).
+Answered: see [runner retirement decision](https://github.com/inflatable-cookie/swallowtail/blob/v0.8.0/docs/knowledge/questions.md#q-008).
 
 ## Q-009 — How should `claude-agent.sdk` qualify past `0.3.317`?
 
-Status: answered 2026-11-17; independent review/CI and planner merge-hold release remain.
-Gate owner: maintainers for independent review/CI; planner for merge-hold release.
-
-Tom's decision1ec44a26 v2 replaces the custom test-host ladder with trusted
-disposable runners. [Original qualification](operations/claude-agent-sdk-trusted-qualification.md)
-passed 200 cases across Linux x64 and Darwin arm64 for the317 control and
-318/319/321/322 pairs, including the actual Rust prepared route, selected-user
-no-callback control, distinct typed cancellation/deadline and actual native/root
-waits. Shipped user settings remain excluded. Managed and selected-user denial
-without callbacks starts at319; package/native v2 stays separate from v1.
-Node22.23.2..22.23.3, older points/default, live evidence and exclusions remain
-independent. No ACP, Windows, hostile sandbox or empty-descendant-tree claim
-transfers. The earlier 140 observations remain component proof, not prepared
-route or caller-deadline evidence.
-
-Historical decisions, source and consumed attempts remain at the exact commits
-and Nucleus proof records in the [retirement note](operations/claude-agent-sdk-prototype-retirement.md).
-No recursive loader/OpenSSL/custody admission gate applies to this test procedure.
-
-The final deadline-recipient repair adds 30 original two-turn lifecycle cases
-across both platforms; see the owning qualification receipt for exact heads,
-busy/refusal ordering, native waits and retained failures. Earlier component and
-full-matrix observations are not relabelled as current-head evidence.
+Answered: see [trusted qualification](operations/claude-agent-sdk-trusted-qualification.md).
 
 ## Q-010 — How is the generic OpenAI-compatible chat route kept current?
 

@@ -126,7 +126,7 @@ The compile-tested
 [`admitted_claude_agent_sdk` example](../../crates/swallowtail-adapter-claude-agent/examples/admitted_claude_agent_sdk.rs)
 walks the whole composition: admit the route with the three opaque references
 above, lift the record with `from_admitted`, bind the mediated-stdio
-registered-tool preparation through the card 125 entry, and open. It spends
+registered-tool preparation through the registered-tool entry, and open. It spends
 no live route.
 
 Swallowtail does not choose the model, account, credential, workspace, Node
@@ -296,7 +296,7 @@ permission, usage, configuration, and tool behavior remains compatible. It
 preserves the `0.3.284`/`2.1.284` baselines and existing claim ids. The
 `0.3.293` point came from npm `latest` and its exact wrapper manifest, not the
 installed Claude Code host; it is no longer the current npm stable after the
-Oct 8 movement described above. Card 146 admits optional
+Oct 8 movement described above. The sidecar admits optional
 `McpServerStatus.source` as a
 discarded declared key. The newer SDK's `alwaysLoad` metadata can defer
 prompt-time loading by explicit server choice; required servers in this route
@@ -686,7 +686,7 @@ The status rows themselves are the native `mcp_status` rows the qualified SDK
 passes through unchanged, and the exact 0.3.293 declaration
 (`package/sdk.d.ts:1226`) lets every row carry optional `serverInfo`,
 `error`, `config`, `scope`, `source`, and `tools` beside `name` and `status`.
-Card 146 reconciled that shape with the projection: the sidecar admits every
+The projection handles that shape: the sidecar admits every
 declared optional field, including `source` added at `0.3.274`, and discards
 it, so a required connected server stays admitted
 however much declared metadata its row carries, and `failed`, `needs-auth`,
@@ -695,9 +695,8 @@ into `mcp_status_invalid`. The 0.3.323 through 0.3.337 originals add
 `transport: "stdio"` as the sole undeclared field the sidecar admits and
 discards for those pairs. Other undeclared keys and invalid row counts,
 names, or statuses fail the open. Raw error text, configuration, URLs,
-headers, paths, and tool descriptions stay inside the sidecar. The Card 145
-Desktop diagnostic and the adapter's bounded regression fixtures retain
-the original row-shape contradiction.
+headers, paths, and tool descriptions stay inside the sidecar. The Desktop diagnostic (Research 297) and the adapter's bounded regression
+fixtures retain the original row-shape contradiction.
 
 Every admitted MCP call goes through `canUseTool` exactly like `Edit` or
 `Bash`. `Options.allowedTools` is never set, including under `acceptEdits`.
@@ -706,7 +705,7 @@ An undeclared `mcp__` tool name is refused before the SDK is constructed.
 
 ## Registered Tools
 
-Card 116 already owns the carrier, mediator, and mediated-stdio proxy. This
+The host bridge owns the carrier, mediator, and mediated-stdio proxy. This
 route now binds one `RegisteredToolPreparation` into open on the Codex
 precedent: `ClaudeAgentSdkSessionProfile::qualify`,
 `ClaudeAgentSdkSessionPreparation::with_registered_tools(preparation, host)`
@@ -717,8 +716,8 @@ The Copy profile cannot hold the binding. Qualification happens beside it,
 the same way declared MCP servers travel on `ClaudeAgentSdkMcpBinding`.
 `qualify` admits only `MediatedStdioProxy` over `PrivateLoopbackHttp` with a
 resolved `RegisteredToolProxyRecipe`. Host-mediated callback selections stay
-on the Card 116 mediator. Open then requires the local host composition so
-prepare can resolve the approved courier path and Card 084 environment;
+on the mediator. Open then requires the local host composition so
+prepare can resolve the approved courier path and host-approved environment;
 missing host fails typed `registered_tool.host_missing`.
 
 ### Registered-only session
@@ -752,7 +751,7 @@ allowlisted recipe. The provider (or the fake SDK) spawns that child.
 Swallowtail never starts or holds a courier `ProcessHandle`. Ready is the
 kernel-observed authenticated connect, bounded by `min(open remainder, 10s)`.
 That declaration is an internal open server, never a consumer
-`ClaudeAgentSdkMcpServer`: card 084 still rejects that reserved
+`ClaudeAgentSdkMcpServer`: the route still rejects that reserved
 name. Every registered call still goes through `canUseTool` and the kernel's
 live verdicts. Close joins the single listener; Drop hands the lease to the
 guardian and does not join on the dropping thread. Omitting the binding keeps
@@ -776,7 +775,7 @@ Frame Progress, And Call States). That is offline proof only; live Desktop
 proof remains separately authorized.
 
 Resume and listing refuse a bound selection. The Contract 061 projection was
-qualified on the exact accepted Card 318 live tuple (Research 301): SDK
+qualified on the exact accepted live qualification tuple (Research 301): SDK
 `0.3.259`, native `2.1.259`, Node `22.23.2`, the `0.4.4` sidecar source tag,
 carrier `swallowtail-claude-agent-sdk-registered-tool-mcp-v1`,
 `private-loopback-http` plus `mediated-stdio-proxy`, and MCP `2025-11-25`.
@@ -806,7 +805,7 @@ Allow shape and every zero-dispatch control exactly.
 
 ## Failed-Open Receipts
 
-Card 144 turns Card 132's opaque live `open_rejected` into typed producer
+Failed-open receipts turn an opaque live `open_rejected` into typed producer
 evidence. `ClaudeAgentSdkPreparedSession::open_route_session_with_receipt`
 returns the same failure as `open_route_session` plus one
 `ClaudeAgentSdkFailedOpenReceipt`: the underlying route code, the
@@ -823,7 +822,7 @@ invented. Nothing carries paths, endpoints, bearer material, credentials,
 environment values, provider content, or sidecar stderr, and none of it is a
 support, qualification, or availability claim.
 
-The frozen Card 132 identities stay the reference reproduction (Research
+The frozen diagnostic identities stay the reference reproduction (Research
 296). Swallowtail source `04e9b2dd9058783b7186a33a6c13dd74882a5925`; Bovine
 Desktop Northstar task `0a594fd5-a966-4192-aeb6-fa98f5493d1d`, PR 170
 restacked head `bd83f6b038151afd7e51ca19b944b22e9db72799`, independent review
@@ -847,7 +846,7 @@ separates every bounded rejection class, deadline, joined cleanup, and
 unconfirmed cleanup. The deterministic route identifies no producer defect,
 so the live rejection cause stays unresolved without a separately authorized
 gate; a future live capsule must record the receipt fields instead of prose.
-That gate ran and passed on the exact tuple above: the Card 318 capsule
+That gate ran and passed on the exact tuple above: the qualification capsule
 (Research 301) qualified both Contract 061 registered-tool cells there, and
 this receipt stays the typed producer-evidence surface for any future failed
 open. The g05.065 rebind moved the compiled tuple past that evidence, so both
@@ -855,13 +854,13 @@ cells are unqualified again until the new tuple's own live gate runs.
 
 ## Selected Skill Bundles
 
-Card 126 adds one immutable, already-resolved Contract 063 selected-skill
-bundle to a fresh Claude Agent SDK session. The Copy
+The route supports one immutable, already-resolved Contract 063 selected-skill
+bundle in a fresh Claude Agent SDK session. The Copy
 `ClaudeAgentSdkSessionProfile` carries this content through the additive
 `with_selected_skill_bundle(ResolvedSkillBundle)` binding, while preparation
 also accepts the direct `with_selected_skill_bundle` and
 `with_selected_skill_binding` forms. The low-level driver has the matching
-additive methods. Absence keeps the pre-Card-126 open shape unchanged.
+additive methods. Absence keeps the open shape unchanged.
 
 The bundle is a distinct labelled `selectedSkillBundle` open input. Its
 identity, provenance, revision, canonical digest, body, and bounded required
@@ -870,7 +869,7 @@ bytes are preserved. The bundle is never appended to fixed developer
 instructions, per-turn user text, or the working resource, and raw reference
 paths or unrelated workspace content do not cross the sidecar. Open rechecks
 the digest, UTF-8 text encoding, reference uniqueness, and Contract 063 byte
-and count bounds before the SDK is constructed. The provider-free Card 126
+and count bounds before the SDK is constructed. The provider-free
 fixture is `tests/fixtures/claude-agent-sdk-v1/selected-skill-bundle-card126.json`.
 
 The qualified `0.3.293` sidecar has no ambient skill loading: it sends
@@ -882,7 +881,7 @@ empty, so this mapping adds only that labelled envelope and does not select the
 provider-owned `claude_code` preset. The choice is anchored by the
 `systemPrompt` evidence in
 `docs/research/278-claude-agent-sdk-route-evidence.md` (line 406), the
-Card-126 plain-string asset assertion in
+selected-skill plain-string asset assertion in
 `tests/claude_agent_sdk_sidecar_asset.rs`, and the implementation at
 `src/sdk/selected_skill.rs`, `src/sdk/driver/startup.rs`, and
 `sidecar/claude-agent-sdk-sidecar.mjs`. A tampered, oversized, foreign, or
@@ -892,12 +891,12 @@ redeclare-bind a selected bundle.
 Contract 061 publishes `registered-tool.selected-skill-bundle` as a
 session-start row only for this exact prepared Claude route. That transport
 row is available from the provider-free route evidence and stays independent
-of the registered-tool route qualification. The Card 125 provider-spawned
+of the registered-tool route qualification. The provider-spawned
 registered-tool carrier and its mediation rows were qualified for the
-exact Card 318 tuple (see Registered Tools) before the g05.065 rebind moved
+exact live qualification tuple (see Registered Tools) before the g05.065 rebind moved
 the compiled tuple past that evidence; the accepted capsule carried
 no selected skill bundle, so the route records `NotCarried` skill
-delivery either way. Card 084 consumer-declared MCP servers remain a separate input and
+delivery either way. Consumer-declared MCP servers remain a separate input and
 topology. This row still does not claim that a live provider followed or
 executed the selected content.
 
@@ -957,7 +956,7 @@ the other, caches root-only evidence as tree-empty, or widens it to another
 route or platform.
 
 **On ordinary macOS, `Degraded` is the normal successful close.** No host in
-this repository can observe owned-tree emptiness (card 059), so the operator
+this repository can observe owned-tree emptiness, so the operator
 accepted this bounded root-only posture on 2026-09-03. Applications that cannot
 accept it should reject the route at selection rather than treat `Degraded` as
 noise.

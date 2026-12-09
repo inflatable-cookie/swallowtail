@@ -15,6 +15,15 @@ that expects a research record names its number, which the planner reserves at
 dispatch so parallel PRs cannot collide. Without a reserved number, take the
 next one above the highest on main.
 
+## Source link repairs
+
+Some upstream paths moved after these records were frozen. Use these sources
+alongside the original links; they do not change the recorded findings.
+
+- Research 017: [Qwen ACP-over-HTTP replay design](https://github.com/QwenLM/qwen-code/blob/62014c01883d22210746717a9f943e81ae224fa5/docs/design/daemon-acp-http/sse-resumable-stream.md).
+- Research 022: archived SGLang [gateway](https://github.com/sgl-project/sglang/blob/e2728ac504c00e37a284c7248693857b894e40e7/docs/advanced_features/sgl_model_gateway.md) and [server arguments](https://github.com/sgl-project/sglang/blob/e2728ac504c00e37a284c7248693857b894e40e7/docs/advanced_features/server_arguments.md).
+- Research 052 and 093: the Codex v2 protocol is a directory at [0.129.0](https://github.com/openai/codex/tree/2808a4deb181e5ca2b1293a1a5980938cb746861/codex-rs/app-server-protocol/src/protocol/v2) and [0.145.0](https://github.com/openai/codex/tree/rust-v0.145.0/codex-rs/app-server-protocol/src/protocol/v2).
+
 ## Research Records
 
 - [508 OpenCode 2.4.6 HTTP qualification](./508-opencode-http-2-4-6-qualification.md) — freezes the exact Darwin arm64 artifact and re-proves the owned gateway and attached roles.

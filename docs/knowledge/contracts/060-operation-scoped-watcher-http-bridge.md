@@ -204,7 +204,7 @@ cannot expose watcher methods to registered-tool authority or vice versa.
 Preserve existing watcher completion-gate ordering and private material rules.
 All existing watcher/provider conformance fixtures must pass unchanged; add
 both-profile namespace, cross-lease, terminal-race and teardown fixtures.
-Kernel extraction is contracted here but remains unrealized until card114 lands.
+The registered-tool profile uses the shared bridge kernel.
 
 ## Operation-Scoped Rendezvous Handoff — 2026-09-07
 

@@ -99,5 +99,5 @@ This contract does not choose:
 - generic JSON Schema validation ownership
 - registry configuration and runtime-instance storage
 
-Spec 002 settles their cross-adapter semantics. Card 009 must promote concrete
-record and trait contracts before any `swallowtail-runtime` code is authorized.
+Spec 002 settles their cross-adapter semantics. Concrete record and trait
+contracts precede `swallowtail-runtime` implementation.

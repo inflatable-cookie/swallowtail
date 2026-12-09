@@ -43,9 +43,7 @@ impl RuntimeFailure {
     /// Adds portable evidence without replacing the exact safe diagnostic.
     #[must_use]
     pub fn with_failure_classification(mut self, classification: FailureClassification) -> Self {
-        self.diagnostic = self
-            .diagnostic
-            .with_failure_classification(classification);
+        self.diagnostic = self.diagnostic.with_failure_classification(classification);
         self
     }
 }

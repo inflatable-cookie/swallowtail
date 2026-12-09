@@ -12,16 +12,20 @@ use swallowtail_core::{
 
 const PROTOCOL: &str = include_str!("fixtures/pi-sdk-sidecar-v1/protocol.json");
 const SIDECAR: &str = include_str!("../sidecar/pi-sdk-sidecar.mjs");
-const SDK_QUALIFICATION: &str =
-    include_str!("../../../docs/research/400-pi-sdk-sidecar-1-1-0-identity-and-qualification.md");
-const NODE_TLS_PROOF: &str =
-    include_str!("../../../docs/research/396-pi-sdk-sidecar-node-22-23-3-tls-offline-proof.json");
-const NODE_HOP_REVIEW: &str =
-    include_str!("../../../docs/research/396-pi-sdk-sidecar-node-22-23-3-hop-review.json");
-const NODE_TREE_DIFF: &str =
-    include_str!("../../../docs/research/396-pi-sdk-sidecar-node-22-23-3-tree-diff.json");
+const SDK_QUALIFICATION: &str = include_str!(
+    "fixtures/node-22-23-3-qualification/400-pi-sdk-sidecar-1-1-0-identity-and-qualification.txt"
+);
+const NODE_TLS_PROOF: &str = include_str!(
+    "fixtures/node-22-23-3-qualification/396-pi-sdk-sidecar-node-22-23-3-tls-offline-proof.json"
+);
+const NODE_HOP_REVIEW: &str = include_str!(
+    "fixtures/node-22-23-3-qualification/396-pi-sdk-sidecar-node-22-23-3-hop-review.json"
+);
+const NODE_TREE_DIFF: &str = include_str!(
+    "fixtures/node-22-23-3-qualification/396-pi-sdk-sidecar-node-22-23-3-tree-diff.json"
+);
 const NODE_ROOT_DIFF: &str = include_str!(
-    "../../../docs/research/396-pi-sdk-sidecar-node-22-23-3-root-certificate-diff.json"
+    "fixtures/node-22-23-3-qualification/396-pi-sdk-sidecar-node-22-23-3-root-certificate-diff.json"
 );
 
 #[test]

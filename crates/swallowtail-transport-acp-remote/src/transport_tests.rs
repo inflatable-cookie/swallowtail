@@ -16,18 +16,14 @@ mod portability;
 mod sdk_server;
 mod websocket;
 
-const HTTP_CORPUS: &str = include_str!(
-    "../../swallowtail-protocol-acp/tests/fixtures/acp-v1-remote-transport-2.0.0/http-sse-success.jsonl"
-);
-const HTTP_DISCONNECT_CORPUS: &str = include_str!(
-    "../../swallowtail-protocol-acp/tests/fixtures/acp-v1-remote-transport-2.0.0/http-disconnect.sse"
-);
-const WEBSOCKET_CORPUS: &str = include_str!(
-    "../../swallowtail-protocol-acp/tests/fixtures/acp-v1-remote-transport-2.0.0/websocket-success.jsonl"
-);
-const WEBSOCKET_DISCONNECT_CORPUS: &str = include_str!(
-    "../../swallowtail-protocol-acp/tests/fixtures/acp-v1-remote-transport-2.0.0/websocket-disconnect.jsonl"
-);
+const HTTP_CORPUS: &str =
+    include_str!("../tests/fixtures/acp-v1-remote-transport-2.0.0/http-sse-success.jsonl");
+const HTTP_DISCONNECT_CORPUS: &str =
+    include_str!("../tests/fixtures/acp-v1-remote-transport-2.0.0/http-disconnect.sse");
+const WEBSOCKET_CORPUS: &str =
+    include_str!("../tests/fixtures/acp-v1-remote-transport-2.0.0/websocket-success.jsonl");
+const WEBSOCKET_DISCONNECT_CORPUS: &str =
+    include_str!("../tests/fixtures/acp-v1-remote-transport-2.0.0/websocket-disconnect.jsonl");
 
 #[test]
 fn remote_transport_lifecycles_run_sequentially() {

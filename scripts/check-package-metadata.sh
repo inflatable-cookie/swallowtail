@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# The release_assert arguments are jq filters, written in single quotes on purpose.
+# shellcheck disable=SC2016
 set -euo pipefail
 
 release_repo_root=$(cd "$(dirname "$0")/.." && pwd)

@@ -14,7 +14,18 @@ Normal validation scripts:
   `effigy qa:consumer-docs`. Current tag and inventories come from
   `workspace.package.version` and the matching baseline directories; prepare
   does not repoint this script. Before release prepare writes the current
-  release note, the README pins the previous tag.
+  release note, the README pins the previous tag. A release note lists its
+  package and route inventories in full; the unchanged-set shorthand is not
+  accepted.
+- `check-script-lint.sh` — the pinned shellcheck, Ruff and actionlint gates
+  behind `effigy lint:scripts`, and the `bash -n` syntax pass behind
+  `effigy check:oxide-routing`. Its one shell glob is the only list of
+  maintained shell scripts and hooks; Python lint rules live in `ruff.toml`.
+  Versions come from `config/pins.env`.
+- `check-ci-script-parity.py` — the scripts CI calls and the scripts Effigy
+  selectors call must be the same set. Each difference is listed in the script
+  with its reason, and a listed entry that stops differing fails. Behind
+  `effigy validate:oxide-routing` and the CI route contracts.
 - `check-research-number-collision.py` — unique numbered research records
   in the working tree, after fetching the advertised canonical
   `https://github.com/inflatable-cookie/swallowtail.git` `main` commit into an
@@ -50,8 +61,9 @@ Normal validation scripts:
   failure coverage for the focused selectors
 - `check-nextest-filters.py` — check Effigy test predicates against their
   selected nextest binaries
-- `security:dependencies` — RustSec advisory, allowed-license, and allowed-
-  source policy through the repository `deny.toml`
+- `security:dependencies` — RustSec advisory, allowed-license, allowed-source,
+  and bans policy through the repository `deny.toml`. Duplicate versions warn;
+  wildcard version requirements are denied
 
 The source-tag lane, cheap-then-hosted gate order, and tag-request template:
 [docs/knowledge/contracts/release.md](../docs/knowledge/contracts/release.md).
@@ -84,9 +96,29 @@ Release-preparation scripts:
   forbid removals from immutable `public-api-<previous>`. Older baselines are
   recovered from their tags
 - `check-provider-route-matrix.sh` — production route, lifecycle, feature,
-  anchored frozen-evidence cross-classification, producer-gap plan-lane and
-  reason guards, evidence-pending question guards, and activity matrices against current and
-  previous route inventories, behind `effigy qa:routes`
+  anchored cross-classification, producer-gap plan-lane and reason guards,
+  evidence-pending question guards, and activity matrices, plus the
+  current-release removal guards against the immutable previous inventory.
+  Behind `effigy qa:routes`. Frozen v0.5.4 ledger checks are retired.
 - `check-msrv.sh` — unified Rust 1.97.1 floor and current stable checks
 - `release-package-set.sh` — release package lists sourced by the package
   metadata and affected-package gates
+
+One-off qualification harnesses kept on purpose: no hosted workflow runs them,
+but each still backs a current local claim through the selector named. Run them
+with that selector; they are not CI gates.
+
+- `qualify-opencode-http-v2.py` (with its driver test
+  `tests/qualify-opencode-http-v2.py`) — exact OpenCode 2.4.5 or 2.4.6 Darwin
+  arm64 shipped qualification: `effigy validate:opencode-http-v2-shipped`
+- `claude-agent-sdk-selected-flow.py` — Claude Agent SDK selected-flow driver:
+  `effigy validate:claude-agent-sdk-selected-flow`
+- `validate-claude-agent-sdk-fixtures.py` — schema check of every Claude Agent
+  SDK proof fixture: `effigy check:claude-agent-sdk-native-proof-harness`
+- `claude-agent-sdk-startup-lookup.mjs` with `tests/claude-agent-sdk-startup-lookup.py`
+  and `tests/fixtures/sdk-startup-probes.mjs` — SDK startup-lookup probe and its
+  self-test: `effigy validate:claude-agent-sdk-startup-lookup`
+- `tests/claude-agent-sdk-trusted-native.py` — driver self-test, compile-checked
+  by `effigy check:claude-agent-sdk-trusted-native`
+- `tests/research-number-freshness.py` — bounded fake for the research freshness
+  check: `effigy qa:docs:research:freshness:test`

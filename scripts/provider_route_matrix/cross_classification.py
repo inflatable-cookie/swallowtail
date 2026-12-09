@@ -9,7 +9,6 @@ import json
 import re
 from pathlib import Path
 
-
 CLASSIFICATION_COLUMNS = ("cross_kind", "cross_ref")
 ALLOWED_KINDS = {"provider_limitation", "producer_gap", "evidence_pending"}
 PINNED_CONSUMERS = (

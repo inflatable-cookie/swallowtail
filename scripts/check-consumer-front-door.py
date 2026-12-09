@@ -17,6 +17,7 @@ from provider_route_matrix.route_inventory import (  # noqa: E402
     production_routes as inventory_production_routes,
 )
 from release_removals import RemovalError, check_drops, load_removals  # noqa: E402
+
 REPOSITORY = "https://github.com/inflatable-cookie/swallowtail"
 
 
@@ -160,19 +161,6 @@ except RemovalError as error:
 if prepared:
     release_package_section = section(release, "## Package Set", "## Production Routes")
     documented_packages = set(re.findall(r"`(swallowtail-[a-z0-9-]+)`", release_package_section))
-    if not documented_packages:
-        if (
-            f"The 40-package set is unchanged from `{previous_tag}`." not in release_package_section
-            or f"packages listed in the `{previous_tag}` release note." not in release_package_section
-        ):
-            fail("release package section has no package inventory or unchanged-set evidence")
-        prior_release = read(f"docs/releases/{previous_version}.md")
-        prior_package_section = section(
-            prior_release, "## Package Set", "## Production Routes"
-        )
-        documented_packages = set(
-            re.findall(r"`(swallowtail-[a-z0-9-]+)`", prior_package_section)
-        )
     if documented_packages != expected_packages:
         missing = sorted(expected_packages - documented_packages)
         extra = sorted(documented_packages - expected_packages)
@@ -200,28 +188,6 @@ except RemovalError as error:
 if prepared:
     release_route_section = section(release, "## Production Routes", "## Highlights")
     documented_routes = set(re.findall(r"^- `([^`]+)`$", release_route_section, re.MULTILINE))
-    if not documented_routes:
-        if expected_routes != immutable_routes:
-            fail(
-                "unchanged-set route shorthand requires the fresh "
-                f"v{current_version} baseline to equal the tagged v{previous_version} "
-                f"inventory; added={sorted(expected_routes - immutable_routes)}, "
-                f"removed={sorted(immutable_routes - expected_routes)}"
-            )
-        if (
-            f"The 49-route candidate inventory is unchanged from `{previous_tag}`, including"
-            not in release_route_section
-            or "Research 286 confirms that no route" not in release_route_section
-            or "was renamed or removed." not in release_route_section
-        ):
-            fail("release route section has no route inventory or unchanged-set evidence")
-        prior_release = read(f"docs/releases/{previous_version}.md")
-        prior_route_section = section(
-            prior_release, "## Production Routes", "## Highlights"
-        )
-        documented_routes = set(
-            re.findall(r"^- `([^`]+)`$", prior_route_section, re.MULTILINE)
-        )
     if documented_routes != expected_routes:
         missing = sorted(expected_routes - documented_routes)
         extra = sorted(documented_routes - expected_routes)

@@ -4,11 +4,11 @@ import base64
 import hashlib
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 RECEIPT = ROOT / "docs/knowledge/operations/claude-agent-sdk-startup-source.json"

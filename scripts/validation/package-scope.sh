@@ -9,6 +9,8 @@ validation_scope_repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 validation_parse_package_scope() {
   validation_plan=false
   if [[ "${1:-}" == "--plan" ]]; then
+    # The selectors that source this file read validation_plan after the parse.
+    # shellcheck disable=SC2034
     validation_plan=true
     shift
   fi

@@ -1274,7 +1274,6 @@ def self_test() -> int:
         inserted = window_of("function f(){let a=1;crash();return a}", anchor, "definition")
         deleted = window_of("function f(){let a=1}", anchor, "definition")
         reordered = window_of("function f(){return a;let a=1}", anchor, "definition")
-        trailing = window_of("function f(){let a=1;return a;crash()}", anchor, "definition")
         trailing_only = window_of("function f(){let a=1;return a;crash2()}", anchor, "definition")
 
         same = compare_window_text(original, renamed, True)

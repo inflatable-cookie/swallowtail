@@ -40,10 +40,10 @@ Usage:
 """
 
 import hashlib
-from pathlib import Path
 import re
 import shlex
 import sys
+from pathlib import Path
 
 try:
     import tomllib
@@ -56,6 +56,11 @@ RELEASE_INCLUDE = ROOT / "config" / "release.toml"
 GITIGNORE = ROOT / ".gitignore"
 AGENTS = ROOT / "AGENTS.md"
 WORKFLOWS = ROOT / ".github" / "workflows"
+# The shell-syntax selector is one driver over these globs; they are the only
+# list of shell scripts, so the coverage check reads them from the driver.
+SHELL_LINT_DRIVER = ROOT / "scripts" / "check-script-lint.sh"
+SHELL_SYNTAX_COMMAND = ["bash", "scripts/check-script-lint.sh", "shell-syntax"]
+SHELL_GLOB_PATTERNS = ("scripts/*.sh", "scripts/*/*.sh", "scripts/git-hooks/*")
 
 # The routed workspace test recipe the release include documents.
 RELEASE_TEST_RECIPE = (
@@ -841,7 +846,11 @@ def check_scripts(referenced_scripts):
 
 
 def check_syntax_selector(tasks):
-    """The routing syntax selector must compile every maintained script."""
+    """The routing syntax selector must reach every maintained shell script.
+
+    The selector runs one driver over a glob, so the test checks the glob
+    against the tree rather than a hand-kept list of scripts.
+    """
     commands = [
         command
         for command in tasks.get("check:oxide-routing", [])
@@ -849,15 +858,26 @@ def check_syntax_selector(tasks):
     ]
     if not commands:
         fail("check:oxide-routing no longer exists")
+    if not any(shlex.split(command) == SHELL_SYNTAX_COMMAND for command in commands):
+        fail("check:oxide-routing no longer runs the shell-syntax glob driver")
+    driver_text = SHELL_LINT_DRIVER.read_text()
+    for pattern in SHELL_GLOB_PATTERNS:
+        if pattern not in driver_text:
+            fail(
+                "%s no longer carries the shell glob %s"
+                % (SHELL_LINT_DRIVER.name, pattern)
+            )
     covered = set()
-    for command in commands:
-        words = shlex.split(command)
-        if len(words) == 3 and words[:2] == ["bash", "-n"]:
-            covered.add(words[2])
-    missing = sorted(set(SCRIPT_CLASSES) - covered)
+    for pattern in SHELL_GLOB_PATTERNS:
+        covered |= {str(path.relative_to(ROOT)) for path in ROOT.glob(pattern)}
+    every_shell_script = {
+        str(path.relative_to(ROOT)) for path in (ROOT / "scripts").rglob("*.sh")
+    }
+    required = set(SCRIPT_CLASSES) | every_shell_script | {"scripts/git-hooks/pre-push"}
+    missing = sorted(required - covered)
     if missing:
         fail(
-            "check:oxide-routing does not syntax-check every maintained script: %s"
+            "the shell-syntax glob does not reach every maintained script: %s"
             % ", ".join(missing)
         )
 

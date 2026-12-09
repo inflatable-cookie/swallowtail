@@ -284,22 +284,30 @@ this project's shared slot, and the run removes only the directory it created:
 - `run-with-owned-cargo-target.sh` (`test:rust`, the test step of
   `check-release-floor.sh` / `package:release-floor`,
   `check:sdk-courier-timeout`, `validate:sdk-courier-timeout`,
-  `validate:sdk-courier-idle`, `validate:sdk-registered-lifetime`) runs
+  `validate:sdk-courier-idle`, `validate:sdk-registered-lifetime`,
+  `validate:run-owned-courier-target`) runs
   workspace nextest, the MSRV floor test, and the courier and SDK validation
   groups under one fresh run-owned `CARGO_TARGET_DIR` plus a build directory
-  inside it.
-  The outer build and the nested courier build share that target, which this
-  invocation alone owns; the directory is created under the system temp root,
-  marked `.swallowtail-run-owned`, and removed on exit. The build directory is
-  inside it for a measured reason: Cargo keeps the compiled test binary in the
-  build directory, so a shared build directory keeps a `CARGO_BIN_EXE_*` value
+  inside it. Its scratch root defaults beside the sibling checkouts, outside
+  `TMPDIR`, so a cold workspace build does not exhaust a small test temp.
+  `SWALLOWTAIL_VALIDATION_SCRATCH_ROOT` overrides that location.
+  The runner sets the child `TMPDIR` to the selected root as well, so the
+  courier helper accepts and reuses the same marked `CARGO_TARGET_DIR`. This
+  invocation alone owns the target; it removes the directory on exit. The
+  focused `validate:run-owned-courier-target` test checks that helper contract.
+  Its build directory is inside the target for a measured reason: Cargo keeps
+  the compiled test binary in the build directory, so a shared build directory
+  keeps a `CARGO_BIN_EXE_*` value
   baked from an earlier run's target path, and three of seven
   `registered_tool_proxy` tests then fail with `executable_not_found` on a
   second run. This is an Oxide dogfood finding (build-directory invalidation of
   an environment-baked binary path); the route keeps Oxide's lease and
   admission while the fixture builds privately.
 - `verify-affected-packages.sh` (`package:verify-affected`) archives packages
-  and compiles the extracted subset in a temporary root;
+  and compiles the extracted subset in a run-owned root beside the sibling
+  checkouts, outside `TMPDIR`. It shares the
+  `SWALLOWTAIL_VALIDATION_SCRATCH_ROOT` override with the private-target
+  driver;
 - `verify-source-consumer.sh` (`package:source-consumer`) generates a consumer
   workspace and lock outside this checkout;
 - `verify-consumers.sh` (`proof:consumers`) clones the real consumers at their

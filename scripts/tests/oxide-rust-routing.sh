@@ -21,11 +21,43 @@ unset GITHUB_ACTIONS EFFIGY_OXIDE_ESCAPE
 
 routing_root=$(cd "$(dirname "$0")/../.." && pwd)
 routing_helper="$routing_root/scripts/oxide-rust.sh"
-routing_scratch=$(mktemp -d "${TMPDIR:-/tmp}/swallowtail-oxide-routing.XXXXXXXX")
+routing_test_tmp_root=$(cd "${TMPDIR:-/tmp}" && pwd -P)
+routing_scratch=$(mktemp -d "$routing_test_tmp_root/swallowtail-oxide-routing.XXXXXXXX")
+routing_validation_scratch=
 cleanup() {
   rm -rf -- "$routing_scratch"
+  if [[ -n ${routing_validation_scratch:-} && -d $routing_validation_scratch ]]; then
+    rm -rf -- "$routing_validation_scratch"
+  fi
 }
 trap cleanup EXIT
+
+routing_validation_parent=${SWALLOWTAIL_VALIDATION_SCRATCH_ROOT:-}
+if [[ -z "$routing_validation_parent" ]]; then
+  if ! routing_common_dir=$(cd "$routing_root" && git rev-parse --git-common-dir 2>/dev/null); then
+    printf 'routing fixture scratch root is unavailable; set SWALLOWTAIL_VALIDATION_SCRATCH_ROOT outside TMPDIR\n' >&2
+    exit 1
+  fi
+  routing_common_dir=$(cd "$routing_root" && cd "$routing_common_dir" && pwd -P)
+  routing_projects_root=$(dirname "$(dirname "$routing_common_dir")")
+  routing_validation_parent=$routing_projects_root
+fi
+if [[ ! -d "$routing_validation_parent" || ! -w "$routing_validation_parent" ]]; then
+  printf 'routing fixture scratch root is not an available writable directory: %s\n' \
+    "$routing_validation_parent" >&2
+  exit 1
+fi
+routing_validation_parent=$(cd "$routing_validation_parent" && pwd -P)
+case "$routing_validation_parent/" in
+  "$routing_test_tmp_root/" | "$routing_test_tmp_root"/*)
+    printf 'routing fixture scratch root must be outside TMPDIR: %s\n' \
+      "$routing_validation_parent" >&2
+    exit 1
+    ;;
+esac
+routing_validation_scratch=$(mktemp -d "$routing_validation_parent/swallowtail-oxide-validation.XXXXXXXX")
+routing_system_temp="$routing_scratch/system temp"
+mkdir -p "$routing_system_temp"
 
 routing_fake_bin="$routing_scratch/bin"
 routing_cargo_only_bin="$routing_scratch/cargo-only-bin"
@@ -146,6 +178,7 @@ cat >"$routing_exec_bin/cargo" <<FAKE
 } >>"$routing_scratch/cargo.log"
 printf 'env:CARGO_TARGET_DIR=%s\n' "\${CARGO_TARGET_DIR:-unset}" >>"$routing_scratch/cargo.log"
 printf 'env:CARGO_BUILD_BUILD_DIR=%s\n' "\${CARGO_BUILD_BUILD_DIR:-unset}" >>"$routing_scratch/cargo.log"
+printf 'env:TMPDIR=%s\n' "\${TMPDIR:-unset}" >>"$routing_scratch/cargo.log"
 if [[ -n \${CARGO_TARGET_DIR:-} && -d \$CARGO_TARGET_DIR ]]; then
   if [[ -f \$CARGO_TARGET_DIR/.swallowtail-run-owned ]]; then
     printf 'marker=present\n' >>"$routing_scratch/cargo.log"
@@ -395,7 +428,8 @@ routing_expect_absent tool
 #     sentinels. This is the mutation-sensitive half of test 23: moving a
 #     driver's assignment before its lease cannot pass there.
 routing_reset
-PATH="$routing_exec_bin:$PATH" \
+SWALLOWTAIL_VALIDATION_SCRATCH_ROOT="$routing_validation_scratch" \
+TMPDIR="$routing_system_temp" PATH="$routing_exec_bin:$PATH" \
   CARGO_TARGET_DIR="$routing_sentinel_target" \
   CARGO_BUILD_BUILD_DIR="$routing_sentinel_build" \
   bash "$routing_helper" --host-tool "$routing_scratch/env-tool" check \
@@ -422,7 +456,8 @@ fi
 routing_reset
 routing_courier_log="$routing_scratch/courier.log"
 routing_courier_args=(cargo check -p swallowtail-core --then cargo metadata --no-deps)
-PATH="$routing_exec_bin:$PATH" \
+SWALLOWTAIL_VALIDATION_SCRATCH_ROOT="$routing_validation_scratch" \
+TMPDIR="$routing_system_temp" PATH="$routing_exec_bin:$PATH" \
   CARGO_TARGET_DIR="$routing_sentinel_target" \
   CARGO_BUILD_BUILD_DIR="$routing_sentinel_build" \
   bash "$routing_root/scripts/run-with-owned-cargo-target.sh" \
@@ -460,13 +495,25 @@ routing_courier_targets=$(sed -n 's/^env:CARGO_TARGET_DIR=//p' "$routing_scratch
   routing_failure "courier driver ran an unexpected number of cargo groups:
 $(cat "$routing_scratch/cargo.log")"
 routing_first_target=$(printf '%s\n' "$routing_courier_targets" | head -1)
-routing_temp_root=$(cd "${TMPDIR:-/tmp}" && pwd)
+routing_temp_root=$(cd "$routing_validation_scratch" && pwd -P)
+routing_system_temp_root=$(cd "$routing_system_temp" && pwd -P)
+routing_courier_tmpdirs=$(sed -n 's/^env:TMPDIR=//p' "$routing_scratch/cargo.log")
+[[ $(printf '%s\n' "$routing_courier_tmpdirs" | sort -u | wc -l | tr -d ' ') -eq 1 ]] ||
+  routing_failure "courier build groups saw different TMPDIR values: $routing_courier_tmpdirs"
+[[ $(printf '%s\n' "$routing_courier_tmpdirs" | head -1) == "$routing_temp_root" ]] ||
+  routing_failure "courier TMPDIR does not match the selected scratch root: $routing_courier_tmpdirs"
+routing_tmpdir_normalised=$(printf '%s' "$routing_temp_root" | sed 's|//*|/|g')
+case "$routing_tmpdir_normalised/" in
+  "$routing_test_tmp_root/" | "$routing_test_tmp_root"/*)
+    routing_failure "selected scratch root is still under the test TMPDIR: $routing_temp_root"
+    ;;
+esac
 routing_normalised_target=$(printf '%s' "$routing_first_target" | sed 's|//*|/|g')
 case "$routing_normalised_target" in
   "$routing_temp_root"/swallowtail-sdk-courier.*) ;;
   *)
     routing_failure \
-      "run-owned target is not under the system temp root: $routing_first_target"
+      "run-owned target is not under the selected scratch root: $routing_first_target"
     ;;
 esac
 [[ "$(printf '%s\n' "$routing_courier_targets" | sort -u | wc -l | tr -d ' ')" -eq 1 ]] ||
@@ -487,6 +534,9 @@ done <<<"$routing_courier_builds"
 if [[ -e $routing_first_target ]]; then
   routing_failure "courier driver left its run-owned target behind: $routing_first_target"
 fi
+if find "$routing_system_temp_root" -mindepth 1 -print -quit | grep -q .; then
+  routing_failure "courier driver allocated build scratch under TMPDIR"
+fi
 case "$routing_first_target" in
   "$routing_root"/*) routing_failure "run-owned target is inside the worktree: $routing_first_target" ;;
 esac
@@ -505,7 +555,8 @@ $(cat "$routing_scratch/cargo.log")"
 #     inherited target.
 routing_reset
 routing_courier_ci_args=(cargo check -p swallowtail-core)
-PATH="$routing_exec_bin:$PATH" GITHUB_ACTIONS=true \
+SWALLOWTAIL_VALIDATION_SCRATCH_ROOT="$routing_validation_scratch" \
+TMPDIR="$routing_system_temp" PATH="$routing_exec_bin:$PATH" GITHUB_ACTIONS=true \
   CARGO_TARGET_DIR="$routing_sentinel_target" \
   bash "$routing_root/scripts/run-with-owned-cargo-target.sh" \
   "${routing_courier_ci_args[@]}" >/dev/null 2>&1 ||
@@ -514,6 +565,9 @@ routing_expect_absent oxide
 routing_expect_line cargo 'cargo [check] [-p] [swallowtail-core]'
 routing_ci_target=$(sed -n 's/^env:CARGO_TARGET_DIR=//p' "$routing_scratch/cargo.log")
 routing_ci_normalised=$(printf '%s' "$routing_ci_target" | sed 's|//*|/|g')
+routing_ci_tmpdir=$(sed -n 's/^env:TMPDIR=//p' "$routing_scratch/cargo.log")
+[[ "$routing_ci_tmpdir" == "$routing_temp_root" ]] ||
+  routing_failure "the CI route did not set TMPDIR to its selected scratch root: $routing_ci_tmpdir"
 case "$routing_ci_normalised" in
   "$routing_temp_root"/swallowtail-sdk-courier.*) ;;
   *)

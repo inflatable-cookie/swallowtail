@@ -16,7 +16,8 @@ if ! grep -Eq "^${release_pattern}(-|\$)" <<< "$release_installed_toolchains"; t
 fi
 
 # Clippy runs through the shared helper; tests run through the private-target
-# wrapper so courier-backed process tests get a run-owned target matching CI.
+# wrapper, which sets TMPDIR to its selected root so courier-backed process
+# tests recognize and reuse the runner-owned target.
 # The pin travels as RUSTUP_TOOLCHAIN, the supported mapping for `cargo +<name>`.
 # Reduced priority is kept: `nice` only lowers this run.
 nice -n 5 env RUSTUP_TOOLCHAIN="$SWALLOWTAIL_MSRV" \

@@ -238,7 +238,7 @@ struct CourierInner {
     _task_target: Option<TaskOwnedTarget>,
 }
 
-/// One task-owned cargo target directly under the system temp root. Only the
+/// One task-owned cargo target directly under the active temp root. Only the
 /// process that created it removes it, and only when its last courier handle
 /// drops.
 struct TaskOwnedTarget {
@@ -268,7 +268,7 @@ static COURIER: Mutex<Option<Weak<CourierInner>>> = Mutex::new(None);
 /// When the validation runner has exported a run-owned `CARGO_TARGET_DIR`, the
 /// nested build shares that warm target and the runner owns its cleanup.
 /// Otherwise (an ordinary `cargo nextest` or `cargo test` entrypoint) the build
-/// goes into a fresh task-owned target under the system temp root that this
+/// goes into a fresh task-owned target under the active temp root that this
 /// process removes when the last handle drops. The worktree and any shared
 /// target are never built into or deleted.
 pub(super) fn courier_binary() -> CourierBinary {
@@ -290,7 +290,11 @@ fn build_courier_binary() -> CourierInner {
         .parent()
         .expect("workspace")
         .to_path_buf();
-    if let Some(nested_target) = run_owned_target(&workspace) {
+    let temp_root = std::env::temp_dir();
+    let nested_target = std::env::var_os("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .and_then(|target| run_owned_target(&workspace, &target, &temp_root));
+    if let Some(nested_target) = nested_target {
         return acquire_run_owned_courier(&workspace, &nested_target);
     }
     if let Some(published) = archived_ci_courier() {
@@ -419,11 +423,11 @@ impl TaskOwnedTarget {
     fn create(workspace: &Path) -> Self {
         let temp_root = std::env::temp_dir()
             .canonicalize()
-            .expect("system temp root exists");
+            .expect("active temp root exists");
         let workspace = workspace.canonicalize().expect("workspace exists");
         assert!(
             !temp_root.starts_with(&workspace),
-            "system temp root {temp_root:?} is inside the worktree"
+            "active temp root {temp_root:?} is inside the worktree"
         );
         loop {
             let sequence = NEXT_TASK_TARGET.fetch_add(1, Ordering::Relaxed);
@@ -452,21 +456,22 @@ const RUN_OWNED_PREFIX: &str = "swallowtail-sdk-courier.";
 /// Returns the validation-run-owned cargo target when `CARGO_TARGET_DIR`
 /// exactly matches the runner's contract. The runner
 /// (`scripts/run-with-owned-cargo-target.sh`) creates one fresh directory per
-/// selector invocation directly under the system temp root, marks it, and
-/// exports it; the outer build and this nested courier build share it.
+/// selector invocation directly under the active temp root, marks it, and
+/// exports it; the outer build and this nested courier build share it. The
+/// runner sets `TMPDIR` to that root so Rust's `temp_dir` check sees the same
+/// location.
 ///
-/// Anything else returns `None`: unset, the worktree, any shared target, a
-/// directory without the marker, or one outside the temp root. The caller then
+/// Anything else returns `None`: the worktree, any shared target, a directory
+/// without the marker, or one outside the active temp root. The caller then
 /// builds in its own task-owned target instead of using or deleting a target it
 /// does not own.
-fn run_owned_target(workspace: &Path) -> Option<PathBuf> {
-    let target = PathBuf::from(std::env::var_os("CARGO_TARGET_DIR")?);
+fn run_owned_target(workspace: &Path, target: &Path, temp_root: &Path) -> Option<PathBuf> {
     let target = target.canonicalize().ok()?;
     let workspace = workspace.canonicalize().ok()?;
     if target.starts_with(&workspace) {
         return None;
     }
-    let temp_root = std::env::temp_dir().canonicalize().ok()?;
+    let temp_root = temp_root.canonicalize().ok()?;
     if target.parent() != Some(temp_root.as_path()) {
         return None;
     }
@@ -478,6 +483,64 @@ fn run_owned_target(workspace: &Path) -> Option<PathBuf> {
         return None;
     }
     Some(target)
+}
+
+#[cfg(test)]
+mod run_owned_target_tests {
+    use super::{NEXT_TASK_TARGET, RUN_OWNED_MARKER, RUN_OWNED_PREFIX, run_owned_target};
+    use std::path::PathBuf;
+    use std::sync::atomic::Ordering;
+
+    struct TargetFixtures([PathBuf; 2]);
+
+    impl Drop for TargetFixtures {
+        fn drop(&mut self) {
+            for path in &self.0 {
+                let _ = std::fs::remove_dir_all(path);
+            }
+        }
+    }
+
+    #[test]
+    fn run_owned_target_requires_a_marked_target_under_active_temp_root() {
+        let temp_root = std::env::temp_dir()
+            .canonicalize()
+            .expect("active temp root exists");
+        let workspace = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("crate directory")
+            .parent()
+            .expect("workspace directory")
+            .canonicalize()
+            .expect("workspace exists");
+        let id = format!(
+            "test-{}-{}",
+            std::process::id(),
+            NEXT_TASK_TARGET.fetch_add(1, Ordering::Relaxed)
+        );
+        let target = temp_root.join(format!("{RUN_OWNED_PREFIX}{id}"));
+        let outside_root = temp_root.join(format!("validation-scratch-{id}"));
+        let nested_target = outside_root.join(format!("{RUN_OWNED_PREFIX}{id}"));
+        let _fixtures = TargetFixtures([target.clone(), outside_root.clone()]);
+
+        std::fs::create_dir(&target).expect("run-owned target directory is created");
+        std::fs::write(target.join(RUN_OWNED_MARKER), b"run-owned")
+            .expect("run-owned target marker is written");
+        std::fs::create_dir(&outside_root).expect("alternate scratch root is created");
+        std::fs::create_dir(&nested_target).expect("nested target directory is created");
+        std::fs::write(nested_target.join(RUN_OWNED_MARKER), b"run-owned")
+            .expect("nested target marker is written");
+
+        assert_eq!(
+            run_owned_target(&workspace, &target, &temp_root).as_deref(),
+            Some(target.as_path()),
+            "a marked target directly under the active temp root is reused"
+        );
+        assert!(
+            run_owned_target(&workspace, &nested_target, &temp_root).is_none(),
+            "a marked target outside the active temp root is rejected"
+        );
+    }
 }
 
 /// Builds the courier and reads the completed artifact, retrying the pair

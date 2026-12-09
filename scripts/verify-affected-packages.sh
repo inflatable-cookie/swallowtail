@@ -33,17 +33,18 @@ if [[ ${SWALLOWTAIL_OXIDE_EXEC_CHILD:-} != 1 ]]; then
     --host-tool bash "$validation_repo_root/scripts/verify-affected-packages.sh" "$@"
 fi
 
-# BSD mktemp needs an explicit template; unlike GNU mktemp it does not use
-# TMPDIR for an unqualified template. Prefer the caller's configured scratch
-# root and never fall back when one was supplied but cannot be used.
-if [[ -n ${TMPDIR:-} ]]; then
-  validation_scratch_root=$TMPDIR
-elif [[ -n ${TMP:-} ]]; then
-  validation_scratch_root=$TMP
-elif [[ -n ${TEMP:-} ]]; then
-  validation_scratch_root=$TEMP
-else
-  validation_scratch_root=${TMPDIR:-/tmp}
+# Package archives and cold extracted-workspace builds can exceed small test
+# temp volumes. Keep the run-owned root beside the sibling checkouts, outside
+# TMPDIR; SWALLOWTAIL_VALIDATION_SCRATCH_ROOT can select another writable root.
+validation_scratch_root=${SWALLOWTAIL_VALIDATION_SCRATCH_ROOT:-}
+if [[ -z "$validation_scratch_root" ]]; then
+  if ! validation_common_dir=$(cd "$validation_repo_root" && git rev-parse --git-common-dir 2>/dev/null); then
+    printf 'affected package proof scratch root is unavailable; set SWALLOWTAIL_VALIDATION_SCRATCH_ROOT to a writable directory\n' >&2
+    exit 1
+  fi
+  validation_common_dir=$(cd "$validation_repo_root" && cd "$validation_common_dir" && pwd)
+  validation_projects_root=$(dirname "$(dirname "$validation_common_dir")")
+  validation_scratch_root=$validation_projects_root
 fi
 while [[ "$validation_scratch_root" == */ && "$validation_scratch_root" != / ]]; do
   validation_scratch_root=${validation_scratch_root%/}
@@ -53,6 +54,7 @@ if [[ ! -d "$validation_scratch_root" || ! -w "$validation_scratch_root" ]]; the
     "$validation_scratch_root" >&2
   exit 1
 fi
+validation_scratch_root=$(cd "$validation_scratch_root" && pwd)
 
 validation_tmp=$(mktemp -d "$validation_scratch_root/swallowtail-affected.XXXXXXXX")
 trap 'rm -rf "$validation_tmp"' EXIT

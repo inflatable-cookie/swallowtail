@@ -41,6 +41,8 @@ jobs:
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - name: Clippy (no default features)
         run: cargo clippy --workspace --all-targets --no-default-features --locked -- -D warnings
+      - name: Examples
+        run: cargo check --workspace --examples --locked
 
   stable-nextest:
     name: Stable nextest (shard ${{ matrix.shard }}/2)
@@ -65,8 +67,8 @@ jobs:
         run: cargo nextest run --workspace --all-features --locked --profile ci --partition count:${{ matrix.shard }}/2
 
   stable-process-nextest:
-    name: Stable process-spawning nextest (${{ matrix.os }})
-    # Both platforms run on pull requests, so the seven process-spawning test
+    name: Stable process-spawning nextest (${{ matrix.os }} shard ${{ matrix.shard }}/2)
+    # Both platforms run on pull requests, so the process-spawning test
     # binaries are not macOS-only. macos-15 is standard arm64; latest repeatedly
     # failed hosted acquisition before checkout.
     runs-on: ${{ matrix.os }}
@@ -75,6 +77,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-15]
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -102,14 +105,14 @@ jobs:
             --all-features --locked \
             --archive-file "$RUNNER_TEMP/process-tests.tar.zst"
       - name: Process-spawning tests
-        # The courier-backed tests build the registered-tool courier inside the
-        # test process and refuse any target the validation runner does not own.
-        # The wrapper gives only that nested build one fresh target for this
-        # step, then removes it; the archived test binaries are not rebuilt.
+        # The archived nextest bundle already carries the matching courier
+        # binary; keeping the wrapper preserves the run-owned fallback if an
+        # unarchived path is ever exercised.
         run: |
           bash scripts/run-with-owned-cargo-target.sh cargo nextest run \
             --archive-file "$RUNNER_TEMP/process-tests.tar.zst" \
-            --profile ci-process
+            --profile ci-process \
+            --partition count:${{ matrix.shard }}/2
 
   stable-contracts:
     name: Stable examples, metadata, and route contracts
@@ -119,12 +122,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          shared-key: stable
-          cache-on-failure: true
-      - name: Examples
-        run: cargo check --workspace --examples --locked
       - name: Package metadata and topology
         run: bash scripts/check-package-metadata.sh
       - name: Route and guide contracts

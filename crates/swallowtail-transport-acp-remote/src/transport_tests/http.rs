@@ -125,17 +125,24 @@ pub(super) async fn http2_incomplete_sse_disconnect_invalidates_without_recovery
 }
 
 pub(super) async fn http_non_responding_peer_fails_within_deadline() {
+    use swallowtail_runtime::{Deadline, MonotonicInstant};
+
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
+    let (accepted_tx, accepted_rx) = tokio::sync::oneshot::channel();
+    let (release_tx, release_rx) = tokio::sync::oneshot::channel::<()>();
     let server = tokio::spawn(async move {
         // Accept the connection, hold it open, and never answer the HTTP/2
         // preface.
         let (stream, _) = listener.accept().await.unwrap();
         let _open = stream;
-        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        let _ = accepted_tx.send(());
+        let _ = release_rx.await;
     });
-    let time = Arc::new(super::host::ElapsedTimeService::new());
-    let deadline = time.deadline(std::time::Duration::from_millis(500));
+    let clock = super::host::ManualClock::new(100);
+    let time: Arc<dyn swallowtail_runtime::TimeService> =
+        Arc::new(super::host::ManualClockHandle(Arc::clone(&clock)));
+    let deadline = Deadline::at(MonotonicInstant::from_ticks(200));
     let endpoint = Url::parse(&format!("http://{address}/acp")).unwrap();
     let (mut commands, command_rx, event_tx, _events, ready_tx, _ready_rx) = channels().await;
     let worker = tokio::spawn(crate::http::run(
@@ -147,12 +154,15 @@ pub(super) async fn http_non_responding_peer_fails_within_deadline() {
         Some(time),
     ));
     send(&mut commands, initialize()).await;
+    accepted_rx.await.unwrap();
+    clock.advance_to(200);
     let error = tokio::time::timeout(std::time::Duration::from_secs(5), worker)
         .await
         .expect("non-responding HTTP peer fails within the deadline")
         .unwrap()
         .expect_err("non-responding HTTP peer fails transport");
     assert_eq!(error.kind(), RemoteAcpErrorKind::DeadlineExceeded);
+    let _ = release_tx.send(());
     server.await.unwrap();
 }
 

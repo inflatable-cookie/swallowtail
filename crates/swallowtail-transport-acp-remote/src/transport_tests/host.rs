@@ -385,10 +385,11 @@ impl TimeService for ThreadSleepTimeService {
 pub(super) async fn connect_timeout_signals_close_and_joins_tasks() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
+    let (release_tx, release_rx) = oneshot::channel::<()>();
     let server = tokio::spawn(async move {
         let (stream, _) = listener.accept().await.unwrap();
         let _open = stream;
-        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        let _ = release_rx.await;
     });
     let counts = Arc::new(LifecycleCounts::default());
     let base = Arc::new(ThreadServices {
@@ -418,6 +419,7 @@ pub(super) async fn connect_timeout_signals_close_and_joins_tasks() {
     assert_eq!(err.kind(), RemoteAcpErrorKind::DeadlineExceeded);
     assert_eq!(counts.task_joined.load(Ordering::SeqCst), 2);
     assert_eq!(counts.blocking_completed.load(Ordering::SeqCst), 1);
+    let _ = release_tx.send(());
     let _ = server.await;
 }
 

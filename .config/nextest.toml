@@ -19,20 +19,26 @@ slow-timeout = { period = "60s", terminate-after = 3 }
 # test file becomes a module there rather than a new `[[test]]` target, so the
 # workspace keeps one integration binary per package.
 #
-# Terminate after two 60s slow periods so a hang fails with the test name
-# instead of running to the GitHub job limit. A healthy ci-process run is
-# about 75s wall clock for 375 tests; fixture hang guards are failure
-# oracles and passing tests do not rely on them. The nextest jobs in
+# Terminate after two 30s slow periods so a hang fails with the test name
+# instead of running to the GitHub job limit. The nextest jobs in
 # .github/workflows/ci.yml also set timeout-minutes as a backstop.
 [profile.ci]
 inherits = "default"
-slow-timeout = { period = "60s", terminate-after = 2 }
+slow-timeout = { period = "30s", terminate-after = 2 }
 default-filter = "not (binary(claude_agent_sdk_sidecar_asset) | binary(claude_agent_sdk_driver) | binary(sidecar_driver) | binary(local_process) | binary(watcher_service))"
+
+[[profile.ci.overrides]]
+filter = "test(every_admitted_tuple_runs_a_positive_fake_probe)"
+threads-required = 2
 
 [profile.ci-process]
 inherits = "default"
-slow-timeout = { period = "60s", terminate-after = 2 }
+slow-timeout = { period = "30s", terminate-after = 2 }
 default-filter = "binary(claude_agent_sdk_sidecar_asset) | binary(claude_agent_sdk_driver) | binary(sidecar_driver) | binary(local_process) | binary(watcher_service)"
+
+[[profile.ci-process.overrides]]
+filter = "test(all_maintained_pairs) | test(retained_v1_pairs) | test(retained_v2_pairs) | test(new_qualified_pairs) | test(model_evidence_bounds)"
+threads-required = 2
 
 # The one unfiltered process profile: the same fixture timeout and forced
 # termination as ci-process, with every binary of the selected packages

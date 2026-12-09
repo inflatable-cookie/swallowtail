@@ -37,6 +37,7 @@ impl CredentialService for SdkFixtureHost {
             .lock()
             .expect("SDK fixture cleanup lock poisoned")
             .push(CleanupEvent::CredentialRelease);
+        self.shared.cleanup_changed.notify_all();
         Box::pin(async { CleanupOutcome::Clean })
     }
 }
@@ -83,6 +84,7 @@ impl WorkingResourceService for SdkFixtureHost {
             .lock()
             .expect("SDK fixture cleanup lock poisoned")
             .push(CleanupEvent::ResourceRelease);
+        self.shared.cleanup_changed.notify_all();
         Box::pin(async { CleanupOutcome::NotApplicable })
     }
 }

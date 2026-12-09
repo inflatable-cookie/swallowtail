@@ -66,23 +66,20 @@ impl SdkFixtureHost {
     /// write fails the test instead of hanging it.
     pub fn wait_for_command(&self, command: &str) {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-        loop {
-            let seen = self
+        let mut state = self
+            .shared
+            .process
+            .lock()
+            .expect("SDK fixture state lock poisoned");
+        while !state.input.iter().any(|value| value["command"] == command) {
+            let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+            assert!(!remaining.is_zero(), "sidecar never received {command}");
+            let (next, _) = self
                 .shared
-                .process
-                .lock()
-                .expect("SDK fixture state lock poisoned")
-                .input
-                .iter()
-                .any(|value| value["command"] == command);
-            if seen {
-                return;
-            }
-            assert!(
-                std::time::Instant::now() < deadline,
-                "sidecar never received {command}"
-            );
-            std::thread::sleep(std::time::Duration::from_millis(10));
+                .changed
+                .wait_timeout(state, remaining)
+                .expect("SDK fixture state lock poisoned");
+            state = next;
         }
     }
 
@@ -91,23 +88,20 @@ impl SdkFixtureHost {
     /// than raced.
     pub fn wait_for_input(&self, what: &str, accept: impl Fn(&serde_json::Value) -> bool) {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-        loop {
-            let seen = self
+        let mut state = self
+            .shared
+            .process
+            .lock()
+            .expect("SDK fixture state lock poisoned");
+        while !state.input.iter().any(&accept) {
+            let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+            assert!(!remaining.is_zero(), "sidecar never received {what}");
+            let (next, _) = self
                 .shared
-                .process
-                .lock()
-                .expect("SDK fixture state lock poisoned")
-                .input
-                .iter()
-                .any(&accept);
-            if seen {
-                return;
-            }
-            assert!(
-                std::time::Instant::now() < deadline,
-                "sidecar never received {what}"
-            );
-            std::thread::sleep(std::time::Duration::from_millis(10));
+                .changed
+                .wait_timeout(state, remaining)
+                .expect("SDK fixture state lock poisoned");
+            state = next;
         }
     }
 

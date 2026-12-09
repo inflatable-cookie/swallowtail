@@ -6,7 +6,7 @@ use swallowtail_runtime::{CleanupOutcome, ScopeId, ScopedTaskService, WatcherSna
 
 #[test]
 fn watcher_host_methods_succeed_inside_a_scoped_task_executor() {
-    let local = watcher_host("sleep", 2);
+    let local = watcher_host("wait-for-eof", 2);
     let watcher = Arc::clone(
         local
             .services()
@@ -26,7 +26,7 @@ fn watcher_host_methods_succeed_inside_a_scoped_task_executor() {
                     .accept_start(
                         runtime_turn("turn-scoped-executor"),
                         WatcherRequester::Model,
-                        operation_data("sleep-operation"),
+                        operation_data("wait-for-eof-operation"),
                     )
                     .await
                     .expect("accept_start from scoped task returns RuntimeFailure or snapshot");
@@ -86,7 +86,7 @@ fn watcher_host_methods_succeed_inside_a_scoped_task_executor() {
     let outside = block_on(watcher.accept_start(
         runtime_turn("turn-outside-executor"),
         WatcherRequester::Operator,
-        operation_data("sleep-operation"),
+        operation_data("wait-for-eof-operation"),
     ))
     .expect("accept_start outside a scoped task still works");
     assert!(matches!(

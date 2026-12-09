@@ -188,7 +188,7 @@ fn active_run_deadline_joins_the_socket() {
                 .time()
                 .unwrap()
                 .now()
-                .saturating_add_duration(Duration::from_secs(2)),
+                .saturating_add_duration(Duration::from_millis(150)),
         );
         let mut handle = fixture
             .run(facade.model, "deadline", Some(deadline))

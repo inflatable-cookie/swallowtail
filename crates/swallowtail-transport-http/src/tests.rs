@@ -362,11 +362,12 @@ fn a_terminal_stream_failure_is_polled_once_and_then_fused() {
 
 #[test]
 fn dropping_a_subscription_cancels_its_worker() {
-    let endpoint = serve(|mut stream| {
+    let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
+    let endpoint = serve(move |mut stream| {
         read_request(&mut stream);
         write_all(&mut stream, b"HTTP/1.1 200 OK\r\n\r\n");
         write_all(&mut stream, b"event: delta\ndata: held\n\n");
-        thread::sleep(Duration::from_secs(2));
+        let _ = release_rx.recv();
     });
     let subscription = HttpTransport::new()
         .subscribe(
@@ -385,6 +386,7 @@ fn dropping_a_subscription_cancels_its_worker() {
         cancellation.load(Ordering::SeqCst),
         "dropping a subscription must cancel its blocking worker"
     );
+    let _ = release_tx.send(());
 }
 
 #[test]

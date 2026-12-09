@@ -12,7 +12,7 @@ use swallowtail_runtime::{CleanupOutcome, WatcherWaitOptions, WatcherWaitReprese
 
 #[test]
 fn watcher_wait_returns_live_cancellation_before_join_and_cleanup_preserves_truth() {
-    let local = watcher_host("sleep", 2);
+    let local = watcher_host("wait-for-eof", 2);
     let watcher = local
         .services()
         .watcher()
@@ -22,7 +22,7 @@ fn watcher_wait_returns_live_cancellation_before_join_and_cleanup_preserves_trut
     let watcher_id = block_on(watcher.accept_start(
         turn.clone(),
         WatcherRequester::Model,
-        operation_data("sleep-operation"),
+        operation_data("wait-for-eof-operation"),
     ))
     .expect("watcher starts")
     .watcher_id()

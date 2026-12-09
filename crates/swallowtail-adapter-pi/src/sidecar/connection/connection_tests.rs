@@ -136,6 +136,7 @@ impl TimeService for ImmediateDeadlineClock {
     }
 
     fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
+        assert_eq!(deadline.instant().ticks(), 500_000_000);
         Box::pin(async move { DeadlineObservation::new(deadline, deadline.instant()) })
     }
 }
@@ -196,7 +197,7 @@ fn a_silent_close_command_finishes_without_waiting_for_eof() {
     let connection = silent_connection(&stdin_closed, &stop_requested);
 
     connection
-        .close_session("close:fixture".to_owned())
+        .close_session("close:fixture".to_owned(), None)
         .now_or_never()
         .expect("close finishes after the acknowledgement grace expires");
     assert!(stop_requested.load(Ordering::SeqCst));
@@ -220,5 +221,69 @@ fn a_silent_close_command_finishes_without_waiting_for_eof() {
             .expect("late close reply is valid")
             .is_none(),
         "a late acknowledgement cannot complete an abandoned waiter"
+    );
+}
+
+#[test]
+fn id_history_bounds_keep_duplicate_detection_and_leave_room_for_close() {
+    let stdin_closed = Arc::new(AtomicBool::new(false));
+    let stop_requested = Arc::new(AtomicBool::new(false));
+    let connection = silent_connection(&stdin_closed, &stop_requested);
+
+    for reserve in [
+        SidecarConnection::reserve_caller_turn_id,
+        SidecarConnection::reserve_caller_command_id,
+    ] {
+        let overlong = reserve(
+            &connection,
+            &"x".repeat(super::MAXIMUM_TRACKED_ID_BYTES + 1),
+        )
+        .unwrap_err();
+        assert_eq!(
+            overlong.diagnostic().code(),
+            "swallowtail.pi.sdk-sidecar.command_id_too_long"
+        );
+        for index in 0..super::MAXIMUM_TRACKED_IDS {
+            reserve(&connection, &format!("caller-{index}")).unwrap();
+        }
+        let duplicate = reserve(&connection, "caller-0").unwrap_err();
+        assert_eq!(
+            duplicate.diagnostic().code(),
+            "swallowtail.pi.sdk-sidecar.command_id_reused"
+        );
+        let full = reserve(&connection, "caller-new").unwrap_err();
+        assert_eq!(
+            full.diagnostic().code(),
+            "swallowtail.pi.sdk-sidecar.command_capacity_exceeded"
+        );
+    }
+
+    for index in 0..super::MAXIMUM_TRACKED_IDS - 2 {
+        super::reserve_id(
+            &connection.used_ids,
+            &format!("wire-{index}"),
+            super::MAXIMUM_TRACKED_IDS - 2,
+        )
+        .unwrap();
+    }
+    let full = futures_executor::block_on(connection.command(
+        "wire-new".to_owned(),
+        PiSdkSidecarCommand::State,
+        serde_json::json!({}),
+    ))
+    .err()
+    .expect("normal command cannot use reserved close capacity");
+    assert_eq!(
+        full.diagnostic().code(),
+        "swallowtail.pi.sdk-sidecar.command_capacity_exceeded"
+    );
+    connection
+        .close_session("close:fixture".to_owned(), None)
+        .now_or_never()
+        .expect("the close acknowledgement grace expires");
+    assert_eq!(
+        connection.abandoned_close.lock().unwrap().as_deref(),
+        Some("close:fixture"),
+        "native close still reached the wire at the normal command limit"
     );
 }

@@ -1,18 +1,19 @@
 use super::CleanupEvent;
 use serde_json::Value;
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::task::Waker;
 use std::time::Duration;
 use swallowtail_adapter_pi::sidecar::PI_SDK_SIDECAR_SDK_VERSION;
 use swallowtail_core::ExecutionHostId;
+use swallowtail_host_local::{LocalHostServices, LocalProcessHost};
 use swallowtail_runtime::{
     AttachmentDescriptor, AttachmentFileLease, AttachmentService, BlockingJob, BlockingWorkService,
     BoxFuture, CleanupOutcome, HostServices, MaterializedFileRef, ProcessExit, ProcessOutputChunk,
     ProcessRequest, RuntimeFailure, ScopeId,
 };
-use task_time::ThreadTaskService;
+use task_time::FixtureTaskService;
 
 /// Large named hang guard for fixture waits that must resolve through
 /// explicit test ordering. Expiry is a broken ordering contract, so it fails
@@ -61,6 +62,7 @@ pub const FIXTURE_SESSION_REF: &str = "00000000-0000-0000-0000-000000000000";
 
 #[derive(Clone)]
 pub struct SidecarFixtureHost {
+    task_hosts: Option<Arc<TaskHosts>>,
     shared: Arc<Shared>,
     scenario: SidecarScenario,
     held_command: Option<&'static str>,
@@ -69,6 +71,19 @@ pub struct SidecarFixtureHost {
     process_wait_failure: bool,
     process_exit_failure: bool,
     deadline_task_spawn_failure: bool,
+}
+
+#[derive(Default)]
+struct TaskHosts(Mutex<BTreeMap<ExecutionHostId, LocalHostServices>>);
+
+impl Drop for TaskHosts {
+    fn drop(&mut self) {
+        for local in self.0.get_mut().expect("fixture task hosts lock").values() {
+            local
+                .shutdown_task_reapers()
+                .expect("fixture task reapers join");
+        }
+    }
 }
 
 struct Shared {
@@ -80,6 +95,7 @@ struct Shared {
     cleanup: Mutex<Vec<CleanupEvent>>,
     time: Mutex<TimeState>,
     task_spawns: AtomicUsize,
+    guardian_transfers: AtomicUsize,
 }
 
 #[derive(Default)]
@@ -133,6 +149,7 @@ impl ProcessState {
 impl SidecarFixtureHost {
     pub fn new(scenario: SidecarScenario) -> Self {
         Self {
+            task_hosts: Some(Arc::default()),
             shared: Arc::new(Shared {
                 process_request: Mutex::new(None),
                 process: Mutex::new(ProcessState::default()),
@@ -142,6 +159,7 @@ impl SidecarFixtureHost {
                 cleanup: Mutex::new(Vec::new()),
                 time: Mutex::new(TimeState::default()),
                 task_spawns: AtomicUsize::new(0),
+                guardian_transfers: AtomicUsize::new(0),
             }),
             scenario,
             held_command: None,
@@ -206,17 +224,59 @@ impl SidecarFixtureHost {
     }
 
     pub fn services(&self, host: ExecutionHostId) -> HostServices {
+        let local = self
+            .task_hosts
+            .as_ref()
+            .expect("outer fixture owns the task hosts")
+            .0
+            .lock()
+            .expect("fixture task hosts lock")
+            .entry(host.clone())
+            .or_insert_with(|| {
+                LocalProcessHost::builder(Default::default()).build_services(host.clone())
+            })
+            .task_service()
+            .clone();
+        let port = Arc::new(self.port());
         HostServices::new(host)
-            .with_task(Arc::new(ThreadTaskService::new(
-                Arc::clone(&self.shared),
-                self.deadline_task_spawn_failure,
-            )))
-            .with_process(Arc::new(self.clone()))
-            .with_credential(Arc::new(self.clone()))
-            .with_working_resource(Arc::new(self.clone()))
-            .with_time(Arc::new(self.clone()))
-            .with_blocking_work(Arc::new(self.clone()))
-            .with_attachment(Arc::new(self.clone()))
+            .with_task(Arc::new(FixtureTaskService {
+                local,
+                shared: Arc::clone(&self.shared),
+                reject_deadline_spawn: self.deadline_task_spawn_failure,
+            }))
+            .with_process(port.clone())
+            .with_credential(port.clone())
+            .with_working_resource(port.clone())
+            .with_time(port.clone())
+            .with_blocking_work(port.clone())
+            .with_attachment(port)
+    }
+
+    pub fn port(&self) -> Self {
+        Self {
+            task_hosts: None,
+            ..self.clone()
+        }
+    }
+
+    pub fn shutdown_task_reapers(&self) {
+        for local in self
+            .task_hosts
+            .as_ref()
+            .expect("outer fixture owns the task hosts")
+            .0
+            .lock()
+            .expect("fixture task hosts lock")
+            .values()
+        {
+            local
+                .shutdown_task_reapers()
+                .expect("fixture task reapers join");
+        }
+    }
+
+    pub fn guardian_transfers(&self) -> usize {
+        self.shared.guardian_transfers.load(Ordering::SeqCst)
     }
 
     pub fn process_started(&self) -> bool {

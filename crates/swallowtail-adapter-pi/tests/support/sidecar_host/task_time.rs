@@ -1,10 +1,10 @@
 use super::{Shared, SidecarFixtureHost, fixture_failure};
-use futures_channel::oneshot;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use swallowtail_host_local::LocalScopedTaskService;
 use swallowtail_runtime::{
     BoxFuture, Deadline, DeadlineObservation, JoinedTask, MonotonicInstant, RuntimeFailure,
-    ScopeId, ScopedTaskService, TimeService,
+    ScopeId, ScopedTaskService, TaskReapReservation, TaskRelinquishOutcome, TimeService,
 };
 
 impl TimeService for SidecarFixtureHost {
@@ -76,49 +76,46 @@ impl std::future::Future for DeadlineFuture {
     }
 }
 
-pub(super) struct ThreadTaskService {
-    shared: Arc<Shared>,
-    reject_deadline_spawn: bool,
-}
-struct ThreadTask {
-    thread: std::thread::JoinHandle<()>,
-    completed: oneshot::Receiver<()>,
+pub(super) struct FixtureTaskService {
+    pub(super) local: Arc<LocalScopedTaskService>,
+    pub(super) shared: Arc<Shared>,
+    pub(super) reject_deadline_spawn: bool,
 }
 
-impl ThreadTaskService {
-    pub(super) fn new(shared: Arc<Shared>, reject_deadline_spawn: bool) -> Self {
-        Self {
-            shared,
-            reject_deadline_spawn,
-        }
-    }
-}
-
-impl ScopedTaskService for ThreadTaskService {
+impl ScopedTaskService for FixtureTaskService {
     fn spawn(
         &self,
-        _scope: ScopeId,
+        scope: ScopeId,
         task: BoxFuture<'static, ()>,
     ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
         let spawn = self.shared.task_spawns.fetch_add(1, Ordering::SeqCst) + 1;
         if self.reject_deadline_spawn && spawn == 2 {
             return Err(fixture_failure());
         }
-        let (finished, completed) = oneshot::channel();
-        let thread = std::thread::spawn(move || {
-            futures_executor::block_on(task);
-            let _ = finished.send(());
-        });
-        Ok(Box::new(ThreadTask { thread, completed }))
+        self.local.spawn(scope, task)
     }
-}
 
-impl JoinedTask for ThreadTask {
-    fn join(self: Box<Self>) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
-        Box::pin(async move {
-            // Let the caller's cleanup deadline advance while the fake pump is held.
-            let _ = self.completed.await;
-            self.thread.join().map_err(|_| fixture_failure())
-        })
+    fn reserve_reap(&self, scope: ScopeId) -> Result<Box<dyn TaskReapReservation>, RuntimeFailure> {
+        self.local.reserve_reap(scope)
+    }
+
+    fn spawn_reapable(
+        &self,
+        reservation: Box<dyn TaskReapReservation>,
+        task: BoxFuture<'static, ()>,
+    ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
+        self.local.spawn_reapable(reservation, task)
+    }
+
+    fn relinquish(
+        &self,
+        scope: &ScopeId,
+        task: &mut Option<Box<dyn JoinedTask>>,
+    ) -> Result<TaskRelinquishOutcome, RuntimeFailure> {
+        let outcome = self.local.relinquish(scope, task)?;
+        self.shared
+            .guardian_transfers
+            .fetch_add(1, Ordering::SeqCst);
+        Ok(outcome)
     }
 }

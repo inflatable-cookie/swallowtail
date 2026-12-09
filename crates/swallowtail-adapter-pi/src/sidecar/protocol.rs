@@ -209,7 +209,10 @@ mod tests {
             "qualified_only_exact_package_points_and_maintained_node_segment"
         );
         assert_eq!(protocol["cache_warming"], "off");
-        assert_eq!(protocol["sidecar_source_tag"], PI_SDK_SIDECAR_SOURCE_TAG);
+        assert_eq!(
+            protocol["sidecar_source_tag"],
+            "swallowtail-pi-sdk-sidecar@0.8.0"
+        );
         assert_eq!(protocol["node_runtime"], PI_SDK_SIDECAR_NODE_RUNTIME);
         assert_eq!(
             protocol["node_qualified_points"],

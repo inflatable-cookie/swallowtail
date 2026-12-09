@@ -1,9 +1,8 @@
-use self::cleanup::{release_credential, release_resource};
+use super::guardian::CleanupGuardian;
 use super::handle::{PiSdkSidecarTurnBinding, PiSdkSidecarTurnHandle, SessionCancellation};
 use super::input::{SharedAttachmentMaterialization, prepare_attachment};
 use super::validation::validate_turn;
-use crate::driver::cleanup::{graceful_shutdown_deadline, stop_session_process};
-use crate::driver::{ABORT_ACKNOWLEDGEMENT_GRACE_TICKS, grace_deadline, run_before_deadline};
+use crate::driver::{ABORT_ACKNOWLEDGEMENT_GRACE, grace_deadline, run_before_deadline};
 use crate::failure::failure;
 use crate::sidecar::connection::SidecarConnection;
 use crate::sidecar::turn::SidecarActiveTurn;
@@ -14,18 +13,15 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::Poll;
 use swallowtail_runtime::{
-    BoxFuture, CancellationControl, CleanupOutcome, CredentialLease, HostServices,
-    InteractiveSessionHandle, JoinedTask, RequestId, ResourceLease, RuntimeFailure,
-    RuntimeSessionId, ScopeId, SessionResumeBinding, TurnHandle, TurnRequest,
+    BoxFuture, CancellationControl, CleanupOutcome, HostServices, InteractiveSessionHandle,
+    JoinedTask, RequestId, RuntimeFailure, RuntimeSessionId, ScopeId, SessionResumeBinding,
+    TurnHandle, TurnRequest,
 };
 
 pub(super) mod cleanup;
 
 pub(super) fn cleanup_failure(code: &'static str, message: &'static str) -> CleanupOutcome {
-    CleanupOutcome::Failed(swallowtail_core::SafeDiagnostic::new(
-        "swallowtail.pi.sdk-sidecar.cleanup_failed",
-        format!("{message} ({code})"),
-    ))
+    CleanupOutcome::Failed(swallowtail_core::SafeDiagnostic::new(code, message))
 }
 
 pub(super) type ActiveSlot = Arc<Mutex<Option<ActiveTask>>>;
@@ -43,10 +39,7 @@ pub(super) struct PiSdkSidecarSessionHandle {
     pub(super) binding: SessionResumeBinding,
     pub(super) connection: Arc<SidecarConnection>,
     pub(super) cancellation: SessionCancellation,
-    pub(super) pump_task: Option<Box<dyn JoinedTask>>,
-    pub(super) services: HostServices,
-    pub(super) resource: Option<ResourceLease>,
-    pub(super) credential: Option<CredentialLease>,
+    pub(super) guardian: CleanupGuardian,
     pub(super) active: ActiveSlot,
     pub(super) completed_prompts: Arc<AtomicU32>,
     pub(super) image_attachments: bool,
@@ -322,53 +315,10 @@ impl InteractiveSessionHandle for PiSdkSidecarSessionHandle {
         swallowtail_runtime::bound_session_cleanup(
             execution_host_id,
             request,
-            services.clone(),
+            services,
             Box::pin(async move {
-                let active = self
-                    .active
-                    .lock()
-                    .expect("sidecar active-task lock poisoned")
-                    .take();
-                if let Some(active) = &active
-                    && !active.turn.is_finished()
-                {
-                    active.turn.mark_cancelled();
-                }
-                let id = self.connection.next_command_id("close");
-                let deadline = graceful_shutdown_deadline(&services, Some(request.deadline()));
-                let connection = &self.connection;
-                let process = stop_session_process(
-                    connection.close_session(id),
-                    async {
-                        match self.pump_task.take() {
-                            Some(task) => match task.join().await {
-                                Ok(()) => connection.cleanup_outcome(),
-                                Err(_) => cleanup_failure(
-                                    "pump_join_failed",
-                                    "Pi SDK sidecar protocol task did not join cleanly",
-                                ),
-                            },
-                            None => CleanupOutcome::NotApplicable,
-                        }
-                    },
-                    async { connection.force_stop().await },
-                    deadline,
-                    &services,
-                )
-                .await;
-                let active_cleanup = match active {
-                    Some(active) => {
-                        settle_deadline_and_attachment(active.deadline_task, active.attachment)
-                            .await
-                    }
-                    None => CleanupOutcome::NotApplicable,
-                };
-                let resource = release_resource(self.resource.take(), &self.services).await;
-                let credential = release_credential(self.credential.take(), &self.services).await;
-                CleanupOutcome::merge(
-                    CleanupOutcome::merge(CleanupOutcome::merge(active_cleanup, process), resource),
-                    credential,
-                )
+                self.guardian.owned.hard_deadline = Some(request.deadline());
+                self.guardian.finish().await
             }),
         )
     }
@@ -423,7 +373,7 @@ fn spawn_deadline(
                     let id = connection.next_command_id("deadline-abort");
                     let abort = run_before_deadline(
                         connection.abort_command(id, json!({}), Arc::clone(&deadline_turn)),
-                        grace_deadline(&deadline_services, ABORT_ACKNOWLEDGEMENT_GRACE_TICKS),
+                        grace_deadline(&deadline_services, ABORT_ACKNOWLEDGEMENT_GRACE),
                         &deadline_services,
                         "swallowtail.pi.sdk-sidecar.deadline_abort_timed_out",
                         "Pi SDK sidecar deadline abort timed out awaiting acknowledgement",
@@ -445,7 +395,7 @@ fn spawn_deadline(
 
 /// Joins the active turn's deadline task and releases its attachment when a
 /// sidecar session closes. Each failure merges into the returned outcome.
-async fn settle_deadline_and_attachment(
+pub(super) async fn settle_deadline_and_attachment(
     deadline_task: Option<Box<dyn JoinedTask>>,
     attachment: SharedAttachmentMaterialization,
 ) -> CleanupOutcome {
@@ -453,7 +403,7 @@ async fn settle_deadline_and_attachment(
         Some(task) => match task.join().await {
             Ok(()) => CleanupOutcome::Clean,
             Err(_) => cleanup_failure(
-                "deadline_join_failed",
+                "swallowtail.pi.sdk-sidecar.deadline_join_failed",
                 "Pi SDK sidecar deadline task did not join cleanly",
             ),
         },

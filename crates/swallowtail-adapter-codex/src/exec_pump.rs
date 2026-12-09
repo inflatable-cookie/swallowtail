@@ -8,14 +8,14 @@ use std::time::{Duration, Instant};
 use swallowtail_core::SafeDiagnostic;
 use swallowtail_runtime::{
     BoxFuture, CleanupOutcome, Deadline, DeadlineObservation, DebugObservationKind, HostServices,
-    MonotonicInstant, ProcessHandle, ProcessOutputChunk, ProcessOutputStream, RuntimeEventSender,
-    RuntimeFailure, TerminalOutcome, TerminalStatus,
+    ProcessHandle, ProcessOutputChunk, ProcessOutputStream, RuntimeEventSender, RuntimeFailure,
+    TerminalOutcome, TerminalStatus,
 };
 
 const ROUTE: &str = "codex.exec";
 /// Dedicated teardown budget for reaping a stopped exec child during forced
 /// cleanup so a refused `force_stop()` or hung `wait()` cannot block forever.
-const CLEANUP_WAIT_BUDGET_TICKS: u64 = 500;
+const CLEANUP_WAIT_BUDGET: Duration = Duration::from_millis(500);
 /// Bounded wall-clock fallback grace for `force_cleanup` when no `TimeService`
 /// is supplied by the host.
 const CLOCKLESS_TEARDOWN_GRACE: Duration = Duration::from_millis(100);
@@ -228,9 +228,8 @@ impl<'a> TeardownTimer<'a> {
             }
             if let Some(time) = self.services.time() {
                 let timer = self.timer.get_or_insert_with(|| {
-                    let deadline = Deadline::at(MonotonicInstant::from_ticks(
-                        time.now().ticks().saturating_add(CLEANUP_WAIT_BUDGET_TICKS),
-                    ));
+                    let deadline =
+                        Deadline::at(time.now().saturating_add_duration(CLEANUP_WAIT_BUDGET));
                     time.wait_until(deadline)
                 });
                 if timer.as_mut().poll(context).is_ready() {

@@ -386,7 +386,7 @@ impl NodeFixture {
             .with_attachment(local.clone())
             .with_process(Arc::new(ObservedProcessHost {
                 local,
-                leases: self.leases.clone(),
+                leases: self.leases.port(),
             }))
     }
 

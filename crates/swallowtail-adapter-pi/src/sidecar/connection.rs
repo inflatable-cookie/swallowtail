@@ -12,10 +12,11 @@ use std::sync::Barrier;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
+use std::time::Duration;
 use swallowtail_core::{SafeDiagnostic, SessionRef};
 use swallowtail_runtime::{
     BoxFuture, CleanupOutcome, Deadline, DeadlineObservation, DebugObservationKind, HostServices,
-    MonotonicInstant, ProcessHandle, ProcessInputChunk, RuntimeFailure,
+    ProcessHandle, ProcessInputChunk, RuntimeFailure,
 };
 
 #[cfg(test)]
@@ -23,8 +24,10 @@ mod connection_tests;
 mod pump;
 
 const MAXIMUM_PENDING_COMMANDS: usize = 16;
+const MAXIMUM_TRACKED_IDS: usize = 4096;
+const MAXIMUM_TRACKED_ID_BYTES: usize = 1024;
 /// How long one `close` acknowledgement may hold the shutdown stages.
-const CLOSE_ACKNOWLEDGEMENT_GRACE_TICKS: u64 = 500;
+const CLOSE_ACKNOWLEDGEMENT_GRACE: Duration = Duration::from_millis(500);
 
 pub(crate) struct CommandResult {
     pub(crate) success: bool,
@@ -104,36 +107,18 @@ impl SidecarConnection {
     /// IDs and scheduled command IDs so repeating a settled turn ID is rejected
     /// before dispatch without colliding with connection-owned wire IDs.
     pub(crate) fn reserve_caller_turn_id(&self, turn_id: &str) -> Result<(), RuntimeFailure> {
-        if !self
-            .used_caller_turn_ids
-            .lock()
-            .expect("sidecar caller turn id lock poisoned")
-            .insert(turn_id.to_owned())
-        {
-            return Err(failure(
-                "swallowtail.pi.sdk-sidecar.command_id_reused",
-                "Pi SDK sidecar command id was reused",
-            ));
-        }
-        Ok(())
+        reserve_id(&self.used_caller_turn_ids, turn_id, MAXIMUM_TRACKED_IDS)
     }
 
     /// Reserves a caller-supplied scheduled command ID independently of wire
     /// IDs so duplicate caller command IDs are rejected without colliding with
     /// connection-owned wire IDs.
     pub(crate) fn reserve_caller_command_id(&self, caller_id: &str) -> Result<(), RuntimeFailure> {
-        if !self
-            .used_caller_command_ids
-            .lock()
-            .expect("sidecar caller command id lock poisoned")
-            .insert(caller_id.to_owned())
-        {
-            return Err(failure(
-                "swallowtail.pi.sdk-sidecar.command_id_reused",
-                "Pi SDK sidecar command id was reused",
-            ));
-        }
-        Ok(())
+        reserve_id(
+            &self.used_caller_command_ids,
+            caller_id,
+            MAXIMUM_TRACKED_IDS,
+        )
     }
 
     pub(crate) fn services(&self) -> &HostServices {
@@ -239,21 +224,16 @@ impl SidecarConnection {
             gate.0.wait();
             gate.1.wait();
         }
-        if !self
-            .used_ids
-            .lock()
-            .expect("sidecar command id lock poisoned")
-            .insert(id.clone())
-        {
-            return Err(failure(
-                "swallowtail.pi.sdk-sidecar.command_id_reused",
-                "Pi SDK sidecar command id was reused",
-            ));
-        }
-        // Encode before registering the correlation id: a record that cannot be
-        // encoded must not consume one of the bounded pending slots forever.
+        // Encode before remembering the ID, so an invalid or oversized record
+        // cannot exhaust the connection's correlation history.
         let bytes =
             encode_command(self.wire, &id, command, params).map_err(|_| protocol_failure())?;
+        let id_limit = match command {
+            PiSdkSidecarCommand::Close => MAXIMUM_TRACKED_IDS,
+            PiSdkSidecarCommand::Abort => MAXIMUM_TRACKED_IDS - 1,
+            _ => MAXIMUM_TRACKED_IDS - 2,
+        };
+        reserve_id(&self.used_ids, &id, id_limit)?;
         let (sender, response) = response_channel();
         let is_abort = abort_turn.is_some();
         {
@@ -431,9 +411,9 @@ impl SidecarConnection {
     /// one grace expires, so a harness that never answers `close` cannot keep
     /// stdin open or the stop request unsent. Any outstanding acknowledgement
     /// is dropped before process shutdown begins.
-    pub(crate) async fn close_session(&self, id: String) {
+    pub(crate) async fn close_session(&self, id: String, shutdown_deadline: Option<Deadline>) {
         let mut close = Box::pin(self.command(id.clone(), PiSdkSidecarCommand::Close, json!({})));
-        let mut grace = self.close_acknowledgement_wait();
+        let mut grace = self.close_acknowledgement_wait(shutdown_deadline);
         let acknowledged = std::future::poll_fn(|context| {
             if close.as_mut().poll(context).is_ready() {
                 return Poll::Ready(true);
@@ -461,14 +441,16 @@ impl SidecarConnection {
         self.begin_close().await;
     }
 
-    fn close_acknowledgement_wait(&self) -> Option<BoxFuture<'static, DeadlineObservation>> {
-        let time = self.services.time().cloned()?;
-        let deadline = Deadline::at(MonotonicInstant::from_ticks(
-            time.now()
-                .ticks()
-                .saturating_add(CLOSE_ACKNOWLEDGEMENT_GRACE_TICKS),
-        ));
-        Some(time.wait_until(deadline))
+    fn close_acknowledgement_wait(
+        &self,
+        shutdown_deadline: Option<Deadline>,
+    ) -> Option<BoxFuture<'static, DeadlineObservation>> {
+        let time = self.services.time()?;
+        let grace = time
+            .now()
+            .saturating_add_duration(CLOSE_ACKNOWLEDGEMENT_GRACE);
+        let deadline = shutdown_deadline.map_or(grace, |deadline| deadline.instant().min(grace));
+        Some(time.wait_until(Deadline::at(deadline)))
     }
 
     pub(crate) async fn force_stop(&self) -> Result<(), RuntimeFailure> {
@@ -488,6 +470,32 @@ impl SidecarConnection {
                 ))
             })
     }
+}
+
+// Keep duplicate detection exact for the connection's lifetime. Eviction
+// would allow a late response or a repeated caller ID to name new work.
+fn reserve_id(ids: &Mutex<BTreeSet<String>>, id: &str, limit: usize) -> Result<(), RuntimeFailure> {
+    if id.len() > MAXIMUM_TRACKED_ID_BYTES {
+        return Err(failure(
+            "swallowtail.pi.sdk-sidecar.command_id_too_long",
+            "Pi SDK sidecar exceeded the command id byte limit",
+        ));
+    }
+    let mut ids = ids.lock().expect("sidecar id history lock poisoned");
+    if ids.contains(id) {
+        return Err(failure(
+            "swallowtail.pi.sdk-sidecar.command_id_reused",
+            "Pi SDK sidecar command id was reused",
+        ));
+    }
+    if ids.len() >= limit {
+        return Err(failure(
+            "swallowtail.pi.sdk-sidecar.command_capacity_exceeded",
+            "Pi SDK sidecar exceeded the connection command id limit",
+        ));
+    }
+    ids.insert(id.to_owned());
+    Ok(())
 }
 
 struct PendingCommand {

@@ -12,7 +12,8 @@ pub const PI_SDK_SIDECAR_ENTRY_FILE: &str = "pi-sdk-sidecar.mjs";
 pub const PI_SDK_SIDECAR_SOURCE: &str = include_str!("../../sidecar/pi-sdk-sidecar.mjs");
 
 /// Source tag identifying the shipped v1 sidecar bytes.
-pub const PI_SDK_SIDECAR_SOURCE_TAG: &str = "swallowtail-pi-sdk-sidecar@0.8.0";
+pub const PI_SDK_SIDECAR_SOURCE_TAG: &str =
+    concat!("swallowtail-pi-sdk-sidecar@", env!("CARGO_PKG_VERSION"));
 
 /// Sidecar entry point for an explicitly selected v2 wire.
 pub const PI_SDK_SIDECAR_V2_ENTRY_FILE: &str = "pi-sdk-sidecar-v2.mjs";
@@ -21,7 +22,11 @@ pub const PI_SDK_SIDECAR_V2_ENTRY_FILE: &str = "pi-sdk-sidecar-v2.mjs";
 pub const PI_SDK_SIDECAR_V2_SOURCE: &str = include_str!("../../sidecar/pi-sdk-sidecar-v2.mjs");
 
 /// Source tag identifying the shipped v2 sidecar bytes.
-pub const PI_SDK_SIDECAR_V2_SOURCE_TAG: &str = "swallowtail-pi-sdk-sidecar-v2@0.8.0";
+pub const PI_SDK_SIDECAR_V2_SOURCE_TAG: &str =
+    concat!("swallowtail-pi-sdk-sidecar-v2@", env!("CARGO_PKG_VERSION"));
 
+// The qualified v2 bytes report this immutable bootstrap identity. The
+// selectable asset tag above identifies the Rust crate that ships those bytes.
+pub(super) const PI_SDK_SIDECAR_V2_WIRE_SOURCE: &str = "swallowtail-pi-sdk-sidecar-v2@0.8.0";
 pub(super) const PI_SDK_SIDECAR_V2_SHA256: &str =
     "a54f7f4319614b68f8ffbf48ec0983330d402cb48249c2bca8479a7b16a8e0af";

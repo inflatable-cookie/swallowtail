@@ -1,5 +1,5 @@
 use crate::failure::failure;
-use crate::sidecar::asset::PI_SDK_SIDECAR_V2_SHA256;
+use crate::sidecar::asset::{PI_SDK_SIDECAR_V2_SHA256, PI_SDK_SIDECAR_V2_WIRE_SOURCE};
 use crate::sidecar::connection::SidecarConnection;
 use crate::sidecar::reasoning;
 use crate::sidecar::selection::{
@@ -22,7 +22,7 @@ pub(super) fn bootstrap_identity(plan: &PreflightPlan, wire: PiSdkSidecarWire) -
         "nodeVersion": bound_version(plan, PI_SDK_SIDECAR_NODE_AXIS),
     });
     if wire == PiSdkSidecarWire::V2 {
-        identity["sidecarSource"] = json!(wire.source_tag());
+        identity["sidecarSource"] = json!(PI_SDK_SIDECAR_V2_WIRE_SOURCE);
         identity["sourceSha256"] = json!(PI_SDK_SIDECAR_V2_SHA256);
     }
     identity

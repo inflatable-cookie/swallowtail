@@ -55,10 +55,15 @@ workspace, Node runtime, SDK package, or fallback route, and never runs
 `npm install` or ambient discovery.
 
 The host binds task, process, time, credential, and working-resource
-services. The delegated harness credential remains an opaque scoped lease;
+services. The task service must reserve cleanup reaping before Pi acquires
+leases or starts a process. The delegated harness credential remains an opaque scoped lease;
 the sidecar's environment is fully cleared except the approved entries. The
 working resource is read-only and `ProviderSuppressed` configuration is not
 a sandbox.
+
+Caller turn and scheduled-command IDs can each be up to 1 KiB. The sidecar
+keeps bounded ID histories for the lifetime of the connection and rejects new
+IDs at capacity so duplicates remain detectable through close.
 
 ## Version Posture
 
@@ -66,8 +71,8 @@ Four separate axes carry qualified-only claims.
 
 | Wire | Exact source tag | Exact SDK points |
 | --- | --- | --- |
-| `swallowtail-pi-sdk-jsonl-v1` | `swallowtail-pi-sdk-sidecar@0.8.0` | `0.84.2`, `0.84.3`, `0.84.4`, `0.85.0`, `0.85.1`, `0.86.0`, `0.86.1`, `0.87.0`, `0.87.1`, `0.99.0`, `0.99.1`, `0.99.2`, `1.0.0`, `1.0.1`, `1.0.2`, `1.0.3`, `1.0.4` (Research 400), plus the shared points below |
-| `swallowtail-pi-sdk-jsonl-v2` | `swallowtail-pi-sdk-sidecar-v2@0.8.0` | Shared points below |
+| `swallowtail-pi-sdk-jsonl-v1` | `swallowtail-pi-sdk-sidecar@<crate version>` | `0.84.2`, `0.84.3`, `0.84.4`, `0.85.0`, `0.85.1`, `0.86.0`, `0.86.1`, `0.87.0`, `0.87.1`, `0.99.0`, `0.99.1`, `0.99.2`, `1.0.0`, `1.0.1`, `1.0.2`, `1.0.3`, `1.0.4` (Research 400), plus the shared points below |
+| `swallowtail-pi-sdk-jsonl-v2` | `swallowtail-pi-sdk-sidecar-v2@<crate version>` | Shared points below |
 
 The shared exact SDK points are `1.1.0`, `1.2.0`, `1.3.0`, `1.4.0`, `1.5.0`, `1.5.1`, `1.5.2`, `1.6.0`, `1.6.1`, `1.7.0`, `1.8.0`.
 Unlisted points, including gaps and prereleases, are incompatible.
@@ -77,7 +82,8 @@ the shipped source digests and the offline proof for each pairing.
 Both wires qualify Node `22.23.2..=22.23.3` on `pi.sdk-sidecar.node`
 (Research 396). The prepared facade binds Node `22.23.3` and SDK `1.8.0`.
 When upgrading the adapter, provision its matching sidecar asset and prepare
-a new plan with the updated source binding.
+a new plan with the updated source binding. V2 bootstrap checks the source
+digest and the identity embedded in the qualified script bytes.
 
 Provision the SDK's published entry point and lock its matching Pi
 dependencies. On both wires, SDK `1.1.0` and later require the verified

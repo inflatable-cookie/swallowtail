@@ -8,6 +8,7 @@ use outcome_result::{
 };
 use std::future::poll_fn;
 use std::task::Poll;
+use std::time::Duration;
 use swallowtail_core::{
     DiscoveryOutcome, DiscoveryStatus, InstallGuidance, InstalledExecutableObservation,
     InterfaceCompatibilityClaim, InterfaceVersion, InterfaceVersionBinding, SafeDiagnostic,
@@ -311,7 +312,7 @@ async fn wait_for_exit(
 
 /// Dedicated teardown budget for reaping a stopped discovery child after the
 /// probe deadline or cancellation has already fired.
-const CLEANUP_WAIT_BUDGET_TICKS: u64 = 500;
+const CLEANUP_WAIT_BUDGET: Duration = Duration::from_millis(500);
 
 async fn bounded_teardown_step<T>(
     mut step: BoxFuture<'_, T>,
@@ -335,9 +336,7 @@ async fn stop_and_classify(
     desired: DiscoveryOutcome,
 ) -> DiscoveryOutcome {
     let cleanup_deadline =
-        swallowtail_runtime::Deadline::at(swallowtail_runtime::MonotonicInstant::from_ticks(
-            time.now().ticks().saturating_add(CLEANUP_WAIT_BUDGET_TICKS),
-        ));
+        swallowtail_runtime::Deadline::at(time.now().saturating_add_duration(CLEANUP_WAIT_BUDGET));
     let mut cleanup_timer = time.wait_until(cleanup_deadline);
     let Some(graceful) = bounded_teardown_step(process.request_stop(), &mut cleanup_timer).await
     else {

@@ -49,15 +49,15 @@ impl TimeService for AbortGraceExpires {
     fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
         assert_eq!(
             deadline.instant().ticks(),
-            510,
-            "close gets a fresh 500-tick grace"
+            500_000_010,
+            "close gets a fresh 500 ms grace"
         );
         Box::pin(async move { DeadlineObservation::new(deadline, deadline.instant()) })
     }
 }
 
 pub(crate) mod shutdown {
-    use std::future::poll_fn;
+    use std::future::{Future, poll_fn};
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::{Arc, Mutex};
     use std::task::{Context, Poll, Waker};
@@ -66,9 +66,9 @@ pub(crate) mod shutdown {
     };
     use swallowtail_runtime::{
         BoxFuture, CleanupOutcome, CredentialLease, Deadline, DeadlineObservation,
-        DelegatedCredential, HostServices, InteractiveSessionHandle, JoinedTask, MonotonicInstant,
-        ProcessExit, ProcessHandle, ProcessInputChunk, ProcessOutputChunk, ResourceLease,
-        RuntimeFailure, ScopeId, SessionCleanupRequest, TimeService, WorkingResourceRef,
+        DelegatedCredential, HostServices, JoinedTask, MonotonicInstant, ProcessExit,
+        ProcessHandle, ProcessInputChunk, ProcessOutputChunk, ResourceLease, RuntimeFailure,
+        ScopeId, TimeService, WorkingResourceRef,
     };
 
     use swallowtail_testkit::{RecordedHostCall, RecordingHostServices, RecordingOutcome};
@@ -109,24 +109,13 @@ pub(crate) mod shutdown {
             )
         }
 
-        pub(crate) fn assert_escalation(
-            &self,
-            session: impl InteractiveSessionHandle + 'static,
-            services: HostServices,
-            native_close: bool,
-        ) {
-            let deadline = Deadline::at(MonotonicInstant::from_ticks(1000));
-            let mut close = Box::new(session).close(SessionCleanupRequest::new(deadline), services);
+        pub(crate) fn assert_escalation(&self, cleanup: impl Future<Output = CleanupOutcome>) {
+            let mut close = std::pin::pin!(cleanup);
             let mut context = Context::from_waker(Waker::noop());
             assert!(close.as_mut().poll(&mut context).is_pending());
-            let expected = if native_close {
-                "native close"
-            } else {
-                "request stop"
-            };
             assert_eq!(
                 self.stages.lock().expect("stage lock").as_slice(),
-                [expected]
+                ["native close"]
             );
 
             self.ticks.store(500, Ordering::SeqCst);
@@ -139,12 +128,7 @@ pub(crate) mod shutdown {
                     if diagnostic.code() == "swallowtail.pi.shutdown_grace_expired"
             ));
             let stages = self.stages.lock().expect("stage lock");
-            let stages = if native_close {
-                &stages[1..]
-            } else {
-                &stages[..]
-            };
-            assert_eq!(stages, ["request stop", "force stop", "reap"]);
+            assert_eq!(&stages[1..], ["request stop", "force stop", "reap"]);
             assert!(self.host.calls().ends_with(&[
                 RecordedHostCall::WorkingResourceRelease,
                 RecordedHostCall::CredentialRelease,

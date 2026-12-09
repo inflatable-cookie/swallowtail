@@ -4,7 +4,6 @@ use crate::support::{
     sidecar_catalogue_selection,
 };
 use futures_executor::block_on;
-use futures_util::FutureExt;
 use std::sync::Arc;
 use swallowtail_runtime::{
     Deadline, ModelCatalogDriver, ModelCatalogRequest, MonotonicInstant, RequestId,
@@ -50,11 +49,12 @@ fn catalogue_deadline_bounds_pending_process_start() {
     let services = fixture
         .services(host_id)
         .with_process(Arc::new(PendingProcessStart));
-    let error = driver(selected.credential)
-        .list_models(selected.plan, bounded_request(), services)
-        .now_or_never()
-        .expect("deadline bounds pending process start")
-        .expect_err("no process starts before the deadline");
+    let error = block_on(driver(selected.credential).list_models(
+        selected.plan,
+        bounded_request(),
+        services,
+    ))
+    .expect_err("no process starts before the deadline");
 
     assert_eq!(
         error.diagnostic().code(),
@@ -107,7 +107,7 @@ fn stalled_catalogue_close_escalates_within_the_shutdown_grace() {
         .expect_err("forced cleanup surfaces as an error after a successful catalogue")
     });
     fixture.wait_for_command("close");
-    fixture.advance_time(500);
+    fixture.advance_time(500_000_000);
 
     let error = worker.join().expect("catalogue thread joins");
     assert_eq!(

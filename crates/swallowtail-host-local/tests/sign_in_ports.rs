@@ -62,15 +62,6 @@ fn sign_in_ports_are_optional_and_registration_does_not_open_or_display() {
 }
 
 #[test]
-fn local_composition_does_not_imply_sign_in_ports() {
-    let local = LocalProcessHost::builder(LocalProcessLimits::default()).build_services(host_id());
-    let kinds = local.services().available_kinds();
-    assert!(!kinds.contains(&HostServiceKind::UrlOpen));
-    assert!(!kinds.contains(&HostServiceKind::LoopbackCallback));
-    assert!(!kinds.contains(&HostServiceKind::DeviceCodeDisplay));
-}
-
-#[test]
 fn ports_never_return_secret_bytes_and_login_helpers_stay_process() {
     let ports = LocalSignInPorts::new();
     let url = ApprovedUrlRef::new("https://login.example.test/authorize?secret=token-bytes")

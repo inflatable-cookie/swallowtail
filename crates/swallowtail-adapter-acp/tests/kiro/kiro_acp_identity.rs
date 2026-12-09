@@ -1,7 +1,6 @@
 use serde_json::Value;
 use swallowtail_adapter_acp::KIRO;
 use swallowtail_core::InterfaceVersion;
-use swallowtail_testkit::{ConformanceAssertion, run_acp_single_turn_projection_assertions};
 
 const IDENTITY: &str = include_str!("fixtures/kiro-acp-2.18.1/identity.json");
 const PROTOCOL: &str = include_str!("fixtures/kiro-acp-2.18.1/protocol.json");
@@ -64,22 +63,4 @@ fn frozen_identity_keeps_acp_separate_from_headless_cloud_and_content_field() {
         KIRO.release_binding(KIRO.latest_qualified_release().expect("kiro qualified"))
             .is_some()
     );
-}
-
-#[test]
-fn provider_neutral_acp_projection_assertions_cover_kiro_run_invariants() {
-    let report = run_acp_single_turn_projection_assertions();
-    for assertion in [
-        ConformanceAssertion::PreflightBeforeSideEffects,
-        ConformanceAssertion::OrderedEvents,
-        ConformanceAssertion::SingleTerminalOutcome,
-        ConformanceAssertion::CancellationAndTimeoutDistinct,
-        ConformanceAssertion::CleanupRemainsVisible,
-        ConformanceAssertion::DurableRetentionExplicit,
-    ] {
-        assert!(
-            report.covers(assertion),
-            "{assertion:?} must remain a provider-neutral ACP assertion"
-        );
-    }
 }

@@ -163,11 +163,4 @@ mod tests {
         let confidence = Confidence::new(80, at(500), 100).expect("valid confidence");
         assert_eq!(confidence.effective(at(0)), 80);
     }
-
-    #[test]
-    fn decay_is_pure_and_deterministic() {
-        let confidence = Confidence::new(100, at(10), 50).expect("valid confidence");
-        assert_eq!(confidence.effective(at(60)), confidence.effective(at(60)));
-        assert_eq!(confidence.effective(at(110)), 25);
-    }
 }

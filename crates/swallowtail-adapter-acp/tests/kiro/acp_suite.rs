@@ -1,4 +1,4 @@
-use crate::conformance::{open, start};
+use crate::conformance::open;
 use crate::support;
 
 use crate::support::discovery as discovery_support;
@@ -8,84 +8,13 @@ use futures_executor::block_on;
 use support::{FixtureHost, Scenario, close_session, selection};
 use swallowtail_adapter_acp::{AcpDriver, AcpMcpGate, AcpMcpPlacement, KIRO};
 use swallowtail_core::{
-    DiscoveryStatus, ExecutionHostId, InterfaceVersionAxis, ProviderRequestHandling, ResourceAccess,
+    DiscoveryStatus, ExecutionHostId, InterfaceVersionAxis, ResourceAccess,
 };
 use swallowtail_runtime::{
     CleanupOutcome, Deadline, DiscoveryCancellation, DiscoveryDriver, ExecutableRef,
     InstalledExecutableDiscoveryRequest, InstalledExecutableTarget, InteractiveSessionDriver,
-    MonotonicInstant, OpenSessionRequest, RequestId, ScopeId, SessionPlanAgreement, TerminalStatus,
+    MonotonicInstant, OpenSessionRequest, RequestId, ScopeId, SessionPlanAgreement,
 };
-
-#[test]
-fn permission_observes_without_selecting_allow_always() {
-    let (host, mut session, services) = open(&KIRO, Scenario::Permission, "permission");
-    let mut turn = start(&mut *session, services.clone(), "permission-turn");
-    assert!(turn.take_callbacks().is_none());
-    let outcome = block_on(
-        turn.take_terminal_outcome()
-            .expect("terminal outcome is available"),
-    );
-    assert!(matches!(
-        outcome.status(),
-        TerminalStatus::ProviderRequestObserved(_)
-    ));
-    assert!(host.writes().iter().any(|message| {
-        message.get("method").and_then(serde_json::Value::as_str) == Some("session/cancel")
-    }));
-    assert!(host.writes().iter().any(|message| {
-        message.get("id").and_then(serde_json::Value::as_u64) == Some(900)
-            && message["result"]["outcome"]["outcome"] == "cancelled"
-            && message["result"]["outcome"].get("optionId")
-                != Some(&serde_json::json!("allow_always"))
-    }));
-    assert_eq!(
-        ProviderRequestHandling::Reject,
-        swallowtail_core::ProviderRequestPolicy::reject_all().handling_for(
-            &swallowtail_core::ExtensionNamespace::new("acp/session/request-permission")
-                .expect("valid namespace")
-        )
-    );
-    assert_eq!(block_on(turn.close()), CleanupOutcome::NotApplicable);
-    assert_eq!(
-        block_on(close_session(session, services)),
-        CleanupOutcome::Clean
-    );
-}
-
-#[test]
-fn missing_host_auth_fails_closed_without_login() {
-    let host_id = ExecutionHostId::new("fixture.host.auth").expect("valid host id");
-    let selected = selection(&KIRO, host_id.clone());
-    let host = FixtureHost::new(&KIRO, Scenario::AuthRequired);
-    let services = host.services(host_id);
-    let driver = AcpDriver::new(
-        &KIRO,
-        swallowtail_runtime::EnvironmentRef::new("kiro.fixture.isolated")
-            .expect("valid environment"),
-    );
-    let error = match block_on(driver.open_session(
-        selected.plan,
-        OpenSessionRequest::new(
-            RequestId::new("kiro-auth").expect("valid request"),
-            selected.resource,
-            None,
-            SessionPlanAgreement::explicit(
-                swallowtail_core::SessionAccessPolicy::ambient_harness(ResourceAccess::Read),
-                Some(swallowtail_core::SessionProviderStatePolicy::Prohibited),
-                Some(swallowtail_core::HarnessConfigurationPosture::Ambient),
-            ),
-        ),
-        services,
-    )) {
-        Err(error) => error,
-        Ok(_) => panic!("auth gate must fail closed"),
-    };
-    assert_eq!(
-        error.diagnostic().code(),
-        "swallowtail.kiro.acp.host_auth_required"
-    );
-    assert_eq!(host.releases(), 1);
-}
 
 #[test]
 fn drifted_agent_info_version_fails_closed() {

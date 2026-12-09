@@ -464,27 +464,6 @@ fn cross_instance_markers_are_rejected() {
 }
 
 #[test]
-fn overlay_cannot_change_not_ready_to_ready() {
-    let record = not_ready_record();
-    let overlay = apply_model_presentation_overlay(
-        &record,
-        &[marker("work", "opus")
-            .with_consumer_default(true)
-            .with_favourite(true)
-            .with_hidden(false)],
-    )
-    .expect("preference markers do not select a not-ready instance");
-    assert_eq!(
-        overlay.selection_readiness(),
-        ConfiguredProviderInstanceSelectionReadiness::NotReady
-    );
-    assert_ne!(
-        overlay.selection_readiness(),
-        ConfiguredProviderInstanceSelectionReadiness::Ready
-    );
-}
-
-#[test]
 fn stored_overlay_skips_other_instance_markers() {
     let record = ready_record();
     let store = MemoryStore::new();

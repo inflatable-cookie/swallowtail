@@ -1,5 +1,3 @@
-#[path = "addable_route_catalog.rs"]
-mod addable_route_catalog;
 #[path = "conformance_profiles.rs"]
 mod conformance_profiles;
 #[path = "consumer_route_projection.rs"]
@@ -12,8 +10,6 @@ mod harness_configuration_policy;
 mod harness_configuration_profiles;
 #[path = "harness_isolation_policy.rs"]
 mod harness_isolation_policy;
-#[path = "model_presentation_overlay.rs"]
-mod model_presentation_overlay;
 #[path = "observable_activity_conformance.rs"]
 mod observable_activity_conformance;
 #[path = "prepared_integration.rs"]

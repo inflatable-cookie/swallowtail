@@ -82,27 +82,7 @@ pub(super) async fn portability_server()
 pub(super) async fn http2_incomplete_sse_disconnect_invalidates_without_recovery() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
-    let server = tokio::spawn(async move {
-        let (stream, _) = listener.accept().await.unwrap();
-        let mut connection = h2::server::handshake(stream).await.unwrap();
-        let init = corpus_messages(HTTP_CORPUS, "server_response")
-            .into_iter()
-            .next()
-            .unwrap();
-        while let Some(request) = connection.accept().await {
-            let (request, mut respond) = request.unwrap();
-            if request.method() == http::Method::POST {
-                let _body = read_body(request).await;
-                respond_json(&mut respond, &init, true);
-            } else {
-                let mut stream = open_sse(&mut respond);
-                stream
-                    .send_data(Bytes::from_static(HTTP_DISCONNECT_CORPUS.as_bytes()), true)
-                    .unwrap();
-                connection.graceful_shutdown();
-            }
-        }
-    });
+    let server = disconnect_server(listener, None);
 
     let endpoint = Url::parse(&format!("http://{address}/acp")).unwrap();
     let (mut commands, command_rx, event_tx, mut events, ready_tx, ready_rx) = channels().await;
@@ -123,6 +103,73 @@ pub(super) async fn http2_incomplete_sse_disconnect_invalidates_without_recovery
         .expect_err("incomplete SSE fails transport");
     assert_eq!(error.kind(), RemoteAcpErrorKind::TransportFailed);
     server.await.unwrap();
+}
+
+fn disconnect_server(
+    listener: TcpListener,
+    mut headers_received: Option<tokio::sync::oneshot::Sender<()>>,
+) -> tokio::task::JoinHandle<()> {
+    tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let mut connection = h2::server::handshake(stream).await.unwrap();
+        let init = corpus_messages(HTTP_CORPUS, "server_response")
+            .into_iter()
+            .next()
+            .unwrap();
+        let mut posts = tokio::task::JoinSet::new();
+        while let Some(request) = connection.accept().await {
+            let (request, mut respond) = request.unwrap();
+            if request.method() == http::Method::POST {
+                if let Some(signal) = headers_received.take() {
+                    let _ = signal.send(());
+                }
+                // Keep polling the connection while the request body arrives.
+                let init = init.clone();
+                posts.spawn(async move {
+                    let _body = read_body(request).await;
+                    respond_json(&mut respond, &init, true);
+                });
+            } else {
+                let mut stream = open_sse(&mut respond);
+                stream
+                    .send_data(Bytes::from_static(HTTP_DISCONNECT_CORPUS.as_bytes()), true)
+                    .unwrap();
+                connection.graceful_shutdown();
+            }
+        }
+        while let Some(result) = posts.join_next().await {
+            result.unwrap();
+        }
+    })
+}
+
+#[test]
+fn disconnect_fixture_accepts_a_post_body_after_headers() {
+    super::run_scenario(async {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (headers_tx, headers_rx) = tokio::sync::oneshot::channel();
+        let server = disconnect_server(listener, Some(headers_tx));
+        let socket = tokio::net::TcpStream::connect(address).await.unwrap();
+        let (mut client, connection) = h2::client::handshake(socket).await.unwrap();
+        let driver = tokio::spawn(connection);
+        let request = Request::post(format!("http://{address}/acp"))
+            .body(())
+            .unwrap();
+        let (response, mut body) = client.send_request(request, false).unwrap();
+        headers_rx.await.unwrap();
+        body.send_data(Bytes::from_static(b"initialize"), true)
+            .unwrap();
+        let response = tokio::time::timeout(std::time::Duration::from_secs(10), response)
+            .await
+            .expect("fixture reads POST body after headers")
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        server.abort();
+        driver.abort();
+        let _ = server.await;
+        let _ = driver.await;
+    });
 }
 
 pub(super) async fn http_non_responding_peer_fails_within_deadline() {

@@ -11,6 +11,7 @@ on:
       - 'scripts/claude-agent-sdk-trusted-*'
       - 'scripts/tests/claude-agent-sdk-trusted-*'
       - 'scripts/run-claude-agent-sdk-trusted-native.sh'
+      - 'config/pins.env'
       - '.github/workflows/sdk240-trusted-native.yml'
 permissions:
   contents: read

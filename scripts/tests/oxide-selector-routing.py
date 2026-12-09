@@ -908,6 +908,7 @@ def check_workflows():
                     fail("config/pins.env lost required pin %s" % key)
             required = (
                 "pull_request:",
+                "- 'config/pins.env'",
                 "contents: read",
                 "persist-credentials: false",
                 "timeout-minutes: 20",

@@ -323,9 +323,9 @@ return no binding. A raw provider run reference remains insufficient.
 Cancellation and deadline target the active provider turn or response first,
 then invalidate the operation-private session or connection.
 
-OpenCode HTTP gives the private session DELETE a fresh 500-tick grace after
+OpenCode HTTP gives the private session DELETE a fresh 500 ms grace after
 joining the turn. Expiry signals the HTTP worker to stop and records deletion
-as unconfirmed. Pi RPC gives its private process 500 ticks to exit gracefully,
+as unconfirmed. Pi RPC gives its private process 500 ms to exit gracefully,
 then force-stops and reaps it if the grace expires. Both routes release their
 leases after those stages, including when the grace expires.
 

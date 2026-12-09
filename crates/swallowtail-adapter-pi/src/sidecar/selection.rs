@@ -340,7 +340,7 @@ mod tests {
     };
     use crate::sidecar::{
         PI_SDK_SIDECAR_BEHAVIOR, PI_SDK_SIDECAR_NODE_RUNTIME, PI_SDK_SIDECAR_SDK_VERSION,
-        PI_SDK_SIDECAR_SOURCE_TAG, PI_SDK_SIDECAR_WIRE,
+        PI_SDK_SIDECAR_SOURCE_TAG, PI_SDK_SIDECAR_WIRE, PiSdkSidecarWire,
     };
     use swallowtail_core::InterfaceVersion;
 
@@ -433,10 +433,17 @@ mod tests {
     }
 
     #[test]
-    fn source_tag_binds_the_shipped_v1_identity() {
+    fn source_tags_bind_the_crate_version_for_both_wires() {
         assert_eq!(
             PI_SDK_SIDECAR_SOURCE_TAG,
-            "swallowtail-pi-sdk-sidecar@0.8.0"
+            format!("swallowtail-pi-sdk-sidecar@{}", env!("CARGO_PKG_VERSION"))
+        );
+        assert_eq!(
+            PiSdkSidecarWire::V2.source_tag(),
+            format!(
+                "swallowtail-pi-sdk-sidecar-v2@{}",
+                env!("CARGO_PKG_VERSION")
+            )
         );
     }
 

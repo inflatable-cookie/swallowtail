@@ -186,7 +186,7 @@ fn sidecar_rejected_abort_during_turn_close_blocks_subsequent_turns() {
     .expect("first sidecar turn starts");
     let close_outcome = block_on(turn.close());
     assert!(
-        matches!(close_outcome, CleanupOutcome::Failed(ref diagnostic) if diagnostic.message().contains("cancel_rejected")),
+        matches!(close_outcome, CleanupOutcome::Failed(ref diagnostic) if diagnostic.code() == "swallowtail.pi.sdk-sidecar.cancel_rejected"),
         "expected cancel_rejected cleanup failure, got {close_outcome:?}"
     );
     let second_error = block_on(session.start_turn(
@@ -228,7 +228,7 @@ fn sidecar_explicit_rejected_cancellation_followed_by_close_wakes_deadline_and_b
     );
     let close_outcome = block_on(turn.close());
     assert!(
-        matches!(close_outcome, CleanupOutcome::Failed(ref diagnostic) if diagnostic.message().contains("cancel_rejected")),
+        matches!(close_outcome, CleanupOutcome::Failed(ref diagnostic) if diagnostic.code() == "swallowtail.pi.sdk-sidecar.cancel_rejected"),
         "close after prior rejected abort must still report cancel_rejected, got {close_outcome:?}"
     );
     let second_error = block_on(session.start_turn(

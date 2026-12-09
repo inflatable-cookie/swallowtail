@@ -36,7 +36,7 @@ fn sidecar_identity_and_claims_match_the_frozen_corpus() {
     assert_eq!(protocol["initial_sdk_version"], "0.84.2");
     assert_eq!(
         protocol["sidecar_source_tag"],
-        swallowtail_adapter_pi::sidecar::PI_SDK_SIDECAR_SOURCE_TAG
+        "swallowtail-pi-sdk-sidecar@0.8.0"
     );
     assert_eq!(protocol["node_runtime"], "22.23.3");
     assert_eq!(protocol["node_requirement"], ">=22.19.0");
@@ -134,7 +134,7 @@ fn sidecar_identity_and_claims_match_the_frozen_corpus() {
     let sidecar = pi_sdk_sidecar_sidecar_claim();
     assert!(
         sidecar.permits(
-            &InterfaceVersion::new(protocol["sidecar_source_tag"].as_str().unwrap())
+            &InterfaceVersion::new(swallowtail_adapter_pi::sidecar::PI_SDK_SIDECAR_SOURCE_TAG)
                 .expect("source tag is valid")
         )
     );

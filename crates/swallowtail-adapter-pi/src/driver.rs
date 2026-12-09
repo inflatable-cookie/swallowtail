@@ -2,6 +2,7 @@ use crate::failure::failure;
 use std::future::{Future, poll_fn};
 use std::sync::Arc;
 use std::task::Poll;
+use std::time::Duration;
 use swallowtail_runtime::{
     Deadline, HostServices, ProcessHandle, ProcessRequest, RuntimeFailure, ScopeId,
 };
@@ -53,23 +54,16 @@ pub(crate) async fn start_process_before_deadline(
             Arc::from(started)
         }
     };
-    if deadline_elapsed(deadline, services) {
-        let _ = process.force_stop().await;
-        let _ = process.wait().await;
-        return Err(failure(timeout_code, timeout_message));
-    }
     Ok(process)
 }
 
 /// Maximum wait for a native abort acknowledgement during deadline or close handling.
-pub(crate) const ABORT_ACKNOWLEDGEMENT_GRACE_TICKS: u64 = 500;
+pub(crate) const ABORT_ACKNOWLEDGEMENT_GRACE: Duration = Duration::from_millis(500);
 
-pub(crate) fn grace_deadline(services: &HostServices, ticks: u64) -> Option<Deadline> {
-    services.time().map(|time| {
-        Deadline::at(swallowtail_runtime::MonotonicInstant::from_ticks(
-            time.now().ticks().saturating_add(ticks),
-        ))
-    })
+pub(crate) fn grace_deadline(services: &HostServices, grace: Duration) -> Option<Deadline> {
+    services
+        .time()
+        .map(|time| Deadline::at(time.now().saturating_add_duration(grace)))
 }
 
 pub(crate) async fn run_before_deadline<T, F>(

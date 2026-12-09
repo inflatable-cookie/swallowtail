@@ -1,6 +1,6 @@
 use super::input::SharedAttachmentMaterialization;
 use super::session::{ActiveSlot, cleanup_failure};
-use crate::driver::{ABORT_ACKNOWLEDGEMENT_GRACE_TICKS, grace_deadline, run_before_deadline};
+use crate::driver::{ABORT_ACKNOWLEDGEMENT_GRACE, grace_deadline, run_before_deadline};
 use crate::sidecar::connection::SidecarConnection;
 use crate::sidecar::failure::failure;
 use crate::sidecar::turn::SidecarActiveTurn;
@@ -263,7 +263,7 @@ impl TurnHandle for PiSdkSidecarTurnHandle {
         Box::pin(async move {
             let cancel_cleanup = if self.cancellation.rejected.load(Ordering::SeqCst) {
                 cleanup_failure(
-                    "cancel_rejected",
+                    "swallowtail.pi.sdk-sidecar.cancel_rejected",
                     "Pi could not abort the active turn during close",
                 )
             } else if self.cancellation.turn.is_finished() {
@@ -273,13 +273,13 @@ impl TurnHandle for PiSdkSidecarTurnHandle {
                     .cancellation
                     .request_with_deadline(grace_deadline(
                         self.cancellation.connection.services(),
-                        ABORT_ACKNOWLEDGEMENT_GRACE_TICKS,
+                        ABORT_ACKNOWLEDGEMENT_GRACE,
                     ))
                     .await
                 {
                     Ok(_) => CleanupOutcome::NotApplicable,
                     Err(_) => cleanup_failure(
-                        "cancel_rejected",
+                        "swallowtail.pi.sdk-sidecar.cancel_rejected",
                         "Pi could not abort the active turn during close",
                     ),
                 }
@@ -302,7 +302,7 @@ impl TurnHandle for PiSdkSidecarTurnHandle {
                 if let Some(task) = active.and_then(|mut active| active.deadline_task.take()) {
                     if task.join().await.is_err() {
                         cleanup_failure(
-                            "turn_join_failed",
+                            "swallowtail.pi.sdk-sidecar.turn_join_failed",
                             "Pi SDK sidecar turn deadline task did not join cleanly",
                         )
                     } else {
@@ -451,7 +451,7 @@ mod tests {
             .now_or_never()
             .expect("close must settle after the abort fails");
         assert!(
-            matches!(cleanup, CleanupOutcome::Failed(ref diagnostic) if diagnostic.code() == "swallowtail.pi.sdk-sidecar.cleanup_failed" && diagnostic.message().contains("cancel_rejected")),
+            matches!(cleanup, CleanupOutcome::Failed(ref diagnostic) if diagnostic.code() == "swallowtail.pi.sdk-sidecar.cancel_rejected"),
             "expected cancel_rejected cleanup failure, got {cleanup:?}"
         );
         assert!(

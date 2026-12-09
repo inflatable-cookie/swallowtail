@@ -1,4 +1,26 @@
 use super::settle_deadline_and_attachment;
+use crate::sidecar::driver::guardian::{CleanupGuardian, OwnedProcess};
+use swallowtail_host_local::{LocalHostServices, LocalProcessHost};
+use swallowtail_runtime::{HostServices, ScopeId};
+
+fn test_guardian(
+    services: &HostServices,
+    active: &super::ActiveSlot,
+    process: Option<OwnedProcess>,
+) -> (CleanupGuardian, LocalHostServices) {
+    let local = LocalProcessHost::builder(Default::default())
+        .build_services(services.execution_host_id().clone());
+    let guardian_services = services.clone().with_task(local.task_service().clone());
+    let mut guardian = CleanupGuardian::arm(
+        &guardian_services,
+        ScopeId::new("pi.fixture.guardian").expect("fixture scope is valid"),
+    )
+    .expect("local guardian arms");
+    guardian.owned.active = Some(active.clone());
+    guardian.owned.process = process;
+    guardian.owned.native_close = true;
+    (guardian, local)
+}
 use crate::sidecar::driver::input::SharedAttachmentMaterialization;
 use swallowtail_core::SafeDiagnostic;
 use swallowtail_runtime::{BoxFuture, CleanupOutcome, JoinedTask, RuntimeFailure};
@@ -25,7 +47,7 @@ fn a_sidecar_deadline_task_that_fails_to_join_is_reported_at_session_close() {
     ));
 
     assert!(
-        matches!(&cleanup, CleanupOutcome::Failed(diagnostic) if diagnostic.message().contains("deadline_join_failed")),
+        matches!(&cleanup, CleanupOutcome::Failed(diagnostic) if diagnostic.code() == "swallowtail.pi.sdk-sidecar.deadline_join_failed"),
         "a deadline task that does not join is a cleanup failure, got {cleanup:?}"
     );
 }
@@ -273,6 +295,7 @@ fn sidecar_unacknowledged_prompt_and_abort_do_not_hang_and_invalidate_connection
         WorkingResourceRef::new("workspace.main").expect("resource"),
         SessionAccessPolicy::read_only(),
     );
+    let (guardian, _task_host) = test_guardian(&services, &active, None);
     let mut session = PiSdkSidecarSessionHandle {
         request_id: RequestId::new("req-sidecar-unack").expect("req id"),
         runtime_id: RuntimeSessionId::new("pi-sdk-sidecar:unack").expect("session id"),
@@ -280,10 +303,7 @@ fn sidecar_unacknowledged_prompt_and_abort_do_not_hang_and_invalidate_connection
         binding,
         connection: Arc::clone(&connection),
         cancellation: SessionCancellation::new(Arc::clone(&connection), Arc::clone(&active)),
-        pump_task: None,
-        services: services.clone(),
-        resource: None,
-        credential: None,
+        guardian,
         active,
         completed_prompts: Arc::new(AtomicU32::new(0)),
         image_attachments: false,
@@ -478,6 +498,7 @@ fn sidecar_dropping_pending_start_turn_on_join_on_drop_host_finishes_cleanup_wit
         WorkingResourceRef::new("workspace.main").expect("resource"),
         SessionAccessPolicy::read_only(),
     );
+    let (guardian, _task_host) = test_guardian(&services, &active, None);
     let mut session = PiSdkSidecarSessionHandle {
         request_id: RequestId::new("req-sidecar-drop").expect("req id"),
         runtime_id: RuntimeSessionId::new("pi-sdk-sidecar:drop").expect("session id"),
@@ -485,10 +506,7 @@ fn sidecar_dropping_pending_start_turn_on_join_on_drop_host_finishes_cleanup_wit
         binding,
         connection: Arc::clone(&connection),
         cancellation: SessionCancellation::new(Arc::clone(&connection), Arc::clone(&active)),
-        pump_task: None,
-        services: services.clone(),
-        resource: None,
-        credential: None,
+        guardian,
         active,
         completed_prompts: Arc::new(AtomicU32::new(0)),
         image_attachments: false,
@@ -635,6 +653,7 @@ fn sidecar_already_expired_prompt_deadline_makes_zero_writes_and_keeps_session_u
         WorkingResourceRef::new("workspace.main").expect("resource"),
         SessionAccessPolicy::read_only(),
     );
+    let (guardian, _task_host) = test_guardian(&services, &active, None);
     let mut session = PiSdkSidecarSessionHandle {
         request_id: RequestId::new("req-sidecar-expired").expect("req id"),
         runtime_id: RuntimeSessionId::new("pi-sdk-sidecar:expired").expect("session id"),
@@ -642,10 +661,7 @@ fn sidecar_already_expired_prompt_deadline_makes_zero_writes_and_keeps_session_u
         binding,
         connection: Arc::clone(&connection),
         cancellation: SessionCancellation::new(Arc::clone(&connection), Arc::clone(&active)),
-        pump_task: None,
-        services: services.clone(),
-        resource: None,
-        credential: None,
+        guardian,
         active,
         completed_prompts: Arc::new(AtomicU32::new(0)),
         image_attachments: false,
@@ -880,52 +896,30 @@ fn sidecar_deadline_abort_after_deferred_settlement_resolves_timed_out() {
 
 #[test]
 fn close_force_stops_an_unresponsive_sidecar_child_and_releases_leases() {
-    use super::PiSdkSidecarSessionHandle;
     use crate::driver::close_tests::shutdown::{Pump, WedgedShutdown};
     use crate::sidecar::connection::SidecarConnection;
-    use crate::sidecar::driver::handle::SessionCancellation;
-    use std::sync::atomic::AtomicU32;
-    use std::sync::{Arc, Mutex};
-    use swallowtail_core::{
-        ConfiguredInstanceId, ExecutionHostId, ModelId, ModelRouteId, SessionAccessPolicy,
-        SessionRef,
-    };
-    use swallowtail_runtime::{
-        RequestId, RuntimeSessionId, SessionResumeBinding, WorkingResourceRef,
-    };
+    use crate::sidecar::driver::guardian::CleanupWork;
+    use std::sync::Arc;
+    use swallowtail_core::ExecutionHostId;
+    use swallowtail_runtime::{Deadline, MonotonicInstant};
 
     let host = ExecutionHostId::new("pi.sidecar.wedged-close").expect("host id is valid");
-    let fixture = Arc::new(WedgedShutdown::new(host.clone()));
+    let fixture = Arc::new(WedgedShutdown::new(host));
     let services = fixture.services();
     let connection = SidecarConnection::new(fixture.clone(), services.clone());
-    let active = Arc::new(Mutex::new(None));
-    let binding = SessionResumeBinding::new(
-        SessionRef::new("sidecar-wedged").expect("session ref is valid"),
-        ConfiguredInstanceId::new("pi.sidecar.inst").expect("instance id is valid"),
-        host.clone(),
-        ModelRouteId::new("pi.route").expect("route id is valid"),
-        ModelId::new("pi-model").expect("model id is valid"),
-        WorkingResourceRef::new("pi.fixture.workspace").expect("resource ref is valid"),
-        SessionAccessPolicy::read_only(),
-    );
     let (resource, credential) = WedgedShutdown::leases();
-    let session = PiSdkSidecarSessionHandle {
-        request_id: RequestId::new("wedged-sidecar-close").expect("request id is valid"),
-        runtime_id: RuntimeSessionId::new("pi-sidecar:wedged").expect("session id is valid"),
-        execution_host_id: host,
-        binding,
-        connection: Arc::clone(&connection),
-        cancellation: SessionCancellation::new(Arc::clone(&connection), Arc::clone(&active)),
-        pump_task: Some(Box::new(Pump(Box::pin(connection.pump())))),
-        services: services.clone(),
+    let work = CleanupWork {
+        process: Some(OwnedProcess::Pumping(
+            Arc::clone(&connection),
+            Box::new(Pump(Box::pin(connection.pump()))),
+        )),
         resource,
         credential,
-        active,
-        completed_prompts: Arc::new(AtomicU32::new(0)),
-        image_attachments: false,
-        reasoning_mode: None,
+        native_close: true,
+        hard_deadline: Some(Deadline::at(MonotonicInstant::from_ticks(1000))),
+        ..CleanupWork::default()
     };
-    fixture.assert_escalation(session, services, true);
+    fixture.assert_escalation(work.run(&services));
 }
 
 #[test]
@@ -1185,6 +1179,11 @@ fn sidecar_long_caller_ids_produce_bounded_wire_command_ids() {
         WorkingResourceRef::new("workspace.main").expect("resource"),
         SessionAccessPolicy::read_only(),
     );
+    let (guardian, _task_host) = test_guardian(
+        &services,
+        &active,
+        Some(OwnedProcess::Pumping(Arc::clone(&connection), pump_task)),
+    );
     let mut session = PiSdkSidecarSessionHandle {
         request_id: RequestId::new(long_request_id).expect("long request id"),
         runtime_id: RuntimeSessionId::new("pi-sdk-sidecar:long-ids").expect("session id"),
@@ -1192,10 +1191,7 @@ fn sidecar_long_caller_ids_produce_bounded_wire_command_ids() {
         binding,
         connection: Arc::clone(&connection),
         cancellation: SessionCancellation::new(Arc::clone(&connection), Arc::clone(&active)),
-        pump_task: Some(pump_task),
-        services: services.clone(),
-        resource: None,
-        credential: None,
+        guardian,
         active,
         completed_prompts: Arc::new(AtomicU32::new(0)),
         image_attachments: false,
@@ -1337,6 +1333,14 @@ fn sidecar_long_caller_ids_produce_bounded_wire_command_ids() {
         WorkingResourceRef::new("workspace.main").expect("resource"),
         SessionAccessPolicy::read_only(),
     );
+    let (guardian, _mixed_task_host) = test_guardian(
+        &mixed_services,
+        &mixed_active,
+        Some(OwnedProcess::Pumping(
+            Arc::clone(&mixed_conn),
+            mixed_pump_task,
+        )),
+    );
     let mut mixed_session = PiSdkSidecarSessionHandle {
         request_id: RequestId::new("w-1").expect("short request id"),
         runtime_id: RuntimeSessionId::new("pi-sdk-sidecar:mixed-ids").expect("session id"),
@@ -1344,10 +1348,7 @@ fn sidecar_long_caller_ids_produce_bounded_wire_command_ids() {
         binding: mixed_binding,
         connection: Arc::clone(&mixed_conn),
         cancellation: SessionCancellation::new(Arc::clone(&mixed_conn), Arc::clone(&mixed_active)),
-        pump_task: Some(mixed_pump_task),
-        services: mixed_services.clone(),
-        resource: None,
-        credential: None,
+        guardian,
         active: mixed_active,
         completed_prompts: Arc::new(AtomicU32::new(0)),
         image_attachments: false,

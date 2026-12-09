@@ -4,6 +4,8 @@ mod support;
 mod catalogue;
 #[path = "sidecar_driver/failures.rs"]
 mod failures;
+#[path = "sidecar_driver/guardian.rs"]
+mod guardian;
 #[path = "sidecar_driver/lifecycle.rs"]
 mod lifecycle;
 #[cfg(unix)]

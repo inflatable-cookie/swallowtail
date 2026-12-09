@@ -306,6 +306,21 @@ impl SidecarActiveTurn {
             .cancelled = true;
     }
 
+    /// Marks the turn cancelled and reports whether close still needs to
+    /// dispatch native abort.
+    pub(crate) fn cancel_for_close(&self) -> bool {
+        let mut state = self
+            .abort_state
+            .lock()
+            .expect("sidecar abort-settlement lock poisoned");
+        if self.is_finished() {
+            return false;
+        }
+        let needs_abort = !state.cancelled && !state.abort_in_flight;
+        state.cancelled = true;
+        needs_abort
+    }
+
     pub(crate) fn mark_timed_out(&self) {
         self.timed_out.store(true, Ordering::SeqCst);
     }

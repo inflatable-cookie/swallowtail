@@ -298,7 +298,10 @@ fn v2_asset_corpus_and_claims_have_exact_identities() {
     let wire = PiSdkSidecarWire::V2;
     assert_eq!(protocol["entry_file"], PI_SDK_SIDECAR_V2_ENTRY_FILE);
     assert_eq!(identity["wire"], wire.version());
-    assert_eq!(identity["sidecarSource"], wire.source_tag());
+    assert_eq!(
+        identity["sidecarSource"],
+        "swallowtail-pi-sdk-sidecar-v2@0.8.0"
+    );
     assert_eq!(
         identity["sourceSha256"],
         sha256(PI_SDK_SIDECAR_V2_SOURCE.as_bytes())

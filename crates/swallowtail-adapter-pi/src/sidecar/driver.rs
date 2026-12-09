@@ -7,25 +7,26 @@
 //! session returns its initial durable binding, load attaches with bounded
 //! typed replay before readiness, and resume attaches without replay.
 
+use self::guardian::CleanupGuardian;
 use self::session::{ActiveSlot, PiSdkSidecarSessionHandle};
 use self::validation::validate_open;
-use crate::driver::cleanup::{graceful_shutdown_deadline, join_session_pump, stop_session_process};
 use crate::failure::failure;
 use crate::sidecar::connection::SidecarConnection;
 use std::sync::atomic::AtomicU32;
 use std::sync::{Arc, Mutex};
 use swallowtail_core::PreflightPlan;
 use swallowtail_runtime::{
-    BoxFuture, CredentialLease, EnvironmentRef, ExecutableRef, HostServices,
-    InteractiveSessionDriver, InteractiveSessionHandle, JoinedTask, LoadSessionRequest,
-    LoadedSession, OpenSessionRequest, ProcessHandle, ProcessRequest, ResourceAccess,
-    ResourceLease, ResourceRepresentation, ResumeSessionRequest, RuntimeFailure, RuntimeSessionId,
-    ScopeId, SessionResumeBinding, WorkingResourceRef, validate_session_resource_lease,
+    BoxFuture, EnvironmentRef, ExecutableRef, HostServices, InteractiveSessionDriver,
+    InteractiveSessionHandle, LoadSessionRequest, LoadedSession, OpenSessionRequest,
+    ProcessRequest, ResourceAccess, ResourceRepresentation, ResumeSessionRequest, RuntimeFailure,
+    RuntimeSessionId, ScopeId, SessionResumeBinding, WorkingResourceRef,
+    validate_session_resource_lease,
 };
 
 mod catalogue;
 mod continuity;
 mod descriptor;
+mod guardian;
 mod handle;
 mod input;
 mod session;
@@ -58,41 +59,23 @@ impl PiSdkSidecarDriver {
 pub(super) struct PendingSession {
     pub(super) request_id: swallowtail_runtime::RequestId,
     pub(super) connection: Arc<SidecarConnection>,
-    pub(super) pump_task: Box<dyn JoinedTask>,
     pub(super) services: HostServices,
-    pub(super) resource: Option<ResourceLease>,
-    pub(super) credential: Option<CredentialLease>,
+    guardian: CleanupGuardian,
     pub(super) leased_cwd: String,
 }
 
 impl PendingSession {
     /// Closes and joins the sidecar, then releases the resource and
     /// credential leases in contract order. Used when readiness fails.
-    pub(in crate::sidecar::driver) async fn abort(mut self) {
-        let connection = &self.connection;
-        let _ = stop_session_process(
-            connection.begin_close(),
-            join_session_pump(self.pump_task, || connection.cleanup_outcome()),
-            async { connection.force_stop().await },
-            graceful_shutdown_deadline(&self.services, None),
-            &self.services,
-        )
-        .await;
-        if let (Some(lease), Some(service)) =
-            (self.resource.take(), self.services.working_resource())
-        {
-            let _ = service.release(lease).await;
-        }
-        if let (Some(lease), Some(service)) = (self.credential.take(), self.services.credential()) {
-            let _ = service.release(lease).await;
-        }
+    pub(in crate::sidecar::driver) async fn abort(self) {
+        let _ = self.guardian.finish().await;
     }
 
     /// Builds the ready session handle, aborting the pending attachment when the
     /// derived runtime session id is rejected so no process, pump task or lease
     /// outlives the failed open.
     pub(in crate::sidecar::driver) async fn into_handle(
-        self,
+        mut self,
         plan: &PreflightPlan,
         binding: SessionResumeBinding,
         reasoning_mode: Option<swallowtail_core::ReasoningMode>,
@@ -109,6 +92,8 @@ impl PendingSession {
                 }
             };
         let active: ActiveSlot = Arc::new(Mutex::new(None));
+        self.guardian.owned.active = Some(Arc::clone(&active));
+        self.guardian.owned.native_close = true;
         Ok(PiSdkSidecarSessionHandle {
             request_id: self.request_id.clone(),
             runtime_id,
@@ -119,10 +104,7 @@ impl PendingSession {
                 Arc::clone(&self.connection),
                 Arc::clone(&active),
             ),
-            pump_task: Some(self.pump_task),
-            services: self.services,
-            resource: self.resource,
-            credential: self.credential,
+            guardian: self.guardian,
             active,
             completed_prompts: Arc::new(AtomicU32::new(0)),
             image_attachments: plan
@@ -300,125 +282,59 @@ impl PiSdkSidecarDriver {
                     "Pi SDK sidecar scope was invalid",
                 )
             })?;
-        let credential_service = services
-            .credential()
-            .cloned()
-            .expect("validated sidecar credential service");
-        let mut credential = Some(
-            credential_service
-                .acquire(
-                    scope.clone(),
-                    self.credential.clone(),
-                    plan.endpoint_audience().clone(),
+        let mut guardian = CleanupGuardian::arm(&services, scope.clone())?;
+        let start = async {
+            guardian
+                .acquire_credential(&self.credential, plan.endpoint_audience())
+                .await?;
+            let resource_service = services
+                .working_resource()
+                .expect("validated sidecar working-resource service");
+            let resource = resource_service
+                .resolve(
+                    scope,
+                    working_resource.clone(),
+                    ResourceAccess::Read,
+                    ResourceRepresentation::Filesystem,
                 )
-                .await?,
-        );
-        if !matches!(credential.as_ref(), Some(CredentialLease::Delegated(_)))
-            || credential.as_ref().is_some_and(|lease| {
-                lease.scope() != &scope
-                    || lease.reference() != &self.credential
-                    || lease.audience() != plan.endpoint_audience()
-            })
-        {
-            let _ = credential_service
-                .release(credential.take().expect("sidecar credential was acquired"))
-                .await;
-            return Err(failure(
-                "swallowtail.pi.sdk-sidecar.credential_lease_rejected",
-                "Pi SDK sidecar requires a matching delegated credential lease",
-            ));
+                .await?;
+            guardian.owned.resource = Some(resource);
+            let resource = guardian.owned.resource.as_ref().expect("recorded resource");
+            validate_session_resource_lease(access_policy, &working_resource, resource)?;
+            let leased_cwd = resource
+                .filesystem()
+                .expect("validated sidecar filesystem lease exposes a root")
+                .as_driver_value()
+                .to_owned();
+            let process_request = ProcessRequest::new(ExecutableRef::from_instance_target(
+                plan.instance_target_ref(),
+            ))
+            .with_environment([self.environment.clone()])
+            .with_working_resource(working_resource);
+            let connection = guardian
+                .launch(
+                    process_request,
+                    wire,
+                    deadline,
+                    deadline_code,
+                    "Pi SDK sidecar deadline elapsed during process start",
+                )
+                .await?;
+            Ok((connection, leased_cwd))
         }
-        let resource_service = services
-            .working_resource()
-            .cloned()
-            .expect("validated sidecar working-resource service");
-        let mut resource = match resource_service
-            .resolve(
-                scope.clone(),
-                working_resource.clone(),
-                ResourceAccess::Read,
-                ResourceRepresentation::Filesystem,
-            )
-            .await
-        {
-            Ok(resource) => Some(resource),
+        .await;
+        let (connection, leased_cwd) = match start {
+            Ok(started) => started,
             Err(error) => {
-                let _ = credential_service
-                    .release(credential.take().expect("sidecar credential was acquired"))
-                    .await;
+                let _ = guardian.finish().await;
                 return Err(error);
             }
         };
-        if let Err(error) = validate_session_resource_lease(
-            access_policy,
-            &working_resource,
-            resource.as_ref().expect("sidecar resource was resolved"),
-        ) {
-            let _ = resource_service
-                .release(resource.take().expect("sidecar resource was resolved"))
-                .await;
-            let _ = credential_service
-                .release(credential.take().expect("sidecar credential was acquired"))
-                .await;
-            return Err(error);
-        }
-        let leased_cwd = resource
-            .as_ref()
-            .expect("sidecar resource was resolved")
-            .filesystem()
-            .expect("validated sidecar filesystem lease exposes a root")
-            .as_driver_value()
-            .to_owned();
-        let process_request = ProcessRequest::new(ExecutableRef::from_instance_target(
-            plan.instance_target_ref(),
-        ))
-        .with_environment([self.environment.clone()])
-        .with_working_resource(working_resource);
-        let process: Arc<dyn ProcessHandle> = match crate::driver::start_process_before_deadline(
-            scope.clone(),
-            process_request,
-            deadline,
-            &services,
-            deadline_code,
-            "Pi SDK sidecar deadline elapsed during process start",
-        )
-        .await
-        {
-            Ok(process) => process,
-            Err(error) => {
-                let _ = resource_service
-                    .release(resource.take().expect("sidecar resource was resolved"))
-                    .await;
-                let _ = credential_service
-                    .release(credential.take().expect("sidecar credential was acquired"))
-                    .await;
-                return Err(error);
-            }
-        };
-        let connection = SidecarConnection::for_wire(Arc::clone(&process), services.clone(), wire);
-        let pump = Arc::clone(&connection);
-        let pump_task =
-            match crate::driver::cleanup::spawn_session_pump(scope, &services, pump.pump()) {
-                Ok(task) => task,
-                Err(error) => {
-                    let _ = process.force_stop().await;
-                    let _ = process.wait().await;
-                    let _ = resource_service
-                        .release(resource.take().expect("sidecar resource was resolved"))
-                        .await;
-                    let _ = credential_service
-                        .release(credential.take().expect("sidecar credential was acquired"))
-                        .await;
-                    return Err(error);
-                }
-            };
         Ok(PendingSession {
             request_id,
             connection,
-            pump_task,
+            guardian,
             services,
-            resource,
-            credential,
             leased_cwd,
         })
     }

@@ -1,27 +1,26 @@
 use super::run_before_deadline;
 use futures_channel::oneshot;
 use std::future::Future;
+use std::time::Duration;
 use swallowtail_core::SafeDiagnostic;
 use swallowtail_runtime::{
-    BoxFuture, CleanupOutcome, Deadline, HostServices, JoinedTask, MonotonicInstant,
-    RuntimeFailure, ScopeId,
+    BoxFuture, CleanupOutcome, Deadline, HostServices, JoinedTask, RuntimeFailure, ScopeId,
 };
 
-const GRACEFUL_SHUTDOWN_TICKS: u64 = 500;
+const GRACEFUL_SHUTDOWN_GRACE: Duration = Duration::from_millis(500);
 
 pub(crate) fn graceful_shutdown_deadline(
     services: &HostServices,
     hard_deadline: Option<Deadline>,
 ) -> Option<Deadline> {
-    let now = services.time()?.now().ticks();
+    let now = services.time()?.now();
     // Leave time for force-stop, reap and lease release within a caller's
     // hard deadline, even when the caller supplies less than the usual grace.
-    let grace = hard_deadline.map_or(GRACEFUL_SHUTDOWN_TICKS, |deadline| {
-        GRACEFUL_SHUTDOWN_TICKS.min(deadline.instant().ticks().saturating_sub(now) / 2)
+    let grace = hard_deadline.map_or(GRACEFUL_SHUTDOWN_GRACE, |deadline| {
+        let remaining = deadline.instant().ticks().saturating_sub(now.ticks());
+        GRACEFUL_SHUTDOWN_GRACE.min(Duration::from_nanos(remaining / 2))
     });
-    Some(Deadline::at(MonotonicInstant::from_ticks(
-        now.saturating_add(grace),
-    )))
+    Some(Deadline::at(now.saturating_add_duration(grace)))
 }
 
 pub(crate) fn spawn_session_pump(
@@ -64,7 +63,7 @@ pub(crate) async fn join_session_pump(
     match task.join().await {
         Ok(()) => cleanup_outcome(),
         Err(_) => CleanupOutcome::Failed(SafeDiagnostic::new(
-            "swallowtail.pi.pump_join_failed",
+            "swallowtail.pi.sdk-sidecar.pump_join_failed",
             "Pi protocol task did not join cleanly",
         )),
     }

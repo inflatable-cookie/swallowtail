@@ -936,3 +936,78 @@ fn close_stdin_delivers_eof_independently_of_unpolled_write_future() {
     drop(stalled_write);
     std::fs::remove_dir_all(resource_directory).expect("fixture resource is removed");
 }
+
+#[cfg(unix)]
+#[test]
+fn cancelled_partial_stdin_write_poisons_pipe_against_slow_child() {
+    use std::task::{Context, Poll, Waker};
+    use std::time::{Duration, Instant};
+
+    let resource_directory = temporary_resource();
+    let limits = LocalProcessLimits::new(8, 1024, 4 * 1024 * 1024, 1024, 1024);
+    let (host, executable, environment, resource) =
+        fixture_host("slow-read-to-eof", limits, &resource_directory);
+    let process = start(&host, request(&executable, &environment, &resource))
+        .expect("slow-read fixture starts");
+
+    let large_len = 2 * 1024 * 1024;
+    let mut first_write = process.write_stdin(ProcessInputChunk::new(vec![b'A'; large_len]));
+    let mut context = Context::from_waker(Waker::noop());
+    assert!(matches!(
+        first_write.as_mut().poll(&mut context),
+        Poll::Pending
+    ));
+
+    let ack_deadline = Instant::now() + Duration::from_secs(5);
+    while !resource_directory.join("first-chunk-read").exists() {
+        assert!(
+            Instant::now() < ack_deadline,
+            "slow child never acknowledged initial stdin chunk"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(
+        matches!(first_write.as_mut().poll(&mut context), Poll::Pending),
+        "large write must still be pending mid-write when cancelled"
+    );
+
+    let mut queued_write = process.write_stdin(ProcessInputChunk::new(b"BBBB-queued".to_vec()));
+    assert!(matches!(
+        queued_write.as_mut().poll(&mut context),
+        Poll::Pending
+    ));
+
+    // Cancel the in-flight large write mid-stream. Both the queued write and any
+    // subsequent write within budget must fail with stdin_poisoned instead of
+    // interleaving into the half-written frame.
+    drop(first_write);
+    assert_failure_code(
+        block_on(queued_write),
+        "swallowtail.local_process.stdin_poisoned",
+    );
+    assert_failure_code(
+        block_on(process.write_stdin(ProcessInputChunk::new(b"CCCC-after".to_vec()))),
+        "swallowtail.local_process.stdin_poisoned",
+    );
+
+    block_on(process.close_stdin()).expect("close_stdin succeeds on poisoned pipe");
+    let exit = block_on(process.wait()).expect("slow child drains to EOF and exits");
+    assert!(exit.success());
+
+    let received =
+        std::fs::read(resource_directory.join("received-stdin")).expect("received stdin file");
+    assert!(
+        !received.is_empty(),
+        "partial prefix reached the slow child"
+    );
+    assert!(
+        received.len() < large_len,
+        "cancelled large write did not finish: received {} bytes",
+        received.len()
+    );
+    assert!(
+        received.iter().all(|byte| *byte == b'A'),
+        "later writes must never interleave onto the poisoned pipe"
+    );
+    std::fs::remove_dir_all(resource_directory).expect("fixture resource is removed");
+}

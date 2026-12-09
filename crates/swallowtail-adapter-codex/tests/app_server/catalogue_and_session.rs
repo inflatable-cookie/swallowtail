@@ -61,8 +61,16 @@ fn model_catalog_initializes_pages_and_cleans_up() {
 
 #[test]
 fn model_catalog_deadline_closes_and_joins_the_connection() {
-    let recording = RecordingHostServices::default();
+    let recording = std::sync::Arc::new(RecordingHostServices::default());
     let (process, state) = ScriptedAppServer::new(AppServerMode::HoldCatalog);
+    let advancer_state = std::sync::Arc::clone(&state);
+    let advancer_recording = std::sync::Arc::clone(&recording);
+    let advancer = std::thread::spawn(move || {
+        advancer_state.wait_for_message(|message| {
+            message.get("method").and_then(|method| method.as_str()) == Some("model/list")
+        });
+        advancer_recording.advance_time(3);
+    });
     let failure = block_on(
         driver().list_models(
             app_server_plan_with(DriverRole::ModelCatalog, [], [HostServiceKind::Time]),
@@ -74,6 +82,7 @@ fn model_catalog_deadline_closes_and_joins_the_connection() {
         ),
     )
     .expect_err("catalog deadline expires");
+    advancer.join().expect("clock advancer finishes");
 
     assert_eq!(
         failure.diagnostic().code(),

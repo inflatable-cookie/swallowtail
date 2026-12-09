@@ -243,6 +243,7 @@ impl swallowtail_testkit::ProviderSessionManagementFixture
 pub fn swallowtail_testkit::ProviderSessionManagementFixture::drifted_binding(&self, swallowtail_testkit::ProviderSessionManagementBindingDrift) -> core::result::Result<swallowtail_runtime::provider_session_management::ProviderSessionManagementBinding, swallowtail_runtime::provider_session_management::InvalidProviderSessionManagementBinding>
 pub struct swallowtail_testkit::RecordingHostServices
 impl swallowtail_testkit::RecordingHostServices
+pub fn swallowtail_testkit::RecordingHostServices::advance_time(&self, u64)
 pub fn swallowtail_testkit::RecordingHostServices::calls(&self) -> alloc::vec::Vec<swallowtail_testkit::RecordedHostCall>
 pub fn swallowtail_testkit::RecordingHostServices::count(&self, swallowtail_testkit::RecordedHostCall) -> usize
 pub fn swallowtail_testkit::RecordingHostServices::for_host(swallowtail_core::runtime_identity::ExecutionHostId, swallowtail_testkit::RecordingOutcome) -> Self

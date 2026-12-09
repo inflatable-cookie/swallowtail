@@ -70,6 +70,27 @@ fn process_fixture() {
             std::fs::write("prefix-received", b"ok").expect("fixture acknowledges prefix");
             hold_forever();
         }
+        "slow-read-to-eof" => {
+            let mut received = Vec::new();
+            let mut chunk = [0u8; 16];
+            let count = std::io::stdin()
+                .read(&mut chunk)
+                .expect("fixture reads initial chunk");
+            received.extend_from_slice(&chunk[..count]);
+            std::fs::write("first-chunk-read", b"ok").expect("fixture acknowledges first chunk");
+            loop {
+                thread::sleep(Duration::from_millis(5));
+                let mut buf = [0u8; 4096];
+                let read = std::io::stdin()
+                    .read(&mut buf)
+                    .expect("fixture drains stdin");
+                if read == 0 {
+                    break;
+                }
+                received.extend_from_slice(&buf[..read]);
+            }
+            std::fs::write("received-stdin", &received).expect("fixture records received stdin");
+        }
         "read-prefix-then-exit" => {
             let mut prefix = [0u8; 4];
             std::io::stdin()

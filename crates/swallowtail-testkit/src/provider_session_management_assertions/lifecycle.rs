@@ -26,7 +26,7 @@ pub(super) fn assert_cancellation_and_deadline_truth() {
     let (before, before_events) = execute(
         &fixture,
         before_plan,
-        before_host.services().clone(),
+        &before_host,
         FixtureBehavior::Apply,
         true,
     );
@@ -49,7 +49,7 @@ pub(super) fn assert_cancellation_and_deadline_truth() {
     let (expired, expired_events) = execute(
         &fixture,
         expired,
-        expired_host.services().clone(),
+        &expired_host,
         FixtureBehavior::Apply,
         false,
     );
@@ -76,7 +76,7 @@ pub(super) fn assert_cancellation_and_deadline_truth() {
             plan.preflight().execution_host_id().clone(),
             RecordingOutcome::Succeed,
         );
-        let (outcome, events) = execute(&fixture, plan, host.services().clone(), behavior, false);
+        let (outcome, events) = execute(&fixture, plan, &host, behavior, false);
         assert_eq!(
             outcome.effect().truth(),
             ProviderSessionEffectTruth::UnconfirmedAfterEffect
@@ -94,7 +94,7 @@ pub(super) fn assert_cancellation_and_deadline_truth() {
     let (absent, _) = execute(
         &fixture,
         absent_plan,
-        absent_host.services().clone(),
+        &absent_host,
         FixtureBehavior::AlreadyAbsent,
         false,
     );

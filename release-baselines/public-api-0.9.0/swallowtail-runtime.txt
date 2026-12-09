@@ -197,7 +197,9 @@ pub struct swallowtail_runtime::prelude::RuntimeFailure
 impl swallowtail_runtime::RuntimeFailure
 pub const fn swallowtail_runtime::RuntimeFailure::diagnostic(&self) -> &swallowtail_core::diagnostic::SafeDiagnostic
 pub const fn swallowtail_runtime::RuntimeFailure::new(swallowtail_core::diagnostic::SafeDiagnostic) -> Self
+pub const fn swallowtail_runtime::RuntimeFailure::provider_session_ref(&self) -> core::option::Option<&swallowtail_core::provider_reference::SessionRef>
 pub fn swallowtail_runtime::RuntimeFailure::with_failure_classification(self, swallowtail_core::failure::FailureClassification) -> Self
+pub fn swallowtail_runtime::RuntimeFailure::with_provider_session_ref(self, swallowtail_core::provider_reference::SessionRef) -> Self
 impl core::convert::From<swallowtail_runtime::RegisteredToolFailure> for swallowtail_runtime::RuntimeFailure
 pub fn swallowtail_runtime::RuntimeFailure::from(swallowtail_runtime::RegisteredToolFailure) -> Self
 impl core::convert::From<swallowtail_runtime::TerminalAlreadySet> for swallowtail_runtime::RuntimeFailure
@@ -3086,7 +3088,9 @@ pub struct swallowtail_runtime::RuntimeFailure
 impl swallowtail_runtime::RuntimeFailure
 pub const fn swallowtail_runtime::RuntimeFailure::diagnostic(&self) -> &swallowtail_core::diagnostic::SafeDiagnostic
 pub const fn swallowtail_runtime::RuntimeFailure::new(swallowtail_core::diagnostic::SafeDiagnostic) -> Self
+pub const fn swallowtail_runtime::RuntimeFailure::provider_session_ref(&self) -> core::option::Option<&swallowtail_core::provider_reference::SessionRef>
 pub fn swallowtail_runtime::RuntimeFailure::with_failure_classification(self, swallowtail_core::failure::FailureClassification) -> Self
+pub fn swallowtail_runtime::RuntimeFailure::with_provider_session_ref(self, swallowtail_core::provider_reference::SessionRef) -> Self
 impl core::convert::From<swallowtail_runtime::RegisteredToolFailure> for swallowtail_runtime::RuntimeFailure
 pub fn swallowtail_runtime::RuntimeFailure::from(swallowtail_runtime::RegisteredToolFailure) -> Self
 impl core::convert::From<swallowtail_runtime::TerminalAlreadySet> for swallowtail_runtime::RuntimeFailure

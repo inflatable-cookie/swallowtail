@@ -45,6 +45,15 @@ host-approved endpoint. Operations recheck
 and filesystem paths grant no authority.
 [Shipped qualification for 2.4.5](../research/504-opencode-http-2-4-5-qualification.md) and [2.4.6](../research/508-opencode-http-2-4-6-qualification.md).
 
+## Session Open Failures
+
+If a failed open finds that the server created a session under a different ID
+than the requested private ID, it never deletes that session because it may
+belong to someone else. The open failure carries a valid foreign ID as a typed
+`RuntimeFailure::provider_session_ref()` value. Unsafe IDs are omitted. This
+evidence grants no deletion authority; use the separately prepared inactive
+delete operation when deletion is authorized.
+
 ## Catalogue
 
 `prepare_catalogue` accepts a request identity and optional deadline. It reads

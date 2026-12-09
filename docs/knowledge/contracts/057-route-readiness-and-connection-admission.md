@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-08-21
+Updated: 2026-12-09
 Research: 168
 Spec: archived 011
 
@@ -106,6 +106,16 @@ configured instance. Neither is this add-connection loop.
 A sign-in loop that changes mechanism, account, endpoint audience, or billing
 authority fails closed. Success only materializes a credential reference for
 the same route and audience that started the loop.
+
+After host cleanup, completion reads the observed access profile for each
+credential reference in the sign-in scope. The profile must name that exact
+reference and match the bound mechanism, audience, billing and any bound
+account. A bound existing reference must also match. Missing evidence or
+unknown billing prevents a write to the instance store.
+
+Both completion paths return the session on failure. A retry can reuse the
+materialized references after host cleanup and must recheck their authority
+before writing them.
 
 ## Store Port
 

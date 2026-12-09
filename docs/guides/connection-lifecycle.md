@@ -97,13 +97,17 @@ stores credential values and passes opaque `CredentialRef` records.
 
 The library-owned loop is `start_sign_in`, `poll_sign_in`,
 `submit_sign_in_credential_field`, `complete_sign_in`, `cancel_sign_in`.
-The synchronous finish and cancel return the session with their failure when
-host cleanup is still pending, so the caller finishes it with the async
-variant instead of losing the in-flight release or process stop.
+Attach an access-profile lookup with `SignInStartRequest::with_credential_authority`.
+It must report the actual profile for each scoped credential reference.
+See [Contract 057](../knowledge/contracts/057-route-readiness-and-connection-admission.md#sign-in-loop)
+for the authority checks.
+
+Both completion paths and synchronous cancellation return the session with
+their failure. When synchronous host cleanup is pending, pass the returned
+session to the async variant to finish the release or process stop.
 API-key collection writes opaque refs and does not need URL-open, loopback,
 or device-code ports. Presence of a port does not start sign-in. Missing
-ports fail the loop that requires them. A loop that would change mechanism,
-account, endpoint audience, or billing authority fails closed.
+ports fail the loop that requires them.
 
 Codex app-server and Claude Agent ACP advertise no credential field. Do not extract ChatGPT tokens or Claude
 keychain bytes, or invent a local-runtime secret.

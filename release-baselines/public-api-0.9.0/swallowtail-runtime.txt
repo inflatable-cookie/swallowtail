@@ -3278,6 +3278,7 @@ pub fn swallowtail_runtime::SignInSession::fmt(&self, &mut core::fmt::Formatter<
 pub struct swallowtail_runtime::SignInStartRequest
 impl swallowtail_runtime::SignInStartRequest
 pub fn swallowtail_runtime::SignInStartRequest::new(swallowtail_runtime::ScopeId, swallowtail_core::runtime_identity::ConfiguredInstanceId, swallowtail_core::runtime_identity::IntegrationFamilyId, swallowtail_core::connection_lifecycle::identity::AddableRouteId, swallowtail_runtime::SignInAuthorityBinding, swallowtail_runtime::SignInMethod) -> Self
+pub fn swallowtail_runtime::SignInStartRequest::with_credential_authority(self, impl core::ops::function::Fn(&swallowtail_runtime::ScopeId, &swallowtail_core::runtime_identity::CredentialRef) -> core::result::Result<swallowtail_core::access::AccessProfile, swallowtail_runtime::RuntimeFailure> + core::marker::Send + core::marker::Sync + 'static) -> Self
 pub const fn swallowtail_runtime::SignInStartRequest::with_deadline(self, swallowtail_runtime::Deadline) -> Self
 pub struct swallowtail_runtime::StructuredOutputDescriptor
 impl swallowtail_runtime::StructuredOutputDescriptor
@@ -3926,7 +3927,7 @@ pub fn swallowtail_runtime::cancel_sign_in(swallowtail_runtime::SignInSession, &
 pub async fn swallowtail_runtime::cancel_sign_in_async(swallowtail_runtime::SignInSession, &swallowtail_runtime::HostServices) -> core::result::Result<swallowtail_runtime::SignInStatus, swallowtail_runtime::SignInFailure>
 pub fn swallowtail_runtime::cleanup_result(core::result::Result<(), swallowtail_runtime::RuntimeFailure>) -> swallowtail_runtime::CleanupOutcome
 pub fn swallowtail_runtime::complete_sign_in(swallowtail_runtime::SignInSession, &swallowtail_runtime::HostServices, core::option::Option<&dyn swallowtail_runtime::ConnectionLifecycleStore>) -> core::result::Result<swallowtail_runtime::SignInOutcome, (swallowtail_runtime::SignInFailure, swallowtail_runtime::SignInSession)>
-pub async fn swallowtail_runtime::complete_sign_in_async(swallowtail_runtime::SignInSession, &swallowtail_runtime::HostServices, core::option::Option<&dyn swallowtail_runtime::ConnectionLifecycleStore>) -> core::result::Result<swallowtail_runtime::SignInOutcome, swallowtail_runtime::SignInFailure>
+pub async fn swallowtail_runtime::complete_sign_in_async(swallowtail_runtime::SignInSession, &swallowtail_runtime::HostServices, core::option::Option<&dyn swallowtail_runtime::ConnectionLifecycleStore>) -> core::result::Result<swallowtail_runtime::SignInOutcome, (swallowtail_runtime::SignInFailure, swallowtail_runtime::SignInSession)>
 pub fn swallowtail_runtime::compose_consumer_route_projection(swallowtail_runtime::ConsumerRouteProjectionInput<'_>) -> core::result::Result<swallowtail_runtime::ConsumerRouteProjection, swallowtail_runtime::ConsumerRouteProjectionFailure>
 pub fn swallowtail_runtime::emit(&swallowtail_runtime::RuntimeEventSender, &mut u64, swallowtail_runtime::RuntimeEventKind) -> core::result::Result<(), swallowtail_runtime::RuntimeFailure>
 pub fn swallowtail_runtime::emit_activity(&swallowtail_runtime::RuntimeEventSender, &mut u64, core::result::Result<swallowtail_runtime::ActivityObservation, swallowtail_runtime::RuntimeFailure>) -> core::result::Result<(), swallowtail_runtime::RuntimeFailure>

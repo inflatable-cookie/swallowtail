@@ -36,9 +36,16 @@ fi
 # Package archives and cold extracted-workspace builds can exceed small test
 # temp volumes. Keep the run-owned root beside the sibling checkouts, outside
 # TMPDIR; SWALLOWTAIL_VALIDATION_SCRATCH_ROOT can select another writable root.
-validation_common_dir=$(cd "$validation_repo_root" && cd "$(git rev-parse --git-common-dir)" && pwd)
-validation_projects_root=$(dirname "$(dirname "$validation_common_dir")")
-validation_scratch_root=${SWALLOWTAIL_VALIDATION_SCRATCH_ROOT:-$validation_projects_root}
+validation_scratch_root=${SWALLOWTAIL_VALIDATION_SCRATCH_ROOT:-}
+if [[ -z "$validation_scratch_root" ]]; then
+  if ! validation_common_dir=$(cd "$validation_repo_root" && git rev-parse --git-common-dir 2>/dev/null); then
+    printf 'affected package proof scratch root is unavailable; set SWALLOWTAIL_VALIDATION_SCRATCH_ROOT to a writable directory\n' >&2
+    exit 1
+  fi
+  validation_common_dir=$(cd "$validation_repo_root" && cd "$validation_common_dir" && pwd)
+  validation_projects_root=$(dirname "$(dirname "$validation_common_dir")")
+  validation_scratch_root=$validation_projects_root
+fi
 while [[ "$validation_scratch_root" == */ && "$validation_scratch_root" != / ]]; do
   validation_scratch_root=${validation_scratch_root%/}
 done

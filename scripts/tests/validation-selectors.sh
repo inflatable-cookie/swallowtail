@@ -350,6 +350,27 @@ validation_cleanup_paths+=("$validation_driver_fixture")
 validation_driver_bin="$validation_driver_fixture/bin"
 validation_host_temp="$validation_driver_fixture/host temp"
 mkdir -p "$validation_driver_bin" "$validation_host_temp"
+validation_driver_scratch_base=${SWALLOWTAIL_VALIDATION_SCRATCH_ROOT:-}
+if [[ -z "$validation_driver_scratch_base" ]]; then
+  validation_driver_common_dir=$(cd "$validation_repo_root" && git rev-parse --git-common-dir)
+  validation_driver_common_dir=$(cd "$validation_repo_root" && cd "$validation_driver_common_dir" && pwd -P)
+  validation_driver_projects_root=$(dirname "$(dirname "$validation_driver_common_dir")")
+  validation_driver_scratch_base=$validation_driver_projects_root
+fi
+if [[ ! -d "$validation_driver_scratch_base" || ! -w "$validation_driver_scratch_base" ]]; then
+  printf 'validation driver scratch root is not an available writable directory: %s\n' \
+    "$validation_driver_scratch_base" >&2
+  exit 1
+fi
+validation_driver_scratch_base=$(cd "$validation_driver_scratch_base" && pwd -P)
+validation_test_tmp_root=$(cd "$validation_scratch_base" && pwd -P)
+case "$validation_driver_scratch_base/" in
+  "$validation_test_tmp_root/" | "$validation_test_tmp_root"/*)
+    printf 'validation driver scratch root must be outside TMPDIR: %s\n' \
+      "$validation_driver_scratch_base" >&2
+    exit 1
+    ;;
+esac
 cat >"$validation_driver_bin/oxide" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -469,8 +490,9 @@ if find "$validation_host_temp" -mindepth 1 -print -quit | rg -q .; then
 fi
 
 for validation_driver_outcome in success failure acp-remote; do
-  validation_driver_root="$validation_driver_fixture/run scratch $validation_driver_outcome"
-  mkdir -p "$validation_driver_root"
+  validation_driver_root=$(mktemp -d \
+    "$validation_driver_scratch_base/affected-driver-$validation_driver_outcome.XXXXXXXX")
+  validation_cleanup_paths+=("$validation_driver_root")
   printf 'parent sentinel\n' >"$validation_driver_root/PARENT-SENTINEL"
   printf 'sibling sentinel\n' >"$validation_driver_root/SIBLING-SENTINEL"
   validation_driver_log="$validation_driver_fixture/log-$validation_driver_outcome"

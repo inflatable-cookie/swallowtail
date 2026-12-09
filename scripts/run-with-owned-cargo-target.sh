@@ -17,11 +17,11 @@ set -euo pipefail
 # Routing: this is a private-target driver, so it enters once through the
 # shared helper's host-tool mode, one `oxide exec --` lease. The commands below
 # stay plain `cargo` on purpose: they are the tool's own calls, and routing them
-# again would take a second lease. Oxide's storage environment reaches them, so
-# the private directory keeps every final output for this run while the
-# intermediates go to the held slot; cleanup below removes only the directory
-# this invocation created, never a slot, the worktree target or another run's
-# directory.
+# again would take a second lease. The selected scratch root also becomes
+# `TMPDIR` for this child so the courier helper recognizes and reuses the
+# marked target instead of creating another target in the caller's temp volume.
+# Cleanup below removes only the directory this invocation created, never a
+# slot, the worktree target or another run's directory.
 
 if [[ $# -eq 0 ]]; then
   echo "usage: $0 command [args...] [--then command [args...]]..." >&2
@@ -36,15 +36,23 @@ if [[ ${SWALLOWTAIL_OXIDE_EXEC_CHILD:-} != "1" ]]; then
     --host-tool bash "$route_repo_root/scripts/run-with-owned-cargo-target.sh" "$@"
 fi
 
-target_common_dir=$(cd "$route_repo_root" && cd "$(git rev-parse --git-common-dir)" && pwd)
-target_projects_root=$(dirname "$(dirname "$target_common_dir")")
-target_scratch_root=${SWALLOWTAIL_VALIDATION_SCRATCH_ROOT:-$target_projects_root}
+target_scratch_root=${SWALLOWTAIL_VALIDATION_SCRATCH_ROOT:-}
+if [[ -z "$target_scratch_root" ]]; then
+  if ! target_common_dir=$(cd "$route_repo_root" && git rev-parse --git-common-dir 2>/dev/null); then
+    printf 'owned cargo target scratch root is unavailable; set SWALLOWTAIL_VALIDATION_SCRATCH_ROOT to a writable directory\n' >&2
+    exit 1
+  fi
+  target_common_dir=$(cd "$route_repo_root" && cd "$target_common_dir" && pwd)
+  target_projects_root=$(dirname "$(dirname "$target_common_dir")")
+  target_scratch_root=$target_projects_root
+fi
 if [[ ! -d "$target_scratch_root" || ! -w "$target_scratch_root" ]]; then
   printf 'owned cargo target scratch root is not an available writable directory: %s\n' \
     "$target_scratch_root" >&2
   exit 1
 fi
 target_scratch_root=$(cd "$target_scratch_root" && pwd)
+export TMPDIR="$target_scratch_root"
 target="$(mktemp -d "$target_scratch_root/swallowtail-sdk-courier.XXXXXXXX")"
 
 cleanup() {

@@ -332,6 +332,11 @@ run = "bash scripts/run-with-owned-cargo-target.sh cargo nextest run --profile c
 group = "Validate"
 description = "Run the registered-lifetime deadline and courier tests across runtime, host and Claude Agent."
 
+[tasks."validate:run-owned-courier-target"]
+run = "bash scripts/run-with-owned-cargo-target.sh cargo nextest run --locked --profile ci-process -p swallowtail-adapter-claude-agent --test claude_agent_sdk_driver -E 'test(run_owned_target_requires_a_marked_target_under_active_temp_root)'"
+group = "Validate"
+description = "Check that the courier helper accepts the runner's marked target under the active temp root."
+
 [tasks."check:sdk-courier-timeout"]
 run = "bash scripts/run-with-owned-cargo-target.sh cargo check --locked --all-targets -p swallowtail-host-local --features mediated-stdio-proxy --then cargo check --locked --all-targets -p swallowtail-adapter-claude-agent"
 group = "Check"

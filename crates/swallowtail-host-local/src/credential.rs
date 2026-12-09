@@ -75,9 +75,14 @@ impl CredentialService for LocalProcessHost {
                     ));
                 }
                 let lease = match approved {
-                    LocalCredentialApproval::Secret { bytes, .. } => CredentialLease::Secret(
-                        SecretLease::new(scope, reference, bytes.clone(), audience),
-                    ),
+                    LocalCredentialApproval::Secret { bytes, .. } => {
+                        CredentialLease::Secret(SecretLease::from_shared(
+                            scope,
+                            reference,
+                            std::sync::Arc::clone(bytes),
+                            audience,
+                        ))
+                    }
                     LocalCredentialApproval::Delegated { .. } => CredentialLease::Delegated(
                         DelegatedCredential::new(scope, reference, audience),
                     ),

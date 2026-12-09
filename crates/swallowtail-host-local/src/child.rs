@@ -1474,7 +1474,7 @@ mod tests {
         )
         .expect("stderr reader spawns");
         let exit = Arc::new(ExitState::default());
-        let (_cmd_tx, cmd_rx) = std::sync::mpsc::channel();
+        let (cmd_tx, cmd_rx) = std::sync::mpsc::channel();
         let supervisor_coordinator = Arc::clone(&coordinator);
         let supervisor_output = Arc::clone(&output);
         let supervisor_exit = Arc::clone(&exit);
@@ -1483,7 +1483,7 @@ mod tests {
             supervise_child(
                 &mut child,
                 &mut group_owner,
-                cmd_rx,
+                (cmd_rx, cmd_tx),
                 ReaderSupervision {
                     stdout: stdout_reader,
                     stderr: stderr_reader,

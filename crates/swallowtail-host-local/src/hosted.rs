@@ -1,6 +1,8 @@
 use crate::host::LocalProcessHostBuilder;
+use std::sync::Arc;
 use swallowtail_core::EndpointAudience;
 use swallowtail_runtime::{CredentialRef, EndpointRef};
+use zeroize::Zeroizing;
 
 pub(crate) struct LocalEndpointApproval {
     pub(crate) audience: EndpointAudience,
@@ -16,7 +18,7 @@ impl LocalEndpointApproval {
 pub(crate) enum LocalCredentialApproval {
     Secret {
         audience: EndpointAudience,
-        bytes: Vec<u8>,
+        bytes: Arc<Zeroizing<Vec<u8>>>,
     },
     Delegated {
         audience: EndpointAudience,
@@ -59,7 +61,7 @@ impl LocalProcessHostBuilder {
             reference,
             LocalCredentialApproval::Secret {
                 audience,
-                bytes: bytes.into(),
+                bytes: Arc::new(Zeroizing::new(bytes.into())),
             },
         );
         self

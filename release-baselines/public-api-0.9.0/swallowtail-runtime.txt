@@ -3099,6 +3099,7 @@ pub struct swallowtail_runtime::SecretLease
 impl swallowtail_runtime::SecretLease
 pub const fn swallowtail_runtime::SecretLease::audience(&self) -> &swallowtail_core::runtime_identity::EndpointAudience
 pub fn swallowtail_runtime::SecretLease::expose_secret(&self) -> &[u8]
+pub fn swallowtail_runtime::SecretLease::from_shared(swallowtail_runtime::ScopeId, swallowtail_core::runtime_identity::CredentialRef, alloc::sync::Arc<zeroize::Zeroizing<alloc::vec::Vec<u8>>>, swallowtail_core::runtime_identity::EndpointAudience) -> Self
 pub const fn swallowtail_runtime::SecretLease::new(swallowtail_runtime::ScopeId, swallowtail_core::runtime_identity::CredentialRef, alloc::vec::Vec<u8>, swallowtail_core::runtime_identity::EndpointAudience) -> Self
 pub const fn swallowtail_runtime::SecretLease::reference(&self) -> &swallowtail_core::runtime_identity::CredentialRef
 pub const fn swallowtail_runtime::SecretLease::scope(&self) -> &swallowtail_runtime::ScopeId

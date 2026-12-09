@@ -24,6 +24,8 @@ const MAX_FORCE_KILL_ATTEMPTS: u32 = 100;
 pub(crate) enum ChildCommand {
     RequestStop,
     ForceStop,
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    RootExited(bool),
 }
 
 /// Reader tasks and their shared cancellation control.
@@ -72,29 +74,100 @@ fn join_with_bound(
 pub(crate) fn supervise_child(
     child: &mut Child,
     group_owner: &mut Option<Child>,
-    commands: Receiver<ChildCommand>,
+    commands: (
+        Receiver<ChildCommand>,
+        std::sync::mpsc::Sender<ChildCommand>,
+    ),
     readers: ReaderSupervision,
     stdin: &StdinCoordinator,
     output: &OutputState,
     exit: &ExitState,
 ) {
+    let (commands, event_sender) = commands;
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    let _ = event_sender;
     let ReaderSupervision {
         stdout: stdout_reader,
         stderr: stderr_reader,
         control: reader_control,
     } = readers;
     let root_process_id = child.id();
+    // Observe exit without reaping: on Linux the zombie pins the group identity
+    // until cleanup has signalled the group and the root is joined.
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    let exit_notifier = thread::Builder::new()
+        .name("swallowtail-exit".to_owned())
+        .spawn(move || {
+            use rustix::process::{Pid, WaitId, WaitIdOptions, waitid};
+            let observed = i32::try_from(root_process_id)
+                .ok()
+                .and_then(Pid::from_raw)
+                .is_some_and(|pid| {
+                    loop {
+                        match waitid(
+                            WaitId::Pid(pid),
+                            WaitIdOptions::EXITED | WaitIdOptions::NOWAIT,
+                        ) {
+                            Ok(Some(_)) => break true,
+                            Err(rustix::io::Errno::INTR) => continue,
+                            _ => break false,
+                        }
+                    }
+                });
+            let _ = event_sender.send(ChildCommand::RootExited(observed));
+        });
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    let exit_notifier = match exit_notifier {
+        Ok(handle) => handle,
+        Err(_) => {
+            let _ = super::cleanup_owned_process(child, group_owner);
+            reader_control.cancel();
+            let _ = stdout_reader.join();
+            let _ = stderr_reader.join();
+            output.fail_supervision();
+            let pending = stdin
+                .shutdown_and_join_bounded(READER_JOIN_BOUND)
+                .err()
+                .and_then(|(_, handle)| handle);
+            exit.complete(Err(failure(
+                "swallowtail.local_process.wait_failed",
+                "Local process exit could not be observed",
+            )));
+            if let Some(handle) = pending {
+                let _ = handle.join();
+            }
+            return;
+        }
+    };
     let mut graceful_requested = false;
     let mut graceful_signal_sent = false;
-    let mut graceful_deadline = None;
-    let mut force_deadline = None;
+    let mut graceful_deadline: Option<Instant> = None;
+    let mut force_deadline: Option<Instant> = None;
     let mut force_seen = false;
     let mut force_signal_sent = false;
     let mut failed_kills = 0_u32;
     let mut tree_error = None;
     let mut graceful_tree_termination_succeeded = false;
     let status = loop {
-        match commands.recv_timeout(Duration::from_millis(10)) {
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        let retry_deadline = (force_seen && !force_signal_sent && failed_kills > 0)
+            .then(|| Instant::now() + Duration::from_millis(10));
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        let command = match retry_deadline.or_else(|| {
+            graceful_deadline
+                .filter(|_| !graceful_signal_sent)
+                .or(force_deadline.filter(|_| !force_seen))
+        }) {
+            Some(deadline) => {
+                commands.recv_timeout(deadline.saturating_duration_since(Instant::now()))
+            }
+            None => commands
+                .recv()
+                .map_err(|_| std::sync::mpsc::RecvTimeoutError::Disconnected),
+        };
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        let command = commands.recv_timeout(Duration::from_millis(10));
+        match command {
             Ok(ChildCommand::RequestStop) => {
                 if !graceful_requested {
                     graceful_requested = true;
@@ -102,10 +175,22 @@ pub(crate) fn supervise_child(
                 }
             }
             Ok(ChildCommand::ForceStop) => force_seen = true,
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
+            Ok(ChildCommand::RootExited(observed)) => {
+                if !observed {
+                    break Err(failure(
+                        "swallowtail.local_process.wait_failed",
+                        "Local process exit could not be observed",
+                    ));
+                }
+                // Group cleanup must precede the reaping wait below.
+                break Ok(());
+            }
             Err(_) => {}
         }
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         match child.try_wait() {
-            Ok(Some(status)) => break Ok(status),
+            Ok(Some(_status)) => break Ok(()),
             Ok(None) => {}
             Err(_) => {
                 break Err(failure(
@@ -155,11 +240,9 @@ pub(crate) fn supervise_child(
         }
     };
 
-    // The root may already be reaped. Before a graceful group signal, the
-    // live owner keeps the group identity from being reused. A successful
-    // graceful signal may instead have ended the entire group, making this
-    // final force request's not-found result expected.
-    if group_owner.is_some()
+    // The group remains anchored by the unreaped root on Linux and by the
+    // separate owner elsewhere. Clean up before releasing either identity.
+    if (cfg!(target_os = "linux") || group_owner.is_some())
         && !force_signal_sent
         && let Err(error) = terminate_process_tree(group_owner.as_ref(), root_process_id, true)
         && !graceful_tree_termination_succeeded
@@ -175,6 +258,16 @@ pub(crate) fn supervise_child(
             ));
         }
     }
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    let _ = exit_notifier.join();
+    let status = status.and_then(|()| {
+        child.wait().map_err(|_| {
+            failure(
+                "swallowtail.local_process.wait_failed",
+                "Local process exit could not be observed",
+            )
+        })
+    });
     if let Some(owner) = group_owner.as_mut() {
         if tree_error.is_some() {
             let _ = owner.kill();
@@ -236,14 +329,13 @@ pub(crate) fn supervise_child(
 ///
 /// The local host proves descendant *enrollment* and *termination*: every
 /// descendant is spawned into the owned process group, and cleanup signals
-/// that group while its owner handle is still live. Neither proves the group
+/// that group while its identity remains anchored. Neither proves the group
 /// is *empty* afterwards, and this host does not claim it.
 ///
-/// The owner is the ownership primitive and is itself a member of the group,
-/// so a group-directed liveness probe answers "the owner is still here" and
-/// never distinguishes an empty group from a surviving member. Reaping the
-/// owner first would answer the question, but only by probing a bare process
-/// group number after ownership was released, which this host refuses.
+/// On platforms with a separate group owner, that owner is itself a member,
+/// so a group-directed liveness probe cannot distinguish an empty group from a
+/// surviving member. Reaping the anchor before probing releases the identity,
+/// allowing its numeric process group to be reused.
 ///
 /// Card 059 asked whether the operator-authorized `unsafe`/dependency boundary
 /// lets this host observe emptiness soundly. The candidate primitives were
@@ -255,8 +347,7 @@ pub(crate) fn supervise_child(
 ///   so its EOF is not tree emptiness;
 /// - process-group enumeration through `sysctl` or a procfs walk cannot see a
 ///   `setsid` descendant that has left the owned group, and observing the group
-///   empty at all would require reaping the owner and probing a released,
-///   reusable group number;
+///   empty would require probing a released, reusable group number;
 /// - an ancestry walk loses a descendant that is reparented to `launchd` after
 ///   its intermediate parent exits, because macOS has no child-subreaper.
 ///

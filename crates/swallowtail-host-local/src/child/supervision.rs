@@ -73,6 +73,7 @@ impl LocalProcessHandle {
             },
         ))));
         let supervisor_parts = Arc::clone(&supervision_slot);
+        let event_sender = commands.clone();
         let supervisor = thread::Builder::new()
             .name("swallowtail-process".to_owned())
             .spawn(move || {
@@ -84,7 +85,7 @@ impl LocalProcessHandle {
                 supervise_child(
                     &mut child,
                     &mut group_owner,
-                    command_receiver,
+                    (command_receiver, event_sender),
                     readers,
                     &supervisor_stdin,
                     &supervisor_output,

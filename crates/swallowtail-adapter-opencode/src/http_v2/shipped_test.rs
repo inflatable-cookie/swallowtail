@@ -78,8 +78,10 @@ impl Fixture {
             .with_working_resource(shared_host.clone())
             .with_attachment(shared_host)
             .with_time(time.clone())
-            .with_task(time.clone())
-            .with_blocking_work(time.clone());
+            .with_task(Arc::new(swallowtail_testkit::FakeTaskService::threaded()))
+            .with_blocking_work(Arc::new(
+                swallowtail_testkit::FakeBlockingWorkService::threaded(),
+            ));
         Self {
             host,
             services,

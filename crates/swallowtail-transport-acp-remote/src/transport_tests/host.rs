@@ -397,52 +397,6 @@ pub(super) async fn connect_timeout_signals_close_and_joins_tasks() {
     let _ = server.await;
 }
 
-/// Deterministic test clock driven explicitly by tests.
-pub(super) struct ManualClock {
-    now: std::sync::atomic::AtomicU64,
-    notify: tokio::sync::Notify,
-}
-
-impl ManualClock {
-    pub(super) fn new(start_ticks: u64) -> Arc<Self> {
-        Arc::new(Self {
-            now: std::sync::atomic::AtomicU64::new(start_ticks),
-            notify: tokio::sync::Notify::new(),
-        })
-    }
-
-    pub(super) fn advance_to(&self, ticks: u64) {
-        self.now.store(ticks, Ordering::SeqCst);
-        self.notify.notify_waiters();
-    }
-}
-
-pub(super) struct ManualClockHandle(pub(super) Arc<ManualClock>);
-
-impl TimeService for ManualClockHandle {
-    fn now(&self) -> MonotonicInstant {
-        MonotonicInstant::from_ticks(self.0.now.load(Ordering::SeqCst))
-    }
-
-    fn wait_until(&self, deadline: Deadline) -> BoxFuture<'static, DeadlineObservation> {
-        let clock = Arc::clone(&self.0);
-        let target = deadline.instant().ticks();
-        Box::pin(async move {
-            loop {
-                let notified = clock.notify.notified();
-                let current = clock.now.load(Ordering::SeqCst);
-                if current >= target {
-                    return DeadlineObservation::new(
-                        deadline,
-                        MonotonicInstant::from_ticks(current),
-                    );
-                }
-                notified.await;
-            }
-        })
-    }
-}
-
 pub(super) async fn full_events_channel_delivers_terminal_error_on_next_event() {
     use async_tungstenite::tungstenite::Message as WebSocketMessage;
     use async_tungstenite::tungstenite::handshake::server::{
@@ -522,13 +476,13 @@ pub(super) async fn full_events_channel_delivers_terminal_error_on_next_event() 
     let base = Arc::new(ThreadServices {
         counts: Arc::clone(&counts),
     });
-    let clock = ManualClock::new(100);
+    let clock = Arc::new(swallowtail_testkit::FakeClock::at(100));
     let deadline = Deadline::at(MonotonicInstant::from_ticks(200));
     let services =
         HostServices::new(ExecutionHostId::new("fixture.host.full-events-error").unwrap())
             .with_task(base.clone())
             .with_blocking_work(base.clone())
-            .with_time(Arc::new(ManualClockHandle(Arc::clone(&clock))))
+            .with_time(clock.clone())
             .with_network(base);
     let small_config = TransportConfig {
         endpoint,

@@ -304,3 +304,100 @@ fn hosted_credential_binding_requires_exact_audience_and_awaits_release() {
         }
     });
 }
+
+#[test]
+fn with_transport_base_rejects_invalid_and_non_loopback_cleartext_urls() {
+    let endpoint =
+        EndpointDescriptor::new(EndpointPreset::KimiPlatform, "https://api.moonshot.ai/v1")
+            .unwrap();
+    for rejected in [
+        "",
+        "not a url",
+        "ftp://127.0.0.1:8080/v1",
+        "file:///tmp/socket",
+        "http://api.moonshot.ai/v1",
+        "http://192.0.2.10:8080/v1",
+        "https://user:pass@api.moonshot.ai/v1",
+        "http://user@127.0.0.1:8080/v1",
+        "http://127.0.0.1:8080/v1?redirect=other",
+        "https://api.moonshot.ai/v1?redirect=other",
+        "http://127.0.0.1:8080/v1#fragment",
+        "https://api.moonshot.ai/v1#fragment",
+    ] {
+        let fixture = support::prepare_with_credentials(
+            endpoint.clone(),
+            "https://api.moonshot.ai/v1",
+            Some(Arc::new(fixture_credentials())),
+        );
+        let error = match fixture.chat.with_transport_base(rejected) {
+            Ok(_) => panic!("expected with_transport_base to reject {rejected:?}"),
+            Err(error) => error,
+        };
+        assert_eq!(
+            error.diagnostic().code(),
+            "swallowtail.openai_compatible.endpoint_rejected",
+            "unexpected diagnostic code for {rejected:?}"
+        );
+    }
+
+    for accepted in [
+        "http://127.0.0.1:8080/v1",
+        "http://[::1]:8080/v1",
+        "https://proxy.example.com/v1",
+    ] {
+        let fixture = support::prepare_with_credentials(
+            endpoint.clone(),
+            "https://api.moonshot.ai/v1",
+            Some(Arc::new(fixture_credentials())),
+        );
+        assert!(
+            fixture.chat.with_transport_base(accepted).is_ok(),
+            "expected with_transport_base to accept {accepted:?}"
+        );
+    }
+}
+
+#[test]
+fn with_transport_base_preserves_logical_network_grant_validation() {
+    block_on(async {
+        let endpoint =
+            EndpointDescriptor::new(EndpointPreset::KimiPlatform, "https://api.moonshot.ai/v1")
+                .unwrap();
+        let loopback_base = "http://127.0.0.1:9999/v1";
+        let credentials = Arc::new(fixture_credentials());
+        // Host approves only the loopback transport base, not the logical endpoint base.
+        let mut fixture =
+            support::prepare_with_credentials(endpoint, loopback_base, Some(credentials.clone()));
+        fixture.chat = fixture
+            .chat
+            .with_transport_base(loopback_base)
+            .expect("loopback transport base is valid");
+
+        let catalogue = fixture
+            .chat
+            .prepare_catalogue(ModelCatalogRequest::new(RequestId::new("list").unwrap()))
+            .expect("catalogue prepares");
+        let catalogue_err = catalogue
+            .list_models(fixture.services.clone())
+            .await
+            .expect_err("transport override must not bypass logical network grant validation");
+        assert_eq!(
+            catalogue_err.diagnostic().code(),
+            "swallowtail.openai_compatible.endpoint_rejected"
+        );
+
+        let run = fixture.run("kimi-k2-0905-preview", "logical-grant-check", None);
+        let mut handle = run.start_run(fixture.services.clone()).await.unwrap();
+        let terminal = handle.take_terminal_outcome().unwrap().await;
+        assert!(
+            matches!(
+                terminal.status(),
+                TerminalStatus::HostFailed(error)
+                    if error.code() == "swallowtail.openai_compatible.endpoint_rejected"
+            ),
+            "expected endpoint_rejected, got {terminal:?}"
+        );
+        assert_eq!(handle.close().await, CleanupOutcome::Clean);
+        credentials.assert_settled(0);
+    });
+}

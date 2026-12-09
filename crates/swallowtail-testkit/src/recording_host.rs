@@ -866,4 +866,48 @@ mod tests {
             "https://custom.fixture.example/v1"
         );
     }
+
+    #[test]
+    fn recording_spawn_offloads_pending_task_to_worker_thread_and_awaits_join() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use swallowtail_runtime::OneShotSignal;
+
+        let recording = RecordingHostServices::default();
+        let gate = OneShotSignal::new();
+        let started = Arc::new(AtomicBool::new(false));
+        let completed = Arc::new(AtomicBool::new(false));
+
+        let task_gate = Arc::clone(&gate);
+        let task_started = Arc::clone(&started);
+        let task_completed = Arc::clone(&completed);
+        let task = recording
+            .services()
+            .task()
+            .expect("task service is registered")
+            .spawn(
+                ScopeId::new("offload-pending-task").expect("scope is valid"),
+                Box::pin(async move {
+                    task_started.store(true, Ordering::SeqCst);
+                    task_gate.future().await;
+                    task_completed.store(true, Ordering::SeqCst);
+                }),
+            )
+            .expect("spawn succeeds");
+
+        assert!(
+            started.load(Ordering::SeqCst),
+            "first poll runs synchronously before offloading"
+        );
+        assert!(
+            !completed.load(Ordering::SeqCst),
+            "pending task must remain parked until signalled"
+        );
+
+        gate.trigger();
+        crate::block_on_fixture(task.join()).expect("offloaded worker task joins cleanly");
+        assert!(
+            completed.load(Ordering::SeqCst),
+            "join must await completion of the offloaded worker thread"
+        );
+    }
 }

@@ -569,8 +569,10 @@ fn fixture_plans(
         .with_network(host.clone())
         .with_credential(host.clone())
         .with_working_resource(host)
-        .with_blocking_work(thread.clone())
-        .with_task(thread.clone())
+        .with_blocking_work(Arc::new(
+            swallowtail_testkit::FakeBlockingWorkService::threaded(),
+        ))
+        .with_task(Arc::new(swallowtail_testkit::FakeTaskService::threaded()))
         .with_time(thread);
 
     let binding = crate::opencode_server_binding(OPENCODE_BASELINE_VERSION).unwrap();

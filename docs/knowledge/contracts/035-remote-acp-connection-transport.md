@@ -175,7 +175,13 @@ load, resume, replay, and native-close behavior remain independently selected.
 HTTP status success is not ACP success. `202 Accepted` means a request was
 accepted for asynchronous response delivery; the correlated JSON-RPC response
 still determines protocol success. Connection and session SSE streams preserve
-provider order and remain bounded.
+provider order and remain bounded. They follow the
+[hosted streaming lifecycle](014-hosted-transport-credential-and-evidence-boundary.md#streaming).
+The actor delivers the valid prefix before the reader's terminal error.
+Malformed SSE data retains `ProtocolRejected`, exceeded bounds retain
+`CapacityExceeded`, and disconnects are `TransportFailed`. The actor joins its
+readers before publishing the failure. The caller drains the events and awaits
+`close` to join the host-owned connection work.
 
 ## Version Evidence
 

@@ -24,20 +24,52 @@ impl SseDecoder {
         }
     }
 
-    /// Adds bytes and returns every complete record now available.
+    /// Adds a chunk and returns its complete records as a batch on success.
+    ///
+    /// Use [`Self::decode_chunk`] to retain records decoded before a failure.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first framing or chat SSE decoding error in the chunk.
     pub fn push(&mut self, input: &[u8]) -> Result<Vec<SseRecord>, ProtocolError> {
         let mut records = Vec::new();
         let mut remaining = input;
-        while let Some(frame) = self
-            .framer
-            .next_record(&mut remaining)
-            .map_err(framing_error)?
-        {
-            if let Some(record) = decode_frame(&frame)? {
-                records.push(record);
-            }
+        while let Some(record) = self.next_record(&mut remaining)? {
+            records.push(record);
         }
         Ok(records)
+    }
+
+    /// Decodes a chunk in wire order, yielding any valid prefix before a terminal error.
+    ///
+    /// Drain the iterator before passing another chunk, and discard the decoder
+    /// after an error. An oversized record yields
+    /// [`ProtocolErrorKind::WireLimitExceeded`] regardless of chunking.
+    pub fn decode_chunk<'a>(
+        &'a mut self,
+        mut input: &'a [u8],
+    ) -> impl Iterator<Item = Result<SseRecord, ProtocolError>> + 'a {
+        std::iter::from_fn(move || match self.next_record(&mut input) {
+            Ok(record) => record.map(Ok),
+            Err(error) => {
+                input = &[];
+                let error = if error.kind() == ProtocolErrorKind::BufferLimitExceeded {
+                    ProtocolError::new(ProtocolErrorKind::WireLimitExceeded)
+                } else {
+                    error
+                };
+                Some(Err(error))
+            }
+        })
+    }
+
+    fn next_record(&mut self, input: &mut &[u8]) -> Result<Option<SseRecord>, ProtocolError> {
+        while let Some(frame) = self.framer.next_record(input).map_err(framing_error)? {
+            if let Some(record) = decode_frame(&frame)? {
+                return Ok(Some(record));
+            }
+        }
+        Ok(None)
     }
 
     /// Verifies that the input ended outside a partial SSE record.

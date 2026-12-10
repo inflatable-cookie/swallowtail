@@ -107,6 +107,18 @@ HTTP success does not imply provider success. SSE or WebSocket drivers must:
 Raw headers, event bodies, prompts, output bodies, and provider error payloads
 never become public diagnostics.
 
+SSE readers deliver each complete, valid record in wire order before reporting
+the first terminal decode failure. The delivered records and the failure class
+are independent of transport chunking. Consumers drain the stream to observe
+this prefix and its terminal outcome, then await close to join owned work.
+Joined cleanup can succeed after a failed stream.
+
+In the shared HTTP transport, the request response limit bounds unary bodies
+and non-success subscription bodies. The decoder bounds successful streaming
+bodies. The shared SSE decoder defaults to 1 MiB per event, including the
+delimiter, and accepts an explicit per-event bound. Chat uses its codec's
+record-body limit before line-ending normalization.
+
 ## Model Catalogue Evidence
 
 Catalogues report observed instance reality. Each entry keeps stable model

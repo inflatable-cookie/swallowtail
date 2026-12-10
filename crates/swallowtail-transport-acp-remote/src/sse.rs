@@ -14,19 +14,20 @@ impl SseDecoder {
         }
     }
 
-    pub(crate) fn push(&mut self, bytes: &[u8]) -> Result<Vec<String>, RemoteAcpError> {
-        let mut events = Vec::new();
-        let mut remaining = bytes;
+    pub(crate) fn next_message(
+        &mut self,
+        bytes: &mut &[u8],
+    ) -> Result<Option<String>, RemoteAcpError> {
         while let Some(record) = self
             .framer
-            .next_record(&mut remaining)
+            .next_record(bytes)
             .map_err(|_| capacity_error())?
         {
             if let Some(data) = decode_data(&record, self.maximum_event_bytes)? {
-                events.push(data);
+                return Ok(Some(data));
             }
         }
-        Ok(events)
+        Ok(None)
     }
 }
 
@@ -63,21 +64,32 @@ mod tests {
     #[test]
     fn sse_keeps_the_decoded_data_limit_and_error_mapping() {
         let mut decoder = SseDecoder::new(12);
-        assert_eq!(
-            decoder.push(&b"data: 12345678901\n\n".repeat(3)).unwrap(),
-            ["12345678901"; 3]
-        );
-        for input in [
+        let records = b"data: 12345678901\n\n".repeat(3);
+        let mut bytes = records.as_slice();
+        for _ in 0..3 {
+            assert_eq!(
+                decoder.next_message(&mut bytes).unwrap().as_deref(),
+                Some("12345678901")
+            );
+        }
+        assert_eq!(decoder.next_message(&mut bytes).unwrap(), None);
+        for mut input in [
             b"data: 123456789012\n\n".as_slice(),
             b": 123456789012345678901234\n\n",
         ] {
             assert_eq!(
-                SseDecoder::new(12).push(input).unwrap_err().kind(),
+                SseDecoder::new(12)
+                    .next_message(&mut input)
+                    .unwrap_err()
+                    .kind(),
                 RemoteAcpErrorKind::CapacityExceeded
             );
         }
         assert_eq!(
-            decoder.push(b"data: \xff\n\n").unwrap_err().kind(),
+            decoder
+                .next_message(&mut b"data: \xff\n\n".as_slice())
+                .unwrap_err()
+                .kind(),
             RemoteAcpErrorKind::ProtocolRejected
         );
     }

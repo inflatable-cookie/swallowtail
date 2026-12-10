@@ -41,8 +41,8 @@ pub enum StreamError<Error> {
 
 /// One incremental body decoder owned by a concrete adapter.
 ///
-/// Implementations keep every provider-specific wire rule; the shared
-/// transport owns only the channel, bounds, cancellation and framing.
+/// Implementations own successful body decoding and its bounds. The shared
+/// transport owns the channel, buffered error-body bound, and cancellation.
 pub trait BodyDecoder: Send + 'static {
     /// One decoded body item.
     type Item: Send + 'static;
@@ -55,6 +55,24 @@ pub trait BodyDecoder: Send + 'static {
     ///
     /// Returns the adapter's decode failure when the chunk is inadmissible.
     fn push(&mut self, chunk: &[u8]) -> Result<Vec<Self::Item>, Self::Error>;
+
+    /// Decodes a transport chunk, yielding complete items before a terminal error.
+    ///
+    /// Override this for decoders that can emit multiple records before they
+    /// encounter an error. The default uses [`Self::push`] for batch decoders.
+    fn decode_chunk<'a>(
+        &'a mut self,
+        chunk: &'a [u8],
+    ) -> impl Iterator<Item = Result<Self::Item, Self::Error>> + 'a
+    where
+        Self: Sized,
+    {
+        let (items, error) = match self.push(chunk) {
+            Ok(items) => (items, None),
+            Err(error) => (Vec::new(), Some(error)),
+        };
+        items.into_iter().map(Ok).chain(error.map(Err))
+    }
 
     /// Verifies that the stream ended outside a partial item.
     ///
@@ -285,6 +303,9 @@ impl<Item, Error> Subscription<Item, Error> {
     }
 
     /// Polls the next buffered item or terminal failure.
+    ///
+    /// Drain the subscription to receive queued items before its terminal result.
+    /// Call [`Self::close`] to join the worker even after the terminal result.
     ///
     /// The subscription is fused: once a terminal outcome has been reported,
     /// every later poll returns [`Poll::Ready`]`(None)`.

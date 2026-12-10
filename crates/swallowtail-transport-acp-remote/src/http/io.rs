@@ -13,16 +13,17 @@ pub(super) async fn read_stream(
 ) {
     let mut bytes = response.bytes_stream();
     let mut decoder = SseDecoder::new(maximum_frame_bytes);
-    while let Some(chunk) = bytes.next().await {
-        let Ok(chunk) = chunk else {
-            let _ = sender.send(StreamItem::Failed).await;
-            return;
+    let error = 'read: loop {
+        let Some(Ok(chunk)) = bytes.next().await else {
+            break transport_error();
         };
-        let Ok(events) = decoder.push(&chunk) else {
-            let _ = sender.send(StreamItem::Failed).await;
-            return;
-        };
-        for text in events {
+        let mut remaining = chunk.as_ref();
+        loop {
+            let text = match decoder.next_message(&mut remaining) {
+                Ok(Some(text)) => text,
+                Ok(None) => break,
+                Err(error) => break 'read error,
+            };
             if sender
                 .send(StreamItem::Message { session, text })
                 .await
@@ -31,8 +32,8 @@ pub(super) async fn read_stream(
                 return;
             }
         }
-    }
-    let _ = sender.send(StreamItem::Failed).await;
+    };
+    let _ = sender.send(StreamItem::Failed(error)).await;
 }
 
 pub(super) async fn bounded_body(

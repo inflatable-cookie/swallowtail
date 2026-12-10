@@ -45,6 +45,13 @@ impl BodyDecoder for Decoder {
         self.0.push(chunk)
     }
 
+    fn decode_chunk<'a>(
+        &'a mut self,
+        chunk: &'a [u8],
+    ) -> impl Iterator<Item = Result<Self::Item, Self::Error>> + 'a {
+        self.0.decode_chunk(chunk)
+    }
+
     fn finish(self) -> Result<(), Self::Error> {
         self.0.finish()
     }

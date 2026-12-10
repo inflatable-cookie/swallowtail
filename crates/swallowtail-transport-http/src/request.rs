@@ -3,7 +3,7 @@ use std::time::Duration;
 use url::Url;
 use zeroize::Zeroizing;
 
-/// Default bound for one buffered response body or SSE event buffer.
+/// Default bound for a buffered response body.
 pub const DEFAULT_RESPONSE_LIMIT: usize = 4 * 1024 * 1024;
 /// Default bound on establishing a connection.
 pub const DEFAULT_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -187,7 +187,9 @@ impl HttpRequest {
         self
     }
 
-    /// Sets the bound on the buffered response or SSE event bytes.
+    /// Sets the bound on unary response bodies and streaming HTTP error bodies.
+    ///
+    /// The decoder sets its own bounds for successful streaming responses.
     #[must_use]
     pub const fn with_response_limit(mut self, limit: usize) -> Self {
         self.response_limit = limit;

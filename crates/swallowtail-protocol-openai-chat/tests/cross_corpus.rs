@@ -1,5 +1,5 @@
 use swallowtail_protocol_openai_chat::{
-    CodecLimits, Payload, SseDecoder, SseRecord, decode_payload,
+    CodecLimits, Payload, ProtocolErrorKind, SseDecoder, SseRecord, decode_payload,
 };
 
 const LLAMA_SUCCESS: &[u8] = include_bytes!(concat!(
@@ -24,6 +24,49 @@ fn independent_llama_cpp_and_kimi_corpora_pass_the_same_structural_decoder() {
         kimi.iter()
             .any(|payload| matches!(payload, Payload::Chunk(_)))
     );
+}
+
+#[test]
+fn valid_sse_prefix_and_terminal_error_are_invariant_at_every_chunk_boundary() {
+    for (malformed, kind) in [
+        (b"data: \xff\n\n".as_slice(), ProtocolErrorKind::InvalidUtf8),
+        (b"event: delta\n\n", ProtocolErrorKind::UnsupportedSseField),
+        (
+            b"01234567890123456\n\n",
+            ProtocolErrorKind::WireLimitExceeded,
+        ),
+    ] {
+        let wire = [
+            b": keepalive\r\n\r\ndata: first\r\n\ndata: second\n\r\n",
+            malformed,
+            b"data: ignored\n\n",
+        ]
+        .concat();
+        for split in 0..=wire.len() {
+            let mut decoder = SseDecoder::new(CodecLimits::new(16, 4, 1, 1, 8));
+            let (head, tail) = wire.split_at(split);
+            let mut items = Vec::new();
+            for chunk in [head, tail] {
+                items.extend(
+                    decoder
+                        .decode_chunk(chunk)
+                        .map(|result| result.map_err(|error| error.kind())),
+                );
+                if matches!(items.last(), Some(Err(_))) {
+                    break;
+                }
+            }
+            assert_eq!(
+                items,
+                [
+                    Ok(SseRecord::Data(b"first".to_vec())),
+                    Ok(SseRecord::Data(b"second".to_vec())),
+                    Err(kind)
+                ],
+                "{kind:?}, split={split}"
+            );
+        }
+    }
 }
 
 fn decode_fragmented(bytes: &[u8]) -> Vec<Payload> {

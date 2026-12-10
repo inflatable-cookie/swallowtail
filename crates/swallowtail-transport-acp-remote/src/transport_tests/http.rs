@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 use swallowtail_core::RemoteAcpTransport;
 use swallowtail_core::sync::MutexExt as _;
 use swallowtail_protocol_acp::Message;
+use swallowtail_runtime::CleanupOutcome;
 use tokio::net::TcpListener;
 use url::Url;
 
@@ -84,7 +85,7 @@ pub(super) async fn portability_server()
 pub(super) async fn http2_incomplete_sse_disconnect_invalidates_without_recovery() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
-    let server = disconnect_server(listener, None);
+    let server = terminal_sse_server(listener, vec![HTTP_DISCONNECT_CORPUS.into()], None);
 
     let endpoint = Url::parse(&format!("http://{address}/acp")).unwrap();
     let (mut commands, command_rx, event_tx, mut events, ready_tx, ready_rx) = channels().await;
@@ -108,8 +109,51 @@ pub(super) async fn http2_incomplete_sse_disconnect_invalidates_without_recovery
     server.await.unwrap();
 }
 
-fn disconnect_server(
+#[test]
+fn http2_delivers_sse_prefix_before_classified_reader_failure() {
+    super::run_scenario(async {
+        let prefix = concat!(
+            "data: {\"jsonrpc\":\"2.0\",\"method\":\"fixture/first\"}\n\n",
+            "data: {\"jsonrpc\":\"2.0\",\"method\":\"fixture/second\"}\n\n",
+        );
+        let malformed = b"data: \xff\n\n";
+        for chunks in [
+            vec![Bytes::from([prefix.as_bytes(), malformed].concat())],
+            vec![
+                Bytes::from_static(prefix.as_bytes()),
+                Bytes::from_static(malformed),
+            ],
+        ] {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let endpoint =
+                Url::parse(&format!("http://{}/acp", listener.local_addr().unwrap())).unwrap();
+            let server = terminal_sse_server(listener, chunks, None);
+            let mut connection =
+                super::close::connect(RemoteAcpTransport::StreamableHttpSse, &endpoint).await;
+            connection.send(initialize()).await.unwrap();
+            tokio::time::timeout(std::time::Duration::from_secs(10), async {
+                assert_initialize(&connection.next_event().await.unwrap().unwrap());
+                for expected in ["fixture/first", "fixture/second"] {
+                    let event = connection.next_event().await.unwrap().unwrap();
+                    assert!(
+                        matches!(event, Message::Notification { method, .. } if method == expected)
+                    );
+                }
+                let error = connection.next_event().await.unwrap().unwrap_err();
+                assert_eq!(error.kind(), RemoteAcpErrorKind::ProtocolRejected);
+                assert!(connection.next_event().await.is_none());
+                assert_eq!(connection.close().await, CleanupOutcome::Clean);
+                server.await.unwrap();
+            })
+            .await
+            .expect("SSE failure and cleanup settle");
+        }
+    });
+}
+
+fn terminal_sse_server(
     listener: TcpListener,
+    chunks: Vec<Bytes>,
     mut headers_received: Option<tokio::sync::oneshot::Sender<()>>,
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
@@ -120,6 +164,7 @@ fn disconnect_server(
             .next()
             .unwrap();
         let mut posts = tokio::task::JoinSet::new();
+        let mut chunks = Some(chunks);
         while let Some(request) = connection.accept().await {
             let (request, mut respond) = request.unwrap();
             if request.method() == http::Method::POST {
@@ -134,9 +179,14 @@ fn disconnect_server(
                 });
             } else {
                 let mut stream = open_sse(&mut respond);
-                stream
-                    .send_data(Bytes::from_static(HTTP_DISCONNECT_CORPUS.as_bytes()), true)
-                    .unwrap();
+                let mut chunks = chunks
+                    .take()
+                    .expect("one stream opens")
+                    .into_iter()
+                    .peekable();
+                while let Some(chunk) = chunks.next() {
+                    stream.send_data(chunk, chunks.peek().is_none()).unwrap();
+                }
                 connection.graceful_shutdown();
             }
         }
@@ -152,7 +202,11 @@ fn disconnect_fixture_accepts_a_post_body_after_headers() {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let (headers_tx, headers_rx) = tokio::sync::oneshot::channel();
-        let server = disconnect_server(listener, Some(headers_tx));
+        let server = terminal_sse_server(
+            listener,
+            vec![HTTP_DISCONNECT_CORPUS.into()],
+            Some(headers_tx),
+        );
         let socket = tokio::net::TcpStream::connect(address).await.unwrap();
         let (mut client, connection) = h2::client::handshake(socket).await.unwrap();
         let driver = tokio::spawn(connection);

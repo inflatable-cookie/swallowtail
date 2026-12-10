@@ -458,6 +458,83 @@ fn endpoints_reject_credentials_queries_and_fragments() {
 }
 
 #[test]
+fn subscription_delivers_sse_prefix_before_decode_failure() {
+    assert_sse_prefix_before_error(
+        SseDecoder::new,
+        b"data: \xff\n\n",
+        SseDecodeErrorKind::InvalidUtf8,
+    );
+}
+
+#[test]
+fn subscription_uses_the_decoder_event_limit_for_successful_responses() {
+    assert_sse_prefix_before_error(
+        || SseDecoder::with_event_limit(b"data: second\n\n".len()),
+        b"data: exceeds\n\n",
+        SseDecodeErrorKind::LimitExceeded,
+    );
+}
+
+fn assert_sse_prefix_before_error(
+    decoder: impl Fn() -> SseDecoder,
+    malformed: &'static [u8],
+    kind: SseDecodeErrorKind,
+) {
+    const PREFIX: &[u8] = b"data: first\n\ndata: second\n\n";
+    const TRAILING: &[u8] = b"data: ignored\n\n";
+    for split in [false, true] {
+        let endpoint = serve(move |mut stream| {
+            read_request(&mut stream);
+            let body = [PREFIX, malformed, TRAILING].concat();
+            let chunks = if split {
+                vec![PREFIX, &body[PREFIX.len()..]]
+            } else {
+                vec![body.as_slice()]
+            };
+            let mut response = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n".to_vec();
+            for chunk in chunks {
+                writeln!(response, "{:x}\r", chunk.len()).unwrap();
+                response.extend_from_slice(chunk);
+                response.extend_from_slice(b"\r\n");
+            }
+            response.extend_from_slice(b"0\r\n\r\n");
+            write_all(&mut stream, &response);
+        });
+        let mut subscription = HttpTransport::new()
+            .subscribe(
+                scope(),
+                &endpoint,
+                HttpRequest::new(Method::Get, "/events").with_response_limit(1),
+                decoder(),
+                &services(),
+                cancelled(),
+            )
+            .expect("subscription starts");
+        futures_executor::block_on(async {
+            let mut items = Vec::new();
+            while let Some(item) =
+                futures_util::future::poll_fn(|context| subscription.poll_next(context)).await
+            {
+                items.push(item.map(|item| match item {
+                    StreamItem::Body(frame) => frame.into_parts().1,
+                    StreamItem::Headers(_) => panic!("headers were not requested"),
+                }));
+            }
+            assert_eq!(
+                items,
+                [
+                    Ok(b"first".to_vec()),
+                    Ok(b"second".to_vec()),
+                    Err(StreamError::Decode(SseDecodeError::new(kind))),
+                ],
+                "split={split}"
+            );
+            assert_eq!(subscription.close().await, Ok(()));
+        });
+    }
+}
+
+#[test]
 fn sse_decoder_classifies_framing_and_encoding_errors() {
     let too_large = vec![b'x'; DEFAULT_EVENT_LIMIT + 1];
     let error = SseDecoder::new().push(&too_large).unwrap_err();

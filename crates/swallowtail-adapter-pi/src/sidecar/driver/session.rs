@@ -232,7 +232,8 @@ impl InteractiveSessionHandle for PiSdkSidecarSessionHandle {
                 dispatched: Arc::clone(&prompt_dispatched),
                 active: true,
             };
-            let mut params = json!({"text": request.content().as_str()});
+            let mut params =
+                json!({"turnId": request.turn_id().as_str(), "text": request.content().as_str()});
             if let Some(attachment) = attachment {
                 params["images"] = json!([{
                     "data": attachment.encoded(),
@@ -390,7 +391,7 @@ fn spawn_deadline(
                     deadline_turn.mark_timed_out();
                     let id = connection.next_command_id("deadline-abort");
                     let abort = run_before_deadline(
-                        connection.abort_command(id, json!({}), Arc::clone(&deadline_turn)),
+                        connection.abort_command(id, &deadline_turn),
                         grace_deadline(&deadline_services, ABORT_ACKNOWLEDGEMENT_GRACE),
                         &deadline_services,
                         "swallowtail.pi.sdk-sidecar.deadline_abort_timed_out",

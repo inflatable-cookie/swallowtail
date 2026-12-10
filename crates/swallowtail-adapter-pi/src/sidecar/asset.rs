@@ -29,4 +29,4 @@ pub const PI_SDK_SIDECAR_V2_SOURCE_TAG: &str =
 // selectable asset tag above identifies the Rust crate that ships those bytes.
 pub(super) const PI_SDK_SIDECAR_V2_WIRE_SOURCE: &str = "swallowtail-pi-sdk-sidecar-v2@0.8.0";
 pub(super) const PI_SDK_SIDECAR_V2_SHA256: &str =
-    "a54f7f4319614b68f8ffbf48ec0983330d402cb48249c2bca8479a7b16a8e0af";
+    "0677f606fc464c0e4b9f04ce7fd70d337136c71777e7c4984d00638c7b7756bf";

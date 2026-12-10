@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { provisionSdk } from "./provision-sdk.mjs";
@@ -15,6 +15,7 @@ const identity = { ...corpus.bootstrap_identity, nodeVersion: process.versions.n
 assert.ok(corpus.node_versions.includes(identity.nodeVersion));
 
 function command(id, name, params = {}) {
+  if (name === "prompt") params = { ...params, turnId: id };
   return Buffer.from(JSON.stringify({ type: "command", id, command: name, params }) + "\n");
 }
 
@@ -211,6 +212,40 @@ for (const asset of [v1Asset, v2Asset]) {
       await closeCleanly(process);
     }, { asset });
   }
+}
+
+for (const asset of [v1Asset, v2Asset]) {
+  await withSidecar(async (process) => {
+    async function until(predicate) {
+      for (;;) {
+        const record = await process.next();
+        if (predicate(record)) return record;
+      }
+    }
+
+    await process.write(command("first", "prompt", { text: "hold-abort" }));
+    assert.equal((await until((record) => record.id === "first")).success, true);
+    await process.write(command("abort", "abort", { turnId: "first" }));
+    await until((record) => record.event === "agent_settled");
+    await process.write(command("too-early", "prompt", { text: "complete" }));
+    assert.equal((await until((record) => record.id === "too-early")).failure.code, "turn_active");
+    await writeFile(join(process.root, "release-abort"), "");
+    assert.equal((await until((record) => record.id === "abort")).success, true);
+
+    await process.write(command("second", "prompt", { text: "hold-successor" }));
+    assert.equal((await until((record) => record.id === "second")).success, true);
+    for (const name of ["abort", "steer", "follow_up"]) {
+      const id = `stale-${name}`;
+      const params = name === "abort" ? {} : { text: "stale" };
+      await process.write(command(id, name, { ...params, turnId: "first" }));
+      assert.equal((await until((record) => record.id === id)).failure.code, "turn_released");
+    }
+    await writeFile(join(process.root, "finish-successor"), "");
+    await until((record) => record.event === "agent_settled");
+    await closeCleanly(process);
+    assert.equal(await readFile(join(process.root, "effects"), "utf8"),
+      "import\nmodel-runtime\nprompt\nabort\nprompt\ndispose\n");
+  }, { asset });
 }
 
 await withSidecar(async ({ root }) => {

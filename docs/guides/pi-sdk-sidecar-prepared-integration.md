@@ -166,8 +166,15 @@ during resume fails the transport. Close and disconnect preserve the durable
 provider state while joining process, resource, and credential work.
 
 `take_callbacks` returns no exchange: the sidecar surface has no UI,
-question, or permission callbacks. Cancellation aborts the active turn;
-session close issues the sidecar `close` command, joins the process, then
+question, or permission callbacks. A turn handle can abort, steer, or queue
+a follow-up only while its exact prompt owns the active slot. Completion
+expires those controls even if the handle is retained. A stale abort returns
+an error and stale scheduling returns a rejected acknowledgement. A dispatched
+control holds successor admission while its response is pending. Both sidecars
+check the turn identity and keep the slot unavailable while the SDK control is
+running. Retry a busy start after the control settles.
+
+Session close issues the sidecar `close` command, joins the process, then
 releases the resource and credential leases in contract order.
 
 `PiSdkSidecarDriver::list_models` spawns the sidecar in catalogue-only mode,

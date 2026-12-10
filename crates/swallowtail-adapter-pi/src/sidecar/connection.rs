@@ -9,7 +9,7 @@ use std::future::Future;
 use std::pin::Pin;
 #[cfg(test)]
 use std::sync::Barrier;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
@@ -36,6 +36,16 @@ pub(crate) struct CommandResult {
     pub(crate) data: Option<Value>,
 }
 
+pub(super) const TURN_RELEASED: &str = "swallowtail.pi.sdk-sidecar.turn_released";
+
+struct TurnControl<'a>(&'a AtomicUsize);
+
+impl Drop for TurnControl<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 pub(crate) struct SidecarConnection {
     process: Arc<dyn ProcessHandle>,
     services: HostServices,
@@ -48,6 +58,7 @@ pub(crate) struct SidecarConnection {
     used_caller_command_ids: Mutex<BTreeSet<String>>,
     next_wire_id: AtomicU64,
     active_turn: Mutex<Option<Arc<SidecarActiveTurn>>>,
+    controls_in_flight: AtomicUsize,
     replay: Mutex<Option<ReplayCollector>>,
     closed: AtomicBool,
     terminal_error: Mutex<Option<SafeDiagnostic>>,
@@ -79,6 +90,7 @@ impl SidecarConnection {
             used_caller_command_ids: Mutex::new(BTreeSet::new()),
             next_wire_id: AtomicU64::new(1),
             active_turn: Mutex::new(None),
+            controls_in_flight: AtomicUsize::new(0),
             replay: Mutex::new(None),
             closed: AtomicBool::new(false),
             terminal_error: Mutex::new(None),
@@ -161,11 +173,59 @@ impl SidecarConnection {
     pub(crate) async fn abort_command(
         &self,
         id: String,
-        params: Value,
-        turn: Arc<SidecarActiveTurn>,
+        turn: &Arc<SidecarActiveTurn>,
     ) -> Result<CommandResult, RuntimeFailure> {
-        self.send_command(id, PiSdkSidecarCommand::Abort, params, None, Some(turn))
-            .await
+        let _claim = self.claim_turn_control(turn, PiSdkSidecarCommand::Abort)?;
+        self.send_command(
+            id,
+            PiSdkSidecarCommand::Abort,
+            json!({"turnId": turn.runtime_id().as_str()}),
+            None,
+            Some(Arc::clone(turn)),
+        )
+        .await
+    }
+
+    pub(crate) async fn schedule_message(
+        &self,
+        id: String,
+        turn: &Arc<SidecarActiveTurn>,
+        command: PiSdkSidecarCommand,
+        text: &str,
+    ) -> Result<CommandResult, RuntimeFailure> {
+        let _claim = self.claim_turn_control(turn, command)?;
+        self.command(
+            id,
+            command,
+            json!({"turnId": turn.runtime_id().as_str(), "text": text}),
+        )
+        .await
+    }
+
+    /// Claims the same turn slot that successor admission checks. The
+    /// claim spans the write and response; the sidecar retains its own claim
+    /// in case this future is dropped before it answers.
+    fn claim_turn_control(
+        &self,
+        turn: &Arc<SidecarActiveTurn>,
+        command: PiSdkSidecarCommand,
+    ) -> Result<TurnControl<'_>, RuntimeFailure> {
+        let active = self.active_turn.lock_unpoisoned();
+        if turn.is_finished()
+            || !active
+                .as_ref()
+                .is_some_and(|current| Arc::ptr_eq(current, turn))
+        {
+            return Err(failure(
+                TURN_RELEASED,
+                "Pi SDK sidecar turn no longer owns controls",
+            ));
+        }
+        if command == PiSdkSidecarCommand::Abort {
+            turn.mark_abort_in_flight();
+        }
+        self.controls_in_flight.fetch_add(1, Ordering::SeqCst);
+        Ok(TurnControl(&self.controls_in_flight))
     }
 
     /// Removes every other pending abort for `turn` and queues the same
@@ -285,7 +345,13 @@ impl SidecarConnection {
         let mut guard = PendingGuard {
             pending: &self.pending,
             superseded_aborts: is_abort.then_some(&self.superseded_aborts),
-            id: Some(id),
+            // A dropped scheduling wait can still have a valid response
+            // queued by the sidecar. Keep its correlation for the pump.
+            id: (!matches!(
+                command,
+                PiSdkSidecarCommand::Steer | PiSdkSidecarCommand::FollowUp
+            ))
+            .then_some(id),
         };
         if let Some(dispatched) = dispatched {
             dispatched.store(true, Ordering::SeqCst);
@@ -306,7 +372,9 @@ impl SidecarConnection {
         if self.closed.load(Ordering::SeqCst) {
             return Err(self.closed_failure());
         }
-        if active.as_ref().is_some_and(|active| !active.is_finished()) {
+        if self.controls_in_flight.load(Ordering::SeqCst) != 0
+            || active.as_ref().is_some_and(|active| !active.is_finished())
+        {
             return Err(failure(
                 "swallowtail.pi.sdk-sidecar.turn_active",
                 "Pi SDK sidecar session already has an active turn",

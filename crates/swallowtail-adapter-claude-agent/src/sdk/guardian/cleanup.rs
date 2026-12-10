@@ -19,9 +19,10 @@
 //! caller's future.
 
 use crate::sdk::close::{CLOSE_JOIN_BOUND_MS, SidecarCloseEvidence, SidecarNativeJoin};
-use crate::sdk::connection::SdkConnection;
+use crate::sdk::connection::{InterruptKind, SdkConnection};
 use crate::sdk::failure::command_rejected;
-use crate::sdk::wire::ClaudeAgentSdkCommand;
+use crate::sdk::turn::SdkActiveTurn;
+use crate::sdk::wire::{ClaudeAgentSdkCommand, ClaudeAgentSdkFailureCode};
 use serde_json::json;
 use std::sync::Arc;
 use swallowtail_core::SafeDiagnostic;
@@ -81,10 +82,11 @@ pub(crate) struct CleanupReport {
 }
 
 /// Whether the guardian first tries the sidecar's own cooperative close.
-#[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum Cooperative {
     /// A session that reached readiness: interrupt, then the close command.
-    Session { turn_active: bool },
+    Session {
+        turn_to_interrupt: Option<Arc<SdkActiveTurn>>,
+    },
     /// An open attempt that never reached readiness. There is no live turn and
     /// no agreed protocol state, so the guardian goes straight to termination.
     None,
@@ -114,8 +116,8 @@ pub(crate) async fn run(
         None => None,
     };
     let (close_evidence, cooperative_failure) = match (&connection, cooperative) {
-        (Some(connection), Cooperative::Session { turn_active }) => {
-            cooperative_close(connection, bounded, request_id, turn_active).await
+        (Some(connection), Cooperative::Session { turn_to_interrupt }) => {
+            cooperative_close(connection, bounded, request_id, turn_to_interrupt.as_ref()).await
         }
         _ => (None, None),
     };
@@ -183,15 +185,16 @@ async fn cooperative_close(
     connection: &Arc<SdkConnection>,
     bounded: &DeadlineBound,
     request_id: &str,
-    turn_active: bool,
+    turn_to_interrupt: Option<&Arc<SdkActiveTurn>>,
 ) -> (Option<SidecarCloseEvidence>, Option<SafeDiagnostic>) {
     let mut cooperative_failure = None;
-    if turn_active {
+    if let Some(turn) = turn_to_interrupt {
         let id = format!("close-interrupt:{request_id}");
         if let Some(Ok(response)) = bounded
-            .run(connection.command(id, ClaudeAgentSdkCommand::Interrupt, json!({})))
+            .run(connection.interrupt(id, turn, InterruptKind::SessionClose))
             .await
             && !response.success
+            && response.failure_code != Some(ClaudeAgentSdkFailureCode::TurnReleased)
         {
             cooperative_failure = Some(
                 command_rejected(

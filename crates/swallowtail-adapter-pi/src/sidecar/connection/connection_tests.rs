@@ -150,6 +150,50 @@ fn a_silent_close_command_finishes_without_waiting_for_eof() {
 }
 
 #[test]
+fn a_scheduling_reply_after_the_caller_drops_the_wait_stays_correlated() {
+    use std::sync::atomic::AtomicU32;
+    use swallowtail_runtime::RuntimeTurnId;
+
+    let (connection, process) = silent_connection();
+    let (turn, _, _) = SidecarActiveTurn::new(
+        RuntimeTurnId::new("first").unwrap(),
+        Arc::new(AtomicU32::new(0)),
+    )
+    .unwrap();
+    connection.set_active_turn(Arc::clone(&turn)).unwrap();
+    let mut schedule = Box::pin(connection.schedule_message(
+        "steer:w-1".to_owned(),
+        &turn,
+        PiSdkSidecarCommand::Steer,
+        "steer the first turn",
+    ));
+    assert!(
+        schedule
+            .as_mut()
+            .poll(&mut Context::from_waker(Waker::noop()))
+            .is_pending()
+    );
+    assert_eq!(process.written_stdin().len(), 1);
+    drop(schedule);
+
+    let mut deliveries = ResponseDeliveries::new();
+    connection
+        .dispatch(
+            PiSdkSidecarRecord::Response(PiSdkSidecarResponse {
+                id: "steer:w-1".to_owned(),
+                command: "steer".to_owned(),
+                success: true,
+                data: None,
+                failure: None,
+            }),
+            &mut deliveries,
+        )
+        .expect("a dropped waiter does not turn a valid response into a protocol failure");
+    deliveries.flush();
+    assert!(connection.pending.lock().unwrap().is_empty());
+}
+
+#[test]
 fn id_history_bounds_keep_duplicate_detection_and_leave_room_for_close() {
     let (connection, _process) = silent_connection();
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { appendFileSync, writeSync } from "node:fs";
+import { appendFileSync, existsSync, writeSync } from "node:fs";
 import { join } from "node:path";
 
 const root = process.env.PI_SDK_SIDECAR_SESSION_DIR;
@@ -62,8 +62,25 @@ export function createAgentSessionServices(options) {
   return {};
 }
 
+async function waitFor(name) {
+  const until = Date.now() + 5_000;
+  while (!existsSync(join(root, name))) {
+    if (Date.now() >= until) throw new Error(`fixture marker missing: ${name}`);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
+
 export function createAgentSessionFromServices({ model, tools }) {
   let emit;
+  let finish;
+  let holdScheduledControl = false;
+  async function schedule(kind, text) {
+    note(`${kind}:${text}`);
+    if (holdScheduledControl) {
+      finish?.();
+      await waitFor("release-schedule");
+    }
+  }
   return {
     session: {
       model,
@@ -75,6 +92,17 @@ export function createAgentSessionFromServices({ model, tools }) {
       subscribe(listener) {
         emit = listener;
         return () => { emit = undefined; };
+      },
+      async steer(text) {
+        await schedule("steer", text);
+      },
+      async followUp(text) {
+        await schedule("follow-up", text);
+      },
+      async abort() {
+        note("abort");
+        finish?.();
+        await waitFor("release-abort");
       },
       async prompt(text, options) {
         note("prompt");
@@ -123,6 +151,13 @@ export function createAgentSessionFromServices({ model, tools }) {
             usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
           },
         });
+        holdScheduledControl = text === "hold-schedule";
+        if (text === "hold-abort" || holdScheduledControl) {
+          await new Promise((resolve) => { finish = resolve; });
+        }
+        if (text === "hold-successor") await waitFor("finish-successor");
+        finish = undefined;
+        holdScheduledControl = false;
         emit({ type: "agent_settled" });
       },
     },

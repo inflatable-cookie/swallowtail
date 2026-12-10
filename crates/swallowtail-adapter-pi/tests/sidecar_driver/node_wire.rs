@@ -1,4 +1,4 @@
-use super::{deadline, driver, make_host_id, persistent::preparation};
+use super::{deadline, driver, make_host_id, persistent::preparation, scheduled};
 use crate::support::{
     CleanupEvent, SidecarFixtureHost, SidecarScenario, close_session, sidecar_open_request,
     sidecar_selection_for_wire,
@@ -8,19 +8,22 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 use swallowtail_adapter_pi::prepare_pi_sdk_sidecar_session;
 use swallowtail_adapter_pi::sidecar::{
     PI_SDK_SIDECAR_ENTRY_FILE, PI_SDK_SIDECAR_V2_ENTRY_FILE, PiSdkSidecarWire,
 };
-use swallowtail_core::{DriverRole, ExecutionHostId, ResourceAccess, SessionAccessPolicy};
+use swallowtail_core::{
+    DriverRole, ExecutionHostId, HarnessMessageClass, ResourceAccess, SessionAccessPolicy,
+};
 use swallowtail_host_local::{LocalExecutableLaunch, LocalProcessHost};
 use swallowtail_runtime::{
     AttachmentDescriptor, AttachmentRef, AttachmentRole, BoxFuture, CleanupOutcome, EnvironmentRef,
-    ExecutableRef, HostServices, InteractiveSessionDriver, InteractiveSessionHandle,
-    ModelCatalogDriver, ModelCatalogRequest, OperationContent, ProcessExit, ProcessHandle,
-    ProcessInputChunk, ProcessOutputChunk, ProcessRequest, ProcessService, RequestId,
-    RuntimeFailure, RuntimeTurnId, ScopeId, SessionOptions, SessionResumeBinding, TerminalStatus,
-    TurnRequest, WorkingResourceRef,
+    ExecutableRef, HarnessCommandAcknowledgement, HostServices, InteractiveSessionDriver,
+    InteractiveSessionHandle, ModelCatalogDriver, ModelCatalogRequest, OperationContent,
+    ProcessExit, ProcessHandle, ProcessInputChunk, ProcessOutputChunk, ProcessRequest,
+    ProcessService, RequestId, RuntimeFailure, RuntimeTurnId, ScopeId, SessionOptions,
+    SessionResumeBinding, TerminalStatus, TurnRequest, WorkingResourceRef,
 };
 
 const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/sidecar");
@@ -100,11 +103,163 @@ fn real_sidecar_delivers_one_mib_png_and_rejects_prompt_before_deadline() {
 }
 
 #[test]
-fn real_sidecar_keeps_v1_and_v2_launches_and_catalogues_distinct() {
-    for (wire, asset) in [
+fn real_sidecars_refuse_controls_from_a_completed_handle_after_successor_start() {
+    for (wire, asset) in wires() {
+        let fixture = NodeFixture::new();
+        let services = fixture.services(asset, false);
+        let mut session = fixture.open(wire, services.clone()).expect("session opens");
+        let mut first = block_on(session.start_turn(prompt("first", "complete"), services.clone()))
+            .expect("first turn starts");
+        let outcome = block_on(first.take_terminal_outcome().unwrap());
+        assert_eq!(outcome.status(), &TerminalStatus::Completed);
+
+        let mut successor =
+            block_on(session.start_turn(prompt("second", "hold-successor"), services.clone()))
+                .expect("successor starts");
+        let error = block_on(first.cancellation().request()).expect_err("stale abort is refused");
+        assert_eq!(
+            error.diagnostic().code(),
+            "swallowtail.pi.sdk-sidecar.turn_released"
+        );
+        for (class, id) in [
+            (HarnessMessageClass::Steering, "steer"),
+            (HarnessMessageClass::FollowUp, "follow-up"),
+        ] {
+            let response = block_on(first.schedule_harness_message(scheduled(id, class)))
+                .expect("stale message is classified");
+            assert_eq!(
+                response.acknowledgement(),
+                HarnessCommandAcknowledgement::Rejected
+            );
+            let response = block_on(successor.schedule_harness_message(scheduled(id, class)))
+                .expect("successor message reaches the real sidecar");
+            assert_eq!(
+                response.acknowledgement(),
+                HarnessCommandAcknowledgement::Accepted
+            );
+        }
+        assert!(!fixture.effects().contains("abort"));
+        std::fs::write(fixture.root.join("finish-successor"), "").unwrap();
+        assert_eq!(
+            block_on(successor.take_terminal_outcome().unwrap()).status(),
+            &TerminalStatus::Completed
+        );
+        assert_eq!(
+            block_on(close_session(session, services)),
+            CleanupOutcome::Clean
+        );
+    }
+}
+
+#[test]
+fn real_sidecars_admit_a_successor_after_an_in_flight_abort_resolves() {
+    for (wire, asset) in wires() {
+        let fixture = NodeFixture::new();
+        let services = fixture.services(asset, false);
+        let mut session = fixture.open(wire, services.clone()).expect("session opens");
+        let mut first =
+            block_on(session.start_turn(prompt("first", "hold-abort"), services.clone()))
+                .expect("first turn starts");
+        let terminal = first.take_terminal_outcome().unwrap();
+        std::thread::scope(|scope| {
+            let cancellation = first.cancellation();
+            let abort = scope.spawn(|| block_on(cancellation.request()));
+            fixture.wait_for_effect("abort");
+            let attempt =
+                block_on(session.start_turn(prompt("second", "complete"), services.clone()));
+            std::fs::write(fixture.root.join("release-abort"), "").unwrap();
+            assert_eq!(
+                attempt
+                    .err()
+                    .expect("abort still holds the turn slot")
+                    .diagnostic()
+                    .code(),
+                "swallowtail.pi.sdk-sidecar.turn_active"
+            );
+            abort.join().unwrap().expect("abort receipt arrives");
+        });
+        assert_eq!(block_on(terminal).status(), &TerminalStatus::Cancelled);
+
+        let mut successor =
+            block_on(session.start_turn(prompt("second", "complete"), services.clone()))
+                .expect("successor starts after abort resolves");
+        assert_eq!(
+            block_on(successor.take_terminal_outcome().unwrap()).status(),
+            &TerminalStatus::Completed
+        );
+        assert_eq!(
+            fixture
+                .effects()
+                .lines()
+                .filter(|line| *line == "abort")
+                .count(),
+            1
+        );
+        assert_eq!(
+            block_on(close_session(session, services)),
+            CleanupOutcome::Clean
+        );
+    }
+}
+
+#[test]
+fn real_sidecars_hold_successor_admission_while_scheduling_is_in_flight() {
+    for (wire, asset) in wires() {
+        for class in [HarnessMessageClass::Steering, HarnessMessageClass::FollowUp] {
+            let fixture = NodeFixture::new();
+            let services = fixture.services(asset, false);
+            let mut session = fixture.open(wire, services.clone()).expect("session opens");
+            let mut first =
+                block_on(session.start_turn(prompt("first", "hold-schedule"), services.clone()))
+                    .expect("first turn starts");
+            let terminal = first.take_terminal_outcome().unwrap();
+            std::thread::scope(|scope| {
+                let schedule = scope.spawn(|| {
+                    block_on(first.schedule_harness_message(scheduled("schedule", class)))
+                });
+                // The SDK settles its prompt before acknowledging the scheduling request.
+                assert_eq!(block_on(terminal).status(), &TerminalStatus::Completed);
+                let attempt =
+                    block_on(session.start_turn(prompt("second", "complete"), services.clone()));
+                std::fs::write(fixture.root.join("release-schedule"), "").unwrap();
+                assert_eq!(
+                    attempt
+                        .err()
+                        .expect("scheduling still holds the turn slot")
+                        .diagnostic()
+                        .code(),
+                    "swallowtail.pi.sdk-sidecar.turn_active"
+                );
+                assert_eq!(
+                    schedule.join().unwrap().unwrap().acknowledgement(),
+                    HarnessCommandAcknowledgement::Accepted
+                );
+            });
+            let mut successor =
+                block_on(session.start_turn(prompt("second", "complete"), services.clone()))
+                    .expect("successor starts after scheduling resolves");
+            assert_eq!(
+                block_on(successor.take_terminal_outcome().unwrap()).status(),
+                &TerminalStatus::Completed
+            );
+            assert_eq!(
+                block_on(close_session(session, services)),
+                CleanupOutcome::Clean
+            );
+        }
+    }
+}
+
+fn wires() -> [(PiSdkSidecarWire, &'static str); 2] {
+    [
         (PiSdkSidecarWire::V1, PI_SDK_SIDECAR_ENTRY_FILE),
         (PiSdkSidecarWire::V2, PI_SDK_SIDECAR_V2_ENTRY_FILE),
-    ] {
+    ]
+}
+
+#[test]
+fn real_sidecar_keeps_v1_and_v2_launches_and_catalogues_distinct() {
+    for (wire, asset) in wires() {
         let fixture = NodeFixture::new();
         let services = fixture.services(asset, false);
         let models = fixture
@@ -390,6 +545,14 @@ impl NodeFixture {
             Ok(effects) => effects,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
             Err(error) => panic!("fixture effect log cannot be read: {error}"),
+        }
+    }
+
+    fn wait_for_effect(&self, effect: &str) {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !self.effects().lines().any(|line| line == effect) {
+            assert!(Instant::now() < deadline, "fixture never reached {effect}");
+            std::thread::sleep(Duration::from_millis(5));
         }
     }
 

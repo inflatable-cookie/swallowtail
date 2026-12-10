@@ -6,7 +6,9 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import {
+  appendFileSync,
   closeSync,
+  existsSync,
   openSync,
   renameSync,
   writeFileSync,
@@ -294,6 +296,56 @@ async function recordPromptLifetime(promptIterator) {
   record();
 }
 
+function turnControlSession(prompt, options) {
+  const input = prompt[Symbol.asyncIterator]();
+  const marker = (name) => path.join(options.cwd, name);
+  let text;
+  let initialized = false;
+
+  async function waitFor(name) {
+    const until = Date.now() + 5_000;
+    while (!existsSync(marker(name))) {
+      if (Date.now() >= until) throw new Error(`fixture marker missing: ${name}`);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  }
+
+  return {
+    async next() {
+      if (text === undefined) {
+        const next = await input.next();
+        if (next.done) return { done: true };
+        text = next.value.message.content[0].text;
+      }
+      if (!initialized) {
+        initialized = true;
+        return { value: initMessage(options), done: false };
+      }
+      if (text === "hold-interrupt") await waitFor("interrupts");
+      if (text === "hold-successor") await waitFor("finish-successor");
+      text = undefined;
+      return { value: resultMessage(), done: false };
+    },
+    [Symbol.asyncIterator]() {
+      return this;
+    },
+    async accountInfo() {
+      return accountInfo();
+    },
+    async initializationResult() {
+      return initializeResponse(options);
+    },
+    async supportedModels() {
+      return modelRows(options);
+    },
+    async interrupt() {
+      appendFileSync(marker("interrupts"), "interrupt\n");
+      await waitFor("release-interrupt");
+    },
+    close() {},
+  };
+}
+
 export function query({ prompt, options }) {
   state.permissionMode = options.permissionMode ?? "default";
   if (SCENARIO === "diagnostic-write-failure") {
@@ -319,6 +371,9 @@ export function query({ prompt, options }) {
   const usageOnly = SCENARIO.startsWith("usage-");
   const child = invokeSpawnHook(options.spawnClaudeCodeProcess, spawnOptions);
 
+  if (SCENARIO === "turn-control") {
+    return turnControlSession(prompt, options);
+  }
   if (SCENARIO === "editing") {
     return editingSession(prompt, options, child);
   }

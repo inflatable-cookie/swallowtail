@@ -38,7 +38,7 @@ const EXIT = {
 /// SHA-256 of the committed probe admission. Changing it is a source change the
 /// fixture verifier cross-checks, not a runtime option: a caller cannot supply
 /// it, so a ledger and a peer rewritten to agree with each other are refused.
-const COMMITTED_ADMISSION_SHA256 = "43df70d363cc94cdfa79fbdaf9422b8aa105a5c2a8bbd3be709372667be0d30c";
+const COMMITTED_ADMISSION_SHA256 = "df2bba10be29c0fd0190014918ccc09a864461b88674a658c09fa59a94feabe4";
 
 function parseArguments(argv) {
   const values = new Map();

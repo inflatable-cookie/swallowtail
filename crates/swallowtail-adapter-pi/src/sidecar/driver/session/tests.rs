@@ -565,11 +565,8 @@ fn sidecar_deadline_abort_after_deferred_settlement_resolves_timed_out() {
     let pump_thread = std::thread::spawn(move || futures_executor::block_on(pump_conn.pump()));
 
     turn.mark_abort_in_flight();
-    let mut manual_abort = Box::pin(connection.abort_command(
-        "abort:sidecar-deferred-deadline".to_owned(),
-        serde_json::json!({}),
-        Arc::clone(&turn),
-    ));
+    let mut manual_abort =
+        Box::pin(connection.abort_command("abort:sidecar-deferred-deadline".to_owned(), &turn));
     let waker = std::task::Waker::noop();
     let mut cx = std::task::Context::from_waker(waker);
     assert!(matches!(

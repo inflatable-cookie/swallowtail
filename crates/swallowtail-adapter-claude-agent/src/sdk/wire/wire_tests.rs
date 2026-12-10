@@ -197,6 +197,7 @@ fn sidecar_command_failure_codes_match_the_rust_enumeration() {
         ClaudeAgentSdkFailureCode::NativeChildUnavailable,
         ClaudeAgentSdkFailureCode::NotOpen,
         ClaudeAgentSdkFailureCode::TurnActive,
+        ClaudeAgentSdkFailureCode::TurnReleased,
         ClaudeAgentSdkFailureCode::PromptTooLarge,
         ClaudeAgentSdkFailureCode::InterruptFailed,
         ClaudeAgentSdkFailureCode::PermissionModeUnsupported,

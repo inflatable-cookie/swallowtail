@@ -1,9 +1,8 @@
 use super::session::ActiveSlot;
-use crate::sdk::connection::SdkConnection;
+use crate::sdk::connection::{InterruptKind, SdkConnection};
 use crate::sdk::failure::{command_rejected, failure};
 use crate::sdk::turn::SdkActiveTurn;
-use crate::sdk::wire::ClaudeAgentSdkCommand;
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use swallowtail_core::sync::MutexExt as _;
@@ -58,24 +57,19 @@ impl CancellationControl for TurnCancellation {
             if already {
                 return Ok(CancellationAcknowledgement::AlreadyRequested);
             }
-            self.turn.mark_cancelled();
             let id = format!("interrupt:{}", self.turn.runtime_id().as_str());
             // Cancellation is a request, never a claim of provider truth. Both
             // halves are bounded by the caller's turn deadline: the wire write
             // itself, because a stalled process write would otherwise hold this
             // public control forever, and then the receipt.
-            let Some(sent) = self
+            let Some(response) = self
                 .bounded
                 .run(
                     self.connection
-                        .send(id, ClaudeAgentSdkCommand::Interrupt, json!({})),
+                        .interrupt(id, &self.turn, InterruptKind::Request),
                 )
                 .await
             else {
-                return Ok(CancellationAcknowledgement::Requested);
-            };
-            let pending = sent?;
-            let Some(response) = self.bounded.run(pending).await else {
                 return Ok(CancellationAcknowledgement::Requested);
             };
             let response = response?;

@@ -271,7 +271,7 @@ fn v2_asset_corpus_and_claims_have_exact_identities() {
     for (bytes, expected) in [
         (
             protocol.as_slice(),
-            "894c6a5a926ada1f81de19456a276fb478d318731c7e3c26ba77b747134f6cc0",
+            "ee12b38291a4ab2533061f4ec172c3cc778f0d61f9c7571f16a53c2802dab8ef",
         ),
         (
             results.as_slice(),
@@ -279,11 +279,11 @@ fn v2_asset_corpus_and_claims_have_exact_identities() {
         ),
         (
             include_bytes!("fixtures/pi-sdk-sidecar-v2/fake-sdk.mjs").as_slice(),
-            "12fbe37a6415d3041d1666283f8ca92b9ed6eaa9abe9e14a6b7e0622886628f0",
+            "246d67ebe807b47878c08d0019e678d5259d8a97cd108e3debab0c562b54caef",
         ),
         (
             include_bytes!("fixtures/pi-sdk-sidecar-v2/wire-proof.mjs").as_slice(),
-            "4c7500eaa63e3854d79921406f446eb46a9d9f4997198918866a2c1171164d7f",
+            "1edeb75d9b1aa98c39de4009e2082795520b87e41c00ebfb23b251fb066aa994",
         ),
         (
             include_bytes!("fixtures/pi-sdk-sidecar-v2/provision-sdk.mjs").as_slice(),
@@ -692,7 +692,7 @@ fn current_package_claims_match_the_exact_artifact_ledger() {
 
     assert_eq!(
         sha256(PI_SDK_SIDECAR_SOURCE.as_bytes()),
-        "42cbd63fb7f5b6de5051e8388fc7544646b0cdb117ad36b58992728454a8bc8e"
+        "6fedd2b094705bfcf1fa85921c73d9f6a46bfea17367dd608c62573a38260f96"
     );
     for (file, bytes, expected) in [
         (
@@ -718,7 +718,7 @@ fn current_package_claims_match_the_exact_artifact_ledger() {
         (
             "artifact-proof.mjs",
             include_bytes!("fixtures/pi-sdk-sidecar-1.8.0/artifact-proof.mjs").as_slice(),
-            "b03b249f5b2ec0ae968dc4e45a597de5adbe11d4297de92a224956e9746b43d5",
+            "4dcee2e1322bcdf723b89eb8dd170f54fef54270b3308330b669fbdacf64ead0",
         ),
         (
             "fixture-stream.mjs",

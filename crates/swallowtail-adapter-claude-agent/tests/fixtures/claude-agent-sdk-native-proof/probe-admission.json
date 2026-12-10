@@ -174,7 +174,7 @@
       "crates/swallowtail-adapter-claude-agent/tests/native_proof_support/fake-native.mjs": "8605a4c38aabc40113a7f96b6ad397e9ca3a7d10015c9a04b2af1e311e5f11ca",
       "crates/swallowtail-adapter-claude-agent/tests/native_proof_support/fake-sdk-native-wire.mjs": "adaa94ea868eeff5d64ca7994f795c229a5b740f83b3ac2f647a30eb9596df8a",
       "crates/swallowtail-adapter-claude-agent/tests/fixtures/claude-agent-sdk-v2/managed-denial-contract.json": "14b14c01753b652d1806042ca992cefc9120ab9116bf0126d4361baccb748070",
-      "crates/swallowtail-adapter-claude-agent/sidecar/claude-agent-sdk-sidecar.mjs": "c57699ebb30e8cbf785ea0da6b7a5fffb7e8f4a27240871789c02fb5be8e245c"
+      "crates/swallowtail-adapter-claude-agent/sidecar/claude-agent-sdk-sidecar.mjs": "c32f1d17e9f503f779c226c9274d1900250b13536e324d8949b71cf7d48d5063"
     },
     "artifacts": [
       {

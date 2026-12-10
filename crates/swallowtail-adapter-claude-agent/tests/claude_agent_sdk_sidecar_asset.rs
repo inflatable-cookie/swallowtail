@@ -18,6 +18,8 @@
 )]
 mod sdk_support;
 mod sidecar_asset_support;
+#[path = "sidecar_asset_support/turn_control.rs"]
+mod turn_control;
 
 use futures_executor::block_on;
 use sdk_support::{SdkFixtureHost, SdkScenario, cleanup_request, preparation};
@@ -1106,13 +1108,58 @@ fn rate_limit_progress_preserves_interrupt_and_close() {
     sidecar.command("query-1", "query", json!({"text": "first turn"}));
     assert_eq!(sidecar.next_event()["event"], "turn_started");
     assert_eq!(sidecar.next_event()["event"], "progress");
-    let interrupt = sidecar.command("interrupt-1", "interrupt", json!({}));
+    let interrupt = sidecar.command("interrupt-1", "interrupt", json!({"turnId": "query-1"}));
     assert_eq!(interrupt["success"], true);
     assert_eq!(sidecar.wait_for_turn_end_record()["event"], "turn_ended");
     let close = sidecar.command("close-1", "close", json!({"joinBoundMs": 2_000}));
     assert_eq!(close["success"], true);
     assert_eq!(close["data"]["sdkTransportCloseRan"], true);
     assert_eq!(close["data"]["nativeExitObserved"], true);
+}
+
+#[test]
+fn sidecar_checks_the_turn_id_and_holds_admission_until_interrupt_finishes() {
+    let mut sidecar = SidecarProcess::start_scenario("turn-control");
+    assert_eq!(
+        sidecar.command(
+            "open-1",
+            "open",
+            json!({"cwd": sidecar.cwd(), "model": "m-1"})
+        )["success"],
+        true
+    );
+    sidecar.command("query-1", "query", json!({"text": "hold-interrupt"}));
+    sidecar.send_without_reply(json!({
+        "type": "command",
+        "id": "interrupt-1",
+        "command": "interrupt",
+        "params": {"turnId": "query-1"}
+    }));
+    assert_eq!(sidecar.wait_for_turn_end_record()["event"], "turn_ended");
+    let early = sidecar.command("too-early", "query", json!({"text": "complete"}));
+    assert_eq!(early["failure"]["code"], "turn_active");
+    std::fs::write(sidecar.fixture_directory().join("release-interrupt"), "").unwrap();
+    let receipt = sidecar
+        .next_record_within(std::time::Duration::from_secs(5))
+        .unwrap();
+    assert_eq!(receipt["id"], "interrupt-1");
+    assert_eq!(receipt["success"], true);
+    assert_eq!(
+        sidecar.command("query-2", "query", json!({"text": "hold-successor"}))["success"],
+        true
+    );
+    let reply = sidecar.command("interrupt-2", "interrupt", json!({"turnId": "query-1"}));
+    assert_eq!(reply["failure"]["code"], "turn_released");
+    assert_eq!(
+        std::fs::read_to_string(sidecar.fixture_directory().join("interrupts")).unwrap(),
+        "interrupt\n"
+    );
+    std::fs::write(sidecar.fixture_directory().join("finish-successor"), "").unwrap();
+    assert_eq!(sidecar.wait_for_turn_end_record()["event"], "turn_ended");
+    assert_eq!(
+        sidecar.command("close-1", "close", json!({"joinBoundMs": 2_000}))["success"],
+        true
+    );
 }
 
 #[test]

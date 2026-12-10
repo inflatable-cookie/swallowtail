@@ -12,13 +12,13 @@ use super::wire::{
     ClaudeAgentSdkCommand, ClaudeAgentSdkFailureCode, ClaudeAgentSdkToolDecision,
     encode_callback_response, encode_command,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::future::Future;
 use std::pin::Pin;
 #[cfg(test)]
 use std::sync::Barrier;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use swallowtail_core::SafeDiagnostic;
@@ -79,12 +79,19 @@ pub(crate) struct CommandResult {
     pub(crate) original_failure_code: Option<ClaudeAgentSdkFailureCode>,
 }
 
+pub(crate) enum InterruptKind {
+    Request,
+    Deadline,
+    SessionClose,
+}
+
 pub(crate) struct SdkConnection {
     process: Arc<dyn ProcessHandle>,
     services: HostServices,
     pending: Mutex<BTreeMap<String, PendingCommand>>,
     used_ids: Mutex<BoundedIdSet>,
     active_turn: Mutex<Option<Arc<SdkActiveTurn>>>,
+    interrupts_in_flight: AtomicUsize,
     closed: AtomicBool,
     terminal_error: Mutex<Option<SafeDiagnostic>>,
     stderr_tail: Mutex<swallowtail_runtime::StderrTail>,
@@ -101,6 +108,7 @@ impl SdkConnection {
             pending: Mutex::new(BTreeMap::new()),
             used_ids: Mutex::new(BoundedIdSet::new(MAXIMUM_TRACKED_COMMAND_IDS)),
             active_turn: Mutex::new(None),
+            interrupts_in_flight: AtomicUsize::new(0),
             closed: AtomicBool::new(false),
             terminal_error: Mutex::new(None),
             stderr_tail: Mutex::new(swallowtail_runtime::StderrTail::default()),
@@ -180,9 +188,8 @@ impl SdkConnection {
         Ok(response)
     }
 
-    /// Sends one command and awaits its response inside a caller-bounded
-    /// context. Only close, which the shared cleanup bound already covers, and
-    /// bounded races use this.
+    /// Sends one command and awaits its response. Public deadlines and bounded
+    /// cleanup race this future at the call site.
     pub(crate) async fn command(
         &self,
         id: String,
@@ -190,6 +197,55 @@ impl SdkConnection {
         params: Value,
     ) -> Result<CommandResult, RuntimeFailure> {
         self.send(id, command, params).await?.await
+    }
+
+    /// Claims the exact recipient under the same lock that admits successors.
+    /// The receipt itself can outlive provider completion, so keep the claim
+    /// until this future completes or is dropped. The sidecar also holds its
+    /// own claim for the duration of the SDK call.
+    pub(crate) async fn interrupt(
+        &self,
+        id: String,
+        turn: &Arc<SdkActiveTurn>,
+        kind: InterruptKind,
+    ) -> Result<CommandResult, RuntimeFailure> {
+        struct InFlight<'a>(&'a AtomicUsize);
+        impl Drop for InFlight<'_> {
+            fn drop(&mut self) {
+                self.0.fetch_sub(1, Ordering::SeqCst);
+            }
+        }
+
+        let _claim = {
+            let active = self.active_turn.lock_unpoisoned();
+            let live = match kind {
+                InterruptKind::Request => !turn.is_finished(),
+                InterruptKind::Deadline => turn.is_timed_out(),
+                // Session close has already resolved its local terminal.
+                InterruptKind::SessionClose => true,
+            };
+            if !live
+                || !active
+                    .as_ref()
+                    .is_some_and(|current| Arc::ptr_eq(current, turn))
+            {
+                return Err(failure(
+                    "swallowtail.claude-agent.sdk.turn_released",
+                    "Claude Agent SDK turn no longer owns interruption",
+                ));
+            }
+            if matches!(kind, InterruptKind::Request) {
+                turn.mark_cancelled();
+            }
+            self.interrupts_in_flight.fetch_add(1, Ordering::SeqCst);
+            InFlight(&self.interrupts_in_flight)
+        };
+        self.command(
+            id,
+            ClaudeAgentSdkCommand::Interrupt,
+            json!({"turnId": turn.runtime_id().as_str()}),
+        )
+        .await
     }
 
     pub(crate) async fn respond_admission(
@@ -212,7 +268,9 @@ impl SdkConnection {
         if self.closed.load(Ordering::SeqCst) {
             return Err(self.closed_failure());
         }
-        if active.as_ref().is_some_and(|active| !active.is_reusable()) {
+        if self.interrupts_in_flight.load(Ordering::SeqCst) != 0
+            || active.as_ref().is_some_and(|active| !active.is_reusable())
+        {
             return Err(failure(
                 "swallowtail.claude-agent.sdk.turn_active",
                 "Claude Agent SDK sidecar session already has an active turn",

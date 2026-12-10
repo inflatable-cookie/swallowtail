@@ -138,13 +138,15 @@ fn a_silent_close_command_finishes_without_waiting_for_eof() {
         data: None,
         failure: None,
     });
+    let mut deliveries = ResponseDeliveries::new();
+    connection
+        .dispatch(late_close, &mut deliveries)
+        .expect("late close reply is valid");
     assert!(
-        connection
-            .dispatch(late_close)
-            .expect("late close reply is valid")
-            .is_none(),
+        deliveries.queue.is_empty(),
         "a late acknowledgement cannot complete an abandoned waiter"
     );
+    deliveries.flush();
 }
 
 #[test]

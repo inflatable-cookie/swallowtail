@@ -1168,3 +1168,355 @@ fn sidecar_long_caller_ids_produce_bounded_wire_command_ids() {
         "both short and oversized turns must reach native abort on the wire: {mixed_ids:?}"
     );
 }
+
+#[test]
+fn sidecar_next_turn_times_out_before_paused_watcher_and_keeps_it() {
+    use super::{ActiveTask, PiSdkSidecarSessionHandle, reap_finished};
+    use crate::sidecar::connection::SidecarConnection;
+    use crate::sidecar::driver::handle::SessionCancellation;
+    use crate::sidecar::turn::SidecarActiveTurn;
+    use std::future::poll_fn;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::{Arc, Mutex};
+    use std::task::{Poll, Waker};
+    use swallowtail_core::ExecutionHostId;
+    use swallowtail_runtime::{
+        AttachmentDescriptor, AttachmentFileLease, AttachmentRef, AttachmentService, Deadline,
+        HostServices, InteractiveSessionHandle, MaterializedFileRef, MonotonicInstant,
+        OperationContent, ProcessHandle, RequestId, RuntimeSessionId, RuntimeTurnId, ScopeId,
+        TurnRequest,
+    };
+
+    /// Previous turn's deadline watcher paused in force-stop: the turn is
+    /// terminal but the task never reports finished until the test lets it.
+    struct PausedWatcher {
+        finished: Arc<AtomicBool>,
+        waker: Arc<Mutex<Option<Waker>>>,
+        joins: Arc<AtomicUsize>,
+    }
+    impl JoinedTask for PausedWatcher {
+        fn join(self: Box<Self>) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
+            self.joins.fetch_add(1, Ordering::SeqCst);
+            let finished = Arc::clone(&self.finished);
+            Box::pin(poll_fn(move |_| {
+                if finished.load(Ordering::SeqCst) {
+                    Poll::Ready(Ok(()))
+                } else {
+                    Poll::Pending
+                }
+            }))
+        }
+        fn is_finished(&self) -> bool {
+            self.finished.load(Ordering::SeqCst)
+        }
+        fn register_waker(&self, waker: &Waker) {
+            *self.waker.lock().expect("watcher waker lock") = Some(waker.clone());
+        }
+    }
+
+    struct TrackingAttachmentService {
+        releases: AtomicUsize,
+    }
+    impl AttachmentService for TrackingAttachmentService {
+        fn materialize_file(
+            &self,
+            _scope: ScopeId,
+            _descriptor: AttachmentDescriptor,
+        ) -> BoxFuture<'static, Result<AttachmentFileLease, RuntimeFailure>> {
+            Box::pin(async {
+                Err(RuntimeFailure::new(SafeDiagnostic::new(
+                    "fixture.unused",
+                    "unused",
+                )))
+            })
+        }
+        fn release_file(&self, _lease: AttachmentFileLease) -> BoxFuture<'static, CleanupOutcome> {
+            self.releases.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async { CleanupOutcome::Clean })
+        }
+    }
+
+    let host = ExecutionHostId::new("pi.sidecar.paused-watcher").expect("host id");
+    let process = Arc::new(swallowtail_testkit::ScriptedProcess::new().with_open_output());
+    let services = HostServices::new(host.clone())
+        .with_task(Arc::new(swallowtail_testkit::FakeTaskService::inline()))
+        .with_time(Arc::new(swallowtail_testkit::FakeClock::immediate_at(0)));
+    let connection = SidecarConnection::new(
+        Arc::clone(&process) as Arc<dyn ProcessHandle>,
+        services.clone(),
+    );
+
+    let (previous_turn, _events, _terminal) = SidecarActiveTurn::new(
+        RuntimeTurnId::new("sidecar-paused-previous").expect("turn id"),
+        Arc::new(std::sync::atomic::AtomicU32::new(0)),
+    )
+    .expect("previous turn constructs");
+    previous_turn.fail_connection(SafeDiagnostic::new("fixture.done", "finished"));
+    assert!(previous_turn.is_finished());
+
+    let watcher_finished = Arc::new(AtomicBool::new(false));
+    let watcher_waker: Arc<Mutex<Option<Waker>>> = Arc::new(Mutex::new(None));
+    let watcher_joins = Arc::new(AtomicUsize::new(0));
+    let attachment_service = Arc::new(TrackingAttachmentService {
+        releases: AtomicUsize::new(0),
+    });
+    let lease = AttachmentFileLease::operation_scoped(
+        ScopeId::new("pi-sdk-sidecar:paused-watcher-test").expect("scope id"),
+        AttachmentRef::new("att-sidecar-paused-1").expect("attachment ref"),
+        MaterializedFileRef::new("/fixture/sidecar-paused-test.png").expect("file ref"),
+    );
+    let active: super::ActiveSlot = Arc::new(Mutex::new(Some(ActiveTask {
+        turn: Arc::clone(&previous_turn),
+        deadline_task: Some(Box::new(PausedWatcher {
+            finished: Arc::clone(&watcher_finished),
+            waker: Arc::clone(&watcher_waker),
+            joins: Arc::clone(&watcher_joins),
+        })),
+        attachment: SharedAttachmentMaterialization::new(
+            Arc::clone(&attachment_service) as Arc<dyn AttachmentService>,
+            lease,
+        ),
+    })));
+    let binding = test_binding("sidecar-paused-session");
+    let (guardian, _task_host) = test_guardian(&services, &active, None);
+    let mut session = PiSdkSidecarSessionHandle {
+        request_id: RequestId::new("req-sidecar-paused").expect("req id"),
+        runtime_id: RuntimeSessionId::new("pi-sdk-sidecar:paused").expect("session id"),
+        execution_host_id: host,
+        binding,
+        connection: Arc::clone(&connection),
+        cancellation: SessionCancellation::new(Arc::clone(&connection), Arc::clone(&active)),
+        guardian,
+        active: Arc::clone(&active),
+        completed_prompts: Arc::new(std::sync::atomic::AtomicU32::new(0)),
+        image_attachments: false,
+        reasoning_mode: None,
+    };
+
+    let req = TurnRequest::new(
+        RuntimeTurnId::new("sidecar-paused-next").expect("turn id"),
+        OperationContent::new("hello").expect("content"),
+    )
+    .with_deadline(Deadline::at(MonotonicInstant::from_ticks(50)));
+    let err = futures_executor::block_on(session.start_turn(req, services.clone()))
+        .err()
+        .expect("next turn must time out on the paused watcher reap");
+    assert_eq!(
+        err.diagnostic().code(),
+        "swallowtail.pi.sdk-sidecar.prompt_timed_out"
+    );
+    assert!(
+        process.written_stdin().is_empty(),
+        "no prompt may be dispatched while the previous watcher is kept"
+    );
+    assert_eq!(
+        watcher_joins.load(Ordering::SeqCst),
+        0,
+        "the bounded reap must not poll the blocking join"
+    );
+    assert_eq!(
+        attachment_service.releases.load(Ordering::SeqCst),
+        0,
+        "the kept watcher keeps its attachment lease"
+    );
+    {
+        let slot = active.lock().expect("active lock");
+        let kept = slot.as_ref().expect("paused watcher is kept in the slot");
+        assert!(
+            Arc::ptr_eq(&kept.turn, &previous_turn),
+            "the previous terminal turn is kept with its watcher"
+        );
+        assert!(kept.deadline_task.is_some(), "the watcher itself is kept");
+    }
+
+    // Once the watcher finishes, a later reap joins it and releases the lease.
+    watcher_finished.store(true, Ordering::SeqCst);
+    if let Some(waker) = watcher_waker.lock().expect("watcher waker lock").take() {
+        waker.wake();
+    }
+    futures_executor::block_on(reap_finished(&active)).expect("kept watcher reaps cleanly");
+    assert_eq!(watcher_joins.load(Ordering::SeqCst), 1);
+    assert_eq!(attachment_service.releases.load(Ordering::SeqCst), 1);
+    assert!(active.lock().expect("active lock").is_none());
+}
+
+#[test]
+fn sidecar_dropping_start_turn_mid_reap_keeps_paused_watcher_in_slot() {
+    use super::{ActiveTask, PiSdkSidecarSessionHandle, reap_finished};
+    use crate::sidecar::connection::SidecarConnection;
+    use crate::sidecar::driver::handle::SessionCancellation;
+    use crate::sidecar::turn::SidecarActiveTurn;
+    use std::future::poll_fn;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::{Arc, Mutex};
+    use std::task::{Context, Poll, Waker};
+    use swallowtail_core::ExecutionHostId;
+    use swallowtail_runtime::{
+        AttachmentDescriptor, AttachmentFileLease, AttachmentRef, AttachmentService, Deadline,
+        HostServices, InteractiveSessionHandle, MaterializedFileRef, MonotonicInstant,
+        OperationContent, ProcessHandle, RequestId, RuntimeSessionId, RuntimeTurnId, ScopeId,
+        TurnRequest,
+    };
+
+    /// Previous turn's deadline watcher paused in force-stop, as in the
+    /// timeout test above.
+    struct PausedWatcher {
+        finished: Arc<AtomicBool>,
+        joins: Arc<AtomicUsize>,
+    }
+    impl JoinedTask for PausedWatcher {
+        fn join(self: Box<Self>) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
+            self.joins.fetch_add(1, Ordering::SeqCst);
+            let finished = Arc::clone(&self.finished);
+            Box::pin(poll_fn(move |_| {
+                if finished.load(Ordering::SeqCst) {
+                    Poll::Ready(Ok(()))
+                } else {
+                    Poll::Pending
+                }
+            }))
+        }
+        fn is_finished(&self) -> bool {
+            self.finished.load(Ordering::SeqCst)
+        }
+    }
+
+    struct TrackingAttachmentService {
+        releases: AtomicUsize,
+    }
+    impl AttachmentService for TrackingAttachmentService {
+        fn materialize_file(
+            &self,
+            _scope: ScopeId,
+            _descriptor: AttachmentDescriptor,
+        ) -> BoxFuture<'static, Result<AttachmentFileLease, RuntimeFailure>> {
+            Box::pin(async {
+                Err(RuntimeFailure::new(SafeDiagnostic::new(
+                    "fixture.unused",
+                    "unused",
+                )))
+            })
+        }
+        fn release_file(&self, _lease: AttachmentFileLease) -> BoxFuture<'static, CleanupOutcome> {
+            self.releases.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async { CleanupOutcome::Clean })
+        }
+    }
+
+    let host = ExecutionHostId::new("pi.sidecar.drop-mid-reap").expect("host id");
+    let process = Arc::new(swallowtail_testkit::ScriptedProcess::new().with_open_output());
+    // An open clock: no deadline fires on its own, so only dropping the
+    // `start_turn` future can end the reap wait.
+    let services = HostServices::new(host.clone())
+        .with_task(Arc::new(swallowtail_testkit::FakeTaskService::inline()))
+        .with_time(Arc::new(swallowtail_testkit::FakeClock::default()));
+    let connection = SidecarConnection::new(
+        Arc::clone(&process) as Arc<dyn ProcessHandle>,
+        services.clone(),
+    );
+
+    let (previous_turn, _events, _terminal) = SidecarActiveTurn::new(
+        RuntimeTurnId::new("sidecar-drop-previous").expect("turn id"),
+        Arc::new(std::sync::atomic::AtomicU32::new(0)),
+    )
+    .expect("previous turn constructs");
+    previous_turn.fail_connection(SafeDiagnostic::new("fixture.done", "finished"));
+    assert!(previous_turn.is_finished());
+
+    let watcher_finished = Arc::new(AtomicBool::new(false));
+    let watcher_joins = Arc::new(AtomicUsize::new(0));
+    let attachment_service = Arc::new(TrackingAttachmentService {
+        releases: AtomicUsize::new(0),
+    });
+    let lease = AttachmentFileLease::operation_scoped(
+        ScopeId::new("pi-sdk-sidecar:drop-mid-reap-test").expect("scope id"),
+        AttachmentRef::new("att-sidecar-drop-1").expect("attachment ref"),
+        MaterializedFileRef::new("/fixture/sidecar-drop-test.png").expect("file ref"),
+    );
+    let active: super::ActiveSlot = Arc::new(Mutex::new(Some(ActiveTask {
+        turn: Arc::clone(&previous_turn),
+        deadline_task: Some(Box::new(PausedWatcher {
+            finished: Arc::clone(&watcher_finished),
+            joins: Arc::clone(&watcher_joins),
+        })),
+        attachment: SharedAttachmentMaterialization::new(
+            Arc::clone(&attachment_service) as Arc<dyn AttachmentService>,
+            lease,
+        ),
+    })));
+    let binding = test_binding("sidecar-drop-session");
+    let (guardian, _task_host) = test_guardian(&services, &active, None);
+    let mut session = PiSdkSidecarSessionHandle {
+        request_id: RequestId::new("req-sidecar-drop-reap").expect("req id"),
+        runtime_id: RuntimeSessionId::new("pi-sdk-sidecar:drop-reap").expect("session id"),
+        execution_host_id: host,
+        binding,
+        connection: Arc::clone(&connection),
+        cancellation: SessionCancellation::new(Arc::clone(&connection), Arc::clone(&active)),
+        guardian,
+        active: Arc::clone(&active),
+        completed_prompts: Arc::new(std::sync::atomic::AtomicU32::new(0)),
+        image_attachments: false,
+        reasoning_mode: None,
+    };
+
+    let req = TurnRequest::new(
+        RuntimeTurnId::new("sidecar-drop-next").expect("turn id"),
+        OperationContent::new("hello").expect("content"),
+    )
+    .with_deadline(Deadline::at(MonotonicInstant::from_ticks(50)));
+    let mut start = session.start_turn(req, services.clone());
+    let waker = Waker::noop();
+    let mut context = Context::from_waker(waker);
+    assert!(
+        matches!(start.as_mut().poll(&mut context), Poll::Pending),
+        "start_turn parks in the bounded reap against the open clock"
+    );
+    assert_slot_keeps_paused_watcher(&active, &previous_turn, &watcher_joins, &process);
+    assert_eq!(attachment_service.releases.load(Ordering::SeqCst), 0);
+
+    drop(start);
+    assert_slot_keeps_paused_watcher(&active, &previous_turn, &watcher_joins, &process);
+    assert_eq!(
+        attachment_service.releases.load(Ordering::SeqCst),
+        0,
+        "dropping start_turn mid-reap must not release the kept attachment lease"
+    );
+
+    // The kept watcher still reaps cleanly once it finishes.
+    watcher_finished.store(true, Ordering::SeqCst);
+    futures_executor::block_on(reap_finished(&active)).expect("kept watcher reaps cleanly");
+    assert_eq!(watcher_joins.load(Ordering::SeqCst), 1);
+    assert_eq!(attachment_service.releases.load(Ordering::SeqCst), 1);
+    assert!(active.lock().expect("active lock").is_none());
+}
+
+fn assert_slot_keeps_paused_watcher(
+    active: &super::ActiveSlot,
+    previous_turn: &std::sync::Arc<crate::sidecar::turn::SidecarActiveTurn>,
+    watcher_joins: &std::sync::atomic::AtomicUsize,
+    process: &std::sync::Arc<swallowtail_testkit::ScriptedProcess>,
+) {
+    let slot = active.lock().expect("active lock");
+    let kept = slot
+        .as_ref()
+        .expect("dropping start_turn must keep the previous ActiveTask in the slot");
+    assert!(
+        std::sync::Arc::ptr_eq(&kept.turn, previous_turn),
+        "the previous terminal turn stays in the slot"
+    );
+    assert!(
+        kept.deadline_task.is_some(),
+        "the watcher stays in the slot"
+    );
+    drop(slot);
+    assert_eq!(
+        watcher_joins.load(std::sync::atomic::Ordering::SeqCst),
+        0,
+        "the watcher was never joined"
+    );
+    assert!(
+        process.written_stdin().is_empty(),
+        "no prompt was dispatched"
+    );
+}

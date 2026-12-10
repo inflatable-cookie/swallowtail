@@ -21,7 +21,7 @@ use swallowtail_runtime::{
 mod close;
 mod deadline;
 
-use deadline::{reap_finished, spawn_turn_deadline};
+use deadline::{reap_finished, require_time, spawn_turn_deadline};
 
 /// Runtime capability that must be advertised before an interrupt receipt is
 /// admissible.
@@ -130,12 +130,16 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
                 return Err(session_rejected_terminal(original_code));
             }
             validate_turn(&request)?;
-            let turn_deadline = request.deadline().expect("validated turn deadline");
+            let deadline = request.deadline().expect("validated turn deadline");
+            let time = require_time(&services)?;
+            let tasks = crate::sdk::guardian::require_task(&services)?;
+            // Reaping and sending the query share the caller's turn deadline.
+            let bounded = DeadlineBound::new(Arc::clone(&time), deadline);
             reap_finished(
                 &self.active,
                 &services,
                 &self.execution_host_id,
-                turn_deadline,
+                &bounded,
                 &self.connection,
             )
             .await;
@@ -145,7 +149,6 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
                     "Claude Agent SDK sidecar session already has an active turn",
                 ));
             }
-            let deadline = turn_deadline;
             let (turn, events, callbacks, terminal) = SdkActiveTurn::new(
                 request.turn_id().clone(),
                 Arc::downgrade(&self.connection),
@@ -158,7 +161,8 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
             // provider work and resolves the turn as timed out rather than
             // letting an unbounded provider turn hold the session.
             let (deadline_task, deadline_scope) = match spawn_turn_deadline(
-                &services,
+                tasks,
+                time.as_ref(),
                 Arc::clone(&self.connection),
                 Arc::clone(&turn),
                 deadline,
@@ -174,15 +178,6 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
                 deadline_task: Some(deadline_task),
                 deadline_scope,
             });
-            // The public start is raced against the caller's turn deadline, so
-            // a sidecar that stops answering cannot hold this future open.
-            let bounded = DeadlineBound::new(
-                services
-                    .time()
-                    .cloned()
-                    .expect("validated sidecar time service"),
-                deadline,
-            );
             let id = format!("query:{}", request.turn_id().as_str());
             // Only a rejection before the first successful init confirmation
             // makes the session terminal. Later query failures belong to the
@@ -383,13 +378,7 @@ impl ClaudeAgentSdkSessionHandle {
             {
                 return Err(model_unsupported());
             }
-            let bounded = DeadlineBound::new(
-                services
-                    .time()
-                    .cloned()
-                    .expect("validated sidecar time service"),
-                deadline,
-            );
+            let bounded = DeadlineBound::new(require_time(&services)?, deadline);
             self.model_changes += 1;
             let id = format!(
                 "set-model:{}:{}",
@@ -489,13 +478,7 @@ impl ClaudeAgentSdkSessionHandle {
     ) -> BoxFuture<'a, Result<ClaudeAgentSdkPermissionMode, RuntimeFailure>> {
         Box::pin(async move {
             services.require_execution_host(&self.execution_host_id)?;
-            let bounded = DeadlineBound::new(
-                services
-                    .time()
-                    .cloned()
-                    .expect("validated sidecar time service"),
-                deadline,
-            );
+            let bounded = DeadlineBound::new(require_time(&services)?, deadline);
             self.permission_mode_changes += 1;
             let id = format!(
                 "set-permission-mode:{}:{}",

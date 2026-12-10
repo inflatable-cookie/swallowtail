@@ -4,7 +4,8 @@ use crate::sdk_support::{
     prepared_session, turn_request,
 };
 use futures_executor::block_on;
-use swallowtail_runtime::{CleanupOutcome, RuntimeEventKind, TerminalStatus};
+use std::sync::Arc;
+use swallowtail_runtime::{CleanupOutcome, HostServices, RuntimeEventKind, TerminalStatus};
 
 fn drain(events: &mut swallowtail_runtime::BoxEventStream) -> Vec<RuntimeEventKind> {
     use futures_util::StreamExt;
@@ -86,6 +87,45 @@ fn open_streams_one_turn_and_closes_without_claiming_tree_completion() {
         .find(|value| value["command"] == "close")
         .expect("close command is sent");
     assert_eq!(close["params"]["joinBoundMs"], 2000);
+}
+
+#[test]
+fn turn_requires_the_current_time_and_task_ports() {
+    let host = host_id("claude-agent-sdk.fixture.turn-ports");
+    let fixture = SdkFixtureHost::new(SdkScenario::Complete);
+    let services = fixture.services(host.clone());
+    let mut session =
+        block_on(prepared_session(host.clone()).open_session(services.clone())).expect("opens");
+    let empty = HostServices::new(host);
+    for (incomplete, code) in [
+        (
+            empty
+                .clone()
+                .with_task(services.task().expect("task port").clone()),
+            "swallowtail.claude-agent.sdk.time_service_missing",
+        ),
+        (
+            empty.with_time(Arc::new(fixture.clone())),
+            "swallowtail.claude-agent.sdk.task_service_missing",
+        ),
+    ] {
+        let Err(error) =
+            block_on(session.start_turn(turn_request("turn-1", "read it"), incomplete))
+        else {
+            panic!("turn started with a missing host port");
+        };
+        assert_eq!(error.diagnostic().code(), code);
+    }
+    assert!(
+        fixture
+            .inputs()
+            .iter()
+            .all(|input| input["command"] != "query")
+    );
+    let turn = block_on(session.start_turn(turn_request("turn-1", "read it"), services.clone()))
+        .expect("a turn can still start with both ports");
+    let _ = block_on(turn.close());
+    let _ = block_on(session.close(cleanup_request(), services));
 }
 
 #[test]

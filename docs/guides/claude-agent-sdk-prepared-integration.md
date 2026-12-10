@@ -122,6 +122,11 @@ environment, credential, access profile, model route, model, working-resource
 reference, request identity, and the open deadline. This layer admits no
 session options.
 
+Preparation currently assigns `Ready` to credential and runtime readiness and
+`Allowed` to endpoint authorization without observed or caller-asserted evidence.
+The Nucleus access-evidence follow-up from `swallowtail#389` tracks explicit
+provenance under [Contract 037](../knowledge/contracts/037-prepared-consumer-integration.md#access-evidence-and-provenance).
+
 The compile-tested
 [`admitted_claude_agent_sdk` example](../../crates/swallowtail-adapter-claude-agent/examples/admitted_claude_agent_sdk.rs)
 walks the whole composition: admit the route with the three opaque references

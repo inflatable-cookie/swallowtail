@@ -6,12 +6,9 @@ use crate::sdk_support::{
 };
 use futures_executor::block_on;
 use swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle;
-use swallowtail_runtime::{InteractiveSessionHandle, MonotonicInstant};
+use swallowtail_runtime::{HostServices, InteractiveSessionHandle, MonotonicInstant};
 
-fn finish_first_turn(
-    session: &mut ClaudeAgentSdkSessionHandle,
-    services: swallowtail_runtime::HostServices,
-) {
+fn finish_first_turn(session: &mut ClaudeAgentSdkSessionHandle, services: HostServices) {
     let mut turn = block_on(session.start_turn(turn_request("turn-1", "read it"), services))
         .expect("first turn starts and confirms the model");
     let terminal = block_on(
@@ -27,6 +24,31 @@ fn finish_first_turn(
 
 fn model_deadline() -> swallowtail_runtime::Deadline {
     swallowtail_runtime::Deadline::at(MonotonicInstant::from_ticks(10_000))
+}
+
+#[test]
+fn model_change_requires_the_current_time_port() {
+    let host = host_id("claude-agent-sdk.fixture.model-port");
+    let fixture = SdkFixtureHost::new(SdkScenario::ModelChangeConfirmed);
+    let services = fixture.services(host.clone());
+    let mut session = block_on(prepared_session(host.clone()).open_route_session(services.clone()))
+        .expect("opens");
+    finish_first_turn(&mut session, services.clone());
+    let error =
+        block_on(session.set_model("claude-opus-5", HostServices::new(host), model_deadline()))
+            .expect_err("model change requires the current time port");
+    assert_eq!(
+        error.diagnostic().code(),
+        "swallowtail.claude-agent.sdk.time_service_missing"
+    );
+    assert_eq!(session.effective_model(), "claude-sonnet-5");
+    assert!(
+        fixture
+            .inputs()
+            .iter()
+            .all(|input| input["command"] != "set_model")
+    );
+    let _ = block_on(Box::new(session).close(cleanup_request(), services));
 }
 
 #[test]

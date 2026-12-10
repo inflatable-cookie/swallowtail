@@ -42,6 +42,7 @@ pub(crate) struct SdkFixtureHost {
     /// Models a host that will only ever grant read access to the working
     /// resource, whatever the session asked for.
     pub(super) read_only_resource: bool,
+    pub(super) missing_resource_root: bool,
     pub(super) stall: Option<Stall>,
 }
 
@@ -118,6 +119,7 @@ impl SdkFixtureHost {
             exit_observable: true,
             attests_empty_owned_tree: false,
             read_only_resource: false,
+            missing_resource_root: false,
             stall: None,
         }
     }
@@ -132,6 +134,12 @@ impl SdkFixtureHost {
     /// write tool cannot obtain the lease its plan requires.
     pub(crate) fn granting_read_only_resource(mut self) -> Self {
         self.read_only_resource = true;
+        self
+    }
+
+    /// Returns a filesystem lease without a materialized root.
+    pub(crate) fn without_resource_root(mut self) -> Self {
+        self.missing_resource_root = true;
         self
     }
 

@@ -7,13 +7,19 @@
 //! resource, a process, a task, or any provider work, which is what makes the
 //! later transfer to the owning host non-fallible while the task still runs.
 
-use swallowtail_runtime::{HostServices, JoinedTask, RuntimeFailure, ScopeId, TaskReapReservation};
+use swallowtail_runtime::{
+    HostServices, JoinedTask, RuntimeFailure, ScopeId, ScopedTaskService, TaskReapReservation,
+};
 
-fn task_service_missing() -> RuntimeFailure {
-    crate::sdk::failure::failure(
-        "swallowtail.claude-agent.sdk.task_service_missing",
-        "Claude Agent SDK sidecar requires a host task service",
-    )
+pub(crate) fn require_task(
+    services: &HostServices,
+) -> Result<&dyn ScopedTaskService, RuntimeFailure> {
+    services.task().map(std::sync::Arc::as_ref).ok_or_else(|| {
+        crate::sdk::failure::failure(
+            "swallowtail.claude-agent.sdk.task_service_missing",
+            "Claude Agent SDK sidecar requires a host task service",
+        )
+    })
 }
 
 /// Reserves host authority to start and later transfer one task under `scope`.
@@ -25,8 +31,7 @@ pub(crate) fn reserve_reap(
     services: &HostServices,
     scope: &ScopeId,
 ) -> Result<Box<dyn TaskReapReservation>, RuntimeFailure> {
-    let service = services.task().ok_or_else(task_service_missing)?;
-    service.reserve_reap(scope.clone())
+    require_task(services)?.reserve_reap(scope.clone())
 }
 
 /// Starts one guardian task under an already-granted reservation.
@@ -35,8 +40,7 @@ pub(crate) fn spawn_reserved(
     reservation: Box<dyn TaskReapReservation>,
     task: swallowtail_runtime::BoxFuture<'static, ()>,
 ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
-    let service = services.task().ok_or_else(task_service_missing)?;
-    service.spawn_reapable(reservation, task)
+    require_task(services)?.spawn_reapable(reservation, task)
 }
 
 #[cfg(test)]

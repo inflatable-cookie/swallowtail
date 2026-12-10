@@ -14,10 +14,12 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use swallowtail_core::SessionAccessPolicy;
 use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{
     CredentialLease, JoinedTask, OneShotSignal, ProcessHandle, RegisteredToolBridgeLease,
-    RegisteredToolCleanupCause, ResourceLease,
+    RegisteredToolCleanupCause, ResourceLease, RuntimeFailure, WorkingResourceRef,
+    validate_session_resource_lease,
 };
 
 /// Everything the open path has acquired so far.
@@ -78,8 +80,25 @@ impl GuardLedger {
         self.lock().acquisitions.credential = Some(lease);
     }
 
-    pub(crate) fn record_resource(&self, lease: ResourceLease) {
-        self.lock().acquisitions.resource = Some(lease);
+    /// Takes custody before validation so a rejected lease is still released.
+    #[expect(
+        clippy::expect_used,
+        reason = "lease validation requires a filesystem root"
+    )]
+    pub(crate) fn record_session_resource(
+        &self,
+        lease: ResourceLease,
+        policy: &SessionAccessPolicy,
+        reference: &WorkingResourceRef,
+    ) -> Result<String, RuntimeFailure> {
+        let mut state = self.lock();
+        let recorded = state.acquisitions.resource.insert(lease);
+        validate_session_resource_lease(policy, reference, recorded)?;
+        Ok(recorded
+            .filesystem()
+            .expect("validated sidecar filesystem lease exposes a root")
+            .as_driver_value()
+            .to_owned())
     }
 
     pub(crate) fn record_process(&self, process: Arc<dyn ProcessHandle>) {

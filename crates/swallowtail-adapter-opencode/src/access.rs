@@ -140,13 +140,13 @@ impl AccessLeases {
         })?;
         let lease = resource_service
             .resolve(
-                scope,
+                scope.clone(),
                 reference.clone(),
                 access,
                 ResourceRepresentation::Filesystem,
             )
             .await?;
-        if let Err(error) = validate_session_resource_lease(policy, reference, &lease) {
+        if let Err(error) = validate_session_resource_lease(&scope, policy, reference, &lease) {
             let _ = resource_service.release(lease).await;
             return Err(error);
         }

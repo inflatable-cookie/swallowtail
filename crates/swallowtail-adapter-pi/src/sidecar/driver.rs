@@ -306,7 +306,7 @@ impl PiSdkSidecarDriver {
                 .expect("validated sidecar working-resource service");
             let resource = resource_service
                 .resolve(
-                    scope,
+                    scope.clone(),
                     working_resource.clone(),
                     ResourceAccess::Read,
                     ResourceRepresentation::Filesystem,
@@ -314,7 +314,7 @@ impl PiSdkSidecarDriver {
                 .await?;
             guardian.owned.resource = Some(resource);
             let resource = guardian.owned.resource.as_ref().expect("recorded resource");
-            validate_session_resource_lease(access_policy, &working_resource, resource)?;
+            validate_session_resource_lease(&scope, access_policy, &working_resource, resource)?;
             let leased_cwd = resource
                 .filesystem()
                 .expect("validated sidecar filesystem lease exposes a root")

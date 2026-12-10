@@ -83,10 +83,12 @@ impl ClaudeAgentSdkDriver {
                 ResourceRepresentation::Filesystem,
             )
             .await?;
-        let leased_cwd =
-            guard
-                .ledger()
-                .record_session_resource(resource, access_policy, &working_resource)?;
+        let leased_cwd = guard.ledger().record_session_resource(
+            &scope,
+            resource,
+            access_policy,
+            &working_resource,
+        )?;
 
         let process_request = ProcessRequest::new(ExecutableRef::from_instance_target(
             plan.instance_target_ref(),

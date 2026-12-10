@@ -131,13 +131,15 @@ impl CodexSessionAccess {
         })?;
         let lease = service
             .resolve(
-                scope,
+                scope.clone(),
                 working_resource.clone(),
                 ResourceAccess::ReadWrite,
                 ResourceRepresentation::Filesystem,
             )
             .await?;
-        if let Err(error) = validate_session_resource_lease(policy, working_resource, &lease) {
+        if let Err(error) =
+            validate_session_resource_lease(&scope, policy, working_resource, &lease)
+        {
             let _ = service.release(lease).await;
             return Err(error);
         }

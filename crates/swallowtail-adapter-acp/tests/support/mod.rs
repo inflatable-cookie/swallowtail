@@ -36,6 +36,7 @@ pub(super) struct FixtureHost {
     credentials: Arc<FakeCredentialService>,
     tasks: Arc<FakeTaskService>,
     resource_access: Arc<Mutex<Option<ResourceAccess>>>,
+    lease_scope_override: Arc<Mutex<Option<ScopeId>>>,
 }
 
 impl FixtureHost {
@@ -67,6 +68,7 @@ impl FixtureHost {
             credentials: Arc::new(FakeCredentialService::delegated()),
             tasks: Arc::new(FakeTaskService::threaded()),
             resource_access: Arc::new(Mutex::new(None)),
+            lease_scope_override: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -148,6 +150,15 @@ impl FixtureHost {
         self.agent.changed.notify_all();
     }
 
+    /// Mints resolved leases under `scope` instead of the operation scope the
+    /// driver asked for, as a host that confuses two operations would.
+    pub(super) fn override_resource_lease_scope(&self, scope: ScopeId) {
+        *self
+            .lease_scope_override
+            .lock()
+            .expect("fixture lease scope") = Some(scope);
+    }
+
     pub(super) fn resource_access(&self) -> Option<ResourceAccess> {
         *self
             .resource_access
@@ -205,6 +216,12 @@ impl WorkingResourceService for FixtureHost {
             .resource_access
             .lock()
             .expect("fixture working resource") = Some(access);
+        let scope = self
+            .lease_scope_override
+            .lock()
+            .expect("fixture lease scope")
+            .take()
+            .unwrap_or(scope);
         let lease = ResourceLease::consumer_owned(scope, reference, access, representation)
             .with_filesystem(
                 swallowtail_runtime::MaterializedResourceRef::new("/private/fixture")

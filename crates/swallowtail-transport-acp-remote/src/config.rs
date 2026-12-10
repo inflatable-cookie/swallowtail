@@ -27,12 +27,16 @@ impl TransportConfig {
         grant: &NetworkGrant,
     ) -> Result<Self, RemoteAcpError> {
         let requirements = plan.requirements().remote_acp().ok_or_else(binding_error)?;
+        // The plan alone names the target. Agreement between the caller's
+        // reference and its grant says nothing about what preflight bound.
+        let target = EndpointRef::from_instance_target(plan.instance_target_ref());
         if plan.credential_mechanism() != &CredentialMechanism::Unauthenticated
             || plan.credential_reference().is_some()
             || !plan
                 .requirements()
                 .access()
                 .accepts_support_authority(SupportAuthority::ExperimentalObserved)
+            || endpoint_ref != &target
             || grant.scope() != scope
             || grant.endpoint() != endpoint_ref
             || grant.audience() != plan.endpoint_audience()

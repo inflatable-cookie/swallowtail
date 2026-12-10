@@ -22,6 +22,7 @@ use futures_channel::{mpsc, oneshot};
 use futures_util::{SinkExt, StreamExt};
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{PreflightPlan, SafeDiagnostic};
@@ -30,7 +31,7 @@ use swallowtail_runtime::{
     BlockingJob, CleanupOutcome, Deadline, DebugObservationKind, EndpointRef, HostServices,
     JoinedTask, NetworkGrant, ScopeId,
 };
-use worker::{ReadySignal, TerminalErrorSlot, WorkerCommand, WorkerEvent};
+use worker::{CloseFailure, ReadySignal, TerminalErrorSlot, WorkerCommand, WorkerEvent};
 
 pub use error::{RemoteAcpError, RemoteAcpErrorKind};
 
@@ -45,6 +46,10 @@ pub struct RemoteAcpConnectRequest {
 
 impl RemoteAcpConnectRequest {
     /// Creates a request without a connection deadline.
+    ///
+    /// `endpoint` must be the plan's own target,
+    /// `EndpointRef::from_instance_target(plan.instance_target_ref())`; connect
+    /// rejects any other reference before network work.
     #[must_use]
     pub const fn new(scope: ScopeId, endpoint: EndpointRef) -> Self {
         Self {
@@ -86,6 +91,9 @@ pub struct RemoteAcpClient;
 
 impl RemoteAcpClient {
     /// Opens a connection after validating plan, endpoint, grant, and host services.
+    ///
+    /// The request endpoint and the grant must both name the plan's instance
+    /// target.
     pub fn connect<'a>(
         &'a self,
         plan: &'a PreflightPlan,
@@ -176,6 +184,8 @@ async fn connect_bound(
     let ready_for_job = Arc::clone(&ready);
     let terminal_error: TerminalErrorSlot = Arc::new(Mutex::new(None));
     let terminal_error_for_job = Arc::clone(&terminal_error);
+    let close_failed = CloseFailure::default();
+    let close_failed_for_job = Arc::clone(&close_failed);
     let worker_time = Arc::clone(&time);
     let worker_services = services.clone();
     let job = Box::new(move || {
@@ -185,6 +195,7 @@ async fn connect_bound(
             event_tx,
             ready_for_job,
             terminal_error_for_job,
+            close_failed_for_job,
             deadline,
             Some(worker_time),
             worker_services,
@@ -277,6 +288,7 @@ async fn connect_bound(
         commands,
         events,
         terminal_error,
+        close_failed,
         connection_task: Some(connection_task),
         deadline_task,
         deadline_done,
@@ -333,6 +345,7 @@ pub struct RemoteAcpConnection {
     commands: mpsc::Sender<WorkerCommand>,
     events: mpsc::Receiver<WorkerEvent>,
     terminal_error: TerminalErrorSlot,
+    close_failed: CloseFailure,
     connection_task: Option<Box<dyn JoinedTask>>,
     deadline_task: Option<Box<dyn JoinedTask>>,
     deadline_done: Option<oneshot::Sender<()>>,
@@ -373,6 +386,10 @@ impl RemoteAcpConnection {
     }
 
     /// Closes the transport and joins all host-owned work.
+    ///
+    /// Reports failed cleanup when a join fails, or when the close handshake the
+    /// transport attempted (HTTP `DELETE` or WebSocket close frame) did not
+    /// complete, including one attempted earlier on cancel or deadline.
     pub async fn close(mut self) -> CleanupOutcome {
         self.events.close();
         let _ = self.commands.send(WorkerCommand::Close).await;
@@ -381,7 +398,8 @@ impl RemoteAcpConnection {
         }
         let connection = join(self.connection_task.take()).await;
         let deadline = join(self.deadline_task.take()).await;
-        if connection && deadline {
+        // Read after the join: the worker records the handshake before it exits.
+        if connection && deadline && !self.close_failed.load(Ordering::SeqCst) {
             CleanupOutcome::Clean
         } else {
             CleanupOutcome::Failed(SafeDiagnostic::new(

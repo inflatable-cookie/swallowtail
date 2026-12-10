@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-11-28
+Updated: 2026-12-10
 
 ## Purpose
 
@@ -71,6 +71,10 @@ consumer-facing records.
 Preflight binds one exact configured instance, operation, execution host,
 endpoint reference, endpoint audience, access profile, driver, and route before
 network work.
+
+The exact endpoint reference is the plan's configured-instance target. The
+transport derives it from the plan and rejects a connect request or grant that
+names another reference, even when the two agree with each other.
 
 Contract 014 supplies one scoped `NetworkGrant`. The transport uses its exact
 host-approved endpoint and cannot alter scheme, authority, base path, proxy,
@@ -150,6 +154,14 @@ explicit close path during normal operation and joins all owned work under
 Contracts 009 and 019. A cleanup failure remains visible beside the provider
 outcome.
 
+Explicit close reports clean only when owned work joined and no attempted close
+handshake failed. The handshake is the HTTP `DELETE`, accepted with `202`, or
+sending the WebSocket close frame. A refused, failed, or timed-out handshake is
+failed cleanup, including one attempted on cancel or deadline. Events the
+consumer never took do not excuse the handshake. A connection invalidated by a
+stream or protocol failure attempts none; that failure is the operation
+outcome.
+
 ## Protocol And Callback Semantics
 
 Contract 015 governs ACP initialization, correlation, capability omission,
@@ -195,7 +207,11 @@ connection-specific checks.
 
 Deterministic fixtures prove:
 
-- no network work before exact preflight and endpoint authorization
+- no network work before exact preflight and endpoint authorization, including
+  an endpoint the plan did not target
+- refused close handshake reported as failed cleanup
+- one complete shared ACP session and turn over each transport, through the
+  `remote` branch of `swallowtail-acp-client`
 - explicit HTTP/SSE versus WebSocket selection
 - HTTP initialize, connection id, `202` request acceptance, connection and
   session SSE response delivery, and cookie affinity

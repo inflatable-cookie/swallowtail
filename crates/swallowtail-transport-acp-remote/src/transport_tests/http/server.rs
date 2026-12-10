@@ -66,8 +66,13 @@ async fn serve_request(
         return Ok(open_stream(state, session).await);
     }
     if method == http::Method::DELETE {
-        evidence.lock_unpoisoned().delete_seen = true;
-        return Ok(empty_response());
+        let mut evidence = evidence.lock_unpoisoned();
+        evidence.delete_seen = true;
+        let mut response = empty_response();
+        if evidence.reject_delete {
+            *response.status_mut() = StatusCode::INTERNAL_SERVER_ERROR;
+        }
+        return Ok(response);
     }
     let body = request.into_body().collect().await.unwrap().to_bytes();
     let message = swallowtail_protocol_acp::decode_message(&body).unwrap();

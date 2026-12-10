@@ -5,16 +5,21 @@ use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use std::future::Future;
 use std::num::{NonZeroU32, NonZeroU64};
+use std::sync::atomic::AtomicBool;
 use swallowtail_core::{REMOTE_ACP_WIRE_VERSION, RemoteAcpConnectionBounds, RemoteAcpTransport};
 use swallowtail_protocol_acp::Message;
 use url::Url;
 
+mod close;
 mod host;
 mod http;
 mod lifecycle;
 mod portability;
 mod sdk_server;
 mod websocket;
+
+/// Direct worker runs assert on the transport result, not on close evidence.
+static NO_CLOSE_EVIDENCE: AtomicBool = AtomicBool::new(false);
 
 const HTTP_CORPUS: &str =
     include_str!("../tests/fixtures/acp-v1-remote-transport-2.0.0/http-sse-success.jsonl");
@@ -48,6 +53,10 @@ fn remote_transport_lifecycles_run_sequentially() {
     run_scenario(websocket::websocket_oversized_frame_is_rejected_by_config());
     run_scenario(websocket::websocket_deadline_close_uses_grace_after_elapsed_deadline());
     run_scenario(host::full_events_channel_delivers_terminal_error_on_next_event());
+    run_scenario(close::connect_rejects_an_endpoint_the_plan_did_not_target());
+    run_scenario(close::rejected_http_delete_reports_failed_cleanup());
+    run_scenario(close::closed_events_still_send_the_http_delete());
+    run_scenario(close::close_with_undelivered_events_still_closes_the_websocket());
 }
 
 fn run_scenario(scenario: impl Future<Output = ()>) {

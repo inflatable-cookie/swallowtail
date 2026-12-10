@@ -67,7 +67,7 @@ async fn connect(
     let fixture = RemoteAcpPreflightFixture::new(transport, execution_host_id.clone());
     let plan = fixture.preflight().unwrap();
     let scope = ScopeId::new("fixture.remote-acp-portability").unwrap();
-    let endpoint_ref = EndpointRef::new("fixture.remote-acp-endpoint").unwrap();
+    let endpoint_ref = EndpointRef::from_instance_target(plan.instance_target_ref());
     let grant = NetworkGrant::new(
         scope.clone(),
         endpoint_ref.clone(),

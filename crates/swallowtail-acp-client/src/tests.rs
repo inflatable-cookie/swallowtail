@@ -80,6 +80,8 @@ fn test_resource_lease() -> ResourceLease {
 
 use swallowtail_testkit::{FakeTaskService, ScriptedProcess};
 
+#[cfg(feature = "remote")]
+mod remote;
 mod session_lifecycle;
 
 #[test]

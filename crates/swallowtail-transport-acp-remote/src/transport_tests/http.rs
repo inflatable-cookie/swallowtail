@@ -1,6 +1,6 @@
 use super::{
-    HTTP_CORPUS, HTTP_DISCONNECT_CORPUS, assert_initialize, channels, config, corpus_messages,
-    initialize, message, send,
+    HTTP_CORPUS, HTTP_DISCONNECT_CORPUS, NO_CLOSE_EVIDENCE, assert_initialize, channels, config,
+    corpus_messages, initialize, message, send,
 };
 use crate::RemoteAcpErrorKind;
 use crate::worker::WorkerCommand;
@@ -23,6 +23,7 @@ pub(super) struct ServerEvidence {
     pub(super) callback_session_seen: bool,
     pub(super) cancel_seen: bool,
     pub(super) delete_seen: bool,
+    pub(super) reject_delete: bool,
 }
 
 pub(super) async fn http2_sse_runs_raw_corpus_affinity_callback_cancel_and_close() {
@@ -35,6 +36,7 @@ pub(super) async fn http2_sse_runs_raw_corpus_affinity_callback_cancel_and_close
         ready_tx,
         None,
         None,
+        &NO_CLOSE_EVIDENCE,
     ));
     ready_rx.await.unwrap().unwrap();
 
@@ -93,6 +95,7 @@ pub(super) async fn http2_incomplete_sse_disconnect_invalidates_without_recovery
         ready_tx,
         None,
         None,
+        &NO_CLOSE_EVIDENCE,
     ));
     ready_rx.await.unwrap().unwrap();
     send(&mut commands, initialize()).await;
@@ -199,6 +202,7 @@ pub(super) async fn http_non_responding_peer_fails_within_deadline() {
         ready_tx,
         Some(deadline),
         Some(time),
+        &NO_CLOSE_EVIDENCE,
     ));
     send(&mut commands, initialize()).await;
     accepted_rx.await.unwrap();
@@ -238,6 +242,7 @@ pub(super) async fn http_hung_post_without_deadline_is_interrupted_by_cancel_and
             ready_tx,
             None,
             None,
+            &NO_CLOSE_EVIDENCE,
         ));
         send(&mut commands, initialize()).await;
         accepted_rx.await.unwrap();
@@ -273,6 +278,7 @@ pub(super) async fn http_deadline_expiry_sends_delete_during_close_grace() {
             ready_tx,
             Some(deadline),
             Some(time),
+            &NO_CLOSE_EVIDENCE,
         ));
         ready_rx.await.unwrap().unwrap();
         send(&mut commands, initialize()).await;

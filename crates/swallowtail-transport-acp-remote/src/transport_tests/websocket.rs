@@ -1,6 +1,6 @@
 use super::{
-    WEBSOCKET_CORPUS, WEBSOCKET_DISCONNECT_CORPUS, assert_initialize, channels, config,
-    corpus_messages, initialize, message, send,
+    NO_CLOSE_EVIDENCE, WEBSOCKET_CORPUS, WEBSOCKET_DISCONNECT_CORPUS, assert_initialize, channels,
+    config, corpus_messages, initialize, message, send,
 };
 use crate::RemoteAcpErrorKind;
 use crate::worker::WorkerCommand;
@@ -112,6 +112,7 @@ pub(super) async fn websocket_runs_raw_corpus_callback_cancel_and_close() {
         ready_tx,
         None,
         None,
+        &NO_CLOSE_EVIDENCE,
     ));
     ready_rx.await.unwrap().unwrap();
 
@@ -148,6 +149,7 @@ pub(super) async fn websocket_disconnect_invalidates_without_recovery() {
         ready_tx,
         None,
         None,
+        &NO_CLOSE_EVIDENCE,
     ));
     ready_rx.await.unwrap().unwrap();
     send(&mut commands, initialize()).await;
@@ -177,6 +179,7 @@ pub(super) async fn websocket_cancel_and_deadline_close_owned_connection() {
             ready_tx,
             None,
             None,
+            &NO_CLOSE_EVIDENCE,
         ));
         ready_rx.await.unwrap().unwrap();
         commands.send(command).await.unwrap();
@@ -216,6 +219,7 @@ pub(super) async fn websocket_hanging_connect_fails_within_deadline() {
         ready_tx,
         Some(deadline),
         Some(time),
+        &NO_CLOSE_EVIDENCE,
     ));
     accepted_rx.await.unwrap();
     clock.advance_to(200);
@@ -258,6 +262,7 @@ pub(super) async fn websocket_silent_peer_fails_within_deadline() {
         ready_tx,
         Some(deadline),
         Some(time),
+        &NO_CLOSE_EVIDENCE,
     ));
     ready_rx.await.unwrap().unwrap();
     send(&mut commands, initialize()).await;
@@ -298,6 +303,7 @@ pub(super) async fn websocket_silent_peer_without_deadline_is_interrupted_by_clo
         ready_tx,
         None,
         None,
+        &NO_CLOSE_EVIDENCE,
     ));
     ready_rx.await.unwrap().unwrap();
     send(&mut commands, initialize()).await;
@@ -365,6 +371,7 @@ pub(super) async fn websocket_missing_connection_id_reports_protocol_error() {
         ready_tx,
         None,
         None,
+        &NO_CLOSE_EVIDENCE,
     ));
     let ready_err = ready_rx
         .await
@@ -416,6 +423,7 @@ pub(super) async fn websocket_oversized_frame_is_rejected_by_config() {
         ready_tx,
         None,
         None,
+        &NO_CLOSE_EVIDENCE,
     ));
     ready_rx.await.unwrap().unwrap();
     send(&mut commands, initialize()).await;
@@ -483,6 +491,7 @@ pub(super) async fn websocket_cookie_overflow_reports_capacity_error_on_ready() 
         ready_tx,
         None,
         None,
+        &NO_CLOSE_EVIDENCE,
     ));
     let ready_err = ready_rx
         .await
@@ -513,6 +522,7 @@ pub(super) async fn websocket_deadline_close_uses_grace_after_elapsed_deadline()
             ready_tx,
             Some(deadline),
             Some(time),
+            &NO_CLOSE_EVIDENCE,
         ));
         ready_rx.await.unwrap().unwrap();
         // Advance the controlled clock past the connection deadline (200), but

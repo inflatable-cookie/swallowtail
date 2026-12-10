@@ -24,6 +24,8 @@ type BootstrapAdmission<'a> =
 pub(crate) struct LocalProcessParts {
     pub(crate) child: Child,
     pub(crate) group_owner: Option<Child>,
+    #[cfg(unix)]
+    pub(crate) store: Option<crate::durable_store::StoreCustody>,
     pub(crate) stdin: ChildStdin,
     pub(crate) stdout: ChildStdout,
     pub(crate) stderr: ChildStderr,
@@ -1395,8 +1397,7 @@ mod tests {
         let mut group_owner = None;
         let supervisor = thread::spawn(move || {
             supervise_child(
-                &mut child,
-                &mut group_owner,
+                (&mut child, &mut group_owner),
                 (cmd_rx, cmd_tx),
                 ReaderSupervision {
                     stdout: stdout_reader,
@@ -1406,6 +1407,8 @@ mod tests {
                 &supervisor_coordinator,
                 &supervisor_output,
                 &supervisor_exit,
+                #[cfg(unix)]
+                None,
             );
         });
 

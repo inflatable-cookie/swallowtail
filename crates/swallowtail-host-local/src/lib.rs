@@ -15,6 +15,8 @@ mod child;
 mod connection_lifecycle;
 mod credential;
 mod deadline;
+#[cfg(unix)]
+mod durable_store;
 mod executable_launch;
 mod guarded_capture;
 mod host;

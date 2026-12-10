@@ -17,6 +17,8 @@ mod assertions;
 mod callback_fixture;
 mod consumer_route_projection_assertions;
 mod consumer_route_projection_fixture;
+mod durable_store;
+mod durable_store_assertions;
 mod fake_host;
 mod fixture;
 mod idiom_assertions;
@@ -78,6 +80,8 @@ pub use consumer_route_projection_fixture::{
     CONSUMER_ROUTE_PRIVATE_CREDENTIAL, CONSUMER_ROUTE_PRIVATE_TARGET,
     ConsumerRouteProjectionFixture, consumer_route_projection_source,
 };
+pub use durable_store::FakeDurableStore;
+pub use durable_store_assertions::assert_durable_store_lifecycle;
 pub use fake_host::{
     FakeBlockingWorkService, FakeCredentialService, FakeHost, FakeNetworkService, FakeTaskService,
     block_on_fixture,

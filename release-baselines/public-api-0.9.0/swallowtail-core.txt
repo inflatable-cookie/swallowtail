@@ -311,6 +311,7 @@ pub swallowtail_core::HostServiceKind::BlockingWork
 pub swallowtail_core::HostServiceKind::Credential
 pub swallowtail_core::HostServiceKind::DeviceCodeDisplay
 pub swallowtail_core::HostServiceKind::DiagnosticObserver
+pub swallowtail_core::HostServiceKind::DurableStore
 pub swallowtail_core::HostServiceKind::IdiomRecorder
 pub swallowtail_core::HostServiceKind::IdiomSource
 pub swallowtail_core::HostServiceKind::LoopbackCallback

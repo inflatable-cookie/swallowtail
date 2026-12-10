@@ -9,6 +9,8 @@ use swallowtail_runtime::{
 };
 
 #[cfg(unix)]
+use crate::durable_store::StoreCustody;
+#[cfg(unix)]
 use std::os::unix::process::CommandExt;
 
 impl LocalProcessHost {
@@ -19,7 +21,33 @@ impl LocalProcessHost {
     ) -> Result<LocalProcessHandle, RuntimeFailure> {
         let (executable, binding) = super::binding::resolve(request.executable())?;
         self.require_ordinary_launch(&executable)?;
-        self.start_process(scope, &request, &executable, binding)
+        self.start_process(
+            scope,
+            &request,
+            &executable,
+            binding,
+            #[cfg(unix)]
+            None,
+        )
+    }
+
+    #[cfg(unix)]
+    pub(crate) fn start_durable_process(
+        &self,
+        scope: &ScopeId,
+        request: ProcessRequest,
+        approved_executable: &ExecutableRef,
+        store: StoreCustody,
+    ) -> Result<LocalProcessHandle, RuntimeFailure> {
+        let (executable, binding) = super::binding::resolve(request.executable())?;
+        if &executable != approved_executable {
+            return Err(failure(
+                "swallowtail.durable_store.executable_not_approved",
+                "Executable is not approved for this durable store",
+            ));
+        }
+        self.require_ordinary_launch(&executable)?;
+        self.start_process(scope, &request, &executable, binding, Some(store))
     }
 
     pub(super) fn start_approved_process(
@@ -27,7 +55,14 @@ impl LocalProcessHost {
         scope: &ScopeId,
         request: ProcessRequest,
     ) -> Result<LocalProcessHandle, RuntimeFailure> {
-        self.start_process(scope, &request, request.executable(), None)
+        self.start_process(
+            scope,
+            &request,
+            request.executable(),
+            None,
+            #[cfg(unix)]
+            None,
+        )
     }
 
     fn start_process(
@@ -36,6 +71,7 @@ impl LocalProcessHost {
         request: &ProcessRequest,
         executable: &ExecutableRef,
         binding: Option<&str>,
+        #[cfg(unix)] mut store: Option<StoreCustody>,
     ) -> Result<LocalProcessHandle, RuntimeFailure> {
         self.validate_arguments(request)?;
         let launch = self.approved_launch(executable)?;
@@ -51,6 +87,10 @@ impl LocalProcessHost {
             .stderr(Stdio::piped());
         command.envs(launch.bootstrap_environment().iter().cloned());
         self.apply_environment(&mut command, request)?;
+        #[cfg(unix)]
+        if let Some(store) = &store {
+            command.env("HOME", store.home());
+        }
         self.apply_working_resource(&mut command, scope, request)?;
         if let Some(binding) = binding {
             super::binding::verify(launch, binding)?;
@@ -84,6 +124,13 @@ impl LocalProcessHost {
             };
             command.process_group(group_id);
         }
+        #[cfg(unix)]
+        if let Some(store) = &mut store
+            && let Err(error) = store.mark_starting()
+        {
+            discard_process_group_owner(group_owner.take());
+            return Err(error);
+        }
         let mut child = match command.spawn() {
             Ok(child) => child,
             Err(error) => {
@@ -96,9 +143,34 @@ impl LocalProcessHost {
                         "Local process could not be started",
                     )
                 };
+                #[cfg(unix)]
+                if let Some(store) = store
+                    && let Err(error) = store.release()
+                {
+                    return Err(diagnostic.with_cleanup(
+                        swallowtail_runtime::CleanupOutcome::Failed(error.diagnostic().clone()),
+                    ));
+                }
                 return Err(diagnostic);
             }
         };
+        #[cfg(unix)]
+        if let Some(custody) = &mut store
+            && let Err(error) = custody.mark_running(&child)
+        {
+            let cleanup = crate::process_exit::cleanup_owned_process(&mut child, &mut group_owner)
+                .and_then(|()| {
+                    store
+                        .take()
+                        .map_or(Ok(()), |store| store.release_after_wait(&mut child))
+                });
+            return Err(error.with_cleanup(cleanup.map_or_else(
+                |error| swallowtail_runtime::CleanupOutcome::Failed(error.diagnostic().clone()),
+                |()| swallowtail_runtime::CleanupOutcome::Clean,
+            )));
+        }
+        // A startup error after the PID was recorded leaves the next caller
+        // able to verify the predecessor using that record.
         let stdin = match child.stdin.take() {
             Some(stdin) => stdin,
             None => {
@@ -133,6 +205,8 @@ impl LocalProcessHost {
             LocalProcessParts {
                 child,
                 group_owner,
+                #[cfg(unix)]
+                store,
                 stdin,
                 stdout,
                 stderr,

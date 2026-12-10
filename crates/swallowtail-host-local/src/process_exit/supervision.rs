@@ -76,8 +76,7 @@ fn join_with_bound(
 }
 
 pub(crate) fn supervise_child(
-    child: &mut Child,
-    group_owner: &mut Option<Child>,
+    process: (&mut Child, &mut Option<Child>),
     commands: (
         Receiver<ChildCommand>,
         std::sync::mpsc::Sender<ChildCommand>,
@@ -86,7 +85,9 @@ pub(crate) fn supervise_child(
     stdin: &StdinCoordinator,
     output: &OutputState,
     exit: &ExitState,
+    #[cfg(unix)] store: Option<crate::durable_store::StoreCustody>,
 ) {
+    let (child, group_owner) = process;
     let (commands, event_sender) = commands;
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     let _ = event_sender;
@@ -125,6 +126,10 @@ pub(crate) fn supervise_child(
         Ok(handle) => handle,
         Err(_) => {
             let _ = super::cleanup_owned_process(child, group_owner);
+            #[cfg(unix)]
+            if let Some(store) = store {
+                let _ = store.release_after_wait(child);
+            }
             reader_control.cancel();
             let _ = stdout_reader.join();
             let _ = stderr_reader.join();
@@ -313,6 +318,11 @@ pub(crate) fn supervise_child(
         };
 
     let cleanup_error = tree_error.or(reader_error).or(stdin_error);
+    #[cfg(unix)]
+    let cleanup_error = {
+        let release_error = store.and_then(|store| store.release_after_wait(child).err());
+        cleanup_error.or(release_error)
+    };
     exit.complete(match cleanup_error {
         Some(error) => Err(error),
         None => status.map(exit_record),

@@ -24,6 +24,8 @@ impl LocalProcessHandle {
         let LocalProcessParts {
             mut child,
             mut group_owner,
+            #[cfg(unix)]
+            store,
             stdin,
             stdout,
             stderr,
@@ -59,6 +61,8 @@ impl LocalProcessHandle {
                     &reader_control,
                     [stdout_reader.ok(), stderr_reader.ok()],
                 );
+                #[cfg(unix)]
+                let cleanup = release_rolled_back_store(store, &mut child, cleanup);
                 return Err(failure(
                     "swallowtail.local_process.reader_start_failed",
                     "Local process output supervision could not start",
@@ -81,38 +85,51 @@ impl LocalProcessHandle {
                 stderr: stderr_reader,
                 control: Arc::clone(&reader_control),
             },
+            #[cfg(unix)]
+            store,
         ))));
         let supervisor_parts = Arc::clone(&supervision_slot);
         let event_sender = commands.clone();
         let supervisor = start_task("swallowtail-process", |name| {
             thread::Builder::new().name(name.to_owned()).spawn(move || {
-                let (mut child, mut group_owner, readers) = supervisor_parts
+                let parts = supervisor_parts
                     .lock_unpoisoned()
                     .take()
                     .expect("local process supervision parts must be present");
+                #[cfg(unix)]
+                let (mut child, mut group_owner, readers, store) = parts;
+                #[cfg(not(unix))]
+                let (mut child, mut group_owner, readers) = parts;
                 supervise_child(
-                    &mut child,
-                    &mut group_owner,
+                    (&mut child, &mut group_owner),
                     (command_receiver, event_sender),
                     readers,
                     &supervisor_stdin,
                     &supervisor_output,
                     &supervisor_exit,
+                    #[cfg(unix)]
+                    store,
                 );
             })
         });
         if supervisor.is_err() {
             stdin_coordinator.shutdown_and_join();
-            let (mut child, mut group_owner, readers) = supervision_slot
+            let parts = supervision_slot
                 .lock_unpoisoned()
                 .take()
                 .expect("failed thread spawn leaves local process supervision parts in the slot");
+            #[cfg(unix)]
+            let (mut child, mut group_owner, readers, store) = parts;
+            #[cfg(not(unix))]
+            let (mut child, mut group_owner, readers) = parts;
             let cleanup = rollback_startup(
                 &mut child,
                 &mut group_owner,
                 &readers.control,
                 [Some(readers.stdout), Some(readers.stderr)],
             );
+            #[cfg(unix)]
+            let cleanup = release_rolled_back_store(store, &mut child, cleanup);
             return Err(failure(
                 "swallowtail.local_process.supervisor_start_failed",
                 "Local process supervision could not start",
@@ -131,6 +148,21 @@ impl LocalProcessHandle {
             }),
         })
     }
+}
+
+#[cfg(unix)]
+fn release_rolled_back_store(
+    store: Option<crate::durable_store::StoreCustody>,
+    child: &mut Child,
+    cleanup: CleanupOutcome,
+) -> CleanupOutcome {
+    if let Some(store) = store
+        && let Err(error) = store.release_after_wait(child)
+        && matches!(cleanup, CleanupOutcome::Clean)
+    {
+        return CleanupOutcome::Failed(error.diagnostic().clone());
+    }
+    cleanup
 }
 
 fn rollback_startup(

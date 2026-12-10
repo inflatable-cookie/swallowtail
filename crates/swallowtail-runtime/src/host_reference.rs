@@ -38,6 +38,8 @@ opaque_host_reference!(CheckedProcessRef, "checked process reference");
 opaque_host_reference!(EnvironmentRef, "environment reference");
 opaque_host_reference!(EndpointRef, "endpoint reference");
 opaque_host_reference!(WorkingResourceRef, "working resource reference");
+opaque_host_reference!(DurableStoreId, "durable store id");
+opaque_host_reference!(DurableStoreGeneration, "durable store generation");
 opaque_host_reference!(AttachmentRef, "attachment reference");
 opaque_host_reference!(SchemaRef, "schema reference");
 opaque_host_reference!(MaterializedFileRef, "materialized file reference");

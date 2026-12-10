@@ -115,6 +115,7 @@ pub fn swallowtail_runtime::HostServices::blocking_work(&self) -> core::option::
 pub fn swallowtail_runtime::HostServices::credential(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::CredentialService>>
 pub fn swallowtail_runtime::HostServices::device_code_display(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::DeviceCodeDisplayService>>
 pub fn swallowtail_runtime::HostServices::diagnostic_observer(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::DiagnosticObserver>>
+pub fn swallowtail_runtime::HostServices::durable_store(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::DurableStoreService>>
 pub fn swallowtail_runtime::HostServices::emit_debug_observation(&self, &swallowtail_runtime::DebugObservation)
 pub fn swallowtail_runtime::HostServices::emit_diagnostic(&self, &swallowtail_core::diagnostic::Diagnostic)
 pub fn swallowtail_runtime::HostServices::emit_failure_debug(&self, swallowtail_runtime::DebugObservationKind, &'static str, &'static str, &'static str, impl core::convert::Into<alloc::string::String>)
@@ -140,6 +141,7 @@ pub fn swallowtail_runtime::HostServices::with_blocking_work(self, alloc::sync::
 pub fn swallowtail_runtime::HostServices::with_credential(self, alloc::sync::Arc<dyn swallowtail_runtime::CredentialService>) -> Self
 pub fn swallowtail_runtime::HostServices::with_device_code_display(self, alloc::sync::Arc<dyn swallowtail_runtime::DeviceCodeDisplayService>) -> Self
 pub fn swallowtail_runtime::HostServices::with_diagnostic_observer(self, alloc::sync::Arc<dyn swallowtail_runtime::DiagnosticObserver>) -> Self
+pub fn swallowtail_runtime::HostServices::with_durable_store(self, alloc::sync::Arc<dyn swallowtail_runtime::DurableStoreService>) -> Self
 pub fn swallowtail_runtime::HostServices::with_idiom_recorder(self, alloc::sync::Arc<dyn swallowtail_idioms::engine::IdiomSink>) -> Self
 pub fn swallowtail_runtime::HostServices::with_idiom_source(self, swallowtail_core::runtime_identity::IdiomSourceRef, alloc::sync::Arc<dyn swallowtail_idioms::engine::IdiomSource>) -> Self
 pub fn swallowtail_runtime::HostServices::with_loopback_callback(self, alloc::sync::Arc<dyn swallowtail_runtime::LoopbackCallbackService>) -> Self
@@ -203,6 +205,8 @@ pub const fn swallowtail_runtime::RuntimeFailure::provider_session_ref(&self) ->
 pub fn swallowtail_runtime::RuntimeFailure::with_cleanup(self, swallowtail_runtime::CleanupOutcome) -> Self
 pub fn swallowtail_runtime::RuntimeFailure::with_failure_classification(self, swallowtail_core::failure::FailureClassification) -> Self
 pub fn swallowtail_runtime::RuntimeFailure::with_provider_session_ref(self, swallowtail_core::provider_reference::SessionRef) -> Self
+impl core::convert::From<swallowtail_runtime::DurableStoreError> for swallowtail_runtime::RuntimeFailure
+pub fn swallowtail_runtime::RuntimeFailure::from(swallowtail_runtime::DurableStoreError) -> Self
 impl core::convert::From<swallowtail_runtime::RegisteredToolFailure> for swallowtail_runtime::RuntimeFailure
 pub fn swallowtail_runtime::RuntimeFailure::from(swallowtail_runtime::RegisteredToolFailure) -> Self
 impl core::convert::From<swallowtail_runtime::TerminalAlreadySet> for swallowtail_runtime::RuntimeFailure
@@ -626,6 +630,16 @@ pub swallowtail_runtime::DebugObservationKind::ProtocolParse
 pub swallowtail_runtime::DebugObservationKind::StderrRing
 pub swallowtail_runtime::DebugObservationKind::WireInbound
 pub swallowtail_runtime::DebugObservationKind::WireOutbound
+#[non_exhaustive] pub enum swallowtail_runtime::DurableStoreError
+pub swallowtail_runtime::DurableStoreError::CustodyUnverified
+pub swallowtail_runtime::DurableStoreError::DeletionInProgress
+pub swallowtail_runtime::DurableStoreError::InUse
+pub swallowtail_runtime::DurableStoreError::InstanceNotApproved
+pub swallowtail_runtime::DurableStoreError::Process(swallowtail_runtime::RuntimeFailure)
+pub swallowtail_runtime::DurableStoreError::StaleGeneration
+pub swallowtail_runtime::DurableStoreError::StorageUnavailable
+impl core::convert::From<swallowtail_runtime::DurableStoreError> for swallowtail_runtime::RuntimeFailure
+pub fn swallowtail_runtime::RuntimeFailure::from(swallowtail_runtime::DurableStoreError) -> Self
 pub enum swallowtail_runtime::EventBufferFailureKind
 pub swallowtail_runtime::EventBufferFailureKind::ActivityAfterCompletion
 pub swallowtail_runtime::EventBufferFailureKind::ActivityEnvelopeInvalid
@@ -1738,6 +1752,24 @@ pub fn swallowtail_runtime::DriverRegistration::with_provider_session_import(sel
 pub fn swallowtail_runtime::DriverRegistration::with_provider_session_management(self, alloc::sync::Arc<dyn swallowtail_runtime::ProviderSessionManagementDriver>) -> core::result::Result<Self, swallowtail_runtime::RegistrationFailure>
 pub fn swallowtail_runtime::DriverRegistration::with_provider_session_reconciliation(self, alloc::sync::Arc<dyn swallowtail_runtime::ProviderSessionReconciliationDriver>) -> core::result::Result<Self, swallowtail_runtime::RegistrationFailure>
 pub fn swallowtail_runtime::DriverRegistration::with_structured_run(self, alloc::sync::Arc<dyn swallowtail_runtime::StructuredRunDriver>) -> core::result::Result<Self, swallowtail_runtime::RegistrationFailure>
+pub struct swallowtail_runtime::DurableStoreGeneration(_)
+impl swallowtail_runtime::DurableStoreGeneration
+pub fn swallowtail_runtime::DurableStoreGeneration::as_host_value(&self) -> &str
+pub fn swallowtail_runtime::DurableStoreGeneration::new(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, swallowtail_runtime::InputValueRequired>
+impl core::fmt::Debug for swallowtail_runtime::DurableStoreGeneration
+pub fn swallowtail_runtime::DurableStoreGeneration::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct swallowtail_runtime::DurableStoreId(_)
+impl swallowtail_runtime::DurableStoreId
+pub fn swallowtail_runtime::DurableStoreId::as_host_value(&self) -> &str
+pub fn swallowtail_runtime::DurableStoreId::new(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, swallowtail_runtime::InputValueRequired>
+impl core::fmt::Debug for swallowtail_runtime::DurableStoreId
+pub fn swallowtail_runtime::DurableStoreId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct swallowtail_runtime::DurableStoreIdentity
+impl swallowtail_runtime::DurableStoreIdentity
+pub const fn swallowtail_runtime::DurableStoreIdentity::generation(&self) -> &swallowtail_runtime::DurableStoreGeneration
+pub const fn swallowtail_runtime::DurableStoreIdentity::id(&self) -> &swallowtail_runtime::DurableStoreId
+pub const fn swallowtail_runtime::DurableStoreIdentity::instance(&self) -> &swallowtail_core::runtime_identity::ConfiguredInstanceId
+pub const fn swallowtail_runtime::DurableStoreIdentity::new(swallowtail_core::runtime_identity::ConfiguredInstanceId, swallowtail_runtime::DurableStoreId, swallowtail_runtime::DurableStoreGeneration) -> Self
 pub struct swallowtail_runtime::EffectiveReasoningSetup
 impl swallowtail_runtime::EffectiveReasoningSetup
 pub const fn swallowtail_runtime::EffectiveReasoningSetup::effective(&self) -> &swallowtail_core::model::ReasoningMode
@@ -1867,6 +1899,7 @@ pub fn swallowtail_runtime::HostServices::blocking_work(&self) -> core::option::
 pub fn swallowtail_runtime::HostServices::credential(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::CredentialService>>
 pub fn swallowtail_runtime::HostServices::device_code_display(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::DeviceCodeDisplayService>>
 pub fn swallowtail_runtime::HostServices::diagnostic_observer(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::DiagnosticObserver>>
+pub fn swallowtail_runtime::HostServices::durable_store(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::DurableStoreService>>
 pub fn swallowtail_runtime::HostServices::emit_debug_observation(&self, &swallowtail_runtime::DebugObservation)
 pub fn swallowtail_runtime::HostServices::emit_diagnostic(&self, &swallowtail_core::diagnostic::Diagnostic)
 pub fn swallowtail_runtime::HostServices::emit_failure_debug(&self, swallowtail_runtime::DebugObservationKind, &'static str, &'static str, &'static str, impl core::convert::Into<alloc::string::String>)
@@ -1892,6 +1925,7 @@ pub fn swallowtail_runtime::HostServices::with_blocking_work(self, alloc::sync::
 pub fn swallowtail_runtime::HostServices::with_credential(self, alloc::sync::Arc<dyn swallowtail_runtime::CredentialService>) -> Self
 pub fn swallowtail_runtime::HostServices::with_device_code_display(self, alloc::sync::Arc<dyn swallowtail_runtime::DeviceCodeDisplayService>) -> Self
 pub fn swallowtail_runtime::HostServices::with_diagnostic_observer(self, alloc::sync::Arc<dyn swallowtail_runtime::DiagnosticObserver>) -> Self
+pub fn swallowtail_runtime::HostServices::with_durable_store(self, alloc::sync::Arc<dyn swallowtail_runtime::DurableStoreService>) -> Self
 pub fn swallowtail_runtime::HostServices::with_idiom_recorder(self, alloc::sync::Arc<dyn swallowtail_idioms::engine::IdiomSink>) -> Self
 pub fn swallowtail_runtime::HostServices::with_idiom_source(self, swallowtail_core::runtime_identity::IdiomSourceRef, alloc::sync::Arc<dyn swallowtail_idioms::engine::IdiomSource>) -> Self
 pub fn swallowtail_runtime::HostServices::with_loopback_callback(self, alloc::sync::Arc<dyn swallowtail_runtime::LoopbackCallbackService>) -> Self
@@ -3116,6 +3150,8 @@ pub const fn swallowtail_runtime::RuntimeFailure::provider_session_ref(&self) ->
 pub fn swallowtail_runtime::RuntimeFailure::with_cleanup(self, swallowtail_runtime::CleanupOutcome) -> Self
 pub fn swallowtail_runtime::RuntimeFailure::with_failure_classification(self, swallowtail_core::failure::FailureClassification) -> Self
 pub fn swallowtail_runtime::RuntimeFailure::with_provider_session_ref(self, swallowtail_core::provider_reference::SessionRef) -> Self
+impl core::convert::From<swallowtail_runtime::DurableStoreError> for swallowtail_runtime::RuntimeFailure
+pub fn swallowtail_runtime::RuntimeFailure::from(swallowtail_runtime::DurableStoreError) -> Self
 impl core::convert::From<swallowtail_runtime::RegisteredToolFailure> for swallowtail_runtime::RuntimeFailure
 pub fn swallowtail_runtime::RuntimeFailure::from(swallowtail_runtime::RegisteredToolFailure) -> Self
 impl core::convert::From<swallowtail_runtime::TerminalAlreadySet> for swallowtail_runtime::RuntimeFailure
@@ -3843,6 +3879,11 @@ pub fn swallowtail_runtime::DiagnosticObserver::observe_debug(&self, &swallowtai
 pub trait swallowtail_runtime::DiscoveryDriver: core::marker::Send + core::marker::Sync
 pub fn swallowtail_runtime::DiscoveryDriver::discover(&self, swallowtail_runtime::DiscoveryRequest, swallowtail_runtime::HostServices) -> swallowtail_runtime::BoxFuture<'_, core::result::Result<alloc::vec::Vec<swallowtail_core::registration::discovery::DiscoveryOutcome>, swallowtail_runtime::RuntimeFailure>>
 pub fn swallowtail_runtime::DiscoveryDriver::discover_installed_executable(&self, swallowtail_runtime::InstalledExecutableDiscoveryRequest, swallowtail_runtime::HostServices) -> swallowtail_runtime::BoxFuture<'_, core::result::Result<swallowtail_core::registration::discovery::DiscoveryOutcome, swallowtail_runtime::RuntimeFailure>>
+pub trait swallowtail_runtime::DurableStoreDeletionService: core::marker::Send + core::marker::Sync
+pub fn swallowtail_runtime::DurableStoreDeletionService::delete(&self, swallowtail_runtime::DurableStoreIdentity) -> swallowtail_runtime::BoxFuture<'static, core::result::Result<(), swallowtail_runtime::DurableStoreError>>
+pub trait swallowtail_runtime::DurableStoreService: core::marker::Send + core::marker::Sync
+pub fn swallowtail_runtime::DurableStoreService::launch(&self, swallowtail_runtime::ScopeId, swallowtail_runtime::DurableStoreIdentity, swallowtail_runtime::ProcessRequest) -> swallowtail_runtime::BoxFuture<'static, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::ProcessHandle>, swallowtail_runtime::DurableStoreError>>
+pub fn swallowtail_runtime::DurableStoreService::open(&self, swallowtail_core::runtime_identity::ConfiguredInstanceId) -> swallowtail_runtime::BoxFuture<'static, core::result::Result<swallowtail_runtime::DurableStoreIdentity, swallowtail_runtime::DurableStoreError>>
 pub trait swallowtail_runtime::InteractiveSessionDriver: core::marker::Send + core::marker::Sync
 pub fn swallowtail_runtime::InteractiveSessionDriver::load_session(&self, swallowtail_core::preflight::PreflightPlan, swallowtail_runtime::LoadSessionRequest, swallowtail_runtime::HostServices) -> swallowtail_runtime::BoxFuture<'_, core::result::Result<swallowtail_runtime::LoadedSession, swallowtail_runtime::RuntimeFailure>>
 pub fn swallowtail_runtime::InteractiveSessionDriver::open_session(&self, swallowtail_core::preflight::PreflightPlan, swallowtail_runtime::OpenSessionRequest, swallowtail_runtime::HostServices) -> swallowtail_runtime::BoxFuture<'_, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::InteractiveSessionHandle>, swallowtail_runtime::RuntimeFailure>>

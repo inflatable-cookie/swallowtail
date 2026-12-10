@@ -134,6 +134,16 @@ impl Default for ScriptedProcess {
 }
 
 impl ScriptedProcess {
+    pub(crate) fn exit_observed(&self) -> bool {
+        matches!(
+            self.state
+                .lock()
+                .expect("scripted process lock poisoned")
+                .wait,
+            ScriptedWait::Configured(Ok(_)) | ScriptedWait::Published(Ok(_))
+        )
+    }
+
     /// Creates a process that returns immediate EOF on output and exits cleanly with status 0.
     #[must_use]
     pub fn new() -> Self {
@@ -823,6 +833,21 @@ impl ProcessService for ScriptedProcessService {
         scope: ScopeId,
         request: ProcessRequest,
     ) -> BoxFuture<'static, Result<Box<dyn ProcessHandle>, RuntimeFailure>> {
+        let result = self.start_scripted(scope, request);
+        Box::pin(async move {
+            result
+                .await
+                .map(|process| Box::new(process) as Box<dyn ProcessHandle>)
+        })
+    }
+}
+
+impl ScriptedProcessService {
+    pub(crate) fn start_scripted(
+        &self,
+        scope: ScopeId,
+        request: ProcessRequest,
+    ) -> BoxFuture<'static, Result<ScriptedProcess, RuntimeFailure>> {
         let mut state = self
             .state
             .lock()
@@ -833,20 +858,16 @@ impl ProcessService for ScriptedProcessService {
             StartBehavior::Factory(factory) => {
                 let factory = Arc::clone(factory);
                 drop(state);
-                let result = factory(scope, request)
-                    .map(|process| Box::new(process) as Box<dyn ProcessHandle>);
+                let result = factory(scope, request);
                 Box::pin(async move { result })
             }
             StartBehavior::Queue(queue) => {
-                let result = queue
-                    .pop_front()
-                    .unwrap_or_else(|| {
-                        Err(RuntimeFailure::new(SafeDiagnostic::new(
-                            "swallowtail.testkit.scripted_process_exhausted",
-                            "ScriptedProcessService has no remaining scripted processes",
-                        )))
-                    })
-                    .map(|process| Box::new(process) as Box<dyn ProcessHandle>);
+                let result = queue.pop_front().unwrap_or_else(|| {
+                    Err(RuntimeFailure::new(SafeDiagnostic::new(
+                        "swallowtail.testkit.scripted_process_exhausted",
+                        "ScriptedProcessService has no remaining scripted processes",
+                    )))
+                });
                 Box::pin(async move { result })
             }
         }

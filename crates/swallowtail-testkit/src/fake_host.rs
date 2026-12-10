@@ -790,6 +790,7 @@ pub struct FakeHost {
     clock: Arc<FakeClock>,
     tasks: Arc<FakeTaskService>,
     processes: Arc<ScriptedProcessService>,
+    durable_store: Option<Arc<crate::FakeDurableStore>>,
     credentials: Arc<FakeCredentialService>,
     network: Arc<FakeNetworkService>,
     blocking: Arc<FakeBlockingWorkService>,
@@ -819,6 +820,7 @@ impl FakeHost {
             clock: Arc::new(FakeClock::default()),
             tasks,
             processes: Arc::new(ScriptedProcessService::new()),
+            durable_store: None,
             credentials: Arc::new(FakeCredentialService::delegated()),
             network: Arc::new(FakeNetworkService::authorizing(
                 AuthorizedEndpoint::new("https://fixture.example/v1")
@@ -846,6 +848,13 @@ impl FakeHost {
     #[must_use]
     pub fn with_process_service(mut self, processes: Arc<ScriptedProcessService>) -> Self {
         self.processes = processes;
+        self
+    }
+
+    /// Opts into durable-store launches without granting deletion authority.
+    #[must_use]
+    pub fn with_durable_store(mut self, durable_store: Arc<crate::FakeDurableStore>) -> Self {
+        self.durable_store = Some(durable_store);
         self
     }
 
@@ -915,13 +924,17 @@ impl FakeHost {
     /// Builds a [`HostServices`] registry wired to every configured fake service.
     #[must_use]
     pub fn services(&self) -> HostServices {
-        HostServices::new(self.host_id.clone())
+        let services = HostServices::new(self.host_id.clone())
             .with_time(self.clock.clone())
             .with_task(self.tasks.clone())
             .with_process(self.processes.clone())
             .with_credential(self.credentials.clone())
             .with_network(self.network.clone())
-            .with_blocking_work(self.blocking.clone())
+            .with_blocking_work(self.blocking.clone());
+        match &self.durable_store {
+            Some(store) => services.with_durable_store(store.clone()),
+            None => services,
+        }
     }
 }
 

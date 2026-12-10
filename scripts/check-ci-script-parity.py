@@ -101,6 +101,10 @@ EFFIGY_ONLY: dict[str, str] = {
         "local entry for validate:claude-agent-sdk-trusted-native; the SDK240 "
         "workflow calls that selector, not this wrapper"
     ),
+    "scripts/run-stress.sh": (
+        "fail-closed Nextest stress wrapper behind test:stress; hosted CI "
+        "runs whole suites without it"
+    ),
     "scripts/tests/claude-agent-sdk-startup-lookup.py": (
         "self-test behind validate:claude-agent-sdk-startup-lookup; no workflow runs it"
     ),

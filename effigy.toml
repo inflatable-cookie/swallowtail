@@ -297,6 +297,12 @@ group = "QA"
 description = "Run the full workspace nextest suite through the owned Cargo target."
 visibility = "public"
 
+[tasks."test:stress"]
+run = "bash scripts/run-stress.sh {args}"
+group = "Validate"
+description = "Run Nextest stress iterations through Oxide and fail unless every iteration passed (required for stress claims)."
+visibility = "public"
+
 [tasks."validate:sdk-usage-projection"]
 run = "bash scripts/oxide-rust.sh nextest run --locked --profile process-unfiltered -p swallowtail-adapter-claude-agent --lib --test claude_agent_sdk_driver --test claude_agent_sdk_sidecar_asset -E 'test(/usage|turn_end_rejects_malformed_or_missing_usage_counts|qualified_corpora_decode|first_turn_init_rejections_expose_their_fixed_sidecar_code|bash_is_host_mediated_in_every_permission_mode_with_bounded_views|a_two_turn_editing_session_writes_only_what_the_host_admitted|a_declared_stdio_mcp_server_connects_and_its_tool_is_mediated/)'"
 group = "Validate"

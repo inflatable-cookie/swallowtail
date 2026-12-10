@@ -128,6 +128,7 @@ SCRIPT_CLASSES = {
     "scripts/validation/package-scope.sh": "switched",
     "scripts/check-public-api.sh": "delegated",
     "scripts/run-claude-agent-sdk-trusted-native.sh": "switched",
+    "scripts/run-stress.sh": "switched",
     "scripts/run-with-owned-cargo-target.sh": "private-build",
     "scripts/verify-affected-packages.sh": "foreign-workspace",
     "scripts/verify-lease-api-fixture.sh": "foreign-workspace",

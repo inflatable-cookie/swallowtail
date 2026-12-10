@@ -961,4 +961,44 @@ rm -rf "$validation_consumer_fixture"
 printf 'validation selector argument and archive-scope tests passed\n'
 printf 'consumer-proof selection and resolved-identity fixtures passed\n'
 
+# Fail-closed stress summary proof. The Nextest child exits 0 even when
+# stress iterations fail, so the wrapper must fail on anything but an exact
+# all-passed summary. These fixtures stay hermetic through --check: no Oxide
+# lease, no build, no network.
+if ! bash scripts/run-stress.sh --check scripts/tests/fixtures/stress-pass.txt 10 \
+  | grep -q 'stress summary passed: 10/10 stress run iterations: 10 passed'; then
+  printf 'stress wrapper rejected the all-pass fixture\n' >&2
+  exit 1
+fi
+validation_expect_failure \
+  "stress run failed" \
+  bash scripts/run-stress.sh --check scripts/tests/fixtures/stress-fail.txt 10
+validation_expect_failure \
+  "stress summary missing or unparseable" \
+  bash scripts/run-stress.sh --check scripts/tests/fixtures/stress-missing.txt 10
+validation_expect_failure \
+  "stress run failed" \
+  bash scripts/run-stress.sh --check scripts/tests/fixtures/stress-pass.txt 5
+validation_expect_failure \
+  "usage:" \
+  bash scripts/run-stress.sh
+validation_expect_failure \
+  "usage:" \
+  bash scripts/run-stress.sh --check
+validation_expect_failure \
+  "needs a positive integer count" \
+  bash scripts/run-stress.sh --check scripts/tests/fixtures/stress-pass.txt 0
+validation_expect_failure \
+  "needs a positive integer count" \
+  bash scripts/run-stress.sh swallowtail-core 'test(foo)' 0
+if ! rg -q '^\[tasks\."test:stress"\]' effigy.toml; then
+  printf 'test:stress selector is missing from effigy.toml\n' >&2
+  exit 1
+fi
+if ! rg -q 'run = "bash scripts/run-stress.sh \{args\}"' effigy.toml; then
+  printf 'test:stress selector does not route through run-stress.sh\n' >&2
+  exit 1
+fi
+printf 'stress summary fixtures passed\n'
+
 python3 -B scripts/tests/nextest-filters.py

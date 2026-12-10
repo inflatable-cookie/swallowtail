@@ -45,6 +45,24 @@ It does not infer scope from the worktree or filter tests within a package.
 Despite its name, `validate:focused` runs whole package suites. It is not a
 per-task default; reserve it for milestone package proof.
 
+## Stress Proof
+
+Nextest exits 0 even when stress iterations fail (`--stress-count N`), so a
+stress claim must never rest on the child status or on reading the summary
+by eye. The required way to make a stress claim in a brief or PR is:
+
+```sh
+effigy test:stress <package> <filter> [count]
+```
+
+The selector runs Nextest stress through the Oxide route and fails unless
+the captured output contains the exact all-passed summary
+`N/N stress run iterations: N passed` with every iteration passed. A
+missing or unparseable summary fails closed, as does a total that disagrees
+with the requested count (default 10). The wrapper streams the Nextest
+output while it runs and then checks the saved log, so the proof is the
+parsed summary, not the exit status the child returned.
+
 ## Affected Archive Proof
 
 When a card requires package evidence:

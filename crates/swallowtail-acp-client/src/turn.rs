@@ -828,6 +828,30 @@ impl TurnCancellation {
             requested: AtomicBool::new(false),
         }
     }
+
+    // The caller holds the dispatch lock and has checked the turn generation.
+    async fn request_current(&self) -> Result<CancellationAcknowledgement, RuntimeFailure> {
+        if self.requested.load(Ordering::SeqCst) {
+            return Ok(CancellationAcknowledgement::AlreadyRequested);
+        }
+        self.turn.mark_cancelled();
+        self.connection
+            .notify("session/cancel", json!({"sessionId": self.session_id}))
+            .await?;
+        self.requested.store(true, Ordering::SeqCst);
+        Ok(CancellationAcknowledgement::Requested)
+    }
+
+    async fn stop_for_close(&self) {
+        if self.turn.is_finished() {
+            return;
+        }
+        let _dispatch = self.connection.turn_dispatch.lock().await;
+        if self.connection.is_current_turn(&self.turn) {
+            let _ = self.request_current().await;
+            let _ = self.connection.cancel_session().await;
+        }
+    }
 }
 
 impl CancellationControl for TurnCancellation {
@@ -837,43 +861,15 @@ impl CancellationControl for TurnCancellation {
 
     fn request(&self) -> BoxFuture<'_, Result<CancellationAcknowledgement, RuntimeFailure>> {
         Box::pin(async move {
-            if self.requested.swap(true, Ordering::SeqCst) {
+            if self.turn.is_finished() {
                 return Ok(CancellationAcknowledgement::AlreadyRequested);
             }
-            // The flag stands for "the cancel notification went out". A failed
-            // or dropped send clears it so the caller can try again.
-            let mut sending = RequestedGuard::armed(&self.requested);
-            self.turn.mark_cancelled();
-            self.connection
-                .notify("session/cancel", json!({"sessionId": self.session_id}))
-                .await?;
-            sending.disarm();
-            Ok(CancellationAcknowledgement::Requested)
+            let _dispatch = self.connection.turn_dispatch.lock().await;
+            if !self.connection.is_current_turn(&self.turn) {
+                return Ok(CancellationAcknowledgement::AlreadyRequested);
+            }
+            self.request_current().await
         })
-    }
-}
-
-/// Clears a cancellation flag on drop unless the send it guards completed.
-struct RequestedGuard<'a> {
-    flag: &'a AtomicBool,
-    armed: bool,
-}
-
-impl<'a> RequestedGuard<'a> {
-    fn armed(flag: &'a AtomicBool) -> Self {
-        Self { flag, armed: true }
-    }
-
-    fn disarm(&mut self) {
-        self.armed = false;
-    }
-}
-
-impl Drop for RequestedGuard<'_> {
-    fn drop(&mut self) {
-        if self.armed {
-            self.flag.store(false, Ordering::SeqCst);
-        }
     }
 }
 
@@ -882,7 +878,7 @@ pub struct AcpTurnHandle {
     runtime_id: RuntimeTurnId,
     events: Option<BoxEventStream>,
     terminal: Option<BoxFuture<'static, TerminalOutcome>>,
-    cancellation: TurnCancellation,
+    cancellation: Arc<TurnCancellation>,
     active: ActiveSlot,
     diagnostics: AcpDiagnostics,
 }
@@ -892,7 +888,7 @@ impl AcpTurnHandle {
         runtime_id: RuntimeTurnId,
         events: BoxEventStream,
         terminal: TerminalOutcomeFuture,
-        cancellation: TurnCancellation,
+        cancellation: Arc<TurnCancellation>,
         active: ActiveSlot,
         diagnostics: AcpDiagnostics,
     ) -> Self {
@@ -921,7 +917,7 @@ impl TurnHandle for AcpTurnHandle {
     }
 
     fn cancellation(&self) -> &dyn CancellationControl {
-        &self.cancellation
+        self.cancellation.as_ref()
     }
 
     fn take_terminal_outcome(&mut self) -> Option<BoxFuture<'static, TerminalOutcome>> {
@@ -930,10 +926,7 @@ impl TurnHandle for AcpTurnHandle {
 
     fn close(self: Box<Self>) -> BoxFuture<'static, CleanupOutcome> {
         Box::pin(async move {
-            if !self.cancellation.turn.is_finished() {
-                let _ = self.cancellation.request().await;
-                let _ = self.cancellation.connection.cancel_session().await;
-            }
+            self.cancellation.stop_for_close().await;
             let active = {
                 let mut slot = self.active.lock_unpoisoned();
                 if slot

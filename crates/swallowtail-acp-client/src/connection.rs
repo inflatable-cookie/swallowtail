@@ -2,6 +2,7 @@ use crate::diagnostics::AcpDiagnostics;
 use crate::transport::{AcpTransport, AcpTransportReader, AcpTransportWriter, ReadStep};
 use crate::turn::AcpTurnSink;
 use futures_channel::oneshot;
+use futures_util::lock::Mutex as AsyncMutex;
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -44,7 +45,7 @@ pub enum SessionUpdateDisposition {
 pub enum RequestDisposition {
     /// The hook handled the request and wrote any JSON-RPC response itself.
     Handled,
-    /// Use the standard ACP reject-permission flow (observe permission, send `session/cancel`, reply `cancelled`).
+    /// Use the standard ACP reject-permission flow (observe permission, reply `cancelled`, send `session/cancel`).
     RejectPermission,
     /// Reply with `-32601 Method not found` and fail the connection with `callback_unsupported`.
     Unsupported,
@@ -159,6 +160,9 @@ pub struct AcpConnection {
     pending: Mutex<PendingState>,
     session_id: Mutex<Option<String>>,
     active_turn: Mutex<Option<Arc<dyn AcpTurnSink>>>,
+    // The wire has only a session ID, so a new turn cannot register while a
+    // previous turn's cancellation is being dispatched.
+    pub(crate) turn_dispatch: AsyncMutex<()>,
     cleanup: Mutex<Option<CleanupOutcome>>,
 }
 
@@ -187,6 +191,7 @@ impl AcpConnection {
             }),
             session_id: Mutex::new(None),
             active_turn: Mutex::new(None),
+            turn_dispatch: AsyncMutex::new(()),
             cleanup: Mutex::new(None),
         })
     }
@@ -377,12 +382,33 @@ impl AcpConnection {
 
     /// Registers an active turn sink on this connection, rejecting concurrent active turns.
     pub fn set_active_turn(&self, turn: Arc<dyn AcpTurnSink>) -> Result<(), RuntimeFailure> {
+        let _dispatch = self
+            .turn_dispatch
+            .try_lock()
+            .ok_or_else(self.diagnostics.turn_active)?;
+        self.install_active_turn(turn)
+    }
+
+    pub(crate) async fn register_active_turn(
+        &self,
+        turn: Arc<dyn AcpTurnSink>,
+    ) -> Result<(), RuntimeFailure> {
+        let _dispatch = self.turn_dispatch.lock().await;
+        self.install_active_turn(turn)
+    }
+
+    fn install_active_turn(&self, turn: Arc<dyn AcpTurnSink>) -> Result<(), RuntimeFailure> {
         let mut active = self.active_turn.lock_unpoisoned();
         if active.as_ref().is_some_and(|active| !active.is_finished()) {
             return Err((self.diagnostics.turn_active)());
         }
         *active = Some(turn);
         Ok(())
+    }
+
+    pub(crate) fn is_current_turn(&self, turn: &Arc<dyn AcpTurnSink>) -> bool {
+        self.active_turn()
+            .is_some_and(|current| Arc::ptr_eq(&current, turn) && !turn.is_finished())
     }
 
     /// Returns the currently registered active turn sink, if any.
@@ -597,7 +623,7 @@ impl AcpConnection {
     }
 
     /// Standard ACP reject-permission handler: validates payload, records observation,
-    /// sends `session/cancel`, and replies with `{"outcome": {"outcome": "cancelled"}}`.
+    /// replies with `{"outcome": {"outcome": "cancelled"}}`, then sends `session/cancel`.
     pub async fn reject_permission(&self, id: Value, params: &Value) -> Result<(), RuntimeFailure> {
         self.verify_session(params)?;
         let options = params
@@ -616,9 +642,9 @@ impl AcpConnection {
             .active_turn()
             .ok_or_else(self.diagnostics.permission_without_turn)?;
         turn.observe_permission_with_tool_call(&id, tool_call_id)?;
-        self.notify("session/cancel", json!({"sessionId": turn.session_id()}))
-            .await?;
         self.send_result(id, json!({"outcome": {"outcome": "cancelled"}}))
+            .await?;
+        self.notify("session/cancel", json!({"sessionId": turn.session_id()}))
             .await
     }
 }

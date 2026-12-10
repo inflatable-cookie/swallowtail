@@ -80,6 +80,8 @@ fn test_resource_lease() -> ResourceLease {
 
 use swallowtail_testkit::{FakeTaskService, ScriptedProcess};
 
+mod session_lifecycle;
+
 #[test]
 fn closed_connection_rejects_new_requests_atomically() {
     block_on(async {
@@ -1439,6 +1441,9 @@ fn a_failed_cancel_notification_is_retried_by_the_next_request() {
         let turn = Arc::new(StubTurn {
             cancelled: AtomicBool::new(false),
         });
+        connection
+            .set_active_turn(Arc::clone(&turn) as Arc<dyn AcpTurnSink>)
+            .expect("active turn registers");
         let cancellation =
             TurnCancellation::new(connection, "sess-1".to_owned(), Arc::clone(&turn) as _);
 

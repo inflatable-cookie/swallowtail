@@ -2081,6 +2081,7 @@ dependencies = [
  "futures-channel",
  "futures-core",
  "futures-executor",
+ "futures-util",
  "serde_json",
  "swallowtail-core",
  "swallowtail-protocol-acp",

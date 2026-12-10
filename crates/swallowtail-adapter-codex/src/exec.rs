@@ -1,9 +1,10 @@
 use crate::exec_events::ExecEventParser;
 use crate::exec_handle::{CodexExecRunHandle, ProcessCancellation};
 use crate::exec_input::{SharedExecMaterializations, prepare};
-use crate::exec_pump::{cleanup_failed_start, pump};
+use crate::exec_pump::{process_cleanup_diagnostic, pump};
+use crate::exec_validation::validate;
 use crate::model_verbosity::CodexModelVerbosity;
-use crate::process_close::{AppServerTask, close_budget};
+use crate::process_close::{AppServerTask, close_budget, force_cleanup};
 use crate::selection::{classify_exec_plan, codex_exec_claim};
 use std::sync::Arc;
 use swallowtail_core::{
@@ -12,13 +13,15 @@ use swallowtail_core::{
     TransportFamilyId,
 };
 use swallowtail_runtime::{
-    BoxFuture, EnvironmentRef, ExecutableRef, HostServices, ProcessHandle, ProcessInputChunk,
-    ProcessRequest, RunHandle, RuntimeEvent, RuntimeEventKind, RuntimeFailure, RuntimeRunId,
-    ScopeId, StructuredRunDriver, StructuredRunRequest, runtime_event_channel,
-    terminal_outcome_channel,
+    BoxFuture, ControlPriority, Controlled, DeadlineObservation, EnvironmentRef, ExecutableRef,
+    HostServices, ProcessHandle, ProcessInputChunk, ProcessRequest, RunHandle, RuntimeEvent,
+    RuntimeEventKind, RuntimeFailure, RuntimeRunId, ScopeId, StructuredRunDriver,
+    StructuredRunRequest, race_with_controls, runtime_event_channel, terminal_outcome_channel,
 };
 
 const EVENT_CAPACITY: usize = 256;
+
+pub(crate) type ExecDeadline = Option<BoxFuture<'static, DeadlineObservation>>;
 
 /// Low-level driver for one-shot Codex exec JSONL runs.
 pub struct CodexExecDriver {
@@ -139,14 +142,28 @@ impl CodexExecDriver {
             .expect("request id produces a non-empty run id");
         let parser = ExecEventParser::for_plan(run_id.clone(), &plan)?;
         let (event_sender, event_stream) = runtime_event_channel(EVENT_CAPACITY)?;
-        let prepared = prepare(
+        validate(
             &plan,
+            &request,
+            &services,
+            behavior,
+            model,
+            self.model_verbosity,
+        )?;
+        let mut deadline = request.deadline().map(|deadline| {
+            services
+                .time()
+                .expect("validated time service is present")
+                .wait_until(deadline)
+        });
+        let prepared = prepare(
             &request,
             &services,
             &scope,
             model,
             behavior,
             self.model_verbosity,
+            &mut deadline,
         )
         .await?;
         let (arguments, materializations) = prepared.into_parts();
@@ -156,30 +173,37 @@ impl CodexExecDriver {
             .with_arguments(arguments)
             .with_environment([self.environment.clone()])
             .with_working_resource(working_resource.clone());
-        let process: Arc<dyn ProcessHandle> =
-            match process_service.start(scope.clone(), process_request).await {
-                Ok(process) => Arc::from(process),
-                Err(error) => {
-                    let _ = materializations.release().await;
-                    return Err(error);
-                }
-            };
-        if let Err(error) = write_prompt(process.as_ref(), &request).await {
-            cleanup_failed_start(process.as_ref(), &services).await;
-            let _ = materializations.release().await;
-            return Err(error);
+        let process: Arc<dyn ProcessHandle> = match before_deadline(&mut deadline, async {
+            process_service.start(scope.clone(), process_request).await
+        })
+        .await
+        {
+            Ok(process) => Arc::from(process),
+            Err(error) => {
+                return Err(error.with_cleanup(materializations.release().await));
+            }
+        };
+        if let Err(error) = write_prompt(process.as_ref(), &request, &mut deadline).await {
+            return Err(cleanup_failed_start(
+                error,
+                process.as_ref(),
+                &materializations,
+                &services,
+            )
+            .await);
         }
-
-        let deadline = request.deadline().map(|deadline| {
-            services
-                .time()
-                .expect("validated time service is present")
-                .wait_until(deadline)
-        });
-        if let Err(error) = event_sender.send(RuntimeEvent::new(0, RuntimeEventKind::Started)) {
-            cleanup_failed_start(process.as_ref(), &services).await;
-            let _ = materializations.release().await;
-            return Err(error);
+        if let Err(error) = before_deadline(&mut deadline, async {
+            event_sender.send(RuntimeEvent::new(0, RuntimeEventKind::Started))
+        })
+        .await
+        {
+            return Err(cleanup_failed_start(
+                error,
+                process.as_ref(),
+                &materializations,
+                &services,
+            )
+            .await);
         }
         let (terminal_sender, terminal_future) = terminal_outcome_channel();
         let cancellation = Arc::new(ProcessCancellation::new(Arc::clone(&process)));
@@ -212,9 +236,13 @@ impl CodexExecDriver {
         let task = match task {
             Ok(task) => task,
             Err(error) => {
-                cleanup_failed_start(process.as_ref(), &services).await;
-                let _ = materializations.release().await;
-                return Err(error);
+                return Err(cleanup_failed_start(
+                    error,
+                    process.as_ref(),
+                    &materializations,
+                    &services,
+                )
+                .await);
             }
         };
         let budget = close_budget(&services, request.deadline());
@@ -233,13 +261,47 @@ impl CodexExecDriver {
 async fn write_prompt(
     process: &dyn ProcessHandle,
     request: &StructuredRunRequest,
+    deadline: &mut ExecDeadline,
 ) -> Result<(), RuntimeFailure> {
-    process
-        .write_stdin(ProcessInputChunk::new(
-            request.content().as_str().as_bytes().to_vec(),
-        ))
-        .await?;
-    process.close_stdin().await
+    before_deadline(deadline, async {
+        process
+            .write_stdin(ProcessInputChunk::new(
+                request.content().as_str().as_bytes().to_vec(),
+            ))
+            .await
+    })
+    .await?;
+    before_deadline(deadline, async { process.close_stdin().await }).await
+}
+
+pub(crate) async fn before_deadline<T>(
+    deadline: &mut ExecDeadline,
+    work: impl Future<Output = Result<T, RuntimeFailure>>,
+) -> Result<T, RuntimeFailure> {
+    match race_with_controls(
+        work,
+        None,
+        deadline.as_mut(),
+        ControlPriority::ControlsFirst,
+    )
+    .await
+    {
+        Controlled::Completed(result) => result,
+        Controlled::Deadline | Controlled::Cancelled => Err(failure(
+            "swallowtail.codex.exec.start_timed_out",
+            "Codex exec deadline elapsed during startup",
+        )),
+    }
+}
+
+async fn cleanup_failed_start(
+    error: RuntimeFailure,
+    process: &dyn ProcessHandle,
+    materializations: &SharedExecMaterializations,
+    services: &HostServices,
+) -> RuntimeFailure {
+    let process = force_cleanup(process, services, process_cleanup_diagnostic).await;
+    error.with_cleanup(process.merge(materializations.release().await))
 }
 
 pub(crate) fn failure(code: &'static str, message: impl Into<String>) -> RuntimeFailure {

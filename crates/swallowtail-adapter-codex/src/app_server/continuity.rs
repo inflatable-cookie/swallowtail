@@ -1,6 +1,5 @@
 use super::{CodexAppServerDriver, validate_app_server_plan};
-use crate::process_close::close_budget;
-use crate::process_close::{AppServerTask, CloseBudget};
+use crate::process_close::{AppServerTask, CloseBudget, close_budget, force_cleanup};
 use crate::rpc::{RpcConnection, failure};
 use crate::selection::{CodexAppServerBehavior, classify_app_server_plan};
 use crate::session_replay::{MAXIMUM_REPLAY_BYTES, MAXIMUM_REPLAY_ITEMS};
@@ -9,13 +8,13 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use swallowtail_core::{
     Capability, CapabilityConstraint, ModelCatalogEntry, ModelId, ModelMetadata, PreflightPlan,
-    ReasoningMetadata, ReasoningMode,
+    ReasoningMetadata, ReasoningMode, SafeDiagnostic,
 };
 use swallowtail_runtime::{
-    CleanupOutcome, ExecutableRef, HostServices, ProcessHandle, ProcessRequest, RequestId,
-    RuntimeFailure, ScopeId, WorkingResourceRef,
+    BoxFuture, CleanupOutcome, ControlPriority, Controlled, DeadlineObservation, ExecutableRef,
+    HostServices, ProcessHandle, ProcessRequest, RequestId, RuntimeFailure, ScopeId,
+    WorkingResourceRef, race_with_controls,
 };
-use swallowtail_runtime::{Controlled, race_controls};
 
 /// Upper bound on `model/list` pages, so a server that keeps issuing cursors
 /// cannot keep one discovery call running indefinitely.
@@ -56,6 +55,35 @@ pub(crate) const INITIALIZE_TIMED_OUT: (&str, &str) = (
     "Codex app-server initialization timed out",
 );
 
+struct ConnectionStartControl<'a> {
+    cancelled: Option<BoxFuture<'a, ()>>,
+    deadline: Option<BoxFuture<'static, DeadlineObservation>>,
+    timed_out: (&'static str, &'static str),
+}
+
+impl ConnectionStartControl<'_> {
+    async fn run<T>(
+        &mut self,
+        work: impl Future<Output = Result<T, RuntimeFailure>>,
+    ) -> Result<T, RuntimeFailure> {
+        match race_with_controls(
+            work,
+            self.cancelled.as_mut(),
+            self.deadline.as_mut(),
+            ControlPriority::ControlsFirst,
+        )
+        .await
+        {
+            Controlled::Completed(result) => result,
+            Controlled::Cancelled => Err(failure(
+                "swallowtail.codex.app_server.initialize_cancelled",
+                "Codex app-server initialization was cancelled",
+            )),
+            Controlled::Deadline => Err(failure(self.timed_out.0, self.timed_out.1)),
+        }
+    }
+}
+
 impl CodexAppServerDriver {
     pub(crate) fn validate_plan(
         &self,
@@ -81,9 +109,6 @@ impl CodexAppServerDriver {
         services: &HostServices,
         bound: InitBound<'_>,
     ) -> Result<(Arc<RpcConnection>, AppServerTask), RuntimeFailure> {
-        let (connection, task) = self
-            .spawn_connection(plan, behavior, scope, working_resource, services)
-            .await?;
         let deadline = match bound.deadline {
             Some(deadline) => Some(
                 services
@@ -98,39 +123,54 @@ impl CodexAppServerDriver {
             ),
             None => None,
         };
-        let initialized = race_controls(
-            connection.initialize(bound.experimental_api),
-            bound.cancellation,
+        let mut controls = ConnectionStartControl {
+            cancelled: bound
+                .cancellation
+                .map(swallowtail_runtime::ImmediateCancellation::wait_requested),
             deadline,
-        )
-        .await;
-        let error = match initialized {
-            Controlled::Completed(Ok(())) => return Ok((connection, task)),
-            Controlled::Completed(Err(error)) => error,
-            Controlled::Cancelled => failure(
-                "swallowtail.codex.app_server.initialize_cancelled",
-                "Codex app-server initialization was cancelled",
-            ),
-            Controlled::Deadline => failure(bound.timed_out.0, bound.timed_out.1),
+            timed_out: bound.timed_out,
         };
-        let _ = cancel_connection(
-            &connection,
-            task,
-            close_budget(services, bound.deadline),
-            "swallowtail.codex.app_server.cancel_cleanup_failed",
-            "Codex app-server cancellation cleanup failed",
-        )
-        .await;
-        Err(error)
+        let (connection, task) = self
+            .spawn_connection(
+                plan,
+                behavior,
+                scope,
+                working_resource,
+                services,
+                &mut controls,
+            )
+            .await?;
+        if let Err(error) = controls
+            .run(connection.initialize(bound.experimental_api))
+            .await
+        {
+            let cleanup = task
+                .close_bounded(
+                    close_budget(services, None),
+                    Some(connection.cancel_session()),
+                    || connection.abort_pump(),
+                )
+                .await;
+            let cleanup =
+                if matches!(cleanup.stop, Some(Ok(()))) && !cleanup.aborted && cleanup.join.is_ok()
+                {
+                    connection.cleanup_outcome()
+                } else {
+                    CleanupOutcome::Failed(start_cleanup_diagnostic())
+                };
+            return Err(error.with_cleanup(cleanup));
+        }
+        Ok((connection, task))
     }
 
-    pub(crate) async fn spawn_connection(
+    async fn spawn_connection(
         &self,
         plan: &PreflightPlan,
         behavior: CodexAppServerBehavior,
         scope: ScopeId,
         working_resource: Option<WorkingResourceRef>,
         services: &HostServices,
+        controls: &mut ConnectionStartControl<'_>,
     ) -> Result<(Arc<RpcConnection>, AppServerTask), RuntimeFailure> {
         services.require_execution_host(plan.execution_host_id())?;
         let task_service = services.task().cloned().ok_or_else(|| {
@@ -152,11 +192,10 @@ impl CodexAppServerDriver {
         if let Some(resource) = working_resource {
             process_request = process_request.with_working_resource(resource);
         }
-        let process: Arc<dyn ProcessHandle> = Arc::from(
-            process_service
-                .start(scope.clone(), process_request)
-                .await?,
-        );
+        let process = controls
+            .run(async { process_service.start(scope.clone(), process_request).await })
+            .await?;
+        let process: Arc<dyn ProcessHandle> = Arc::from(process);
         let connection = RpcConnection::new(Arc::clone(&process), services.clone());
         let pump_connection = Arc::clone(&connection);
         let task = match AppServerTask::spawn(
@@ -166,9 +205,9 @@ impl CodexAppServerDriver {
         ) {
             Ok(task) => task,
             Err(error) => {
-                let _ = process.force_stop().await;
-                let _ = process.wait().await;
-                return Err(error);
+                let cleanup =
+                    force_cleanup(process.as_ref(), services, start_cleanup_diagnostic).await;
+                return Err(error.with_cleanup(cleanup));
             }
         };
         Ok((connection, task))
@@ -188,6 +227,13 @@ impl CodexAppServerDriver {
         })
         .await
     }
+}
+
+fn start_cleanup_diagnostic() -> SafeDiagnostic {
+    SafeDiagnostic::new(
+        "swallowtail.codex.app_server.start_cleanup_failed",
+        "Codex app-server startup cleanup failed",
+    )
 }
 
 /// Walks `model/list` pages through `fetch_page`, bounding both the page count
@@ -342,7 +388,7 @@ pub(crate) async fn close_connection(
         .join_or_escalate_with_abort(connection.process(), budget, || connection.abort_pump())
         .await;
     if close.is_err() || join.is_err() {
-        CleanupOutcome::Failed(swallowtail_core::SafeDiagnostic::new(
+        CleanupOutcome::Failed(SafeDiagnostic::new(
             "swallowtail.codex.app_server.close_failed",
             "Codex app-server connection cleanup failed",
         ))
@@ -361,10 +407,7 @@ pub(crate) async fn cancel_connection(
     match connection.cancel_session().await {
         Ok(()) => {
             if task.join().await.is_err() {
-                CleanupOutcome::Failed(swallowtail_core::SafeDiagnostic::new(
-                    failure_code,
-                    failure_message,
-                ))
+                CleanupOutcome::Failed(SafeDiagnostic::new(failure_code, failure_message))
             } else {
                 connection.cleanup_outcome()
             }
@@ -375,10 +418,7 @@ pub(crate) async fn cancel_connection(
             // (stdin EOF + escalation + pump abort) and still report
             // cancellation failure.
             let _ = close_connection(connection, task, budget).await;
-            CleanupOutcome::Failed(swallowtail_core::SafeDiagnostic::new(
-                failure_code,
-                failure_message,
-            ))
+            CleanupOutcome::Failed(SafeDiagnostic::new(failure_code, failure_message))
         }
     }
 }

@@ -131,7 +131,7 @@ fn catalogue_cancellation_deadline_disconnect_and_cleanup_are_joined() {
         failure.stage(),
         ProviderSessionOperationFailureStage::TimedOut
     );
-    assert!(state.waited());
+    assert!(!state.started());
 
     for (mode, expected_stage) in [
         (

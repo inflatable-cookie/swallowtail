@@ -5,10 +5,11 @@ use futures_util::future::{Either, select};
 use std::future::Future;
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
+use swallowtail_core::SafeDiagnostic;
 use swallowtail_runtime::{
-    BlockingJob, BlockingWorkService, BoxFuture, Deadline, HostServices, JoinedTask,
-    MonotonicInstant, ProcessHandle, RuntimeFailure, ScopeId, ScopedTaskService, TeardownTimer,
-    TimeService,
+    BlockingJob, BlockingWorkService, BoxFuture, CleanupOutcome, Deadline, HostServices,
+    JoinedTask, MonotonicInstant, ProcessHandle, RuntimeFailure, ScopeId, ScopedTaskService,
+    TeardownTimer, TimeService,
 };
 
 /// Grace given to EOF and then to graceful stop when there is no caller deadline.
@@ -16,6 +17,22 @@ const CLOSE_GRACE: Duration = Duration::from_millis(250);
 /// Dedicated teardown budget when waiting for a pump to
 /// settle after a refused `force_stop()`.
 const REFUSED_STOP_BUDGET: Duration = Duration::from_millis(500);
+
+/// Stops a process that has no pump to reap it.
+pub(crate) async fn force_cleanup(
+    process: &dyn ProcessHandle,
+    services: &HostServices,
+    diagnostic: impl FnOnce() -> SafeDiagnostic,
+) -> CleanupOutcome {
+    let mut timer = TeardownTimer::from_services(services, REFUSED_STOP_BUDGET);
+    let stopped = timer.race(async { process.force_stop().await }).await;
+    let waited = timer.race(async { process.wait().await }).await;
+    if matches!(stopped, Some(Ok(()))) && matches!(waited, Some(Ok(_))) {
+        CleanupOutcome::Clean
+    } else {
+        CleanupOutcome::Failed(diagnostic())
+    }
+}
 
 /// The host services a close uses to time its escalation stages.
 pub(crate) struct CloseBudget {
@@ -310,7 +327,7 @@ mod tests {
             let fail = self.requests_fail;
             Box::pin(async move {
                 if fail {
-                    Err(RuntimeFailure::new(swallowtail_core::SafeDiagnostic::new(
+                    Err(RuntimeFailure::new(SafeDiagnostic::new(
                         "test.stop_refused",
                         "stop refused",
                     )))

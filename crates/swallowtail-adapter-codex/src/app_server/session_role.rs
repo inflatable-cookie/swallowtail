@@ -80,8 +80,7 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
             let (connection, task) = match connection {
                 Ok(connection) => connection,
                 Err(error) => {
-                    let _ = access.release().await;
-                    return Err(error);
+                    return Err(error.with_cleanup(access.release().await));
                 }
             };
             let mut params = serde_json::json!({"model": model.as_str()});
@@ -169,8 +168,7 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
             let (connection, task) = match connection {
                 Ok(connection) => connection,
                 Err(error) => {
-                    let _ = access.release().await;
-                    return Err(error);
+                    return Err(error.with_cleanup(access.release().await));
                 }
             };
             let mut params = serde_json::json!({
@@ -261,8 +259,7 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
             let (connection, task) = match connection {
                 Ok(connection) => connection,
                 Err(error) => {
-                    let _ = access.release().await;
-                    return Err(error);
+                    return Err(error.with_cleanup(access.release().await));
                 }
             };
             let mut params = serde_json::json!({

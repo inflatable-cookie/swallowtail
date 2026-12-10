@@ -1,21 +1,18 @@
 use crate::exec_events::ExecEventParser;
 use crate::exec_handle::ProcessCancellation;
 use crate::exec_input::SharedExecMaterializations;
+use crate::process_close::force_cleanup;
 use std::future::{Future, poll_fn};
 use std::sync::Arc;
 use std::task::Poll;
-use std::time::Duration;
 use swallowtail_core::SafeDiagnostic;
 use swallowtail_runtime::{
     BoxFuture, CleanupOutcome, DeadlineObservation, DebugObservationKind, HostServices,
-    ProcessHandle, ProcessOutputChunk, ProcessOutputStream, RuntimeEventSender, RuntimeFailure,
-    TeardownTimer, TerminalOutcome, TerminalStatus,
+    ProcessHandle, ProcessOutputStream, RuntimeEventSender, RuntimeFailure, TerminalOutcome,
+    TerminalStatus,
 };
 
 const ROUTE: &str = "codex.exec";
-/// Dedicated teardown budget for reaping a stopped exec child during forced
-/// cleanup so a refused `force_stop()` or hung `wait()` cannot block forever.
-const CLEANUP_WAIT_BUDGET: Duration = Duration::from_millis(500);
 
 pub(crate) async fn pump(
     process: Arc<dyn ProcessHandle>,
@@ -58,19 +55,25 @@ async fn pump_process(
     services: &HostServices,
 ) -> TerminalOutcome {
     loop {
-        match next_output(process.as_ref(), cancellation, deadline).await {
-            NextOutput::Deadline => {
-                let cleanup = force_cleanup(process.as_ref(), services).await;
+        match race_process(process.read_output(), cancellation, deadline).await {
+            ProcessStep::Deadline => {
+                let cleanup =
+                    force_cleanup(process.as_ref(), services, process_cleanup_diagnostic).await;
                 return TerminalOutcome::new(TerminalStatus::TimedOut, cleanup);
             }
-            NextOutput::Process(Ok(Some(chunk)))
+            ProcessStep::Process(Ok(Some(chunk)))
                 if chunk.stream() == ProcessOutputStream::Stdout =>
             {
                 match parser.push(chunk.bytes()) {
                     Ok(parsed) => {
                         for event in parsed {
                             if events.send(event).is_err() {
-                                let cleanup = force_cleanup(process.as_ref(), services).await;
+                                let cleanup = force_cleanup(
+                                    process.as_ref(),
+                                    services,
+                                    process_cleanup_diagnostic,
+                                )
+                                .await;
                                 return TerminalOutcome::new(
                                     TerminalStatus::RuntimeFailed(SafeDiagnostic::new(
                                         "swallowtail.codex.exec.event_delivery_failed",
@@ -83,7 +86,9 @@ async fn pump_process(
                     }
                     Err(failure) => {
                         emit_protocol_debug(services, &failure, "exec.pump.decode");
-                        let cleanup = force_cleanup(process.as_ref(), services).await;
+                        let cleanup =
+                            force_cleanup(process.as_ref(), services, process_cleanup_diagnostic)
+                                .await;
                         return TerminalOutcome::new(
                             TerminalStatus::RuntimeFailed(failure.diagnostic().clone()),
                             cleanup,
@@ -91,11 +96,12 @@ async fn pump_process(
                     }
                 }
             }
-            NextOutput::Process(Ok(Some(_))) => {}
-            NextOutput::Process(Ok(None)) => break,
-            NextOutput::Process(Err(failure)) => {
+            ProcessStep::Process(Ok(Some(_))) => {}
+            ProcessStep::Process(Ok(None)) => break,
+            ProcessStep::Process(Err(failure)) => {
                 emit_host_process_debug(services, &failure, "exec.pump.read");
-                let cleanup = force_cleanup(process.as_ref(), services).await;
+                let cleanup =
+                    force_cleanup(process.as_ref(), services, process_cleanup_diagnostic).await;
                 return TerminalOutcome::new(
                     TerminalStatus::HostFailed(failure.diagnostic().clone()),
                     cleanup,
@@ -103,7 +109,14 @@ async fn pump_process(
             }
         }
     }
-    let exit = process.wait().await;
+    let exit = match race_process(process.wait(), cancellation, deadline).await {
+        ProcessStep::Process(exit) => exit,
+        ProcessStep::Deadline => {
+            let cleanup =
+                force_cleanup(process.as_ref(), services, process_cleanup_diagnostic).await;
+            return TerminalOutcome::new(TerminalStatus::TimedOut, cleanup);
+        }
+    };
     if cancellation.is_requested() {
         return TerminalOutcome::new(TerminalStatus::Cancelled, cleanup_from_wait(&exit));
     }
@@ -171,51 +184,27 @@ fn emit_host_process_debug(services: &HostServices, error: &RuntimeFailure, stag
     );
 }
 
-enum NextOutput {
-    Process(Result<Option<ProcessOutputChunk>, RuntimeFailure>),
+enum ProcessStep<T> {
+    Process(T),
     Deadline,
 }
 
-async fn next_output(
-    process: &dyn ProcessHandle,
+async fn race_process<T>(
+    work: BoxFuture<'_, T>,
     cancellation: &ProcessCancellation,
     deadline: &mut Option<BoxFuture<'static, DeadlineObservation>>,
-) -> NextOutput {
-    let mut read = process.read_output();
+) -> ProcessStep<T> {
+    let mut work = work;
     poll_fn(|context| {
         if !cancellation.is_requested()
             && let Some(wait) = deadline.as_mut()
             && wait.as_mut().poll(context).is_ready()
         {
-            return Poll::Ready(NextOutput::Deadline);
+            return Poll::Ready(ProcessStep::Deadline);
         }
-        read.as_mut().poll(context).map(NextOutput::Process)
+        work.as_mut().poll(context).map(ProcessStep::Process)
     })
     .await
-}
-
-pub(crate) async fn cleanup_failed_start(process: &dyn ProcessHandle, services: &HostServices) {
-    let _ = force_cleanup(process, services).await;
-}
-
-async fn force_cleanup(process: &dyn ProcessHandle, services: &HostServices) -> CleanupOutcome {
-    let mut timer = TeardownTimer::from_services(services, CLEANUP_WAIT_BUDGET);
-    let Some(force) = timer.race(process.force_stop()).await else {
-        return process_cleanup_failed();
-    };
-    if force.is_err() && !timer.has_clock() {
-        // Without a time service to bound `wait()`, a refused `force_stop()`
-        // leaves the child running; do not hang indefinitely waiting for exit.
-        return process_cleanup_failed();
-    }
-    let Some(wait) = timer.race(process.wait()).await else {
-        return process_cleanup_failed();
-    };
-    if force.is_err() || wait.is_err() {
-        process_cleanup_failed()
-    } else {
-        CleanupOutcome::Clean
-    }
 }
 
 fn cleanup_from_wait(
@@ -229,10 +218,14 @@ fn cleanup_from_wait(
 }
 
 fn process_cleanup_failed() -> CleanupOutcome {
-    CleanupOutcome::Failed(SafeDiagnostic::new(
+    CleanupOutcome::Failed(process_cleanup_diagnostic())
+}
+
+pub(crate) fn process_cleanup_diagnostic() -> SafeDiagnostic {
+    SafeDiagnostic::new(
         "swallowtail.codex.exec.process_cleanup_failed",
         "Codex exec process cleanup failed",
-    ))
+    )
 }
 
 fn with_cleanup(outcome: TerminalOutcome, materialization: CleanupOutcome) -> TerminalOutcome {
@@ -285,7 +278,7 @@ mod tests {
 
     #[test]
     fn force_cleanup_bounds_refused_force_stop_with_teardown_budget() {
-        use super::force_cleanup;
+        use super::{force_cleanup, process_cleanup_diagnostic};
         use std::sync::Arc;
         use swallowtail_core::ExecutionHostId;
         use swallowtail_runtime::{HostServices, RuntimeFailure};
@@ -303,8 +296,11 @@ mod tests {
             ExecutionHostId::new("codex.exec.cleanup-budget-test").expect("host id"),
         )
         .with_time(Arc::new(FakeClock::immediate_at(0)));
-        let outcome =
-            futures_executor::block_on(force_cleanup(&refusing_hung_wait, &services_with_time));
+        let outcome = futures_executor::block_on(force_cleanup(
+            &refusing_hung_wait,
+            &services_with_time,
+            process_cleanup_diagnostic,
+        ));
         assert!(matches!(
             outcome,
             CleanupOutcome::Failed(ref diag) if diag.code() == "swallowtail.codex.exec.process_cleanup_failed"
@@ -313,8 +309,11 @@ mod tests {
         let services_without_time = HostServices::new(
             ExecutionHostId::new("codex.exec.cleanup-notime-test").expect("host id"),
         );
-        let outcome_without_time =
-            futures_executor::block_on(force_cleanup(&refusing_hung_wait, &services_without_time));
+        let outcome_without_time = futures_executor::block_on(force_cleanup(
+            &refusing_hung_wait,
+            &services_without_time,
+            process_cleanup_diagnostic,
+        ));
         assert!(matches!(
             outcome_without_time,
             CleanupOutcome::Failed(ref diag) if diag.code() == "swallowtail.codex.exec.process_cleanup_failed"
@@ -328,8 +327,11 @@ mod tests {
             .with_open_output()
             .with_wait_pending();
 
-        let pending_stop_outcome =
-            futures_executor::block_on(force_cleanup(&pending_stop, &services_with_time));
+        let pending_stop_outcome = futures_executor::block_on(force_cleanup(
+            &pending_stop,
+            &services_with_time,
+            process_cleanup_diagnostic,
+        ));
         assert!(matches!(
             pending_stop_outcome,
             CleanupOutcome::Failed(ref diag) if diag.code() == "swallowtail.codex.exec.process_cleanup_failed"
@@ -338,14 +340,18 @@ mod tests {
         let accepted_stop_hung_wait = futures_executor::block_on(force_cleanup(
             &accepted_stop_hung_wait_process,
             &services_with_time,
+            process_cleanup_diagnostic,
         ));
         assert!(matches!(
             accepted_stop_hung_wait,
             CleanupOutcome::Failed(ref diag) if diag.code() == "swallowtail.codex.exec.process_cleanup_failed"
         ));
 
-        let pending_stop_without_time =
-            futures_executor::block_on(force_cleanup(&pending_stop, &services_without_time));
+        let pending_stop_without_time = futures_executor::block_on(force_cleanup(
+            &pending_stop,
+            &services_without_time,
+            process_cleanup_diagnostic,
+        ));
         assert!(matches!(
             pending_stop_without_time,
             CleanupOutcome::Failed(ref diag) if diag.code() == "swallowtail.codex.exec.process_cleanup_failed"
@@ -354,6 +360,7 @@ mod tests {
         let accepted_stop_hung_wait_without_time = futures_executor::block_on(force_cleanup(
             &accepted_stop_hung_wait_process,
             &services_without_time,
+            process_cleanup_diagnostic,
         ));
         assert!(matches!(
             accepted_stop_hung_wait_without_time,

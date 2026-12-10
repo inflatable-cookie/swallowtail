@@ -27,6 +27,43 @@ fn pre_dispatch_cancellation_starts_no_app_server() {
 }
 
 #[test]
+fn lifecycle_deadline_interrupts_pending_app_server_launch() {
+    use std::task::{Context, Poll, Waker};
+    use swallowtail_testkit::{FakeClock, ScriptedProcessService};
+
+    let prepared_app = prepared(
+        CodexPreparedDriver::AppServer,
+        "0.145.0",
+        &RecordingHostServices::default(),
+        false,
+    );
+    let operation = prepared_app
+        .prepare_archive_session(
+            CodexSessionManagementInput::new(
+                RequestId::new("deadline-during-launch").unwrap(),
+                lifecycle_binding(&prepared_app, "0.145.0"),
+            )
+            .with_deadline(Deadline::at(MonotonicInstant::from_ticks(100))),
+        )
+        .expect("deadline-bound archive prepares");
+    let process = Arc::new(ScriptedProcessService::pending());
+    let clock = Arc::new(FakeClock::at(0));
+    let mut execution = operation.execute(host_services(process.clone()).with_time(clock.clone()));
+    let mut context = Context::from_waker(Waker::noop());
+    assert!(execution.as_mut().poll(&mut context).is_pending());
+    assert_eq!(process.start_count(), 1);
+
+    clock.advance_to(100);
+    let Poll::Ready(Ok(outcome)) = execution.as_mut().poll(&mut context) else {
+        panic!("deadline must end a stalled launch");
+    };
+    assert_eq!(
+        outcome.effect().truth(),
+        ProviderSessionEffectTruth::FailedBeforeEffect
+    );
+}
+
+#[test]
 fn after_dispatch_cancellation_and_deadline_remain_unconfirmed() {
     let prepared_app = prepared(
         CodexPreparedDriver::AppServer,

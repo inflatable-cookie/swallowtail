@@ -160,6 +160,10 @@ Pass `services.clone()` to `prepare_codex` when the same service set will
 execute the resulting profile. The facade never searches `PATH`, chooses a
 credential, or changes host topology.
 
+Custom process services implementing prepared Codex support must provide
+the [executable binding](../knowledge/contracts/037-prepared-consumer-integration.md#version-and-compatibility)
+used by discovery and dispatch.
+
 When a caller already has an explicit timeout duration, the local composition
 can derive the corresponding monotonic deadline without choosing that
 duration:

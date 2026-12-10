@@ -437,7 +437,7 @@ impl fmt::Debug for LocalTrustedRuntime {
     }
 }
 
-fn digest_file(file: &mut File) -> io::Result<[u8; 32]> {
+pub(crate) fn digest_file(file: &mut File) -> io::Result<[u8; 32]> {
     file.seek(SeekFrom::Start(0))?;
     let mut hasher = Sha256::new();
     let mut count = 0u64;

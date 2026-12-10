@@ -140,8 +140,7 @@ impl CodexSessionAccess {
         if let Err(error) =
             validate_session_resource_lease(&scope, policy, working_resource, &lease)
         {
-            let _ = service.release(lease).await;
-            return Err(error);
+            return Err(error.with_cleanup(service.release(lease).await));
         }
         let writable_root = lease
             .filesystem()

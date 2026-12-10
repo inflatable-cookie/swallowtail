@@ -9,8 +9,8 @@ use serde_json::Value;
 use std::sync::Arc;
 use swallowtail_core::{PreflightPlan, SessionRef};
 use swallowtail_runtime::{
-    InteractiveSessionHandle, LoadedSession, RequestId, RuntimeFailure, RuntimeSessionId,
-    SessionResumeBinding,
+    CleanupOutcome, InteractiveSessionHandle, LoadedSession, RequestId, RuntimeFailure,
+    RuntimeSessionId, SessionResumeBinding,
 };
 
 pub(crate) struct PendingSessionOpen {
@@ -53,14 +53,10 @@ impl PendingSessionOpen {
     ) -> Result<Box<dyn InteractiveSessionHandle>, RuntimeFailure> {
         let response = match response {
             Ok(response) => response,
-            Err(error) => {
-                self.abort().await;
-                return Err(error);
-            }
+            Err(error) => return Err(error.with_cleanup(self.abort().await)),
         };
         if let Err(error) = validate_thread_history_bounds(&response) {
-            self.abort().await;
-            return Err(error);
+            return Err(error.with_cleanup(self.abort().await));
         }
         let provider_id = response
             .get("thread")
@@ -69,24 +65,18 @@ impl PendingSessionOpen {
             .map(str::to_owned);
         let provider_id = match provider_id {
             Some(provider_id) => provider_id,
-            None => {
-                self.abort().await;
-                return Err(malformed_response());
-            }
+            None => return Err(malformed_response().with_cleanup(self.abort().await)),
         };
         if expected_provider_id.is_some_and(|expected| expected != provider_id) {
-            self.abort().await;
             return Err(failure(
                 "swallowtail.codex.app_server.resume_provider_mismatch",
                 "Codex app-server resumed a different provider session",
-            ));
+            )
+            .with_cleanup(self.abort().await));
         }
         let provider_ref = match SessionRef::new(&provider_id) {
             Ok(provider_ref) => provider_ref,
-            Err(_) => {
-                self.abort().await;
-                return Err(malformed_response());
-            }
+            Err(_) => return Err(malformed_response().with_cleanup(self.abort().await)),
         };
         let runtime_id =
             RuntimeSessionId::new(format!("codex-app-server:{}", self.request_id.as_str()))
@@ -98,12 +88,7 @@ impl PendingSessionOpen {
             self.access.policy().clone(),
         ) {
             Ok(binding) => binding,
-            Err(error) => {
-                // The started provider session is released before the failure
-                // reaches the caller, so no process or workspace lease survives.
-                self.abort().await;
-                return Err(error);
-            }
+            Err(error) => return Err(error.with_cleanup(self.abort().await)),
         };
         let runtime = self.session_input.into_runtime(
             self.deadline_planned,
@@ -129,24 +114,15 @@ impl PendingSessionOpen {
     ) -> Result<LoadedSession, RuntimeFailure> {
         let response = match response {
             Ok(response) => response,
-            Err(error) => {
-                self.abort().await;
-                return Err(error);
-            }
+            Err(error) => return Err(error.with_cleanup(self.abort().await)),
         };
         let session = match SessionRef::new(expected_provider_id) {
             Ok(session) => session,
-            Err(_) => {
-                self.abort().await;
-                return Err(malformed_response());
-            }
+            Err(_) => return Err(malformed_response().with_cleanup(self.abort().await)),
         };
         let replay = match project_thread_history(&response, &session) {
             Ok(replay) => replay,
-            Err(error) => {
-                self.abort().await;
-                return Err(error);
-            }
+            Err(error) => return Err(error.with_cleanup(self.abort().await)),
         };
         let handle = self
             .finish(plan, Ok(response), Some(expected_provider_id))
@@ -154,8 +130,8 @@ impl PendingSessionOpen {
         Ok(LoadedSession::new(replay, handle))
     }
 
-    async fn abort(self) {
-        let _ = cancel_connection(
+    async fn abort(self) -> CleanupOutcome {
+        let process_cleanup = cancel_connection(
             &self.connection,
             self.task,
             close_budget(self.connection.services(), None),
@@ -163,7 +139,7 @@ impl PendingSessionOpen {
             "Codex app-server cancellation cleanup failed",
         )
         .await;
-        let _ = self.access.release().await;
+        process_cleanup.merge(self.access.release().await)
     }
 }
 

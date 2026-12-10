@@ -8,13 +8,95 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::task::{Context, Poll};
 use support::{FakeProcessService, host_services, host_services_with, plan_with, working_resource};
 use swallowtail_adapter_codex::CodexExecDriver;
-use swallowtail_core::{Capability, CapabilityConstraint, CapabilityRequirement, HostServiceKind};
-use swallowtail_runtime::{
-    AttachmentDescriptor, AttachmentRef, AttachmentRole, BoxFuture, Deadline, DeadlineObservation,
-    EnvironmentRef, MonotonicInstant, OperationContent, RequestId, StructuredRunDriver,
-    StructuredRunRequest, TerminalStatus, TimeService,
+use swallowtail_core::{
+    Capability, CapabilityConstraint, CapabilityRequirement, HostServiceKind, SafeDiagnostic,
 };
-use swallowtail_testkit::{RecordedHostCall, RecordingHostServices};
+use swallowtail_runtime::{
+    AttachmentDescriptor, AttachmentRef, AttachmentRole, BoxFuture, CleanupOutcome, Deadline,
+    DeadlineObservation, EnvironmentRef, MonotonicInstant, OperationContent, RequestId,
+    RuntimeFailure, StructuredRunDriver, StructuredRunRequest, TerminalStatus, TimeService,
+};
+use swallowtail_testkit::{
+    FakeClock, RecordedHostCall, RecordingHostServices, ScriptedProcess, ScriptedProcessService,
+};
+
+#[test]
+fn expired_deadline_prevents_start_and_prompt_delivery() {
+    let (process, state) = FakeProcessService::completed(COMPLETED_JSONL);
+    let services = host_services(process).with_time(Arc::new(FakeClock::at(10)));
+    let result = block_on(driver().start_run(
+        plan_with([], [HostServiceKind::Time]),
+        request("already-expired").with_deadline(Deadline::at(MonotonicInstant::from_ticks(10))),
+        services,
+    ));
+    assert!(!state.started());
+    assert!(state.stdin().is_empty());
+    let Err(error) = result else {
+        panic!("expired request must fail before start")
+    };
+    assert_eq!(
+        error.diagnostic().code(),
+        "swallowtail.codex.exec.start_timed_out"
+    );
+}
+
+#[test]
+fn deadline_interrupts_pending_prompt_and_reaps_the_child() {
+    let process = ScriptedProcess::new().with_write_stdin_pending();
+    let clock = Arc::new(FakeClock::at(0));
+    let services = host_services(Arc::new(ScriptedProcessService::with_process(
+        process.clone(),
+    )))
+    .with_time(clock.clone());
+    let driver = driver();
+    let mut start = driver.start_run(
+        plan_with([], [HostServiceKind::Time]),
+        request("blocked-prompt").with_deadline(Deadline::at(MonotonicInstant::from_ticks(10))),
+        services,
+    );
+    let mut context = Context::from_waker(std::task::Waker::noop());
+    assert!(start.as_mut().poll(&mut context).is_pending());
+    assert_eq!(process.written_stdin().len(), 1);
+    clock.advance_to(10);
+    let Poll::Ready(Err(error)) = start.as_mut().poll(&mut context) else {
+        panic!("deadline must end the stalled prompt write");
+    };
+    assert_eq!(
+        error.diagnostic().code(),
+        "swallowtail.codex.exec.start_timed_out"
+    );
+    assert_eq!(process.force_stop_calls(), 1);
+    assert_eq!(process.wait_calls(), 1);
+}
+
+#[test]
+fn failed_prompt_preserves_the_write_error_and_cleanup_failure() {
+    let process = ScriptedProcess::new()
+        .with_write_stdin_error(RuntimeFailure::new(SafeDiagnostic::new(
+            "test.write_refused",
+            "Write refused",
+        )))
+        .with_force_stop_error(RuntimeFailure::new(SafeDiagnostic::new(
+            "test.stop_refused",
+            "Stop refused",
+        )));
+    let services = host_services(Arc::new(ScriptedProcessService::with_process(
+        process.clone(),
+    )))
+    .with_time(Arc::new(FakeClock::default()));
+    let Err(error) =
+        block_on(driver().start_run(plan_with([], []), request("write-refused"), services))
+    else {
+        panic!("refused write must fail the start");
+    };
+    assert_eq!(error.diagnostic().code(), "test.write_refused");
+    assert!(matches!(
+        error.cleanup(),
+        Some(CleanupOutcome::Failed(diagnostic)) if diagnostic.code() == "swallowtail.codex.exec.process_cleanup_failed"
+    ));
+    assert_eq!(process.force_stop_calls(), 1);
+    assert_eq!(process.wait_calls(), 1);
+}
 
 const COMPLETED_JSONL: &str = concat!(
     "{\"type\":\"thread.started\",\"thread_id\":\"private-thread\"}\n",
@@ -46,12 +128,14 @@ fn deadline_expiry_force_stops_releases_and_reports_timeout() {
         ],
     );
     let services = [HostServiceKind::Time, HostServiceKind::Attachment];
+    let clock = Arc::new(FakeClock::at(0));
     let mut handle = block_on(driver().start_run(
         plan_with([attachment_capability], services),
         request,
-        host_services_with(process, &recording, services),
+        host_services_with(process, &recording, services).with_time(clock.clone()),
     ))
     .expect("deadline-bound run starts");
+    clock.advance_to(10);
     let terminal = block_on(
         handle
             .take_terminal_outcome()
@@ -59,13 +143,9 @@ fn deadline_expiry_force_stops_releases_and_reports_timeout() {
     );
 
     assert_eq!(terminal.status(), &TerminalStatus::TimedOut);
-    assert_eq!(
-        block_on(handle.close()),
-        swallowtail_runtime::CleanupOutcome::Clean
-    );
+    assert_eq!(block_on(handle.close()), CleanupOutcome::Clean);
     assert!(state.force_stopped());
     assert!(state.waited());
-    assert_eq!(recording.count(RecordedHostCall::TimeWaitUntil), 1);
     assert_eq!(recording.count(RecordedHostCall::AttachmentFileRelease), 1);
 }
 
@@ -89,10 +169,7 @@ fn process_completion_cancels_the_outstanding_deadline_wait() {
     );
 
     assert_eq!(terminal.status(), &TerminalStatus::Completed);
-    assert_eq!(
-        block_on(handle.close()),
-        swallowtail_runtime::CleanupOutcome::Clean
-    );
+    assert_eq!(block_on(handle.close()), CleanupOutcome::Clean);
     assert!(state.waited());
     assert!(!state.force_stopped());
     assert!(dropped.load(Ordering::SeqCst));

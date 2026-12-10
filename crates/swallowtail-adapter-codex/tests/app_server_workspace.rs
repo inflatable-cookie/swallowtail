@@ -37,7 +37,10 @@ fn driver() -> CodexAppServerDriver {
     )
 }
 
-struct FixtureWorkingResource(&'static str);
+struct FixtureWorkingResource {
+    root: Option<&'static str>,
+    cleanup: CleanupOutcome,
+}
 
 impl WorkingResourceService for FixtureWorkingResource {
     fn resolve(
@@ -47,15 +50,15 @@ impl WorkingResourceService for FixtureWorkingResource {
         access: ResourceAccess,
         representation: ResourceRepresentation,
     ) -> BoxFuture<'static, Result<ResourceLease, RuntimeFailure>> {
-        let root = self.0;
+        let root = self.root;
         Box::pin(async move {
-            Ok(
-                ResourceLease::consumer_owned(scope, reference, access, representation)
-                    .with_filesystem(
-                        MaterializedResourceRef::new(root)
-                            .expect("fixture root is a valid materialized resource"),
-                    ),
-            )
+            let lease = ResourceLease::operation_scoped(scope, reference, access, representation);
+            Ok(match root {
+                Some(root) => lease.with_filesystem(
+                    MaterializedResourceRef::new(root).expect("fixture root is valid"),
+                ),
+                None => lease,
+            })
         })
     }
 
@@ -74,7 +77,8 @@ impl WorkingResourceService for FixtureWorkingResource {
     }
 
     fn release(&self, _lease: ResourceLease) -> BoxFuture<'static, CleanupOutcome> {
-        Box::pin(async { CleanupOutcome::NotApplicable })
+        let cleanup = self.cleanup.clone();
+        Box::pin(async move { cleanup })
     }
 }
 
@@ -83,7 +87,87 @@ fn host_services_with_root(process: Arc<ScriptedAppServer>, root: &'static str) 
         ExecutionHostId::new("host.local").expect("host id is valid"),
         process,
     )
-    .with_working_resource(Arc::new(FixtureWorkingResource(root)))
+    .with_working_resource(Arc::new(FixtureWorkingResource {
+        root: Some(root),
+        cleanup: CleanupOutcome::Clean,
+    }))
+}
+
+#[test]
+fn invalid_workspace_lease_retains_release_failure_and_prevents_launch() {
+    let (process, state) = ScriptedAppServer::new(AppServerMode::CompleteTurn);
+    let cleanup = CleanupOutcome::Failed(swallowtail_core::SafeDiagnostic::new(
+        "test.workspace_release_failed",
+        "Workspace release failed",
+    ));
+    let services = host_services(process).with_working_resource(Arc::new(FixtureWorkingResource {
+        root: None,
+        cleanup: cleanup.clone(),
+    }));
+    let result = block_on(driver().open_session(
+        bounded_workspace_plan(),
+        OpenSessionRequest::new(
+            RequestId::new("invalid-workspace-lease").unwrap(),
+            working_resource(),
+            None,
+            app_server_session_agreement(codex_bounded_workspace_access_policy()),
+        ),
+        services,
+    ));
+    let Err(error) = result else {
+        panic!("invalid workspace lease must fail open");
+    };
+    assert_eq!(
+        error.diagnostic().code(),
+        "swallowtail.session_access.resource_filesystem_missing"
+    );
+    assert_eq!(error.cleanup(), Some(&cleanup));
+    assert!(!state.started());
+}
+
+#[test]
+fn resumed_thread_mismatch_preserves_the_workspace_release_failure() {
+    let (process, state) = ScriptedAppServer::gate_enforcing(AppServerMode::SubstituteResume);
+    let cleanup = CleanupOutcome::Failed(swallowtail_core::SafeDiagnostic::new(
+        "test.workspace_release_failed",
+        "Workspace release failed",
+    ));
+    let services = host_services(process).with_working_resource(Arc::new(FixtureWorkingResource {
+        root: Some("/private/fixture/workspace"),
+        cleanup: cleanup.clone(),
+    }));
+    let plan = bounded_workspace_plan();
+    let access = codex_bounded_workspace_access_policy();
+    let working_resource = working_resource();
+    let binding = SessionResumeBinding::new(
+        SessionRef::new("thread-provider-existing").unwrap(),
+        plan.instance_id().clone(),
+        plan.execution_host_id().clone(),
+        plan.model_route_id().unwrap().clone(),
+        plan.model_id().unwrap().clone(),
+        working_resource.clone(),
+        access.clone(),
+    );
+    let result = block_on(driver().resume_session(
+        plan,
+        ResumeSessionRequest::new(
+            RequestId::new("substituted-workspace-thread").unwrap(),
+            binding,
+            working_resource,
+            None,
+            app_server_session_agreement(access),
+        ),
+        services,
+    ));
+    let Err(error) = result else {
+        panic!("substituted thread must fail resume");
+    };
+    assert_eq!(
+        error.diagnostic().code(),
+        "swallowtail.codex.app_server.resume_provider_mismatch"
+    );
+    assert_eq!(error.cleanup(), Some(&cleanup));
+    assert!(state.waited());
 }
 
 #[test]

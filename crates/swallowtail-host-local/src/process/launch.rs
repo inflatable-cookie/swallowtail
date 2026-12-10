@@ -4,29 +4,42 @@ use crate::host::LocalProcessHost;
 use crate::output::failure;
 use std::io;
 use std::process::{Child, Command, Stdio};
-use swallowtail_runtime::{EXECUTABLE_NOT_FOUND_CODE, ProcessRequest, RuntimeFailure, ScopeId};
+use swallowtail_runtime::{
+    EXECUTABLE_NOT_FOUND_CODE, ExecutableRef, ProcessRequest, RuntimeFailure, ScopeId,
+};
 
 #[cfg(unix)]
 use std::os::unix::process::CommandExt;
 
 impl LocalProcessHost {
-    pub(super) fn start_process(
+    pub(super) fn start_ordinary_process(
         &self,
         scope: &ScopeId,
         request: ProcessRequest,
     ) -> Result<LocalProcessHandle, RuntimeFailure> {
-        self.validate_arguments(&request)?;
-        let launch = self
-            .approvals
-            .executables
-            .get(request.executable())
-            .ok_or_else(|| {
-                failure(
-                    "swallowtail.local_process.executable_not_approved",
-                    "Local executable reference is not approved",
-                )
-            })?;
-        self.validate_launch(launch, &request)?;
+        let (executable, binding) = super::binding::resolve(request.executable())?;
+        self.require_ordinary_launch(&executable)?;
+        self.start_process(scope, &request, &executable, binding)
+    }
+
+    pub(super) fn start_approved_process(
+        &self,
+        scope: &ScopeId,
+        request: ProcessRequest,
+    ) -> Result<LocalProcessHandle, RuntimeFailure> {
+        self.start_process(scope, &request, request.executable(), None)
+    }
+
+    fn start_process(
+        &self,
+        scope: &ScopeId,
+        request: &ProcessRequest,
+        executable: &ExecutableRef,
+        binding: Option<&str>,
+    ) -> Result<LocalProcessHandle, RuntimeFailure> {
+        self.validate_arguments(request)?;
+        let launch = self.approved_launch(executable)?;
+        self.validate_launch(launch, request)?;
         reject_env_shebang_without_interpreter(launch)?;
         let mut command = Command::new(launch.program());
         command
@@ -37,8 +50,11 @@ impl LocalProcessHost {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         command.envs(launch.bootstrap_environment().iter().cloned());
-        self.apply_environment(&mut command, &request)?;
-        self.apply_working_resource(&mut command, scope, &request)?;
+        self.apply_environment(&mut command, request)?;
+        self.apply_working_resource(&mut command, scope, request)?;
+        if let Some(binding) = binding {
+            super::binding::verify(launch, binding)?;
+        }
         #[cfg(all(unix, not(target_os = "linux")))]
         let (mut group_owner, group_owner_id) = {
             let owner = spawn_process_group_owner()?;

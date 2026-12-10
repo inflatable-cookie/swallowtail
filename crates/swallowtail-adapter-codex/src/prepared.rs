@@ -12,8 +12,10 @@ use swallowtail_core::{
     InstanceRevision, InterfaceVersionAxis,
 };
 use swallowtail_runtime::{
-    DiscoveryDriver, EnvironmentRef, ExecutableRef, HostServices, InstalledExecutableTarget,
-    PreparationFailure, PreparationProbe, PreparationStage, PreparedAccessEvidence,
+    ControlPriority, Controlled, DiscoveryDriver, EnvironmentRef, ExecutableRef, HostServices,
+    InstalledExecutableDiscoveryRequest, InstalledExecutableTarget, PreparationFailure,
+    PreparationProbe, PreparationStage, PreparedAccessEvidence, race_with_controls,
+    validate_installed_executable_discovery_services,
 };
 
 /// The Codex transport selected before preparation.
@@ -213,7 +215,14 @@ pub async fn prepare_codex(
 ) -> Result<CodexPreparedIntegration, PreparationFailure> {
     validate_input(&input)?;
     let available_host_services = services.available_kinds();
-    let probe = probe.into_discovery_request(input.execution_host_id.clone(), input.target.clone());
+    let approved_probe = probe
+        .clone()
+        .into_discovery_request(input.execution_host_id.clone(), input.target.clone());
+    let executable = bind_executable(&approved_probe, &services).await?;
+    let probe = probe.into_discovery_request(
+        input.execution_host_id.clone(),
+        InstalledExecutableTarget::new(executable.clone(), input.target.version_axis().clone()),
+    );
     let outcome = match input.driver {
         CodexPreparedDriver::StructuredExec => {
             CodexExecDriver::new(input.environment.clone())
@@ -227,7 +236,50 @@ pub async fn prepare_codex(
         }
     }
     .map_err(discovery_runtime_failure)?;
-    promote(input, outcome, available_host_services)
+    promote(input, outcome, &executable, available_host_services)
+}
+
+#[expect(
+    clippy::expect_used,
+    reason = "discovery service validation requires process and time"
+)]
+async fn bind_executable(
+    probe: &InstalledExecutableDiscoveryRequest,
+    services: &HostServices,
+) -> Result<ExecutableRef, PreparationFailure> {
+    validate_installed_executable_discovery_services(probe, services)
+        .map_err(discovery_runtime_failure)?;
+    let process = services.process().expect("validated process service");
+    let time = services.time().expect("validated time service");
+    let mut cancelled = probe.cancellation().wait_requested();
+    let mut deadline = time.wait_until(probe.deadline());
+    match race_with_controls(
+        async {
+            process
+                .bind_executable(
+                    probe.scope_id().clone(),
+                    probe.target().executable().clone(),
+                )
+                .await
+        },
+        Some(&mut cancelled),
+        Some(&mut deadline),
+        ControlPriority::ControlsFirst,
+    )
+    .await
+    {
+        Controlled::Completed(result) => result.map_err(discovery_runtime_failure),
+        Controlled::Cancelled => Err(preparation_failure(
+            PreparationStage::BoundedOutput,
+            "swallowtail.codex.discovery_cancelled",
+            "Codex version probe was cancelled",
+        )),
+        Controlled::Deadline => Err(preparation_failure(
+            PreparationStage::BoundedOutput,
+            "swallowtail.codex.discovery_timed_out",
+            "Codex version probe timed out",
+        )),
+    }
 }
 
 fn validate_input(input: &CodexPreparationInput) -> Result<(), PreparationFailure> {
@@ -254,6 +306,7 @@ fn validate_input(input: &CodexPreparationInput) -> Result<(), PreparationFailur
 fn promote(
     input: CodexPreparationInput,
     outcome: DiscoveryOutcome,
+    executable: &ExecutableRef,
     available_host_services: BTreeSet<HostServiceKind>,
 ) -> Result<CodexPreparedIntegration, PreparationFailure> {
     let observation = outcome
@@ -270,7 +323,7 @@ fn promote(
             "Codex discovery observation does not match the prepared target",
         ));
     }
-    let instance = configured_instance(&input, &observation)?;
+    let instance = configured_instance(&input, &observation, executable)?;
     Ok(CodexPreparedIntegration {
         driver: input.driver,
         environment: input.environment,

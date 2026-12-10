@@ -3,7 +3,9 @@ use super::protocol::{
     validate_lifecycle_response, with_cleanup,
 };
 use crate::CodexAppServerDriver;
-use crate::app_server::{close_connection, scope};
+use crate::app_server::{
+    INITIALIZE_TIMED_OUT, InitBound, close_connection, initialize_control, scope,
+};
 use crate::process_close::{AppServerTask, CloseBudget, close_budget};
 use crate::rpc::RpcConnection;
 use std::sync::Arc;
@@ -64,49 +66,37 @@ impl CodexAppServerDriver {
 
         let request_id = swallowtail_runtime::RequestId::new(request_id)
             .expect("validated request id remains valid");
-        let (connection, task) = self
-            .spawn_connection(
+        let connection = self
+            .start_connection(
                 preflight,
                 app_behavior,
                 scope("management", &request_id),
                 agreement.binding().working_resource().cloned(),
                 &services,
-                None,
+                InitBound {
+                    experimental_api: false,
+                    cancellation: Some(cancellation),
+                    deadline: agreement.deadline(),
+                    timed_out: INITIALIZE_TIMED_OUT,
+                },
             )
-            .await?;
-        let initialization = race_controls(
-            connection.initialize(false),
-            Some(cancellation),
-            deadline_wait(agreement, &services)?,
-        )
-        .await;
-        match initialization {
-            Controlled::Completed(Ok(())) => {}
-            Controlled::Completed(Err(error)) => {
-                let cleanup = cancel_connection(
-                    &connection,
-                    task,
-                    close_budget(&services, agreement.deadline()),
-                )
-                .await;
-                return Err(error.with_cleanup(cleanup));
-            }
-            Controlled::Cancelled | Controlled::Deadline => {
-                let cleanup = cancel_connection(
-                    &connection,
-                    task,
-                    close_budget(&services, agreement.deadline()),
-                )
-                .await;
+            .await;
+        let (connection, task) = match connection {
+            Ok(connection) => connection,
+            Err(error) if initialize_control(&error).is_some() => {
                 return Ok(with_cleanup(
                     outcome(
                         agreement,
                         ProviderSessionManagementEffect::failed_before_effect(action),
                     ),
-                    cleanup,
+                    error
+                        .cleanup()
+                        .cloned()
+                        .unwrap_or(CleanupOutcome::NotApplicable),
                 ));
             }
-        }
+            Err(error) => return Err(error),
+        };
         if cancelled_or_expired(agreement, cancellation, &services)? {
             let cleanup = close_connection(
                 &connection,

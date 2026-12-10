@@ -55,7 +55,7 @@ pub(crate) const INITIALIZE_TIMED_OUT: (&str, &str) = (
     "Codex app-server initialization timed out",
 );
 
-pub(crate) struct ConnectionStartControl<'a> {
+struct ConnectionStartControl<'a> {
     cancelled: Option<BoxFuture<'a, ()>>,
     deadline: Option<BoxFuture<'static, DeadlineObservation>>,
     timed_out: (&'static str, &'static str),
@@ -137,7 +137,7 @@ impl CodexAppServerDriver {
                 scope,
                 working_resource,
                 services,
-                Some(&mut controls),
+                &mut controls,
             )
             .await?;
         if let Err(error) = controls
@@ -163,14 +163,14 @@ impl CodexAppServerDriver {
         Ok((connection, task))
     }
 
-    pub(crate) async fn spawn_connection(
+    async fn spawn_connection(
         &self,
         plan: &PreflightPlan,
         behavior: CodexAppServerBehavior,
         scope: ScopeId,
         working_resource: Option<WorkingResourceRef>,
         services: &HostServices,
-        controls: Option<&mut ConnectionStartControl<'_>>,
+        controls: &mut ConnectionStartControl<'_>,
     ) -> Result<(Arc<RpcConnection>, AppServerTask), RuntimeFailure> {
         services.require_execution_host(plan.execution_host_id())?;
         let task_service = services.task().cloned().ok_or_else(|| {
@@ -192,11 +192,9 @@ impl CodexAppServerDriver {
         if let Some(resource) = working_resource {
             process_request = process_request.with_working_resource(resource);
         }
-        let start = async { process_service.start(scope.clone(), process_request).await };
-        let process = match controls {
-            Some(controls) => controls.run(start).await?,
-            None => start.await?,
-        };
+        let process = controls
+            .run(async { process_service.start(scope.clone(), process_request).await })
+            .await?;
         let process: Arc<dyn ProcessHandle> = Arc::from(process);
         let connection = RpcConnection::new(Arc::clone(&process), services.clone());
         let pump_connection = Arc::clone(&connection);

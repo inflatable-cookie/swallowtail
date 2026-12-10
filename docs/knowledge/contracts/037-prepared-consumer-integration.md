@@ -279,12 +279,15 @@ mileage-may-vary and does not extend the guaranteed range. A newer point is
 not hard-denied solely because it is above the current maintained upper
 milestone.
 
-Codex preparation obtains an artifact-bound executable reference from the
-process service. The version probe and prepared plan use that same reference.
+Codex preparation requires the process service to implement
+`bind_executable`. The version probe and prepared plan use the returned
+artifact-bound reference. Hosts may return their existing reference if it
+already enforces artifact identity at launch.
+
 The local host binds the launch recipe and SHA-256 of the approved executable
-and any explicitly configured interpreter script. It revalidates them before
-spawn and refuses drift. The execution host controls updates to the approved
-paths through spawn. Hosts with immutable references may use those directly.
+and any explicitly configured interpreter script. Each file must resolve from
+an absolute path to a regular file of at most 512 MiB. The host revalidates
+them before spawn and controls updates to the approved paths through spawn.
 
 Opaque hosted-facade revisions, SDK package versions, protocol revisions, and
 native runtime versions remain separate axes. Preparation cannot infer one

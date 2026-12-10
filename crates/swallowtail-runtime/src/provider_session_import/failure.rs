@@ -72,8 +72,14 @@ impl ProviderSessionOperationFailure {
     }
 
     /// Records cleanup evidence without changing the original failure stage.
+    ///
+    /// Repeated calls retain the most severe cleanup outcome.
     #[must_use]
     pub fn with_cleanup(mut self, cleanup: CleanupOutcome) -> Self {
+        let cleanup = match self.cleanup.take() {
+            Some(previous) => previous.merge(cleanup),
+            None => cleanup,
+        };
         self.cleanup = Some(Box::new(cleanup));
         self
     }

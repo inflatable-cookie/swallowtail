@@ -536,3 +536,54 @@ fn initialize_write_failure_keeps_cleanup_evidence_and_joins_the_pump() {
     assert_eq!(process.force_stop_calls(), 1);
     assert_eq!(recording.count(RecordedHostCall::TaskJoin), 1);
 }
+
+#[test]
+fn failed_thread_start_preserves_the_error_when_the_child_refuses_to_stop() {
+    use swallowtail_core::SafeDiagnostic;
+    use swallowtail_runtime::RuntimeFailure;
+    use swallowtail_testkit::{RecordedHostCall, ScriptedProcess, ScriptedProcessService};
+
+    let process = ScriptedProcess::new()
+        .with_open_output()
+        .with_force_stop_error(RuntimeFailure::new(SafeDiagnostic::new(
+            "test.stop_refused",
+            "Stop refused",
+        )))
+        .with_on_write_stdin(|bytes, process| {
+            let message: serde_json::Value = serde_json::from_slice(bytes).unwrap();
+            match message["method"].as_str() {
+                Some("initialize") => process.push_stdout(b"{\"id\":0,\"result\":{}}\n".to_vec()),
+                Some("thread/start") => {
+                    return Err(RuntimeFailure::new(SafeDiagnostic::new(
+                        "test.thread_start_refused",
+                        "Thread start refused",
+                    )));
+                }
+                _ => {}
+            }
+            Ok(())
+        });
+    let recording = RecordingHostServices::default();
+    let services = host_services(Arc::new(ScriptedProcessService::with_process(process.clone())))
+        .with_task(recording.services().task().unwrap().clone());
+    let result = block_on(driver().open_session(
+        app_server_plan(DriverRole::InteractiveSession),
+        read_only_open_request(
+            RequestId::new("thread-start-refused").unwrap(),
+            working_resource(),
+            None,
+        ),
+        services,
+    ));
+    let Err(error) = result else {
+        panic!("thread start refusal must fail the session open");
+    };
+
+    assert_eq!(error.diagnostic().code(), "test.thread_start_refused");
+    assert!(matches!(
+        error.cleanup(),
+        Some(CleanupOutcome::Failed(diagnostic)) if diagnostic.code() == "swallowtail.codex.app_server.cancel_cleanup_failed"
+    ));
+    assert!(process.force_stop_calls() > 0);
+    assert_eq!(recording.count(RecordedHostCall::TaskJoin), 1);
+}

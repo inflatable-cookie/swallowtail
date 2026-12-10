@@ -176,9 +176,9 @@ A completed provider result does not erase a cleanup failure. Terminal outcome
 therefore carries a separate cleanup outcome: clean, degraded, failed, or not
 applicable. Internal details remain redacted by default.
 
-A Codex startup failure can carry cleanup evidence even when startup returns
-without a handle. The primary diagnostic or failure stage stays available
-alongside the cleanup outcome.
+When Codex startup fails after acquiring operation resources, the failure
+carries the cleanup outcome alongside the primary diagnostic or failure
+stage. This includes app-server session open, load, and resume.
 
 Provider completion never means consumer validation, acceptance, or product
 state mutation.

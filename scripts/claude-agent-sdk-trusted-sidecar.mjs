@@ -106,8 +106,11 @@ process.stdout.write = (chunk, ...args) => {
         if (!record.success) { failure = JSON.stringify(record); send("close", "close", { joinBoundMs: 5000 }); }
         else {
           events.push({ event: "initialized" });
-          send("query", "query", { text: "Use the owned fixture tool and continue." });
-          if (config.case === "cancel") cancellation = setTimeout(() => send("cancel", "interrupt"), 1000);
+          const turnId = "owned-fixture-turn";
+          send("query", "query", { turnId, text: "Use the owned fixture tool and continue." });
+          if (config.case === "cancel") {
+            cancellation = setTimeout(() => send("cancel", "interrupt", { turnId }), 1000);
+          }
         }
       }
       if (record.type === "response" && !record.success && !["open", "close"].includes(record.id)) {

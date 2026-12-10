@@ -2,11 +2,10 @@
 //! turn's task before the next turn may start.
 
 use super::ActiveSlot;
-use crate::sdk::connection::SdkConnection;
+use crate::sdk::connection::{InterruptKind, SdkConnection};
 use crate::sdk::failure::failure;
 use crate::sdk::turn::SdkActiveTurn;
-use crate::sdk::wire::ClaudeAgentSdkCommand;
-use serde_json::json;
+use crate::sdk::wire::ClaudeAgentSdkFailureCode;
 use std::sync::Arc;
 use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{
@@ -74,9 +73,11 @@ pub(super) fn spawn_turn_deadline(
                     // descendant termination.
                     let id = format!("deadline-interrupt:{}", turn.runtime_id().as_str());
                     if let Ok(response) = connection
-                        .send(id, ClaudeAgentSdkCommand::Interrupt, json!({}))
+                        .interrupt(id, &turn, InterruptKind::Deadline)
                         .await
-                        && response.await.is_ok_and(|response| response.success)
+                        && (response.success
+                            || response.failure_code
+                                == Some(ClaudeAgentSdkFailureCode::TurnReleased))
                     {
                         turn.finish_deadline_interrupt();
                     }

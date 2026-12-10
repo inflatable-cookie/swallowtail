@@ -548,6 +548,7 @@ fn query(scenario: SdkScenario, state: &mut ProcessState, id: &str) {
                 );
             }
         }
+        SdkScenario::InterruptRejected | SdkScenario::UnadvertisedInterruptReceipt => {}
         SdkScenario::UnknownEvent => {
             push(state, json!({"type": "event", "event": "usage_report"}));
         }

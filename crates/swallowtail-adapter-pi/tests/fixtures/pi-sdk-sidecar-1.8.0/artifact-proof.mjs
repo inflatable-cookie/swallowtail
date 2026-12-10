@@ -114,7 +114,7 @@ await withSidecar(async ({ expect, until, events, close }) => {
   const fresh = await expect("session_new");
   assert.notEqual(fresh.sessionRef, boot.sessionRef);
   sessionRef = fresh.sessionRef;
-  assert.deepEqual(await expect("prompt", { text: "fixture prompt" }), { accepted: true });
+  assert.deepEqual(await expect("prompt", { turnId: "turn-1", text: "fixture prompt" }), { accepted: true });
   if (!events.some((event) => event.event === "agent_settled")) {
     await until((record) => record.event === "agent_settled");
   }
@@ -154,11 +154,11 @@ for (const replay of [false, true]) {
 
 await withSidecar(async ({ expect, until, events, close }) => {
   await expect("bootstrap", sessionParams);
-  await expect("prompt", { text: "fixture abort" });
+  await expect("prompt", { turnId: "turn-2", text: "fixture abort" });
   if (!events.some((event) => event.event === "output_delta")) {
     await until((record) => record.event === "output_delta");
   }
-  await expect("abort");
+  await expect("abort", { turnId: "turn-2" });
   if (!events.some((event) => event.event === "agent_settled")) {
     await until((record) => record.event === "agent_settled");
   }

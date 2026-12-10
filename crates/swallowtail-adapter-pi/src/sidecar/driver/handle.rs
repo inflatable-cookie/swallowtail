@@ -1,11 +1,10 @@
 use super::input::SharedAttachmentMaterialization;
 use super::session::{ActiveSlot, cleanup_failure};
 use crate::driver::{ABORT_ACKNOWLEDGEMENT_GRACE, grace_deadline, run_before_deadline};
-use crate::sidecar::connection::SidecarConnection;
+use crate::sidecar::connection::{SidecarConnection, TURN_RELEASED};
 use crate::sidecar::failure::failure;
 use crate::sidecar::turn::SidecarActiveTurn;
 use crate::sidecar::wire::PiSdkSidecarCommand;
-use serde_json::json;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use swallowtail_core::sync::MutexExt as _;
@@ -37,9 +36,8 @@ impl TurnCancellation {
         &self,
         deadline: Option<Deadline>,
     ) -> BoxFuture<'_, Result<CancellationAcknowledgement, RuntimeFailure>> {
-        let already = self.requested.swap(true, Ordering::SeqCst);
         Box::pin(async move {
-            if already {
+            if self.requested.swap(true, Ordering::SeqCst) {
                 if self.rejected.load(Ordering::SeqCst) {
                     return Err(failure(
                         "swallowtail.pi.sdk-sidecar.abort_rejected",
@@ -48,11 +46,8 @@ impl TurnCancellation {
                 }
                 return Ok(CancellationAcknowledgement::AlreadyRequested);
             }
-            self.turn.mark_abort_in_flight();
             let id = self.connection.next_command_id("abort");
-            let abort = self
-                .connection
-                .abort_command(id, json!({}), Arc::clone(&self.turn));
+            let abort = self.connection.abort_command(id, &self.turn);
             let response = run_before_deadline(
                 abort,
                 deadline,
@@ -70,6 +65,10 @@ impl TurnCancellation {
                     "swallowtail.pi.sdk-sidecar.abort_rejected",
                     "Pi SDK sidecar rejected native abort",
                 ),
+                Err(error) if error.diagnostic().code() == TURN_RELEASED => {
+                    self.requested.store(false, Ordering::SeqCst);
+                    return Err(error);
+                }
                 Err(error) => {
                     let _ = self.turn.reconcile_abort_response(false);
                     error
@@ -225,23 +224,27 @@ impl TurnHandle for PiSdkSidecarTurnHandle {
             let id = self.connection.next_command_id(wire_prefix);
             let result = self
                 .connection
-                .command(id, command, json!({"text": message.content().as_str()}))
+                .schedule_message(
+                    id,
+                    &self.cancellation.turn,
+                    command,
+                    message.content().as_str(),
+                )
                 .await;
             match result {
                 Ok(response) if response.success => Ok(HarnessCommandResponse::new(
                     message.command_id().clone(),
                     HarnessCommandAcknowledgement::Accepted,
                 )),
-                Ok(_) => {
+                result => {
                     self.cancellation.turn.release_scheduling(class);
-                    Ok(HarnessCommandResponse::new(
-                        message.command_id().clone(),
-                        HarnessCommandAcknowledgement::Rejected,
-                    ))
-                }
-                Err(error) => {
-                    self.cancellation.turn.release_scheduling(class);
-                    Err(error)
+                    match result {
+                        Err(error) if error.diagnostic().code() != TURN_RELEASED => Err(error),
+                        _ => Ok(HarnessCommandResponse::new(
+                            message.command_id().clone(),
+                            HarnessCommandAcknowledgement::Rejected,
+                        )),
+                    }
                 }
             }
         })
@@ -480,7 +483,7 @@ mod tests {
     }
 
     #[test]
-    fn sidecar_late_abort_refusal_after_original_turn_settles_preserves_replacement_turn() {
+    fn settled_turn_holds_the_slot_while_its_abort_write_is_in_flight() {
         use std::task::{Context, Poll, Waker};
 
         let (release_tx, release_rx) = futures_channel::oneshot::channel();
@@ -527,15 +530,19 @@ mod tests {
         turn1.fail_connection(SafeDiagnostic::new("test.settled", "turn1 settled"));
         connection.clear_active_turn(&turn1);
 
-        // 3. Replacement turn2 is admitted onto the healthy connection.
+        // 3. The in-flight write still owns dispatch for turn1.
         let (turn2, _events2, _terminal2) = SidecarActiveTurn::new(
             RuntimeTurnId::new("sidecar-turn-2").expect("turn id is valid"),
             Arc::new(AtomicU32::new(0)),
         )
         .expect("turn2 constructs");
-        connection
+        let busy = connection
             .set_active_turn(Arc::clone(&turn2))
-            .expect("replacement turn2 must admit after turn1 settled");
+            .expect_err("replacement waits for the in-flight write");
+        assert_eq!(
+            busy.diagnostic().code(),
+            "swallowtail.pi.sdk-sidecar.turn_active"
+        );
 
         // 4. Late abort refusal for turn1 resolves.
         release_tx.send(()).expect("release sends");
@@ -543,7 +550,14 @@ mod tests {
             .expect_err("late abort refusal still returns its error to caller");
         assert_eq!(cancel_err.diagnostic().code(), "test.late_abort_refused");
 
-        // 5. Replacement turn2 and the shared connection must remain intact.
+        // 5. The refusal leaves the shared connection usable by a replacement.
+        connection
+            .set_active_turn(Arc::clone(&turn2))
+            .expect("replacement admits after the write resolves");
+        assert!(!connection.close_on_rejected_abort(
+            &turn1,
+            SafeDiagnostic::new("test.late_refusal", "refusal for turn1")
+        ));
         assert!(
             !turn2.is_finished(),
             "late refusal for turn1 must not terminate replacement turn2"

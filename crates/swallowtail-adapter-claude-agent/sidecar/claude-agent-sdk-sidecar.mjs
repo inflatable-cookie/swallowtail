@@ -114,6 +114,8 @@ const NODE_FLOOR = [22, 19, 0];
 
 const MAXIMUM_RECORD_BYTES = 1024 * 1024;
 const MAXIMUM_COMMAND_ID_BYTES = 128;
+const MAXIMUM_TURN_ID_BYTES = 1024;
+const MAXIMUM_TRACKED_TURN_IDS = 4096;
 const MAXIMUM_PENDING_COMMANDS = 16;
 const MAXIMUM_PENDING_CALLBACKS = 8;
 const MAXIMUM_CAPABILITIES = 64;
@@ -324,6 +326,7 @@ const COMMAND_FAILURE_CODES = new Set([
   "native_child_unavailable",
   "not_open",
   "turn_active",
+  "turn_released",
   "prompt_too_large",
   "interrupt_failed",
   "permission_mode_unsupported",
@@ -379,7 +382,9 @@ const state = {
   supportedModelsAvailable: false,
   requestedEffort: null,
   effectiveEffort: null,
-  turnActive: false,
+  activeTurnId: null,
+  usedTurnIds: new Set(),
+  interruptsInFlight: 0,
   // Latest validated `rate_limit_event` status observed while a turn owns it.
   // Reset at each turn boundary; idle notifications never set it, so one
   // turn's advisory state cannot contaminate the next result.
@@ -1498,7 +1503,7 @@ function projectMessage(message) {
       // The iterator is session-long. Validate idle notifications too, but
       // never send a turn-scoped event when no turn owns it, and never let
       // idle state contaminate the next turn's result.
-      if (!state.turnActive) {
+      if (state.activeTurnId === null) {
         return [];
       }
       state.activeTurnRateLimitStatus = info.status;
@@ -1521,14 +1526,14 @@ async function drainQuery() {
         return;
       }
       for (const event of projected) {
+        if (event.event === "turn_ended") {
+          state.activeTurnId = null;
+        }
         await emitEvent(event);
-      }
-      if (projected.some((event) => event.event === "turn_ended")) {
-        state.turnActive = false;
       }
     }
   } catch {
-    state.turnActive = false;
+    state.activeTurnId = null;
     await emitEvent({ event: "turn_failed" });
   }
 }
@@ -1801,18 +1806,29 @@ async function handleQuery(params) {
   if (!state.query) {
     throw new SidecarFailure("not_open");
   }
-  if (state.turnActive) {
+  if (state.activeTurnId !== null || state.interruptsInFlight !== 0) {
     throw new SidecarFailure("turn_active");
   }
   if (state.firstTurnRejection !== null) {
     throw new SidecarFailure("session_rejected_terminal", state.firstTurnRejection);
   }
-  requireExactParams(params, ["text"]);
+  requireExactParams(params, ["turnId", "text"]);
+  const turnId = requireString(params, "turnId");
   const text = requireString(params, "text");
   if (text.length > MAXIMUM_PROMPT_BYTES) {
     throw new SidecarFailure("prompt_too_large");
   }
-  state.turnActive = true;
+  // Preserve exact duplicate detection for this connection, within the host's
+  // command budget. Evicting an ID could let a delayed control name a new turn.
+  if (
+    Buffer.byteLength(turnId) > MAXIMUM_TURN_ID_BYTES ||
+    state.usedTurnIds.size >= MAXIMUM_TRACKED_TURN_IDS ||
+    state.usedTurnIds.has(turnId)
+  ) {
+    throw new SidecarFailure("invalid_command");
+  }
+  state.usedTurnIds.add(turnId);
+  state.activeTurnId = turnId;
   // A new turn owns no advisory state until its own rate notices arrive.
   // Idle or prior-turn state never attaches to this result.
   state.activeTurnRateLimitStatus = null;
@@ -1886,7 +1902,7 @@ async function handleQuery(params) {
       state.capabilities = capabilities;
       state.reader = drainQuery();
     } catch (error) {
-      state.turnActive = false;
+      state.activeTurnId = null;
       state.firstTurnRejection =
         error instanceof SidecarFailure && COMMAND_FAILURE_CODES.has(error.code)
           ? error.code
@@ -2006,12 +2022,18 @@ async function handleInterrupt(params) {
   if (!state.query) {
     throw new SidecarFailure("not_open");
   }
-  requireExactParams(params, []);
+  requireExactParams(params, ["turnId"]);
+  if (requireString(params, "turnId") !== state.activeTurnId) {
+    throw new SidecarFailure("turn_released");
+  }
   let receipt;
+  state.interruptsInFlight += 1;
   try {
     receipt = await state.query.interrupt();
   } catch {
     throw new SidecarFailure("interrupt_failed");
+  } finally {
+    state.interruptsInFlight -= 1;
   }
   // A receipt only exists on CLIs advertising `interrupt_receipt_v1`. Absence
   // is reported, never assumed away.
@@ -2114,7 +2136,7 @@ async function handleClose(id, command, params) {
   const joinPromise = state.native ? state.native.join(boundMs) : Promise.resolve(false);
   const bound = boundedWait(boundMs);
   if (state.query) {
-    if (state.turnActive) {
+    if (state.activeTurnId !== null) {
       state.closeTimeline.push("interrupt_requested");
       try {
         await Promise.race([state.query.interrupt(), bound.expiry]);
@@ -2123,7 +2145,7 @@ async function handleClose(id, command, params) {
         state.closeTimeline.push("interrupt_failed");
         await emitDiagnostic("warning", "interrupt_before_close_failed");
       }
-      state.turnActive = false;
+      state.activeTurnId = null;
     }
     endInput();
     state.closeTimeline.push("session_input_closed");

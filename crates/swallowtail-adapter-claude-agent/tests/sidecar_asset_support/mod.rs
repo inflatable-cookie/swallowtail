@@ -344,7 +344,7 @@ impl SidecarProcess {
     }
 }
 
-fn resolved_node_executable() -> (String, String) {
+pub(super) fn resolved_node_executable() -> (String, String) {
     static CACHE: std::sync::Mutex<Option<(String, String)>> = std::sync::Mutex::new(None);
     let node =
         std::env::var("SWALLOWTAIL_CLAUDE_AGENT_SDK_NODE").unwrap_or_else(|_| "node".to_owned());
@@ -474,6 +474,9 @@ impl SidecarProcess {
                 .entry("expectedNativeVersion")
                 .or_insert_with(|| json!("2.1.293"));
         }
+        if command == "query" {
+            params["turnId"] = json!(id);
+        }
         self.write(json!({"type": "command", "id": id, "command": command, "params": params}));
         loop {
             let record = self.next_received_record();
@@ -506,7 +509,8 @@ impl SidecarProcess {
 
     /// Sends a query and returns the terminal record emitted for an unmapped
     /// fake-SDK message. The raw message type is never part of that record.
-    pub(super) fn terminal_after_query(&mut self, id: &str, params: Value) -> Value {
+    pub(super) fn terminal_after_query(&mut self, id: &str, mut params: Value) -> Value {
+        params["turnId"] = json!(id);
         self.write(json!({
             "type": "command",
             "id": id,
@@ -767,7 +771,7 @@ impl Drop for SidecarProcess {
     }
 }
 
-fn write_sdk_fixture(
+pub(super) fn write_sdk_fixture(
     directory: &Path,
     scenario: &str,
     identity_field: Option<&str>,

@@ -57,6 +57,10 @@ pub(super) fn activate(
         // is where that request actually reaches the tree.
         active.turn.mark_cancelled();
     }
+    let turn_to_interrupt = active
+        .as_ref()
+        .filter(|active| !active.turn.is_reusable())
+        .map(|active| active.turn.clone());
     if let Some(active) = &active
         && !active.turn.is_finished()
     {
@@ -66,7 +70,6 @@ pub(super) fn activate(
             "Claude Agent SDK sidecar session closed while a turn was active",
         ));
     }
-    let turn_active = active.is_some();
     let mut owned = Owned {
         connection: Some(session.connection.clone()),
         process: Some(session.connection.process()),
@@ -91,7 +94,7 @@ pub(super) fn activate(
         owned.scoped.push(task);
     }
     let cooperative = if cooperative_close {
-        Cooperative::Session { turn_active }
+        Cooperative::Session { turn_to_interrupt }
     } else {
         // A session dropped without close carries no caller deadline, so there
         // is no bound to spend on cooperative stages. The guardian goes

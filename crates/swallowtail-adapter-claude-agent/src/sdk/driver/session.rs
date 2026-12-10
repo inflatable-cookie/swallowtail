@@ -190,7 +190,7 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
                 .run(self.connection.command(
                     id,
                     ClaudeAgentSdkCommand::Query,
-                    json!({"text": request.content().as_str()}),
+                    json!({"turnId": request.turn_id().as_str(), "text": request.content().as_str()}),
                 ))
                 .await;
             let response = match response {

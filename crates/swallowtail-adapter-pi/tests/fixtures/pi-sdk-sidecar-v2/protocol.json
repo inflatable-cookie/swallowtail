@@ -3,7 +3,7 @@
     "wire": "swallowtail-pi-sdk-jsonl-v2",
     "behavior": "pi.sdk-sidecar-v2",
     "sidecarSource": "swallowtail-pi-sdk-sidecar-v2@0.8.0",
-    "sourceSha256": "a54f7f4319614b68f8ffbf48ec0983330d402cb48249c2bca8479a7b16a8e0af",
+    "sourceSha256": "00be5da24711eb0fe37cd7e4861d6ca29928d7b59126a52ef6fec4a0cc5e4dbd",
     "sdkPackage": "@earendil-works/pi-coding-agent",
     "sdkVersion": "1.8.0"
   },

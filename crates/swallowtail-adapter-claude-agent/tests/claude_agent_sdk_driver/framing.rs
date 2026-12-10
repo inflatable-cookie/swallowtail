@@ -567,9 +567,16 @@ fn an_interrupt_receipt_that_never_arrives_still_returns_requested() {
     let turn = block_on(session.start_turn(turn_request("turn-1", "read it"), services))
         .expect("SDK sidecar turn starts");
     fixture.hold_responses();
+    let mut cancel = turn.cancellation().request();
+    assert!(
+        cancel
+            .as_mut()
+            .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
+            .is_pending()
+    );
     fixture.fire_deadlines();
     assert_eq!(
-        block_on(turn.cancellation().request()).expect("cancellation is a bounded request"),
+        block_on(cancel).expect("cancellation is a bounded request"),
         swallowtail_runtime::CancellationAcknowledgement::Requested
     );
     assert!(

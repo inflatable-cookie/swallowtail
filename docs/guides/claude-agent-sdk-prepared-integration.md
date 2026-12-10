@@ -453,6 +453,13 @@ the prepared profile opts in, MCP servers are empty unless the prepared
 binding declares stdio servers, and plugins, hooks, subagents, and
 system prompts are all set explicitly.
 
+A turn handle can request interruption only while its exact query owns the
+active slot. Completion expires that control, even if the caller keeps the
+handle and its deadline is still open. An interrupt already dispatched holds
+successor admission while its receipt is pending within the caller's bound.
+The sidecar checks the turn identity and keeps the slot unavailable while the
+SDK interrupt is running. Retry a busy start after the interrupt settles.
+
 Runtime-advertised capabilities are recorded and then enforced. An interrupt
 receipt is admissible only where the runtime advertised
 `interrupt_receipt_v1`; a receipt without that advertisement is a failure, not

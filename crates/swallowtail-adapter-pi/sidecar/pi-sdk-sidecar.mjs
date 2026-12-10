@@ -58,6 +58,8 @@ const NODE_FLOOR = [22, 19, 0];
 
 const MAXIMUM_RECORD_BYTES = 1024 * 1024;
 const MAXIMUM_COMMAND_ID_BYTES = 128;
+const MAXIMUM_TURN_ID_BYTES = 1024;
+const MAXIMUM_TRACKED_TURN_IDS = 4096;
 const MAXIMUM_PENDING_COMMANDS = 16;
 const MAXIMUM_REPLAY_ITEMS = 1024;
 const MAXIMUM_IMAGE_BYTES = 1024 * 1024;
@@ -138,6 +140,9 @@ const state = {
   sessionDir: null,
   catalogued: false,
   unsubscribe: null,
+  activeTurnId: null,
+  usedTurnIds: new Set(),
+  controlsInFlight: 0,
   pending: new Map(),
   usedIds: new Set(),
   closed: false,
@@ -316,6 +321,9 @@ function subscribeSession(session) {
     } else if (projected === "retry") {
       void terminal("retry_observed");
     } else {
+      if (projected.event === "agent_settled") {
+        state.activeTurnId = null;
+      }
       void writeRecord({ type: "event", ...projected }).catch(() => terminal("write_failed"));
     }
   });
@@ -785,13 +793,25 @@ async function handleSessionReplay(params) {
 
 async function handlePrompt(params) {
   const runtime = requireBootstrapped();
-  requireExactParams(params, ["text", "images"]);
+  requireExactParams(params, ["turnId", "text", "images"]);
+  const turnId = requireString(params, "turnId");
   const text = requireString(params, "text");
   const images = parseImages(params);
   const session = runtime.session;
-  if (session.isStreaming || !session.isIdle) {
+  if (state.activeTurnId !== null || state.controlsInFlight !== 0 || session.isStreaming || !session.isIdle) {
     throw new SidecarFailure("turn_active");
   }
+  // Preserve exact duplicate detection for this connection, within the host's
+  // command budget. Evicting an ID could let a delayed control name a new turn.
+  if (
+    Buffer.byteLength(turnId) > MAXIMUM_TURN_ID_BYTES ||
+    state.usedTurnIds.size >= MAXIMUM_TRACKED_TURN_IDS ||
+    state.usedTurnIds.has(turnId)
+  ) {
+    throw new SidecarFailure("invalid_command");
+  }
+  state.usedTurnIds.add(turnId);
+  state.activeTurnId = turnId;
   // Respond at acceptance so steering, follow-up, abort, and close stay
   // reachable while the run streams; the run's outcome arrives through the
   // subscribed event stream, never through this response.
@@ -806,29 +826,27 @@ async function handlePrompt(params) {
       .then(settleWithoutAcceptance, settleWithoutAcceptance);
   });
   if (!(await accepted)) {
+    if (state.activeTurnId === turnId) {
+      state.activeTurnId = null;
+    }
     throw new SidecarFailure("prompt_rejected");
   }
   return { accepted: true };
 }
 
-async function handleSteer(params) {
-  const runtime = requireBootstrapped();
-  requireExactParams(params, ["text"]);
-  await runtime.session.steer(requireString(params, "text"));
-  return {};
-}
-
-async function handleFollowUp(params) {
-  const runtime = requireBootstrapped();
-  requireExactParams(params, ["text"]);
-  await runtime.session.followUp(requireString(params, "text"));
-  return {};
-}
-
-async function handleAbort() {
-  const runtime = requireBootstrapped();
-  await runtime.session.abort();
-  return {};
+async function withTurnControl(params, allowed, control) {
+  const { session } = requireBootstrapped();
+  requireExactParams(params, allowed);
+  if (requireString(params, "turnId") !== state.activeTurnId) {
+    throw new SidecarFailure("turn_released");
+  }
+  state.controlsInFlight += 1;
+  try {
+    await control(session);
+    return {};
+  } finally {
+    state.controlsInFlight -= 1;
+  }
 }
 
 async function handleState() {
@@ -889,13 +907,15 @@ async function dispatch(record) {
         data = await handlePrompt(params);
         break;
       case "steer":
-        data = await handleSteer(params);
+        data = await withTurnControl(params, ["turnId", "text"], (session) =>
+          session.steer(requireString(params, "text")));
         break;
       case "follow_up":
-        data = await handleFollowUp(params);
+        data = await withTurnControl(params, ["turnId", "text"], (session) =>
+          session.followUp(requireString(params, "text")));
         break;
       case "abort":
-        data = await handleAbort();
+        data = await withTurnControl(params, ["turnId"], (session) => session.abort());
         break;
       case "state":
         data = await handleState();

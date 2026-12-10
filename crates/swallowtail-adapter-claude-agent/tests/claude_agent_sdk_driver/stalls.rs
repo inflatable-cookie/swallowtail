@@ -145,9 +145,16 @@ fn a_stalled_wire_write_cannot_hold_turn_cancellation() {
 
     // Every later write hangs, including the interrupt this cancellation makes.
     fixture.stall_writes();
+    let mut cancel = turn.cancellation().request();
+    assert!(
+        cancel
+            .as_mut()
+            .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
+            .is_pending()
+    );
     fixture.fire_deadlines();
     assert_eq!(
-        block_on(turn.cancellation().request()).expect("cancellation returns inside its bound"),
+        block_on(cancel).expect("cancellation returns inside its bound"),
         CancellationAcknowledgement::Requested
     );
     let _ = block_on(session.close(cleanup_request(), services_for_cleanup));

@@ -536,9 +536,10 @@ fn interrupt_reaches_the_native_and_the_turn_settles() {
     fixture
         .sidecar()
         .command("query-1", "query", json!({"text": "a long turn"}));
-    let response = fixture
-        .sidecar()
-        .command("interrupt-1", "interrupt", json!({}));
+    let response =
+        fixture
+            .sidecar()
+            .command("interrupt-1", "interrupt", json!({"turnId": "query-1"}));
     assert_eq!(
         response["success"], true,
         "interrupt is answered: {response}"
@@ -595,7 +596,7 @@ fn a_native_that_dies_mid_session_is_observed_and_the_session_turns_terminal() {
         "type": "command",
         "id": "query-2",
         "command": "query",
-        "params": {"text": "second turn"},
+        "params": {"turnId": "query-2", "text": "second turn"},
     }));
     let mut terminal = false;
     while let Some(record) = fixture

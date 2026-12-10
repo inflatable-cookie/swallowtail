@@ -6,7 +6,6 @@ use crate::driver::cleanup::{
 use crate::driver::{deadline_elapsed, run_before_deadline, start_process_before_deadline};
 use crate::failure::failure;
 use crate::sidecar::{PiSdkSidecarWire, connection::SidecarConnection};
-use serde_json::json;
 use std::sync::Arc;
 use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{CredentialRef, EndpointAudience};
@@ -170,11 +169,7 @@ impl CleanupWork {
                     if let Some(turn) = interrupt {
                         // Leave part of the shutdown window for native close.
                         let _ = run_before_deadline(
-                            connection.abort_command(
-                                connection.next_command_id("abort"),
-                                json!({}),
-                                turn,
-                            ),
+                            connection.abort_command(connection.next_command_id("abort"), &turn),
                             graceful_shutdown_deadline(services, deadline),
                             services,
                             "swallowtail.pi.sdk-sidecar.close_abort_timed_out",

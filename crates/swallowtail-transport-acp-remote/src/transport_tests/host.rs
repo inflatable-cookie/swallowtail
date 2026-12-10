@@ -256,6 +256,7 @@ pub(super) async fn full_events_channel_close_does_not_deadlock() {
             event_tx,
             Arc::new(std::sync::Mutex::new(Some(ready_tx))),
             worker_terminal_error,
+            Default::default(),
             None,
             None,
             worker_services,

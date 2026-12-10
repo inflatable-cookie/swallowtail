@@ -7,13 +7,14 @@ use crate::error::{
 use crate::wire;
 use crate::worker::{
     Backlog, Interrupt, WorkerCommand, WorkerEvent, cancellation_error, drive, race_close,
-    race_close_grace, race_deadline,
+    race_close_grace, race_deadline, record_close,
 };
 use async_tungstenite::tungstenite::Message as WebSocketMessage;
 use async_tungstenite::tungstenite::protocol::WebSocketConfig;
 use futures_channel::{mpsc, oneshot};
 use futures_util::{SinkExt, StreamExt};
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 #[cfg(test)]
 use swallowtail_core::sync::MutexExt as _;
 use swallowtail_protocol_acp::Message;
@@ -56,6 +57,7 @@ pub(crate) async fn run(
     ready: oneshot::Sender<Result<(), RemoteAcpError>>,
     deadline: Option<Deadline>,
     time: Option<Arc<dyn TimeService>>,
+    close_failed: &AtomicBool,
 ) -> Result<(), RemoteAcpError> {
     let maximum_frame_bytes = validate_frame_bound(config.bounds.maximum_frame_bytes().get())?;
     let mut correlation = CorrelationState::new(
@@ -191,7 +193,13 @@ pub(crate) async fn run(
                         .await
                         {
                             Ok(Ok(())) => {}
-                            Ok(Err(_)) => break Err(transport_error()),
+                            // Delivery fails only once the caller stopped
+                            // taking events, which only close does: the
+                            // handshake is still owed.
+                            Ok(Err(_)) => {
+                                interrupted = Some(Interrupt::Close);
+                                break Ok(());
+                            }
                             Err(interrupt) => {
                                 interrupted = Some(interrupt);
                                 break Ok(());
@@ -230,12 +238,15 @@ pub(crate) async fn run(
     if let Some(interrupt) = interrupted {
         result = match interrupt {
             Interrupt::Cancel => {
-                let _ = race_close(deadline, time.as_deref(), socket.close(None)).await;
+                let closed = race_close(deadline, time.as_deref(), socket.close(None)).await;
+                record_close(close_failed, &closed);
                 Err(cancellation_error(false))
             }
             Interrupt::Deadline => Err(cancellation_error(true)),
             Interrupt::Close => {
-                match race_close(deadline, time.as_deref(), socket.close(None)).await {
+                let closed = race_close(deadline, time.as_deref(), socket.close(None)).await;
+                record_close(close_failed, &closed);
+                match closed {
                     Ok(Ok(())) => Ok(()),
                     Ok(Err(_)) => Err(transport_error()),
                     Err(error) => Err(error),
@@ -245,7 +256,8 @@ pub(crate) async fn run(
         };
     }
     if matches!(&result, Err(error) if error.kind() == RemoteAcpErrorKind::DeadlineExceeded) {
-        let _ = race_close_grace(time.as_deref(), socket.close(None)).await;
+        let closed = race_close_grace(time.as_deref(), socket.close(None)).await;
+        record_close(close_failed, &closed);
     }
     result
 }

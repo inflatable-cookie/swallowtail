@@ -7,11 +7,12 @@ use crate::error::{
 use crate::wire;
 use crate::worker::{
     Backlog, Interrupt, WorkerCommand, WorkerEvent, cancellation_error, drive, race_close,
-    race_close_grace, race_deadline,
+    race_close_grace, race_deadline, record_close,
 };
 use futures_channel::{mpsc, oneshot};
 use futures_util::SinkExt;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use swallowtail_protocol_acp::Message;
 use swallowtail_runtime::{Deadline, TimeService};
 use tokio::task::JoinSet;
@@ -54,6 +55,7 @@ pub(crate) async fn run(
     ready: oneshot::Sender<Result<(), RemoteAcpError>>,
     deadline: Option<Deadline>,
     time: Option<Arc<dyn TimeService>>,
+    close_failed: &AtomicBool,
 ) -> Result<(), RemoteAcpError> {
     let maximum_frame_bytes = validate_frame_bound(config.bounds.maximum_frame_bytes().get())?;
     let stream_capacity = usize::try_from(
@@ -118,6 +120,9 @@ pub(crate) async fn run(
                         ).await
                         {
                             Ok(Ok(())) => continue,
+                            // The caller stopped taking events, which only
+                            // close does: the handshake is still owed.
+                            Ok(Err(_)) if events.is_closed() => Interrupt::Close,
                             Ok(Err(error)) => break Err(error),
                             Err(interrupt) => interrupt,
                         }
@@ -147,6 +152,10 @@ pub(crate) async fn run(
                         ).await
                         {
                             Ok(Ok(())) => {}
+                            Ok(Err(_)) if events.is_closed() => {
+                                interrupted = Some(Interrupt::Close);
+                                break Ok(());
+                            }
                             Ok(Err(error)) => break Err(error),
                             Err(interrupt) => {
                                 interrupted = Some(interrupt);
@@ -165,14 +174,19 @@ pub(crate) async fn run(
         let time = state.time.clone();
         result = match interrupt {
             Interrupt::Cancel => {
-                let _ = race_close(deadline, time.as_deref(), state.close()).await;
+                let closed = race_close(deadline, time.as_deref(), state.close()).await;
+                record_close(close_failed, &closed);
                 Err(cancellation_error(false))
             }
             Interrupt::Deadline => Err(cancellation_error(true)),
-            Interrupt::Close => match race_close(deadline, time.as_deref(), state.close()).await {
-                Ok(Ok(())) => Ok(()),
-                Ok(Err(error)) | Err(error) => Err(error),
-            },
+            Interrupt::Close => {
+                let closed = race_close(deadline, time.as_deref(), state.close()).await;
+                record_close(close_failed, &closed);
+                match closed {
+                    Ok(Ok(())) => Ok(()),
+                    Ok(Err(error)) | Err(error) => Err(error),
+                }
+            }
             Interrupt::Overflow => Err(capacity_error()),
         };
     }
@@ -180,7 +194,8 @@ pub(crate) async fn run(
         && state.connection_id.is_some()
     {
         let time = state.time.clone();
-        let _ = race_close_grace(time.as_deref(), state.close()).await;
+        let closed = race_close_grace(time.as_deref(), state.close()).await;
+        record_close(close_failed, &closed);
     }
     state.join_readers().await;
     result

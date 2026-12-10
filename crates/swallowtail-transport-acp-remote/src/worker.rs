@@ -5,6 +5,7 @@ use futures_channel::mpsc;
 use futures_util::StreamExt;
 use std::collections::VecDeque;
 use std::future::Future;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use swallowtail_core::RemoteAcpTransport;
 use swallowtail_core::sync::MutexExt as _;
@@ -29,6 +30,21 @@ pub(crate) type ReadySignal =
 
 pub(crate) type TerminalErrorSlot = Arc<Mutex<Option<RemoteAcpError>>>;
 
+/// Set when the last close handshake the worker attempted did not complete.
+///
+/// This is cleanup evidence, held apart from the terminal error: a consumer may
+/// take that error from the event stream, and a cancel or deadline replaces a
+/// handshake failure with its own.
+pub(crate) type CloseFailure = Arc<AtomicBool>;
+
+/// Records one close handshake attempt. A later attempt supersedes it.
+pub(crate) fn record_close<T, E>(
+    close_failed: &AtomicBool,
+    outcome: &Result<Result<T, E>, RemoteAcpError>,
+) {
+    close_failed.store(!matches!(outcome, Ok(Ok(_))), Ordering::SeqCst);
+}
+
 /// Bounded grace window for sending a close frame or DELETE after the
 /// connection deadline has elapsed.
 const CLOSE_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
@@ -43,6 +59,7 @@ pub(crate) fn run(
     events: mpsc::Sender<WorkerEvent>,
     ready: ReadySignal,
     terminal_error: TerminalErrorSlot,
+    close_failed: CloseFailure,
     deadline: Option<Deadline>,
     time: Option<Arc<dyn TimeService>>,
     services: HostServices,
@@ -55,10 +72,30 @@ pub(crate) fn run(
         let ready = take_ready(&ready).ok_or_else(|| runtime_failure(transport_error()))?;
         let result = match config.transport {
             RemoteAcpTransport::StreamableHttpSse => {
-                http::run(config, commands, events.clone(), ready, deadline, time).await
+                let events = events.clone();
+                http::run(
+                    config,
+                    commands,
+                    events,
+                    ready,
+                    deadline,
+                    time,
+                    &close_failed,
+                )
+                .await
             }
             RemoteAcpTransport::WebSocket => {
-                websocket::run(config, commands, events.clone(), ready, deadline, time).await
+                let events = events.clone();
+                websocket::run(
+                    config,
+                    commands,
+                    events,
+                    ready,
+                    deadline,
+                    time,
+                    &close_failed,
+                )
+                .await
             }
             _ => {
                 let error = protocol_error();

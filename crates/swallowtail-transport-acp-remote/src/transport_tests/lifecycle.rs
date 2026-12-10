@@ -27,6 +27,7 @@ fn cleanup_failure_is_explicit_and_redacted() {
         commands,
         events,
         terminal_error: std::sync::Arc::new(std::sync::Mutex::new(None)),
+        close_failed: Default::default(),
         connection_task: Some(Box::new(FailingJoin)),
         deadline_task: None,
         deadline_done: None,

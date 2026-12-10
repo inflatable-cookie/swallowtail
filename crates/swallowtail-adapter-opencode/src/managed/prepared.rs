@@ -1,5 +1,5 @@
 use super::launch::{ArtifactPin, LaunchInput, OwnedServer, verify_config};
-use super::{ManagedSession, check_startup};
+use super::{ManagedSession, StartupControls};
 use crate::access::AccessLeases;
 use crate::driver::{OnInterrupt, race_with_wait};
 use crate::failure::failure;
@@ -77,10 +77,6 @@ pub struct OpenCodeOwnedPreparedSession {
 /// The approved executable must match a qualified Darwin arm64 artifact.
 /// The native provider configuration is replaced with a single admitted
 /// Chat Completions gateway target. An omitted maximum means three requests.
-#[expect(
-    clippy::expect_used,
-    reason = "constructor input is a static literal that always satisfies its checks"
-)]
 pub fn prepare_opencode_owned(
     input: OpenCodePreparationInput,
     target: OpenCodeOwnedTarget,
@@ -90,9 +86,35 @@ pub fn prepare_opencode_owned(
     maximum_requests: Option<NonZeroU32>,
     services: &HostServices,
 ) -> Result<OpenCodeOwnedPreparedSession, PreparationFailure> {
-    if recovery != ProviderRecoveryPolicy::ManagedAllowed
-        || !cfg!(all(target_os = "macos", target_arch = "aarch64"))
-    {
+    if !cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        return Err(preparation(refused()));
+    }
+    admit_owned(
+        input,
+        target,
+        probe,
+        session,
+        recovery,
+        maximum_requests,
+        services,
+    )
+}
+
+/// The platform-independent part of admission.
+#[expect(
+    clippy::expect_used,
+    reason = "constructor input is a static literal that always satisfies its checks"
+)]
+fn admit_owned(
+    input: OpenCodePreparationInput,
+    target: OpenCodeOwnedTarget,
+    probe: OpenCodePreparationProbe,
+    session: OpenCodeSessionProfileInput,
+    recovery: ProviderRecoveryPolicy,
+    maximum_requests: Option<NonZeroU32>,
+    services: &HostServices,
+) -> Result<OpenCodeOwnedPreparedSession, PreparationFailure> {
+    if recovery != ProviderRecoveryPolicy::ManagedAllowed {
         return Err(preparation(refused()));
     }
     services
@@ -262,6 +284,16 @@ impl OpenCodeOwnedPreparedSession {
     }
 
     /// Launches one isolated server and opens the prompting session.
+    ///
+    /// The earlier of the preparation probe's deadline and the session
+    /// deadline bounds the whole open, including endpoint authorization,
+    /// credential acquisition and working-resource resolution. The probe's
+    /// cancellation control stops the same steps.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeFailure`] when a host request is refused, startup is
+    /// cancelled or timed out, or the owned server cannot be verified.
     pub async fn open_session(
         self,
         services: HostServices,
@@ -275,21 +307,24 @@ impl OpenCodeOwnedPreparedSession {
         {
             return Err(refused());
         }
-        let clock = services.time().cloned().ok_or_else(refused)?;
-        check_startup(
-            &self.probe.cancellation,
-            self.probe.deadline,
-            clock.as_ref(),
-        )?;
+        let startup = StartupControls {
+            cancellation: self.probe.cancellation.clone(),
+            deadline: match self.request.deadline() {
+                Some(deadline) if deadline.instant() < self.probe.deadline.instant() => deadline,
+                _ => self.probe.deadline,
+            },
+            clock: services.time().cloned().ok_or_else(refused)?,
+        };
+        startup.check()?;
         let target = EndpointRef::from_instance_target(plan.instance_target_ref());
         let credential = plan.credential_reference().cloned().ok_or_else(refused)?;
         let audience = plan.endpoint_audience().clone();
         let scope = self.probe.scope_id.clone();
-        let grant = services
-            .network()
-            .ok_or_else(refused)?
-            .authorize(scope.clone(), target.clone(), audience.clone())
+        let network = services.network().ok_or_else(refused)?;
+        let grant = startup
+            .bound(network.authorize(scope.clone(), target.clone(), audience.clone()))
             .await?;
+        startup.check()?;
         if grant.endpoint() != &target || grant.audience() != &audience || grant.scope() != &scope {
             return Err(refused());
         }
@@ -298,10 +333,9 @@ impl OpenCodeOwnedPreparedSession {
         if url.path() != "/" || url.query().is_some() || url.fragment().is_some() {
             return Err(refused());
         }
-        let lease = services
-            .credential()
-            .ok_or_else(refused)?
-            .acquire(scope.clone(), credential.clone(), audience.clone())
+        let credentials = services.credential().ok_or_else(refused)?;
+        let lease = startup
+            .bound(credentials.acquire(scope.clone(), credential.clone(), audience.clone()))
             .await?;
         let mut access = AccessLeases {
             endpoint: String::new(),
@@ -309,9 +343,12 @@ impl OpenCodeOwnedPreparedSession {
             resource: None,
             directory: None,
         };
-        let result = self
-            .open_bound(&plan, &mut access, &endpoint, &services, clock)
-            .await;
+        let result = async {
+            startup.check()?;
+            self.open_bound(&plan, &mut access, &endpoint, &services, &startup)
+                .await
+        }
+        .await;
         match result {
             Ok(handle) => Ok(handle),
             Err(error) => Err(access.release_after_failed_open(&services, error).await),
@@ -324,7 +361,7 @@ impl OpenCodeOwnedPreparedSession {
         access: &mut AccessLeases,
         upstream: &str,
         services: &HostServices,
-        clock: std::sync::Arc<dyn swallowtail_runtime::TimeService>,
+        startup: &StartupControls,
     ) -> Result<Box<dyn InteractiveSessionHandle>, RuntimeFailure> {
         let scope = self.probe.scope_id.clone();
         let Some(CredentialLease::Secret(key)) = access.credential.as_ref() else {
@@ -347,9 +384,10 @@ impl OpenCodeOwnedPreparedSession {
             .requirements()
             .session_access_policy()
             .ok_or_else(refused)?;
-        access
-            .attach_resource(scope.clone(), services, &resource, policy)
+        startup
+            .bound(access.attach_resource(scope.clone(), services, &resource, policy))
             .await?;
+        startup.check()?;
         let directory = access.directory.as_deref().ok_or_else(refused)?;
         let canonical = std::path::Path::new(directory)
             .canonicalize()
@@ -383,8 +421,8 @@ impl OpenCodeOwnedPreparedSession {
                 image: self.image,
                 allow_write: self.callbacks,
                 scope: scope.clone(),
-                deadline: self.probe.deadline,
-                cancellation: &self.probe.cancellation,
+                deadline: startup.deadline,
+                cancellation: &startup.cancellation,
             },
             services,
         )
@@ -392,8 +430,8 @@ impl OpenCodeOwnedPreparedSession {
         let aborted = std::sync::Arc::new(AtomicBool::new(false));
         let check = race_with_wait(
             verify_config(&endpoint, directory, scope, services, aborted.clone()),
-            Some(self.probe.cancellation.wait_requested()),
-            Some(clock.wait_until(self.probe.deadline)),
+            Some(startup.cancellation.wait_requested()),
+            Some(startup.clock.wait_until(startup.deadline)),
             &aborted,
             OnInterrupt::Drain,
         )
@@ -409,17 +447,7 @@ impl OpenCodeOwnedPreparedSession {
             request_id: self.request.request_id().clone(),
             runtime_session_id,
             plan: plan.clone(),
-            deadline: Some(
-                self.request
-                    .deadline()
-                    .map_or(self.probe.deadline, |deadline| {
-                        if deadline.instant() < self.probe.deadline.instant() {
-                            deadline
-                        } else {
-                            self.probe.deadline
-                        }
-                    }),
-            ),
+            deadline: Some(startup.deadline),
             resource,
             directory: directory.to_owned(),
             model: ModelRef::configured(provider.to_owned(), model.to_owned()),
@@ -432,7 +460,7 @@ impl OpenCodeOwnedPreparedSession {
         let managed = ManagedSession {
             server,
             maximum: self.maximum_requests,
-            clock,
+            clock: std::sync::Arc::clone(&startup.clock),
         };
         V2SessionHandle::open_bound(
             session_config,
@@ -441,7 +469,7 @@ impl OpenCodeOwnedPreparedSession {
             endpoint,
             open_scope,
             Some(managed),
-            Some(&self.probe.cancellation),
+            Some(&startup.cancellation),
         )
         .await
         .map(|handle| Box::new(handle) as Box<dyn InteractiveSessionHandle>)
@@ -461,3 +489,6 @@ fn refused() -> RuntimeFailure {
         "OpenCode managed recovery requires the exact owned, budgeted session agreement",
     )
 }
+
+#[cfg(test)]
+mod startup_tests;

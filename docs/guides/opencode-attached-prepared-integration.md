@@ -43,6 +43,10 @@ The attached route accepts exact OpenCode `2.4.5` and `2.4.6` on
 host-approved endpoint. Operations recheck
 `GET /api/info` before using the selected wire. The advertised server URLs
 and filesystem paths grant no authority.
+
+Every other version, newer ones included, fails preparation with
+`swallowtail.opencode.version_unsupported`. There is no unverified-newer
+opt-in; `allow_unverified_newer` on the management input changes nothing.
 [Shipped qualification for 2.4.5](../research/504-opencode-http-2-4-5-qualification.md) and [2.4.6](../research/508-opencode-http-2-4-6-qualification.md).
 
 ## Session Open Failures
@@ -84,6 +88,19 @@ project config discovery and title generation, and verifies the effective
 configuration after plugin activation. A local network sandbox permits the
 process to contact only the gateway. The gateway forwards to the approved
 provider audience and holds the API key.
+
+The earlier of the preparation and session deadlines bounds the whole open,
+including the host's endpoint authorization, credential and working-resource
+requests. The preparation cancellation control stops the same steps.
+
+A session runs one turn at a time. A turn holds that slot until its handle or
+the session closes. After its terminal outcome resolves, the next `start_turn`
+also takes the slot, so closing a finished turn first is optional. A handle
+that has lost the slot cannot touch the newer turn: a first
+`cancellation().request()` fails with `swallowtail.opencode.v2.turn_released`
+and sends no interrupt, and `close()` releases only its own resources. While an
+interrupt is unanswered, `start_turn` fails with
+`swallowtail.opencode.v2.turn_active`.
 
 `ProviderObservation::ManagedRecovery` reports the gateway's request count
 and the native next-retry timestamp. An excess request is refused before
@@ -162,9 +179,7 @@ Use an exact external session management binding with
 `prepare_delete_session`; a raw OpenCode session
 ID cannot authorize deletion. The typed effect reports provider-data deletion
 with provider-defined descendant scope. Unknown, active, drifted,
-cross-instance, and cross-resource bindings fail closed. Unverified-newer
-execution requires explicit acceptance and does not inherit import,
-reconciliation, or detachment.
+cross-instance, and cross-resource bindings fail closed.
 
 Handle failures through portable classification and retain the exact
 `swallowtail.opencode.*` diagnostic for support. Do not parse HTTP bodies, SSE

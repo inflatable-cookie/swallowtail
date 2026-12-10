@@ -41,6 +41,12 @@ static ARTIFACT_PINS: [ArtifactPin; 2] = [
 ];
 
 impl ArtifactPin {
+    /// The baseline pin, for startup tests that stop before the artifact is read.
+    #[cfg(test)]
+    pub(super) fn baseline() -> &'static Self {
+        &ARTIFACT_PINS[0]
+    }
+
     pub(super) fn identify(path: &Path) -> Result<&'static Self, RuntimeFailure> {
         let size = fs::metadata(path).map_err(|_| artifact_rejected())?.len();
         let pin = ARTIFACT_PINS

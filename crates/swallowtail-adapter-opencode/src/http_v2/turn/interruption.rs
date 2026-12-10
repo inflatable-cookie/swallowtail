@@ -16,6 +16,7 @@ use swallowtail_runtime::{
 use swallowtail_transport_http::HttpTransport;
 
 const INTERRUPT_CLEANUP_BUDGET: Duration = Duration::from_millis(500);
+const TURN_RELEASED: &str = "swallowtail.opencode.v2.turn_released";
 
 pub(super) struct ActiveTurn {
     pub(super) task: Option<Box<dyn JoinedTask>>,
@@ -26,6 +27,25 @@ pub(super) struct ActiveTurn {
 }
 
 pub(super) type ActiveSlot = Arc<Mutex<Option<ActiveTurn>>>;
+
+/// One turn's hold on the session's single turn slot.
+///
+/// Provider interruption names only the session, so a turn sends it only while
+/// it holds the slot, and the slot does not pass to a newer turn while that
+/// interrupt is unanswered.
+#[derive(Default)]
+pub(super) struct SlotClaim {
+    released: bool,
+    interrupting: bool,
+}
+
+struct InterruptInFlight<'a>(&'a Mutex<SlotClaim>);
+
+impl Drop for InterruptInFlight<'_> {
+    fn drop(&mut self) {
+        self.0.lock_unpoisoned().interrupting = false;
+    }
+}
 
 pub(super) struct V2SessionCancellation {
     pub(super) active: ActiveSlot,
@@ -46,7 +66,13 @@ impl CancellationControl for V2SessionCancellation {
                 .as_ref()
                 .map(|turn| Arc::clone(&turn.cancellation));
             if let Some(turn) = active {
-                let _ = turn.request().await?;
+                match turn.request().await {
+                    // Its handle closed meanwhile, so there is no turn to stop.
+                    Err(error) if error.diagnostic().code() == TURN_RELEASED => {}
+                    result => {
+                        result?;
+                    }
+                }
             }
             Ok(if already {
                 CancellationAcknowledgement::AlreadyRequested
@@ -78,7 +104,7 @@ impl V2SessionHandle {
             }
             _ => CleanupOutcome::NotApplicable,
         };
-        let join_cleanup = join_active(&self.active).await;
+        let join_cleanup = join_active(&self.active, None).await;
         let attachment_cleanup = match active {
             Some((_, _, _, attachment)) => attachment.release().await,
             None => CleanupOutcome::NotApplicable,
@@ -99,6 +125,7 @@ pub(super) struct V2TurnCancellation {
     pub(super) requested: AtomicBool,
     pub(super) callbacks: Option<V2CallbackHub>,
     pub(super) budget: Option<Arc<PromptBudget>>,
+    pub(super) claim: Mutex<SlotClaim>,
 }
 
 impl V2TurnCancellation {
@@ -106,11 +133,39 @@ impl V2TurnCancellation {
         self.requested.load(Ordering::SeqCst)
     }
 
+    /// Releases the slot to a newer turn unless an interrupt is unanswered.
+    fn try_release(&self) -> bool {
+        let mut claim = self.claim.lock_unpoisoned();
+        claim.released = !claim.interrupting;
+        claim.released
+    }
+
+    fn release(&self) {
+        self.claim.lock_unpoisoned().released = true;
+    }
+
+    /// Records the cancellation request, returning the interrupt this call must
+    /// send. A repeated request sends nothing.
+    fn claim_interrupt(&self) -> Result<Option<InterruptInFlight<'_>>, RuntimeFailure> {
+        let mut claim = self.claim.lock_unpoisoned();
+        if claim.released && !self.is_requested() {
+            return Err(failure(
+                TURN_RELEASED,
+                "OpenCode v2 turn no longer holds the session turn slot",
+            ));
+        }
+        if self.requested.swap(true, Ordering::SeqCst) {
+            return Ok(None);
+        }
+        claim.interrupting = true;
+        Ok(Some(InterruptInFlight(&self.claim)))
+    }
+
     async fn request_with_deadline(
         &self,
         interrupt_deadline: Option<Deadline>,
     ) -> Result<CancellationAcknowledgement, RuntimeFailure> {
-        let already = self.requested.swap(true, Ordering::SeqCst);
+        let in_flight = self.claim_interrupt()?;
         if let Some(budget) = &self.budget {
             budget.close();
         }
@@ -118,9 +173,9 @@ impl V2TurnCancellation {
         if let Some(callbacks) = &self.callbacks {
             callbacks.abandon(CallbackAbandonment::TurnCancelled);
         }
-        if already {
+        let Some(_in_flight) = in_flight else {
             return Ok(CancellationAcknowledgement::AlreadyRequested);
-        }
+        };
         let interrupt_cancelled = Arc::new(AtomicBool::new(false));
         let interrupt_req_cancelled = Arc::clone(&interrupt_cancelled);
         let path = format!("/api/session/{}/interrupt", self.session_id);
@@ -251,14 +306,7 @@ pub(super) fn cancellation_cleanup(
 pub(super) async fn reap_finished(active: &ActiveSlot) -> Result<(), RuntimeFailure> {
     let finished = {
         let mut slot = active.lock_unpoisoned();
-        if slot
-            .as_ref()
-            .is_some_and(|turn| turn.terminal.load(Ordering::SeqCst))
-        {
-            slot.take()
-        } else {
-            None
-        }
+        slot.take_if(|turn| turn.terminal.load(Ordering::SeqCst) && turn.cancellation.try_release())
     };
     if let Some(mut turn) = finished {
         if let Some(task) = turn.task.take() {
@@ -269,10 +317,19 @@ pub(super) async fn reap_finished(active: &ActiveSlot) -> Result<(), RuntimeFail
     Ok(())
 }
 
-pub(super) async fn join_active(active: &ActiveSlot) -> CleanupOutcome {
+/// Empties the slot and joins its pump. With `own`, a slot that now holds a
+/// different turn is left alone.
+pub(super) async fn join_active(
+    active: &ActiveSlot,
+    own: Option<&Arc<V2TurnCancellation>>,
+) -> CleanupOutcome {
     let task = {
         let mut slot = active.lock_unpoisoned();
-        slot.take().and_then(|mut turn| turn.task.take())
+        slot.take_if(|turn| own.is_none_or(|own| Arc::ptr_eq(&turn.cancellation, own)))
+            .and_then(|mut turn| {
+                turn.cancellation.release();
+                turn.task.take()
+            })
     };
     match task {
         Some(task) => cleanup_from_result(task.join().await),

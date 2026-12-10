@@ -99,7 +99,11 @@ configuration cannot supersede them for the selected directory, and suppresses
 native title generation.
 
 Owned startup reports caller cancellation and deadline expiry as distinct
-failures. If opening fails, cleanup attempts to reclaim any safely identified
+failures. The earlier of the preparation and session deadlines, with the
+caller's cancellation, bounds endpoint authorization, credential acquisition
+and working-resource resolution. A pending host request is dropped and the host
+settles its provisional work. A lease that arrives together with the stop is
+released before open fails. If opening fails, cleanup attempts to reclaim any safely identified
 session it created before joining the gateway and stopping and joining the owned
 server. Cleanup also removes the launch directory and releases acquired leases.
 The primary diagnostic keeps its code and carries safe evidence of cleanup issues.

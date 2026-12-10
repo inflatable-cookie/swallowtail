@@ -29,8 +29,8 @@ The facade is consumed by `restore`. It cannot dispatch twice.
 
 ## Reconcile Then Attach A Settled Session
 
-Codex app-server and OpenCode HTTP expose a two-phase path for consumers that
-need a live session after observation. First
+Codex app-server exposes a two-phase path for consumers that need a live
+session after observation. First
 prepare the ordinary session and reconciliation independently. Then consume
 the prepared reconciliation through `prepare_settled_session_restoration`,
 supplying the prepared session and a new attachment request id.
@@ -41,9 +41,13 @@ attaches only for `Completed`, `Failed`, `Cancelled`, or
 return `SettledSessionRestorationOutcome::Observed` without issuing an
 attachment request.
 
-Both routes return `SettledSessionAttachment::Loaded` with bounded ordered
+The route returns `SettledSessionAttachment::Loaded` with bounded ordered
 replay. An attachment-phase failure retains the successful observation in
 `SettledSessionRestorationFailure`.
+
+OpenCode HTTP still composes the same two phases, but its attachment phase
+always fails: the attached entry admits no load. Use its reconciliation result
+on its own.
 
 This path does not replace `prepare_working_state_restoration`. Use the common
 facade for observation-only recovery across routes. Use the consuming

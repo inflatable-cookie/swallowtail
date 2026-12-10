@@ -26,11 +26,11 @@ completion from an idle provider session.
 6. Use a separately qualified reattachment or cancellation operation if the
    operator chooses control. Reconciliation itself exposes none.
 
-For a settled session, Codex app-server and OpenCode HTTP can compose
-reconciliation with a separately prepared load through
-`prepare_settled_session_restoration`. The load starts only after the
-observation proves the session settled. See
-[working-state restoration](working-state-restoration.md).
+For a settled session, Codex app-server can compose reconciliation with a
+separately prepared load through `prepare_settled_session_restoration`. The
+load starts only after the observation proves the session settled. OpenCode
+HTTP admits no load, so its attachment phase fails and only the observation
+remains. See [working-state restoration](working-state-restoration.md).
 
 ## OpenCode
 

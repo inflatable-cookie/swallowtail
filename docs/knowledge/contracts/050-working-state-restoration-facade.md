@@ -118,7 +118,10 @@ phase failure or ineligible state.
 The first production mappings are:
 
 - Codex app-server reconciliation followed by bounded load/replay
-- OpenCode HTTP reconciliation followed by bounded load/replay
+- OpenCode HTTP reconciliation followed by bounded load/replay. Its load phase
+  currently fails closed: the
+  [recovery ruling](042-harness-managed-recovery-and-active-turn-reattachment.md#opencode-http)
+  admits no attached load, so only the observation is returned
 
 ## Conformance
 

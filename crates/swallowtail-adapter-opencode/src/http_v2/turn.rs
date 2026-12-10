@@ -18,8 +18,8 @@ use interruption::{
 use serde::Deserialize;
 use serde_json::json;
 use settlement::{ObservedEventStream, V2TurnPump, spawn_turn_pump};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{InterfaceVersionBinding, SessionRef, TurnRef};
 use swallowtail_runtime::{
@@ -200,6 +200,7 @@ impl InteractiveSessionHandle for V2SessionHandle {
                 requested: AtomicBool::new(false),
                 callbacks: callback_hub.clone(),
                 budget: budget.clone(),
+                claim: Mutex::default(),
             });
             let detachment = self.active_turn_detachment.then(|| {
                 Arc::new(V2TurnDetachment {
@@ -372,7 +373,7 @@ impl TurnHandle for V2TurnHandle {
             } else {
                 CleanupOutcome::NotApplicable
             };
-            let active = join_active(&self.active).await;
+            let active = join_active(&self.active, Some(&self.cancellation)).await;
             CleanupOutcome::merge(
                 CleanupOutcome::merge(cancellation, active),
                 self.attachment.release().await,

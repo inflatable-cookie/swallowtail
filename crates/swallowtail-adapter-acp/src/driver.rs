@@ -198,6 +198,7 @@ impl InteractiveSessionDriver for AcpDriver {
                 }
             };
             if let Err(error) = validate_session_resource_lease(
+                &scope,
                 request.access_policy(),
                 request.working_resource().expect("validated resource"),
                 &resource,

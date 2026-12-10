@@ -115,13 +115,14 @@ fn bounded_workspace_lease_retains_exact_access_and_execution_host() {
             .services()
             .require_execution_host(plan.execution_host_id())
             .expect("service host matches the immutable plan");
+        let scope = ScopeId::new("bounded-session-scope").expect("scope is valid");
         let lease = poll_immediate(
             recording
                 .services()
                 .working_resource()
                 .expect("working-resource service is present")
                 .resolve(
-                    ScopeId::new("bounded-session-scope").expect("scope is valid"),
+                    scope.clone(),
                     fixture.working_resource().clone(),
                     fixture
                         .policy()
@@ -133,8 +134,13 @@ fn bounded_workspace_lease_retains_exact_access_and_execution_host() {
         .expect("resource resolution succeeds");
 
         assert_eq!(lease.access(), ResourceAccess::ReadWrite);
-        validate_session_resource_lease(fixture.policy(), fixture.working_resource(), &lease)
-            .expect("host lease matches the request policy");
+        validate_session_resource_lease(
+            &scope,
+            fixture.policy(),
+            fixture.working_resource(),
+            &lease,
+        )
+        .expect("host lease matches the request policy");
         assert_eq!(recording.count(RecordedHostCall::WorkingResourceResolve), 1);
     }
 }
@@ -178,13 +184,14 @@ fn resource_lease_mismatch_is_rejected_explicitly() {
     );
     let recording = RecordingHostServices::default();
     let other = WorkingResourceRef::new("fixture.other.resource").expect("resource is valid");
+    let scope = ScopeId::new("bounded-session-scope").expect("scope is valid");
     let lease = poll_immediate(
         recording
             .services()
             .working_resource()
             .expect("working-resource service is present")
             .resolve(
-                ScopeId::new("bounded-session-scope").expect("scope is valid"),
+                scope.clone(),
                 other,
                 ResourceAccess::ReadWrite,
                 ResourceRepresentation::Filesystem,
@@ -192,6 +199,6 @@ fn resource_lease_mismatch_is_rejected_explicitly() {
     )
     .expect("recording resolution succeeds");
 
-    validate_session_resource_lease(fixture.policy(), fixture.working_resource(), &lease)
+    validate_session_resource_lease(&scope, fixture.policy(), fixture.working_resource(), &lease)
         .expect_err("a different resource lease must fail");
 }

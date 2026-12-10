@@ -603,7 +603,15 @@ fn plan_mode_fails_closed_on_missing_malformed_ambiguous_or_unconfirmed_negotiat
             expected_code,
             "scenario={scenario:?}"
         );
-        assert_eq!(operation.releases(), 1);
+        // Failure cleanup on the prepared path: the working-resource lease is
+        // released exactly once, the spawned process is reaped, and the pump
+        // task is joined before open reports failure. Cline is local-only, so
+        // no credential lease is ever acquired here.
+        assert_eq!(operation.releases(), 1, "scenario={scenario:?}");
+        assert_eq!(operation.process_waits(), 1, "scenario={scenario:?}");
+        assert_eq!(operation.joins(), 1, "scenario={scenario:?}");
+        assert_eq!(operation.credential_acquires(), 0, "scenario={scenario:?}");
+        assert_eq!(operation.credential_releases(), 0, "scenario={scenario:?}");
     }
 
     let model_err_op = FixtureHost::new(&GEMINI_CLI, Scenario::NegotiatedModelOptionsMalformed);
@@ -618,7 +626,42 @@ fn plan_mode_fails_closed_on_missing_malformed_ambiguous_or_unconfirmed_negotiat
         model_err.diagnostic().code(),
         "swallowtail.negotiated_model_options.invalid"
     );
+    // Gemini holds a delegated credential lease acquired before the resource:
+    // a failed open must release both leases, reap the process, and join the
+    // pump task exactly once each.
     assert_eq!(model_err_op.releases(), 1);
+    assert_eq!(model_err_op.process_waits(), 1);
+    assert_eq!(model_err_op.joins(), 1);
+    assert_eq!(model_err_op.credential_acquires(), 1);
+    assert_eq!(model_err_op.credential_releases(), 1);
+}
+
+#[test]
+fn prepared_open_rejects_resource_lease_minted_for_another_scope() {
+    let host_id = ExecutionHostId::new("fixture.prepared.lease-scope").expect("host");
+    let prepared = prepare(&GEMINI_CLI, host_id.clone());
+    let session = prepared
+        .prepare_session(session_input("lease-scope"))
+        .expect("prepares");
+    let operation = FixtureHost::new(&GEMINI_CLI, Scenario::Success);
+    operation.override_resource_lease_scope(
+        ScopeId::new("fixture.other-operation-scope").expect("scope is valid"),
+    );
+    let error = block_on(session.open_session(operation.services(host_id)))
+        .err()
+        .expect("a lease minted for another operation scope must reject open");
+    assert_eq!(
+        error.diagnostic().code(),
+        "swallowtail.session_access.resource_scope_mismatch"
+    );
+    // The rejected lease and the already-acquired credential lease are both
+    // released, and no provider process is ever started for a bad lease.
+    assert_eq!(operation.releases(), 1);
+    assert_eq!(operation.credential_acquires(), 1);
+    assert_eq!(operation.credential_releases(), 1);
+    assert!(!operation.process_started());
+    assert_eq!(operation.process_waits(), 0);
+    assert_eq!(operation.joins(), 0);
 }
 
 #[test]

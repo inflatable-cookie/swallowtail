@@ -97,8 +97,10 @@ preflight must key that exclusion on the boundary claim.
 ## Resource And Host Binding
 
 The consumer supplies an opaque `WorkingResourceRef`. The execution host
-resolves it with the exact access requested by the preflight plan. The driver
-receives only the host-authorized lease representation.
+resolves it with the exact access requested by the preflight plan, under the
+session operation scope. The driver receives only the host-authorized lease
+representation, and rejects a lease minted for another scope before process
+start.
 
 For a bounded path-oriented driver, the one materialized working resource may
 become the provider working directory and sole writable root. A client path,

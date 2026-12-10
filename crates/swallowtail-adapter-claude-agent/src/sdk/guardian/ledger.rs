@@ -87,13 +87,14 @@ impl GuardLedger {
     )]
     pub(crate) fn record_session_resource(
         &self,
+        scope: &swallowtail_runtime::ScopeId,
         lease: ResourceLease,
         policy: &SessionAccessPolicy,
         reference: &WorkingResourceRef,
     ) -> Result<String, RuntimeFailure> {
         let mut state = self.lock();
         let recorded = state.acquisitions.resource.insert(lease);
-        validate_session_resource_lease(policy, reference, recorded)?;
+        validate_session_resource_lease(scope, policy, reference, recorded)?;
         Ok(recorded
             .filesystem()
             .expect("validated sidecar filesystem lease exposes a root")

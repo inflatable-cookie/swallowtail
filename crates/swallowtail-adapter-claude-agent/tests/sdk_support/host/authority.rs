@@ -51,6 +51,7 @@ impl WorkingResourceService for SdkFixtureHost {
         representation: ResourceRepresentation,
     ) -> BoxFuture<'static, Result<ResourceLease, RuntimeFailure>> {
         let stalled = self.stall == Some(super::super::host::Stall::ResourceResolve);
+        let missing_root = self.missing_resource_root;
         let granted = if self.read_only_resource {
             ResourceAccess::Read
         } else {
@@ -60,12 +61,12 @@ impl WorkingResourceService for SdkFixtureHost {
             if stalled {
                 std::future::pending::<()>().await;
             }
-            Ok(
-                ResourceLease::consumer_owned(scope, reference, granted, representation)
-                    .with_filesystem(
-                        MaterializedResourceRef::new(FIXTURE_CWD).expect("valid path"),
-                    ),
-            )
+            let lease = ResourceLease::consumer_owned(scope, reference, granted, representation);
+            if missing_root {
+                return Ok(lease);
+            }
+            Ok(lease
+                .with_filesystem(MaterializedResourceRef::new(FIXTURE_CWD).expect("valid path")))
         })
     }
 

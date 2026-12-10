@@ -10,9 +10,20 @@ use serde_json::json;
 use std::sync::Arc;
 use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{
-    ControlPriority, Controlled, Deadline, HostServices, JoinedTask, RuntimeFailure, ScopeId,
-    race_with_controls,
+    ControlPriority, Controlled, Deadline, DeadlineBound, HostServices, JoinedTask, RuntimeFailure,
+    ScopeId, ScopedTaskService, TimeService, race_with_controls,
 };
+
+pub(super) fn require_time(
+    services: &HostServices,
+) -> Result<Arc<dyn TimeService>, RuntimeFailure> {
+    services.time().cloned().ok_or_else(|| {
+        failure(
+            "swallowtail.claude-agent.sdk.time_service_missing",
+            "Claude Agent SDK sidecar requires a host time service",
+        )
+    })
+}
 
 /// Spawns the host-deadline task for one turn. Expiry interrupts provider work
 /// through the SDK's own control surface and marks the turn timed out; it
@@ -21,21 +32,14 @@ use swallowtail_runtime::{
 /// The reap reservation is taken first, before the turn's query reaches the
 /// sidecar, so this task can always be handed back to its owning host rather
 /// than joined by dropping it.
-#[expect(
-    clippy::expect_used,
-    reason = "invariant established by validation earlier on this path"
-)]
 pub(super) fn spawn_turn_deadline(
-    services: &HostServices,
+    tasks: &dyn ScopedTaskService,
+    time: &dyn TimeService,
     connection: Arc<SdkConnection>,
     turn: Arc<SdkActiveTurn>,
     deadline: Deadline,
 ) -> Result<(Box<dyn JoinedTask>, ScopeId), RuntimeFailure> {
-    let mut wait = services
-        .time()
-        .cloned()
-        .expect("validated sidecar time service")
-        .wait_until(deadline);
+    let mut wait = time.wait_until(deadline);
     let mut finished = Box::pin(turn.finished_future());
     let scope = ScopeId::new(format!(
         "claude-agent-sdk:deadline:{}",
@@ -47,59 +51,48 @@ pub(super) fn spawn_turn_deadline(
             "Claude Agent SDK sidecar turn scope was invalid",
         )
     })?;
-    let reservation = crate::sdk::guardian::reserve_reap(services, &scope)?;
-    crate::sdk::guardian::spawn_reserved(
-        services,
-        reservation,
-        Box::pin(async move {
-            let timed_out = matches!(
-                race_with_controls(
-                    &mut finished,
-                    None,
-                    Some(&mut wait),
-                    ControlPriority::WorkFirst,
-                )
-                .await,
-                Controlled::Deadline
-            );
-            if timed_out && connection.expire_turn(&turn) {
-                // The terminal outcome is completed first and never waits
-                // on a receipt. An accepted turn whose sidecar stops
-                // answering still resolves at its deadline; the interrupt
-                // stays a request, and bounded session close owns the
-                // descendant termination.
-                let id = format!("deadline-interrupt:{}", turn.runtime_id().as_str());
-                if let Ok(response) = connection
-                    .send(id, ClaudeAgentSdkCommand::Interrupt, json!({}))
-                    .await
-                    && response.await.is_ok_and(|response| response.success)
-                {
-                    turn.finish_deadline_interrupt();
+    let reservation = tasks.reserve_reap(scope.clone())?;
+    tasks
+        .spawn_reapable(
+            reservation,
+            Box::pin(async move {
+                let timed_out = matches!(
+                    race_with_controls(
+                        &mut finished,
+                        None,
+                        Some(&mut wait),
+                        ControlPriority::WorkFirst,
+                    )
+                    .await,
+                    Controlled::Deadline
+                );
+                if timed_out && connection.expire_turn(&turn) {
+                    // The terminal outcome is completed first and never waits
+                    // on a receipt. An accepted turn whose sidecar stops
+                    // answering still resolves at its deadline; the interrupt
+                    // stays a request, and bounded session close owns the
+                    // descendant termination.
+                    let id = format!("deadline-interrupt:{}", turn.runtime_id().as_str());
+                    if let Ok(response) = connection
+                        .send(id, ClaudeAgentSdkCommand::Interrupt, json!({}))
+                        .await
+                        && response.await.is_ok_and(|response| response.success)
+                    {
+                        turn.finish_deadline_interrupt();
+                    }
                 }
-            }
-        }),
-    )
-    .map(|task| (task, scope))
+            }),
+        )
+        .map(|task| (task, scope))
 }
 
-#[expect(
-    clippy::expect_used,
-    reason = "invariant established by validation earlier on this path"
-)]
 pub(super) async fn reap_finished(
     active: &ActiveSlot,
     services: &HostServices,
     execution_host_id: &swallowtail_core::ExecutionHostId,
-    deadline: Deadline,
+    bounded: &DeadlineBound,
     connection: &SdkConnection,
 ) {
-    let bounded = swallowtail_runtime::DeadlineBound::new(
-        services
-            .time()
-            .cloned()
-            .expect("validated sidecar time service"),
-        deadline,
-    );
     let finished = {
         let mut active = active.lock_unpoisoned();
         if active
@@ -123,7 +116,7 @@ pub(super) async fn reap_finished(
             active.deadline_scope.clone(),
             task,
         )
-        .join_within(&bounded)
+        .join_within(bounded)
         .await;
     }
 }

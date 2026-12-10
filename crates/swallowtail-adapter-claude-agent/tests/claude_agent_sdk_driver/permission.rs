@@ -6,7 +6,8 @@
 
 use crate::host_id;
 use crate::sdk_support::{
-    SdkFixtureHost, SdkScenario, cleanup_request, prepared_session, prepared_session_for,
+    CleanupEvent, SdkFixtureHost, SdkScenario, cleanup_request, prepared_session,
+    prepared_session_for,
 };
 use futures_executor::block_on;
 use swallowtail_adapter_claude_agent::sdk::{
@@ -14,7 +15,7 @@ use swallowtail_adapter_claude_agent::sdk::{
 };
 use swallowtail_core::{Capability, CapabilityConstraint, ResourceAccess};
 use swallowtail_runtime::{
-    Deadline, InteractiveSessionDriver, InteractiveSessionHandle, MonotonicInstant,
+    Deadline, HostServices, InteractiveSessionDriver, InteractiveSessionHandle, MonotonicInstant,
     SessionAccessPolicy,
 };
 
@@ -22,7 +23,7 @@ use swallowtail_runtime::{
 fn close_session(
     session: swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle,
     request: swallowtail_runtime::SessionCleanupRequest,
-    services: swallowtail_runtime::HostServices,
+    services: HostServices,
 ) -> swallowtail_runtime::CleanupOutcome {
     block_on((Box::new(session) as Box<dyn InteractiveSessionHandle>).close(request, services))
 }
@@ -147,6 +148,34 @@ fn a_host_that_grants_only_read_access_cannot_open_a_write_session() {
         error.diagnostic().code(),
         "swallowtail.session_access.resource_access_mismatch"
     );
+    assert_rejected_lease_released(&fixture);
+}
+
+#[test]
+fn a_filesystem_lease_without_a_root_is_rejected_and_released() {
+    let host = host_id("claude-agent-sdk.fixture.no-resource-root");
+    let fixture = SdkFixtureHost::new(SdkScenario::Complete).without_resource_root();
+    let prepared = prepared_session(host.clone());
+    let Err(error) = block_on(prepared.open_route_session(fixture.services(host))) else {
+        panic!("a lease without a filesystem root must refuse the session");
+    };
+    assert_eq!(
+        error.diagnostic().code(),
+        "swallowtail.session_access.resource_filesystem_missing"
+    );
+    assert_rejected_lease_released(&fixture);
+}
+
+fn assert_rejected_lease_released(fixture: &SdkFixtureHost) {
+    fixture.wait_for_cleanup(CleanupEvent::CredentialRelease);
+    assert_eq!(
+        fixture.cleanup_events(),
+        [
+            CleanupEvent::ResourceRelease,
+            CleanupEvent::CredentialRelease
+        ]
+    );
+    assert!(fixture.inputs().is_empty());
 }
 
 #[test]
@@ -197,6 +226,34 @@ fn a_session_sends_its_admitted_set_and_selected_mode_on_open() {
         ClaudeAgentSdkPermissionMode::Plan
     );
     let _ = close_session(session, cleanup_request(), cleanup_services);
+}
+
+#[test]
+fn permission_mode_change_requires_the_current_time_port() {
+    let host = host_id("claude-agent-sdk.fixture.mode-port");
+    let fixture = SdkFixtureHost::new(SdkScenario::Complete);
+    let services = fixture.services(host.clone());
+    let mut session = block_on(prepared_session(host.clone()).open_route_session(services.clone()))
+        .expect("opens");
+    let original = session.permission_mode();
+    let error = block_on(session.set_permission_mode(
+        ClaudeAgentSdkPermissionMode::Plan,
+        HostServices::new(host),
+        mode_deadline(),
+    ))
+    .expect_err("permission-mode change requires the current time port");
+    assert_eq!(
+        error.diagnostic().code(),
+        "swallowtail.claude-agent.sdk.time_service_missing"
+    );
+    assert_eq!(session.permission_mode(), original);
+    assert!(
+        fixture
+            .inputs()
+            .iter()
+            .all(|input| input["command"] != "set_permission_mode")
+    );
+    let _ = close_session(session, cleanup_request(), services);
 }
 
 #[test]

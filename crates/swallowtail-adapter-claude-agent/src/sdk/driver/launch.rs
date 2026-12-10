@@ -14,7 +14,7 @@ use std::sync::Arc;
 use swallowtail_core::PreflightPlan;
 use swallowtail_runtime::{
     ExecutableRef, HostServices, ProcessHandle, ProcessRequest, ResourceRepresentation,
-    RuntimeFailure, validate_session_resource_lease,
+    RuntimeFailure,
 };
 
 impl ClaudeAgentSdkDriver {
@@ -83,13 +83,10 @@ impl ClaudeAgentSdkDriver {
                 ResourceRepresentation::Filesystem,
             )
             .await?;
-        let leased_cwd = resource
-            .filesystem()
-            .expect("validated sidecar filesystem lease exposes a root")
-            .as_driver_value()
-            .to_owned();
-        validate_session_resource_lease(access_policy, &working_resource, &resource)?;
-        guard.ledger().record_resource(resource);
+        let leased_cwd =
+            guard
+                .ledger()
+                .record_session_resource(resource, access_policy, &working_resource)?;
 
         let process_request = ProcessRequest::new(ExecutableRef::from_instance_target(
             plan.instance_target_ref(),

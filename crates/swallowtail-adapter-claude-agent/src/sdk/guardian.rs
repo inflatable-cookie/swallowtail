@@ -14,7 +14,7 @@
 //! [`ledger`] for why three separate pieces of state cannot express it.
 
 pub(crate) use cleanup::{CleanupReport, Cooperative, Owned};
-pub(crate) use joins::{reserve_reap, spawn_reserved};
+pub(crate) use joins::{require_task, reserve_reap, spawn_reserved};
 pub(crate) use ledger::Acquisitions;
 pub(crate) use ledger::RecordingLease;
 use ledger::{DeadlineFlag, GuardLedger};

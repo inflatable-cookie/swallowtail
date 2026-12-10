@@ -162,6 +162,9 @@ pub(super) struct V2ServerState {
     pub(super) delete_status_override: Option<u16>,
     pub(super) callback_gate: Option<Gate>,
     pub(super) delete_gate: Option<Gate>,
+    /// Holds the interrupt response after the interrupt has applied.
+    pub(super) interrupt_gate: Option<Gate>,
+    pub(super) server_version: &'static str,
     pub(super) mutate_session_after_messages: Option<String>,
     pub(super) messages_fetched: BTreeSet<String>,
 }
@@ -190,6 +193,8 @@ impl Default for V2ServerState {
             delete_status_override: None,
             callback_gate: None,
             delete_gate: None,
+            interrupt_gate: None,
+            server_version: "2.4.5",
             mutate_session_after_messages: None,
             messages_fetched: BTreeSet::new(),
         }
@@ -320,7 +325,7 @@ fn handle_connection(
     let (status, response_body) = match (method, path) {
         ("GET", "/api/info") => {
             let data = json!({
-                "version": "2.4.5",
+                "version": state.0.lock_unpoisoned().server_version,
                 "pid": 42,
                 "urls": ["http://127.0.0.1:0"],
                 "paths": { "tmp": "/fixture/tmp" },
@@ -554,6 +559,11 @@ fn handle_session_route(
                     ));
                     condvar.notify_all();
                 }
+            }
+            let gate = guard.interrupt_gate.clone();
+            drop(guard);
+            if let Some(gate) = gate {
+                gate.enter_and_wait(stop);
             }
             let data = json!({ "interrupted": interrupted });
             assert_response_schema(

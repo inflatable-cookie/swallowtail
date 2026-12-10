@@ -1,19 +1,25 @@
 # Provider Session Catalogue And Explicit Import
 
 Use this flow when a consumer wants to browse harness-origin sessions under one
-approved working resource, import one explicitly, replay its history, then
-continue it. Swallowtail does not synchronize harness and consumer databases.
+approved working resource, import one explicitly and read it. Where the route
+admits load and resume, the consumer can also replay and continue it.
+Swallowtail does not synchronize harness and consumer databases.
 New to the shared vocabulary? Read [Key Concepts](key-concepts.md) first.
 
 ## Supported Routes
 
-The complete production profile exists on exactly two routes. The
-[route matrix](provider-route-matrix.md) owns the classification:
+The [route matrix](provider-route-matrix.md) owns the classification. Only
+`codex.app-server` has the complete production profile:
 
 | Route | Catalogue | Import | Replay | Continue |
 | --- | --- | --- | --- | --- |
 | `codex.app-server` | prepared cwd-scoped thread catalogue | read-before-bind exact revalidation | ordinary `load_session` | ordinary `resume_session` |
-| `opencode.http` | prepared directory-scoped v2 HTTP catalogue | identity, lookup, and activity revalidation | ordinary `load_session` | ordinary `resume_session` |
+| `opencode.http` | prepared directory-scoped v2 HTTP catalogue | identity, lookup, and activity revalidation | history pages only; no `load_session` | not admitted |
+
+An imported `opencode.http` binding reads the session through history pages and
+reconciliation. It cannot continue it: the attached entry refuses open, load
+and resume, and owned sessions are ephemeral
+([OpenCode guide](opencode-attached-prepared-integration.md)).
 
 Another transport from the same provider does not inherit support. In
 particular, Codex exec does not become an import route, and generic ACP routes
@@ -35,6 +41,9 @@ such as `kimi-code.acp` map no catalogue, load or resume.
    the intended session policy.
 6. Call `import_session`. A changed, missing, active, archived, incompatible,
    cross-resource, cross-host, or cross-version candidate returns no binding.
+
+Steps 7 to 9 apply to `codex.app-server`:
+
 7. Pass the returned ordinary `SessionResumeBinding` to the matching prepared
    session's `load_session` for bounded ordered replay.
 8. After the consumer persists its local projection, export the loaded
@@ -45,18 +54,23 @@ such as `kimi-code.acp` map no catalogue, load or resume.
 9. Continue through the loaded handle or call `resume_session` when replay is
    not needed.
 
+On `opencode.http`, pass the imported binding to `prepare_session_history` for
+[history pages](provider-session-history.md) or to
+`prepare_session_reconciliation`. To keep it across restarts, move it to the
+session plan with `binding.accepted_by(prepared_session.plan())` and export that.
+
 After a consumer restart, parse the stored bytes with
 `PersistedSessionResumeBinding::from_bytes`, then call
 `SessionResumeBinding::restore_persisted` with the newly prepared exact plan,
-working resource, and access policy. Pass only the restored binding to
-`resume_session`. A malformed, corrupted, unsupported, or drifted record is a
-closed failure: refresh or re-import explicitly. Never fall back to creating a
-new provider session for the same local thread.
+working resource, and access policy. Pass only the restored binding on. A
+malformed, corrupted, unsupported, or drifted record is a closed failure:
+refresh or re-import explicitly. Never fall back to creating a new provider
+session for the same local thread.
 
 The route-specific, compile-tested prepared examples are:
 
 - [Codex browse, import, and load](../../crates/swallowtail-adapter-codex/examples/prepared_discovery.rs)
-- [OpenCode browse, import, load, and resume](../../crates/swallowtail-adapter-opencode/examples/prepared_opencode_attached.rs)
+- [OpenCode browse, import, and history pages](../../crates/swallowtail-adapter-opencode/examples/prepared_opencode_attached.rs)
 
 ## Consumer Boundary
 

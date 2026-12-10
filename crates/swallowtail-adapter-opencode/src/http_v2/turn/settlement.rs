@@ -834,6 +834,7 @@ mod tests {
             requested: AtomicBool::new(false),
             callbacks: None,
             budget: None,
+            claim: Mutex::default(),
         });
         let state = TurnPumpState {
             inbox_id: "msg_turn-1".to_owned(),

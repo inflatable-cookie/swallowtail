@@ -6,7 +6,7 @@ use super::turn::V2SessionConfig;
 use super::{Attachment, ReadControl};
 use crate::OPENCODE_BASELINE_VERSION;
 use futures_executor::block_on;
-use futures_util::StreamExt;
+use futures_util::{FutureExt, StreamExt};
 use serde_json::{Value, json};
 use server::{Gate, SessionRecord, V2ServerState, V2TestServer, v2_event};
 use std::io::Write;
@@ -1519,6 +1519,204 @@ fn v2_cancellation_interrupts_without_resuming_queued_work() {
                 .iter()
                 .any(|(r, _)| r == "POST /api/session/ses_created/interrupt")
         );
+        let _ = Box::new(session)
+            .close(close_session_req(), env.services.clone())
+            .await;
+        server.shutdown();
+    });
+}
+
+#[test]
+fn attached_preparation_refuses_a_newer_server_than_the_qualified_ones() {
+    block_on(async {
+        let mut server = V2TestServer::start(V2ServerState {
+            server_version: "2.4.7",
+            ..V2ServerState::default()
+        });
+        let env = TestEnv::new(server.endpoint());
+        let deadline = Deadline::at(
+            env.services
+                .time()
+                .unwrap()
+                .now()
+                .saturating_add_duration(Duration::from_secs(10)),
+        );
+        let error = crate::prepare_opencode_attached(
+            crate::OpenCodePreparationInput::new(
+                env.instance.id().clone(),
+                env.instance.revision().clone(),
+                env.interactive.execution_host_id().clone(),
+                env.instance.target_reference().clone(),
+                env.profile.clone(),
+                env.access_evidence.clone(),
+            ),
+            crate::OpenCodePreparationProbe::new(
+                test_scope("newer-probe"),
+                deadline,
+                DiscoveryCancellation::new(),
+            ),
+            env.services.clone(),
+        )
+        .await
+        .expect_err("an unqualified newer server has no opt-in");
+        assert_eq!(error.stage(), PreparationStage::CompatibilityClassification);
+        assert_eq!(
+            error.diagnostic().safe().code(),
+            "swallowtail.opencode.version_unsupported"
+        );
+        server.shutdown();
+    });
+}
+
+fn running_turn_events(sid: &str, inbox_id: &str) -> Vec<Value> {
+    vec![
+        v2_event(
+            "session.inbox.delivered",
+            json!({"sessionID":sid,"inboxID":inbox_id}),
+        ),
+        v2_event("session.execution.started", json!({"sessionID":sid})),
+    ]
+}
+
+fn interrupts(server: &V2TestServer) -> usize {
+    server
+        .requests()
+        .iter()
+        .filter(|(route, _)| route == "POST /api/session/ses_created/interrupt")
+        .count()
+}
+
+#[test]
+fn v2_stale_turn_handle_cannot_interrupt_or_take_the_newer_turn() {
+    block_on(async {
+        let sid = "ses_created";
+        let mut initial = V2ServerState::default();
+        let mut first = running_turn_events(sid, "msg_first");
+        first.push(v2_event(
+            "session.execution.succeeded",
+            json!({"sessionID":sid}),
+        ));
+        initial.prompt_events.push_back(first);
+        initial
+            .prompt_events
+            .push_back(running_turn_events(sid, "msg_second"));
+        let mut server = V2TestServer::start(initial);
+        let env = TestEnv::new(server.endpoint());
+        let attachment = env.probe().await;
+        let mut session = attachment
+            .open_session(
+                env.session_config("stale", false, false, false),
+                env.services.clone(),
+            )
+            .await
+            .unwrap();
+
+        let mut first = session
+            .start_turn(turn_request("first", "quick"), env.services.clone())
+            .await
+            .unwrap();
+        first.take_terminal_outcome().unwrap().await;
+        // The finished turn keeps the slot until this admission takes it.
+        let mut second = session
+            .start_turn(turn_request("second", "long"), env.services.clone())
+            .await
+            .unwrap();
+
+        let refused = first.cancellation().request().await.unwrap_err();
+        assert_eq!(
+            refused.diagnostic().code(),
+            "swallowtail.opencode.v2.turn_released"
+        );
+        // Closing the stale handle must neither wait on nor empty the slot.
+        assert_eq!(
+            first.close().now_or_never(),
+            Some(CleanupOutcome::NotApplicable)
+        );
+        let third = session
+            .start_turn(turn_request("third", "unused"), env.services.clone())
+            .await
+            .err()
+            .expect("the second turn still holds the slot");
+        assert_eq!(
+            third.diagnostic().code(),
+            "swallowtail.opencode.v2.turn_active"
+        );
+        assert_eq!(interrupts(&server), 0);
+
+        let terminal = second.take_terminal_outcome().unwrap();
+        assert_eq!(
+            second.cancellation().request().await.unwrap(),
+            CancellationAcknowledgement::Requested
+        );
+        assert_eq!(terminal.await.status(), &TerminalStatus::Cancelled);
+        assert_eq!(second.close().await, CleanupOutcome::Clean);
+        assert_eq!(interrupts(&server), 1);
+        let _ = Box::new(session)
+            .close(close_session_req(), env.services.clone())
+            .await;
+        server.shutdown();
+    });
+}
+
+#[test]
+fn v2_unanswered_interrupt_keeps_the_slot_from_a_newer_turn() {
+    block_on(async {
+        let sid = "ses_created";
+        let gate = Gate::default();
+        let mut initial = V2ServerState {
+            interrupt_gate: Some(gate.clone()),
+            emit_interrupted_on_interrupt: false,
+            ..V2ServerState::default()
+        };
+        initial
+            .prompt_events
+            .push_back(running_turn_events(sid, "msg_first"));
+        initial
+            .prompt_events
+            .push_back(running_turn_events(sid, "msg_second"));
+        let mut server = V2TestServer::start(initial);
+        let env = TestEnv::new(server.endpoint());
+        let attachment = env.probe().await;
+        let mut session = attachment
+            .open_session(
+                env.session_config("unanswered", false, false, false),
+                env.services.clone(),
+            )
+            .await
+            .unwrap();
+
+        let mut first = session
+            .start_turn(turn_request("first", "long"), env.services.clone())
+            .await
+            .unwrap();
+        let terminal = first.take_terminal_outcome().unwrap();
+        let mut interrupt = first.cancellation().request();
+        assert!((&mut interrupt).now_or_never().is_none());
+        gate.wait_until_entered();
+        // The local turn settles while the provider has not answered.
+        assert_eq!(terminal.await.status(), &TerminalStatus::Cancelled);
+
+        let early = session
+            .start_turn(turn_request("second", "next"), env.services.clone())
+            .await
+            .err()
+            .expect("an interrupt on the wire could stop the newer turn");
+        assert_eq!(
+            early.diagnostic().code(),
+            "swallowtail.opencode.v2.turn_active"
+        );
+
+        gate.release();
+        assert_eq!(
+            interrupt.await.unwrap(),
+            CancellationAcknowledgement::Requested
+        );
+        let second = session
+            .start_turn(turn_request("second", "next"), env.services.clone())
+            .await
+            .expect("the answered interrupt frees the slot");
+        assert_eq!(first.close().await, CleanupOutcome::NotApplicable);
+        let _ = second.close().await;
         let _ = Box::new(session)
             .close(close_session_req(), env.services.clone())
             .await;

@@ -8,17 +8,17 @@ use swallowtail_adapter_opencode::{
     OpenCodeCatalogueProfileInput, OpenCodeModelSelection, OpenCodePreparedCatalogue,
     OpenCodePreparedDelete, OpenCodePreparedIntegration, OpenCodePreparedSession,
     OpenCodePreparedSessionCatalogue, OpenCodePreparedSessionImport, OpenCodeSessionCatalogueInput,
-    OpenCodeSessionManagementInput, OpenCodeSessionProfileInput,
+    OpenCodeSessionHistoryInput, OpenCodeSessionManagementInput, OpenCodeSessionProfileInput,
     OpenCodeSessionReconciliationInput,
 };
 use swallowtail_core::{
     ModelId, ModelRouteId, ModelRouteRevision, ProviderId, ProviderSessionCatalogueBounds, TurnRef,
 };
 use swallowtail_runtime::{
-    HostServices, LoadedSession, PreparationFailure, ProviderSessionCandidate,
-    ProviderSessionCatalogueId, ProviderSessionCatalogueOutcome, ProviderSessionImportOutcome,
-    ProviderSessionManagementBinding, ProviderSessionReconciliationOutcome, RequestId,
-    RuntimeFailure, WorkingResourceRef,
+    HostServices, PreparationFailure, ProviderSessionCandidate, ProviderSessionCatalogueId,
+    ProviderSessionCatalogueOutcome, ProviderSessionHistoryBounds, ProviderSessionHistoryId,
+    ProviderSessionHistoryPage, ProviderSessionImportOutcome, ProviderSessionManagementBinding,
+    ProviderSessionReconciliationOutcome, RequestId, RuntimeFailure, WorkingResourceRef,
 };
 
 pub fn catalogue(
@@ -28,6 +28,8 @@ pub fn catalogue(
     prepared.prepare_catalogue(OpenCodeCatalogueProfileInput::new(request_id))
 }
 
+/// Preparation only: the attached entry refuses open, load and resume. The
+/// plan is what an imported binding is exported under.
 pub fn read_only_session(
     prepared: &OpenCodePreparedIntegration,
     request_id: RequestId,
@@ -107,31 +109,38 @@ pub async fn revalidate_import(
     prepared.import_session(services).await
 }
 
-pub async fn load_imported_session(
-    session: &OpenCodePreparedSession,
-    imported: &ProviderSessionImportOutcome,
-    request_id: RequestId,
+/// Reads the newest window of the imported session. The route admits no load or
+/// resume, so history pages and reconciliation are what the binding reaches.
+pub async fn page_imported_history(
+    prepared: &OpenCodePreparedIntegration,
+    input: OpenCodeSessionHistoryInput,
     services: HostServices,
-) -> Result<LoadedSession, RuntimeFailure> {
-    session
-        .load_session(request_id, imported.binding().clone(), services)
+) -> Result<ProviderSessionHistoryPage, RuntimeFailure> {
+    prepared
+        .prepare_session_history(input)
         .map_err(|failure| RuntimeFailure::new(failure.diagnostic().safe().clone()))?
+        .page_history(services)
         .await
 }
 
-pub async fn resume_imported_session(
-    session: &OpenCodePreparedSession,
+/// Binds the history read to the imported session and its model route.
+pub fn imported_history_input(
     imported: &ProviderSessionImportOutcome,
     request_id: RequestId,
-    services: HostServices,
-) -> Result<Box<dyn swallowtail_runtime::InteractiveSessionHandle>, RuntimeFailure> {
-    session
-        .resume_session(request_id, imported.binding().clone(), services)
-        .map_err(|failure| RuntimeFailure::new(failure.diagnostic().safe().clone()))?
-        .await
+    history_id: ProviderSessionHistoryId,
+    model: OpenCodeModelSelection,
+    bounds: ProviderSessionHistoryBounds,
+) -> OpenCodeSessionHistoryInput {
+    OpenCodeSessionHistoryInput::new(
+        request_id,
+        history_id,
+        model,
+        imported.binding().clone(),
+        bounds,
+    )
 }
 
-/// Reconciles a detached turn from its retained session and exact inbox reference.
+/// Reconciles an interrupted turn from its retained session and exact inbox reference.
 pub async fn reconcile_detached_turn(
     prepared: &OpenCodePreparedIntegration,
     input: OpenCodeSessionReconciliationInput,

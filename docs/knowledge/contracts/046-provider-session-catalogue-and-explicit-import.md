@@ -250,7 +250,10 @@ The selected proof order is:
 
 1. Codex app-server, using exact thread list/read/resume behavior
 2. stable ACP records plus Kimi Code ACP exact list/load/resume behavior
-3. OpenCode attached HTTP using exact session, message, load, and resume routes
+3. OpenCode attached HTTP using exact session, message, load, and resume
+   routes. It is now import-only: the
+   [recovery ruling](042-harness-managed-recovery-and-active-turn-reattachment.md#opencode-http)
+   admits no load or resume
 4. provider-wide classification and a consumer adoption handoff
 
 Kimi local server, Claude Agent, Cursor, Pi, Gemini, Grok, and direct

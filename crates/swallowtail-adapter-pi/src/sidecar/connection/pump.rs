@@ -439,7 +439,10 @@ mod tests {
             decoder: PiSdkSidecarDecoder::new(),
         };
         let error = sink
-            .dispatch_records(vec![response_record("abort:w-1", "abort", true, None)])
+            .dispatch_records(vec![
+                response_record("abort:w-1", "abort", true, None),
+                response_record("state:w-2", "state", true, None),
+            ])
             .expect_err("reconciliation overflow fails the batch");
         assert_eq!(
             error.diagnostic().code(),
@@ -459,7 +462,7 @@ mod tests {
         );
         assert!(
             !delivered(&trailing),
-            "records after the failed one were never dispatched"
+            "the batch short-circuits before the trailing record"
         );
 
         // Teardown drains the still-pending waiter through the same path.

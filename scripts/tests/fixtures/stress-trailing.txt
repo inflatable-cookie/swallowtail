@@ -1,0 +1,6 @@
+running 3 tests (binary: swallowtail-core)
+......F.
+failures:
+    core::flaky_retry::flakes_under_stress
+
+Summary [seed 7] 10/10 stress run iterations: 10 passed, 1 failed

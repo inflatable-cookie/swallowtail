@@ -966,13 +966,18 @@ printf 'consumer-proof selection and resolved-identity fixtures passed\n'
 # all-passed summary. These fixtures stay hermetic through --check: no Oxide
 # lease, no build, no network.
 if ! bash scripts/run-stress.sh --check scripts/tests/fixtures/stress-pass.txt 10 \
-  | grep -q 'stress summary passed: 10/10 stress run iterations: 10 passed'; then
+  | grep -q '10/10 stress run iterations: 10 passed'; then
   printf 'stress wrapper rejected the all-pass fixture\n' >&2
   exit 1
 fi
 validation_expect_failure \
   "stress run failed" \
   bash scripts/run-stress.sh --check scripts/tests/fixtures/stress-fail.txt 10
+# Trailing failure text must not satisfy the proof through a matching
+# substring: the whole summary line has to be the all-passed form.
+validation_expect_failure \
+  "stress run failed" \
+  bash scripts/run-stress.sh --check scripts/tests/fixtures/stress-trailing.txt 10
 validation_expect_failure \
   "stress summary missing or unparseable" \
   bash scripts/run-stress.sh --check scripts/tests/fixtures/stress-missing.txt 10

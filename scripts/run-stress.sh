@@ -45,17 +45,19 @@ stress_check_file() {
     printf 'stress summary missing: not a file: %s\n' "$stress_file" >&2
     return 1
   fi
-  stress_match=$(grep -Eo '[0-9]+/[0-9]+ stress run iterations: [0-9]+ passed' "$stress_file" | tail -n 1 || true)
+  stress_match=$(grep -E 'stress run iterations:' "$stress_file" | tail -n 1 || true)
   if [[ -z "$stress_match" ]]; then
     printf 'stress summary missing or unparseable in %s: expected N/N stress run iterations: N passed\n' "$stress_file" >&2
     return 1
   fi
-  if [[ "$stress_match" =~ ^([0-9]+)/([0-9]+)\ stress\ run\ iterations:\ ([0-9]+)\ passed$ ]]; then
+  # Anchor to the end of the line: trailing text such as `, 1 failed`
+  # must fail, never satisfy the proof through a matching substring.
+  if [[ "$stress_match" =~ ([0-9]+)/([0-9]+)\ stress\ run\ iterations:\ ([0-9]+)\ passed[[:space:]]*$ ]]; then
     stress_done=${BASH_REMATCH[1]}
     stress_total=${BASH_REMATCH[2]}
     stress_passed=${BASH_REMATCH[3]}
   else
-    printf 'stress summary missing or unparseable in %s: %s\n' "$stress_file" "$stress_match" >&2
+    printf 'stress run failed: %s (expected every iteration passed)\n' "$stress_match" >&2
     return 1
   fi
   if (( 10#$stress_total < 1 )); then

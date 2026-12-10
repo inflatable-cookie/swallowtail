@@ -267,22 +267,20 @@ impl<Item, Error> Subscription<Item, Error> {
             self.work_failure = Some(error);
         }
         match self.terminal.try_take() {
-            Some(Err(StreamError::Transport(error))) if error.is_cancelled() => {
-                match self.work_failure {
-                    Some(error) => Err(StreamError::Transport(error)),
-                    None => Ok(()),
-                }
-            }
+            Some(Err(StreamError::Transport(error))) if error.is_cancelled() => self
+                .work_failure
+                .map_or(Ok(()), |error| Err(StreamError::Transport(error))),
             Some(Err(error)) => Err(error),
-            Some(Ok(())) => match self.work_failure {
+            Some(Ok(())) => self
+                .work_failure
+                .map_or(Ok(()), |error| Err(StreamError::Transport(error))),
+            None => match self.work_failure {
                 Some(error) => Err(StreamError::Transport(error)),
+                None if terminal_pending => Err(StreamError::Transport(
+                    TransportError::BlockingResultMissing,
+                )),
                 None => Ok(()),
             },
-            None if terminal_pending => Err(StreamError::Transport(
-                self.work_failure
-                    .unwrap_or(TransportError::BlockingResultMissing),
-            )),
-            None => Ok(()),
         }
     }
 
@@ -325,7 +323,9 @@ impl<Item, Error> Subscription<Item, Error> {
                 Poll::Ready(None) => {
                     self.receiver = None;
                     Poll::Ready(Some(Err(StreamError::Transport(
-                        self.work_failure.unwrap_or(TransportError::Transport),
+                        self.work_failure
+                            .take()
+                            .unwrap_or(TransportError::Transport),
                     ))))
                 }
                 Poll::Pending => Poll::Pending,

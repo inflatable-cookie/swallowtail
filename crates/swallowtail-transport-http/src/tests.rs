@@ -1204,3 +1204,80 @@ fn shared_cancel_flag_wakes_delivery_blocked_on_full_queue() {
     drop(release_tx);
     futures_executor::block_on(subscription.close()).expect("cancelled stream closes cleanly");
 }
+
+#[test]
+fn subscription_close_surfaces_host_failure_after_terminal_result_is_drained() {
+    struct LateFailingBlocking {
+        gate: Arc<std::sync::Mutex<Option<crate::stream::ChannelReceiver<()>>>>,
+    }
+
+    impl BlockingWorkService for LateFailingBlocking {
+        fn run(
+            &self,
+            _scope: ScopeId,
+            job: BlockingJob,
+        ) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
+            let (job_done_tx, job_done_rx) = result_channel();
+            thread::spawn(move || {
+                let _ = job();
+                let _ = job_done_tx.send(());
+            });
+            let gate_rx = self
+                .gate
+                .lock()
+                .expect("test gate lock")
+                .take()
+                .expect("gate receiver available");
+            Box::pin(async move {
+                let _ = job_done_rx.recv().await;
+                let _ = gate_rx.recv().await;
+                Err(RuntimeFailure::new(SafeDiagnostic::new(
+                    "fixture.late_host_failure",
+                    "Fixture host job failed after worker published result",
+                )))
+            })
+        }
+    }
+
+    let endpoint = serve(|mut stream| {
+        read_request(&mut stream);
+        write_all(
+            &mut stream,
+            b"HTTP/1.1 200 OK\r\n\r\nevent: delta\ndata: done\n\n",
+        );
+    });
+    let (gate_tx, gate_rx) = result_channel();
+    let late_services = HostServices::new(
+        ExecutionHostId::new("transport-late-fail-fixture").expect("fixture host id is valid"),
+    )
+    .with_blocking_work(Arc::new(LateFailingBlocking {
+        gate: Arc::new(std::sync::Mutex::new(Some(gate_rx))),
+    }));
+
+    let mut subscription = HttpTransport::new()
+        .subscribe(
+            scope(),
+            &endpoint,
+            HttpRequest::new(Method::Get, "/events"),
+            SseDecoder::new(),
+            &late_services,
+            cancelled(),
+        )
+        .expect("subscription starts");
+
+    let items = futures_executor::block_on(async {
+        let mut items = Vec::new();
+        while let Some(item) =
+            futures_util::future::poll_fn(|context| subscription.poll_next(context)).await
+        {
+            items.push(item.expect("stream item decodes"));
+        }
+        items
+    });
+    assert_eq!(items.len(), 1);
+
+    let _ = gate_tx.send(());
+    let error = futures_executor::block_on(subscription.close())
+        .expect_err("host failure after draining terminal result must surface on close");
+    assert_eq!(error, StreamError::Transport(TransportError::Transport));
+}

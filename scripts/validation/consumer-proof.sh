@@ -5,6 +5,14 @@
 # no network, no checkout access. Sourced by the proof and by its script
 # fixtures, never executed directly.
 
+# consumer_proof_scratch_root <projects-root>: choose the run-owned build root.
+# A Nucleus worker's disk-backed run scratch takes precedence over the local
+# sibling-checkout default; the explicit Swallowtail override wins over both.
+consumer_proof_scratch_root() {
+  local projects_root=$1
+  printf '%s' "${SWALLOWTAIL_CONSUMER_PROOF_ROOT:-${NUCLEUS_RUN_SCRATCH:-$projects_root}}"
+}
+
 # consumer_proof_validate_selection <known-ids> <selected>...
 # <known-ids> is newline-separated. Every unknown selected name is reported;
 # returns nonzero when any selected name is not a known consumer id, so a

@@ -27,11 +27,19 @@ if [[ ${GITHUB_ACTIONS:-} == "true" ]]; then
   exit 2
 fi
 
+# Resolve scratch before the Oxide lease changes TMPDIR. Nucleus supplies a
+# disk-backed run root for these large builds; local runs retain the sibling
+# checkout default. The explicit Swallowtail override wins over either.
+proof_common_dir=$(cd "$(git rev-parse --git-common-dir)" && pwd)
+proof_projects_root=${SWALLOWTAIL_CONSUMER_PROJECTS_ROOT:-$(dirname "$(dirname "$proof_common_dir")")}
+proof_tmp_root=$(consumer_proof_scratch_root "$proof_projects_root")
+
 # Temporary-workspace proof: one `oxide exec --` lease through the shared
 # helper's host-tool mode. The consumer workspaces are not this checkout, so
 # they keep their own target and build directories in the scratch root below.
 if [[ ${SWALLOWTAIL_OXIDE_EXEC_CHILD:-} != 1 ]]; then
-  SWALLOWTAIL_OXIDE_EXEC_CHILD=1 exec bash "$release_repo_root/scripts/oxide-rust.sh" \
+  SWALLOWTAIL_CONSUMER_PROOF_ROOT="$proof_tmp_root" \
+    SWALLOWTAIL_OXIDE_EXEC_CHILD=1 exec bash "$release_repo_root/scripts/oxide-rust.sh" \
     --host-tool bash "$release_repo_root/scripts/verify-consumers.sh" "$@"
 fi
 
@@ -40,19 +48,11 @@ source "$release_repo_root/config/pins.env"
 proof_data="$release_repo_root/config/consumer-proof.json"
 command -v jq > /dev/null || { printf 'consumer proof needs jq\n' >&2; exit 2; }
 
-# Sibling checkouts live beside the main Swallowtail checkout, also from a
-# linked worktree. SWALLOWTAIL_CONSUMER_PROJECTS_ROOT overrides.
-proof_common_dir=$(cd "$(git rev-parse --git-common-dir)" && pwd)
-proof_projects_root=${SWALLOWTAIL_CONSUMER_PROJECTS_ROOT:-$(dirname "$(dirname "$proof_common_dir")")}
 proof_host=$(rustc -vV | sed -n 's/^host: //p')
 
-# The proof builds three cold consumer workspaces, so its scratch root must
-# not default to TMPDIR: a small test temp (the Nucleus barge-ram root is
-# 2 GiB) cannot hold the builds, and under an Oxide lease TMPDIR is slot
-# scratch whose bytes count against the Oxide pool. The default root sits
-# beside the sibling checkouts, on their volume;
-# SWALLOWTAIL_CONSUMER_PROOF_ROOT overrides it.
-proof_tmp_root=${SWALLOWTAIL_CONSUMER_PROOF_ROOT:-$proof_projects_root}
+# Keep the cold consumer builds on the disk-backed run scratch, outside the
+# small test temp and Oxide slot scratch. Local runs default beside the sibling
+# checkouts. SWALLOWTAIL_CONSUMER_PROOF_ROOT overrides either location.
 proof_tmp_root=${proof_tmp_root%/}
 mkdir -p "$proof_tmp_root"
 proof_tmp=$(mktemp -d "${proof_tmp_root}/swallowtail-consumer-proof.XXXXXXXX")

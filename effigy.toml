@@ -66,6 +66,12 @@ group = "Docs"
 description = "Self-test the reviewed release removal list; helper behind qa:docs."
 visibility = "internal"
 
+[tasks."qa:docs:consumer-proof-scratch:test"]
+run = "bash scripts/tests/consumer-proof-scratch.sh"
+group = "Docs"
+description = "Check the consumer proof's Nucleus scratch default and explicit override."
+visibility = "internal"
+
 [tasks."qa:docs:agent-defaults"]
 run = "effigy docs check forbidden AGENTS.md README.md docs/README.md --forbid '--repo .'"
 group = "Docs"
@@ -107,6 +113,7 @@ run = [
   { task = "qa:docs:research:numbers:test" },
   { task = "qa:docs:release-version:test" },
   { task = "qa:docs:release-removals:test" },
+  { task = "qa:docs:consumer-proof-scratch:test" },
   { task = "qa:docs:agent-defaults" },
   { task = "qa:docs:spine" },
   { task = "qa:docs:agent-contract" },

@@ -67,6 +67,8 @@ Normal validation scripts:
 - `validation/archive.sh` — shared archive member, manifest, and content audit
 - `tests/validation-selectors.sh` — filter guard fixtures, plan and argument
   failure coverage for the focused selectors
+- `tests/consumer-proof-scratch.sh` — default and explicit-root selection for
+  the consumer proof scratch helper behind `effigy qa:docs`
 - `tests/provider-route-matrix-vocabulary.py` — mutation fixture through the
   cross-classification entry point for per-feature value validation
 - `check-nextest-filters.py` — check Effigy test predicates against their

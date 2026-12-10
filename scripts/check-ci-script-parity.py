@@ -115,6 +115,10 @@ EFFIGY_ONLY: dict[str, str] = {
     "scripts/tests/claude-agent-sdk-trusted-native.py": (
         "compile-checked by check:claude-agent-sdk-trusted-native; no workflow runs it"
     ),
+    "scripts/tests/consumer-proof-scratch.sh": (
+        "hermetic scratch-default and override fixture behind qa:docs; no workflow "
+        "names the fixture directly"
+    ),
     "scripts/tests/fixtures/sdk-startup-probes.mjs": (
         "fixture for the SDK startup-lookup self-test; no workflow runs it"
     ),

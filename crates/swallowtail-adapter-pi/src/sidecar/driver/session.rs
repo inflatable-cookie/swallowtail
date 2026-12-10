@@ -8,13 +8,16 @@ use crate::sidecar::connection::SidecarConnection;
 use crate::sidecar::turn::SidecarActiveTurn;
 use crate::sidecar::wire::PiSdkSidecarCommand;
 use serde_json::json;
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll};
 use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::{
-    BoxFuture, CancellationControl, CleanupOutcome, ControlPriority, Controlled, HostServices,
-    InteractiveSessionHandle, JoinedTask, RequestId, RuntimeFailure, RuntimeSessionId, ScopeId,
-    SessionResumeBinding, TurnHandle, TurnRequest, race_with_controls,
+    BoxFuture, CancellationControl, CleanupOutcome, ControlPriority, Controlled, DeadlineBound,
+    HostServices, InteractiveSessionHandle, JoinedTask, RequestId, RuntimeFailure,
+    RuntimeSessionId, ScopeId, SessionResumeBinding, TurnHandle, TurnRequest, race_with_controls,
 };
 
 pub(super) mod cleanup;
@@ -84,9 +87,16 @@ impl InteractiveSessionHandle for PiSdkSidecarSessionHandle {
             services.require_execution_host(&self.execution_host_id)?;
             validate_turn(&request, &services, self.image_attachments)?;
             let deadline = request.deadline().expect("validated turn deadline");
+            let reap_bound = DeadlineBound::new(
+                services
+                    .time()
+                    .expect("validated sidecar time service")
+                    .clone(),
+                deadline,
+            );
             let attachment = run_before_deadline(
                 async {
-                    reap_finished(&self.active).await?;
+                    reap_finished_before(&self.active, &reap_bound).await?;
                     if self.completed_prompts.load(Ordering::SeqCst) >= 2 {
                         return Err(failure(
                             "swallowtail.pi.sdk-sidecar.prompt_limit_reached",
@@ -424,31 +434,109 @@ pub(super) async fn settle_deadline_and_attachment(
 #[path = "session/tests.rs"]
 mod tests;
 
-async fn reap_finished(active: &ActiveSlot) -> Result<(), RuntimeFailure> {
-    let finished = {
-        let mut active = active.lock_unpoisoned();
-        if active
-            .as_ref()
-            .is_some_and(|active| active.turn.is_finished())
-        {
-            active.take()
-        } else {
-            None
-        }
+fn take_finished(active: &ActiveSlot) -> Option<ActiveTask> {
+    let mut slot = active.lock_unpoisoned();
+    if slot
+        .as_ref()
+        .is_some_and(|active| active.turn.is_finished())
+    {
+        slot.take()
+    } else {
+        None
+    }
+}
+
+async fn join_and_release_attachment(mut active: ActiveTask) -> Result<(), RuntimeFailure> {
+    let join_result = match active.deadline_task.take() {
+        Some(task) => task.join().await,
+        None => Ok(()),
     };
-    if let Some(mut active) = finished {
-        let join_result = match active.deadline_task.take() {
-            Some(task) => task.join().await,
-            None => Ok(()),
-        };
-        let attachment_cleanup = active.attachment.release().await;
-        join_result?;
-        if matches!(attachment_cleanup, CleanupOutcome::Failed(_)) {
-            return Err(failure(
-                "swallowtail.pi.sdk-sidecar.attachment_cleanup_failed",
-                "Pi SDK sidecar attachment cleanup failed",
-            ));
-        }
+    let attachment_cleanup = active.attachment.release().await;
+    join_result?;
+    if matches!(attachment_cleanup, CleanupOutcome::Failed(_)) {
+        return Err(failure(
+            "swallowtail.pi.sdk-sidecar.attachment_cleanup_failed",
+            "Pi SDK sidecar attachment cleanup failed",
+        ));
     }
     Ok(())
+}
+
+/// Reaps the previous turn's watcher without a bound. Only used after a
+/// failed prompt dispatch, where the watcher was disarmed before it could
+/// be paused in force-stop, so its join settles on its own.
+async fn reap_finished(active: &ActiveSlot) -> Result<(), RuntimeFailure> {
+    if let Some(finished) = take_finished(active) {
+        join_and_release_attachment(finished).await?;
+    }
+    Ok(())
+}
+
+/// Reaps the previous turn's watcher bounded by the next turn's deadline.
+///
+/// A terminal previous turn can still own a live watcher: the failed-abort
+/// path marks the turn terminal, then awaits process force-stop on that
+/// watcher. Polling an ordinary host join here would block the calling
+/// thread (a local host joins its worker on first poll), so the deadline
+/// could never interrupt it. Wait only on the task's non-blocking
+/// finished observation inside `bound`; call `join` once it reports
+/// finished, where it cannot block on task work.
+///
+/// On expiry the whole [`ActiveTask`] — watcher and attachment — goes
+/// back into the slot, so a later reap or session close still owns them,
+/// and the next turn fails with the prompt timeout before any dispatch.
+async fn reap_finished_before(
+    active: &ActiveSlot,
+    bound: &DeadlineBound,
+) -> Result<(), RuntimeFailure> {
+    let Some(mut finished) = take_finished(active) else {
+        return Ok(());
+    };
+    if finished.deadline_task.is_none() {
+        return join_and_release_attachment(finished).await;
+    }
+    // The wait owns the task in a slot, mirroring the reap guardian: a
+    // borrowed `&dyn JoinedTask` in the wait future would keep the whole
+    // `start_turn` future from being `Send`, and dropping the wait must
+    // leave the task joinable by its owner, never joined by dropping.
+    let task_slot: Arc<Mutex<Option<Box<dyn JoinedTask>>>> =
+        Arc::new(Mutex::new(finished.deadline_task.take()));
+    let waited = bound.run(WatcherFinished(Arc::clone(&task_slot))).await;
+    finished.deadline_task = task_slot.lock_unpoisoned().take();
+    if waited.is_none() {
+        // `start_turn` holds the session exclusively, so the slot this
+        // reap took from is still empty; restore the watcher untouched.
+        let mut slot = active.lock_unpoisoned();
+        if slot.is_none() {
+            *slot = Some(finished);
+        }
+        return Err(failure(PROMPT_TIMEOUT_CODE, PROMPT_TIMEOUT_MESSAGE));
+    }
+    join_and_release_attachment(finished).await
+}
+
+/// Resolves when the slotted watcher reports finished, using only the
+/// trait's non-blocking observation. Never calls `join`.
+struct WatcherFinished(Arc<Mutex<Option<Box<dyn JoinedTask>>>>);
+
+impl Future for WatcherFinished {
+    type Output = ();
+
+    fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
+        let slot = self.0.lock_unpoisoned();
+        let Some(task) = slot.as_ref() else {
+            return Poll::Ready(());
+        };
+        if task.is_finished() {
+            return Poll::Ready(());
+        }
+        task.register_waker(context.waker());
+        // Registering can race the task's own final notification; the second
+        // observation closes that race without sleeping or blocking.
+        if task.is_finished() {
+            Poll::Ready(())
+        } else {
+            Poll::Pending
+        }
+    }
 }

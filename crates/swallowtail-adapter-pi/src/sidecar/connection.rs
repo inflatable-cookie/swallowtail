@@ -168,7 +168,16 @@ impl SidecarConnection {
             .await
     }
 
-    pub(crate) fn complete_sibling_aborts(&self, turn: &Arc<SidecarActiveTurn>, success: bool) {
+    /// Removes every other pending abort for `turn` and queues the same
+    /// outcome for each on `deliveries`. The caller queues them only after
+    /// [`SidecarActiveTurn::reconcile_abort_response`] has settled the turn,
+    /// so no abort waiter can wake before that reconciliation.
+    pub(crate) fn drain_sibling_aborts(
+        &self,
+        turn: &Arc<SidecarActiveTurn>,
+        success: bool,
+        deliveries: &mut ResponseDeliveries,
+    ) {
         let siblings: Vec<(String, ResponseSender)> = {
             let mut pending = self.pending.lock_unpoisoned();
             let ids: Vec<String> = pending
@@ -195,10 +204,13 @@ impl SidecarConnection {
         let mut superseded = self.superseded_aborts.lock_unpoisoned();
         for (id, sender) in siblings {
             superseded.insert(id);
-            sender.complete(Ok(CommandResult {
-                success,
-                data: None,
-            }));
+            deliveries.queue(
+                sender,
+                Ok(CommandResult {
+                    success,
+                    data: None,
+                }),
+            );
         }
     }
 
@@ -330,11 +342,12 @@ impl SidecarConnection {
         };
         let active_turn = active.take();
         drop(active);
+        let error = RuntimeFailure::new(diagnostic.clone());
+        let mut deliveries = ResponseDeliveries::new();
         for (_, pending) in pending {
-            pending
-                .sender
-                .complete(Err(RuntimeFailure::new(diagnostic.clone())));
+            deliveries.queue(pending.sender, Err(error.clone()));
         }
+        deliveries.flush();
         if let Some(active_turn) = active_turn
             && !active_turn.is_finished()
         {
@@ -478,6 +491,55 @@ fn response_channel() -> (ResponseSender, ResponseFuture) {
     (ResponseSender(Arc::clone(&state)), ResponseFuture(state))
 }
 
+/// The one path by which a command response reaches its waiter.
+///
+/// Pump dispatch and connection teardown only queue deliveries here; the
+/// queue is drained at exactly one point, in queue order:
+///
+/// - [`Self::flush`] after a whole pump batch dispatched without failure,
+///   so every record in the batch (events included) is processed before
+///   any waiter wakes;
+/// - [`Self::fail_all`] when a batch record fails, failing every queued
+///   waiter with the batch error instead of an earlier `Ok`, because the
+///   pump is ending and no `Ok` may be acted on;
+/// - [`Self::flush`] after teardown drains the pending map, with the
+///   teardown error already queued per waiter.
+///
+/// Abort reconciliation stays ahead of queueing: dispatch reconciles the
+/// turn and queues sibling aborts before queueing the primary response,
+/// so a waiter can never observe its result before the turn settled.
+#[derive(Default)]
+pub(super) struct ResponseDeliveries {
+    queue: Vec<(ResponseSender, Result<CommandResult, RuntimeFailure>)>,
+}
+
+impl ResponseDeliveries {
+    pub(super) fn new() -> Self {
+        Self::default()
+    }
+
+    pub(super) fn queue(
+        &mut self,
+        sender: ResponseSender,
+        result: Result<CommandResult, RuntimeFailure>,
+    ) {
+        self.queue.push((sender, result));
+    }
+
+    pub(super) fn flush(self) {
+        for (sender, result) in self.queue {
+            sender.complete(result);
+        }
+    }
+
+    pub(super) fn fail_all(self, error: &RuntimeFailure) {
+        let failure = RuntimeFailure::new(error.diagnostic().clone());
+        for (sender, _) in self.queue {
+            sender.complete(Err(failure.clone()));
+        }
+    }
+}
+
 impl ResponseSender {
     pub(super) fn complete(self, result: Result<CommandResult, RuntimeFailure>) {
         let mut state = self.0.lock_unpoisoned();
@@ -513,11 +575,12 @@ impl SidecarConnection {
             self.closed.store(true, Ordering::SeqCst);
             std::mem::take(&mut *pending)
         };
+        let failure = RuntimeFailure::new(error.diagnostic().clone());
+        let mut deliveries = ResponseDeliveries::new();
         for (_, pending) in pending {
-            pending
-                .sender
-                .complete(Err(RuntimeFailure::new(error.diagnostic().clone())));
+            deliveries.queue(pending.sender, Err(failure.clone()));
         }
+        deliveries.flush();
         if let Some(turn) = self.active_turn.lock_unpoisoned().take()
             && !turn.is_finished()
         {

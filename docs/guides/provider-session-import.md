@@ -7,16 +7,17 @@ New to the shared vocabulary? Read [Key Concepts](key-concepts.md) first.
 
 ## Supported Routes
 
-The complete production profile exists on exactly three routes:
+The complete production profile exists on exactly two routes. The
+[route matrix](provider-route-matrix.md) owns the classification:
 
 | Route | Catalogue | Import | Replay | Continue |
 | --- | --- | --- | --- | --- |
 | `codex.app-server` | prepared cwd-scoped thread catalogue | read-before-bind exact revalidation | ordinary `load_session` | ordinary `resume_session` |
-| `kimi-code.acp` | prepared resource/state-root ACP catalogue | repeat-list exact revalidation | ordinary `load_session` | ordinary `resume_session` |
 | `opencode.http` | prepared directory-scoped v2 HTTP catalogue | identity, lookup, and activity revalidation | ordinary `load_session` | ordinary `resume_session` |
 
 Another transport from the same provider does not inherit support. In
-particular, Codex exec and Kimi headless do not become import routes.
+particular, Codex exec does not become an import route, and generic ACP routes
+such as `kimi-code.acp` map no catalogue, load or resume.
 
 ## Prepared Flow
 

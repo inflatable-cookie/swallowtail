@@ -205,6 +205,33 @@ if prepared and release_relative not in changelog and not re.search(
 if "security/advisories/new" not in read("SECURITY.md"):
     fail("SECURITY.md does not name the private reporting path")
 
+# The quickstart is part of the front door: it must carry the same single
+# install identity as the README, state the current MSRV floor, and show the
+# drain-and-close pattern that compiles (close resolves to CleanupOutcome,
+# never a Result to unwrap). The pattern itself is compiled by
+# effigy check:examples and effigy package:source-consumer.
+quickstart = read("docs/guides/quickstart.md")
+quickstart_install = re.findall(
+    r'^swallowtail-[a-z0-9-]+ = \{ git = "https://github\.com/inflatable-cookie/swallowtail", '
+    rf'tag = "{re.escape(install_tag)}" \}}$',
+    quickstart,
+    re.MULTILINE,
+)
+if len(quickstart_install) != len(expected_dependencies):
+    fail("quickstart.md does not pin the README install identity for every dependency")
+
+pins = read("config/pins.env")
+msrv_match = re.search(r"^SWALLOWTAIL_MSRV=(\S+)$", pins, re.MULTILINE)
+if msrv_match is None:
+    fail("config/pins.env does not state SWALLOWTAIL_MSRV")
+if f"Rust `{msrv_match.group(1)}` or newer" not in quickstart:
+    fail("quickstart.md does not state the current Rust floor")
+if "close().await.expect" in quickstart:
+    fail("quickstart.md calls Result-style cleanup on close(); it returns CleanupOutcome")
+if "CleanupOutcome" not in quickstart:
+    fail("quickstart.md drain example does not retain the CleanupOutcome")
+read("crates/swallowtail-adapter-codex/examples/quickstart.rs")
+
 print(
     "consumer front door passed: "
     f"{len(expected_packages)} release packages, {len(expected_routes)} release routes, "

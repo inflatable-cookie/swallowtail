@@ -101,7 +101,9 @@ consumer and adapter tests -> swallowtail-testkit -> core/runtime contracts
   It provides contract-kernel, preflight, and callback fixtures, recording
   host services, and composable provider-free conformance profiles. Tests
   depend on it; production code does not.
-- **Provider adapters.** Thirty-one adapter crates, one per provider surface.
+- **Provider adapters.** The adapter crates listed in the
+  [README package map](../../../README.md#package-map), one per provider
+  surface; that map, not this file, owns the count.
   Each owns its provider's raw envelopes, exact version mapping, prepared
   surfaces, driver role implementations, and route claims. Adapters remain
   opt-in: selecting one installs no harness, grants no credential, selects no

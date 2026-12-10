@@ -46,6 +46,13 @@ pub(crate) fn opencode_owned_http_claim() -> InterfaceCompatibilityClaim {
     )
 }
 
+pub(crate) fn opencode_durable_owned_http_claim() -> InterfaceCompatibilityClaim {
+    http_claim(
+        "opencode.http.durable-owned-server-v2",
+        "opencode.http-sse.v2.durable-host-gateway",
+    )
+}
+
 #[expect(
     clippy::expect_used,
     reason = "constructor input is a static literal that always satisfies its checks"
@@ -141,7 +148,11 @@ mod tests {
 
     #[test]
     fn v2_claims_admit_only_the_shipped_points() {
-        for claim in [opencode_http_claim(), opencode_owned_http_claim()] {
+        for claim in [
+            opencode_http_claim(),
+            opencode_owned_http_claim(),
+            opencode_durable_owned_http_claim(),
+        ] {
             for version in ["2.4.5", "2.4.6"] {
                 assert!(matches!(
                     claim.assess(&InterfaceVersion::new(version).unwrap()),

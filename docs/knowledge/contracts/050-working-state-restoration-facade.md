@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-08-05
+Updated: 2026-12-10
 
 ## Purpose
 
@@ -118,10 +118,15 @@ phase failure or ineligible state.
 The first production mappings are:
 
 - Codex app-server reconciliation followed by bounded load/replay
-- OpenCode HTTP reconciliation followed by bounded load/replay. Its load phase
-  currently fails closed: the
-  [recovery ruling](042-harness-managed-recovery-and-active-turn-reattachment.md#opencode-http)
-  admits no attached load, so only the observation is returned
+- Durable owned OpenCode HTTP reconciliation followed by bounded load/replay.
+  The prepared binding fixes the store generation and the exact attachment
+  plan. Both phases use one isolated server under exclusive host store custody.
+  Closing the live handle stops the server and preserves the store. Subsequent
+  prompts use the owned gateway and its per-prompt budget.
+  [OpenCode recovery ruling](042-harness-managed-recovery-and-active-turn-reattachment.md#opencode-http).
+
+Attached OpenCode HTTP and imported external sessions remain observational.
+An ephemeral owned session loses its isolated home on close.
 
 ## Conformance
 

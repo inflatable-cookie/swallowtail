@@ -35,9 +35,12 @@ impl swallowtail_adapter_opencode::OpenCodeOwnedPreparedSession
 pub const fn swallowtail_adapter_opencode::OpenCodeOwnedPreparedSession::maximum_requests(&self) -> core::num::nonzero::NonZeroU32
 pub async fn swallowtail_adapter_opencode::OpenCodeOwnedPreparedSession::open_session(self, swallowtail_runtime::host_registry::HostServices) -> core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::handles::InteractiveSessionHandle>, swallowtail_runtime::failure::RuntimeFailure>
 pub const fn swallowtail_adapter_opencode::OpenCodeOwnedPreparedSession::plan(&self) -> &swallowtail_core::preflight::PreflightPlan
+impl swallowtail_adapter_opencode::OpenCodeOwnedPreparedSession
+pub fn swallowtail_adapter_opencode::OpenCodeOwnedPreparedSession::prepare_settled_session_restoration(self, swallowtail_adapter_opencode::OpenCodeSessionReconciliationInput, swallowtail_adapter_opencode::OpenCodePreparationProbe, &swallowtail_runtime::host_registry::HostServices) -> core::result::Result<swallowtail_runtime::settled_session_restoration::PreparedSettledSessionRestoration, swallowtail_runtime::preparation::PreparationFailure>
 pub struct swallowtail_adapter_opencode::OpenCodeOwnedTarget
 impl swallowtail_adapter_opencode::OpenCodeOwnedTarget
 pub fn swallowtail_adapter_opencode::OpenCodeOwnedTarget::from_local_host(&swallowtail_host_local::host::LocalProcessHost, &swallowtail_runtime::host_reference::ExecutableRef, std::path::PathBuf) -> core::result::Result<Self, swallowtail_runtime::preparation::PreparationFailure>
+pub fn swallowtail_adapter_opencode::OpenCodeOwnedTarget::with_durable_store(self, std::path::PathBuf, swallowtail_runtime::durable_store::DurableStoreIdentity) -> core::result::Result<Self, swallowtail_runtime::preparation::PreparationFailure>
 pub struct swallowtail_adapter_opencode::OpenCodePreparationInput
 impl swallowtail_adapter_opencode::OpenCodePreparationInput
 pub const fn swallowtail_adapter_opencode::OpenCodePreparationInput::new(swallowtail_core::runtime_identity::ConfiguredInstanceId, swallowtail_core::runtime_identity::InstanceRevision, swallowtail_core::runtime_identity::ExecutionHostId, swallowtail_core::runtime_identity::InstanceTargetRef, swallowtail_core::access::AccessProfile, swallowtail_runtime::prepared_access::PreparedAccessEvidence) -> Self

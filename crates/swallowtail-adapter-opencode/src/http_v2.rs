@@ -8,6 +8,7 @@ mod replay;
 mod sessions;
 mod turn;
 
+pub(crate) use reconciliation::observe_owned_reconciliation;
 pub(crate) use replay::ReplayRequest;
 pub(crate) use turn::{V2SessionConfig, V2SessionHandle, scope as operation_scope};
 
@@ -580,7 +581,7 @@ fn validate_cursor(cursor: &str, limit: usize) -> Result<(), RuntimeFailure> {
     Ok(())
 }
 
-fn finish<T>(
+pub(crate) fn finish<T>(
     result: Result<T, RuntimeFailure>,
     cleanup: CleanupOutcome,
 ) -> Result<T, RuntimeFailure> {

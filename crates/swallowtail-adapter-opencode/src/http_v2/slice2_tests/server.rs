@@ -89,6 +89,7 @@ pub(super) struct SessionRecord {
     pub(super) outcome: Option<String>,
     pub(super) tokens: Value,
     pub(super) rules: Option<Value>,
+    model: Option<Value>,
 }
 
 impl SessionRecord {
@@ -104,6 +105,7 @@ impl SessionRecord {
             outcome: None,
             tokens: json!({"input":0,"output":0,"reasoning":0,"cache":{"read":0,"write":0}}),
             rules: None,
+            model: None,
         }
     }
 
@@ -127,6 +129,9 @@ impl SessionRecord {
         obj.insert("tokens".to_owned(), self.tokens.clone());
         if let Some(rules) = &self.rules {
             obj.insert("permissions".to_owned(), rules.clone());
+        }
+        if let Some(model) = &self.model {
+            obj.insert("model".to_owned(), model.clone());
         }
         if let Some(outcome) = &self.outcome {
             obj.insert("outcome".to_owned(), json!(outcome));
@@ -323,6 +328,25 @@ fn handle_connection(
     }
 
     let (status, response_body) = match (method, path) {
+        ("GET", "/api/plugin") => (200, Some(json!({"data":[{"id":"fixture"}]}))),
+        ("GET", "/api/config") => (
+            200,
+            Some(json!([
+                {"type":"document","info":{"agents":{"title":{"disabled":true}}}},
+                {"type":"runtime"}
+            ])),
+        ),
+        ("GET", "/api/agent") => (200, Some(json!({"data":[{"id":"build"}]}))),
+        ("GET", "/api/session") => {
+            let sessions = state.0.lock_unpoisoned();
+            let data: Vec<_> = sessions
+                .sessions
+                .values()
+                .map(SessionRecord::to_json)
+                .collect();
+            (200, Some(json!({"data":data,"cursor":{}})))
+        }
+        ("POST", "/v1/chat/completions") => (200, Some(json!({"fixture": "forwarded"}))),
         ("GET", "/api/info") => {
             let data = json!({
                 "version": state.0.lock_unpoisoned().server_version,
@@ -353,6 +377,7 @@ fn handle_connection(
                 .unwrap_or(requested_dir);
             let mut record = SessionRecord::new(&id, dir);
             record.rules = req.get("permissions").cloned();
+            record.model = req.get("model").cloned();
             // A malformed body still creates the session under its ID; the body
             // carries only the ID, so it cannot parse as a session.
             let malformed = guard.malformed_create_body;

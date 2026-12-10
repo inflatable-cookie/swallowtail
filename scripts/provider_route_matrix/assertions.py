@@ -240,8 +240,8 @@ session_continuity_no_cells = {
     for feature in ["load_session", "resume_session", "native_session_close"]
     if row[feature] == "No"
 }
-if len(session_continuity_no_cells) != 43:
-    raise SystemExit("session-continuity inventory must contain exactly 43 No cells")
+if len(session_continuity_no_cells) != 42:
+    raise SystemExit("session-continuity inventory must contain exactly 42 No cells")
 if session_continuity_no_cells != set(session_continuity_classifications):
     raise SystemExit("session-continuity No classifications changed")
 
@@ -268,7 +268,7 @@ if classification_counts != Counter(
     {
         "non_authoritative_cost_evidence": 2,
         "upstream_unsupported": 98,
-        "contract_or_corpus_required": 39,
+        "contract_or_corpus_required": 38,
         "missing_shared_contract_or_currentness_evidence": 13,
         "exact_release_only": 9,
         "selected_surface_absence": 126,

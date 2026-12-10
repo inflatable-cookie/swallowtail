@@ -1,3 +1,5 @@
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+mod durable;
 mod server;
 
 use super::models::ModelRef;

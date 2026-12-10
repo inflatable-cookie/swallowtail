@@ -148,7 +148,10 @@ pub(super) struct ReplaySummary {
 }
 
 impl Read<'_> {
-    async fn replay(&self, session: &SessionRef) -> Result<Vec<SessionReplayItem>, RuntimeFailure> {
+    pub(super) async fn replay(
+        &self,
+        session: &SessionRef,
+    ) -> Result<Vec<SessionReplayItem>, RuntimeFailure> {
         self.replay_with_summary(session)
             .await
             .map(|(items, _)| items)

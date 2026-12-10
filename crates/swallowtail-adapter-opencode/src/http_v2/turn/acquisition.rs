@@ -21,8 +21,8 @@ use swallowtail_core::{
 };
 use swallowtail_runtime::{
     AttachmentRole, CleanupOutcome, Deadline, DiscoveryCancellation, HostServices, RequestId,
-    RuntimeFailure, RuntimeSessionId, ScopeId, SessionResumeBinding, TurnRequest,
-    WorkingResourceRef,
+    RuntimeFailure, RuntimeSessionId, ScopeId, SessionReplayItem, SessionResumeBinding,
+    TurnRequest, WorkingResourceRef,
 };
 use swallowtail_transport_http::HttpTransport;
 
@@ -41,6 +41,11 @@ pub(crate) struct V2SessionConfig {
     pub(crate) active_turn_detachment: bool,
     pub(crate) resume_binding: Option<SessionResumeBinding>,
     pub(crate) private_session_id: Option<String>,
+}
+
+enum Acquisition<'a> {
+    Open(Option<&'a DiscoveryCancellation>),
+    Load(&'a DiscoveryCancellation),
 }
 
 impl Attachment {
@@ -103,23 +108,75 @@ impl V2SessionHandle {
     pub(crate) async fn open_bound(
         config: V2SessionConfig,
         services: HostServices,
+        access: AccessLeases,
+        endpoint: ControlEndpoint,
+        open_scope: ScopeId,
+        managed: Option<ManagedSession>,
+        cancellation: Option<&DiscoveryCancellation>,
+    ) -> Result<Self, RuntimeFailure> {
+        Self::acquire_bound(
+            config,
+            services,
+            access,
+            endpoint,
+            open_scope,
+            managed,
+            Acquisition::Open(cancellation),
+        )
+        .await
+        .map(|(handle, _)| handle)
+    }
+
+    pub(crate) async fn load_owned_bound(
+        config: V2SessionConfig,
+        services: HostServices,
+        access: AccessLeases,
+        endpoint: ControlEndpoint,
+        open_scope: ScopeId,
+        managed: ManagedSession,
+        cancellation: &DiscoveryCancellation,
+    ) -> Result<swallowtail_runtime::LoadedSession, RuntimeFailure> {
+        let (handle, replay) = Self::acquire_bound(
+            config,
+            services,
+            access,
+            endpoint,
+            open_scope,
+            Some(managed),
+            Acquisition::Load(cancellation),
+        )
+        .await?;
+        Ok(swallowtail_runtime::LoadedSession::new(
+            replay,
+            Box::new(handle),
+        ))
+    }
+
+    async fn acquire_bound(
+        config: V2SessionConfig,
+        services: HostServices,
         mut access: AccessLeases,
         endpoint: ControlEndpoint,
         open_scope: ScopeId,
         mut managed: Option<ManagedSession>,
-        cancellation: Option<&DiscoveryCancellation>,
-    ) -> Result<Self, RuntimeFailure> {
+        acquisition: Acquisition<'_>,
+    ) -> Result<(Self, Vec<SessionReplayItem>), RuntimeFailure> {
         let policy = config
             .plan
             .requirements()
             .session_access_policy()
             .cloned()
             .unwrap_or_else(|| SessionAccessPolicy::ambient_harness(ResourceAccess::Read));
+        let cancellation = match acquisition {
+            Acquisition::Load(cancellation) => Some(cancellation),
+            Acquisition::Open(cancellation) => cancellation,
+        };
         let control = ReadControl {
             cancellation: cancellation.map(|value| value as &dyn crate::http_v2::ReadCancellation),
             deadline: config.deadline,
         };
         let mut created = Created::Nothing;
+        let mut replay = Vec::new();
         let result = async {
             let read = Read {
                 endpoint: &endpoint.url,
@@ -148,6 +205,24 @@ impl V2SessionHandle {
                         ));
                     }
                     check_permissions(&session, config.provider_callbacks)?;
+                    if matches!(acquisition, Acquisition::Load(_)) {
+                        if !session.model.as_ref().is_some_and(|model| config.model.matches_current(model)) {
+                            return Err(binding_mismatch());
+                        }
+                        replay = read.replay(binding.provider_session_ref()).await?;
+                        let after = read.session(binding.provider_session_ref()).await?;
+                        if after.time != session.time
+                            || after.outcome != session.outcome
+                            || after.model != session.model
+                            || after.permissions != session.permissions
+                            || read.active().await?.contains_key(&session.id)
+                        {
+                            return Err(failure(
+                                "swallowtail.opencode.v2.load_snapshot_changed",
+                                "OpenCode v2 session changed during load",
+                            ));
+                        }
+                    }
                     let binding = binding
                         .accepted_by(&config.plan)
                         .ok_or_else(binding_mismatch)?;
@@ -248,26 +323,29 @@ impl V2SessionHandle {
             active: Arc::clone(&active),
             requested: AtomicBool::new(false),
         });
-        Ok(V2SessionHandle {
-            request_id: config.request_id,
-            runtime_id: config.runtime_session_id,
-            resume_binding,
-            provider_session_id,
-            directory,
-            endpoint,
-            version,
-            services,
-            access: Some(access),
-            model: config.model,
-            active,
-            cancellation,
-            image_attachments: config.image_attachments,
-            provider_callbacks: config.provider_callbacks,
-            active_turn_detachment: config.active_turn_detachment,
-            managed,
-            #[cfg(test)]
-            owned_private_session_id: config.private_session_id,
-        })
+        Ok((
+            V2SessionHandle {
+                request_id: config.request_id,
+                runtime_id: config.runtime_session_id,
+                resume_binding,
+                provider_session_id,
+                directory,
+                endpoint,
+                version,
+                services,
+                access: Some(access),
+                model: config.model,
+                active,
+                cancellation,
+                image_attachments: config.image_attachments,
+                provider_callbacks: config.provider_callbacks,
+                active_turn_detachment: config.active_turn_detachment,
+                managed,
+                #[cfg(test)]
+                owned_private_session_id: config.private_session_id,
+            },
+            replay,
+        ))
     }
 }
 

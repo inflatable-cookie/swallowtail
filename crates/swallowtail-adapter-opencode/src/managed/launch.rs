@@ -13,10 +13,12 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use swallowtail_host_local::{LocalExecutableLaunch, LocalProcessHost, LocalProcessLimits};
+#[cfg(unix)]
+use swallowtail_runtime::DurableStoreService as _;
 use swallowtail_runtime::{
-    Deadline, DiscoveryCancellation, EnvironmentRef, ExecutableRef, HostServices, ProcessHandle,
-    ProcessOutputStream, ProcessRequest, ProcessService, RuntimeFailure, ScopeId,
-    WorkingResourceRef,
+    Deadline, DiscoveryCancellation, DurableStoreIdentity, EnvironmentRef, ExecutableRef,
+    HostServices, ProcessHandle, ProcessOutputStream, ProcessRequest, ProcessService,
+    RuntimeFailure, ScopeId, WorkingResourceRef,
 };
 use swallowtail_transport_http::{HttpRequest, HttpTransport, Method, SecretHeader};
 use zeroize::Zeroizing;
@@ -45,6 +47,18 @@ impl ArtifactPin {
     #[cfg(test)]
     pub(super) fn baseline() -> &'static Self {
         &ARTIFACT_PINS[0]
+    }
+
+    #[cfg(all(test, target_os = "macos", target_arch = "aarch64"))]
+    pub(super) fn fake_artifact(path: &Path) -> std::io::Result<&'static Self> {
+        const SCRIPT: &[u8] = include_bytes!("../../tests/fixtures/opencode-fake-launch.sh");
+        static PIN: ArtifactPin = ArtifactPin {
+            version: crate::selection::OPENCODE_BASELINE_VERSION,
+            bytes: SCRIPT.len() as u64,
+            sha256: "69dc63db30c0b16985e2d4de0689d58277f2eabd32d1264d1b0e923bad60c521",
+        };
+        fs::write(path, SCRIPT)?;
+        Ok(&PIN)
     }
 
     pub(super) fn identify(path: &Path) -> Result<&'static Self, RuntimeFailure> {
@@ -101,6 +115,7 @@ pub(super) struct LaunchInput<'a> {
     pub(super) artifact: &'a Path,
     pub(super) artifact_pin: &'static ArtifactPin,
     pub(super) scratch_root: &'a Path,
+    pub(super) durable: Option<&'a DurableHome>,
     pub(super) directory: &'a str,
     pub(super) model_id: &'a str,
     pub(super) provider_id: &'a str,
@@ -111,6 +126,11 @@ pub(super) struct LaunchInput<'a> {
     pub(super) scope: ScopeId,
     pub(super) deadline: Deadline,
     pub(super) cancellation: &'a DiscoveryCancellation,
+}
+
+pub(super) struct DurableHome {
+    pub(super) root: PathBuf,
+    pub(super) identity: DurableStoreIdentity,
 }
 
 pub(super) struct OwnedServer {
@@ -130,7 +150,9 @@ impl OwnedServer {
         let prepared = (|| {
             let home = root.0.join("home");
             let scratch = root.0.join("tmp");
-            fs::create_dir(&home).map_err(|_| refusal())?;
+            if input.durable.is_none() {
+                fs::create_dir(&home).map_err(|_| refusal())?;
+            }
             fs::create_dir(&scratch).map_err(|_| refusal())?;
             let executable = root.capture(input.artifact, input.artifact_pin)?;
             let gateway_token = token()?;
@@ -159,7 +181,16 @@ impl OwnedServer {
             let (host, request) =
                 server.process_request(&input, executable, &gateway_token, &password)?;
             check_startup(input.cancellation, input.deadline, clock.as_ref())?;
-            let process = host.start(input.scope.clone(), request).await?;
+            let process = match input.durable {
+                #[cfg(unix)]
+                Some(home) => host
+                    .launch(input.scope.clone(), home.identity.clone(), request)
+                    .await
+                    .map_err(RuntimeFailure::from)?,
+                #[cfg(not(unix))]
+                Some(_) => return Err(refusal()),
+                None => host.start(input.scope.clone(), request).await?,
+            };
             let readiness_abort = AtomicBool::new(false);
             let race = race_with_wait(
                 read_control_endpoint(process.as_ref(), &password),
@@ -198,40 +229,67 @@ impl OwnedServer {
             input.directory,
             self.gateway.port(),
             input.allow_write,
+            input.durable.is_some(),
         )?;
         let exe_ref = ExecutableRef::new("opencode-owned-seatbelt").map_err(|_| refusal())?;
         let env_ref = EnvironmentRef::new("opencode-owned-environment").map_err(|_| refusal())?;
         let cwd_ref = WorkingResourceRef::new("opencode-owned-directory").map_err(|_| refusal())?;
+        let launch = if input.durable.is_some() {
+            // The store service supplies HOME after acquiring custody. Expand
+            // that host value as one argument and replace the root process.
+            LocalExecutableLaunch::new("/bin/sh").with_prefix_arguments([
+                "-c".into(),
+                r#"exec /usr/bin/sandbox-exec -D "store-home=$HOME" -p "$@""#.into(),
+                "opencode-owned".into(),
+                profile.into(),
+                executable.into_os_string(),
+            ])
+        } else {
+            LocalExecutableLaunch::new("/usr/bin/sandbox-exec").with_prefix_arguments([
+                "-p".into(),
+                profile.into(),
+                executable.into_os_string(),
+            ])
+        };
+        let mut environment = vec![
+            ("TMPDIR".into(), scratch.into_os_string()),
+            ("PATH".into(), "/usr/bin:/bin".into()),
+            ("OPENCODE_CONFIG_CONTENT".into(), config.to_string().into()),
+            ("OPENCODE_CONFIG_PROJECT_DISABLE".into(), "1".into()),
+            ("OPENCODE_DISABLE_CLAUDE_CODE".into(), "1".into()),
+            ("OPENCODE_DISABLE_AUTOUPDATE".into(), "1".into()),
+            ("OPENCODE_DISABLE_MODELS_FETCH".into(), "1".into()),
+            ("OPENCODE_SERVER_PASSWORD".into(), password.into()),
+        ];
+        if input.durable.is_some() {
+            // Keep global configuration per launch even when HOME retains session data.
+            environment.push((
+                "XDG_CONFIG_HOME".into(),
+                root.0.join("config").into_os_string(),
+            ));
+        } else {
+            environment.push(("HOME".into(), home.into_os_string()));
+        }
         let host = LocalProcessHost::builder(LocalProcessLimits::default())
-            .approve_executable_launch(
+            .approve_executable_launch(exe_ref.clone(), launch)
+            .approve_environment(env_ref.clone(), environment)
+            .approve_working_resource(cwd_ref.clone(), input.directory);
+        #[cfg(unix)]
+        let host = if let Some(home) = input.durable {
+            host.approve_durable_store(
+                home.identity.instance().clone(),
+                &home.root,
                 exe_ref.clone(),
-                LocalExecutableLaunch::new("/usr/bin/sandbox-exec").with_prefix_arguments([
-                    "-p".into(),
-                    profile.into(),
-                    executable.into_os_string(),
-                ]),
             )
-            .approve_environment(
-                env_ref.clone(),
-                [
-                    ("HOME".into(), home.into_os_string()),
-                    ("TMPDIR".into(), scratch.into_os_string()),
-                    ("PATH".into(), "/usr/bin:/bin".into()),
-                    ("OPENCODE_CONFIG_CONTENT".into(), config.to_string().into()),
-                    ("OPENCODE_CONFIG_PROJECT_DISABLE".into(), "1".into()),
-                    ("OPENCODE_DISABLE_CLAUDE_CODE".into(), "1".into()),
-                    ("OPENCODE_DISABLE_AUTOUPDATE".into(), "1".into()),
-                    ("OPENCODE_DISABLE_MODELS_FETCH".into(), "1".into()),
-                    ("OPENCODE_SERVER_PASSWORD".into(), password.into()),
-                ],
-            )
-            .approve_working_resource(cwd_ref.clone(), input.directory)
-            .build();
+            .map_err(|_| swallowtail_runtime::DurableStoreError::StorageUnavailable)?
+        } else {
+            host
+        };
         let request = ProcessRequest::new(exe_ref)
             .with_arguments(["serve", "--hostname", "127.0.0.1", "--port", "0"].map(str::to_owned))
             .with_environment([env_ref])
             .with_working_resource(cwd_ref);
-        Ok((host, request))
+        Ok((host.build(), request))
     }
 
     pub(super) async fn close(&mut self) -> Result<(), RuntimeFailure> {
@@ -451,6 +509,7 @@ fn profile(
     directory: &str,
     port: u16,
     allow_write: bool,
+    durable: bool,
 ) -> Result<String, RuntimeFailure> {
     let root = root.to_str().ok_or_else(refusal)?;
     // JSON's quoted, escaped string subset is also a Seatbelt string literal
@@ -467,6 +526,11 @@ fn profile(
     } else {
         String::new()
     };
+    let store_write = if durable {
+        r#"(allow file-write* (subpath (param "store-home")))"#
+    } else {
+        ""
+    };
     Ok(format!(
         r#"(version 1)
 (allow default)
@@ -476,6 +540,7 @@ fn profile(
 (deny file-read* (subpath "/Library/Application Support/opencode") (subpath "/Library/Managed Preferences"))
 (deny file-write*)
 (allow file-write* (subpath {root}))
+{store_write}
 {write}
 (allow network-bind (local ip "localhost:*"))
 (allow network-inbound (local ip "localhost:*"))
@@ -569,7 +634,7 @@ pub(crate) fn prove_gateway_egress(root: &Path) {
     let other = TcpListener::bind("127.0.0.1:0").unwrap();
     let allowed_port = gateway.local_addr().unwrap().port();
     let blocked_port = other.local_addr().unwrap().port();
-    let profile = profile(root, root.to_str().unwrap(), allowed_port, false).unwrap();
+    let profile = profile(root, root.to_str().unwrap(), allowed_port, false, false).unwrap();
     let connect = |port: u16| {
         Command::new("/usr/bin/sandbox-exec")
             .args(["-p", &profile, "/usr/bin/nc", "-G", "1", "-z", "127.0.0.1"])

@@ -164,6 +164,11 @@ Within one activity:
 - later deltas after completion fail closed
 - foreign, contradictory, malformed, or uncorrelatable identity fails closed
 
+The runtime retains completed activity IDs for the operation, with at most
+1,024 activities in flight and 16,384 distinct activity IDs in total. A new
+ID beyond either applicable limit fails closed; completing an activity frees
+an in-flight slot but never permits its ID to be reused.
+
 Provider-authoritative replacement snapshots may replace earlier state only
 when the exact interface documents that behavior. Deltas and replacement
 snapshots remain distinct.

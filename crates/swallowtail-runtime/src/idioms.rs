@@ -144,40 +144,41 @@ const TRUNCATION_MARKER: &str = "… [idioms truncated]";
 /// Renders a selected set into one idioms block with an explicit byte bound.
 ///
 /// The returned block never exceeds `maximum_bytes`, including its truncation
-/// marker: when no room remains for the marker, the block is cut short rather
-/// than overshooting the bound. A first-line overflow adds no leading newline.
+/// marker when it fits the total bound. Complete lines are removed as needed
+/// to make room. A first-line overflow adds no leading newline.
 #[must_use]
 pub fn fold_idioms_with_bound(set: &IdiomSet, maximum_bytes: usize) -> String {
     let mut output = String::new();
+    let mut line_starts = Vec::new();
     for idiom in set.idioms() {
         let line = render_line(idiom);
         let separator = usize::from(!output.is_empty());
         if output.len() + separator + line.len() <= maximum_bytes {
+            line_starts.push(output.len());
             if separator == 1 {
                 output.push('\n');
             }
             output.push_str(&line);
             continue;
         }
-        push_truncation_marker(&mut output, maximum_bytes);
+        push_truncation_marker(&mut output, &mut line_starts, maximum_bytes);
         break;
     }
     output
 }
 
-/// Appends the truncation marker inside the remaining byte budget.
-///
-/// The marker is only appended when it fits whole; a marker that would exceed
-/// the bound is omitted, so the bound always wins over the diagnostic.
-fn push_truncation_marker(output: &mut String, maximum_bytes: usize) {
-    let separator = usize::from(!output.is_empty());
-    let needed = output.len() + separator + TRUNCATION_MARKER.len();
-    if needed <= maximum_bytes {
-        if separator == 1 {
-            output.push('\n');
-        }
-        output.push_str(TRUNCATION_MARKER);
+/// Makes room for the marker by removing whole accepted lines.
+fn push_truncation_marker(output: &mut String, line_starts: &mut Vec<usize>, maximum_bytes: usize) {
+    if TRUNCATION_MARKER.len() > maximum_bytes {
+        return;
     }
+    while !output.is_empty() && output.len() + 1 + TRUNCATION_MARKER.len() > maximum_bytes {
+        output.truncate(line_starts.pop().unwrap_or(0));
+    }
+    if !output.is_empty() {
+        output.push('\n');
+    }
+    output.push_str(TRUNCATION_MARKER);
 }
 
 /// Appends a folded idioms block after consumer-supplied developer
@@ -517,10 +518,32 @@ mod tests {
         assert_eq!(folded, "[project static] first\n… [idioms truncated]");
         assert!(folded.len() <= 45);
 
-        // A marker that cannot fit whole is omitted, so the bound still wins.
+        // The accepted line is removed to make room for the marker.
         let cut_short = fold_idioms_with_bound(&set, 40);
-        assert_eq!(cut_short, "[project static] first");
+        assert_eq!(cut_short, "… [idioms truncated]");
         assert!(cut_short.len() <= 40);
+    }
+
+    #[test]
+    fn truncation_removes_a_whole_multiline_constraint() {
+        let set = IdiomSet::new(
+            vec![
+                idiom(
+                    "a",
+                    IdiomScope::Project,
+                    IdiomConstraint::text("first\nsecond").expect("constraint"),
+                    90,
+                ),
+                idiom(
+                    "b",
+                    IdiomScope::Project,
+                    IdiomConstraint::text("x".repeat(100)).expect("constraint"),
+                    80,
+                ),
+            ],
+            false,
+        );
+        assert_eq!(fold_idioms_with_bound(&set, 40), "… [idioms truncated]");
     }
 
     #[test]

@@ -294,7 +294,7 @@ fn activity_transition_failure(failure: ActivityTransitionFailure) -> EventBuffe
         // failure enum: the tracker's bound is a capacity limit.
         ActivityTransitionFailure::TrackerFull => (
             EventBufferFailureKind::SemanticOverflow,
-            "Too many activities are in flight to track another",
+            "Activity tracking budget exhausted",
         ),
     };
     EventBufferFailure::new(kind, message)

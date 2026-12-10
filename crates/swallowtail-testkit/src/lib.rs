@@ -142,8 +142,9 @@ pub use remote_acp_fixture::{
     RemoteAcpPreflightFixture, remote_acp_requirements,
 };
 pub use runtime_assertions::{
-    assert_cleanup_states_remain_distinct, assert_dynamic_role_registration_and_calls,
-    assert_missing_roles_are_explicit,
+    SemanticOverflowObservation, assert_cleanup_states_remain_distinct,
+    assert_dynamic_role_registration_and_calls, assert_missing_roles_are_explicit,
+    assert_semantic_event_overflow_conformance,
 };
 pub use scratch_dir::ScratchDir;
 pub use scripted_process::{ScriptedOutcome, ScriptedProcess, ScriptedProcessService};

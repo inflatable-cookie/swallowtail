@@ -78,6 +78,45 @@ fn provider_transport_and_protocol_failures_remain_distinct() {
 }
 
 #[test]
+fn semantic_event_overflow_terminates_as_runtime_failed_with_joined_cleanup() {
+    let host_id = make_host_id("pi.fixture.sdk-sidecar.overflow");
+    let fixture = SidecarFixtureHost::new(SidecarScenario::SemanticOverflowOnOutputAvailable);
+    let selected = sidecar_selection(host_id.clone());
+    let services = fixture.services(host_id);
+    let mut session = block_on(driver(selected.credential.clone()).open_session(
+        selected.plan,
+        sidecar_open_request("sidecar-overflow-session", selected.resource),
+        services.clone(),
+    ))
+    .expect("sidecar session opens");
+    let mut turn = block_on(session.start_turn(
+        turn_request("sidecar-overflow-turn", deadline()),
+        services.clone(),
+    ))
+    .expect("sidecar turn starts");
+    let events = turn.take_events().expect("event stream is available");
+    let terminal = turn.take_terminal_outcome().expect("terminal outcome");
+    let observed = block_on(
+        swallowtail_testkit::assert_semantic_event_overflow_conformance(
+            events,
+            terminal,
+            Box::pin(async move {
+                let turn_cleanup = turn.close().await;
+                let session_cleanup = close_session(session, services).await;
+                turn_cleanup.merge(session_cleanup)
+            }),
+            256,
+        ),
+    );
+    assert!(matches!(
+        observed.terminal().status(),
+        TerminalStatus::RuntimeFailed(diagnostic)
+            if diagnostic.code() == "swallowtail.event_buffer_rejected"
+    ));
+    assert_eq!(observed.close_cleanup(), &CleanupOutcome::Clean);
+}
+
+#[test]
 fn response_command_mismatch_fails_the_turn_and_still_joins() {
     let host_id = make_host_id("pi.fixture.sdk-sidecar.mismatch");
     let fixture = SidecarFixtureHost::new(SidecarScenario::ResponseMismatch);

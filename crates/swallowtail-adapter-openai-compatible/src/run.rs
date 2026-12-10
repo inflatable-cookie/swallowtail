@@ -181,7 +181,10 @@ impl Exchange {
                         cleanup_result(subscription.close().await.map_err(stream_failure));
                     (result, cleanup)
                 }
-                Err(error) => (RunResult::Failed(error), CleanupOutcome::NotApplicable),
+                Err(error) => (
+                    RunResult::ProviderFailed(error),
+                    CleanupOutcome::NotApplicable,
+                ),
             }
         };
         let cleanup = stream_cleanup.merge(access.release().await);
@@ -192,7 +195,13 @@ impl Exchange {
             RunResult::Cancelled => cancelled(cleanup),
             RunResult::TimedOut => TerminalOutcome::new(TerminalStatus::TimedOut, cleanup)
                 .with_provider_cancellation(ProviderCancellationOutcome::Unconfirmed),
-            RunResult::Failed(error) => TerminalOutcome::new(provider_status(error), cleanup),
+            RunResult::ProviderFailed(error) => {
+                TerminalOutcome::new(provider_status(error), cleanup)
+            }
+            RunResult::RuntimeFailed(error) => TerminalOutcome::new(
+                TerminalStatus::RuntimeFailed(error.diagnostic().clone()),
+                cleanup,
+            ),
         }
     }
 }
@@ -218,7 +227,8 @@ enum RunResult {
     Succeeded(OperationContent),
     Cancelled,
     TimedOut,
-    Failed(RuntimeFailure),
+    ProviderFailed(RuntimeFailure),
+    RuntimeFailed(RuntimeFailure),
 }
 
 enum Signal {
@@ -241,7 +251,7 @@ async fn pump(
 ) -> RunResult {
     let mut sequence = 0;
     if let Err(error) = emit(events, &mut sequence, RuntimeEventKind::Started) {
-        return RunResult::Failed(error);
+        return RunResult::RuntimeFailed(error);
     }
     let mut output = String::new();
     let mut emitted = 0;
@@ -266,9 +276,11 @@ async fn pump(
             Signal::Deadline => return RunResult::TimedOut,
             Signal::Record(Some(Ok(StreamItem::Body(record)))) => record,
             Signal::Record(Some(Ok(StreamItem::Headers(_)))) => continue,
-            Signal::Record(Some(Err(error))) => return RunResult::Failed(stream_failure(error)),
+            Signal::Record(Some(Err(error))) => {
+                return RunResult::ProviderFailed(stream_failure(error));
+            }
             Signal::Record(None) => {
-                return RunResult::Failed(failure(
+                return RunResult::ProviderFailed(failure(
                     "swallowtail.openai_compatible.stream_disconnected",
                     "The chat stream ended before its completion marker",
                 ));
@@ -276,27 +288,23 @@ async fn pump(
         };
         match state.apply(record, model, endpoint) {
             Ok(Update::Chunk { text, usage }) => {
-                let event_result =
-                    append_text(&mut output, &mut emitted, text, events, &mut sequence).and_then(
-                        |()| {
-                            if let Some(usage) = usage {
-                                emit(
-                                    events,
-                                    &mut sequence,
-                                    RuntimeEventKind::ProviderObservation(
-                                        ProviderObservation::Usage(usage),
-                                    ),
-                                )?;
-                            }
-                            Ok(())
-                        },
-                    );
-                if let Err(error) = event_result {
-                    return RunResult::Failed(error);
+                if let Err(result) =
+                    append_text(&mut output, &mut emitted, text, events, &mut sequence)
+                {
+                    return result;
+                }
+                if let Some(usage) = usage
+                    && let Err(error) = emit(
+                        events,
+                        &mut sequence,
+                        RuntimeEventKind::ProviderObservation(ProviderObservation::Usage(usage)),
+                    )
+                {
+                    return RunResult::RuntimeFailed(error);
                 }
             }
             Ok(Update::Complete) => return complete(output, events, &mut sequence),
-            Err(error) => return RunResult::Failed(error),
+            Err(error) => return RunResult::ProviderFailed(error),
         }
     }
 }
@@ -311,13 +319,13 @@ fn append_text(
     text: Option<String>,
     events: &RuntimeEventSender,
     sequence: &mut u64,
-) -> Result<(), RuntimeFailure> {
+) -> Result<(), RunResult> {
     if let Some(text) = text {
         if output.len().saturating_add(text.len()) > OUTPUT_LIMIT {
-            return Err(failure(
+            return Err(RunResult::ProviderFailed(failure(
                 "swallowtail.openai_compatible.output_limit",
                 "Chat output exceeded the adapter byte limit",
-            ));
+            )));
         }
         output.push_str(&text);
         // The runtime content type rejects blank deltas. Carry whitespace into
@@ -325,7 +333,8 @@ fn append_text(
         if !text.trim().is_empty() {
             let content = OperationContent::new(&output[*emitted..])
                 .expect("text was checked before reporting");
-            emit_content(events, sequence, RuntimeEventKind::OutputDelta, content)?;
+            emit_content(events, sequence, RuntimeEventKind::OutputDelta, content)
+                .map_err(RunResult::RuntimeFailed)?;
             *emitted = output.len();
         }
     }
@@ -334,7 +343,7 @@ fn append_text(
 
 fn complete(output: String, events: &RuntimeEventSender, sequence: &mut u64) -> RunResult {
     let Ok(output) = OperationContent::new(output) else {
-        return RunResult::Failed(failure(
+        return RunResult::ProviderFailed(failure(
             "swallowtail.openai_compatible.output_missing",
             "The chat stream completed without text output",
         ));
@@ -346,7 +355,7 @@ fn complete(output: String, events: &RuntimeEventSender, sequence: &mut u64) -> 
         output.clone(),
     ) {
         Ok(()) => RunResult::Succeeded(output),
-        Err(error) => RunResult::Failed(error),
+        Err(error) => RunResult::RuntimeFailed(error),
     }
 }
 

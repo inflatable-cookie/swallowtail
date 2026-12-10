@@ -284,3 +284,55 @@ pub(crate) fn assert_ordered(events: &[CleanupEvent], expected: &[CleanupEvent])
         "cleanup order {events:?} does not follow {expected:?}"
     );
 }
+
+#[test]
+fn semantic_event_overflow_terminates_as_runtime_failed_with_joined_cleanup() {
+    for (name, scenario) in [
+        (
+            "overflow-output-available",
+            SdkScenario::SemanticOverflowOnOutputAvailable,
+        ),
+        ("overflow-delta", SdkScenario::SemanticOverflowOnDelta),
+    ] {
+        let host = host_id(&format!("claude-agent-sdk.fixture.{name}"));
+        let fixture = SdkFixtureHost::new(scenario).attesting_empty_owned_tree();
+        let prepared = prepared_session(host.clone());
+        let services = fixture.services(host);
+        let services_for_cleanup = services.clone();
+        let mut session =
+            block_on(prepared.open_session(services.clone())).expect("SDK sidecar session opens");
+        let mut turn = block_on(session.start_turn(turn_request(name, "overflow"), services))
+            .expect("SDK sidecar turn starts");
+        let events = turn.take_events().expect("turn exposes events");
+        let terminal = turn
+            .take_terminal_outcome()
+            .expect("terminal outcome exists");
+        let observed = block_on(
+            swallowtail_testkit::assert_semantic_event_overflow_conformance(
+                events,
+                terminal,
+                Box::pin(async move {
+                    let turn_cleanup = turn.close().await;
+                    let session_cleanup =
+                        session.close(cleanup_request(), services_for_cleanup).await;
+                    turn_cleanup.merge(session_cleanup)
+                }),
+                256,
+            ),
+        );
+        assert!(matches!(
+            observed.terminal().status(),
+            TerminalStatus::RuntimeFailed(diagnostic)
+                if diagnostic.code() == "swallowtail.event_buffer_rejected"
+        ));
+        assert_eq!(observed.close_cleanup(), &CleanupOutcome::Clean);
+        assert_ordered(
+            &fixture.cleanup_events(),
+            &[
+                CleanupEvent::ProcessWait,
+                CleanupEvent::ResourceRelease,
+                CleanupEvent::CredentialRelease,
+            ],
+        );
+    }
+}

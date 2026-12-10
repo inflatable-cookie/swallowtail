@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-09-03
+Updated: 2026-12-10
 
 ## Purpose
 
@@ -150,7 +150,20 @@ for joining leaked child work and reporting cleanup failure.
 - the runtime-facing stream is bounded
 - adapters may use a separately bounded ingress buffer when provider reads
   cannot pause safely
-- non-coalescible overflow terminates the operation with a runtime failure
+- non-coalescible overflow terminates the operation with `RuntimeFailed`
+  carrying a safe diagnostic (never `Completed`, `ProviderFailed`, `Cancelled`,
+  or `TimedOut`); every semantic send — including terminal-phase `OutputAvailable`,
+  usage observations, and activity completions — settles before the terminal
+  verdict is published so overflow cannot be masked as completion or flattened
+  into provider failure
+- on non-coalescible overflow, every semantic event already accepted into the
+  bounded buffer before the overflow remains preserved and is delivered in
+  strictly monotonic sequence order starting with `Started`; no accepted event
+  is silently dropped, no further events are admitted, and the stream surfaces
+  the safe overflow error (`swallowtail.event_buffer_rejected`) before closing
+- non-coalescible overflow does not skip teardown: scoped stream, connection,
+  process, access-lease, and handle cleanup still runs and joins, reporting its
+  honest `CleanupOutcome` alongside `RuntimeFailed`
 - exactly one terminal outcome completes the handle
 - terminal outcome is independent from the last progress event
 - normalized output content may be carried by semantic events and the terminal
@@ -251,6 +264,9 @@ remain implementation-card decisions within this boundary.
 - prompt and output bodies are transportable but redacted from default
   formatting and diagnostics
 - cancellation and deadline paths join cleanup
+- non-coalescible semantic event overflow delivers already-accepted events in
+  order, surfaces the overflow error on the stream, terminates with
+  `RuntimeFailed`, and still runs joined cleanup
 - a caller-bounded early-return path holds a pre-effect exact-host/scope reap
   reservation rather than relying on a raceable capability probe
 - selected-host shutdown settles reservations and accepted work before joining

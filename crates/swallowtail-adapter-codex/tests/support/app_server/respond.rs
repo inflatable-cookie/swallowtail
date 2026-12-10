@@ -392,6 +392,20 @@ fn respond(&self, message: &serde_json::Value) {
                             }
                         }));
                     }
+                    AppServerMode::SemanticOverflow => {
+                        // EVENT_CAPACITY = 256:
+                        // Started (1) + initial turn/started (1) + 254 turn/started (254) = 256.
+                        // The 255th turn/started overflows the bounded semantic queue.
+                        for _ in 0..255 {
+                            self.state.push(serde_json::json!({
+                                "method": "turn/started",
+                                "params": {
+                                    "threadId": notification_thread,
+                                    "turn": {"id": "turn-provider-1", "items": [], "status": "inProgress"}
+                                }
+                            }));
+                        }
+                    }
                     AppServerMode::DisconnectTurn => {
                         self.state.closed.store(true, Ordering::SeqCst);
                     }

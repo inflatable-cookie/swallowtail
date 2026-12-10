@@ -366,3 +366,41 @@ impl DiagnosticObserver for CapturingDebugObserver {
 fn driver() -> CodexExecDriver {
     CodexExecDriver::new(EnvironmentRef::new("codex-saved-login").expect("environment is valid"))
 }
+
+#[test]
+fn semantic_event_overflow_terminates_as_runtime_failed_with_joined_cleanup() {
+    // EVENT_CAPACITY = 256:
+    // Started (1) + thread.started -> Progress (1) + 254 turn.started -> Progress (254) = 256.
+    // The final item.completed overflows.
+    let mut jsonl =
+        String::from("{\"type\":\"thread.started\",\"thread_id\":\"private-thread\"}\n");
+    for _ in 0..254 {
+        jsonl.push_str("{\"type\":\"turn.started\"}\n");
+    }
+    jsonl.push_str(
+        "{\"type\":\"item.completed\",\"item\":{\"id\":\"message-1\",\"type\":\"agent_message\",\"text\":\"overflow\"}}\n",
+    );
+    let (process, state) = FakeProcessService::completed(&jsonl);
+    let request = StructuredRunRequest::new(
+        RequestId::new("request-overflow").expect("request id is valid"),
+        OperationContent::new("private prompt").expect("content is valid"),
+        current_exec_policy(),
+    )
+    .with_working_resource(working_resource());
+    let mut handle =
+        block_on(driver().start_run(plan(), request, host_services(process))).expect("run starts");
+    let events = handle.take_events().expect("event stream is available");
+    let terminal = handle
+        .take_terminal_outcome()
+        .expect("terminal outcome is available");
+    let observed = block_on(
+        swallowtail_testkit::assert_semantic_event_overflow_conformance(
+            events,
+            terminal,
+            handle.close(),
+            256,
+        ),
+    );
+    assert_eq!(observed.terminal().cleanup(), &CleanupOutcome::Clean);
+    assert!(state.waited());
+}

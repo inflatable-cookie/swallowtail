@@ -40,6 +40,7 @@ pub(crate) enum SidecarScenario {
     UnknownEvent,
     TerminalRecord,
     ProviderFailure,
+    SemanticOverflowOnOutputAvailable,
     ResponseMismatch,
     BootstrapCwdMismatch,
     BootstrapVersionMismatch,

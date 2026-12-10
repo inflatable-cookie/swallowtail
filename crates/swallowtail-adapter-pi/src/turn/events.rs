@@ -71,7 +71,10 @@ impl TurnEvents {
         })();
         self.sender.mark_terminal();
         match emitted {
-            Err(error) if self.consumer.upgrade().is_some() => {
+            Err(error)
+                if self.consumer.upgrade().is_some()
+                    && !matches!(status, TerminalStatus::RuntimeFailed(_)) =>
+            {
                 TerminalStatus::RuntimeFailed(error.diagnostic().clone())
             }
             _ => status,

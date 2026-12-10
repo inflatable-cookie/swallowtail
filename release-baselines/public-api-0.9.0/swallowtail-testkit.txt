@@ -428,6 +428,12 @@ pub fn swallowtail_testkit::ScriptedRegisteredToolDispatcher::echoing() -> Self
 pub fn swallowtail_testkit::ScriptedRegisteredToolDispatcher::new(alloc::sync::Arc<(dyn core::ops::function::Fn(&swallowtail_runtime::registered_tool::call::RegisteredToolCall, &swallowtail_runtime::registered_tool::dispatch::RegisteredToolDispatchContext) -> core::result::Result<swallowtail_runtime::registered_tool::call::RegisteredToolOutcome, swallowtail_runtime::failure::RuntimeFailure> + core::marker::Send + core::marker::Sync)>) -> Self
 impl swallowtail_runtime::registered_tool::dispatch::RegisteredToolDispatcher for swallowtail_testkit::ScriptedRegisteredToolDispatcher
 pub fn swallowtail_testkit::ScriptedRegisteredToolDispatcher::dispatch(&self, swallowtail_runtime::registered_tool::call::RegisteredToolCall, swallowtail_runtime::registered_tool::dispatch::RegisteredToolDispatchContext) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<swallowtail_runtime::registered_tool::call::RegisteredToolOutcome, swallowtail_runtime::failure::RuntimeFailure>>
+pub struct swallowtail_testkit::SemanticOverflowObservation
+impl swallowtail_testkit::SemanticOverflowObservation
+pub const fn swallowtail_testkit::SemanticOverflowObservation::close_cleanup(&self) -> &swallowtail_runtime::outcome::CleanupOutcome
+pub fn swallowtail_testkit::SemanticOverflowObservation::delivered(&self) -> &[swallowtail_runtime::event::RuntimeEvent]
+pub const fn swallowtail_testkit::SemanticOverflowObservation::stream_error(&self) -> &swallowtail_runtime::failure::RuntimeFailure
+pub const fn swallowtail_testkit::SemanticOverflowObservation::terminal(&self) -> &swallowtail_runtime::outcome::TerminalOutcome
 pub struct swallowtail_testkit::SessionAccessPreflightFixture
 impl swallowtail_testkit::SessionAccessPreflightFixture
 pub fn swallowtail_testkit::SessionAccessPreflightFixture::for_case(swallowtail_testkit::SessionAccessFixtureCase, swallowtail_core::runtime_identity::ExecutionHostId) -> Self
@@ -490,6 +496,7 @@ pub fn swallowtail_testkit::assert_provider_session_import_contract()
 pub fn swallowtail_testkit::assert_provider_session_management_contract()
 pub fn swallowtail_testkit::assert_reference_opacity(&swallowtail_core::provider_reference::SessionRef)
 pub fn swallowtail_testkit::assert_registered_tool_conformance(&swallowtail_testkit::ComposeRegisteredToolHost)
+pub async fn swallowtail_testkit::assert_semantic_event_overflow_conformance(swallowtail_runtime::async_types::BoxEventStream, swallowtail_runtime::async_types::BoxFuture<'static, swallowtail_runtime::outcome::TerminalOutcome>, swallowtail_runtime::async_types::BoxFuture<'static, swallowtail_runtime::outcome::CleanupOutcome>, usize) -> swallowtail_testkit::SemanticOverflowObservation
 pub fn swallowtail_testkit::assert_successful_preflight_binding()
 pub fn swallowtail_testkit::block_on_fixture<F: core::future::future::Future>(F) -> <F as core::future::future::Future>::Output
 pub fn swallowtail_testkit::conformance_deadline() -> swallowtail_runtime::time::Deadline

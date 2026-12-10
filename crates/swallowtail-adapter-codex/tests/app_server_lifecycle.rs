@@ -168,3 +168,43 @@ fn foreign_session_events_and_unexpected_disconnects_fail_without_recovery_guess
         assert!(state.waited());
     }
 }
+
+#[test]
+fn semantic_event_overflow_terminates_as_runtime_failed_with_joined_cleanup() {
+    let topology = ExecutionTopologyFixture::local();
+    let plan = plan_for(&topology, []);
+    let (process, state) = ScriptedAppServer::new(AppServerMode::SemanticOverflow);
+    let services = host_services_for(topology.execution_host_id().clone(), process);
+    let mut session = block_on(driver().open_session(
+        plan,
+        open_request("overflow", &topology),
+        services.clone(),
+    ))
+    .expect("session opens");
+    let mut turn = block_on(session.start_turn(
+        TurnRequest::new(
+            RuntimeTurnId::new("turn-overflow").expect("turn id is valid"),
+            OperationContent::new("overflow").expect("content is valid"),
+        ),
+        services.clone(),
+    ))
+    .expect("turn handle is returned");
+    let events = turn.take_events().expect("event stream is available");
+    let terminal = turn
+        .take_terminal_outcome()
+        .expect("terminal outcome is available");
+    let observed = block_on(
+        swallowtail_testkit::assert_semantic_event_overflow_conformance(
+            events,
+            terminal,
+            Box::pin(async move {
+                let turn_cleanup = turn.close().await;
+                let session_cleanup = support::close_session(session, services).await;
+                turn_cleanup.merge(session_cleanup)
+            }),
+            256,
+        ),
+    );
+    assert_eq!(observed.close_cleanup(), &CleanupOutcome::Clean);
+    assert!(state.waited());
+}

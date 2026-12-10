@@ -3097,6 +3097,7 @@ pub fn swallowtail_runtime::RuntimeEvent::with_content(u64, swallowtail_runtime:
 pub struct swallowtail_runtime::RuntimeEventSender
 impl swallowtail_runtime::RuntimeEventSender
 pub fn swallowtail_runtime::RuntimeEventSender::close(&self)
+pub fn swallowtail_runtime::RuntimeEventSender::fail(&self, swallowtail_runtime::RuntimeFailure)
 pub fn swallowtail_runtime::RuntimeEventSender::mark_terminal(&self)
 pub fn swallowtail_runtime::RuntimeEventSender::send(&self, swallowtail_runtime::RuntimeEvent) -> core::result::Result<(), swallowtail_runtime::RuntimeFailure>
 impl core::clone::Clone for swallowtail_runtime::RuntimeEventSender

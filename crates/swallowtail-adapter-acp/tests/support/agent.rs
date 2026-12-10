@@ -1,6 +1,7 @@
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Scenario {
     Success,
+    SemanticOverflow { message_chunks: usize },
     UnexpectedWrite,
     Permission,
     Cancellation,
@@ -774,6 +775,33 @@ impl SharedAgent {
                                 );
                             }
                         }
+                    }
+                    Scenario::SemanticOverflow { message_chunks } => {
+                        for _ in 0..message_chunks {
+                            Self::enqueue(
+                                &mut state,
+                                json!({
+                                    "jsonrpc": "2.0",
+                                    "method": "session/update",
+                                    "params": {
+                                        "sessionId": session_id,
+                                        "update": {
+                                            "sessionUpdate": "agent_message_chunk",
+                                            "content": {"type": "text", "text": "text"}
+                                        }
+                                    }
+                                }),
+                            );
+                        }
+                        let prompt_id = state.prompt_id.take().expect("prompt request id");
+                        Self::enqueue(
+                            &mut state,
+                            json!({
+                                "jsonrpc": "2.0",
+                                "id": prompt_id,
+                                "result": {"stopReason": "end_turn"}
+                            }),
+                        );
                     }
                     Scenario::UnexpectedWrite => Self::enqueue(
                         &mut state,

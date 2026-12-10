@@ -149,11 +149,8 @@ impl Stream for TrackedEventStream {
 
 enum PendingEvent {
     Reserved(u64),
-    Event {
-        event: Box<RuntimeEvent>,
-        staged: bool,
-    },
-    Terminal(TerminalOutcome),
+    Event(Box<RuntimeEvent>),
+    Terminal(TerminalStatus, Option<OperationContent>),
 }
 
 enum UpdateAdmissionError {
@@ -201,23 +198,8 @@ impl TurnState {
             Some(content) => RuntimeEvent::with_content(sequence, kind, content),
             None => RuntimeEvent::new(sequence, kind),
         };
-        self.outbox.push_back(PendingEvent::Event {
-            event: Box::new(event),
-            staged: true,
-        });
+        self.outbox.push_back(PendingEvent::Event(Box::new(event)));
         self.staged_events += 1;
-    }
-
-    fn push_terminal_event(&mut self, kind: RuntimeEventKind, content: Option<OperationContent>) {
-        let sequence = self.allocate_sequence();
-        let event = match content {
-            Some(content) => RuntimeEvent::with_content(sequence, kind, content),
-            None => RuntimeEvent::new(sequence, kind),
-        };
-        self.outbox.push_back(PendingEvent::Event {
-            event: Box::new(event),
-            staged: false,
-        });
     }
 
     fn remove_reservation(&mut self, sequence: u64) -> bool {
@@ -234,32 +216,72 @@ impl TurnState {
         }
     }
 
-    fn terminal_reserve(&self) -> usize {
-        self.activity
-            .open_count()
-            .saturating_add(usize::from(!self.output.is_empty()))
-    }
-
-    fn check_non_terminal_capacity(
-        &self,
-        downstream_buffered: usize,
-        incoming: usize,
-        terminal_reserve: usize,
-    ) -> Result<(), RuntimeFailure> {
+    fn check_capacity(&mut self, downstream_buffered: usize) -> Result<(), RuntimeFailure> {
         if let Some(error) = &self.send_error {
             return Err(error.clone());
         }
-        let required = downstream_buffered
-            .saturating_add(self.staged_events)
-            .saturating_add(incoming)
-            .saturating_add(terminal_reserve);
-        if required > EVENT_CAPACITY {
-            return Err(event_buffer_overflow());
+        if downstream_buffered + self.staged_events >= EVENT_CAPACITY {
+            let error = event_buffer_overflow();
+            // A prompt response can race the pump's handling of this error.
+            // Keep it until the flusher has sent the accepted prefix.
+            self.send_error = Some(error.clone());
+            return Err(error);
         }
         Ok(())
     }
 
-    fn finish_locked(&mut self, status: TerminalStatus) -> bool {
+    fn stage_event(
+        &mut self,
+        downstream: usize,
+        kind: RuntimeEventKind,
+        content: Option<OperationContent>,
+    ) -> Result<(), RuntimeFailure> {
+        self.check_capacity(downstream)?;
+        self.push_event(kind, content);
+        Ok(())
+    }
+
+    fn stage_update(
+        &mut self,
+        downstream: usize,
+        update: &AcpSessionUpdate,
+        primary_event: Option<(RuntimeEventKind, Option<OperationContent>)>,
+        agent_text: Option<&str>,
+    ) -> Result<(), UpdateAdmissionError> {
+        if let Some(error) = &self.send_error {
+            return Err(UpdateAdmissionError::SendFailed(error.clone()));
+        }
+        if let Some(text) = agent_text
+            && self.output.len().saturating_add(text.len()) > MAXIMUM_OUTPUT_BYTES
+        {
+            return Err(UpdateAdmissionError::OutputLimitExceeded);
+        }
+        let observations = self
+            .activity
+            .project(update)
+            .map_err(|_| UpdateAdmissionError::ActivityMalformed)?;
+        let mut events = primary_event.into_iter().chain(
+            observations
+                .into_iter()
+                .map(|observation| (RuntimeEventKind::Activity(observation), None)),
+        );
+        // The first event carries the output delta, if any. Keep its text in
+        // the outcome even if a later event from this update overflows.
+        if let Some((kind, content)) = events.next() {
+            self.stage_event(downstream, kind, content)
+                .map_err(UpdateAdmissionError::SendFailed)?;
+        }
+        if let Some(text) = agent_text {
+            self.output.push_str(text);
+        }
+        for (kind, content) in events {
+            self.stage_event(downstream, kind, content)
+                .map_err(UpdateAdmissionError::SendFailed)?;
+        }
+        Ok(())
+    }
+
+    fn finish_locked(&mut self, status: TerminalStatus, downstream: usize) -> bool {
         if self.terminal {
             return false;
         }
@@ -276,18 +298,30 @@ impl TurnState {
             }
         });
         self.staged_events = self.staged_events.saturating_sub(abandoned);
-        if let Ok(observations) = self.activity.complete(&status) {
-            for observation in observations {
-                self.push_terminal_event(RuntimeEventKind::Activity(observation), None);
+        let output = OperationContent::new(std::mem::take(&mut self.output)).ok();
+        if self.send_error.is_none() {
+            if let Ok(observations) = self.activity.complete(&status) {
+                for observation in observations {
+                    if self
+                        .stage_event(downstream, RuntimeEventKind::Activity(observation), None)
+                        .is_err()
+                    {
+                        break;
+                    }
+                }
+            }
+            if self.send_error.is_none()
+                && let Some(content) = &output
+            {
+                let _ = self.stage_event(
+                    downstream,
+                    RuntimeEventKind::OutputAvailable,
+                    Some(content.clone()),
+                );
             }
         }
-        let output = self.output.clone();
-        let mut outcome = TerminalOutcome::new(status, CleanupOutcome::NotApplicable);
-        if let Ok(content) = OperationContent::new(output) {
-            self.push_terminal_event(RuntimeEventKind::OutputAvailable, Some(content.clone()));
-            outcome = outcome.with_output(content);
-        }
-        self.outbox.push_back(PendingEvent::Terminal(outcome));
+        self.outbox
+            .push_back(PendingEvent::Terminal(status, output));
         true
     }
 }
@@ -415,7 +449,7 @@ impl ActiveTurn {
                 return Ok(());
             }
             let downstream = self.buffered.load(Ordering::SeqCst);
-            state.check_non_terminal_capacity(downstream, 1, state.terminal_reserve())?;
+            state.check_capacity(downstream)?;
             let sequence = state.allocate_sequence();
             state.outbox.push_back(PendingEvent::Reserved(sequence));
             state.staged_events += 1;
@@ -434,10 +468,13 @@ impl ActiveTurn {
                 if let Some(position) = state.outbox.iter().position(
                     |item| matches!(item, PendingEvent::Reserved(seq) if *seq == sequence),
                 ) {
-                    state.outbox[position] = PendingEvent::Event {
-                        event: Box::new(RuntimeEvent::new(sequence, kind)),
-                        staged: true,
-                    };
+                    if state.send_error.is_some() {
+                        state.outbox.remove(position);
+                        state.staged_events -= 1;
+                    } else {
+                        state.outbox[position] =
+                            PendingEvent::Event(Box::new(RuntimeEvent::new(sequence, kind)));
+                    }
                 }
                 Ok(())
             }
@@ -470,14 +507,12 @@ impl ActiveTurn {
             let next = {
                 let mut state = self.state.lock_unpoisoned();
                 match state.outbox.front() {
-                    Some(PendingEvent::Event { staged, .. }) => {
-                        if *staged {
-                            state.staged_events = state.staged_events.saturating_sub(1);
-                        }
+                    Some(PendingEvent::Event(_)) => {
+                        state.staged_events -= 1;
                         self.buffered.fetch_add(1, Ordering::SeqCst);
                         state.outbox.pop_front()
                     }
-                    Some(PendingEvent::Terminal(_)) => state.outbox.pop_front(),
+                    Some(PendingEvent::Terminal(..)) => state.outbox.pop_front(),
                     None | Some(PendingEvent::Reserved(_)) => {
                         state.flushing = false;
                         guard.active = false;
@@ -489,7 +524,7 @@ impl ActiveTurn {
                 break;
             };
             match item {
-                PendingEvent::Event { event, .. } => {
+                PendingEvent::Event(event) => {
                     if let Err(error) = self.events.send(*event) {
                         self.buffered.fetch_sub(1, Ordering::SeqCst);
                         {
@@ -503,8 +538,20 @@ impl ActiveTurn {
                         }
                     }
                 }
-                PendingEvent::Terminal(outcome) => {
-                    self.events.mark_terminal();
+                PendingEvent::Terminal(status, output) => {
+                    let error = self.state.lock_unpoisoned().send_error.take();
+                    let status = if let Some(error) = error {
+                        let diagnostic = error.diagnostic().clone();
+                        self.events.fail(error);
+                        TerminalStatus::RuntimeFailed(diagnostic)
+                    } else {
+                        self.events.mark_terminal();
+                        status
+                    };
+                    let mut outcome = TerminalOutcome::new(status, CleanupOutcome::NotApplicable);
+                    if let Some(output) = output {
+                        outcome = outcome.with_output(output);
+                    }
                     let _ = self.terminal.complete(outcome);
                 }
                 PendingEvent::Reserved(_) => unreachable!("reserved entries halt flushing above"),
@@ -519,7 +566,7 @@ impl ActiveTurn {
     fn finish(&self, status: TerminalStatus) {
         let transitioned = {
             let mut state = self.state.lock_unpoisoned();
-            let transitioned = state.finish_locked(status);
+            let transitioned = state.finish_locked(status, self.buffered.load(Ordering::SeqCst));
             if transitioned {
                 self.finished.store(true, Ordering::SeqCst);
             }
@@ -599,7 +646,7 @@ impl AcpTurnSink for ActiveTurn {
             let mut state = self.state.lock_unpoisoned();
             if !state.terminal {
                 let downstream = self.buffered.load(Ordering::SeqCst);
-                state.check_non_terminal_capacity(downstream, 1, state.terminal_reserve())?;
+                state.check_capacity(downstream)?;
             }
             let sequence = state.allocate_sequence();
             let Ok(callback_id) = CallbackId::new(format!(
@@ -682,48 +729,12 @@ impl AcpTurnSink for ActiveTurn {
             if state.terminal {
                 return Ok(());
             }
-            if let Some(text) = agent_text
-                && state.output.len().saturating_add(text.len()) > MAXIMUM_OUTPUT_BYTES
-            {
-                Err(UpdateAdmissionError::OutputLimitExceeded)
-            } else {
-                // Pre-check capacity in O(log N) without cloning activity history
-                // so a rejected admission never mutates `state.activity`.
-                let (projected_observations, next_open_count) =
-                    state.activity.projected_capacity(&decoded.update);
-                let primary_count = usize::from(primary_event.is_some());
-                let total_incoming = primary_count.saturating_add(projected_observations);
-                let next_has_output =
-                    !state.output.is_empty() || agent_text.is_some_and(|text| !text.is_empty());
-                let next_terminal_reserve =
-                    next_open_count.saturating_add(usize::from(next_has_output));
-                let downstream = self.buffered.load(Ordering::SeqCst);
-                if let Err(error) = state.check_non_terminal_capacity(
-                    downstream,
-                    total_incoming,
-                    next_terminal_reserve,
-                ) {
-                    Err(UpdateAdmissionError::SendFailed(error))
-                } else {
-                    match state.activity.project(&decoded.update) {
-                        Err(_) => Err(UpdateAdmissionError::ActivityMalformed),
-                        Ok(observations) => {
-                            debug_assert_eq!(observations.len(), projected_observations);
-                            debug_assert_eq!(state.activity.open_count(), next_open_count);
-                            if let Some(text) = agent_text {
-                                state.output.push_str(text);
-                            }
-                            if let Some((kind, content)) = primary_event {
-                                state.push_event(kind, content);
-                            }
-                            for observation in observations {
-                                state.push_event(RuntimeEventKind::Activity(observation), None);
-                            }
-                            Ok(())
-                        }
-                    }
-                }
-            }
+            state.stage_update(
+                self.buffered.load(Ordering::SeqCst),
+                &decoded.update,
+                primary_event,
+                agent_text,
+            )
         };
         match commit {
             Ok(()) => {}
@@ -733,7 +744,10 @@ impl AcpTurnSink for ActiveTurn {
             Err(UpdateAdmissionError::ActivityMalformed) => {
                 return Err((self.config.diagnostics.activity.malformed)());
             }
-            Err(UpdateAdmissionError::SendFailed(error)) => return Err(error),
+            Err(UpdateAdmissionError::SendFailed(error)) => {
+                let _ = self.flush_outbox();
+                return Err(error);
+            }
         }
         #[cfg(test)]
         {
@@ -755,8 +769,10 @@ impl AcpTurnSink for ActiveTurn {
                 return;
             }
             if let Some(observation) = state.provider_observation.clone() {
-                let transitioned =
-                    state.finish_locked(TerminalStatus::ProviderRequestObserved(observation));
+                let transitioned = state.finish_locked(
+                    TerminalStatus::ProviderRequestObserved(observation),
+                    self.buffered.load(Ordering::SeqCst),
+                );
                 if transitioned {
                     self.finished.store(true, Ordering::SeqCst);
                 }
@@ -781,7 +797,8 @@ impl AcpTurnSink for ActiveTurn {
                     .provider_observation
                     .clone()
                     .map_or(fallback_status, TerminalStatus::ProviderRequestObserved);
-                let transitioned = state.finish_locked(status);
+                let transitioned =
+                    state.finish_locked(status, self.buffered.load(Ordering::SeqCst));
                 if transitioned {
                     self.finished.store(true, Ordering::SeqCst);
                 }

@@ -876,9 +876,8 @@ fn active_turn_emit_event_allows_reentrant_calls_and_recovers_from_builder_panic
     assert_eq!(collected[0].sequence(), 0);
     assert_eq!(collected[1].sequence(), 2);
 
-    // 2. A stalled builder on another thread must not block terminal publication,
-    //    must account for both downstream buffered and staged events plus terminal
-    //    reserve at admission, and must leave every admitted + terminal stream item Ok.
+    // A stalled builder occupies one slot while committed events queue behind
+    // it. Overflow must survive a racing successful prompt response.
     let (bounded_turn, bounded_events, bounded_terminal) = ActiveTurn::new(
         RuntimeTurnId::new("turn-bounded").expect("valid turn id"),
         "sess-bounded".to_owned(),
@@ -903,223 +902,62 @@ fn active_turn_emit_event_allows_reentrant_calls_and_recovers_from_builder_panic
     };
 
     builder_entered.wait();
-    // Downstream holds Started (1); paused builder holds 1 reservation; terminal reserve
-    // needs 2 slots once assistant text starts (AssistantMessage completion + OutputAvailable).
-    // Each agent_message_chunk emits 2 events (OutputDelta + AssistantMessage activity), so
-    // 62 chunks stage 124 events: 1 (downstream) + 1 (reservation) + 124 (chunks) + 2 (terminal) = 128.
-    for index in 0..62 {
-        bounded_turn
-            .handle_update(&json!({
-                "sessionId": "sess-bounded",
-                "update": {
-                    "sessionUpdate": "agent_message_chunk",
-                    "content": { "type": "text", "text": format!("{index}") }
-                }
-            }))
-            .expect("update within EVENT_CAPACITY is admitted");
-    }
-    let overflow = bounded_turn
-        .handle_update(&json!({
+    let chunk = |text: String| {
+        json!({
             "sessionId": "sess-bounded",
             "update": {
                 "sessionUpdate": "agent_message_chunk",
-                "content": { "type": "text", "text": "overflow" }
+                "content": { "type": "text", "text": text }
             }
-        }))
-        .expect_err(
-            "update beyond combined downstream + staged + terminal capacity must fail at admission",
-        );
+        })
+    };
+    // Started and the reservation leave room for exactly 63 pairs of
+    // OutputDelta and AssistantMessage activity events.
+    for index in 0..63 {
+        bounded_turn
+            .handle_update(&chunk(index.to_string()))
+            .expect("every event within capacity is admitted");
+    }
+    let overflow = bounded_turn
+        .handle_update(&chunk("rejected-output".to_owned()))
+        .expect_err("a semantic event beyond capacity is rejected");
+
+    bounded_turn.finish_prompt("end_turn");
+    let outcome = block_on(bounded_terminal);
+    let mut stream = futures_executor::block_on_stream(bounded_events);
+    builder_release.wait();
+    paused_builder.join().expect("paused builder thread joins");
+
     assert_eq!(
         overflow.diagnostic().code(),
         "swallowtail.event_buffer_rejected"
     );
-
-    // Terminal must still progress and resolve while the builder is still paused,
-    // and every event in the stream must succeed without downstream overflow.
-    bounded_turn.finish_prompt("end_turn");
-    let bounded_outcome = block_on(bounded_terminal);
-    assert_eq!(bounded_outcome.status(), &TerminalStatus::Completed);
-    let bounded_collected: Vec<_> = futures_executor::block_on_stream(bounded_events)
-        .map(|event| {
-            event.expect("every admitted and terminal event must succeed without overflow")
-        })
-        .collect();
     assert_eq!(
-        bounded_collected.len(),
-        127,
-        "Started (1) + 62*2 chunk events (124) + AssistantMessage completion (1) + OutputAvailable (1)"
+        outcome.status(),
+        &TerminalStatus::RuntimeFailed(overflow.diagnostic().clone())
     );
-    let expected_output: String = (0..62).map(|index| index.to_string()).collect();
+    let expected_output: String = (0..63).map(|index| index.to_string()).collect();
     assert_eq!(
-        bounded_outcome.output().map(OperationContent::as_str),
+        outcome.output().map(OperationContent::as_str),
         Some(expected_output.as_str())
     );
-    assert!(bounded_collected.iter().any(|event| {
-        matches!(event.kind(), RuntimeEventKind::OutputAvailable)
-            && event.content().map(OperationContent::as_str) == Some(expected_output.as_str())
-    }));
 
-    builder_release.wait();
-    paused_builder.join().expect("paused builder thread joins");
-
-    // 3. A rejected terminal tool update must not mutate activity projection state,
-    //    so finishing the turn still emits the open tool's terminal completion.
-    let (tool_turn, tool_events, tool_terminal) = ActiveTurn::new(
-        RuntimeTurnId::new("turn-rejected-tool").expect("valid turn id"),
-        "sess-rejected-tool".to_owned(),
-        ActiveTurnConfig::new(test_diagnostics()),
-    )
-    .expect("turn creates");
-    tool_turn
-        .handle_update(&json!({
-            "sessionId": "sess-rejected-tool",
-            "update": {
-                "sessionUpdate": "tool_call",
-                "toolCallId": "tool-keep",
-                "title": "Read file",
-                "kind": "read",
-                "status": "in_progress"
-            }
-        }))
-        .expect("tool start succeeds");
-    // Drain Started + tool start so downstream buffer is empty (buffered == 0).
-    let mut tool_stream = futures_executor::block_on_stream(tool_events);
-    let _ = tool_stream
+    let started = stream
         .next()
         .expect("Started arrives")
         .expect("Started is Ok");
-    let _ = tool_stream
-        .next()
-        .expect("tool start arrives")
-        .expect("tool start is Ok");
-
-    let tool_builder_entered = Arc::new(Barrier::new(3));
-    let tool_builder_release = Arc::new(Barrier::new(3));
-    let paused_tool_builders: Vec<_> = (0..2)
-        .map(|_| {
-            let turn = Arc::clone(&tool_turn);
-            let entered = Arc::clone(&tool_builder_entered);
-            let release = Arc::clone(&tool_builder_release);
-            std::thread::spawn(move || {
-                turn.emit_event(|_| {
-                    entered.wait();
-                    release.wait();
-                    Ok(RuntimeEventKind::Progress)
-                })
-                .expect("builder exits cleanly after terminal abandoned reservation")
-            })
-        })
-        .collect();
-    tool_builder_entered.wait();
-    // 2 reservations + 125 Progress + 1 open tool terminal reserve = 128.
-    for index in 0..125 {
-        tool_turn
-            .handle_update(&json!({
-                "sessionId": "sess-rejected-tool",
-                "update": {
-                    "sessionUpdate": "current_mode_update",
-                    "currentModeId": format!("mode-{index}")
-                }
-            }))
-            .expect("progress update within capacity is admitted");
+    assert_eq!(started.kind(), &RuntimeEventKind::Started);
+    for sequence in 2..128 {
+        let event = stream
+            .next()
+            .expect("committed event arrives")
+            .expect("committed event is Ok");
+        assert_eq!(event.sequence(), sequence);
     }
-    // Attempting to stage one more Progress exceeds capacity (2 + 126 + 1 = 129 > 128).
-    let extra_err = tool_turn
-        .handle_update(&json!({
-            "sessionId": "sess-rejected-tool",
-            "update": {
-                "sessionUpdate": "current_mode_update",
-                "currentModeId": "mode-overflow"
-            }
-        }))
-        .expect_err("extra progress must be rejected");
-    assert_eq!(
-        extra_err.diagnostic().code(),
-        "swallowtail.event_buffer_rejected"
-    );
-    // Both a new tool_call (which would open a second tool in `state.activity`)
-    // and an agent_message_chunk (which would open AssistantMessage + append output)
-    // exceed capacity and must be rejected without mutating `state.activity` or `output`.
-    let rejected_new_tool = tool_turn
-        .handle_update(&json!({
-            "sessionId": "sess-rejected-tool",
-            "update": {
-                "sessionUpdate": "tool_call",
-                "toolCallId": "tool-rejected",
-                "title": "Rejected tool",
-                "kind": "read",
-                "status": "in_progress"
-            }
-        }))
-        .expect_err("new tool_call exceeding capacity must be rejected");
-    assert_eq!(
-        rejected_new_tool.diagnostic().code(),
-        "swallowtail.event_buffer_rejected"
-    );
-    let rejected_chunk = tool_turn
-        .handle_update(&json!({
-            "sessionId": "sess-rejected-tool",
-            "update": {
-                "sessionUpdate": "agent_message_chunk",
-                "content": { "type": "text", "text": "rejected-output" }
-            }
-        }))
-        .expect_err("agent_message_chunk exceeding capacity must be rejected");
-    assert_eq!(
-        rejected_chunk.diagnostic().code(),
-        "swallowtail.event_buffer_rejected"
-    );
-    // Finish the turn while builders are still paused: abandoning reservations frees slots,
-    // only `tool-keep` emits a terminal completion, and neither `tool-rejected` nor
-    // `AssistantMessage` / `OutputAvailable` appears.
-    tool_turn.finish_prompt("end_turn");
-    let tool_outcome = block_on(tool_terminal);
-    assert_eq!(tool_outcome.status(), &TerminalStatus::Completed);
-    assert_eq!(
-        tool_outcome.output(),
-        None,
-        "rejected agent_message_chunk must not mutate terminal output"
-    );
-    let tool_collected: Vec<_> = tool_stream
-        .map(|event| event.expect("every remaining event must succeed"))
-        .collect();
-    let completed_tools: Vec<_> = tool_collected
-        .iter()
-        .filter_map(|event| match event.kind() {
-            RuntimeEventKind::Activity(obs)
-                if obs.phase() == ActivityLifecyclePhase::Completed
-                    && obs.kind() == &ActivityKind::ProviderOwnedTool =>
-            {
-                Some(
-                    obs.provider_activity_ref()
-                        .map(|r| r.as_provider_value().to_owned()),
-                )
-            }
-            _ => None,
-        })
-        .collect();
-    assert_eq!(
-        completed_tools,
-        vec![Some("tool-keep".to_owned())],
-        "only the admitted open tool must complete; rejected tool-rejected must not mutate state"
-    );
-    assert!(
-        !tool_collected.iter().any(|event| {
-            matches!(event.kind(), RuntimeEventKind::OutputAvailable)
-                || matches!(
-                    event.kind(),
-                    RuntimeEventKind::Activity(obs)
-                        if obs.kind() == &ActivityKind::AssistantMessage
-                )
-        }),
-        "rejected agent_message_chunk must not emit AssistantMessage or OutputAvailable"
-    );
-    tool_builder_release.wait();
-    for handle in paused_tool_builders {
-        handle.join().expect("paused tool builder joins");
-    }
+    assert_eq!(stream.next(), Some(Err(overflow)));
+    assert_eq!(stream.next(), None);
 
-    // 4. A panicking builder must not poison the turn state or wedge later completion.
+    // A panicking builder must not poison the state or wedge later completion.
     let (panic_turn, panic_events, panic_terminal) = ActiveTurn::new(
         RuntimeTurnId::new("turn-panic").expect("valid turn id"),
         "sess-panic".to_owned(),
@@ -1373,7 +1211,6 @@ fn active_turn_rejected_plan_projection_does_not_leak_open_activity() {
         proj_err.diagnostic().code(),
         "swallowtail.test.acp.malformed"
     );
-    assert_eq!(projection.open_count(), 0);
     assert!(
         projection
             .complete(&TerminalStatus::Completed)

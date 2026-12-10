@@ -1,23 +1,27 @@
 use crate::support;
 
 use futures_executor::block_on;
-use std::future::Future;
-use std::pin::Pin;
+use std::future::{Future, poll_fn};
+use std::pin::{Pin, pin};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::task::{Context, Poll};
 use support::{FakeProcessService, host_services, host_services_with, plan_with, working_resource};
 use swallowtail_adapter_codex::CodexExecDriver;
 use swallowtail_core::{
-    Capability, CapabilityConstraint, CapabilityRequirement, HostServiceKind, SafeDiagnostic,
+    Capability, CapabilityConstraint, CapabilityRequirement, ExecutionHostId, HostServiceKind,
+    SafeDiagnostic,
 };
 use swallowtail_runtime::{
     AttachmentDescriptor, AttachmentRef, AttachmentRole, BoxFuture, CleanupOutcome, Deadline,
-    DeadlineObservation, EnvironmentRef, MonotonicInstant, OperationContent, RequestId,
-    RuntimeFailure, StructuredRunDriver, StructuredRunRequest, TerminalStatus, TimeService,
+    DeadlineObservation, EnvironmentRef, MonotonicInstant, OneShotSignal, OperationContent,
+    ProcessHandle, ProcessRequest, ProcessService, RequestId, RuntimeFailure, SchemaDocument,
+    ScopeId, StructuredOutputDescriptor, StructuredRunDriver, StructuredRunRequest, TerminalStatus,
+    TimeService,
 };
 use swallowtail_testkit::{
-    FakeClock, RecordedHostCall, RecordingHostServices, ScriptedProcess, ScriptedProcessService,
+    FakeClock, FakeTaskService, RecordedHostCall, RecordingHostServices, ScriptedProcess,
+    ScriptedProcessService,
 };
 
 #[test]
@@ -220,4 +224,100 @@ impl Drop for PendingDeadline {
     fn drop(&mut self) {
         self.dropped.store(true, Ordering::SeqCst);
     }
+}
+
+struct PendingStartProcess {
+    start_entered: Arc<OneShotSignal>,
+}
+
+impl ProcessService for PendingStartProcess {
+    fn bind_executable(
+        &self,
+        _scope: ScopeId,
+        executable: swallowtail_runtime::ExecutableRef,
+    ) -> BoxFuture<'static, Result<swallowtail_runtime::ExecutableRef, RuntimeFailure>> {
+        Box::pin(async move { Ok(executable) })
+    }
+
+    fn start(
+        &self,
+        _scope: ScopeId,
+        _request: ProcessRequest,
+    ) -> BoxFuture<'static, Result<Box<dyn ProcessHandle>, RuntimeFailure>> {
+        self.start_entered.trigger();
+        Box::pin(std::future::pending())
+    }
+}
+
+#[test]
+fn dropping_start_run_during_process_startup_releases_materialized_leases() {
+    let recording = RecordingHostServices::default();
+    let host_id = ExecutionHostId::new("host.local").expect("host id is valid");
+    let tasks = Arc::new(FakeTaskService::threaded().with_execution_host(host_id));
+    let start_entered = OneShotSignal::new();
+    let process = Arc::new(PendingStartProcess {
+        start_entered: Arc::clone(&start_entered),
+    });
+    let optional_services = [HostServiceKind::Attachment, HostServiceKind::Schema];
+    let services =
+        host_services_with(process, &recording, optional_services).with_task(tasks.clone());
+    let capabilities = [
+        CapabilityRequirement::new(
+            Capability::Attachments,
+            [
+                CapabilityConstraint::attachment_media_type("image/png")
+                    .expect("media type is valid"),
+                CapabilityConstraint::AttachmentMaximumBytes(1024),
+                CapabilityConstraint::AttachmentMaximumCount(1),
+            ],
+        ),
+        CapabilityRequirement::new(
+            Capability::StructuredOutput,
+            [CapabilityConstraint::schema_dialect("json-schema-2020-12")
+                .expect("schema dialect is valid")],
+        ),
+    ];
+    let attachment = AttachmentDescriptor::new(
+        AttachmentRef::new("screenshot.drop").expect("attachment reference is valid"),
+        "image/png",
+        AttachmentRole::Input,
+    )
+    .expect("attachment descriptor is valid")
+    .with_known_length(512);
+    let schema = StructuredOutputDescriptor::new(
+        SchemaDocument::inline(br#"{"type":"object"}"#.to_vec(), 1024).expect("schema is bounded"),
+        "application/schema+json",
+        "json-schema-2020-12",
+    )
+    .expect("structured output is valid");
+    let request = request("drop-during-process-start")
+        .with_attachments([attachment])
+        .with_structured_output(schema);
+    let driver = driver();
+
+    let mut start = driver.start_run(
+        plan_with(capabilities, optional_services),
+        request,
+        services,
+    );
+    let mut started = pin!(start_entered.future());
+    block_on(poll_fn(|context| {
+        let _ = start.as_mut().poll(context);
+        if started.as_mut().poll(context).is_ready() {
+            Poll::Ready(())
+        } else {
+            Poll::Pending
+        }
+    }));
+    assert_eq!(
+        recording.count(RecordedHostCall::AttachmentMaterializeFile),
+        1
+    );
+    assert_eq!(recording.count(RecordedHostCall::SchemaMaterializeFile), 1);
+
+    drop(start);
+    tasks.reap_wait_all();
+    assert_eq!(tasks.relinquished_count(), 2);
+    assert_eq!(recording.count(RecordedHostCall::AttachmentFileRelease), 1);
+    assert_eq!(recording.count(RecordedHostCall::SchemaFileRelease), 1);
 }

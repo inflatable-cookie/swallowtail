@@ -1,17 +1,21 @@
-//! Shared mechanics for materializing one attachment as bounded bytes.
+//! Shared mechanics for materializing one attachment as bounded bytes or a
+//! host-managed file reference.
 //!
-//! Every adapter that sends an attachment inline runs the same sequence:
-//! resolve the host services, reserve cleanup custody, materialize a file
-//! lease, read it on the blocking pool under a byte bound, and release it when
-//! the operation is done. Adapters map [`AttachmentMaterializationFailure`]
-//! to their provider codes and messages at the boundary.
+//! Every adapter that sends an attachment inline or by file path runs the same
+//! custody sequence: resolve the host services, reserve cleanup custody,
+//! materialize a file lease, optionally read it on the blocking pool under a
+//! byte bound, and release it when the operation is done. Adapters map
+//! [`AttachmentMaterializationFailure`] or [`RuntimeFailure`] at their boundary.
 
 use super::{AttachmentDescriptor, AttachmentReadFailure, read_bounded_attachment};
-use crate::{
-    AttachmentFileLease, AttachmentService, BlockingJob, BlockingWorkService, CleanupOutcome,
-    HostServices, ReapGuardian, RuntimeFailure, ScopeId,
+use crate::guarded_lease::{
+    HeldLease, LeaseLifecycle, MaterializationCustody, guard_materialization,
 };
-use futures_channel::oneshot;
+use crate::{
+    AttachmentFileLease, AttachmentService, BlockingJob, BlockingWorkService, BoxFuture,
+    CleanupOutcome, HostServices, MaterializedFileRef, RuntimeFailure, ScopeId,
+};
+use std::future::ready;
 use std::sync::{Arc, Mutex};
 use swallowtail_core::SafeDiagnostic;
 use swallowtail_core::sync::MutexExt as _;
@@ -31,13 +35,16 @@ pub enum AttachmentMaterializationFailure {
     NoBytes,
 }
 
+type HeldAttachment = HeldLease<dyn AttachmentService, AttachmentFileLease>;
+
 /// A materialized attachment whose file lease is released exactly once.
 ///
 /// Clones share one lease, so an adapter can keep a handle for cleanup while
 /// the request holds another. The first [`release`](Self::release) takes the
 /// lease and later calls report [`CleanupOutcome::NotApplicable`].
-/// Handles returned by [`materialize_bounded_attachment`] also release the
-/// lease through the selected host when the last handle is dropped.
+/// Handles returned by [`materialize_bounded_attachment`] and
+/// [`materialize_attachment_file`] also release the lease through the selected
+/// host when the last handle is dropped.
 #[derive(Clone, Default)]
 pub struct SharedAttachmentMaterialization(Arc<Mutex<Option<HeldAttachment>>>);
 
@@ -45,27 +52,6 @@ impl std::fmt::Debug for SharedAttachmentMaterialization {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         // The lease names a host file, so Debug output stays opaque.
         formatter.write_str("SharedAttachmentMaterialization { .. }")
-    }
-}
-
-enum HeldAttachment {
-    Explicit(Arc<dyn AttachmentService>, AttachmentFileLease),
-    Guarded(Box<GuardedAttachment>),
-}
-
-struct GuardedAttachment {
-    // Dropping the sender wakes the guardian before its task is handed back.
-    release: oneshot::Sender<()>,
-    guardian: ReapGuardian<(), CleanupOutcome>,
-}
-
-impl GuardedAttachment {
-    async fn release(self) -> CleanupOutcome {
-        drop(self.release);
-        self.guardian
-            .finish()
-            .await
-            .unwrap_or_else(|| CleanupOutcome::Failed(guardian_failed()))
     }
 }
 
@@ -81,13 +67,56 @@ impl SharedAttachmentMaterialization {
 
     /// Releases the held lease, if no earlier release already took it.
     pub async fn release(&self) -> CleanupOutcome {
-        let held = self.0.lock_unpoisoned().take();
-        match held {
-            Some(HeldAttachment::Explicit(service, lease)) => service.release_file(lease).await,
-            Some(HeldAttachment::Guarded(held)) => held.release().await,
-            None => CleanupOutcome::NotApplicable,
-        }
+        HeldAttachment::release(&self.0, |service, lease| service.release_file(lease)).await
     }
+}
+
+/// Materializes one attachment as a host-managed file reference together with
+/// the lease that must be released afterwards.
+///
+/// The selected host must reserve reap custody before acquisition. The host
+/// task keeps the lease through use and awaited release, so abandoning this
+/// future, dropping the last returned handle, or dropping a pending release
+/// transfers cleanup to the host.
+///
+/// # Errors
+///
+/// Returns a [`RuntimeFailure`] if the attachment or task service is missing,
+/// reap reservation fails, or the host refuses materialization.
+pub async fn materialize_attachment_file(
+    services: &HostServices,
+    scope: ScopeId,
+    descriptor: AttachmentDescriptor,
+) -> Result<(MaterializedFileRef, SharedAttachmentMaterialization), RuntimeFailure> {
+    let service = services.attachment().cloned().ok_or_else(|| {
+        RuntimeFailure::new(SafeDiagnostic::new(
+            "swallowtail.attachment.service_missing",
+            "Attachment materialization requires an attachment service",
+        ))
+    })?;
+    let acquire_service = Arc::clone(&service);
+    let acquire_scope = scope.clone();
+    let release_service = service;
+    let (file, held) = guard_materialization(
+        services,
+        scope,
+        attachment_custody(),
+        LeaseLifecycle {
+            acquire: Box::new(move || acquire_service.materialize_file(acquire_scope, descriptor)),
+            project: Box::new(|lease: &AttachmentFileLease| {
+                Box::pin(ready(Ok(lease.file().clone())))
+            }),
+            release: Box::new(move |lease| release_service.release_file(lease)),
+        },
+        |error| error,
+    )
+    .await?;
+    Ok((
+        file,
+        SharedAttachmentMaterialization(Arc::new(Mutex::new(Some(HeldAttachment::Guarded(
+            Box::new(held),
+        ))))),
+    ))
 }
 
 /// Materializes one attachment and returns its bytes, which never exceed
@@ -116,67 +145,41 @@ pub async fn materialize_bounded_attachment(
         .blocking_work()
         .cloned()
         .ok_or(AttachmentMaterializationFailure::BlockingWorkUnavailable)?;
-    let tasks = services.task().ok_or_else(|| {
-        AttachmentMaterializationFailure::Host(RuntimeFailure::new(SafeDiagnostic::new(
-            "swallowtail.task.service_missing",
-            "Attachment materialization requires a host task service",
-        )))
-    })?;
-    let reservation = tasks
-        .reserve_reap(scope.clone())
-        .map_err(AttachmentMaterializationFailure::Host)?;
-    let (ready, bytes) = oneshot::channel();
-    let (release, retained) = oneshot::channel();
-    let guardian = ReapGuardian::arm(services, reservation, scope.clone(), move |()| {
-        Box::pin(async move {
-            if ready.is_canceled() {
-                return CleanupOutcome::NotApplicable;
-            }
-            let lease = match service.materialize_file(scope.clone(), descriptor).await {
-                Ok(lease) => lease,
-                Err(error) => {
-                    let _ = ready.send(Err(AttachmentMaterializationFailure::Host(error)));
-                    return CleanupOutcome::NotApplicable;
-                }
-            };
-            if ready.is_canceled() {
-                return service.release_file(lease).await;
-            }
-            match read_materialized(blocking_work.as_ref(), scope, &lease, maximum_bytes).await {
-                Ok(bytes) => {
-                    if ready.send(Ok(bytes)).is_ok() {
-                        let _ = retained.await;
-                    }
-                    service.release_file(lease).await
-                }
-                Err(error) => {
-                    let cleanup = service.release_file(lease).await;
-                    let _ = ready.send(Err(error));
-                    cleanup
-                }
-            }
-        })
-    })
-    .map_err(AttachmentMaterializationFailure::Host)?;
-    guardian.activate(());
-    let held = GuardedAttachment { release, guardian };
-    let result = bytes.await.unwrap_or_else(|_| {
-        Err(AttachmentMaterializationFailure::Host(RuntimeFailure::new(
-            guardian_failed(),
-        )))
-    });
-    match result {
-        Ok(bytes) => {
-            let held = HeldAttachment::Guarded(Box::new(held));
-            Ok((
-                bytes,
-                SharedAttachmentMaterialization(Arc::new(Mutex::new(Some(held)))),
-            ))
-        }
-        Err(error) => {
-            let _ = held.release().await;
-            Err(error)
-        }
+    let acquire_service = Arc::clone(&service);
+    let acquire_scope = scope.clone();
+    let read_scope = scope.clone();
+    let release_service = service;
+    let (bytes, held) = guard_materialization(
+        services,
+        scope,
+        attachment_custody(),
+        LeaseLifecycle {
+            acquire: Box::new(move || {
+                let future = acquire_service.materialize_file(acquire_scope, descriptor);
+                Box::pin(
+                    async move { future.await.map_err(AttachmentMaterializationFailure::Host) },
+                )
+            }),
+            project: Box::new(move |lease: &AttachmentFileLease| {
+                read_materialized(blocking_work, read_scope, lease, maximum_bytes)
+            }),
+            release: Box::new(move |lease| release_service.release_file(lease)),
+        },
+        AttachmentMaterializationFailure::Host,
+    )
+    .await?;
+    Ok((
+        bytes,
+        SharedAttachmentMaterialization(Arc::new(Mutex::new(Some(HeldAttachment::Guarded(
+            Box::new(held),
+        ))))),
+    ))
+}
+
+fn attachment_custody() -> MaterializationCustody {
+    MaterializationCustody {
+        missing_task_message: "Attachment materialization requires a host task service",
+        guardian_failed,
     }
 }
 
@@ -187,34 +190,39 @@ fn guardian_failed() -> SafeDiagnostic {
     )
 }
 
-async fn read_materialized(
-    blocking_work: &dyn BlockingWorkService,
+fn read_materialized(
+    blocking_work: Arc<dyn BlockingWorkService>,
     scope: ScopeId,
     lease: &AttachmentFileLease,
     maximum_bytes: u64,
-) -> Result<Vec<u8>, AttachmentMaterializationFailure> {
+) -> BoxFuture<'static, Result<Vec<u8>, AttachmentMaterializationFailure>> {
     let path = lease.file().as_driver_value().to_owned();
-    let output = Arc::new(Mutex::new(None));
-    let job_output = Arc::clone(&output);
-    let job = Box::new(move || {
-        let read = read_bounded_attachment(&path, maximum_bytes);
-        *job_output.lock_unpoisoned() = Some(read);
-        Ok(())
-    }) as BlockingJob;
-    blocking_work
-        .run(scope, job)
-        .await
-        .map_err(AttachmentMaterializationFailure::Host)?;
-    output
-        .lock_unpoisoned()
-        .take()
-        .ok_or(AttachmentMaterializationFailure::NoBytes)?
-        .map_err(AttachmentMaterializationFailure::Read)
+    Box::pin(async move {
+        let output = Arc::new(Mutex::new(None));
+        let job_output = Arc::clone(&output);
+        let job = Box::new(move || {
+            let read = read_bounded_attachment(&path, maximum_bytes);
+            *job_output.lock_unpoisoned() = Some(read);
+            Ok(())
+        }) as BlockingJob;
+        blocking_work
+            .run(scope, job)
+            .await
+            .map_err(AttachmentMaterializationFailure::Host)?;
+        output
+            .lock_unpoisoned()
+            .take()
+            .ok_or(AttachmentMaterializationFailure::NoBytes)?
+            .map_err(AttachmentMaterializationFailure::Read)
+    })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{AttachmentMaterializationFailure, materialize_bounded_attachment};
+    use super::{
+        AttachmentMaterializationFailure, materialize_attachment_file,
+        materialize_bounded_attachment,
+    };
     use crate::reap_guardian::test_support::ManualTasks;
     use crate::{
         AttachmentDescriptor, AttachmentFileLease, AttachmentRef, AttachmentRole,
@@ -607,6 +615,103 @@ mod tests {
         assert_eq!(counts.releases.load(Ordering::SeqCst), 0);
         drop(last);
         assert_eq!(tasks.relinquished(), 1);
+        tasks.drive();
+        assert_eq!(counts.releases.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn file_materialization_requires_attachment_and_task_services() {
+        let counts = Arc::new(Counts::default());
+        let missing_attachment = HostServices::new(
+            ExecutionHostId::new("attachment.file.unit").expect("host id is valid"),
+        );
+        let failure = block_on(
+            &ManualTasks::default(),
+            materialize_attachment_file(&missing_attachment, scope(), descriptor()),
+        )
+        .expect_err("attachment service is required");
+        assert_eq!(
+            failure.diagnostic().code(),
+            "swallowtail.attachment.service_missing"
+        );
+
+        let missing_task = HostServices::new(
+            ExecutionHostId::new("attachment.file.unit").expect("host id is valid"),
+        )
+        .with_attachment(Arc::new(attachment(
+            &counts,
+            "/private/materialized/attachment.png",
+        )));
+        let failure = block_on(
+            &ManualTasks::default(),
+            materialize_attachment_file(&missing_task, scope(), descriptor()),
+        )
+        .expect_err("task service is required");
+        assert_eq!(
+            failure.diagnostic().code(),
+            "swallowtail.task.service_missing"
+        );
+        assert_eq!(counts.materializations.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn file_materialization_returns_file_path_and_releases_on_drop_or_explicit_release() {
+        let counts = Arc::new(Counts::default());
+        let tasks = ManualTasks::default();
+        let services = services(
+            attachment(&counts, "/private/materialized/attachment.png"),
+            &tasks,
+        );
+        let (file, held) = block_on(
+            &tasks,
+            materialize_attachment_file(&services, scope(), descriptor()),
+        )
+        .expect("file lease acquired");
+        assert_eq!(
+            file.as_driver_value(),
+            "/private/materialized/attachment.png"
+        );
+        assert_eq!(block_on(&tasks, held.release()), CleanupOutcome::Clean);
+        assert_eq!(
+            block_on(&tasks, held.release()),
+            CleanupOutcome::NotApplicable
+        );
+        assert_eq!(counts.releases.load(Ordering::SeqCst), 1);
+
+        let (_, dropped_held) = block_on(
+            &tasks,
+            materialize_attachment_file(&services, scope(), descriptor()),
+        )
+        .expect("second file lease acquired");
+        drop(dropped_held);
+        assert_eq!(tasks.relinquished(), 1);
+        tasks.drive();
+        assert_eq!(counts.releases.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn dropping_file_materialization_during_acquisition_releases_later_lease() {
+        let counts = Arc::new(Counts::default());
+        let tasks = ManualTasks::default();
+        let gate = OneShotSignal::new();
+        let services = services(
+            FixtureAttachment {
+                acquire_gate: Some(Arc::clone(&gate)),
+                ..attachment(&counts, "/private/materialized/attachment.png")
+            },
+            &tasks,
+        );
+        let mut prepare: BoxFuture<'_, _> = Box::pin(materialize_attachment_file(
+            &services,
+            scope(),
+            descriptor(),
+        ));
+        poll_waiting(&tasks, &mut prepare);
+        assert_eq!(counts.materializations.load(Ordering::SeqCst), 1);
+
+        drop(prepare);
+        assert_eq!(tasks.relinquished(), 1);
+        gate.trigger();
         tasks.drive();
         assert_eq!(counts.releases.load(Ordering::SeqCst), 1);
     }

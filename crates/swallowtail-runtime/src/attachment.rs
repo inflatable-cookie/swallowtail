@@ -174,7 +174,7 @@ pub fn read_bounded_attachment(path: &str, maximum: u64) -> Result<Vec<u8>, Atta
 mod materialization;
 
 pub use materialization::{
-    AttachmentMaterializationFailure, SharedAttachmentMaterialization,
+    AttachmentMaterializationFailure, SharedAttachmentMaterialization, materialize_attachment_file,
     materialize_bounded_attachment,
 };
 

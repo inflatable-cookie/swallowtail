@@ -22,6 +22,7 @@ mod event;
 mod event_buffer;
 mod event_channel;
 mod failure;
+mod guarded_lease;
 mod guarded_node;
 mod handles;
 mod harness_rpc;
@@ -89,7 +90,8 @@ pub use async_types::{BoxCallbackStream, BoxEventStream, BoxFuture};
 pub use attachment::{
     AttachmentDescriptor, AttachmentDigest, AttachmentMaterializationFailure,
     AttachmentReadFailure, AttachmentRepresentation, AttachmentRole, LeaseCleanupAuthority,
-    SharedAttachmentMaterialization, materialize_bounded_attachment, read_bounded_attachment,
+    SharedAttachmentMaterialization, materialize_attachment_file, materialize_bounded_attachment,
+    read_bounded_attachment,
 };
 pub use bounded_teardown::TeardownTimer;
 pub use callback::{
@@ -337,7 +339,10 @@ pub use roles::{
     StructuredRunRequest, TurnRequest,
 };
 pub use run_loop::{cleanup_result, emit, emit_activity, emit_content, provider_status};
-pub use schema::{SchemaDocument, StructuredOutputDescriptor};
+pub use schema::{
+    SchemaDocument, SharedSchemaMaterialization, StructuredOutputDescriptor,
+    materialize_schema_file,
+};
 pub use secret::{CredentialLease, DelegatedCredential, SecretLease};
 pub use session_access::{validate_session_access_plan, validate_session_resource_lease};
 pub use session_binding::{

@@ -932,7 +932,10 @@ fn mounted_proxy_cancellation_closes_the_shared_listener_before_late_transport()
     let close_deadline = std::time::Instant::now() + Duration::from_secs(1);
     let mut listener_closed = false;
     while std::time::Instant::now() < close_deadline {
-        if TcpStream::connect_timeout(&socket_addr(&document), Duration::from_millis(50)).is_err() {
+        // Sibling proxy tests in the same process may reuse the loopback
+        // port, so a successful connect alone cannot prove this listener is
+        // still alive; see `mounted_listener_is_gone`.
+        if mounted_listener_is_gone(&document) {
             listener_closed = true;
             break;
         }
@@ -1009,9 +1012,16 @@ fn mounted_proxy_rejects_stale_foreign_and_late_generations_without_reauth() {
     );
     drop(second_connection);
     let document = fixture.document.clone();
+    let local = fixture.local.clone();
     fixture.close();
+    assert_eq!(local.operation_bridge_listener_count(), 0);
+    // The loopback port may already belong to a sibling proxy test in the
+    // same process, so a successful connect alone cannot prove this listener
+    // survived close; only a frame accepted under this fixture's bearer
+    // proves that.
     assert!(
-        TcpStream::connect_timeout(&socket_addr(&document), Duration::from_millis(100)).is_err()
+        mounted_listener_is_gone(&document),
+        "proxy listener still answers under its own bearer after close"
     );
 }
 
@@ -1333,6 +1343,85 @@ fn socket_addr(document: &RegisteredToolProxyRendezvousDocument) -> std::net::So
         .parse::<u16>()
         .expect("endpoint port");
     format!("127.0.0.1:{port}").parse().expect("socket address")
+}
+
+/// Reports whether the fixture's listener no longer owns its loopback port.
+///
+/// Under in-process `cargo test`, sibling proxy tests in the same process
+/// may reuse the loopback ephemeral port as soon as this fixture closes, so
+/// a successful connect proves nothing on its own. Only a frame accepted
+/// under this fixture's bearer proves the listener survived: the bearer
+/// check runs before routing, so a sibling listener answers our bearer with
+/// 401 and closes the connection, while our own live listener would keep
+/// the connection alive (409 for the stale transport, or a 200 dispatch).
+fn mounted_listener_is_gone(document: &RegisteredToolProxyRendezvousDocument) -> bool {
+    let Ok(mut stream) =
+        TcpStream::connect_timeout(&socket_addr(document), Duration::from_millis(50))
+    else {
+        return true;
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
+    match probe_bearer_status(&mut stream, document) {
+        // A different listener owns the port now, or the peer vanished
+        // between connect and probe. Either way this fixture's listener is
+        // gone; the listener-count assertion beside each call site already
+        // proves the join.
+        Some(401) | None => true,
+        // Our bearer was accepted, so this listener is still alive.
+        Some(_) => false,
+    }
+}
+
+fn probe_bearer_status(
+    stream: &mut TcpStream,
+    document: &RegisteredToolProxyRendezvousDocument,
+) -> Option<u16> {
+    let body = br#"{"jsonrpc":"2.0","id":9,"method":"tools/list"}"#;
+    let header = format!(
+        "POST {REGISTERED_TOOL_PROXY_HTTP_PATH} HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {}\r\nX-Swallowtail-Lease-Generation: 1\r\nX-Swallowtail-Transport-Generation: 1\r\nX-Swallowtail-Server-Name: swallowtail-registered-tools\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n",
+        document.bearer,
+        body.len(),
+    );
+    stream.write_all(header.as_bytes()).ok()?;
+    stream.write_all(body).ok()?;
+    stream.flush().ok()?;
+    let mut header = Vec::new();
+    let mut byte = [0_u8; 1];
+    loop {
+        stream.read_exact(&mut byte).ok()?;
+        header.push(byte[0]);
+        if header.len() > 8192 {
+            return None;
+        }
+        if header.ends_with(b"\r\n\r\n") {
+            break;
+        }
+    }
+    let text = std::str::from_utf8(&header[..header.len() - 4]).ok()?;
+    let status = text
+        .lines()
+        .next()?
+        .split_whitespace()
+        .nth(1)?
+        .parse::<u16>()
+        .ok()?;
+    let length = text
+        .lines()
+        .filter_map(|line| line.split_once(':'))
+        .find(|(name, _)| name.eq_ignore_ascii_case("content-length"))?
+        .1
+        .trim()
+        .parse::<usize>()
+        .ok()?;
+    let mut remaining = length;
+    let mut chunk = [0_u8; 1024];
+    while remaining > 0 {
+        let want = remaining.min(chunk.len());
+        stream.read_exact(&mut chunk[..want]).ok()?;
+        remaining -= want;
+    }
+    Some(status)
 }
 
 fn raw_post(stream: &mut TcpStream, bearer: &str, body: &[u8]) -> (u16, Vec<u8>) {

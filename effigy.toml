@@ -222,13 +222,13 @@ group = "Check"
 description = "Compile the Claude Agent SDK trusted-native scripts and syntax-check the Node sidecars."
 
 [tasks."check:format:claude-agent-sdk-trusted-native"]
-run = "bash scripts/check-python-format.sh scripts/claude-agent-sdk-trusted-native.py scripts/tests/claude-agent-sdk-trusted-native.py"
+run = "bash scripts/ensure-pinned-ruff.sh -- bash scripts/check-python-format.sh scripts/claude-agent-sdk-trusted-native.py scripts/tests/claude-agent-sdk-trusted-native.py"
 group = "Format"
 description = "Check Python formatting of the Claude Agent SDK trusted-native scripts."
 visibility = "internal"
 
 [tasks."format:claude-agent-sdk-trusted-native"]
-run = "ruff format --no-cache scripts/claude-agent-sdk-trusted-native.py scripts/tests/claude-agent-sdk-trusted-native.py"
+run = "bash scripts/ensure-pinned-ruff.sh -- ruff format --no-cache scripts/claude-agent-sdk-trusted-native.py scripts/tests/claude-agent-sdk-trusted-native.py"
 group = "Format"
 description = "Format the Claude Agent SDK trusted-native Python scripts with Ruff."
 visibility = "internal"
@@ -249,26 +249,26 @@ description = "Compile the SDK startup-lookup Python test and syntax-check its N
 
 [tasks."check:format:claude-agent-sdk-startup-lookup"]
 run = [
-  "bash scripts/check-python-format.sh scripts/tests/claude-agent-sdk-startup-lookup.py",
+  "bash scripts/ensure-pinned-ruff.sh -- bash scripts/check-python-format.sh scripts/tests/claude-agent-sdk-startup-lookup.py",
   "eclint check --indent_style space --indent_size 2 --end_of_line lf --charset utf-8 --trim_trailing_whitespace --insert_final_newline scripts/claude-agent-sdk-startup-lookup.mjs scripts/tests/fixtures/sdk-startup-probes.mjs",
 ]
 group = "Format"
 description = "Check Python formatting and EditorConfig for the SDK startup-lookup files."
 
 [tasks."format:claude-agent-sdk-startup-lookup"]
-run = "ruff format --no-cache scripts/tests/claude-agent-sdk-startup-lookup.py"
+run = "bash scripts/ensure-pinned-ruff.sh -- ruff format --no-cache scripts/tests/claude-agent-sdk-startup-lookup.py"
 group = "Format"
 description = "Format the SDK startup-lookup Python test with Ruff."
 visibility = "internal"
 
 [tasks."check:format:oxide-routing-python"]
-run = "bash scripts/check-python-format.sh scripts/tests/oxide-selector-routing.py"
+run = "bash scripts/ensure-pinned-ruff.sh -- bash scripts/check-python-format.sh scripts/tests/oxide-selector-routing.py"
 group = "Format"
 description = "Check Python formatting of the routing self-test script."
 visibility = "internal"
 
 [tasks."format:oxide-routing-python"]
-run = "ruff format --no-cache scripts/tests/oxide-selector-routing.py"
+run = "bash scripts/ensure-pinned-ruff.sh -- ruff format --no-cache scripts/tests/oxide-selector-routing.py"
 group = "Format"
 description = "Format the routing self-test script with Ruff."
 visibility = "internal"
@@ -451,7 +451,7 @@ description = "Run the script and workflow linters: shellcheck, Ruff and actionl
 visibility = "public"
 
 [tasks."check:python-format"]
-run = "bash scripts/check-python-format.sh {args}"
+run = "bash scripts/ensure-pinned-ruff.sh -- bash scripts/check-python-format.sh {args}"
 group = "Format"
 description = "Check Python formatting of named files with the repo format helper (pinned Ruff in config/pins.env)."
 
@@ -640,13 +640,13 @@ group = "Check"
 description = "Compile the OpenCode HTTP shipped qualification driver and its hermetic test."
 
 [tasks."check:format:opencode-http-v2-driver"]
-run = "bash scripts/check-python-format.sh scripts/qualify-opencode-http-v2.py scripts/tests/qualify-opencode-http-v2.py"
+run = "bash scripts/ensure-pinned-ruff.sh -- bash scripts/check-python-format.sh scripts/qualify-opencode-http-v2.py scripts/tests/qualify-opencode-http-v2.py"
 group = "Format"
 description = "Check Python formatting of the OpenCode HTTP shipped qualification driver and test."
 visibility = "internal"
 
 [tasks."format:opencode-http-v2-driver"]
-run = "ruff format --no-cache scripts/qualify-opencode-http-v2.py scripts/tests/qualify-opencode-http-v2.py"
+run = "bash scripts/ensure-pinned-ruff.sh -- ruff format --no-cache scripts/qualify-opencode-http-v2.py scripts/tests/qualify-opencode-http-v2.py"
 group = "Format"
 description = "Format the OpenCode HTTP shipped qualification driver and test with Ruff."
 visibility = "internal"

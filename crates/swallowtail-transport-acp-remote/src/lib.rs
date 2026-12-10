@@ -314,7 +314,10 @@ pub struct RemoteAcpSender {
 }
 
 impl RemoteAcpSender {
-    /// Sends one ACP message to the peer.
+    /// Enqueues one ACP message for the connection worker.
+    ///
+    /// Success confirms queue acceptance, not delivery to the peer. Subsequent
+    /// transport failures are reported through [`RemoteAcpConnection::next_event`].
     pub async fn send(&self, message: Message) -> Result<(), RemoteAcpError> {
         let mut commands = self.commands.clone();
         commands
@@ -361,7 +364,10 @@ impl RemoteAcpConnection {
         }
     }
 
-    /// Sends one ACP message to the peer.
+    /// Enqueues one ACP message for the connection worker.
+    ///
+    /// Success confirms queue acceptance, not delivery to the peer. Subsequent
+    /// transport failures are reported through [`Self::next_event`].
     pub async fn send(&mut self, message: Message) -> Result<(), RemoteAcpError> {
         self.commands
             .send(WorkerCommand::Send(message))

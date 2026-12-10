@@ -19,6 +19,77 @@ use url::Url;
 
 mod server;
 
+#[test]
+fn refused_http2_stream_is_not_retried() {
+    super::run_scenario(async {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint =
+            Url::parse(&format!("http://{}/acp", listener.local_addr().unwrap())).unwrap();
+        let server = tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            let mut connection = h2::server::handshake(socket).await.unwrap();
+            let mut attempts = 0;
+            while let Some(request) = connection.accept().await {
+                let (_, mut response) = request.unwrap();
+                attempts += 1;
+                response.send_reset(h2::Reason::REFUSED_STREAM);
+            }
+            attempts
+        });
+        let mut connection =
+            super::close::connect(RemoteAcpTransport::StreamableHttpSse, &endpoint).await;
+        connection
+            .send(initialize())
+            .await
+            .expect("queue accepts initialize");
+        let error =
+            tokio::time::timeout(std::time::Duration::from_secs(10), connection.next_event())
+                .await
+                .unwrap()
+                .unwrap()
+                .unwrap_err();
+        assert_eq!(error.kind(), RemoteAcpErrorKind::TransportFailed);
+        assert_eq!(connection.close().await, CleanupOutcome::Clean);
+        assert_eq!(server.await.unwrap(), 1);
+    });
+}
+
+#[test]
+fn expired_cookies_count_toward_retention_bound() {
+    super::run_scenario(async {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint =
+            Url::parse(&format!("http://{}/acp", listener.local_addr().unwrap())).unwrap();
+        let server = tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            let mut connection = h2::server::handshake(socket).await.unwrap();
+            let (_, mut respond) = connection.accept().await.unwrap().unwrap();
+            let mut response = Response::builder().status(StatusCode::OK);
+            for index in 0..17 {
+                response = response.header("set-cookie", format!("cookie{index}=value; Path=/"));
+                response =
+                    response.header("set-cookie", format!("cookie{index}=; Max-Age=0; Path=/"));
+            }
+            respond
+                .send_response(response.body(()).unwrap(), true)
+                .unwrap();
+            while connection.accept().await.is_some() {}
+        });
+        let mut connection =
+            super::close::connect(RemoteAcpTransport::StreamableHttpSse, &endpoint).await;
+        connection.send(initialize()).await.unwrap();
+        let error =
+            tokio::time::timeout(std::time::Duration::from_secs(10), connection.next_event())
+                .await
+                .unwrap()
+                .unwrap()
+                .unwrap_err();
+        assert_eq!(error.kind(), RemoteAcpErrorKind::CapacityExceeded);
+        assert_eq!(connection.close().await, CleanupOutcome::Clean);
+        server.await.unwrap();
+    });
+}
+
 #[derive(Default)]
 pub(super) struct ServerEvidence {
     pub(super) cookie_seen: bool,

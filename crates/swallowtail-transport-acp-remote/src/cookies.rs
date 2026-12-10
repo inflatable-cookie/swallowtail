@@ -40,9 +40,9 @@ impl BoundedCookieStore {
                 .insert_raw(&cookie, endpoint)
                 .map_err(|_| protocol_error())?;
         }
-        let count = candidate.iter_unexpired().count();
+        let count = candidate.iter_any().count();
         let bytes = candidate
-            .iter_unexpired()
+            .iter_any()
             .map(|cookie| cookie.name().len().saturating_add(cookie.value().len()))
             .sum::<usize>();
         if count > self.maximum_count || bytes > self.maximum_bytes {

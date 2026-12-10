@@ -69,6 +69,7 @@ pub(crate) async fn run(
     let (stream_tx, mut stream_rx) = tokio::sync::mpsc::channel(stream_capacity);
     let mut client_builder = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
+        .retry(reqwest::retry::never())
         .no_proxy()
         .http2_adaptive_window(true);
     if config.endpoint.scheme() == "http" {

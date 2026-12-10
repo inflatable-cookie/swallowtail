@@ -142,11 +142,11 @@ fn a_silent_close_command_finishes_without_waiting_for_eof() {
     connection
         .dispatch(late_close, &mut deliveries)
         .expect("late close reply is valid");
-    deliveries.flush();
     assert!(
-        connection.pending.lock().expect("pending lock").is_empty(),
+        deliveries.queue.is_empty(),
         "a late acknowledgement cannot complete an abandoned waiter"
     );
+    deliveries.flush();
 }
 
 #[test]

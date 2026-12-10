@@ -210,7 +210,7 @@ mod tests {
     use crate::sidecar::turn::SidecarActiveTurn;
     use crate::sidecar::wire::{PiSdkSidecarCommand, PiSdkSidecarResponse};
     use std::sync::atomic::AtomicU32;
-    use swallowtail_core::ExecutionHostId;
+    use swallowtail_core::{ExecutionHostId, SafeDiagnostic};
     use swallowtail_runtime::{HostServices, ProcessHandle, RuntimeTurnId};
     use swallowtail_testkit::ScriptedProcess;
 
@@ -398,5 +398,78 @@ mod tests {
             .dispatch(response_record("abort:w-2", "abort", true, None), &mut late)
             .expect("superseded sibling response is ignored");
         late.flush();
+    }
+
+    #[test]
+    fn reconciliation_failure_in_batch_fails_abort_waiter_and_leaves_rest_pending() {
+        use crate::sidecar::wire::PiSdkSidecarEvent;
+
+        let connection = test_connection();
+        let (turn, _events, _terminal) = SidecarActiveTurn::new(
+            RuntimeTurnId::new("sidecar-reconcile-batch").expect("turn id is valid"),
+            Arc::new(AtomicU32::new(0)),
+        )
+        .expect("sidecar turn constructs");
+        // Fill the event buffer so settled-state completion overflows
+        // during abort reconciliation, mirroring the driver-level overflow
+        // fixture.
+        turn.handle_event(PiSdkSidecarEvent::ToolStarted {
+            call_id: "call-1".to_owned(),
+            name: "read".to_owned(),
+        })
+        .expect("tool start emits activity");
+        for _ in 0..254 {
+            turn.handle_event(PiSdkSidecarEvent::Progress)
+                .expect("progress fills event buffer");
+        }
+        turn.mark_abort_in_flight();
+        turn.handle_event(PiSdkSidecarEvent::Settled)
+            .expect("settled parks behind the in-flight abort");
+
+        let primary = register_pending(
+            &connection,
+            "abort:w-1",
+            PiSdkSidecarCommand::Abort,
+            Some(Arc::clone(&turn)),
+        );
+        let trailing = register_pending(&connection, "state:w-2", PiSdkSidecarCommand::State, None);
+
+        let sink = SidecarPumpSink {
+            connection: &connection,
+            decoder: PiSdkSidecarDecoder::new(),
+        };
+        let error = sink
+            .dispatch_records(vec![response_record("abort:w-1", "abort", true, None)])
+            .expect_err("reconciliation overflow fails the batch");
+        assert_eq!(
+            error.diagnostic().code(),
+            "swallowtail.event_buffer_rejected"
+        );
+        assert!(
+            turn.is_finished(),
+            "reconciliation failure terminates the turn"
+        );
+
+        let waiter = futures_executor::block_on(primary)
+            .err()
+            .expect("abort waiter is failed by the batch failure");
+        assert_eq!(
+            waiter.diagnostic().code(),
+            "swallowtail.event_buffer_rejected"
+        );
+        assert!(
+            !delivered(&trailing),
+            "records after the failed one were never dispatched"
+        );
+
+        // Teardown drains the still-pending waiter through the same path.
+        connection.fail_connection(&RuntimeFailure::new(SafeDiagnostic::new(
+            "test.teardown",
+            "connection teardown",
+        )));
+        let drained = futures_executor::block_on(trailing)
+            .err()
+            .expect("teardown drain fails the pending waiter");
+        assert_eq!(drained.diagnostic().code(), "test.teardown");
     }
 }

@@ -482,49 +482,63 @@ async fn reap_finished(active: &ActiveSlot) -> Result<(), RuntimeFailure> {
 /// finished observation inside `bound`; call `join` once it reports
 /// finished, where it cannot block on task work.
 ///
-/// On expiry the whole [`ActiveTask`] — watcher and attachment — goes
-/// back into the slot, so a later reap or session close still owns them,
-/// and the next turn fails with the prompt timeout before any dispatch.
+/// The [`ActiveTask`] stays in its slot for the whole wait and is taken
+/// only once the watcher reports finished. Expiry, dropping the
+/// `start_turn` future mid-wait, and the outer deadline race dropping the
+/// preparation block therefore all leave watcher and attachment lease in
+/// the slot for a later reap or session close; expiry additionally fails
+/// the next turn with the prompt timeout before any dispatch.
 async fn reap_finished_before(
     active: &ActiveSlot,
     bound: &DeadlineBound,
 ) -> Result<(), RuntimeFailure> {
-    let Some(mut finished) = take_finished(active) else {
+    let has_finished_turn = active
+        .lock_unpoisoned()
+        .as_ref()
+        .is_some_and(|active| active.turn.is_finished());
+    if !has_finished_turn {
         return Ok(());
-    };
-    if finished.deadline_task.is_none() {
-        return join_and_release_attachment(finished).await;
     }
-    // The wait owns the task in a slot, mirroring the reap guardian: a
-    // borrowed `&dyn JoinedTask` in the wait future would keep the whole
-    // `start_turn` future from being `Send`, and dropping the wait must
-    // leave the task joinable by its owner, never joined by dropping.
-    let task_slot: Arc<Mutex<Option<Box<dyn JoinedTask>>>> =
-        Arc::new(Mutex::new(finished.deadline_task.take()));
-    let waited = bound.run(WatcherFinished(Arc::clone(&task_slot))).await;
-    finished.deadline_task = task_slot.lock_unpoisoned().take();
-    if waited.is_none() {
-        // `start_turn` holds the session exclusively, so the slot this
-        // reap took from is still empty; restore the watcher untouched.
-        let mut slot = active.lock_unpoisoned();
-        if slot.is_none() {
-            *slot = Some(finished);
+    let has_watcher = active
+        .lock_unpoisoned()
+        .as_ref()
+        .is_some_and(|active| active.deadline_task.is_some());
+    if !has_watcher {
+        if let Some(finished) = take_finished(active) {
+            return join_and_release_attachment(finished).await;
         }
+        return Ok(());
+    }
+    // Observe the watcher through the slot mutex, mirroring the reap
+    // guardian: a borrowed `&dyn JoinedTask` in the wait future would keep
+    // the whole `start_turn` future from being `Send`.
+    let waited = bound.run(WatcherFinished(Arc::clone(active))).await;
+    if waited.is_none() {
         return Err(failure(PROMPT_TIMEOUT_CODE, PROMPT_TIMEOUT_MESSAGE));
     }
-    join_and_release_attachment(finished).await
+    // Finished observed: take the task now, never before. If another
+    // owner (turn-handle close) already took it, there is nothing to reap.
+    if let Some(finished) = take_finished(active) {
+        join_and_release_attachment(finished).await?;
+    }
+    Ok(())
 }
 
-/// Resolves when the slotted watcher reports finished, using only the
-/// trait's non-blocking observation. Never calls `join`.
-struct WatcherFinished(Arc<Mutex<Option<Box<dyn JoinedTask>>>>);
+/// Resolves when the watcher in the active slot reports finished, using
+/// only the trait's non-blocking observation. Never calls `join` and
+/// never removes the task from the slot, so dropping this future leaves
+/// the watcher owned by the slot.
+struct WatcherFinished(ActiveSlot);
 
 impl Future for WatcherFinished {
     type Output = ();
 
     fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
         let slot = self.0.lock_unpoisoned();
-        let Some(task) = slot.as_ref() else {
+        let Some(task) = slot
+            .as_ref()
+            .and_then(|active| active.deadline_task.as_ref())
+        else {
             return Poll::Ready(());
         };
         if task.is_finished() {

@@ -526,15 +526,30 @@ impl ResponseDeliveries {
         self.queue.push((sender, result));
     }
 
-    pub(super) fn flush(self) {
-        for (sender, result) in self.queue {
+    pub(super) fn flush(mut self) {
+        for (sender, result) in std::mem::take(&mut self.queue) {
             sender.complete(result);
         }
     }
 
-    pub(super) fn fail_all(self, error: &RuntimeFailure) {
+    pub(super) fn fail_all(mut self, error: &RuntimeFailure) {
         let failure = RuntimeFailure::new(error.diagnostic().clone());
-        for (sender, _) in self.queue {
+        for (sender, _) in std::mem::take(&mut self.queue) {
+            sender.complete(Err(failure.clone()));
+        }
+    }
+}
+
+impl Drop for ResponseDeliveries {
+    /// A queue dropped without `flush`/`fail_all` (for example by a panic
+    /// mid-batch) fails its remaining waiters instead of leaving them
+    /// pending forever: nothing else completes a `ResponseSender`.
+    fn drop(&mut self) {
+        let failure = RuntimeFailure::new(SafeDiagnostic::new(
+            "swallowtail.pi.sdk-sidecar.response_delivery_dropped",
+            "Pi SDK sidecar response delivery was dropped before completion",
+        ));
+        for (sender, _) in std::mem::take(&mut self.queue) {
             sender.complete(Err(failure.clone()));
         }
     }

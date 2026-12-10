@@ -577,7 +577,17 @@ impl SharedAgent {
                             "result": session_new_result(self.harness)
                         }),
                     );
-                    enqueue_session_metadata(&mut state, self.harness);
+                    // SemanticOverflow asserts exact buffer capacity accounting for
+                    // the prompt turn. Session-new metadata (`config_option_update`
+                    // / `current_mode_update`) races turn registration: handled
+                    // before `start_turn` it is ignored, after it consumes two
+                    // `Progress` slots and shifts the overflow boundary so the
+                    // 63-chunk case ends on `OutputDelta` instead of `Activity`.
+                    // Withhold it here so the overflow stimulus is deterministic;
+                    // Contract 009 coverage does not depend on it.
+                    if !matches!(self.scenario, Scenario::SemanticOverflow { .. }) {
+                        enqueue_session_metadata(&mut state, self.harness);
+                    }
                 }
             },
             Some("session/set_config_option") => match self.scenario {

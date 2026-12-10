@@ -405,11 +405,8 @@ fn interactive_admission_refuses_before_session_effects_after_probe_cleanup() {
         let before = server.requests();
         let plan = env.interactive.clone();
         let binding = SessionResumeBinding::new(
+            &plan,
             SessionRef::new("ses_existing").unwrap(),
-            plan.instance_id().clone(),
-            plan.execution_host_id().clone(),
-            plan.model_route_id().unwrap().clone(),
-            plan.model_id().unwrap().clone(),
             env.resource.clone(),
             SessionAccessPolicy::ambient_harness(ResourceAccess::Read),
         );
@@ -1625,11 +1622,8 @@ fn v2_reconciliation_fails_closed_on_waiting_restart_newer_activity_and_snapshot
         let attachment = env.probe().await;
 
         let binding = SessionResumeBinding::new(
+            &env.reconciliation,
             SessionRef::new(sid).unwrap(),
-            env.reconciliation.instance_id().clone(),
-            env.reconciliation.execution_host_id().clone(),
-            env.reconciliation.model_route_id().unwrap().clone(),
-            env.reconciliation.model_id().unwrap().clone(),
             env.resource.clone(),
             SessionAccessPolicy::ambient_harness(ResourceAccess::Read),
         );
@@ -1920,10 +1914,9 @@ fn v2_inactive_deletion_removes_descendants_guards_active_and_enforces_private_o
         // 3b. Combining resume_binding with private_session_id is rejected up front.
         let mut conflicting = env.session_config("priv_conflict", false, false, false);
         conflicting.private_session_id = Some("ses_priv_conflict".to_owned());
-        conflicting.resume_binding = Some(SessionResumeBinding::without_model(
+        conflicting.resume_binding = Some(SessionResumeBinding::new(
+            &env.interactive,
             SessionRef::new("ses_other").unwrap(),
-            env.interactive.instance_id().clone(),
-            env.interactive.execution_host_id().clone(),
             env.resource.clone(),
             SessionAccessPolicy::ambient_harness(ResourceAccess::Read),
         ));

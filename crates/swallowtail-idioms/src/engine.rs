@@ -1,6 +1,5 @@
 use crate::record::{Idiom, IdiomScope, IdiomSignal};
 use crate::time::MonotonicInstant;
-use std::cmp::Reverse;
 use std::sync::Arc;
 
 /// Scope order used for deterministic selection: least specific first.
@@ -76,6 +75,15 @@ impl IdiomSet {
         self.truncated
     }
 
+    /// Drops idioms past `maximum`, keeping the source's order.
+    pub(crate) fn bounded_to(mut self, maximum: usize) -> Self {
+        if self.idioms.len() > maximum {
+            self.idioms.truncate(maximum);
+            self.truncated = true;
+        }
+        self
+    }
+
     /// Returns the number of selected idioms.
     #[must_use]
     pub fn len(&self) -> usize {
@@ -103,12 +111,15 @@ impl Default for IdiomSet {
 #[must_use]
 pub fn select_bounded(candidates: Vec<Idiom>, at: MonotonicInstant, maximum: usize) -> IdiomSet {
     let mut ordered: Vec<Idiom> = candidates;
-    ordered.sort_by_key(|idiom| {
-        (
-            scope_rank(idiom.scope()),
-            Reverse(idiom.effective_confidence(at)),
-            idiom.id().as_str().to_owned(),
-        )
+    ordered.sort_by(|left, right| {
+        scope_rank(left.scope())
+            .cmp(&scope_rank(right.scope()))
+            .then_with(|| {
+                right
+                    .effective_confidence(at)
+                    .cmp(&left.effective_confidence(at))
+            })
+            .then_with(|| left.id().cmp(right.id()))
     });
     let truncated = ordered.len() > maximum;
     ordered.truncate(maximum);
@@ -118,8 +129,9 @@ pub fn select_bounded(candidates: Vec<Idiom>, at: MonotonicInstant, maximum: usi
 /// Pluggable idiom selection backend (Contract 055).
 ///
 /// Implementations return at most `context.maximum()` idioms, ordered by
-/// scope then effective confidence. A source never composes prompts, mutates
-/// state, or enforces permissions.
+/// scope then effective confidence. [`crate::prepare_session_idioms`] drops
+/// any excess, so a source cannot widen the caller's bound. A source never
+/// composes prompts, mutates state, or enforces permissions.
 pub trait IdiomSource: Send + Sync {
     /// Selects a bounded, ordered set of idioms for one context.
     fn select(&self, context: &IdiomContext) -> IdiomSet;

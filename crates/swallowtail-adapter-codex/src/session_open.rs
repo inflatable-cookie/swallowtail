@@ -173,24 +173,15 @@ fn resume_binding(
     working_resource: swallowtail_runtime::WorkingResourceRef,
     access_policy: swallowtail_core::SessionAccessPolicy,
 ) -> Result<SessionResumeBinding, RuntimeFailure> {
-    let route = plan.model_route_id().cloned().ok_or_else(|| {
-        failure(
+    if plan.model_route_id().is_none() {
+        return Err(failure(
             "swallowtail.codex.app_server.model_route_missing",
             "Codex app-server session requires a preflight-bound model route",
-        )
-    })?;
-    let model = plan.model_id().cloned().ok_or_else(|| {
-        failure(
-            "swallowtail.codex.app_server.model_missing",
-            "Codex app-server session requires a preflight-bound model",
-        )
-    })?;
+        ));
+    }
     Ok(SessionResumeBinding::new(
+        plan,
         provider_ref,
-        plan.instance_id().clone(),
-        plan.execution_host_id().clone(),
-        route,
-        model,
         working_resource,
         access_policy,
     ))

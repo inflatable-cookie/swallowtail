@@ -186,11 +186,12 @@ impl PreflightPlan {
         context: &PreflightContext<'_>,
     ) -> Result<(), StalePreflightPlan> {
         validate(context, &self.requirements).map_err(StalePreflightPlan::preflight_failed)?;
-        let current = PlanBinding::from_context(context);
-        if current == self.binding {
-            Ok(())
-        } else {
-            Err(StalePreflightPlan::binding_changed())
+        match self
+            .binding
+            .changed_dimension(&PlanBinding::from_context(context))
+        {
+            None => Ok(()),
+            Some(dimension) => Err(StalePreflightPlan::binding_changed(dimension)),
         }
     }
 }

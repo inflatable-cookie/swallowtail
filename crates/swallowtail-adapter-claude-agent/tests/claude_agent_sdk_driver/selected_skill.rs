@@ -19,10 +19,7 @@ use swallowtail_adapter_claude_agent::sdk::{
     ClaudeAgentSdkSelectedSkillBinding, ClaudeAgentSdkSessionProfile,
     prepare_claude_agent_sdk_session,
 };
-use swallowtail_core::{
-    ConfiguredInstanceId, ExecutionHostId, ModelId, ModelRouteId, ResourceAccess,
-    SessionAccessPolicy, SessionRef,
-};
+use swallowtail_core::{ExecutionHostId, ResourceAccess, SessionAccessPolicy, SessionRef};
 use swallowtail_runtime::{
     ConsumerRouteAvailability, ConsumerRouteEnumerableValue, ConsumerRouteProjectionSourceId,
     ConsumerRouteValueDomain, InteractiveSessionHandle, MAX_SELECTED_SKILL_CONTENT_BYTES,
@@ -255,11 +252,8 @@ fn a_bound_bundle_cannot_redeclare_on_resume_or_listing() {
         prepare_claude_agent_sdk_session(prepared, swallowtail_runtime::SessionOptions::default())
             .expect("preparation succeeds");
     let binding = SessionResumeBinding::new(
+        prepared.plan(),
         SessionRef::new("provider-session-existing").expect("provider session"),
-        ConfiguredInstanceId::new("claude-agent-sdk.fixture").expect("instance"),
-        host.clone(),
-        ModelRouteId::new("claude-agent-sdk.fixture.route").expect("route"),
-        ModelId::new("claude-sonnet-5").expect("model"),
         swallowtail_runtime::WorkingResourceRef::new("claude-agent-sdk.fixture.workspace")
             .expect("workspace"),
         SessionAccessPolicy::ambient_harness(ResourceAccess::Read),

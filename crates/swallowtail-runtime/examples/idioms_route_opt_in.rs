@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use swallowtail_core::ExecutionHostId;
+use swallowtail_core::{ExecutionHostId, IdiomSourceRef};
 use swallowtail_idioms::{
     BoundedText, Idiom, IdiomConstraint, IdiomId, IdiomScope, MonotonicInstant, Provenance,
     StaticRulesSource,
@@ -31,13 +31,14 @@ fn main() {
     )
     .expect("idiom");
     let source = StaticRulesSource::new(vec![rule]);
+    let rules = IdiomSourceRef::new("example.team-rules").expect("source ref");
 
     let services = HostServices::new(ExecutionHostId::new("example.host").expect("host id"))
-        .with_idiom_source(Arc::new(source));
+        .with_idiom_source(rules.clone(), Arc::new(source));
 
     let options = SessionOptions::default()
         .with_developer_instructions(OperationContent::new("consumer guidance").expect("content"))
-        .with_idioms(IdiomSessionOption::new(IdiomScope::Project, 8).expect("option"));
+        .with_idioms(IdiomSessionOption::new(rules, IdiomScope::Project, 8).expect("option"));
 
     let resolved = resolve_idiom_instructions(&services, &options)
         .expect("registered source resolves")

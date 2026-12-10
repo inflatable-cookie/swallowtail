@@ -196,11 +196,8 @@ fn history_plan(
     )
     .expect("history preflight is valid");
     let binding = SessionResumeBinding::new(
+        &preflight,
         SessionRef::new("provider/private/session").expect("session ref is valid"),
-        fixture.instance.id().clone(),
-        fixture.instance.execution_host_id().clone(),
-        fixture.route.id().clone(),
-        fixture.route.model_id().clone(),
         WorkingResourceRef::new("resource-a").expect("resource is valid"),
         policy,
     );

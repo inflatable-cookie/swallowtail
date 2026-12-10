@@ -633,7 +633,11 @@ impl ClaudeAgentSdkDriver {
                         &plan,
                         readiness,
                         acquired,
-                        start.resume_binding().cloned(),
+                        // Attachment was validated, so the accepting plan
+                        // reissues the same binding.
+                        start
+                            .resume_binding()
+                            .and_then(|binding| binding.clone().accepted_by(&plan)),
                     )),
                     // Readiness landed on the boundary and cleanup won the one
                     // atomic transition. What this open acquired is already

@@ -78,19 +78,18 @@ impl ProviderOperationFixture {
 
     pub(crate) fn history_plan(&self) -> ProviderSessionHistoryPlan {
         let policy = SessionAccessPolicy::ambient_harness(ResourceAccess::Read);
+        let plan = self.plan();
+        let binding = SessionResumeBinding::new(
+            &plan,
+            SessionRef::new("provider/private/session").expect("session ref is valid"),
+            resource(),
+            policy,
+        );
         ProviderSessionHistoryPlan::new(
-            self.plan(),
+            plan,
             ProviderSessionHistoryAgreement::new(
                 ProviderSessionHistoryId::new("fixture-history").expect("id is valid"),
-                SessionResumeBinding::new(
-                    SessionRef::new("provider/private/session").expect("session ref is valid"),
-                    self.instance.id().clone(),
-                    self.instance.execution_host_id().clone(),
-                    self.route.id().clone(),
-                    self.route.model_id().clone(),
-                    resource(),
-                    policy,
-                ),
+                binding,
                 history_bounds(),
                 None,
             ),

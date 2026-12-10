@@ -5,15 +5,7 @@ fn history_binding(
         .prepare_read_only_session(session_input("history-session"))
         .expect("read-only session prepares");
     let plan = session.plan();
-    SessionResumeBinding::new(
-        swallowtail_core::SessionRef::new("thread-provider-import").unwrap(),
-        plan.instance_id().clone(),
-        plan.execution_host_id().clone(),
-        plan.model_route_id().unwrap().clone(),
-        plan.model_id().unwrap().clone(),
-        working_resource(),
-        session.request().access_policy().clone(),
-    )
+    SessionResumeBinding::new(plan,swallowtail_core::SessionRef::new("thread-provider-import").unwrap(),working_resource(),session.request().access_policy().clone())
 }
 
 fn history_bounds(page_items: u32, snapshot_items: u32) -> ProviderSessionHistoryBounds {

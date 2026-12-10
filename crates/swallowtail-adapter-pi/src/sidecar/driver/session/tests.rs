@@ -3,6 +3,16 @@ use crate::sidecar::driver::guardian::{CleanupGuardian, OwnedProcess};
 use swallowtail_host_local::{LocalHostServices, LocalProcessHost};
 use swallowtail_runtime::{HostServices, ScopeId};
 
+/// A binding for the handle to carry; these tests never attach with it.
+fn test_binding(session: &str) -> swallowtail_runtime::SessionResumeBinding {
+    swallowtail_runtime::SessionResumeBinding::new(
+        &swallowtail_testkit::ConsumerRouteProjectionFixture::canonical().plan(),
+        swallowtail_core::SessionRef::new(session).expect("session ref"),
+        swallowtail_runtime::WorkingResourceRef::new("workspace.main").expect("resource"),
+        swallowtail_core::SessionAccessPolicy::read_only(),
+    )
+}
+
 fn test_guardian(
     services: &HostServices,
     active: &super::ActiveSlot,
@@ -131,14 +141,10 @@ fn sidecar_unacknowledged_prompt_and_abort_do_not_hang_and_invalidate_connection
     use crate::sidecar::turn::SidecarActiveTurn;
     use std::sync::atomic::AtomicU32;
     use std::sync::{Arc, Mutex};
-    use swallowtail_core::{
-        ConfiguredInstanceId, ExecutionHostId, ModelId, ModelRouteId, SessionAccessPolicy,
-        SessionRef,
-    };
+    use swallowtail_core::ExecutionHostId;
     use swallowtail_runtime::{
         Deadline, HostServices, InteractiveSessionHandle, MonotonicInstant, OperationContent,
-        ProcessHandle, RequestId, RuntimeSessionId, RuntimeTurnId, SessionResumeBinding,
-        TerminalStatus, TurnRequest, WorkingResourceRef,
+        ProcessHandle, RequestId, RuntimeSessionId, RuntimeTurnId, TerminalStatus, TurnRequest,
     };
 
     let host = ExecutionHostId::new("pi.sidecar.unack-prompt").expect("host id");
@@ -151,15 +157,7 @@ fn sidecar_unacknowledged_prompt_and_abort_do_not_hang_and_invalidate_connection
         services.clone(),
     );
     let active: super::ActiveSlot = Arc::new(Mutex::new(None));
-    let binding = SessionResumeBinding::new(
-        SessionRef::new("sidecar-session-1").expect("session ref"),
-        ConfiguredInstanceId::new("pi.sidecar.inst").expect("instance id"),
-        host.clone(),
-        ModelRouteId::new("pi.route").expect("route id"),
-        ModelId::new("pi-model").expect("model id"),
-        WorkingResourceRef::new("workspace.main").expect("resource"),
-        SessionAccessPolicy::read_only(),
-    );
+    let binding = test_binding("sidecar-session-1");
     let (guardian, _task_host) = test_guardian(&services, &active, None);
     let mut session = PiSdkSidecarSessionHandle {
         request_id: RequestId::new("req-sidecar-unack").expect("req id"),
@@ -251,14 +249,11 @@ fn sidecar_dropping_pending_start_turn_on_join_on_drop_host_finishes_cleanup_wit
     use std::sync::atomic::AtomicU32;
     use std::sync::{Arc, Mutex};
     use std::task::{Context, Poll, Waker};
-    use swallowtail_core::{
-        ConfiguredInstanceId, ExecutionHostId, ModelId, ModelRouteId, SessionAccessPolicy,
-        SessionRef,
-    };
+    use swallowtail_core::ExecutionHostId;
     use swallowtail_runtime::{
         Deadline, HostServices, InteractiveSessionHandle, MonotonicInstant, OperationContent,
         ProcessHandle, RequestId, RuntimeSessionId, RuntimeTurnId, SessionCleanupRequest,
-        SessionResumeBinding, TurnRequest, WorkingResourceRef,
+        TurnRequest,
     };
 
     let host = ExecutionHostId::new("pi.sidecar.drop-pending-start").expect("host id");
@@ -273,15 +268,7 @@ fn sidecar_dropping_pending_start_turn_on_join_on_drop_host_finishes_cleanup_wit
         services.clone(),
     );
     let active: super::ActiveSlot = Arc::new(Mutex::new(None));
-    let binding = SessionResumeBinding::new(
-        SessionRef::new("sidecar-session-drop").expect("session ref"),
-        ConfiguredInstanceId::new("pi.sidecar.inst").expect("instance id"),
-        host.clone(),
-        ModelRouteId::new("pi.route").expect("route id"),
-        ModelId::new("pi-model").expect("model id"),
-        WorkingResourceRef::new("workspace.main").expect("resource"),
-        SessionAccessPolicy::read_only(),
-    );
+    let binding = test_binding("sidecar-session-drop");
     let (guardian, _task_host) = test_guardian(&services, &active, None);
     let mut session = PiSdkSidecarSessionHandle {
         request_id: RequestId::new("req-sidecar-drop").expect("req id"),
@@ -324,15 +311,11 @@ fn sidecar_already_expired_prompt_deadline_makes_zero_writes_and_keeps_session_u
     use crate::sidecar::driver::handle::SessionCancellation;
     use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
-    use swallowtail_core::{
-        ConfiguredInstanceId, ExecutionHostId, ModelId, ModelRouteId, SessionAccessPolicy,
-        SessionRef,
-    };
+    use swallowtail_core::ExecutionHostId;
     use swallowtail_runtime::{
         Deadline, HostServices, InteractiveSessionHandle, MonotonicInstant, OperationContent,
         ProcessExit, ProcessHandle, ProcessInputChunk, ProcessOutputChunk, ProcessOutputStream,
-        RequestId, RuntimeSessionId, RuntimeTurnId, SessionResumeBinding, TurnRequest,
-        WorkingResourceRef,
+        RequestId, RuntimeSessionId, RuntimeTurnId, TurnRequest,
     };
 
     struct RespondingProcess {
@@ -395,15 +378,7 @@ fn sidecar_already_expired_prompt_deadline_makes_zero_writes_and_keeps_session_u
         services.clone(),
     );
     let active: super::ActiveSlot = Arc::new(Mutex::new(None));
-    let binding = SessionResumeBinding::new(
-        SessionRef::new("sidecar-session-expired").expect("session ref"),
-        ConfiguredInstanceId::new("pi.sidecar.inst").expect("instance id"),
-        host.clone(),
-        ModelRouteId::new("pi.route").expect("route id"),
-        ModelId::new("pi-model").expect("model id"),
-        WorkingResourceRef::new("workspace.main").expect("resource"),
-        SessionAccessPolicy::read_only(),
-    );
+    let binding = test_binding("sidecar-session-expired");
     let (guardian, _task_host) = test_guardian(&services, &active, None);
     let mut session = PiSdkSidecarSessionHandle {
         request_id: RequestId::new("req-sidecar-expired").expect("req id"),
@@ -726,16 +701,12 @@ fn sidecar_long_caller_ids_produce_bounded_wire_command_ids() {
     use std::collections::VecDeque;
     use std::sync::atomic::AtomicU32;
     use std::sync::{Arc, Condvar, Mutex};
-    use swallowtail_core::{
-        ConfiguredInstanceId, ExecutionHostId, HarnessMessageClass, ModelId, ModelRouteId,
-        SessionAccessPolicy, SessionRef,
-    };
+    use swallowtail_core::{ExecutionHostId, HarnessMessageClass};
     use swallowtail_runtime::{
         Deadline, HarnessCommandAcknowledgement, HarnessCommandId, HarnessScheduledMessage,
         HostServices, InteractiveSessionHandle, MonotonicInstant, OperationContent, ProcessExit,
         ProcessHandle, ProcessInputChunk, ProcessOutputChunk, ProcessOutputStream, RequestId,
-        RuntimeSessionId, RuntimeTurnId, ScopedTaskService, SessionCleanupRequest,
-        SessionResumeBinding, TurnRequest, WorkingResourceRef,
+        RuntimeSessionId, RuntimeTurnId, ScopedTaskService, SessionCleanupRequest, TurnRequest,
     };
 
     struct EchoingWireProcess {
@@ -856,15 +827,7 @@ fn sidecar_long_caller_ids_produce_bounded_wire_command_ids() {
         .expect("pump task spawns");
 
     let active: super::ActiveSlot = Arc::new(Mutex::new(None));
-    let binding = SessionResumeBinding::new(
-        SessionRef::new("sidecar-long-ids").expect("session ref"),
-        ConfiguredInstanceId::new("pi.sidecar.inst").expect("instance id"),
-        host.clone(),
-        ModelRouteId::new("pi.route").expect("route id"),
-        ModelId::new("pi-model").expect("model id"),
-        WorkingResourceRef::new("workspace.main").expect("resource"),
-        SessionAccessPolicy::read_only(),
-    );
+    let binding = test_binding("sidecar-long-ids");
     let (guardian, _task_host) = test_guardian(
         &services,
         &active,
@@ -1015,15 +978,7 @@ fn sidecar_long_caller_ids_produce_bounded_wire_command_ids() {
         )
         .expect("mixed pump task spawns");
     let mixed_active: super::ActiveSlot = Arc::new(Mutex::new(None));
-    let mixed_binding = SessionResumeBinding::new(
-        SessionRef::new("sidecar-mixed-ids").expect("session ref"),
-        ConfiguredInstanceId::new("pi.sidecar.inst").expect("instance id"),
-        mixed_host.clone(),
-        ModelRouteId::new("pi.route").expect("route id"),
-        ModelId::new("pi-model").expect("model id"),
-        WorkingResourceRef::new("workspace.main").expect("resource"),
-        SessionAccessPolicy::read_only(),
-    );
+    let mixed_binding = test_binding("sidecar-mixed-ids");
     let (guardian, _mixed_task_host) = test_guardian(
         &mixed_services,
         &mixed_active,

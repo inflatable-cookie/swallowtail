@@ -117,9 +117,11 @@ session id. The consumer owns selection, persistence, duplicate handling, and
 when to repeat discovery. Swallowtail never scans other projects or
 directories and never starts, stops, or updates the attached server.
 
-For restart continuity, export the issued binding with
-`SessionResumeBinding::export_persisted(prepared_session.plan())` and store the
-opaque bytes with the consumer thread. After restart, re-prepare the exact
+For restart continuity, move the issued binding to the session plan with
+`binding.accepted_by(prepared_session.plan())`, export it with
+`export_persisted(prepared_session.plan())` and store the opaque bytes with the
+consumer thread. The binding as imported is frozen to the import plan and does
+not export under the session plan. After restart, re-prepare the exact
 OpenCode route and restore with `SessionResumeBinding::restore_persisted` using
 that plan, working resource, and access policy. Compaction retains the same
 OpenCode session identity. Invalid or drifted records fail before HTTP work and

@@ -7,9 +7,9 @@ use swallowtail_core::{
     PreflightPlan, ProviderSessionBindingOrigin, SafeDiagnostic, SessionAccessPolicy, SessionRef,
 };
 
-mod fingerprint;
+pub(super) mod fingerprint;
 
-use fingerprint::{attachment_fingerprint, resource_free_attachment_fingerprint};
+use fingerprint::attachment_fingerprint;
 
 const MAGIC: &[u8; 16] = b"SWST-RESUME-BIND";
 const VERSION: u16 = 1;
@@ -104,20 +104,17 @@ impl fmt::Display for SessionResumeBindingPersistenceFailure {
 impl Error for SessionResumeBindingPersistenceFailure {}
 
 impl SessionResumeBinding {
-    /// Exports this binding only under the exact plan which issued or accepted it.
+    /// Exports this binding only under a plan matching the one which issued or
+    /// accepted it.
     pub fn export_persisted(
         &self,
         plan: &PreflightPlan,
     ) -> Result<PersistedSessionResumeBinding, SessionResumeBindingPersistenceFailure> {
-        let fingerprint = match self.working_resource.as_ref() {
-            Some(resource) if self.matches_attachment(plan, resource, &self.access_policy) => {
-                attachment_fingerprint(plan, resource, &self.access_policy)?
-            }
-            None if self.matches_resource_free_attachment(plan, &self.access_policy) => {
-                resource_free_attachment_fingerprint(plan, &self.access_policy)?
-            }
-            _ => return Err(attachment_mismatch()),
-        };
+        let current =
+            attachment_fingerprint(plan, self.working_resource.as_ref(), &self.access_policy);
+        if current != self.issued.0 {
+            return Err(attachment_mismatch());
+        }
         let provider = self.provider_session_ref.as_provider_value().as_bytes();
         if provider.is_empty() || provider.len() > MAXIMUM_PROVIDER_REFERENCE_BYTES {
             return Err(oversized());
@@ -131,7 +128,7 @@ impl SessionResumeBinding {
         payload.extend_from_slice(&provider_len.to_be_bytes());
         payload.extend_from_slice(provider);
         payload.push(origin_tag(self.origin));
-        payload.extend_from_slice(&fingerprint);
+        payload.extend_from_slice(&self.issued.0);
         let digest = Sha256::digest(&payload);
         payload.extend_from_slice(&digest);
         PersistedSessionResumeBinding::from_bytes(payload)
@@ -145,32 +142,19 @@ impl SessionResumeBinding {
         access_policy: &SessionAccessPolicy,
     ) -> Result<Self, SessionResumeBindingPersistenceFailure> {
         let decoded = decode_record(record.as_bytes())?;
-        let current = attachment_fingerprint(plan, working_resource, access_policy)?;
+        let current = attachment_fingerprint(plan, Some(working_resource), access_policy);
         if decoded.fingerprint != current {
             return Err(attachment_mismatch());
         }
         let provider_session_ref =
             SessionRef::new(decoded.provider_session_ref).map_err(|_| invalid_encoding())?;
-        let binding = match (plan.model_route_id(), plan.model_id()) {
-            (Some(model_route_id), Some(model_id)) => Self::new(
-                provider_session_ref,
-                plan.instance_id().clone(),
-                plan.execution_host_id().clone(),
-                model_route_id.clone(),
-                model_id.clone(),
-                working_resource.clone(),
-                access_policy.clone(),
-            ),
-            (None, None) => Self::without_model(
-                provider_session_ref,
-                plan.instance_id().clone(),
-                plan.execution_host_id().clone(),
-                working_resource.clone(),
-                access_policy.clone(),
-            ),
-            _ => return Err(attachment_mismatch()),
-        };
-        Ok(binding.with_origin(decoded.origin))
+        Ok(Self::new(
+            plan,
+            provider_session_ref,
+            working_resource.clone(),
+            access_policy.clone(),
+        )
+        .with_origin(decoded.origin))
     }
 
     /// Restores a binding only when the current route is explicitly resource-free.
@@ -180,24 +164,16 @@ impl SessionResumeBinding {
         access_policy: &SessionAccessPolicy,
     ) -> Result<Self, SessionResumeBindingPersistenceFailure> {
         let decoded = decode_record(record.as_bytes())?;
-        let current = resource_free_attachment_fingerprint(plan, access_policy)?;
+        let current = attachment_fingerprint(plan, None, access_policy);
         if decoded.fingerprint != current {
             return Err(attachment_mismatch());
         }
         let provider_session_ref =
             SessionRef::new(decoded.provider_session_ref).map_err(|_| invalid_encoding())?;
-        let binding = match (plan.model_route_id(), plan.model_id()) {
-            (Some(model_route_id), Some(model_id)) => Self::resource_free(
-                provider_session_ref,
-                plan.instance_id().clone(),
-                plan.execution_host_id().clone(),
-                model_route_id.clone(),
-                model_id.clone(),
-                access_policy.clone(),
-            ),
-            _ => return Err(attachment_mismatch()),
-        };
-        Ok(binding.with_origin(decoded.origin))
+        Ok(
+            Self::resource_free(plan, provider_session_ref, access_policy.clone())
+                .with_origin(decoded.origin),
+        )
     }
 }
 

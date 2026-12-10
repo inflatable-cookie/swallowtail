@@ -1,4 +1,3 @@
-use super::{SessionResumeBindingPersistenceFailure, attachment_mismatch};
 use crate::WorkingResourceRef;
 use sha2::{Digest, Sha256};
 use swallowtail_core::{
@@ -7,35 +6,19 @@ use swallowtail_core::{
     ProviderRequestPolicy, ResourceAccess, SessionAccessPolicy, SessionProviderStatePolicy,
 };
 
-pub(super) fn attachment_fingerprint(
-    plan: &PreflightPlan,
-    working_resource: &WorkingResourceRef,
-    access_policy: &SessionAccessPolicy,
-) -> Result<[u8; 32], SessionResumeBindingPersistenceFailure> {
-    attachment_fingerprint_inner(plan, Some(working_resource), access_policy)
-}
-
-pub(super) fn resource_free_attachment_fingerprint(
-    plan: &PreflightPlan,
-    access_policy: &SessionAccessPolicy,
-) -> Result<[u8; 32], SessionResumeBindingPersistenceFailure> {
-    attachment_fingerprint_inner(plan, None, access_policy)
-}
-
-fn attachment_fingerprint_inner(
+/// Digests every attachment dimension a durable binding freezes (Contract 017).
+pub(in crate::session_binding) fn attachment_fingerprint(
     plan: &PreflightPlan,
     working_resource: Option<&WorkingResourceRef>,
     access_policy: &SessionAccessPolicy,
-) -> Result<[u8; 32], SessionResumeBindingPersistenceFailure> {
-    let model = match (
-        plan.model_route_id(),
-        plan.model_route_revision(),
-        plan.model_id(),
-    ) {
-        (Some(route), Some(revision), Some(model)) => Some((route, revision, model)),
-        (None, None, None) => None,
-        _ => return Err(attachment_mismatch()),
-    };
+) -> [u8; 32] {
+    // All three come from the one bound model route, so they are present or
+    // absent together.
+    let model = plan
+        .model_route_id()
+        .zip(plan.model_route_revision())
+        .zip(plan.model_id())
+        .map(|((route, revision), model)| (route, revision, model));
     let mut digest = Sha256::new();
     digest.update(match (model.is_some(), working_resource.is_some()) {
         (true, true) => b"swallowtail.session-resume-binding.attachment.v1".as_slice(),
@@ -85,7 +68,7 @@ fn attachment_fingerprint_inner(
         plan.requirements().session_provider_state_policy(),
     );
     hash_optional_harness_configuration(&mut digest, plan.harness_configuration_posture());
-    Ok(digest.finalize().into())
+    digest.finalize().into()
 }
 
 fn hash_access_policy(digest: &mut Sha256, policy: &SessionAccessPolicy) {

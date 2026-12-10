@@ -11,7 +11,9 @@ use crate::{
 use std::collections::BTreeSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
-use swallowtail_core::{Diagnostic, ExecutionHostId, HostServiceKind, SafeDiagnostic};
+use swallowtail_core::{
+    Diagnostic, ExecutionHostId, HostServiceKind, IdiomSourceRef, SafeDiagnostic,
+};
 use swallowtail_idioms::{IdiomSignal, IdiomSink, IdiomSource};
 
 /// Explicit host-service registry supplied to runtime roles.
@@ -33,7 +35,7 @@ pub struct HostServices {
     attachment: Option<Arc<dyn AttachmentService>>,
     schema: Option<Arc<dyn SchemaService>>,
     diagnostic_observer: Option<Arc<dyn DiagnosticObserver>>,
-    idiom_source: Option<Arc<dyn IdiomSource>>,
+    idiom_source: Option<(IdiomSourceRef, Arc<dyn IdiomSource>)>,
     idiom_recorder: Option<Arc<dyn IdiomSink>>,
     url_open: Option<Arc<dyn UrlOpenService>>,
     loopback_callback: Option<Arc<dyn LoopbackCallbackService>>,
@@ -166,10 +168,16 @@ impl HostServices {
         self
     }
 
-    /// Registers the opt-in idiom selection source.
+    /// Registers the opt-in idiom selection source under its stable reference.
+    ///
+    /// A session option reaches this source only by naming the same reference.
     #[must_use]
-    pub fn with_idiom_source(mut self, service: Arc<dyn IdiomSource>) -> Self {
-        self.idiom_source = Some(service);
+    pub fn with_idiom_source(
+        mut self,
+        source_ref: IdiomSourceRef,
+        service: Arc<dyn IdiomSource>,
+    ) -> Self {
+        self.idiom_source = Some((source_ref, service));
         self
     }
 
@@ -298,7 +306,13 @@ impl HostServices {
     /// Returns the idiom selection source when registered.
     #[must_use]
     pub fn idiom_source(&self) -> Option<&Arc<dyn IdiomSource>> {
-        self.idiom_source.as_ref()
+        self.idiom_source.as_ref().map(|(_, service)| service)
+    }
+
+    /// Returns the reference the idiom source was registered under.
+    #[must_use]
+    pub fn idiom_source_ref(&self) -> Option<&IdiomSourceRef> {
+        self.idiom_source.as_ref().map(|(source_ref, _)| source_ref)
     }
 
     /// Returns the fail-soft idiom recorder when registered.

@@ -59,7 +59,8 @@ impl IdiomSource for StaticRulesSource {
 ///
 /// This is the host-facing delivery seam: a consumer calls it when preparing
 /// a session and receives a bounded `IdiomSet` to map into its own prompt
-/// layer. The mechanism never composes or mutates prompt text.
+/// layer. The result never exceeds `maximum`, whatever the source returns.
+/// The mechanism never composes or mutates prompt text.
 ///
 /// Headless posture: headless routes have no accept/reject loop, so they
 /// receive static rules only; any learned layer stays opt-in where a
@@ -72,7 +73,7 @@ pub fn prepare_session_idioms(
     maximum: usize,
 ) -> IdiomSet {
     let context = IdiomContext::new(scope, at, maximum);
-    source.select(&context)
+    source.select(&context).bounded_to(maximum)
 }
 
 #[cfg(test)]
@@ -136,6 +137,28 @@ mod tests {
             .map(|value| value.id().as_str())
             .collect();
         assert_eq!(ids, vec!["user", "proj"]);
+    }
+
+    struct OverReturningSource(Vec<Idiom>);
+
+    impl IdiomSource for OverReturningSource {
+        fn select(&self, _context: &IdiomContext) -> crate::IdiomSet {
+            crate::IdiomSet::new(self.0.clone(), false)
+        }
+    }
+
+    #[test]
+    fn delivery_seam_enforces_the_callers_bound_on_a_source() {
+        let source = OverReturningSource(vec![
+            idiom("first", IdiomScope::User, 10),
+            idiom("second", IdiomScope::User, 90),
+        ]);
+
+        let set = prepare_session_idioms(&source, IdiomScope::Project, at(0), 1);
+
+        assert_eq!(set.len(), 1, "a source cannot widen the bound");
+        assert_eq!(set.idioms()[0].id().as_str(), "first");
+        assert!(set.is_truncated());
     }
 
     #[test]

@@ -18,13 +18,8 @@ pub(crate) fn session_resume_binding_for(
     working_resource: WorkingResourceRef,
 ) -> SessionResumeBinding {
     SessionResumeBinding::new(
+        plan,
         SessionRef::new(provider_ref).expect("provider session ref is valid"),
-        plan.instance_id().clone(),
-        plan.execution_host_id().clone(),
-        plan.model_route_id()
-            .expect("session plan has a model route")
-            .clone(),
-        plan.model_id().expect("session plan has a model").clone(),
         working_resource,
         SessionAccessPolicy::read_only(),
     )

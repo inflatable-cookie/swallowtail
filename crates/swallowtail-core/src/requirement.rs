@@ -13,7 +13,7 @@ use crate::observable_activity::{
     ActivityLifecycleFidelity, ActivityUnknownEventPosture, SubagentControlActionKind,
     SubagentObservationFidelity,
 };
-use crate::runtime_identity::AccessProfileId;
+use crate::runtime_identity::{AccessProfileId, IdiomSourceRef};
 use crate::session_access::{ResourceAccess, ResourceRepresentation};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -163,6 +163,10 @@ pub enum CapabilityConstraint {
     ObservableSubagentControlAction(SubagentControlActionKind),
     /// Posture for provider activity events outside the known vocabulary.
     ObservableActivityUnknownEventPosture(ActivityUnknownEventPosture),
+    /// Idiom source fixed for the session idioms option.
+    IdiomSource(IdiomSourceRef),
+    /// Maximum idioms the session idioms option may deliver.
+    IdiomMaximum(u64),
     /// Provider-namespaced constraint outside the common vocabulary.
     Named(NamedCapabilityConstraint),
 }

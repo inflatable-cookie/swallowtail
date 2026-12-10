@@ -384,10 +384,6 @@ fn with_cleanup(
     result
 }
 
-#[expect(
-    clippy::expect_used,
-    reason = "invariant established by validation earlier on this path"
-)]
 pub(super) fn session_binding(
     plan: &PreflightPlan,
     session_ref: &str,
@@ -401,13 +397,8 @@ pub(super) fn session_binding(
         )
     })?;
     Ok(SessionResumeBinding::new(
+        plan,
         provider_ref,
-        plan.instance_id().clone(),
-        plan.execution_host_id().clone(),
-        plan.model_route_id()
-            .expect("validated sidecar model route")
-            .clone(),
-        plan.model_id().expect("validated sidecar model").clone(),
         working_resource.clone(),
         access_policy.clone(),
     ))

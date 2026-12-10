@@ -1,4 +1,5 @@
-use swallowtail_idioms::{IdiomContext, IdiomScope, IdiomSet, Provenance};
+use swallowtail_core::{Capability, CapabilityConstraint, CapabilityRequirement, IdiomSourceRef};
+use swallowtail_idioms::{IdiomScope, IdiomSet, Provenance, prepare_session_idioms};
 
 use crate::content::OperationContent;
 use crate::host_registry::HostServices;
@@ -7,21 +8,52 @@ use crate::session_options::SessionOptions;
 /// Default maximum bytes for one folded idioms block.
 pub const DEFAULT_MAX_FOLD_BYTES: usize = 8192;
 
+/// Runtime monotonic ticks are nanoseconds; idiom ticks are whole seconds.
+const NANOSECONDS_PER_SECOND: u64 = 1_000_000_000;
+
 /// Bounded idioms selection option bound into a prepared plan (Contract
 /// 056).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct IdiomSessionOption {
+    source: IdiomSourceRef,
     scope: IdiomScope,
     maximum: usize,
 }
 
 impl IdiomSessionOption {
     /// Creates an idioms option after rejecting a zero maximum.
-    pub fn new(scope: IdiomScope, maximum: usize) -> Result<Self, ZeroIdiomMaximum> {
+    pub fn new(
+        source: IdiomSourceRef,
+        scope: IdiomScope,
+        maximum: usize,
+    ) -> Result<Self, ZeroIdiomMaximum> {
         if maximum == 0 {
             return Err(ZeroIdiomMaximum);
         }
-        Ok(Self { scope, maximum })
+        Ok(Self {
+            source,
+            scope,
+            maximum,
+        })
+    }
+
+    /// Returns the reference of the registered source to select from.
+    #[must_use]
+    pub const fn source(&self) -> &IdiomSourceRef {
+        &self.source
+    }
+
+    /// Returns the requirement which fixes this option's source and maximum
+    /// into a prepared plan.
+    #[must_use]
+    pub fn capability_requirement(&self) -> CapabilityRequirement {
+        CapabilityRequirement::new(
+            Capability::IdiomsSessionOption,
+            [
+                CapabilityConstraint::IdiomSource(self.source.clone()),
+                CapabilityConstraint::IdiomMaximum(u64::try_from(self.maximum).unwrap_or(u64::MAX)),
+            ],
+        )
     }
 
     /// Returns the session scope used for selection.
@@ -49,13 +81,13 @@ impl std::fmt::Display for ZeroIdiomMaximum {
 
 impl std::error::Error for ZeroIdiomMaximum {}
 
-/// The idioms opt-in was requested but no source is registered on the host.
+/// The idioms opt-in names a source the host has not registered.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct IdiomSourceUnavailable;
 
 impl std::fmt::Display for IdiomSourceUnavailable {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("idioms session option requires a registered idiom source")
+        formatter.write_str("idioms session option requires its idiom source to be registered")
     }
 }
 
@@ -175,9 +207,10 @@ pub fn append_folded_idioms(
 /// Resolves the complete developer-instructions value for one session.
 ///
 /// Without an idioms option this passes the consumer-supplied instructions
-/// through unchanged. With the opt-in, the registered source must exist and
-/// the selected set is folded after the consumer text under the fixed rule.
-/// Missing source fails closed before any provider work (Contract 056).
+/// through unchanged. With the opt-in, the source it names must be registered,
+/// and at most the option's maximum of its idioms is folded after the consumer
+/// text under the fixed rule. A missing or different source fails closed before
+/// any provider work (Contract 056).
 pub fn resolve_idiom_instructions(
     services: &HostServices,
     options: &SessionOptions,
@@ -185,13 +218,22 @@ pub fn resolve_idiom_instructions(
     let Some(idiom_option) = options.idioms() else {
         return Ok(options.developer_instructions().cloned());
     };
-    let Some(source) = services.idiom_source() else {
+    let Some(source) = services
+        .idiom_source()
+        .filter(|_| services.idiom_source_ref() == Some(idiom_option.source()))
+    else {
         return Err(IdiomSourceUnavailable);
     };
-    let now_ticks = services.time().map(|time| time.now().ticks()).unwrap_or(0);
-    let now = swallowtail_idioms::MonotonicInstant::from_ticks(now_ticks);
-    let context = IdiomContext::new(idiom_option.scope().clone(), now, idiom_option.maximum());
-    let folded = fold_idioms(&source.select(&context));
+    let now_seconds = services
+        .time()
+        .map_or(0, |time| time.now().ticks() / NANOSECONDS_PER_SECOND);
+    let selected = prepare_session_idioms(
+        source.as_ref(),
+        idiom_option.scope().clone(),
+        swallowtail_idioms::MonotonicInstant::from_ticks(now_seconds),
+        idiom_option.maximum(),
+    );
+    let folded = fold_idioms(&selected);
     Ok(append_folded_idioms(
         options.developer_instructions().cloned(),
         folded,
@@ -227,14 +269,124 @@ mod tests {
         .expect("idiom")
     }
 
+    fn source_ref() -> swallowtail_core::IdiomSourceRef {
+        swallowtail_core::IdiomSourceRef::new("fixture.rules").expect("source ref")
+    }
+
+    fn option(maximum: usize) -> IdiomSessionOption {
+        IdiomSessionOption::new(source_ref(), IdiomScope::Project, maximum).expect("option")
+    }
+
+    struct FixedClock(u64);
+
+    impl crate::TimeService for FixedClock {
+        fn now(&self) -> crate::MonotonicInstant {
+            crate::MonotonicInstant::from_ticks(self.0)
+        }
+
+        fn wait_until(
+            &self,
+            _: crate::Deadline,
+        ) -> crate::BoxFuture<'static, crate::DeadlineObservation> {
+            Box::pin(std::future::pending())
+        }
+    }
+
+    #[test]
+    fn a_runtime_clock_in_nanoseconds_decays_idioms_in_seconds() {
+        let recent = idiom(
+            "decaying",
+            IdiomScope::Project,
+            IdiomConstraint::text("prefer the decaying rule").expect("constraint"),
+            90,
+        );
+        let steady = Idiom::with_half_life(
+            IdiomId::new("steady").expect("id"),
+            IdiomScope::Project,
+            IdiomConstraint::text("prefer the steady rule").expect("constraint"),
+            50,
+            at(0),
+            u64::MAX,
+            Provenance::Static(BoundedText::new("team rules").expect("bounded source")),
+        )
+        .expect("idiom");
+        let services = HostServices::new(
+            swallowtail_core::ExecutionHostId::new("fixture.host").expect("host id"),
+        )
+        // Ten seconds, far inside the one-day half-life.
+        .with_time(std::sync::Arc::new(FixedClock(10_000_000_000)))
+        .with_idiom_source(
+            source_ref(),
+            std::sync::Arc::new(swallowtail_idioms::StaticRulesSource::new(vec![
+                steady, recent,
+            ])),
+        );
+        let options = crate::SessionOptions::default().with_idioms(option(1));
+
+        let resolved = super::resolve_idiom_instructions(&services, &options)
+            .expect("registered source resolves")
+            .expect("one idiom folds");
+
+        assert_eq!(
+            resolved.as_str(),
+            "[idioms]\n[project static] prefer the decaying rule"
+        );
+    }
+
+    #[test]
+    fn a_source_cannot_exceed_the_options_maximum() {
+        let set = IdiomSet::new(
+            ["first", "second"]
+                .map(|id| {
+                    idiom(
+                        id,
+                        IdiomScope::Project,
+                        IdiomConstraint::text(id).expect("constraint"),
+                        90,
+                    )
+                })
+                .into(),
+            false,
+        );
+        let services = HostServices::new(
+            swallowtail_core::ExecutionHostId::new("fixture.host").expect("host id"),
+        )
+        .with_idiom_source(source_ref(), std::sync::Arc::new(FixedSource(set)));
+        let options = crate::SessionOptions::default().with_idioms(option(1));
+
+        let resolved = super::resolve_idiom_instructions(&services, &options)
+            .expect("registered source resolves")
+            .expect("one idiom folds");
+
+        assert_eq!(resolved.as_str(), "[idioms]\n[project static] first");
+    }
+
+    #[test]
+    fn resolve_fails_closed_when_another_source_is_registered() {
+        let services = HostServices::new(
+            swallowtail_core::ExecutionHostId::new("fixture.host").expect("host id"),
+        )
+        .with_idiom_source(
+            swallowtail_core::IdiomSourceRef::new("fixture.other").expect("source ref"),
+            std::sync::Arc::new(FixedSource(IdiomSet::default())),
+        );
+        let options = crate::SessionOptions::default().with_idioms(option(8));
+
+        assert_eq!(
+            super::resolve_idiom_instructions(&services, &options).expect_err("wrong source"),
+            super::IdiomSourceUnavailable
+        );
+    }
+
     #[test]
     fn session_option_rejects_zero_maximum() {
         assert_eq!(
-            IdiomSessionOption::new(IdiomScope::Project, 0).expect_err("zero maximum"),
+            IdiomSessionOption::new(source_ref(), IdiomScope::Project, 0)
+                .expect_err("zero maximum"),
             ZeroIdiomMaximum
         );
         assert_eq!(
-            IdiomSessionOption::new(IdiomScope::Project, 8)
+            IdiomSessionOption::new(source_ref(), IdiomScope::Project, 8)
                 .expect("option")
                 .maximum(),
             8
@@ -391,8 +543,7 @@ mod tests {
         let services = HostServices::new(
             swallowtail_core::ExecutionHostId::new("fixture.host").expect("host id"),
         );
-        let options = crate::SessionOptions::default()
-            .with_idioms(IdiomSessionOption::new(IdiomScope::Project, 8).expect("option"));
+        let options = crate::SessionOptions::default().with_idioms(option(8));
         assert_eq!(
             super::resolve_idiom_instructions(&services, &options).expect_err("no source"),
             super::IdiomSourceUnavailable
@@ -413,11 +564,11 @@ mod tests {
         let services = HostServices::new(
             swallowtail_core::ExecutionHostId::new("fixture.host").expect("host id"),
         )
-        .with_idiom_source(std::sync::Arc::new(FixedSource(set)));
+        .with_idiom_source(source_ref(), std::sync::Arc::new(FixedSource(set)));
         let instructions = OperationContent::new("consumer guidance".to_owned()).expect("content");
         let options = crate::SessionOptions::default()
             .with_developer_instructions(instructions)
-            .with_idioms(IdiomSessionOption::new(IdiomScope::Project, 8).expect("option"));
+            .with_idioms(option(8));
         let resolved = super::resolve_idiom_instructions(&services, &options)
             .expect("a registered source resolves");
         assert_eq!(

@@ -2,7 +2,7 @@
 
 Status: accepted
 Owner: Tom
-Updated: 2026-08-09
+Updated: 2026-12-10
 
 ## Purpose
 
@@ -35,7 +35,8 @@ The execution-host service set gains two optional ports on the
 - `IdiomRecorder::record(signal)` — fail-soft signal sink; no registered
   recorder means no recording, never a failure
 
-Both are registered once at host construction. Selection and recording
+The source is registered under an opaque `IdiomSourceRef`. Both are
+registered once at host construction. Selection and recording
 errors never change terminal status, classification, or cleanup truth.
 
 ## Session Option
@@ -47,7 +48,10 @@ errors never change terminal status, classification, or cleanup truth.
 
 The field is bound into the immutable prepared plan (Contract 037): source
 identity and maximum are fixed before provider work and mismatched plans
-reject before execution.
+reject before execution. The runtime refuses a host whose registered source
+has another reference, and delivers at most the maximum even when the source
+returns more. The host clock reaches the source in whole seconds (Contract
+055).
 
 ## Fold Rule
 

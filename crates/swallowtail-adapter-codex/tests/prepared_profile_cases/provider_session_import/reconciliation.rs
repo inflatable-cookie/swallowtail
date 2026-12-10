@@ -6,15 +6,7 @@ fn exact_interrupted_turn_reconciliation_projects_active_and_terminal_truth() {
         .prepare_read_only_session(session_input("reconciliation-session"))
         .expect("read-only session prepares");
     let session_plan = session.plan();
-    let binding = SessionResumeBinding::new(
-        swallowtail_core::SessionRef::new("thread-provider-import").unwrap(),
-        session_plan.instance_id().clone(),
-        session_plan.execution_host_id().clone(),
-        session_plan.model_route_id().unwrap().clone(),
-        session_plan.model_id().unwrap().clone(),
-        working_resource(),
-        session.request().access_policy().clone(),
-    );
+    let binding = SessionResumeBinding::new(session_plan,swallowtail_core::SessionRef::new("thread-provider-import").unwrap(),working_resource(),session.request().access_policy().clone());
     for (provider_turn, expected) in [
         ("turn-1", swallowtail_runtime::InterruptedTurnState::Active),
         (
@@ -117,15 +109,7 @@ fn active_codex_reconciliation_is_observed_without_starting_prepared_load() {
         .prepare_read_only_session(session_input("settled-load-session"))
         .expect("read-only session prepares");
     let plan = session.plan();
-    let binding = SessionResumeBinding::new(
-        swallowtail_core::SessionRef::new("thread-provider-import").unwrap(),
-        plan.instance_id().clone(),
-        plan.execution_host_id().clone(),
-        plan.model_route_id().unwrap().clone(),
-        plan.model_id().unwrap().clone(),
-        working_resource(),
-        session.request().access_policy().clone(),
-    );
+    let binding = SessionResumeBinding::new(plan,swallowtail_core::SessionRef::new("thread-provider-import").unwrap(),working_resource(),session.request().access_policy().clone());
     let reconciliation = prepared_app
         .prepare_session_reconciliation(
             CodexSessionReconciliationInput::new(

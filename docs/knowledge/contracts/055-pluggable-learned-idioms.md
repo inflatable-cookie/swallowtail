@@ -2,7 +2,7 @@
 
 Status: accepted
 Owner: Tom
-Updated: 2026-08-09
+Updated: 2026-12-10
 
 ## Purpose
 
@@ -54,7 +54,8 @@ registry data through the record constructors before assembling a package.
 `Confidence` stores a value in `0..=100` and an `as-of` monotonic time.
 Effective confidence is a pure deterministic function of stored value,
 elapsed time, and one fixed decay rate; the same record and elapsed time
-always yield the same effective confidence. Fixture clocks pin decay in
+always yield the same effective confidence. One tick of idioms time is one
+second. Fixture clocks pin decay in
 conformance tests.
 
 Merge operates on effective confidence at merge time with deterministic

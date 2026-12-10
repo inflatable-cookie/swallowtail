@@ -1,8 +1,8 @@
 use crate::time::MonotonicInstant;
 use std::fmt;
 
-/// Default decay half-life in host monotonic ticks (one day at second
-/// granularity; hosts choose a tick unit and may pass their own half-life).
+/// Default decay half-life: one day, in whole-second monotonic ticks. A record
+/// may carry its own half-life.
 pub const DEFAULT_DECAY_HALF_LIFE_TICKS: u64 = 86_400;
 
 /// Maximum halvings applied before effective confidence floors at zero.
@@ -75,7 +75,7 @@ impl Confidence {
         self.as_of
     }
 
-    /// Returns the fixed decay half-life in host monotonic ticks.
+    /// Returns the fixed decay half-life in whole-second ticks.
     #[must_use]
     pub const fn half_life_ticks(self) -> u64 {
         self.half_life_ticks

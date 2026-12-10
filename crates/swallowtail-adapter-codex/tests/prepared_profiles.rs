@@ -214,16 +214,19 @@ fn idioms_session_option_binds_into_the_plan_and_folds_into_developer_instructio
         BoundedText, Idiom, IdiomConstraint, IdiomId, IdiomScope, MonotonicInstant as IdiomClock,
         Provenance, StaticRulesSource,
     };
-    use swallowtail_runtime::IdiomSessionOption;
+    use swallowtail_runtime::{IdiomSessionOption, InteractiveSessionDriver};
     use swallowtail_testkit::assert_idioms_route_opt_in_contract;
 
     assert_idioms_route_opt_in_contract();
 
     let recording = RecordingHostServices::default();
     let prepared_app = prepared(CodexPreparedDriver::AppServer, "0.145.0", &recording, false);
+    let rules = swallowtail_core::IdiomSourceRef::new("fixture.rules").unwrap();
+    let idioms =
+        |maximum| IdiomSessionOption::new(rules.clone(), IdiomScope::Project, maximum).unwrap();
     let options = SessionOptions::default()
         .with_developer_instructions(OperationContent::new("consumer text").unwrap())
-        .with_idioms(IdiomSessionOption::new(IdiomScope::Project, 8).unwrap());
+        .with_idioms(idioms(8));
     let session = prepared_app
         .prepare_read_only_session(CodexSessionProfileInput::new(
             RequestId::new("idioms-session").unwrap(),
@@ -238,8 +241,8 @@ fn idioms_session_option_binds_into_the_plan_and_folds_into_developer_instructio
             .plan()
             .requirements()
             .capabilities()
-            .any(|requirement| requirement.capability() == Capability::IdiomsSessionOption),
-        "the prepared plan must bind the idioms session option"
+            .any(|requirement| *requirement == idioms(8).capability_requirement()),
+        "the prepared plan must fix the idiom source and maximum"
     );
 
     let rule = Idiom::new(
@@ -254,9 +257,38 @@ fn idioms_session_option_binds_into_the_plan_and_folds_into_developer_instructio
     let source = StaticRulesSource::new(vec![rule]);
 
     let (process, state) = ScriptedAppServer::new(AppServerMode::CompleteTurn);
-    let services = host_services(process).with_idiom_source(Arc::new(source));
+    let services = host_services(process).with_idiom_source(rules.clone(), Arc::new(source));
     let handle = block_on(session.open_session(services.clone())).expect("prepared session opens");
     let _ = block_on(support::close_session(handle, services));
+
+    let other_source = swallowtail_core::IdiomSourceRef::new("fixture.other").unwrap();
+    for drifted in [
+        idioms(9),
+        IdiomSessionOption::new(other_source, IdiomScope::Project, 8).unwrap(),
+    ] {
+        let (process, drifted_state) = ScriptedAppServer::new(AppServerMode::CompleteTurn);
+        let request = swallowtail_runtime::OpenSessionRequest::from_plan(
+            session.plan(),
+            RequestId::new("idioms-drifted").unwrap(),
+            working_resource(),
+            None,
+        )
+        .unwrap()
+        .with_options(SessionOptions::default().with_idioms(drifted));
+        let error = block_on(
+            swallowtail_adapter_codex::CodexAppServerDriver::new(
+                EnvironmentRef::new("codex-saved-login").unwrap(),
+            )
+            .open_session(session.plan().clone(), request, host_services(process)),
+        )
+        .err()
+        .expect("options drifting from the plan are rejected");
+        assert_eq!(
+            error.diagnostic().code(),
+            "swallowtail.codex.app_server.preflight_mismatch"
+        );
+        assert!(!drifted_state.started());
+    }
 
     let start = state
         .messages()

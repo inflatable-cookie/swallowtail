@@ -36,9 +36,11 @@ particular, Codex exec and Kimi headless do not become import routes.
    cross-resource, cross-host, or cross-version candidate returns no binding.
 7. Pass the returned ordinary `SessionResumeBinding` to the matching prepared
    session's `load_session` for bounded ordered replay.
-8. After the consumer persists its local projection, export the binding with
-   `SessionResumeBinding::export_persisted(prepared_session.plan())` and store
-   the returned opaque bytes with the local thread mapping.
+8. After the consumer persists its local projection, export the loaded
+   handle's `resume_binding()` with
+   `export_persisted(prepared_session.plan())` and store the returned opaque
+   bytes with the local thread mapping. The imported binding itself is frozen
+   to the import plan, so it does not export under the session plan.
 9. Continue through the loaded handle or call `resume_session` when replay is
    not needed.
 

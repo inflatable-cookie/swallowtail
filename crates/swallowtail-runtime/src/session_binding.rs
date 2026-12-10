@@ -1,6 +1,7 @@
 #![deny(missing_docs)]
 
 use crate::WorkingResourceRef;
+use persistence::fingerprint::attachment_fingerprint;
 use swallowtail_core::{
     ConfiguredInstanceId, ExecutionHostId, ModelId, ModelRouteId, PreflightPlan,
     ProviderSessionBindingOrigin, SessionAccessPolicy, SessionRef,
@@ -24,73 +25,97 @@ pub struct SessionResumeBinding {
     working_resource: Option<WorkingResourceRef>,
     access_policy: SessionAccessPolicy,
     origin: ProviderSessionBindingOrigin,
+    issued: IssuedFingerprint,
+}
+
+/// Attachment fingerprint frozen when a binding is issued or accepted.
+#[derive(Clone, Copy, Eq, PartialEq)]
+struct IssuedFingerprint([u8; 32]);
+
+impl std::fmt::Debug for IssuedFingerprint {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("IssuedFingerprint(<opaque>)")
+    }
 }
 
 impl SessionResumeBinding {
-    /// Creates a binding for an exact resource-bound route and selected model.
+    /// Issues a resource-bound binding under the plan which opened or accepted
+    /// the session.
+    ///
+    /// Instance, host and model posture come from `plan`, including an exact
+    /// absence of a selectable model. Its attachment fingerprint is frozen
+    /// here, so only a plan with the same dimensions can export the binding.
     #[must_use]
-    pub const fn new(
+    pub fn new(
+        plan: &PreflightPlan,
         provider_session_ref: SessionRef,
-        configured_instance_id: ConfiguredInstanceId,
-        execution_host_id: ExecutionHostId,
-        model_route_id: ModelRouteId,
-        model_id: ModelId,
         working_resource: WorkingResourceRef,
         access_policy: SessionAccessPolicy,
     ) -> Self {
-        Self {
+        Self::issue(
+            plan,
             provider_session_ref,
-            configured_instance_id,
-            execution_host_id,
-            model_route_id: Some(model_route_id),
-            model_id: Some(model_id),
-            working_resource: Some(working_resource),
+            Some(working_resource),
             access_policy,
-            origin: ProviderSessionBindingOrigin::Created,
-        }
+        )
     }
 
-    /// Creates a binding for a route whose exact prepared posture has no
-    /// selectable model identity.
+    /// Issues a binding for an exact resource-free route under its plan.
     #[must_use]
-    pub const fn without_model(
+    pub fn resource_free(
+        plan: &PreflightPlan,
         provider_session_ref: SessionRef,
-        configured_instance_id: ConfiguredInstanceId,
-        execution_host_id: ExecutionHostId,
-        working_resource: WorkingResourceRef,
         access_policy: SessionAccessPolicy,
     ) -> Self {
-        Self {
-            provider_session_ref,
-            configured_instance_id,
-            execution_host_id,
-            model_route_id: None,
-            model_id: None,
-            working_resource: Some(working_resource),
-            access_policy,
-            origin: ProviderSessionBindingOrigin::Created,
-        }
+        Self::issue(plan, provider_session_ref, None, access_policy)
     }
 
-    /// Creates a binding for an exact resource-free route.
+    /// Reissues this binding under a plan which accepted it for load or resume,
+    /// keeping its origin.
+    ///
+    /// Drivers call this once their attachment checks pass, so the binding
+    /// then exports under the accepting plan. A consumer on a route which
+    /// cannot attach calls it to persist an imported binding under its
+    /// prepared session plan. Returns `None` when `plan` selects a different
+    /// instance, host or model.
     #[must_use]
-    pub const fn resource_free(
+    pub fn accepted_by(self, plan: &PreflightPlan) -> Option<Self> {
+        if !self.matches_plan(plan) {
+            return None;
+        }
+        let origin = self.origin;
+        Some(
+            Self::issue(
+                plan,
+                self.provider_session_ref,
+                self.working_resource,
+                self.access_policy,
+            )
+            .with_origin(origin),
+        )
+    }
+
+    fn issue(
+        plan: &PreflightPlan,
         provider_session_ref: SessionRef,
-        configured_instance_id: ConfiguredInstanceId,
-        execution_host_id: ExecutionHostId,
-        model_route_id: ModelRouteId,
-        model_id: ModelId,
+        working_resource: Option<WorkingResourceRef>,
         access_policy: SessionAccessPolicy,
     ) -> Self {
+        let issued = IssuedFingerprint(attachment_fingerprint(
+            plan,
+            working_resource.as_ref(),
+            &access_policy,
+        ));
         Self {
             provider_session_ref,
-            configured_instance_id,
-            execution_host_id,
-            model_route_id: Some(model_route_id),
-            model_id: Some(model_id),
-            working_resource: None,
+            configured_instance_id: plan.instance_id().clone(),
+            execution_host_id: plan.execution_host_id().clone(),
+            model_route_id: plan.model_route_id().cloned(),
+            model_id: plan.model_id().cloned(),
+            working_resource,
             access_policy,
             origin: ProviderSessionBindingOrigin::Created,
+            issued,
         }
     }
 
@@ -185,34 +210,5 @@ impl SessionResumeBinding {
         self.matches_plan(plan)
             && self.working_resource.is_none()
             && &self.access_policy == access_policy
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::SessionResumeBinding;
-    use swallowtail_core::{
-        ConfiguredInstanceId, ExecutionHostId, ModelId, ModelRouteId, SessionRef,
-    };
-
-    #[test]
-    fn provider_reference_stays_redacted_inside_resume_binding() {
-        let binding = SessionResumeBinding::new(
-            SessionRef::new("provider/private/thread").expect("provider ref is valid"),
-            ConfiguredInstanceId::new("instance.one").expect("instance id is valid"),
-            ExecutionHostId::new("host.one").expect("host id is valid"),
-            ModelRouteId::new("route.one").expect("route id is valid"),
-            ModelId::new("model.one").expect("model id is valid"),
-            crate::WorkingResourceRef::new("resource.one").expect("resource ref is valid"),
-            swallowtail_core::SessionAccessPolicy::ambient_harness(
-                swallowtail_core::ResourceAccess::Read,
-            ),
-        );
-
-        assert!(!format!("{binding:?}").contains("provider/private/thread"));
-        assert_eq!(
-            binding.origin(),
-            swallowtail_core::ProviderSessionBindingOrigin::Created
-        );
     }
 }

@@ -36,8 +36,10 @@ impl OperationRequirements {
         self
     }
 
-    #[must_use]
     /// Replaces exact interface-version bindings required by the operation.
+    ///
+    /// Require at most one version per interface axis. Preflight rejects two.
+    #[must_use]
     pub fn with_interface_versions(
         mut self,
         versions: impl IntoIterator<Item = InterfaceVersionBinding>,

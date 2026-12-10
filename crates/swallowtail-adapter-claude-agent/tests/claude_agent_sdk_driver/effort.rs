@@ -272,11 +272,8 @@ fn open_and_resume_reject_missing_or_mismatched_reasoning_plan_constraints_befor
     let persistent_low_plan = persistent_low.plan().clone();
     let persistent_driver = persistent_low.low_level_driver();
     let binding = swallowtail_runtime::SessionResumeBinding::new(
+        &persistent_low_plan,
         swallowtail_core::SessionRef::new("claude-session-existing").expect("valid"),
-        persistent_low_plan.instance_id().clone(),
-        host,
-        persistent_low_plan.model_route_id().expect("route").clone(),
-        persistent_low_plan.model_id().expect("model").clone(),
         swallowtail_runtime::WorkingResourceRef::new("claude-agent-sdk.fixture.workspace")
             .expect("valid"),
         persistent_low.request().access_policy().clone(),

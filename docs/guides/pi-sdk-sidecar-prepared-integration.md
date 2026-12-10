@@ -43,6 +43,9 @@ configured-instance identity and revision, execution host, launch target,
 environment, credential, access profile, provider, model route, model,
 working-resource reference, and request identity.
 
+The prepared build currently synthesizes access readiness and authorization;
+explicit consumer access evidence is deferred to Nucleus lead `i-9d9f3f08`.
+
 For v2, provision the shipped `pi-sdk-sidecar-v2.mjs` asset in the launch
 recipe and call `with_wire(PiSdkSidecarWire::V2)` on the preparation input.
 For low-level session or catalogue preflight, use the descriptor for the

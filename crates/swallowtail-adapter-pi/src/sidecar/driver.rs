@@ -67,8 +67,8 @@ pub(super) struct PendingSession {
 impl PendingSession {
     /// Closes and joins the sidecar, then releases the resource and
     /// credential leases in contract order. Used when readiness fails.
-    pub(in crate::sidecar::driver) async fn abort(self) {
-        let _ = self.guardian.finish().await;
+    pub(in crate::sidecar::driver) async fn abort(self) -> swallowtail_runtime::CleanupOutcome {
+        self.guardian.finish().await
     }
 
     /// Builds the ready session handle, aborting the pending attachment when the
@@ -84,10 +84,13 @@ impl PendingSession {
             match RuntimeSessionId::new(format!("pi-sdk-sidecar:{}", self.request_id.as_str())) {
                 Ok(runtime_id) => runtime_id,
                 Err(_) => {
-                    self.abort().await;
-                    return Err(failure(
-                        "swallowtail.pi.sdk-sidecar.runtime_session_id_invalid",
-                        "Pi SDK sidecar runtime session id was invalid",
+                    let cleanup = self.abort().await;
+                    return Err(with_cleanup(
+                        failure(
+                            "swallowtail.pi.sdk-sidecar.runtime_session_id_invalid",
+                            "Pi SDK sidecar runtime session id was invalid",
+                        ),
+                        cleanup,
                     ));
                 }
             };
@@ -173,8 +176,8 @@ impl InteractiveSessionDriver for PiSdkSidecarDriver {
             {
                 Ok(session_ref) => session_ref,
                 Err(error) => {
-                    pending.abort().await;
-                    return Err(error);
+                    let cleanup = pending.abort().await;
+                    return Err(with_cleanup(error, cleanup));
                 }
             };
             if let Err(error) = crate::driver::run_before_deadline(
@@ -192,8 +195,8 @@ impl InteractiveSessionDriver for PiSdkSidecarDriver {
             )
             .await
             {
-                pending.abort().await;
-                return Err(error);
+                let cleanup = pending.abort().await;
+                return Err(with_cleanup(error, cleanup));
             }
             let binding = match session_binding(
                 &plan,
@@ -205,8 +208,8 @@ impl InteractiveSessionDriver for PiSdkSidecarDriver {
             ) {
                 Ok(binding) => binding,
                 Err(error) => {
-                    pending.abort().await;
-                    return Err(error);
+                    let cleanup = pending.abort().await;
+                    return Err(with_cleanup(error, cleanup));
                 }
             };
             let handle = pending
@@ -294,7 +297,7 @@ impl PiSdkSidecarDriver {
                 )
             })?;
         let mut guardian = CleanupGuardian::arm(&services, scope.clone())?;
-        let start = async {
+        let start: Result<_, RuntimeFailure> = async {
             guardian
                 .acquire_credential(&self.credential, plan.endpoint_audience())
                 .await?;
@@ -337,8 +340,8 @@ impl PiSdkSidecarDriver {
         let (connection, leased_cwd) = match start {
             Ok(started) => started,
             Err(error) => {
-                let _ = guardian.finish().await;
-                return Err(error);
+                let cleanup = guardian.finish().await;
+                return Err(with_cleanup(error, cleanup));
             }
         };
         Ok(PendingSession {
@@ -349,6 +352,36 @@ impl PiSdkSidecarDriver {
             leased_cwd,
         })
     }
+}
+
+// RuntimeFailure has one diagnostic, so retain cleanup severity, code and
+// safe message alongside the original diagnostic until it has typed cleanup.
+fn with_cleanup(
+    error: RuntimeFailure,
+    cleanup: swallowtail_runtime::CleanupOutcome,
+) -> RuntimeFailure {
+    let (severity, diagnostic) = match cleanup {
+        swallowtail_runtime::CleanupOutcome::Degraded(diagnostic) => ("degraded", diagnostic),
+        swallowtail_runtime::CleanupOutcome::Failed(diagnostic) => ("failed", diagnostic),
+        swallowtail_runtime::CleanupOutcome::Clean
+        | swallowtail_runtime::CleanupOutcome::NotApplicable => return error,
+    };
+    let primary = error.diagnostic();
+    let combined = swallowtail_core::SafeDiagnostic::new(
+        primary.code(),
+        format!(
+            "{}; cleanup {severity} ({}): {}",
+            primary.message(),
+            diagnostic.code(),
+            diagnostic.message()
+        ),
+    )
+    .with_failure_classification(primary.failure_classification());
+    let mut result = RuntimeFailure::new(combined);
+    if let Some(reference) = error.provider_session_ref() {
+        result = result.with_provider_session_ref(reference.clone());
+    }
+    result
 }
 
 #[expect(

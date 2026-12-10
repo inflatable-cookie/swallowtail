@@ -61,6 +61,8 @@ Normal validation scripts:
 - `validation/archive.sh` — shared archive member, manifest, and content audit
 - `tests/validation-selectors.sh` — filter guard fixtures, plan and argument
   failure coverage for the focused selectors
+- `tests/provider-route-matrix-vocabulary.py` — mutation fixture through the
+  cross-classification entry point for per-feature value validation
 - `check-nextest-filters.py` — check Effigy test predicates against their
   selected nextest binaries
 - `security:dependencies` — RustSec advisory, allowed-license, allowed-source,
@@ -98,7 +100,8 @@ Release-preparation scripts:
   forbid removals from immutable `public-api-<previous>`. Older baselines are
   recovered from their tags
 - `check-provider-route-matrix.sh` — production route, lifecycle, feature,
-  anchored cross-classification, producer-gap plan-lane and reason guards,
+  per-feature vocabulary, anchored cross-classification, producer-gap plan-lane
+  and reason guards,
   evidence-pending question guards, and activity matrices, plus the
   current-release removal guards against the immutable previous inventory.
   Behind `effigy qa:routes`. Frozen v0.5.4 ledger checks are retired.

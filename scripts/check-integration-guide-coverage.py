@@ -14,6 +14,9 @@ sys.dont_write_bytecode = True
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
+from provider_route_matrix.feature_schema import (  # noqa: E402
+    feature_columns,
+)
 from provider_route_matrix.route_inventory import (  # noqa: E402
     production_routes as inventory_production_routes,
 )
@@ -23,22 +26,6 @@ GUIDE_MAP = GUIDES_DIR / "integration-guide-map.md"
 GUIDE_INDEX = GUIDES_DIR / "README.md"
 ROUTE_MATRIX = GUIDES_DIR / "provider-route-matrix.md"
 FEATURE_MATRIX = GUIDES_DIR / "provider-solution-feature-matrix.csv"
-
-FEATURE_METADATA_HEADERS = [
-    "provider",
-    "solution",
-    "route_id",
-    "adapter_crate",
-    "driver_id",
-    "execution_layer",
-    "runtime_posture",
-    "runtime_ownership",
-    "transport",
-    "access_posture",
-    "version_axis",
-    "guaranteed_version_posture",
-    "unverified_newer_allowed",
-]
 
 PORTABLE_FEATURES = {
     "configured_provider_instance_catalogue",
@@ -104,7 +91,9 @@ def require_file(target: str, expected_root: Path, suffix: str, role: str) -> Pa
     try:
         path.relative_to(expected_root.resolve())
     except ValueError as error:
-        raise CoverageFailure(f"{role} escapes {expected_root.relative_to(REPO_ROOT)}: {target}") from error
+        raise CoverageFailure(
+            f"{role} escapes {expected_root.relative_to(REPO_ROOT)}: {target}"
+        ) from error
     if path.suffix != suffix:
         raise CoverageFailure(f"{role} must end in {suffix}: {target}")
     return path
@@ -130,25 +119,17 @@ def production_routes() -> list[str]:
 def portable_feature_inventory() -> set[str]:
     with FEATURE_MATRIX.open(newline="") as matrix:
         headers = next(csv.reader(matrix))
-    if headers[: len(FEATURE_METADATA_HEADERS)] != FEATURE_METADATA_HEADERS:
-        raise CoverageFailure("provider solution feature metadata headers changed")
-    if not headers or headers[-1] != "notes":
-        raise CoverageFailure("provider solution feature matrix must end with notes")
-    if headers[-3:-1] != ["cross_kind", "cross_ref"]:
-        raise CoverageFailure(
-            "provider solution feature matrix must place cross_kind and "
-            "cross_ref immediately before notes"
-        )
-    feature_headers = headers[len(FEATURE_METADATA_HEADERS) : -3]
-    if len(feature_headers) != 36:
-        raise CoverageFailure(
-            f"provider solution feature matrix contains {len(feature_headers)} feature columns instead of 36"
-        )
+    try:
+        feature_headers = feature_columns(headers)
+    except ValueError as error:
+        raise CoverageFailure(str(error)) from error
     duplicates = sorted(
         feature for feature, count in Counter(feature_headers).items() if count > 1
     )
     if duplicates:
-        raise CoverageFailure(f"provider solution feature matrix has duplicate features: {duplicates}")
+        raise CoverageFailure(
+            f"provider solution feature matrix has duplicate features: {duplicates}"
+        )
     return set(feature_headers) | PORTABLE_FEATURES
 
 
@@ -169,7 +150,9 @@ def validate_route_guides(
     for route_cell, guide_cell, example_cell, coverage in rows:
         match = re.fullmatch(r"`([^`]+)`", route_cell)
         if match is None:
-            raise CoverageFailure(f"route guide row lacks one exact route id: {route_cell}")
+            raise CoverageFailure(
+                f"route guide row lacks one exact route id: {route_cell}"
+            )
         route = match.group(1)
         mapped_routes.append(route)
         if coverage != "complete":
@@ -187,9 +170,13 @@ def validate_route_guides(
             example_targets[0], REPO_ROOT / "crates", ".rs", "route example"
         )
         if "examples" not in example.parts:
-            raise CoverageFailure(f"route example is not under an examples directory: {route}")
+            raise CoverageFailure(
+                f"route example is not under an examples directory: {route}"
+            )
         if guide not in guide_index:
-            raise CoverageFailure(f"route guide is missing from docs/guides/README.md: {route}")
+            raise CoverageFailure(
+                f"route guide is missing from docs/guides/README.md: {route}"
+            )
         guides.add(guide)
         examples.add(example)
 
@@ -199,7 +186,9 @@ def validate_route_guides(
         route for route, count in Counter(mapped_routes).items() if count > 1
     )
     if duplicates:
-        raise CoverageFailure(f"integration guide map contains duplicate routes: {duplicates}")
+        raise CoverageFailure(
+            f"integration guide map contains duplicate routes: {duplicates}"
+        )
     if expected != actual:
         missing = sorted(expected - actual)
         unexpected = sorted(actual - expected)
@@ -220,10 +209,14 @@ def validate_feature_guides(
             raise CoverageFailure("feature guide row has an empty family")
         families.append(family)
         if coverage != "complete":
-            raise CoverageFailure(f"feature guide is not complete: {family} ({coverage})")
+            raise CoverageFailure(
+                f"feature guide is not complete: {family} ({coverage})"
+            )
         tokens = TOKEN_PATTERN.findall(surfaces)
         if not tokens:
-            raise CoverageFailure(f"feature family has no machine-readable surfaces: {family}")
+            raise CoverageFailure(
+                f"feature family has no machine-readable surfaces: {family}"
+            )
         feature_occurrences.update(tokens)
 
         guide_targets = links(guide_cell)
@@ -246,7 +239,9 @@ def validate_feature_guides(
         feature for feature, count in feature_occurrences.items() if count > 1
     )
     if duplicate_features:
-        raise CoverageFailure(f"features have multiple canonical owners: {duplicate_features}")
+        raise CoverageFailure(
+            f"features have multiple canonical owners: {duplicate_features}"
+        )
     actual = set(feature_occurrences)
     if expected_features != actual:
         missing = sorted(expected_features - actual)

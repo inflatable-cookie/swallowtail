@@ -185,9 +185,10 @@ not promote a provider version, route capability, credential posture, runtime
 availability, or live compatibility. Keep failed deterministic proof separate
 from an optional live-probe failure; neither grants retry or fallback.
 
-Consumers normally use the compiling example and route fixture evidence linked
-from the [integration guide map](integration-guide-map.md). Adapter maintainers
-also run the targeted checks their task brief names. Release
+Compiling a guide example proves its API shape. Authored route examples also
+need route support evidence linked from the [integration guide map](integration-guide-map.md);
+example compilation alone does not qualify a route or capability. Adapter
+maintainers also run the targeted checks their task brief names. Release
 operators run the milestone and release gates only when the accepting brief
 requires them.
 

@@ -60,6 +60,11 @@ if (( validation_node_tasks < 6 )); then
   printf 'expected six pinned-Node selector runs in effigy.toml, found %s\n' "$validation_node_tasks" >&2
   exit 1
 fi
+
+if ! rg -Uq 'ensure-pinned-node\.sh" -- \\\n[[:space:]]+bash "\$release_repo_root/scripts/run-with-owned-cargo-target\.sh" cargo test' scripts/check-release-floor.sh; then
+  printf 'package:release-floor must run workspace tests through the pinned-Node wrapper\n' >&2
+  exit 1
+fi
 # The replay-cleanup selector runs the sidecar_driver binary, which embeds the
 # real-Node wire proof, so it provisions the pinned Node like its siblings.
 if ! rg -q '^run = "bash scripts/ensure-pinned-node\.sh -- .*-p swallowtail-adapter-pi .*--test sidecar_driver .*persistent_replay' effigy.toml; then

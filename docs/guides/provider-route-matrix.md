@@ -32,18 +32,22 @@ remain pinned to their recorded artifacts.
 
 ### Feature Matrix Value Vocabulary
 
-The 36 feature columns use three plain values plus exact exceptions:
+The feature columns use three common values plus exact exceptions:
 
-- `yes` — the solution supports the feature
-- `no` — the solution does not support the feature
-- `not applicable` — the route's operation shape has no such concept
+- `Yes` — the solution supports the feature
+- `No` — the solution does not support the feature
+- `Not applicable` — the route's operation shape has no such concept
 
 The exceptions are deliberate and never generalize:
 
+- `Withheld` records a producer gap with its lane and explicit reason; it is
+  never a finished result
 - `model_catalog` uses `Caller-supplied` or `Session-negotiated` to say where
-  the model list comes from
+  the model list comes from, and `Partial` for a limited catalog
 - `cancellation_or_interruption` and `provider_managed_recovery` use `Partial`
   where only part of the feature is qualified
+- `pre_session_model_catalogue` uses `Partial` where only part of the feature
+  is qualified
 - `persistent_session_posture` uses sentence values that name the exact
   posture; treat each as its own truth, not a `yes` or `no`
 

@@ -456,9 +456,12 @@ group = "Format"
 description = "Check Python formatting of named files with the repo format helper (pinned Ruff in config/pins.env)."
 
 [tasks."qa:routes"]
-run = "bash scripts/check-provider-route-matrix.sh"
+run = [
+  "python3 scripts/tests/provider-route-matrix-vocabulary.py",
+  "bash scripts/check-provider-route-matrix.sh",
+]
 group = "QA"
-description = "Check the provider route, feature and activity matrices."
+description = "Check the provider route, feature and activity matrices, including the vocabulary regression fixture."
 visibility = "public"
 
 

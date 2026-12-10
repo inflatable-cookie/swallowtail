@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-11-21
+Updated: 2026-12-10
 
 This file owns the system shape: which crate families exist, what each family
 owns, and which way dependencies run. It names no route, version window,
@@ -231,6 +231,9 @@ separately operator-gated.
   provider adapter
 - provider adapters depend on core, runtime, and at most the shared protocol
   and transport crates they use
+- the OpenCode adapter's production edge to `swallowtail-host-local` provides
+  binary approval and sandboxed process lifecycle, as recorded in the
+  [release and package topology](release-and-package-topology.md#dependency-shape)
 - provider extensions remain namespaced and optional
 - no umbrella crate selects a provider, model, target, or fallback
 - UI frameworks and consumer persistence stay outside the crate graph

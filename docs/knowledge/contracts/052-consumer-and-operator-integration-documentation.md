@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-08-05
+Updated: 2026-12-10
 
 ## Purpose
 
@@ -102,10 +102,13 @@ deterministic acceptance.
 
 ## Acceptance
 
-- all 33 current production route IDs map to a complete route guide
-- all 34 current feature columns map to a complete feature guide or section
+- every production route in the [provider route inventory](../../guides/provider-route-matrix.md)
+  maps to a complete route guide
+- every feature column in the [solution feature inventory](../../guides/provider-solution-feature-matrix.csv)
+  maps to a complete feature guide or section
 - portable features outside the matrix have explicit guide ownership
 - every route has a compiling normal-path example or documented not-applicable
   operation posture
-- guide coverage is checked against the route and feature inventories
+- guide coverage is checked against the executable route and feature inventories;
+  this contract does not repeat their counts
 - deterministic docs and example validation passes without live provider work

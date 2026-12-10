@@ -15,9 +15,9 @@ if ! grep -Eq "^${release_pattern}(-|\$)" <<< "$release_installed_toolchains"; t
   exit 1
 fi
 
-# Clippy runs through the shared helper; tests run through the private-target
-# wrapper, which sets TMPDIR to its selected root so courier-backed process
-# tests recognize and reuse the runner-owned target.
+# Clippy runs through the shared helper; tests run through the pinned-Node and
+# private-target wrappers. The target wrapper sets TMPDIR to its selected root
+# so courier-backed process tests recognize and reuse the runner-owned target.
 # The pin travels as RUSTUP_TOOLCHAIN, the supported mapping for `cargo +<name>`.
 # Reduced priority is kept: `nice` only lowers this run.
 nice -n 5 env RUSTUP_TOOLCHAIN="$SWALLOWTAIL_MSRV" \
@@ -25,6 +25,7 @@ nice -n 5 env RUSTUP_TOOLCHAIN="$SWALLOWTAIL_MSRV" \
   --workspace \
   --all-targets --all-features --locked -- -D warnings
 nice -n 5 env RUSTUP_TOOLCHAIN="$SWALLOWTAIL_MSRV" \
+  bash "$release_repo_root/scripts/ensure-pinned-node.sh" -- \
   bash "$release_repo_root/scripts/run-with-owned-cargo-target.sh" cargo test \
   --workspace \
   --all-features --locked

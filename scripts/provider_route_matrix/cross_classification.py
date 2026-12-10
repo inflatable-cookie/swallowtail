@@ -7,9 +7,17 @@ import argparse
 import csv
 import json
 import re
+import sys
 from pathlib import Path
 
-CLASSIFICATION_COLUMNS = ("cross_kind", "cross_ref")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from provider_route_matrix.feature_schema import (  # noqa: E402
+    UNAVAILABLE_FEATURE_VALUES,
+    FeatureMatrixSchemaError,
+    feature_columns,
+    validate_feature_values,
+)
+
 ALLOWED_KINDS = {"provider_limitation", "producer_gap", "evidence_pending"}
 PINNED_CONSUMERS = (
     ("Bovine Claude", "claude-agent.sdk"),
@@ -45,18 +53,6 @@ def parse_map(raw: str, row_route: str, column: str) -> dict[str, str]:
     return value
 
 
-def feature_columns(headers: list[str]) -> list[str]:
-    try:
-        first_cross = headers.index(CLASSIFICATION_COLUMNS[0])
-        second_cross = headers.index(CLASSIFICATION_COLUMNS[1])
-        notes = headers.index("notes")
-    except ValueError as error:
-        fail(f"missing classification or notes column: {error}")
-    if second_cross != first_cross + 1 or notes != second_cross + 1:
-        fail("cross_kind and cross_ref must be adjacent immediately before notes")
-    return headers[13:first_cross]
-
-
 def anchored_line(root: Path, ref: str, label: str) -> tuple[Path, int, list[str]]:
     match = LINE_REF.fullmatch(ref)
     if match is None:
@@ -70,7 +66,9 @@ def anchored_line(root: Path, ref: str, label: str) -> tuple[Path, int, list[str
     except ValueError:
         fail(f"{label} reference escapes the repository: {ref}")
     if relative.parts[:2] not in {("docs", "research"), ("docs", "contracts")}:
-        fail(f"{label} reference must cite frozen docs/research or docs/knowledge/contracts: {ref}")
+        fail(
+            f"{label} reference must cite frozen docs/research or docs/knowledge/contracts: {ref}"
+        )
     lines = path.read_text(encoding="utf-8").splitlines()
     if line_number > len(lines):
         fail(f"{label} citation is past EOF: {ref}")
@@ -81,7 +79,10 @@ def evidence_ledger(root: Path, row_route: str, feature: str, ref: str) -> None:
     evidence_doc = root / EVIDENCE_DOC
     if not evidence_doc.is_file():
         fail(f"frozen evidence document is missing: {EVIDENCE_DOC}")
-    if not any(line.startswith("Status: complete") for line in evidence_doc.read_text(encoding="utf-8").splitlines()):
+    if not any(
+        line.startswith("Status: complete")
+        for line in evidence_doc.read_text(encoding="utf-8").splitlines()
+    ):
         fail(f"frozen evidence document is not complete: {EVIDENCE_DOC}")
     path, line_number, lines = anchored_line(root, ref, "provider_limitation")
     if path != root / EVIDENCE_LEDGER:
@@ -106,13 +107,17 @@ def evidence_ledger(root: Path, row_route: str, feature: str, ref: str) -> None:
     evidence_route, evidence_feature, evidence_kind, basis, finding = fields
     evidence_routes = set(ROUTE_SPLIT.split(evidence_route))
     row_routes = set(ROUTE_SPLIT.split(row_route))
-    if (
-        not row_routes.issubset(evidence_routes)
-        or (evidence_feature, evidence_kind) != (feature, "provider_limitation")
-    ):
-        fail(f"provider_limitation citation does not match {row_route} {feature}: {ref}")
+    if not row_routes.issubset(evidence_routes) or (
+        evidence_feature,
+        evidence_kind,
+    ) != (feature, "provider_limitation"):
+        fail(
+            f"provider_limitation citation does not match {row_route} {feature}: {ref}"
+        )
     if not finding.startswith("qualified route unavailable:"):
-        fail(f"provider_limitation evidence lacks an explicit unavailable finding: {ref}")
+        fail(
+            f"provider_limitation evidence lacks an explicit unavailable finding: {ref}"
+        )
     _, basis_line, basis_lines = anchored_line(root, basis, "provider_limitation basis")
     basis_fields = basis_lines[basis_line - 1].split("\t")
     if not basis_fields or basis_fields[0].strip("`") not in evidence_routes:
@@ -160,7 +165,9 @@ def evidence_packet(root: Path, ref: str, row_route: str, feature: str) -> None:
     match = QUESTION_REF.fullmatch(ref)
     questions = root / QUESTIONS
     if match is None or not questions.is_file():
-        fail(f"evidence_pending must reference an open docs/knowledge/questions.md entry: {ref}")
+        fail(
+            f"evidence_pending must reference an open docs/knowledge/questions.md entry: {ref}"
+        )
     wanted = match.group("id").upper()
     section: list[str] | None = None
     for line in questions.read_text(encoding="utf-8").splitlines():
@@ -211,10 +218,17 @@ def load_matrix(root: Path, matrix: Path) -> tuple[list[dict[str, str]], list[st
     with matrix.open(newline="", encoding="utf-8") as source:
         reader = csv.DictReader(source)
         headers = reader.fieldnames or []
-        features = feature_columns(headers)
+        try:
+            features = feature_columns(headers)
+        except FeatureMatrixSchemaError as error:
+            fail(str(error))
         rows = list(reader)
     if not rows:
         fail("matrix has no rows")
+    try:
+        validate_feature_values(rows, features)
+    except FeatureMatrixSchemaError as error:
+        fail(str(error))
     for row in rows:
         if row.get(None):
             fail(f"{row['route_id']} has more CSV fields than the header")
@@ -226,7 +240,7 @@ def load_matrix(root: Path, matrix: Path) -> tuple[list[dict[str, str]], list[st
         unavailable = {
             feature
             for feature in features
-            if row[feature].strip().casefold() in {"no", "withheld"}
+            if row[feature] in UNAVAILABLE_FEATURE_VALUES
         }
         if set(kinds) != unavailable:
             missing = sorted(unavailable - set(kinds))
@@ -244,7 +258,7 @@ def load_matrix(root: Path, matrix: Path) -> tuple[list[dict[str, str]], list[st
                 producer_task(ref)
             else:
                 evidence_packet(root, ref, route, feature)
-            if row[feature].strip().casefold() == "withheld" and kind != "producer_gap":
+            if row[feature] == "Withheld" and kind != "producer_gap":
                 fail(f"{route} {feature} is withheld but is not a producer_gap")
         if "no qualified release" in row["guaranteed_version_posture"].casefold():
             claimed_available = [
@@ -257,7 +271,7 @@ def load_matrix(root: Path, matrix: Path) -> tuple[list[dict[str, str]], list[st
                     "working_resource",
                     "prepared_facade",
                 )
-                if feature in row and row[feature].strip().casefold() == "yes"
+                if feature in row and row[feature] == "Yes"
             ]
             if claimed_available:
                 fail(
@@ -265,7 +279,9 @@ def load_matrix(root: Path, matrix: Path) -> tuple[list[dict[str, str]], list[st
                     f"available features: {claimed_available}"
                 )
         reasons = producer_gap_reasons(row["notes"], route)
-        producer_features = {feature for feature, kind in kinds.items() if kind == "producer_gap"}
+        producer_features = {
+            feature for feature, kind in kinds.items() if kind == "producer_gap"
+        }
         if set(reasons) != producer_features:
             fail(
                 f"{route} producer-gap reasons mismatch: "
@@ -275,9 +291,13 @@ def load_matrix(root: Path, matrix: Path) -> tuple[list[dict[str, str]], list[st
     return rows, features
 
 
-def backlog(rows: list[dict[str, str]], features: list[str]) -> list[tuple[str, str, str, str, str]]:
+def backlog(
+    rows: list[dict[str, str]], features: list[str]
+) -> list[tuple[str, str, str, str, str]]:
     route_to_consumers: dict[str, list[str]] = {}
-    consumer_order = {consumer: index for index, (consumer, _route) in enumerate(PINNED_CONSUMERS)}
+    consumer_order = {
+        consumer: index for index, (consumer, _route) in enumerate(PINNED_CONSUMERS)
+    }
     for consumer, route in PINNED_CONSUMERS:
         route_to_consumers.setdefault(route, []).append(consumer)
     result: list[tuple[str, str, str, str, str]] = []
@@ -293,7 +313,9 @@ def backlog(rows: list[dict[str, str]], features: list[str]) -> list[tuple[str, 
                 for feature in features:
                     if kinds.get(feature) != "producer_gap":
                         continue
-                    result.append((consumer, route, feature, refs[feature], reasons[feature]))
+                    result.append(
+                        (consumer, route, feature, refs[feature], reasons[feature])
+                    )
     result.sort(key=lambda item: (consumer_order[item[0]], item[1], item[2], item[3]))
     return result
 
@@ -309,7 +331,7 @@ def main() -> None:
         1
         for row in rows
         for feature in features
-        if row[feature].strip().casefold() in {"no", "withheld"}
+        if row[feature] in UNAVAILABLE_FEATURE_VALUES
     )
     gaps = backlog(rows, features)
     if args.backlog:

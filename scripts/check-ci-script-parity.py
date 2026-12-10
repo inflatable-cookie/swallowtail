@@ -114,6 +114,9 @@ EFFIGY_ONLY: dict[str, str] = {
         "hermetic pinned-Ruff bootstrap self-test behind validate:selectors:test; "
         "no workflow runs it"
     ),
+    "scripts/tests/provider-route-matrix-vocabulary.py": (
+        "route vocabulary regression fixture behind qa:routes; no workflow runs it"
+    ),
     "scripts/tests/qualify-opencode-http-v2.py": (
         "hermetic driver test behind validate:opencode-http-v2-driver; no workflow runs it"
     ),

@@ -167,6 +167,11 @@ joins a reaper on drop. Adapter-global parking, a discarded reaper handle, a
 later adapter cleanup call, and release of leases around a transferred pump are
 not substitutes.
 
+The Pi SDK sidecar uses one absolute turn deadline across attachment preparation
+and prompt acceptance. Expiry during attachment preparation returns the typed
+prompt timeout before dispatch. The selected host keeps cleanup custody for the
+attachment under Contract 010.
+
 After a turn deadline, session cleanup owns interruption of any still-active
 turn. A structured projection must return any unfinished task to the selected
 host before entering bounded session close, so an unresponsive task join

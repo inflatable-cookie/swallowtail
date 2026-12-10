@@ -94,11 +94,10 @@ fn refusal(
 #[cfg(test)]
 mod tests {
     use super::{AttachmentFailureNamespace, prepare_attachment};
-    use std::future::Future;
+    use futures_executor::block_on;
     use std::io::Write;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::task::{Context, Poll, Waker};
     use swallowtail_core::ExecutionHostId;
     use swallowtail_runtime::{
         AttachmentDescriptor, AttachmentFileLease, AttachmentRef, AttachmentRole,
@@ -107,17 +106,6 @@ mod tests {
     };
 
     const OVERSIZED_BYTES: usize = 1024 * 1024 + 1;
-
-    fn block_on<F: Future>(future: F) -> F::Output {
-        let mut future = std::pin::pin!(future);
-        let mut context = Context::from_waker(Waker::noop());
-        for _ in 0..128 {
-            if let Poll::Ready(value) = future.as_mut().poll(&mut context) {
-                return value;
-            }
-        }
-        panic!("fixture future did not resolve within bounded polls");
-    }
 
     /// A fixture directory under the active test temp root, removed on drop.
     struct FixtureDirectory(swallowtail_testkit::ScratchDir);
@@ -213,6 +201,7 @@ mod tests {
         HostServices::new(
             ExecutionHostId::new("pi.attachment.input.unit").expect("host id is valid"),
         )
+        .with_task(Arc::new(swallowtail_testkit::FakeTaskService::threaded()))
         .with_attachment(Arc::new(FixtureAttachment {
             path,
             counts: Arc::clone(counts),

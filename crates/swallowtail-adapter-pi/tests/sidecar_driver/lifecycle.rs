@@ -269,6 +269,114 @@ fn preflight_mismatch_has_no_effect_and_process_cleanup_failure_surfaces() {
 }
 
 #[test]
+fn deadline_during_attachment_read_hands_off_cleanup_without_dispatching() {
+    use futures_channel::oneshot;
+    use std::sync::{Arc, Mutex, mpsc};
+    use std::task::Poll;
+    use std::time::Duration;
+    use swallowtail_runtime::{
+        BlockingJob, BlockingWorkService, BoxFuture, Deadline, RuntimeFailure, ScopeId,
+        SessionCleanupRequest,
+    };
+
+    struct PausedRead {
+        started: mpsc::Sender<()>,
+        resume: Mutex<Option<oneshot::Receiver<()>>>,
+    }
+
+    impl BlockingWorkService for PausedRead {
+        fn run(
+            &self,
+            _: ScopeId,
+            job: BlockingJob,
+        ) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
+            let resume = self
+                .resume
+                .lock()
+                .expect("read gate lock")
+                .take()
+                .expect("one read");
+            self.started.send(()).expect("read is observed");
+            Box::pin(async move {
+                let _ = resume.await;
+                job()
+            })
+        }
+    }
+
+    let host_id = make_host_id("pi.fixture.sdk-sidecar.attachment-deadline");
+    let fixture = SidecarFixtureHost::new(SidecarScenario::Complete);
+    let selected = sidecar_selection_with_attachments(host_id.clone());
+    let services = fixture.services(host_id);
+    let mut session = block_on(driver(selected.credential).open_session(
+        selected.plan,
+        sidecar_open_request("sidecar-attachment-deadline", selected.resource),
+        services.clone(),
+    ))
+    .expect("sidecar session opens");
+    let writes_before_turn = fixture.inputs().len();
+    let (started, reading) = mpsc::channel();
+    let (resume, paused) = oneshot::channel();
+    let turn_services = services.clone().with_blocking_work(Arc::new(PausedRead {
+        started,
+        resume: Mutex::new(Some(paused)),
+    }));
+    let attachment = AttachmentDescriptor::new(
+        AttachmentRef::new("pi.fixture.deadline-image").expect("valid attachment"),
+        "image/png",
+        AttachmentRole::Input,
+    )
+    .expect("valid descriptor");
+    let mut start = session.start_turn(
+        turn_request("sidecar-attachment-deadline-turn", deadline()).with_attachments([attachment]),
+        turn_services,
+    );
+
+    assert!(block_on(async { futures_util::poll!(&mut start) }).is_pending());
+    reading
+        .recv_timeout(Duration::from_secs(5))
+        .expect("lease is acquired and the read is pending");
+    fixture.advance_time(deadline().instant().ticks());
+    let result = block_on(async { futures_util::poll!(&mut start) });
+    drop(start);
+    let Poll::Ready(Err(error)) = result else {
+        panic!("deadline must finish start_turn while the read is pending");
+    };
+    assert_eq!(
+        error.diagnostic().code(),
+        "swallowtail.pi.sdk-sidecar.prompt_timed_out"
+    );
+    assert_eq!(fixture.guardian_transfers(), 1);
+    assert!(
+        !fixture
+            .cleanup_events()
+            .contains(&CleanupEvent::AttachmentRelease)
+    );
+    assert_eq!(fixture.inputs().len(), writes_before_turn);
+
+    resume.send(()).expect("host still owns the pending read");
+    let close_deadline = Deadline::at(
+        deadline()
+            .instant()
+            .saturating_add_duration(Duration::from_secs(1)),
+    );
+    assert_eq!(
+        block_on(session.close(SessionCleanupRequest::new(close_deadline), services)),
+        CleanupOutcome::Clean
+    );
+    fixture.shutdown_task_reapers();
+    assert_eq!(
+        fixture
+            .cleanup_events()
+            .iter()
+            .filter(|event| **event == CleanupEvent::AttachmentRelease)
+            .count(),
+        1,
+        "host releases the lease after the pending read finishes"
+    );
+}
+
+#[test]
 fn deadline_task_spawn_failure_clears_turn_and_releases_attachment() {
     let host_id = make_host_id("pi.fixture.sdk-sidecar.deadline-spawn");
     let fixture =

@@ -178,6 +178,7 @@ mod tests {
 
     fn services(state: &Arc<AttachmentState>, path: String) -> HostServices {
         HostServices::new(ExecutionHostId::new("opencode.input.unit").expect("host id is valid"))
+            .with_task(Arc::new(swallowtail_testkit::FakeTaskService::threaded()))
             .with_attachment(Arc::new(FixtureAttachment {
                 path,
                 state: Arc::clone(state),

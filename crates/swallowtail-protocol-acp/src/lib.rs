@@ -369,18 +369,27 @@ pub(crate) fn decode_frame(frame: &[u8]) -> Result<Message, ProtocolError> {
     }
     let value: Value = serde_json::from_slice(frame)
         .map_err(|_| ProtocolError::new(ProtocolErrorKind::InvalidJson))?;
-    if value.get("jsonrpc").and_then(Value::as_str) != Some("2.0") {
+    let object = value
+        .as_object()
+        .ok_or_else(|| ProtocolError::new(ProtocolErrorKind::InvalidMessage))?;
+    if object.get("jsonrpc").and_then(Value::as_str) != Some("2.0") {
         return Err(ProtocolError::new(ProtocolErrorKind::InvalidVersion));
     }
-    let id = value.get("id").cloned();
-    if let Some(method) = value.get("method").and_then(Value::as_str) {
-        if method.is_empty() {
+    let id = object.get("id");
+    let has_result = object.contains_key("result");
+    let has_error = object.contains_key("error");
+    if let Some(method_value) = object.get("method") {
+        if has_result || has_error {
             return Err(ProtocolError::new(ProtocolErrorKind::InvalidMessage));
         }
-        let params = value.get("params").cloned().unwrap_or(Value::Null);
+        let method = method_value
+            .as_str()
+            .filter(|method| !method.is_empty())
+            .ok_or_else(|| ProtocolError::new(ProtocolErrorKind::InvalidMessage))?;
+        let params = object.get("params").cloned().unwrap_or(Value::Null);
         return match id {
-            Some(id) if valid_id(&id) => Ok(Message::Request {
-                id,
+            Some(id) if valid_id(id) => Ok(Message::Request {
+                id: id.clone(),
                 method: method.to_owned(),
                 params,
             }),
@@ -391,10 +400,14 @@ pub(crate) fn decode_frame(frame: &[u8]) -> Result<Message, ProtocolError> {
             _ => Err(ProtocolError::new(ProtocolErrorKind::InvalidMessage)),
         };
     }
+    if object.contains_key("params") {
+        return Err(ProtocolError::new(ProtocolErrorKind::InvalidMessage));
+    }
     let id = id
-        .filter(valid_id)
+        .filter(|id| valid_id(id))
+        .cloned()
         .ok_or_else(|| ProtocolError::new(ProtocolErrorKind::InvalidMessage))?;
-    match (value.get("result"), value.get("error")) {
+    match (object.get("result"), object.get("error")) {
         (Some(result), None) => Ok(Message::Response {
             id,
             result: Ok(result.clone()),

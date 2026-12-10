@@ -101,7 +101,8 @@ pub fn encode_request(
     if request.messages.is_empty() || request.messages.len() > limits.maximum_messages() {
         return Err(ProtocolError::new(ProtocolErrorKind::MessageLimitExceeded));
     }
-    if request.extensions.len().saturating_add(4) > limits.maximum_fields() {
+    let emitted_fields = 3 + usize::from(request.include_usage);
+    if request.extensions.len().saturating_add(emitted_fields) > limits.maximum_fields() {
         return Err(ProtocolError::new(ProtocolErrorKind::FieldLimitExceeded));
     }
     let mut messages = Vec::with_capacity(request.messages.len());

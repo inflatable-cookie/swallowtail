@@ -123,3 +123,59 @@ fn structural_unknowns_are_returned_and_error_messages_are_redacted_in_debug() {
     };
     assert!(!format!("{:?}", error.error).contains("private payload"));
 }
+
+#[test]
+fn request_encoding_counts_only_emitted_fields_against_maximum() {
+    let message = ChatMessage::new("user", "hello");
+    let without_usage = ChatRequest::new("fixture-model", vec![message.clone()], false, false);
+    let exact_three = CodecLimits::new(4096, 3, 1, 1, 64);
+    let encoded = encode_request(&without_usage, exact_three)
+        .expect("three emitted fields fit within maximum_fields=3");
+    let value: Value = serde_json::from_slice(&encoded).expect("encoded request parses");
+    assert_eq!(value.as_object().map(serde_json::Map::len), Some(3));
+
+    let mut with_extension = ChatRequest::new("fixture-model", vec![message.clone()], false, false);
+    with_extension
+        .insert_extension("max_completion_tokens", json!(32))
+        .expect("extension accepted");
+    let exact_four = CodecLimits::new(4096, 4, 1, 1, 64);
+    let encoded = encode_request(&with_extension, exact_four)
+        .expect("three base fields plus one extension fit within maximum_fields=4");
+    let value: Value = serde_json::from_slice(&encoded).expect("encoded request parses");
+    assert_eq!(value.as_object().map(serde_json::Map::len), Some(4));
+
+    let with_usage = ChatRequest::new("fixture-model", vec![message], true, true);
+    assert_eq!(
+        encode_request(&with_usage, exact_three)
+            .expect_err("four emitted fields exceed maximum_fields=3")
+            .kind(),
+        ProtocolErrorKind::FieldLimitExceeded
+    );
+}
+
+#[test]
+fn sse_decoder_strips_at_most_one_leading_space_before_done_check() {
+    let mut decoder = SseDecoder::default();
+    let records = decoder
+        .push(b"data:  [DONE]\n\ndata:\t[DONE]\n\ndata:  {\"choices\":[]}\n\ndata:[DONE]\n\n")
+        .expect("frames decode");
+    assert_eq!(
+        records,
+        vec![
+            SseRecord::Data(b" [DONE]".to_vec()),
+            SseRecord::Data(b"\t[DONE]".to_vec()),
+            SseRecord::Data(b" {\"choices\":[]}".to_vec()),
+            SseRecord::Done,
+        ]
+    );
+    decoder.finish().expect("stream finishes");
+
+    let mut space_only = SseDecoder::default();
+    assert_eq!(
+        space_only
+            .push(b"data: \n\n")
+            .expect_err("single space normalizes to empty data")
+            .kind(),
+        ProtocolErrorKind::InvalidStructure
+    );
+}

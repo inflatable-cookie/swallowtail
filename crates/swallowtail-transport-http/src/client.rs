@@ -1,7 +1,10 @@
 use crate::TransportError;
 use crate::request::{HttpRequest, Method, SecretHeader};
 use crate::response::HttpResponse;
-use crate::stream::{BodyDecoder, ChannelSender, StreamError, StreamItem, Subscription, channel};
+use crate::stream::{
+    BodyDecoder, ChannelSender, StreamError, StreamItem, Subscription, channel,
+    channel_with_cancellation,
+};
 use curl::easy::{Easy, HttpVersion, List};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
@@ -111,7 +114,7 @@ impl HttpTransport {
             .ok_or(TransportError::BlockingServiceMissing)?;
         let url = request.resolve(endpoint)?;
         request.validate_headers()?;
-        let (sender, receiver) = channel(STREAM_CAPACITY);
+        let (sender, receiver) = channel_with_cancellation(STREAM_CAPACITY, Arc::clone(&cancelled));
         let (terminal_sender, terminal_receiver) = channel(1);
         let worker_cancelled = Arc::clone(&cancelled);
         let work = blocking.run(
@@ -122,9 +125,8 @@ impl HttpTransport {
                 Ok(())
             }),
         );
-        let work: Pin<Box<dyn Future<Output = ()> + Send + 'static>> = Box::pin(async move {
-            let _ = work.await;
-        });
+        let work: Pin<Box<dyn Future<Output = Result<(), TransportError>> + Send + 'static>> =
+            Box::pin(async move { work.await.map_err(|_| TransportError::Transport) });
         Ok(Subscription::new(
             receiver,
             terminal_receiver,

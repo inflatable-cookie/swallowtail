@@ -76,7 +76,8 @@ fn decode_frame(frame: &[u8]) -> Result<Option<SseRecord>, ProtocolError> {
             data.push(b'\n');
         }
         observed_data = true;
-        data.extend_from_slice(value.trim_start().as_bytes());
+        let value = value.strip_prefix(' ').unwrap_or(value);
+        data.extend_from_slice(value.as_bytes());
     }
     if !observed_data {
         return Ok(None);

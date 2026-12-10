@@ -119,6 +119,13 @@ hold.
 [Research 506](../../research/506-opencode-http-2-4-5-retry-queue.md) records
 the native evidence and the host-gateway proof.
 
+On 2026-12-10 Tom chose durable owned state for OpenCode session restoration
+(swallowtail#406). A separately qualified owned profile keeps its isolated
+session storage across close, so a restored owned session can load, replay and
+continue through the same host gateway and budget. The attached entry stays
+read-only. Sessions imported from an external OpenCode server stay
+observational. The ephemeral owned profile keeps removing its home on close.
+
 ### OpenCode ACP recovery design
 
 Tom approved design and bounded fake proof under Nucleus decision

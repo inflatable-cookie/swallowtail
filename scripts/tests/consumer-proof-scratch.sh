@@ -28,9 +28,9 @@ if [[ $observed != "$test_projects_root" ]]; then
 fi
 
 observed=$(
-  SWALLOWTAIL_CONSUMER_PROOF_ROOT= \
-    NUCLEUS_RUN_SCRATCH="$test_run_scratch" \
-    consumer_proof_scratch_root "$test_projects_root"
+  unset SWALLOWTAIL_CONSUMER_PROOF_ROOT
+  NUCLEUS_RUN_SCRATCH="$test_run_scratch"
+  consumer_proof_scratch_root "$test_projects_root"
 )
 if [[ $observed != "$test_run_scratch" ]]; then
   printf 'expected Nucleus run scratch %s, got %s\n' "$test_run_scratch" "$observed" >&2

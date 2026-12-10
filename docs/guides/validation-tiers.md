@@ -316,11 +316,11 @@ this project's shared slot, and the run removes only the directory it created:
   builds are tens of GiB, a small test temp (the Nucleus barge-ram root is
   2 GiB) cannot hold them, and under an Oxide lease `TMPDIR` is slot scratch
   that counts against the Oxide pool. `SWALLOWTAIL_CONSUMER_PROOF_ROOT`
-  overrides the location. The selector's two Swallowtail-side nextest steps
-  name no nextest profile (`--ignore-default-filter` with the explicit
-  consumer filter and test binary): an explicit `--profile` is configuration
-  Oxide cannot model, so those steps would lease an unknown-setting slot
-  instead of the shared test slot and can be refused when the pool is full;
+  overrides the location. Its two Swallowtail-side nextest steps use `ci` and
+  `ci-process`, whose default filters select the intended test binaries. Oxide
+  classifies `--profile` as a test setting, so both steps lease the shared test
+  slot and retain the profiles' 30-second slow timeout, forced termination,
+  and `threads-required` overrides;
 - `verify-lease-api-fixture.sh` (`check:lease-api-fixture`) compiles the
   released lease API from a temporary external consumer;
 

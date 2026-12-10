@@ -507,8 +507,8 @@ visibility = "public"
 
 [tasks."proof:consumers"]
 run = [
-  "bash scripts/oxide-rust.sh nextest run --locked --ignore-default-filter -p swallowtail-adapter-codex --test integration -E 'test(/consumer_call_shapes::/)'",
-  "bash scripts/oxide-rust.sh nextest run --locked --ignore-default-filter -p swallowtail-adapter-claude-agent --test claude_agent_sdk_driver -E 'test(/consumer_call_shapes::/)'",
+  "bash scripts/oxide-rust.sh nextest run --locked --profile ci -p swallowtail-adapter-codex --test integration -E 'test(/consumer_call_shapes::/)'",
+  "bash scripts/oxide-rust.sh nextest run --locked --profile ci-process -p swallowtail-adapter-claude-agent --test claude_agent_sdk_driver -E 'test(/consumer_call_shapes::/)'",
   "bash scripts/verify-consumers.sh",
 ]
 group = "Release"

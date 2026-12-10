@@ -12,8 +12,8 @@ use swallowtail_runtime::{
     WorkingResourceRef,
 };
 
-struct RecordingRejectingDriver {
-    calls: Arc<std::sync::atomic::AtomicUsize>,
+pub(crate) struct RecordingRejectingDriver {
+    pub(crate) calls: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl RecordingRejectingDriver {

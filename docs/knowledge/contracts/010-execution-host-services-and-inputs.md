@@ -69,8 +69,10 @@ caller may return before task completion.
 
 `ScopedTaskService::relinquish` is the narrow ownership-transfer seam for the
 reserved case. It accepts only an unfinished reservation-backed task created
-under the same exact `ScopeId` and execution host. Success clears the caller's
-task slot only after the host has accepted autonomous ownership and returns
+under the same exact `ScopeId`, execution host, and owning task lifecycle.
+Independent compositions with the same execution-host ID have separate
+authority. Success clears the caller's task slot only after the host has
+accepted autonomous ownership and returns
 `TaskRelinquishOutcome::AcceptedForReap`. The outcome means neither finished
 nor joined. The host must reap the task after it finishes without a second
 adapter call or adapter-global parking. A valid reserved exact-host/exact-scope
@@ -405,6 +407,10 @@ Every resource lease records its owning scope. `WorkingResourceService::release`
 is the explicit awaited cleanup boundary: consumer-owned leases return
 `NotApplicable`; operation-scoped leases remove only material owned by the same
 host and scope and report cleanup failure rather than hiding it.
+
+Temporary resource creation validates that it can issue the requested
+representation before registering the resource. Failure to issue the lease
+cleans up any temporary material created for the attempt.
 
 Driver requests for working-resource representation and access mode participate
 in preflight. A write-capable harness cannot run against a read-only resource

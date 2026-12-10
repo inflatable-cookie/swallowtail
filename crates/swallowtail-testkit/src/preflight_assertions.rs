@@ -10,7 +10,7 @@ pub fn assert_preflight_rejection_without_side_effects(
     expected_dimension: PreflightDimension,
 ) {
     let fixture = RuntimePreflightFixture::for_case(case);
-    let failure = fixture.preflight().unwrap_err();
+    let failure = fixture.preflight_and_dispatch().unwrap_err();
 
     assert_eq!(
         failure.dimension(),
@@ -58,6 +58,10 @@ pub fn assert_successful_preflight_binding() {
     assert_eq!(fixture.provider_side_effect_count(), 0);
     plan.validate_current(&fixture.context())
         .unwrap_or_else(|error| panic!("{PLAN_RULE}: unchanged plan was stale: {error}"));
+    fixture
+        .preflight_and_dispatch()
+        .expect("canonical preflight reaches the recording structured-run driver");
+    assert_eq!(fixture.provider_side_effect_count(), 1);
 }
 
 /// Proves an instance-revision change invalidates an earlier plan.
@@ -67,8 +71,8 @@ pub fn assert_changed_revision_invalidates_plan() {
         .preflight()
         .unwrap_or_else(|error| panic!("{PLAN_RULE}: canonical preflight failed: {error}"));
     let changed = RuntimePreflightFixture::canonical().with_instance_revision("revision-2");
-    let failure = plan
-        .validate_current(&changed.context())
+    let failure = changed
+        .dispatch_current(plan)
         .expect_err("Contract 008 immutable preflight binding: changed revision was accepted");
 
     assert_eq!(

@@ -2285,10 +2285,12 @@ dependencies = [
 name = "swallowtail-testkit"
 version = "0.9.0"
 dependencies = [
+ "futures-channel",
  "futures-core",
  "swallowtail-core",
  "swallowtail-idioms",
  "swallowtail-runtime",
+ "tokio",
 ]
 
 [[package]]

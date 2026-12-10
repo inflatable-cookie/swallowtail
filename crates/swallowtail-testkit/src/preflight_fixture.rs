@@ -1,4 +1,6 @@
-use std::cell::Cell;
+use crate::{RecordingHostServices, poll_immediate, runtime_assertions::RecordingRejectingDriver};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use swallowtail_core::{
     AccessProfile, AccessProfileId, AccessRequirement, AccessStatus, AdapterId, AdapterIdentity,
     AdapterVersion, CancellationScope, Capability, CapabilityConstraint, CapabilityProfile,
@@ -8,8 +10,11 @@ use swallowtail_core::{
     HarnessIsolation, HostServiceKind, InstanceOwnership, InstancePolicyId, InstanceRevision,
     InstanceTargetRef, IntegrationFamilyId, ModelId, ModelRoute, ModelRouteId, ModelRouteRevision,
     OperationRequirements, OperationShape, PreflightContext, PreflightFailure, PreflightPlan,
-    ProtocolFacadeId, ReasoningMode, RuntimeReadiness, SupportAuthority, TransportFamilyId,
-    preflight,
+    ProtocolFacadeId, ReasoningMode, RuntimeReadiness, StalePreflightPlan, SupportAuthority,
+    TransportFamilyId, preflight,
+};
+use swallowtail_runtime::{
+    OperationContent, OperationPolicy, RequestId, StructuredRunDriver, StructuredRunRequest,
 };
 
 mod harness_configuration;
@@ -83,7 +88,7 @@ pub struct RuntimePreflightFixture {
     access_status: AccessStatus,
     requirements: OperationRequirements,
     host_services: Vec<HostServiceKind>,
-    provider_side_effects: Cell<usize>,
+    provider_side_effects: Arc<AtomicUsize>,
 }
 
 impl RuntimePreflightFixture {
@@ -295,13 +300,42 @@ impl RuntimePreflightFixture {
             access_status,
             requirements,
             host_services,
-            provider_side_effects: Cell::new(0),
+            provider_side_effects: Arc::new(AtomicUsize::new(0)),
         }
     }
 
     /// Runs pure preflight against the fixture context.
     pub fn preflight(&self) -> Result<PreflightPlan, PreflightFailure> {
         preflight(&self.context(), &self.requirements)
+    }
+
+    pub(crate) fn preflight_and_dispatch(&self) -> Result<(), PreflightFailure> {
+        let plan = self.preflight()?;
+        self.dispatch_current(plan)
+            .expect("a newly prepared fixture plan matches its context");
+        Ok(())
+    }
+
+    pub(crate) fn dispatch_current(&self, plan: PreflightPlan) -> Result<(), StalePreflightPlan> {
+        plan.validate_current(&self.context())?;
+        let driver = RecordingRejectingDriver {
+            calls: Arc::clone(&self.provider_side_effects),
+        };
+        let services = RecordingHostServices::default();
+        let result = poll_immediate(driver.start_run(
+            plan,
+            StructuredRunRequest::new(
+                valid_text!(RequestId, "fixture-preflight-run"),
+                valid_text!(OperationContent, "fixture prompt"),
+                OperationPolicy::offline(),
+            ),
+            services.services().clone(),
+        ));
+        let failure = result
+            .err()
+            .expect("fixture driver records and rejects dispatch");
+        assert_eq!(failure.diagnostic().code(), "fixture.role_rejected");
+        Ok(())
     }
 
     /// Returns the fixture driver descriptor.
@@ -343,16 +377,15 @@ impl RuntimePreflightFixture {
         self
     }
 
-    /// Simulates the provider boundary. Preflight itself never calls this.
+    /// Records a provider effect for callers supplying their own fixture driver.
     pub fn record_provider_side_effect(&self) {
-        self.provider_side_effects
-            .set(self.provider_side_effects.get() + 1);
+        self.provider_side_effects.fetch_add(1, Ordering::SeqCst);
     }
 
     /// Returns the number of simulated provider-side effects.
     #[must_use]
     pub fn provider_side_effect_count(&self) -> usize {
-        self.provider_side_effects.get()
+        self.provider_side_effects.load(Ordering::SeqCst)
     }
 }
 

@@ -16,6 +16,8 @@ mod hosted_services;
 mod local_composition;
 #[path = "../local_services.rs"]
 mod local_services;
+#[path = "../reserved_tasks.rs"]
+mod reserved_tasks;
 #[path = "../sign_in_ports.rs"]
 mod sign_in_ports;
 #[path = "../watcher_bridge.rs"]

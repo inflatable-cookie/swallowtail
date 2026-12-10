@@ -53,20 +53,32 @@ impl LocalMaterializationState {
     }
 
     pub(crate) fn create_directory(&self, kind: &str) -> Result<PathBuf, RuntimeFailure> {
-        fs::create_dir_all(&self.temporary_root).map_err(|_| {
-            failure(
-                "swallowtail.local_materialization.root_unavailable",
-                "Local materialization root is unavailable",
-            )
-        })?;
+        self.create_directory_with(kind, |_| Ok(()))
+            .map(|(path, ())| path)
+    }
+
+    // Prepare the representation before touching the filesystem. After a name
+    // collision the next candidate needs its own representation.
+    pub(crate) fn create_directory_with<T>(
+        &self,
+        kind: &str,
+        prepare: impl Fn(&Path) -> Result<T, RuntimeFailure>,
+    ) -> Result<(PathBuf, T), RuntimeFailure> {
         for _ in 0..32 {
             let sequence = self.sequence.fetch_add(1, Ordering::Relaxed);
             let directory = self.temporary_root.join(format!(
                 "swallowtail-{kind}-{}-{sequence}",
                 std::process::id()
             ));
+            let prepared = prepare(&directory)?;
+            fs::create_dir_all(&self.temporary_root).map_err(|_| {
+                failure(
+                    "swallowtail.local_materialization.root_unavailable",
+                    "Local materialization root is unavailable",
+                )
+            })?;
             match mkdir_private(&directory) {
-                Ok(()) => return Ok(directory),
+                Ok(()) => return Ok((directory, prepared)),
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
                 Err(error) if error.kind() == std::io::ErrorKind::Unsupported => {
                     return Err(privacy_unsupported());

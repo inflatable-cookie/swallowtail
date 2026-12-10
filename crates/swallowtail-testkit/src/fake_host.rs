@@ -20,6 +20,10 @@ use swallowtail_runtime::{
     ScopeId, ScopedTaskService, SecretLease, TaskReapReservation, TaskRelinquishOutcome,
 };
 
+mod task_reaper;
+
+use task_reaper::{ReapWork, TaskReaper, TaskReapers, task_failure};
+
 struct ThreadWake(Thread);
 
 impl Wake for ThreadWake {
@@ -55,48 +59,19 @@ enum TaskMode {
     },
 }
 
-struct RelinquishedStore {
-    handles: Mutex<Vec<JoinHandle<()>>>,
-}
-
-impl RelinquishedStore {
-    fn new() -> Arc<Self> {
-        Arc::new(Self {
-            handles: Mutex::new(Vec::new()),
-        })
-    }
-
-    fn push(&self, handle: JoinHandle<()>) {
-        self.handles
-            .lock()
-            .expect("relinquished task lock poisoned")
-            .push(handle);
-    }
-
-    fn join_all(&self) {
-        let handles = std::mem::take(
-            &mut *self
-                .handles
-                .lock()
-                .expect("relinquished task lock poisoned"),
-        );
-        for handle in handles {
-            let _ = handle.join();
-        }
-    }
-}
-
-impl Drop for RelinquishedStore {
-    fn drop(&mut self) {
-        self.join_all();
-    }
-}
-
-#[derive(Debug)]
 struct FakeReapReservation {
-    service_id: usize,
+    reaper: TaskReaper,
+    reapers: Arc<TaskReapers>,
     host_id: ExecutionHostId,
     scope: ScopeId,
+}
+
+impl std::fmt::Debug for FakeReapReservation {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("FakeReapReservation")
+            .finish_non_exhaustive()
+    }
 }
 
 impl TaskReapReservation for FakeReapReservation {
@@ -110,31 +85,59 @@ struct ThreadedTaskState {
     waker: Mutex<Option<Waker>>,
 }
 
+struct WorkerCompletion {
+    state: Arc<ThreadedTaskState>,
+    _release: ReleaseUnusedReaper,
+}
+
+struct ReleaseUnusedReaper(Option<TaskReaper>);
+
+impl Drop for ReleaseUnusedReaper {
+    fn drop(&mut self) {
+        if let Some(reaper) = &self.0 {
+            reaper.release();
+        }
+    }
+}
+
+impl Drop for WorkerCompletion {
+    fn drop(&mut self) {
+        self.state.finished.store(true, Ordering::SeqCst);
+        let waker = self
+            .state
+            .waker
+            .lock()
+            .expect("task waker lock poisoned")
+            .take();
+        if let Some(waker) = waker {
+            waker.wake();
+        }
+    }
+}
+
 struct ThreadedJoinedTask {
     handle: Option<JoinHandle<()>>,
     state: Arc<ThreadedTaskState>,
-    host_id: Option<ExecutionHostId>,
+    host_id: ExecutionHostId,
     scope: ScopeId,
-    reapable: bool,
+    reaper: Option<TaskReaper>,
     join_on_drop: bool,
-    relinquished: Arc<RelinquishedStore>,
+    reapers: Arc<TaskReapers>,
     joined_count: Arc<AtomicUsize>,
-    relinquished_count: Arc<AtomicUsize>,
 }
 
 impl JoinedTask for ThreadedJoinedTask {
     fn join(mut self: Box<Self>) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
-        let handle = self.handle.take();
+        let worker = self.handle.take().expect("joined task owns a worker");
+        let completion = ReapWork::observe(worker, self.reaper.as_ref(), &self.reapers);
         let joined_count = Arc::clone(&self.joined_count);
         Box::pin(async move {
-            if let Some(handle) = handle {
-                handle.join().map_err(|_| {
-                    RuntimeFailure::new(SafeDiagnostic::new(
-                        "swallowtail.testkit.task_panicked",
-                        "FakeTaskService task panicked",
-                    ))
-                })?;
-            }
+            completion.await.map_err(|_| {
+                task_failure(
+                    "swallowtail.testkit.task_join_unavailable",
+                    "FakeTaskService task reaper stopped before reporting its result",
+                )
+            })??;
             joined_count.fetch_add(1, Ordering::SeqCst);
             Ok(())
         })
@@ -145,43 +148,64 @@ impl JoinedTask for ThreadedJoinedTask {
     }
 
     fn register_waker(&self, waker: &Waker) {
-        let mut slot = self.state.waker.lock().expect("task waker lock poisoned");
-        *slot = Some(waker.clone());
-        if self.state.finished.load(Ordering::SeqCst)
-            && let Some(waker) = slot.take()
         {
-            waker.wake();
+            let mut slot = self.state.waker.lock().expect("task waker lock poisoned");
+            if !self.is_finished() {
+                *slot = Some(waker.clone());
+                return;
+            }
         }
+        waker.wake_by_ref();
     }
 
-    fn relinquish_to_host(
+    fn as_any_mut(&mut self) -> Option<&mut dyn Any> {
+        Some(self)
+    }
+}
+
+impl ThreadedJoinedTask {
+    fn relinquish(
         &mut self,
-        execution_host_id: &ExecutionHostId,
+        service: &FakeTaskService,
         scope: &ScopeId,
     ) -> Result<(), RuntimeFailure> {
-        if !self.reapable {
-            return Err(RuntimeFailure::new(SafeDiagnostic::new(
+        let reaper = self.reaper.as_ref().ok_or_else(|| {
+            task_failure(
                 "swallowtail.task.relinquish_unsupported",
                 "Task was not started under a FakeTaskService reap reservation",
-            )));
-        }
-        if self.host_id.as_ref() != Some(execution_host_id) || &self.scope != scope {
-            return Err(RuntimeFailure::new(SafeDiagnostic::new(
+            )
+        })?;
+        if !Arc::ptr_eq(&self.reapers, &service.reapers)
+            || self.host_id != service.host_id
+            || &self.scope != scope
+        {
+            return Err(task_failure(
                 "swallowtail.task.relinquish_scope_mismatch",
-                "Task host or scope did not match the reap reservation",
-            )));
+                "Task lifecycle, host or scope did not match the reap reservation",
+            ));
         }
-        if let Some(handle) = self.handle.take() {
-            self.relinquished.push(handle);
-            self.relinquished_count.fetch_add(1, Ordering::SeqCst);
+        if self.is_finished() {
+            return Err(finished_task());
+        }
+        let worker = self.handle.take().expect("reserved task owns a worker");
+        if let Err(work) = reaper.accept(ReapWork::relinquished(worker)) {
+            self.handle = Some(work.worker);
+            return Err(finished_task());
         }
         Ok(())
     }
 }
 
+fn finished_task() -> RuntimeFailure {
+    task_failure(
+        "swallowtail.task.relinquish_finished",
+        "Finished FakeTaskService tasks must use ordinary join",
+    )
+}
+
 impl Drop for ThreadedJoinedTask {
     fn drop(&mut self) {
-        if self.join_on_drop
+        if (self.join_on_drop || self.reaper.is_some())
             && let Some(handle) = self.handle.take()
         {
             let _ = handle.join();
@@ -216,8 +240,8 @@ pub struct FakeTaskService {
     join_on_drop: bool,
     spawn_count: AtomicUsize,
     joined_count: Arc<AtomicUsize>,
-    relinquished_count: Arc<AtomicUsize>,
-    relinquished: Arc<RelinquishedStore>,
+    relinquished_count: AtomicUsize,
+    reapers: Arc<TaskReapers>,
 }
 
 impl Default for FakeTaskService {
@@ -262,13 +286,12 @@ impl FakeTaskService {
             join_on_drop: false,
             spawn_count: AtomicUsize::new(0),
             joined_count: Arc::new(AtomicUsize::new(0)),
-            relinquished_count: Arc::new(AtomicUsize::new(0)),
-            relinquished: RelinquishedStore::new(),
+            relinquished_count: AtomicUsize::new(0),
+            reapers: Arc::new(TaskReapers::default()),
         }
     }
 
-    /// Causes unjoined threaded handles to block in `Drop` until their worker finishes,
-    /// matching `LocalJoinedTask`'s drop-join semantics.
+    /// Makes unreserved threaded handles join on drop, as reserved handles do.
     #[must_use]
     pub const fn with_join_on_drop(mut self) -> Self {
         self.join_on_drop = true;
@@ -300,48 +323,41 @@ impl FakeTaskService {
         self.relinquished_count.load(Ordering::SeqCst)
     }
 
-    /// Joins any tasks previously handed back through [`ScopedTaskService::relinquish`].
+    /// Waits for issued reservations to settle and joins their host-owned reapers.
+    ///
+    /// Call after operation work, outside the task tree. Unused reservations must
+    /// be dropped and live reserved tasks must be able to finish.
     pub fn reap_wait_all(&self) {
-        self.relinquished.join_all();
-    }
-
-    fn service_id(&self) -> usize {
-        std::ptr::from_ref(self) as usize
+        self.reapers.join_all();
     }
 
     fn spawn_threaded(
         &self,
         scope: ScopeId,
         task: BoxFuture<'static, ()>,
-        reapable: bool,
+        reaper: Option<TaskReaper>,
     ) -> Box<dyn JoinedTask> {
         let state = Arc::new(ThreadedTaskState {
             finished: AtomicBool::new(false),
             waker: Mutex::new(None),
         });
-        let worker_state = Arc::clone(&state);
+        let completion = WorkerCompletion {
+            state: Arc::clone(&state),
+            _release: ReleaseUnusedReaper(reaper.clone()),
+        };
         let handle = thread::spawn(move || {
+            let _completion = completion;
             block_on_fixture(task);
-            worker_state.finished.store(true, Ordering::SeqCst);
-            if let Some(waker) = worker_state
-                .waker
-                .lock()
-                .expect("task waker lock poisoned")
-                .take()
-            {
-                waker.wake();
-            }
         });
         Box::new(ThreadedJoinedTask {
             handle: Some(handle),
             state,
-            host_id: Some(self.host_id.clone()),
+            host_id: self.host_id.clone(),
             scope,
-            reapable,
+            reaper,
             join_on_drop: self.join_on_drop,
-            relinquished: Arc::clone(&self.relinquished),
+            reapers: Arc::clone(&self.reapers),
             joined_count: Arc::clone(&self.joined_count),
-            relinquished_count: Arc::clone(&self.relinquished_count),
         })
     }
 
@@ -380,7 +396,7 @@ impl ScopedTaskService for FakeTaskService {
     ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
         let threaded = self.admit_spawn()?;
         if threaded {
-            Ok(self.spawn_threaded(scope, task, false))
+            Ok(self.spawn_threaded(scope, task, None))
         } else {
             Ok(Box::new(InlineJoinedTask {
                 task: Some(task),
@@ -397,7 +413,8 @@ impl ScopedTaskService for FakeTaskService {
                 "Inline FakeTaskService does not support autonomous reaping",
             ))),
             TaskMode::Threaded | TaskMode::FailAfter { .. } => Ok(Box::new(FakeReapReservation {
-                service_id: self.service_id(),
+                reaper: self.reapers.reserve()?,
+                reapers: Arc::clone(&self.reapers),
                 host_id: self.host_id.clone(),
                 scope,
             })),
@@ -415,7 +432,8 @@ impl ScopedTaskService for FakeTaskService {
                 "Reservation did not belong to this FakeTaskService",
             )));
         };
-        if reservation.service_id != self.service_id() || reservation.host_id != self.host_id {
+        if !Arc::ptr_eq(&reservation.reapers, &self.reapers) || reservation.host_id != self.host_id
+        {
             return Err(RuntimeFailure::new(SafeDiagnostic::new(
                 "swallowtail.task.reap_reservation_foreign",
                 "Reservation did not match this FakeTaskService host",
@@ -423,7 +441,7 @@ impl ScopedTaskService for FakeTaskService {
         }
         let threaded = self.admit_spawn()?;
         if threaded {
-            Ok(self.spawn_threaded(reservation.scope, task, true))
+            Ok(self.spawn_threaded(reservation.scope, task, Some(reservation.reaper)))
         } else {
             Err(RuntimeFailure::new(SafeDiagnostic::new(
                 "swallowtail.task.reap_reservation_unsupported",
@@ -443,8 +461,18 @@ impl ScopedTaskService for FakeTaskService {
                 "No task was present to relinquish",
             )));
         };
-        handle.relinquish_to_host(&self.host_id, scope)?;
+        let handle = handle
+            .as_any_mut()
+            .and_then(|handle| handle.downcast_mut::<ThreadedJoinedTask>())
+            .ok_or_else(|| {
+                task_failure(
+                    "swallowtail.task.relinquish_unsupported",
+                    "FakeTaskService cannot take custody of a foreign task",
+                )
+            })?;
+        handle.relinquish(self, scope)?;
         *task = None;
+        self.relinquished_count.fetch_add(1, Ordering::SeqCst);
         Ok(TaskRelinquishOutcome::AcceptedForReap)
     }
 }

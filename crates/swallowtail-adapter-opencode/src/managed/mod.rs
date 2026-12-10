@@ -11,10 +11,12 @@ pub(crate) use launch::prove_gateway_egress;
 
 mod prepared;
 
+use crate::driver::Interrupt;
+use crate::http_v2::interrupted;
 use launch::OwnedServer;
 use std::num::NonZeroU32;
 use std::sync::Arc;
-use swallowtail_runtime::{Deadline, RuntimeFailure, TimeService};
+use swallowtail_runtime::{Deadline, DiscoveryCancellation, RuntimeFailure, TimeService};
 
 pub use prepared::{OpenCodeOwnedPreparedSession, OpenCodeOwnedTarget, prepare_opencode_owned};
 
@@ -40,4 +42,25 @@ impl ManagedSession {
     pub(crate) async fn close(&mut self) -> Result<(), RuntimeFailure> {
         self.server.close().await
     }
+
+    pub(crate) async fn close_after_failed_open(
+        &mut self,
+        error: RuntimeFailure,
+    ) -> RuntimeFailure {
+        self.server.close_after_failed_open(error).await
+    }
+}
+
+fn check_startup(
+    cancellation: &DiscoveryCancellation,
+    deadline: Deadline,
+    clock: &dyn TimeService,
+) -> Result<(), RuntimeFailure> {
+    if cancellation.is_requested() {
+        return Err(interrupted(Interrupt::Cancelled));
+    }
+    if clock.now() >= deadline.instant() {
+        return Err(interrupted(Interrupt::Deadline));
+    }
+    Ok(())
 }

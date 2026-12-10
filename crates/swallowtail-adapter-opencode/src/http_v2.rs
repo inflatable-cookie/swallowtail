@@ -9,10 +9,10 @@ mod sessions;
 mod turn;
 
 pub(crate) use replay::ReplayRequest;
-pub(crate) use turn::{V2SessionConfig, V2SessionHandle};
+pub(crate) use turn::{V2SessionConfig, V2SessionHandle, scope as operation_scope};
 
 use crate::access::AccessLeases;
-use crate::driver::{Interrupt, OnInterrupt, race_controls};
+use crate::driver::{Interrupt, OnInterrupt, race_controls, race_with_wait};
 use crate::failure::failure;
 use crate::opencode_server_binding;
 use crate::prepared::ApprovedEndpoint;
@@ -28,8 +28,8 @@ use swallowtail_core::{
     InterfaceVersionBinding, PreflightPlan, ResourceAccess, SessionAccessPolicy,
 };
 use swallowtail_runtime::{
-    CleanupOutcome, Deadline, HostServices, ImmediateCancellation, RuntimeFailure, ScopeId,
-    WorkingResourceRef,
+    BoxFuture, CleanupOutcome, Deadline, DiscoveryCancellation, HostServices,
+    ImmediateCancellation, RuntimeFailure, ScopeId, WorkingResourceRef,
 };
 use swallowtail_transport_http::{
     HttpRequest, HttpResponse, HttpTransport, Method, SseDecodeError, SseDecoder, SseFrame,
@@ -208,16 +208,25 @@ impl Read<'_> {
         Ok(())
     }
 
-    #[expect(
-        clippy::expect_used,
-        reason = "invariant established by validation earlier on this path"
-    )]
     pub(super) async fn execute_raw(
         &self,
         request: HttpRequest,
     ) -> Result<HttpResponse, RuntimeFailure> {
+        self.execute_observed(request, |_| {}).await
+    }
+
+    /// Records the response to a mutation even when a stop wins while it is in flight.
+    #[expect(clippy::expect_used, reason = "the drain race always returns a result")]
+    async fn execute_observed(
+        &self,
+        request: HttpRequest,
+        observe: impl FnOnce(&HttpResponse) + Send,
+    ) -> Result<HttpResponse, RuntimeFailure> {
         let time = self.control.check(self.services)?;
-        let cancellation = self.control.cancellation;
+        let cancellation = self
+            .control
+            .cancellation
+            .map(ReadCancellation::wait_requested);
         let deadline = time.map(|(service, deadline)| service.wait_until(deadline));
         let abort = Arc::new(AtomicBool::new(false));
         let transport = HttpTransport::new();
@@ -232,13 +241,15 @@ impl Read<'_> {
             self.services,
             Arc::clone(&abort),
         );
-        let race = race_controls(work, cancellation, deadline, &abort, OnInterrupt::Drain).await;
+        let race = race_with_wait(work, cancellation, deadline, &abort, OnInterrupt::Drain).await;
+        let result = race.value.expect("drained HTTP request");
+        if let Ok(response) = &result {
+            observe(response);
+        }
         if let Some(interrupt) = race.interrupt {
             return Err(interrupted(interrupt));
         }
-        race.value
-            .expect("drained HTTP request")
-            .map_err(transport_failure)
+        result.map_err(transport_failure)
     }
 
     async fn get<T: DeserializeOwned>(
@@ -394,7 +405,7 @@ fn stream_failure(error: StreamError<SseDecodeError>) -> RuntimeFailure {
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct ReadControl<'a> {
-    pub(crate) cancellation: Option<&'a ImmediateCancellation>,
+    pub(crate) cancellation: Option<&'a dyn ReadCancellation>,
     pub(crate) deadline: Option<Deadline>,
 }
 
@@ -405,7 +416,7 @@ impl ReadControl<'_> {
     ) -> Result<Option<(&'a dyn swallowtail_runtime::TimeService, Deadline)>, RuntimeFailure> {
         if self
             .cancellation
-            .is_some_and(ImmediateCancellation::is_requested)
+            .is_some_and(ReadCancellation::is_requested)
         {
             return Err(interrupted(Interrupt::Cancelled));
         }
@@ -423,6 +434,31 @@ impl ReadControl<'_> {
                 Ok((time.as_ref(), deadline))
             })
             .transpose()
+    }
+}
+
+pub(crate) trait ReadCancellation: Sync {
+    fn is_requested(&self) -> bool;
+    fn wait_requested(&self) -> BoxFuture<'_, ()>;
+}
+
+impl ReadCancellation for Arc<ImmediateCancellation> {
+    fn is_requested(&self) -> bool {
+        self.as_ref().is_requested()
+    }
+
+    fn wait_requested(&self) -> BoxFuture<'_, ()> {
+        self.as_ref().wait_requested()
+    }
+}
+
+impl ReadCancellation for DiscoveryCancellation {
+    fn is_requested(&self) -> bool {
+        self.is_requested()
+    }
+
+    fn wait_requested(&self) -> BoxFuture<'_, ()> {
+        self.wait_requested()
     }
 }
 
@@ -558,15 +594,15 @@ fn finish<T>(
     }
 }
 
-fn interrupted(interrupt: Interrupt) -> RuntimeFailure {
+pub(crate) fn interrupted(interrupt: Interrupt) -> RuntimeFailure {
     match interrupt {
         Interrupt::Cancelled => failure(
             "swallowtail.opencode.v2.cancelled",
-            "OpenCode v2 read was cancelled",
+            "OpenCode v2 operation was cancelled",
         ),
         Interrupt::Deadline => failure(
             "swallowtail.opencode.v2.timed_out",
-            "OpenCode v2 read exceeded its deadline",
+            "OpenCode v2 operation exceeded its deadline",
         ),
     }
 }

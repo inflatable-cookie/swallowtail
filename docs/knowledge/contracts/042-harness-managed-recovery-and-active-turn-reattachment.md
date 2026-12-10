@@ -98,6 +98,12 @@ launch owns the isolated configuration and home, proves that project
 configuration cannot supersede them for the selected directory, and suppresses
 native title generation.
 
+Owned startup reports caller cancellation and deadline expiry as distinct
+failures. If opening fails, cleanup attempts to reclaim any safely identified
+session it created before joining the gateway and stopping and joining the owned
+server. Cleanup also removes the launch directory and releases acquired leases.
+The primary diagnostic keeps its code and carries safe evidence of cleanup issues.
+
 All provider requests must cross the same host gateway. Its caller-visible
 budget defaults to three total provider requests per submitted prompt. The
 gateway counts requests before forwarding, refuses the first excess request,

@@ -3,10 +3,10 @@
 use crate::debug_observation::{DebugObservation, DebugObservationKind, failure_debug_observation};
 use crate::{
     AttachmentService, BlockingWorkService, CredentialService, DeviceCodeDisplayService,
-    DiagnosticObserver, LoopbackCallbackService, NetworkPolicyService, ProcessService,
-    RegisteredToolBridgeHostService, RuntimeFailure, SchemaService, ScopedTaskService, TimeService,
-    UrlOpenService, WatcherBridgeHostService, WatcherHostService, WorkingResourceIoService,
-    WorkingResourceService,
+    DiagnosticObserver, DurableStoreService, LoopbackCallbackService, NetworkPolicyService,
+    ProcessService, RegisteredToolBridgeHostService, RuntimeFailure, SchemaService,
+    ScopedTaskService, TimeService, UrlOpenService, WatcherBridgeHostService, WatcherHostService,
+    WorkingResourceIoService, WorkingResourceService,
 };
 use std::collections::BTreeSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -32,6 +32,7 @@ pub struct HostServices {
     credential: Option<Arc<dyn CredentialService>>,
     working_resource: Option<Arc<dyn WorkingResourceService>>,
     working_resource_io: Option<Arc<dyn WorkingResourceIoService>>,
+    durable_store: Option<Arc<dyn DurableStoreService>>,
     attachment: Option<Arc<dyn AttachmentService>>,
     schema: Option<Arc<dyn SchemaService>>,
     diagnostic_observer: Option<Arc<dyn DiagnosticObserver>>,
@@ -59,6 +60,7 @@ impl HostServices {
             credential: None,
             working_resource: None,
             working_resource_io: None,
+            durable_store: None,
             attachment: None,
             schema: None,
             diagnostic_observer: None,
@@ -144,6 +146,13 @@ impl HostServices {
     #[must_use]
     pub fn with_working_resource_io(mut self, service: Arc<dyn WorkingResourceIoService>) -> Self {
         self.working_resource_io = Some(service);
+        self
+    }
+
+    /// Registers the durable-store launch port without granting deletion authority.
+    #[must_use]
+    pub fn with_durable_store(mut self, service: Arc<dyn DurableStoreService>) -> Self {
+        self.durable_store = Some(service);
         self
     }
 
@@ -283,6 +292,12 @@ impl HostServices {
     #[must_use]
     pub fn working_resource_io(&self) -> Option<&Arc<dyn WorkingResourceIoService>> {
         self.working_resource_io.as_ref()
+    }
+
+    /// Returns the durable-store launch port when registered.
+    #[must_use]
+    pub fn durable_store(&self) -> Option<&Arc<dyn DurableStoreService>> {
+        self.durable_store.as_ref()
     }
 
     /// Returns the attachment service when registered.
@@ -428,6 +443,9 @@ impl HostServices {
         }
         if self.working_resource_io.is_some() {
             kinds.insert(HostServiceKind::WorkingResourceIo);
+        }
+        if self.durable_store.is_some() {
+            kinds.insert(HostServiceKind::DurableStore);
         }
         if self.attachment.is_some() {
             kinds.insert(HostServiceKind::Attachment);

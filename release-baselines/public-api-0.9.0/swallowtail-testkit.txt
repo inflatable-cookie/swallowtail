@@ -200,6 +200,13 @@ pub fn swallowtail_testkit::FakeCredentialService::default() -> Self
 impl swallowtail_runtime::host_traits::CredentialService for swallowtail_testkit::FakeCredentialService
 pub fn swallowtail_testkit::FakeCredentialService::acquire(&self, swallowtail_runtime::identity::ScopeId, swallowtail_core::runtime_identity::CredentialRef, swallowtail_core::runtime_identity::EndpointAudience) -> swallowtail_runtime::async_types::BoxFuture<'static, core::result::Result<swallowtail_runtime::secret::CredentialLease, swallowtail_runtime::failure::RuntimeFailure>>
 pub fn swallowtail_testkit::FakeCredentialService::release(&self, swallowtail_runtime::secret::CredentialLease) -> swallowtail_runtime::async_types::BoxFuture<'static, swallowtail_runtime::outcome::CleanupOutcome>
+pub struct swallowtail_testkit::FakeDurableStore
+impl swallowtail_testkit::FakeDurableStore
+pub fn swallowtail_testkit::FakeDurableStore::deletion(&self) -> impl swallowtail_runtime::durable_store::DurableStoreDeletionService + use<>
+pub fn swallowtail_testkit::FakeDurableStore::new(impl core::iter::traits::collect::IntoIterator<Item = swallowtail_core::runtime_identity::ConfiguredInstanceId>, alloc::sync::Arc<swallowtail_testkit::ScriptedProcessService>) -> Self
+impl swallowtail_runtime::durable_store::DurableStoreService for swallowtail_testkit::FakeDurableStore
+pub fn swallowtail_testkit::FakeDurableStore::launch(&self, swallowtail_runtime::identity::ScopeId, swallowtail_runtime::durable_store::DurableStoreIdentity, swallowtail_runtime::process_input::ProcessRequest) -> swallowtail_runtime::async_types::BoxFuture<'static, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::host_traits::ProcessHandle>, swallowtail_runtime::durable_store::DurableStoreError>>
+pub fn swallowtail_testkit::FakeDurableStore::open(&self, swallowtail_core::runtime_identity::ConfiguredInstanceId) -> swallowtail_runtime::async_types::BoxFuture<'static, core::result::Result<swallowtail_runtime::durable_store::DurableStoreIdentity, swallowtail_runtime::durable_store::DurableStoreError>>
 pub struct swallowtail_testkit::FakeHost
 impl swallowtail_testkit::FakeHost
 pub fn swallowtail_testkit::FakeHost::advance_time(&self, u64)
@@ -215,6 +222,7 @@ pub fn swallowtail_testkit::FakeHost::with_authorized_endpoint(self, swallowtail
 pub fn swallowtail_testkit::FakeHost::with_blocking_work(self, alloc::sync::Arc<swallowtail_testkit::FakeBlockingWorkService>) -> Self
 pub fn swallowtail_testkit::FakeHost::with_clock(self, alloc::sync::Arc<swallowtail_testkit::FakeClock>) -> Self
 pub fn swallowtail_testkit::FakeHost::with_credential_service(self, alloc::sync::Arc<swallowtail_testkit::FakeCredentialService>) -> Self
+pub fn swallowtail_testkit::FakeHost::with_durable_store(self, alloc::sync::Arc<swallowtail_testkit::FakeDurableStore>) -> Self
 pub fn swallowtail_testkit::FakeHost::with_network_service(self, alloc::sync::Arc<swallowtail_testkit::FakeNetworkService>) -> Self
 pub fn swallowtail_testkit::FakeHost::with_process_service(self, alloc::sync::Arc<swallowtail_testkit::ScriptedProcessService>) -> Self
 pub fn swallowtail_testkit::FakeHost::with_task_service(self, alloc::sync::Arc<swallowtail_testkit::FakeTaskService>) -> Self
@@ -480,6 +488,7 @@ pub fn swallowtail_testkit::assert_consumer_route_provider_operation_observation
 pub fn swallowtail_testkit::assert_consumer_tool_exclusion_keys_on_boundary_claim()
 pub fn swallowtail_testkit::assert_contract_kernel(&swallowtail_testkit::ContractKernelFixture)
 pub fn swallowtail_testkit::assert_diagnostic_redaction(&swallowtail_core::diagnostic::Diagnostic)
+pub fn swallowtail_testkit::assert_durable_store_lifecycle(swallowtail_core::runtime_identity::ConfiguredInstanceId, impl core::ops::function::Fn() -> (swallowtail_runtime::host_registry::HostServices, alloc::boxed::Box<dyn swallowtail_runtime::durable_store::DurableStoreDeletionService>), swallowtail_runtime::process_input::ProcessRequest, impl core::ops::function::FnOnce(&dyn swallowtail_runtime::host_traits::ProcessHandle))
 pub fn swallowtail_testkit::assert_dynamic_role_registration_and_calls()
 pub fn swallowtail_testkit::assert_extension_isolation(&swallowtail_core::event::EventEnvelope)
 pub fn swallowtail_testkit::assert_extension_policies(&swallowtail_core::event::EventEnvelope)

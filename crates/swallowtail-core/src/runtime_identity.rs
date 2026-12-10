@@ -216,6 +216,8 @@ pub enum HostServiceKind {
     WorkingResource,
     /// Bounded working-resource reads and writes.
     WorkingResourceIo,
+    /// Host-owned durable storage bound to an approved process launch.
+    DurableStore,
     /// Attachment materialization.
     Attachment,
     /// Structured-output schema materialization.

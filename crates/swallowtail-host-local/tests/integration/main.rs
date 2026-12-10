@@ -10,6 +10,9 @@ mod connection_lifecycle_admission;
 mod connection_lifecycle_refresh;
 #[path = "../connection_lifecycle_store.rs"]
 mod connection_lifecycle_store;
+#[cfg(unix)]
+#[path = "../durable_store.rs"]
+mod durable_store;
 #[path = "../hosted_services.rs"]
 mod hosted_services;
 #[path = "../local_composition.rs"]

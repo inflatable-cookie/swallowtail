@@ -7,7 +7,8 @@ Updated: 2026-09-03
 ## Purpose
 
 Define capability-scoped host authority for tasks, time, processes, networks,
-credentials, working resources, attachments, schemas, events, and diagnostics.
+credentials, working resources, durable stores, attachments, schemas, events,
+and diagnostics.
 
 ## Service Registration
 
@@ -411,13 +412,15 @@ read/write capabilities on the execution host. Public requests do not carry
 arbitrary paths. Resolution receives the owning operation scope.
 
 The working-resource service may also create a temporary resource for one
-operation. A `ResourceLease` records access, representation, and cleanup
-authority:
+operation. For consumer and temporary resources, a `ResourceLease` records
+access, representation, and cleanup authority:
 
 - a resolved consumer resource has `Consumer` cleanup authority and must not
   be deleted by Swallowtail
 - a host-created temporary resource has `OperationScope` cleanup authority and
   is released only after provider/process cleanup
+
+Host-owned durable stores use the separate lifecycle below.
 
 Every resource lease records its owning scope. `WorkingResourceService::release`
 is the explicit awaited cleanup boundary: consumer-owned leases return
@@ -444,6 +447,44 @@ Contract 017 extends that port with bounded text replacement under an exact
 tool or contain other process filesystem paths. A driver whose harness can
 bypass the callback requires separately preflight-bound and tested provider or
 execution-host containment before claiming bounded filesystem access.
+
+### Host-owned durable stores
+
+An optional `DurableStoreService` opens storage for an approved configured
+instance. It returns an opaque store ID and an opaque generation. Both
+survive host process restart while the generation exists. Authorized
+deletion retires that generation. Provisioning after deletion preserves the
+store ID and issues a new generation. An identity alone grants no custody,
+filesystem path, or deletion authority.
+
+Start verifies the exact generation and acquires exclusive custody as part
+of the approved process launch. The host retains custody until it observes
+root exit. A stop acknowledgment, cancelled wait or dropped handle cannot
+release custody early. Release preserves the generation and its contents.
+Another host may obtain custody only after it can prove the predecessor has
+exited. An active or potentially live predecessor reports `InUse`. An
+unverifiable launch reports `CustodyUnverified`.
+
+The host control plane distributes `DurableStoreDeletionService` separately
+from the execution registry. Each deletion requires explicit authority for
+the exact instance and generation and checks for idle custody under the
+same exclusion used at launch. An interrupted deletion keeps the generation
+unavailable for launches until an authorized retry finishes. An old
+generation cannot delete its replacement.
+
+The local implementation supports Unix on a private host-controlled local
+filesystem. The host grants a configured instance's exact approved
+executable a generation-specific `HOME` while preserving its separately
+approved working directory. A per-instance OS advisory lock serializes
+access. The host records launch intent before spawning and records the
+root PID before handing back a handle. The supervisor clears custody after
+observed exit. After restart in the same PID namespace, a signal-zero probe
+establishes that a recorded PID is absent. A live or reused PID blocks
+conservatively. An interruption between recording intent and recording the
+PID leaves custody unverified. These checks cover the launched root.
+Approval requires a launch whose store use ends with that root. The store
+root, its metadata, and its lock must stay under trusted host custody.
+Windows support is parked under lead 17518642.
 
 ## Attachments
 

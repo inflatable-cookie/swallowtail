@@ -25,6 +25,9 @@ pub(crate) struct LocalApprovals {
     pub(crate) executables: HashMap<ExecutableRef, LocalExecutableLaunch>,
     pub(crate) environments: HashMap<EnvironmentRef, EnvironmentValues>,
     pub(crate) working_resources: HashMap<WorkingResourceRef, PathBuf>,
+    #[cfg(unix)]
+    pub(crate) durable_stores:
+        HashMap<swallowtail_core::ConfiguredInstanceId, crate::durable_store::StoreApproval>,
     pub(crate) attachments: HashMap<AttachmentRef, PathBuf>,
     pub(crate) schemas: HashMap<SchemaRef, PathBuf>,
     pub(crate) endpoints: HashMap<EndpointRef, LocalEndpointApproval>,

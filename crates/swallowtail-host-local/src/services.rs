@@ -86,6 +86,12 @@ impl LocalHostServices {
             .with_schema(process_host.clone())
             .with_watcher(watcher)
             .with_watcher_bridge(watcher_bridge.clone());
+        #[cfg(unix)]
+        let services = if process_host.approvals.durable_stores.is_empty() {
+            services
+        } else {
+            services.with_durable_store(process_host.clone())
+        };
         let services = match registered_tool_bridge.as_ref() {
             Some(bridge) => services.with_registered_tool_bridge(bridge.clone()),
             None => services,

@@ -18,6 +18,7 @@ mod content;
 mod control_race;
 mod debug_observation;
 mod detachment;
+mod durable_store;
 mod event;
 mod event_buffer;
 mod event_channel;
@@ -156,6 +157,9 @@ pub use debug_observation::{
     failure_debug_observation,
 };
 pub use detachment::{OperationDetachmentAcknowledgement, OperationDetachmentControl};
+pub use durable_store::{
+    DurableStoreDeletionService, DurableStoreError, DurableStoreIdentity, DurableStoreService,
+};
 pub use event::{EventDelivery, RuntimeEvent, RuntimeEventKind};
 pub use event_buffer::{
     EventBufferFailure, EventBufferFailureKind, MAX_QUARANTINED_LATE_EVENTS, OrderedEventBuffer,
@@ -174,9 +178,9 @@ pub use harness_user_input::{
     HarnessUserInputRequest, HarnessUserInputResponse,
 };
 pub use host_reference::{
-    ApprovedUrlRef, AttachmentRef, CheckedProcessRef, EndpointRef, EnvironmentRef, ExecutableRef,
-    MaterializedFileRef, MaterializedResourceRef, SchemaRef, SelectedContentRef,
-    WorkingResourceRef,
+    ApprovedUrlRef, AttachmentRef, CheckedProcessRef, DurableStoreGeneration, DurableStoreId,
+    EndpointRef, EnvironmentRef, ExecutableRef, MaterializedFileRef, MaterializedResourceRef,
+    SchemaRef, SelectedContentRef, WorkingResourceRef,
 };
 pub use host_registry::HostServices;
 pub use host_traits::{

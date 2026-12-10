@@ -14,8 +14,8 @@ use swallowtail_runtime::{
     LoopbackCallbackService, MaterializedFileRef, MaterializedResourceRef, MonotonicInstant,
     NetworkGrant, NetworkPolicyService, ProcessExit, ProcessHandle, ProcessInputChunk,
     ProcessOutputChunk, ProcessRequest, ProcessService, ResourceAccess, ResourceLease,
-    ResourceRepresentation, RuntimeFailure, SchemaDocument, SchemaFileLease, SchemaService,
-    ScopeId, ScopedTaskService, TimeService, UrlOpenService, WorkingResourceRef,
+    ResourceLeaseIssuer, ResourceRepresentation, RuntimeFailure, SchemaDocument, SchemaFileLease,
+    SchemaService, ScopeId, ScopedTaskService, TimeService, UrlOpenService, WorkingResourceRef,
     WorkingResourceService,
 };
 
@@ -115,6 +115,7 @@ pub(crate) enum RecordedProcessIoCall {
 
 #[derive(Default)]
 struct RecordingState {
+    resource_lease_issuer: ResourceLeaseIssuer,
     calls: Mutex<Vec<RecordedHostCall>>,
     process_io_calls: Mutex<Vec<RecordedProcessIoCall>>,
 }
@@ -339,7 +340,10 @@ impl WorkingResourceService for RecordingService {
     ) -> BoxFuture<'static, Result<ResourceLease, RuntimeFailure>> {
         let result = self
             .record(RecordedHostCall::WorkingResourceResolve)
-            .map(|()| ResourceLease::consumer_owned(scope, reference, access, representation))
+            .map(|()| {
+                ResourceLease::consumer_owned(scope, reference, access, representation)
+                    .with_issuer(&self.state.resource_lease_issuer)
+            })
             .and_then(|lease| recording_resource_lease(lease, representation));
         Box::pin(async move { result })
     }
@@ -360,6 +364,7 @@ impl WorkingResourceService for RecordingService {
                     access,
                     representation,
                 )
+                .with_issuer(&self.state.resource_lease_issuer)
             })
             .and_then(|lease| recording_resource_lease(lease, representation));
         Box::pin(async move { result })
@@ -370,6 +375,8 @@ impl WorkingResourceService for RecordingService {
             if lease.cleanup_authority() == swallowtail_runtime::LeaseCleanupAuthority::Consumer {
                 self.state.record(RecordedHostCall::WorkingResourceRelease);
                 CleanupOutcome::NotApplicable
+            } else if let Err(error) = self.check_resource_issuer(&lease) {
+                CleanupOutcome::Failed(error.diagnostic().clone())
             } else {
                 self.cleanup(RecordedHostCall::WorkingResourceRelease)
             };

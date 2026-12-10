@@ -162,3 +162,38 @@ fn json_file_adapter_round_trips_unmarked_overlay_markers() {
     let document = std::fs::read_to_string(&path).expect("json document is readable");
     assert!(!document.contains("provider_id"));
 }
+
+#[test]
+fn json_file_adapter_excludes_a_second_writer_until_the_first_handle_drops() {
+    let root = ScratchDir::new("swallowtail-lifecycle-single-writer");
+    let path = root.path().join("lifecycle.json");
+    let alias = root.path().join(".").join("lifecycle.json");
+    let store = JsonFileConnectionLifecycleStore::open(&path).expect("open first writer");
+    let assert_busy = || {
+        let error = JsonFileConnectionLifecycleStore::open(&alias)
+            .expect_err("independent writer must be rejected");
+        assert_eq!(
+            error.diagnostic().code(),
+            "swallowtail.connection_lifecycle.json_writer_in_use"
+        );
+    };
+    assert_busy();
+    store.put_instance(populated("first")).expect("first write");
+    assert_busy();
+    drop(store);
+
+    let store = JsonFileConnectionLifecycleStore::open(&alias).expect("lock released on drop");
+    assert_eq!(
+        store.list_instances().expect("read first commit"),
+        [populated("first")]
+    );
+    store
+        .put_instance(populated("second"))
+        .expect("second write");
+    drop(store);
+    let store = JsonFileConnectionLifecycleStore::open(&path).expect("reopen store");
+    assert_eq!(
+        store.list_instances().expect("both writes survive"),
+        [populated("first"), populated("second")]
+    );
+}

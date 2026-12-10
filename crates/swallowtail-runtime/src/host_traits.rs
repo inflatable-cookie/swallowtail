@@ -9,6 +9,7 @@ use crate::{
     SchemaDocument, ScopeId, WorkingResourceRef,
 };
 use std::any::Any;
+use std::sync::Arc;
 use std::task::Waker;
 use swallowtail_core::{Diagnostic, EndpointAudience, ExecutionHostId, SafeDiagnostic};
 
@@ -264,12 +265,42 @@ pub trait CredentialService: Send + Sync {
     fn release(&self, lease: CredentialLease) -> BoxFuture<'static, CleanupOutcome>;
 }
 
+/// Private authority shared by the working-resource ports of one host instance.
+///
+/// Create one per host instance and share clones only with that host's ports.
+/// A lease holder can copy the lease but cannot recover its issuer from it.
+#[derive(Clone, Debug, Default)]
+pub struct ResourceLeaseIssuer(Arc<()>);
+
+impl ResourceLeaseIssuer {
+    /// Creates a distinct issuer, even when a host name or resource reference is reused.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Checks whether this host issued the lease.
+    #[must_use]
+    pub fn owns(&self, lease: &ResourceLease) -> bool {
+        lease.issuer.as_ref() == Some(self)
+    }
+}
+
+impl PartialEq for ResourceLeaseIssuer {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for ResourceLeaseIssuer {}
+
 /// Host-authorized view of one working resource.
 ///
 /// The lease records access, representation, optional filesystem
 /// materialization, and which owner may clean that materialization up.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ResourceLease {
+    issuer: Option<ResourceLeaseIssuer>,
     scope: ScopeId,
     reference: WorkingResourceRef,
     access: ResourceAccess,
@@ -279,7 +310,7 @@ pub struct ResourceLease {
 }
 
 impl ResourceLease {
-    /// Creates a lease whose underlying resource remains consumer-owned.
+    /// Creates an unbound lease whose underlying resource remains consumer-owned.
     #[must_use]
     pub const fn consumer_owned(
         scope: ScopeId,
@@ -288,6 +319,7 @@ impl ResourceLease {
         representation: ResourceRepresentation,
     ) -> Self {
         Self {
+            issuer: None,
             scope,
             reference,
             access,
@@ -297,7 +329,7 @@ impl ResourceLease {
         }
     }
 
-    /// Creates a lease whose materialization belongs to the operation scope.
+    /// Creates an unbound lease whose materialization belongs to the operation scope.
     #[must_use]
     pub const fn operation_scoped(
         scope: ScopeId,
@@ -306,6 +338,7 @@ impl ResourceLease {
         representation: ResourceRepresentation,
     ) -> Self {
         Self {
+            issuer: None,
             scope,
             reference,
             access,
@@ -313,6 +346,13 @@ impl ResourceLease {
             filesystem: None,
             cleanup_authority: LeaseCleanupAuthority::OperationScope,
         }
+    }
+
+    /// Binds a lease to the issuing host. A callback port must require this binding.
+    #[must_use]
+    pub fn with_issuer(mut self, issuer: &ResourceLeaseIssuer) -> Self {
+        self.issuer = Some(issuer.clone());
+        self
     }
 
     /// Attaches a host-authorized filesystem materialization.

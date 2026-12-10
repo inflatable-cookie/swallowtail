@@ -76,7 +76,7 @@ impl WorkingResourceReadRequest {
     }
 
     #[must_use]
-    /// Returns the maximum accepted response size in bytes.
+    /// Returns the maximum accepted file size in bytes, before line selection.
     pub const fn maximum_bytes(&self) -> NonZeroUsize {
         self.maximum_bytes
     }
@@ -151,7 +151,8 @@ impl fmt::Debug for WorkingResourceText {
 /// Host-mediated bounded text I/O within one working-resource lease.
 ///
 /// This port grants no general filesystem authority. The host must enforce
-/// lease scope, host identity, access mode, traversal, and content bounds.
+/// lease scope, access mode, traversal, and content bounds. Reject foreign
+/// and unbound leases before resolving a locator or performing I/O.
 pub trait WorkingResourceIoService: Send + Sync {
     /// Reads bounded text under the supplied resource lease.
     fn read_text(

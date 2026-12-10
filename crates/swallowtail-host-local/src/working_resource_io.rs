@@ -1,6 +1,7 @@
 use crate::host::LocalProcessHost;
 use crate::output::failure;
 use std::fs;
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use swallowtail_runtime::{
     BoxFuture, LeaseCleanupAuthority, ResourceAccess, ResourceLease, ResourceRepresentation,
@@ -37,14 +38,16 @@ impl LocalProcessHost {
         lease: &ResourceLease,
         request: &WorkingResourceReadRequest,
     ) -> Result<WorkingResourceText, RuntimeFailure> {
-        if !matches!(
-            lease.access(),
-            ResourceAccess::Read | ResourceAccess::ReadWrite
-        ) || lease.representation() != ResourceRepresentation::Filesystem
+        if !self.resource_lease_issuer.owns(lease)
+            || !matches!(
+                lease.access(),
+                ResourceAccess::Read | ResourceAccess::ReadWrite
+            )
+            || lease.representation() != ResourceRepresentation::Filesystem
         {
             return Err(failure(
                 "swallowtail.local_resource_io.lease_rejected",
-                "Working-resource read requires a filesystem read lease",
+                "Working-resource read requires a filesystem read lease from this host",
             ));
         }
         if request.maximum_bytes().get() > MAXIMUM_READ_BYTES {
@@ -59,22 +62,7 @@ impl LocalProcessHost {
                 "Working-resource line ranges are one-based and non-zero",
             ));
         }
-        let root = self
-            .approvals
-            .working_resources
-            .get(lease.reference())
-            .cloned()
-            .or_else(|| {
-                self.materialization
-                    .working_resource_path(lease.scope(), lease.reference())
-            })
-            .ok_or_else(|| {
-                failure(
-                    "swallowtail.local_resource_io.resource_not_approved",
-                    "Working-resource read lease is not approved for this scope",
-                )
-            })?;
-        let root = canonical_directory(&root)?;
+        let root = self.approved_root(lease)?;
         let locator = Path::new(request.locator().as_host_value());
         let candidate = if locator.is_absolute() {
             locator.to_path_buf()
@@ -93,19 +81,29 @@ impl LocalProcessHost {
                 "Working-resource read escaped the approved filesystem boundary",
             ));
         }
-        let metadata = fs::metadata(&target).map_err(|_| {
+        let file = fs::File::open(target).map_err(|_| {
             failure(
                 "swallowtail.local_resource_io.file_unavailable",
                 "Working-resource file is unavailable",
             )
         })?;
-        if metadata.len() > request.maximum_bytes().get() as u64 {
+        let maximum = request.maximum_bytes().get();
+        let mut bytes = Vec::new();
+        file.take((maximum + 1) as u64)
+            .read_to_end(&mut bytes)
+            .map_err(|_| {
+                failure(
+                    "swallowtail.local_resource_io.text_unavailable",
+                    "Working-resource file is not available as UTF-8 text",
+                )
+            })?;
+        if bytes.len() > maximum {
             return Err(failure(
                 "swallowtail.local_resource_io.byte_limit_exceeded",
                 "Working-resource file exceeds the approved read limit",
             ));
         }
-        let content = fs::read_to_string(target).map_err(|_| {
+        let content = String::from_utf8(bytes).map_err(|_| {
             failure(
                 "swallowtail.local_resource_io.text_unavailable",
                 "Working-resource file is not available as UTF-8 text",
@@ -125,12 +123,13 @@ impl LocalProcessHost {
         lease: &ResourceLease,
         request: &WorkingResourceWriteRequest,
     ) -> Result<(), RuntimeFailure> {
-        if lease.access() != ResourceAccess::ReadWrite
+        if !self.resource_lease_issuer.owns(lease)
+            || lease.access() != ResourceAccess::ReadWrite
             || lease.representation() != ResourceRepresentation::Filesystem
         {
             return Err(failure(
                 "swallowtail.local_resource_io.lease_rejected",
-                "Working-resource write requires a filesystem read-write lease",
+                "Working-resource write requires a filesystem read-write lease from this host",
             ));
         }
         if request.content().byte_len() > MAXIMUM_WRITE_BYTES {
@@ -196,7 +195,7 @@ impl LocalProcessHost {
             .ok_or_else(|| {
                 failure(
                     "swallowtail.local_resource_io.resource_not_approved",
-                    "Working-resource write lease is not approved for this scope",
+                    "Working-resource lease is not approved for this scope",
                 )
             })?;
         canonical_directory(&root)

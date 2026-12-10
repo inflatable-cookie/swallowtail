@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 use swallowtail_core::{DEFAULT_MAX_WATCHERS_PER_TURN, WatcherOperationData};
 use swallowtail_runtime::{
     AttachmentRef, CheckedProcessRef, CredentialRef, EndpointRef, EnvironmentRef, ExecutableRef,
-    ProcessRequest, REGISTERED_TOOL_CLEANUP_BUDGET, RegisteredToolDispatcher, SchemaRef,
-    TimeService, WorkingResourceRef,
+    ProcessRequest, REGISTERED_TOOL_CLEANUP_BUDGET, RegisteredToolDispatcher, ResourceLeaseIssuer,
+    SchemaRef, TimeService, WorkingResourceRef,
 };
 
 use crate::task::DEFAULT_TASK_REAP_CAPACITY;
@@ -236,6 +236,7 @@ impl LocalProcessHostBuilder {
             materialization_limits: self.materialization_limits,
             approvals: Arc::new(self.approvals),
             materialization: Arc::new(LocalMaterializationState::new(self.temporary_root)),
+            resource_lease_issuer: ResourceLeaseIssuer::new(),
             credential_leases: Arc::new(LocalCredentialLeaseState::default()),
             watcher_capacity: self.watcher_capacity,
             task_reap_capacity: self.task_reap_capacity,
@@ -254,6 +255,7 @@ pub struct LocalProcessHost {
     pub(crate) materialization_limits: LocalMaterializationLimits,
     pub(crate) approvals: Arc<LocalApprovals>,
     pub(crate) materialization: Arc<LocalMaterializationState>,
+    pub(crate) resource_lease_issuer: ResourceLeaseIssuer,
     pub(crate) credential_leases: Arc<LocalCredentialLeaseState>,
     pub(crate) watcher_capacity: usize,
     pub(crate) task_reap_capacity: usize,

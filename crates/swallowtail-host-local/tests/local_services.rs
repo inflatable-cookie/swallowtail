@@ -8,9 +8,8 @@ use std::time::{Duration, Instant};
 use swallowtail_host_local::{LocalMaterializationLimits, LocalProcessHost, LocalProcessLimits};
 use swallowtail_runtime::{
     AttachmentDescriptor, AttachmentRef, AttachmentRole, AttachmentService, CleanupOutcome,
-    Deadline, ResourceAccess, ResourceLease, ResourceRepresentation, RuntimeFailure,
-    SchemaDocument, SchemaRef, SchemaService, ScopeId, TimeService, WorkingResourceRef,
-    WorkingResourceService,
+    Deadline, ResourceAccess, ResourceRepresentation, RuntimeFailure, SchemaDocument, SchemaRef,
+    SchemaService, ScopeId, TimeService, WorkingResourceRef, WorkingResourceService,
 };
 use swallowtail_testkit::ScratchDir;
 
@@ -123,15 +122,10 @@ fn temporary_resources_are_scope_bound_and_cleanup_authority_is_enforced() {
         "swallowtail.local_materialization.working_resource_not_approved",
     );
 
-    let wrong_scope_lease = ResourceLease::operation_scoped(
-        other,
-        temporary.reference().clone(),
-        ResourceAccess::ReadWrite,
-        ResourceRepresentation::TemporaryFile,
-    );
+    let other_host = LocalProcessHost::builder(LocalProcessLimits::default()).build();
     assert_cleanup_failure(
-        block_on(host.release(wrong_scope_lease)),
-        "swallowtail.local_materialization.scope_mismatch",
+        block_on(other_host.release(temporary.clone())),
+        "swallowtail.local_materialization.lease_issuer_mismatch",
     );
     assert_eq!(entry_count(&materialized), 1);
     assert_eq!(block_on(host.release(temporary)), CleanupOutcome::Clean);

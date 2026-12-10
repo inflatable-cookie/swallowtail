@@ -3098,6 +3098,14 @@ pub const fn swallowtail_runtime::ResourceLease::reference(&self) -> &swallowtai
 pub const fn swallowtail_runtime::ResourceLease::representation(&self) -> swallowtail_core::session_access::ResourceRepresentation
 pub const fn swallowtail_runtime::ResourceLease::scope(&self) -> &swallowtail_runtime::ScopeId
 pub fn swallowtail_runtime::ResourceLease::with_filesystem(self, swallowtail_runtime::MaterializedResourceRef) -> Self
+pub fn swallowtail_runtime::ResourceLease::with_issuer(self, &swallowtail_runtime::ResourceLeaseIssuer) -> Self
+pub struct swallowtail_runtime::ResourceLeaseIssuer(_)
+impl swallowtail_runtime::ResourceLeaseIssuer
+pub fn swallowtail_runtime::ResourceLeaseIssuer::new() -> Self
+pub fn swallowtail_runtime::ResourceLeaseIssuer::owns(&self, &swallowtail_runtime::ResourceLease) -> bool
+impl core::cmp::Eq for swallowtail_runtime::ResourceLeaseIssuer
+impl core::cmp::PartialEq for swallowtail_runtime::ResourceLeaseIssuer
+pub fn swallowtail_runtime::ResourceLeaseIssuer::eq(&self, &Self) -> bool
 pub struct swallowtail_runtime::RestoreProviderSessionRequest
 impl swallowtail_runtime::RestoreProviderSessionRequest
 pub const fn swallowtail_runtime::RestoreProviderSessionRequest::agreement(&self) -> &swallowtail_runtime::ProviderSessionManagementAgreement

@@ -11,7 +11,7 @@ use futures_executor::block_on;
 use futures_util::StreamExt;
 use std::future::ready;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::task::{Poll, Waker};
 use std::time::{Duration, Instant};
@@ -239,25 +239,18 @@ struct CourierInner {
 }
 
 /// One task-owned cargo target directly under the active temp root. Only the
-/// process that created it removes it, and only when its last courier handle
+/// handle that created it removes it, and only when the last courier handle
 /// drops.
 struct TaskOwnedTarget {
+    _scratch: swallowtail_testkit::ScratchDir,
     path: PathBuf,
-}
-
-impl Drop for TaskOwnedTarget {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.path);
-    }
 }
 
 /// Marker this test writes into a target it created for itself. It is
 /// deliberately distinct from the validation runner's run-owned marker.
 const TASK_OWNED_MARKER: &str = ".swallowtail-task-owned";
 /// Name prefix for a test-created task-owned target directory.
-const TASK_OWNED_PREFIX: &str = "swallowtail-sdk-courier-task.";
-/// Sequence for unique task-owned target names within one process.
-static NEXT_TASK_TARGET: AtomicU64 = AtomicU64::new(0);
+const TASK_OWNED_PREFIX: &str = "swallowtail-sdk-courier-task";
 /// Current handle cache. A task-owned target lives only while a handle is
 /// alive, so this holds a weak reference and rebuilds after cleanup. The lock
 /// serialises concurrent tests in one process onto one build.
@@ -421,29 +414,21 @@ fn archived_ci_courier() -> Option<PathBuf> {
 
 impl TaskOwnedTarget {
     fn create(workspace: &Path) -> Self {
-        let temp_root = std::env::temp_dir()
+        let scratch = swallowtail_testkit::ScratchDir::new(TASK_OWNED_PREFIX);
+        let path = scratch
+            .path()
             .canonicalize()
-            .expect("active temp root exists");
+            .expect("task-owned target exists");
         let workspace = workspace.canonicalize().expect("workspace exists");
         assert!(
-            !temp_root.starts_with(&workspace),
-            "active temp root {temp_root:?} is inside the worktree"
+            !path.starts_with(&workspace),
+            "task-owned target {path:?} is inside the worktree"
         );
-        loop {
-            let sequence = NEXT_TASK_TARGET.fetch_add(1, Ordering::Relaxed);
-            let path = temp_root.join(format!(
-                "{TASK_OWNED_PREFIX}{}-{sequence}",
-                std::process::id()
-            ));
-            match std::fs::create_dir(&path) {
-                Ok(()) => {
-                    std::fs::write(path.join(TASK_OWNED_MARKER), b"task-owned build target")
-                        .expect("task-owned target marker is written");
-                    return Self { path };
-                }
-                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                Err(error) => panic!("task-owned courier target is created: {error}"),
-            }
+        std::fs::write(path.join(TASK_OWNED_MARKER), b"task-owned build target")
+            .expect("task-owned target marker is written");
+        Self {
+            _scratch: scratch,
+            path,
         }
     }
 }
@@ -487,23 +472,15 @@ fn run_owned_target(workspace: &Path, target: &Path, temp_root: &Path) -> Option
 
 #[cfg(test)]
 mod run_owned_target_tests {
-    use super::{NEXT_TASK_TARGET, RUN_OWNED_MARKER, RUN_OWNED_PREFIX, run_owned_target};
+    use super::{RUN_OWNED_MARKER, RUN_OWNED_PREFIX, run_owned_target};
     use std::path::PathBuf;
-    use std::sync::atomic::Ordering;
-
-    struct TargetFixtures([PathBuf; 2]);
-
-    impl Drop for TargetFixtures {
-        fn drop(&mut self) {
-            for path in &self.0 {
-                let _ = std::fs::remove_dir_all(path);
-            }
-        }
-    }
+    use swallowtail_testkit::ScratchDir;
 
     #[test]
     fn run_owned_target_requires_a_marked_target_under_active_temp_root() {
-        let temp_root = std::env::temp_dir()
+        let active_temp = ScratchDir::new("swallowtail-run-owned-temp");
+        let temp_root = active_temp
+            .path()
             .canonicalize()
             .expect("active temp root exists");
         let workspace = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -513,15 +490,9 @@ mod run_owned_target_tests {
             .expect("workspace directory")
             .canonicalize()
             .expect("workspace exists");
-        let id = format!(
-            "test-{}-{}",
-            std::process::id(),
-            NEXT_TASK_TARGET.fetch_add(1, Ordering::Relaxed)
-        );
-        let target = temp_root.join(format!("{RUN_OWNED_PREFIX}{id}"));
-        let outside_root = temp_root.join(format!("validation-scratch-{id}"));
-        let nested_target = outside_root.join(format!("{RUN_OWNED_PREFIX}{id}"));
-        let _fixtures = TargetFixtures([target.clone(), outside_root.clone()]);
+        let target = temp_root.join(format!("{RUN_OWNED_PREFIX}valid"));
+        let outside_root = temp_root.join("validation-scratch");
+        let nested_target = outside_root.join(format!("{RUN_OWNED_PREFIX}nested"));
 
         std::fs::create_dir(&target).expect("run-owned target directory is created");
         std::fs::write(target.join(RUN_OWNED_MARKER), b"run-owned")
@@ -1678,7 +1649,8 @@ fn an_unspawnable_command_fails_typed() {
     let fixture = SdkFixtureHost::new(SdkScenario::McpConnected);
     let executable = ExecutableRef::new("fixture.registered-tool.courier").expect("executable");
     let environment = EnvironmentRef::new("fixture.registered-tool.environment").expect("env");
-    let missing = std::env::temp_dir().join("swallowtail-card125-missing-courier");
+    let missing_root = swallowtail_testkit::ScratchDir::new("swallowtail-card125-missing");
+    let missing = missing_root.path().join("courier");
     let local = LocalProcessHost::builder(LocalProcessLimits::default())
         .approve_executable(executable.clone(), &missing)
         .approve_environment(environment.clone(), [("PATH".into(), "/usr/bin".into())])
@@ -1729,8 +1701,8 @@ fn a_courier_that_cannot_exec_names_its_own_cause() {
     let environment = EnvironmentRef::new("fixture.registered-tool.environment").expect("env");
     // Card 139: one directory per invocation. A machine-wide fixture filename
     // is the shared mutable state this card exists to remove, not to add.
-    let scratch = scratch_directory("unexecutable");
-    let unexecutable = scratch.join("courier");
+    let scratch = swallowtail_testkit::ScratchDir::new("swallowtail-card139-unexecutable");
+    let unexecutable = scratch.path().join("courier");
     std::fs::write(&unexecutable, b"#!/bin/sh\nexit 0\n").expect("courier stand-in is written");
     std::fs::set_permissions(&unexecutable, std::fs::Permissions::from_mode(0o600))
         .expect("courier stand-in is not executable");
@@ -1763,7 +1735,7 @@ fn a_courier_that_cannot_exec_names_its_own_cause() {
     )
     .expect("an unexecutable courier still prepares");
     let outcome = block_on(prepared.open_session(services));
-    let _ = std::fs::remove_dir_all(&scratch);
+    drop(scratch);
     let Err(error) = outcome else {
         panic!("an unexecutable courier cannot open a registered session");
     };
@@ -1787,24 +1759,6 @@ fn a_courier_that_cannot_exec_names_its_own_cause() {
     );
 }
 
-/// One private directory per invocation, so no two fixture runs can remove or
-/// overwrite each other's scratch executable.
-#[cfg(unix)]
-fn scratch_directory(label: &str) -> PathBuf {
-    static NEXT: AtomicUsize = AtomicUsize::new(0);
-    let unique = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("clock is after the epoch")
-        .as_nanos();
-    let directory = std::env::temp_dir().join(format!(
-        "swallowtail-card139-{label}-{}-{unique}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    std::fs::create_dir_all(&directory).expect("scratch directory is created");
-    directory
-}
-
 /// A courier that writes to stderr and exits immediately must not be reported
 /// as `stderr empty`: observing the exit does not mean the pipe was drained.
 #[cfg(unix)]
@@ -1816,8 +1770,8 @@ fn a_courier_that_dies_at_startup_reports_its_own_stderr() {
     let fixture = SdkFixtureHost::new(SdkScenario::McpConnected);
     let executable = ExecutableRef::new("fixture.registered-tool.courier").expect("executable");
     let environment = EnvironmentRef::new("fixture.registered-tool.environment").expect("env");
-    let scratch = scratch_directory("startup-stderr");
-    let dying = scratch.join("courier");
+    let scratch = swallowtail_testkit::ScratchDir::new("swallowtail-card139-startup-stderr");
+    let dying = scratch.path().join("courier");
     std::fs::write(
         &dying,
         b"#!/bin/sh\necho 'courier could not reach its rendezvous' >&2\nexit 3\n",
@@ -1854,7 +1808,7 @@ fn a_courier_that_dies_at_startup_reports_its_own_stderr() {
     )
     .expect("a dying courier still prepares");
     let outcome = block_on(prepared.open_session(services));
-    let _ = std::fs::remove_dir_all(&scratch);
+    drop(scratch);
     let Err(error) = outcome else {
         panic!("a courier that exits at startup cannot open a registered session");
     };

@@ -8,13 +8,12 @@ use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::time::Duration;
 use swallowtail_adapter_claude_agent::sdk::CLAUDE_AGENT_SDK_SIDECAR_SOURCE;
+use swallowtail_testkit::ScratchDir;
 
 const SIDECAR_DEATH_GUARD: Duration = Duration::from_secs(5 * 60);
-static NEXT_TEMPORARY_DIRECTORY: AtomicUsize = AtomicUsize::new(0);
 
 /// How one sidecar-asset process is started.
 struct Fixture {
@@ -69,6 +68,7 @@ pub(super) struct SidecarProcess {
     pending: Vec<Value>,
     held: Vec<Value>,
     offered: Vec<String>,
+    _owned_directory: Option<ScratchDir>,
 }
 
 impl SidecarProcess {
@@ -166,7 +166,8 @@ impl SidecarProcess {
     fn start_with(fixture: &Fixture) -> Self {
         let lifetime_ms = fixture.native_lifetime_ms;
         let scenario = fixture.scenario;
-        let directory = temporary_directory();
+        let scratch = ScratchDir::new("swallowtail-claude-agent-sdk");
+        let directory = scratch.path().to_path_buf();
         let entry = directory.join("claude-agent-sdk-sidecar.mjs");
         std::fs::write(&entry, CLAUDE_AGENT_SDK_SIDECAR_SOURCE).expect("asset is written");
         let sdk_module = write_sdk_fixture(
@@ -236,6 +237,7 @@ impl SidecarProcess {
             lifetime_ms,
             fixture.model_evidence_value.clone(),
             &environment,
+            Some(scratch),
         )
     }
 
@@ -260,6 +262,7 @@ impl SidecarProcess {
             launch.native_lifetime_ms,
             None,
             launch.environment,
+            None,
         )
     }
 
@@ -286,6 +289,7 @@ impl SidecarProcess {
         lifetime_ms: &str,
         model_evidence_value: Option<String>,
         environment: &[(String, String)],
+        owned_directory: Option<ScratchDir>,
     ) -> Self {
         let (node, node_version) = resolved_node_executable();
         let mut command = Command::new(&node);
@@ -335,6 +339,7 @@ impl SidecarProcess {
             pending: Vec::new(),
             held: Vec::new(),
             offered: Vec::new(),
+            _owned_directory: owned_directory,
         }
     }
 }
@@ -759,35 +764,7 @@ impl Drop for SidecarProcess {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
-        // Nucleus permits a fixture to tear down temporary roots it created in
-        // this run. Guard that: only a direct child of the platform temporary
-        // directory carrying this fixture's own prefix is removed, so a
-        // mis-pointed root can never be deleted.
-        let temporary = std::env::temp_dir();
-        let owned = self
-            .directory
-            .file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| name.starts_with("swallowtail-claude-agent-sdk-"))
-            && self.directory.parent() == Some(temporary.as_path());
-        if owned {
-            let _ = std::fs::remove_dir_all(&self.directory);
-        }
     }
-}
-
-fn temporary_directory() -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("system time follows epoch")
-        .as_nanos();
-    let sequence = NEXT_TEMPORARY_DIRECTORY.fetch_add(1, Ordering::Relaxed);
-    let path = std::env::temp_dir().join(format!(
-        "swallowtail-claude-agent-sdk-{}-{nanos}-{sequence}",
-        std::process::id()
-    ));
-    std::fs::create_dir(&path).expect("fixture directory is created without collision");
-    path
 }
 
 fn write_sdk_fixture(

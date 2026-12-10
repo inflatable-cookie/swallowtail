@@ -85,7 +85,7 @@ fn only_host_approved_references_and_arguments_spawn() {
 #[test]
 fn missing_executable_emits_bounded_not_found_diagnostic() {
     let directory = temporary_resource();
-    let missing_path = directory.join("missing-executable");
+    let missing_path = directory.path().join("missing-executable");
     let executable = executable_ref();
     let host = LocalProcessHost::builder(LocalProcessLimits::default())
         .approve_executable(executable.clone(), missing_path.clone())
@@ -103,8 +103,6 @@ fn missing_executable_emits_bounded_not_found_diagnostic() {
         "Local executable was not found"
     );
     assert!(!format!("{failure:?}").contains(missing_path.to_string_lossy().as_ref()));
-
-    std::fs::remove_dir_all(directory).expect("fixture directory is removed");
 }
 
 #[test]
@@ -112,7 +110,7 @@ fn non_not_found_spawn_error_remains_safe_failed_diagnostic() {
     let directory = temporary_resource();
     let executable = executable_ref();
     let host = LocalProcessHost::builder(LocalProcessLimits::default())
-        .approve_executable(executable.clone(), directory.clone())
+        .approve_executable(executable.clone(), directory.path())
         .build();
 
     let failure = start(&host, ProcessRequest::new(executable))
@@ -126,9 +124,7 @@ fn non_not_found_spawn_error_remains_safe_failed_diagnostic() {
         failure.diagnostic().message(),
         "Local process could not be started"
     );
-    assert!(!format!("{failure:?}").contains(directory.to_string_lossy().as_ref()));
-
-    std::fs::remove_dir_all(directory).expect("fixture directory is removed");
+    assert!(!format!("{failure:?}").contains(directory.path().to_string_lossy().as_ref()));
 }
 
 #[test]
@@ -136,7 +132,7 @@ fn installed_version_probe_uses_only_the_explicit_approved_target_and_joins() {
     let resource_directory = temporary_resource();
     let limits = LocalProcessLimits::new(8, 1024, 64, 1024, 1024);
     let (host, executable, environment, resource) =
-        fixture_host("version", limits, &resource_directory);
+        fixture_host("version", limits, resource_directory.path());
     let target = InstalledExecutableTarget::new(
         executable.clone(),
         InterfaceVersionAxis::new("fixture.harness.package").expect("axis is valid"),
@@ -168,18 +164,12 @@ fn installed_version_probe_uses_only_the_explicit_approved_target_and_joins() {
         ),
         "swallowtail.local_process.executable_not_approved",
     );
-
-    std::fs::remove_dir_all(resource_directory).expect("fixture resource is removed");
 }
 
 #[test]
 fn env_shebang_without_interpreter_prefix_fails_with_host_recipe_hint() {
-    let directory = std::env::temp_dir().join(format!(
-        "swallowtail-shebang-fixture-{}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&directory).expect("fixture directory");
-    let script = directory.join("npm-launcher");
+    let directory = swallowtail_testkit::ScratchDir::new("swallowtail-shebang-fixture");
+    let script = directory.path().join("npm-launcher");
     std::fs::write(&script, "#!/usr/bin/env node\nconsole.log('unreachable')\n")
         .expect("fixture script is written");
     #[cfg(unix)]
@@ -201,7 +191,6 @@ fn env_shebang_without_interpreter_prefix_fails_with_host_recipe_hint() {
         ),
         "swallowtail.local_process.interpreted_launcher_requires_host_recipe",
     );
-    let _ = std::fs::remove_dir_all(directory);
 }
 
 #[test]
@@ -389,20 +378,13 @@ fn node_startup_environment_filter_checks_bootstrap_and_approved_bindings_before
 fn checked_source_capture_freezes_verified_bytes_and_rejects_aliases() {
     use sha2::{Digest, Sha256};
     use std::path::Path;
-    use std::process::Command;
     use swallowtail_host_local::{
         LocalCapturedGraph, LocalCapturedImport, LocalCapturedLaunchFingerprint,
         LocalCapturedNodeRecipe, LocalCapturedSources, LocalExpectedSource,
     };
-    let template = std::env::temp_dir().join("checked-sources.XXXXXXXX");
-    let output = Command::new("/usr/bin/mktemp")
-        .arg("-d")
-        .arg(template)
-        .env_clear()
-        .output()
-        .expect("mktemp starts");
-    assert!(output.status.success());
-    let root = std::path::PathBuf::from(String::from_utf8(output.stdout).expect("path").trim())
+    let scratch = swallowtail_testkit::ScratchDir::new("checked-sources");
+    let root = scratch
+        .path()
         .canonicalize()
         .expect("canonical fixture root");
     std::fs::write(root.join("one.mjs"), b"one").expect("fixture");
@@ -596,12 +578,12 @@ fn checked_launch_without_host_custody_refuses_before_ordinary_spawn() {
 #[test]
 fn bounded_stdio_round_trip_keeps_payloads_out_of_formatting() {
     let resource_directory = temporary_resource();
-    std::fs::write(resource_directory.join("fixture-marker"), b"marker")
+    std::fs::write(resource_directory.path().join("fixture-marker"), b"marker")
         .expect("fixture marker is written");
     let (host, executable, environment, resource) = fixture_host(
         "echo",
         LocalProcessLimits::new(8, 1024, 1024, 1024, 1024),
-        &resource_directory,
+        resource_directory.path(),
     );
     let process = start(&host, request(&executable, &environment, &resource))
         .expect("approved process starts");
@@ -622,8 +604,6 @@ fn bounded_stdio_round_trip_keeps_payloads_out_of_formatting() {
         )
         .contains("stderr-secret")
     );
-
-    std::fs::remove_dir_all(resource_directory).expect("fixture resource is removed");
 }
 
 #[test]
@@ -632,7 +612,7 @@ fn input_and_output_limits_fail_with_safe_dimensions() {
     let (input_host, executable, environment, resource) = fixture_host(
         "wait-for-eof",
         LocalProcessLimits::new(8, 1024, 4, 1024, 1024),
-        &resource_directory,
+        resource_directory.path(),
     );
     let input_process = start(&input_host, request(&executable, &environment, &resource))
         .expect("input-limit fixture starts");
@@ -650,7 +630,7 @@ fn input_and_output_limits_fail_with_safe_dimensions() {
     let (output_host, executable, environment, resource) = fixture_host(
         "overflow",
         LocalProcessLimits::new(8, 1024, 64, 16, 1024),
-        &resource_directory,
+        resource_directory.path(),
     );
     let output_process = start(&output_host, request(&executable, &environment, &resource))
         .expect("output-limit fixture starts");
@@ -670,8 +650,6 @@ fn input_and_output_limits_fail_with_safe_dimensions() {
             .expect("overflow fixture joins")
             .success()
     );
-
-    std::fs::remove_dir_all(resource_directory).expect("fixture resource is removed");
 }
 
 #[test]
@@ -679,7 +657,7 @@ fn cancellation_and_deadline_paths_wait_for_child_cleanup() {
     let resource_directory = temporary_resource();
     let limits = LocalProcessLimits::new(8, 1024, 64, 1024, 1024);
     let (cancel_host, executable, environment, resource) =
-        fixture_host("wait-for-eof", limits, &resource_directory);
+        fixture_host("wait-for-eof", limits, resource_directory.path());
     let cancelled = start(&cancel_host, request(&executable, &environment, &resource))
         .expect("cancellation fixture starts");
     block_on(cancelled.request_stop()).expect("graceful cancellation closes stdin");
@@ -690,7 +668,7 @@ fn cancellation_and_deadline_paths_wait_for_child_cleanup() {
     );
 
     let (deadline_host, executable, environment, resource) =
-        fixture_host("sleep", limits, &resource_directory);
+        fixture_host("sleep", limits, resource_directory.path());
     let timed_out = start(
         &deadline_host,
         request(&executable, &environment, &resource),
@@ -699,8 +677,6 @@ fn cancellation_and_deadline_paths_wait_for_child_cleanup() {
     block_on(timed_out.force_stop()).expect("expired deadline requests force stop");
     let exit = block_on(timed_out.wait()).expect("timed-out child joins");
     assert!(!exit.success());
-
-    std::fs::remove_dir_all(resource_directory).expect("fixture resource is removed");
 }
 
 #[test]
@@ -710,7 +686,7 @@ fn operation_scoped_resources_feed_processes_then_release_after_exit() {
     let environment = environment_ref();
     let scope = process_scope();
     let host = LocalProcessHost::builder(LocalProcessLimits::default())
-        .with_temporary_root(&materialized)
+        .with_temporary_root(materialized.path())
         .approve_executable(
             executable.clone(),
             std::env::current_exe().expect("test executable"),
@@ -744,8 +720,6 @@ fn operation_scoped_resources_feed_processes_then_release_after_exit() {
             .count(),
         0
     );
-
-    std::fs::remove_dir_all(materialized).expect("fixture root is removed");
 }
 
 #[cfg(unix)]
@@ -757,7 +731,7 @@ fn write_stdin_does_not_deadlock_concurrent_close_or_force_stop() {
     let resource_directory = temporary_resource();
     let limits = LocalProcessLimits::new(8, 1024, 4 * 1024 * 1024, 1024, 1024);
     let (host, executable, environment, resource) =
-        fixture_host("hold", limits, &resource_directory);
+        fixture_host("hold", limits, resource_directory.path());
     let process =
         start(&host, request(&executable, &environment, &resource)).expect("hold fixture starts");
 
@@ -780,8 +754,6 @@ fn write_stdin_does_not_deadlock_concurrent_close_or_force_stop() {
     );
     let exit = block_on(process.wait()).expect("force-stopped child joins");
     assert!(!exit.success());
-
-    std::fs::remove_dir_all(resource_directory).expect("fixture resource is removed");
 }
 
 #[cfg(unix)]
@@ -794,7 +766,7 @@ fn dropped_partial_stdin_write_still_charges_written_bytes() {
     let limit = 512 * 1024;
     let limits = LocalProcessLimits::new(8, 1024, limit, 1024, 1024);
     let (host, executable, environment, resource) =
-        fixture_host("read-prefix-then-hold", limits, &resource_directory);
+        fixture_host("read-prefix-then-hold", limits, resource_directory.path());
     let process = start(&host, request(&executable, &environment, &resource))
         .expect("prefix-then-hold fixture starts");
 
@@ -809,7 +781,7 @@ fn dropped_partial_stdin_write_still_charges_written_bytes() {
             Poll::Pending
         ));
         let ack_deadline = Instant::now() + Duration::from_secs(5);
-        while !resource_directory.join("prefix-received").exists() {
+        while !resource_directory.path().join("prefix-received").exists() {
             assert!(
                 Instant::now() < ack_deadline,
                 "child never acknowledged stdin prefix"
@@ -826,7 +798,6 @@ fn dropped_partial_stdin_write_still_charges_written_bytes() {
     );
     block_on(process.force_stop()).expect("force stop succeeds");
     let _ = block_on(process.wait()).expect("child joins");
-    std::fs::remove_dir_all(resource_directory).expect("fixture resource is removed");
 }
 
 #[cfg(unix)]
@@ -835,7 +806,7 @@ fn natural_child_exit_shuts_down_and_joins_stdin_actor() {
     let resource_directory = temporary_resource();
     let limits = LocalProcessLimits::new(8, 1024, 1024, 1024, 1024);
     let (host, executable, environment, resource) =
-        fixture_host("read-prefix-then-exit", limits, &resource_directory);
+        fixture_host("read-prefix-then-exit", limits, resource_directory.path());
     let process = start(&host, request(&executable, &environment, &resource))
         .expect("prefix-then-exit fixture starts");
 
@@ -852,7 +823,6 @@ fn natural_child_exit_shuts_down_and_joins_stdin_actor() {
         "swallowtail.local_process.stdin_closed",
     );
     drop(process);
-    std::fs::remove_dir_all(resource_directory).expect("fixture resource is removed");
 }
 
 #[cfg(unix)]
@@ -864,7 +834,7 @@ fn stdin_backlog_is_bounded_and_purges_cancelled_writes() {
     let limit = 256 * 1024;
     let limits = LocalProcessLimits::new(8, 1024, limit, 1024, 1024);
     let (host, executable, environment, resource) =
-        fixture_host("hold", limits, &resource_directory);
+        fixture_host("hold", limits, resource_directory.path());
     let process =
         start(&host, request(&executable, &environment, &resource)).expect("hold fixture starts");
 
@@ -896,7 +866,6 @@ fn stdin_backlog_is_bounded_and_purges_cancelled_writes() {
     drop(reused);
     drop(first);
     let _ = block_on(process.wait()).expect("child joins");
-    std::fs::remove_dir_all(resource_directory).expect("fixture resource is removed");
 }
 
 #[cfg(unix)]
@@ -907,13 +876,16 @@ fn close_stdin_delivers_eof_independently_of_unpolled_write_future() {
 
     let resource_directory = temporary_resource();
     let limits = LocalProcessLimits::new(8, 1024, 4 * 1024 * 1024, 1024, 1024);
-    let (host, executable, environment, resource) =
-        fixture_host("wait-marker-then-drain-eof", limits, &resource_directory);
+    let (host, executable, environment, resource) = fixture_host(
+        "wait-marker-then-drain-eof",
+        limits,
+        resource_directory.path(),
+    );
     let process =
         start(&host, request(&executable, &environment, &resource)).expect("drain fixture starts");
 
     let ready_deadline = Instant::now() + Duration::from_secs(5);
-    while !resource_directory.join("child-ready").exists() {
+    while !resource_directory.path().join("child-ready").exists() {
         assert!(
             Instant::now() < ready_deadline,
             "child-ready never appeared"
@@ -933,14 +905,13 @@ fn close_stdin_delivers_eof_independently_of_unpolled_write_future() {
 
     // close_stdin() must drop the OS pipe fd independently of stalled_write.
     block_on(process.close_stdin()).expect("close_stdin succeeds without polling stalled_write");
-    std::fs::write(resource_directory.join("start-drain"), b"go").expect("release drain");
+    std::fs::write(resource_directory.path().join("start-drain"), b"go").expect("release drain");
 
     // The child drains buffered bytes and observes EOF while stalled_write is
     // still held unpolled.
     let exit = block_on(process.wait()).expect("child observes EOF and exits");
     assert!(exit.success());
     drop(stalled_write);
-    std::fs::remove_dir_all(resource_directory).expect("fixture resource is removed");
 }
 
 #[cfg(unix)]
@@ -952,7 +923,7 @@ fn cancelled_partial_stdin_write_poisons_pipe_against_slow_child() {
     let resource_directory = temporary_resource();
     let limits = LocalProcessLimits::new(8, 1024, 4 * 1024 * 1024, 1024, 1024);
     let (host, executable, environment, resource) =
-        fixture_host("slow-read-to-eof", limits, &resource_directory);
+        fixture_host("slow-read-to-eof", limits, resource_directory.path());
     let process = start(&host, request(&executable, &environment, &resource))
         .expect("slow-read fixture starts");
 
@@ -965,7 +936,7 @@ fn cancelled_partial_stdin_write_poisons_pipe_against_slow_child() {
     ));
 
     let ack_deadline = Instant::now() + Duration::from_secs(5);
-    while !resource_directory.join("first-chunk-read").exists() {
+    while !resource_directory.path().join("first-chunk-read").exists() {
         assert!(
             Instant::now() < ack_deadline,
             "slow child never acknowledged initial stdin chunk"
@@ -1000,8 +971,8 @@ fn cancelled_partial_stdin_write_poisons_pipe_against_slow_child() {
     let exit = block_on(process.wait()).expect("slow child drains to EOF and exits");
     assert!(exit.success());
 
-    let received =
-        std::fs::read(resource_directory.join("received-stdin")).expect("received stdin file");
+    let received = std::fs::read(resource_directory.path().join("received-stdin"))
+        .expect("received stdin file");
     assert!(
         !received.is_empty(),
         "partial prefix reached the slow child"
@@ -1015,5 +986,4 @@ fn cancelled_partial_stdin_write_poisons_pipe_against_slow_child() {
         received.iter().all(|byte| *byte == b'A'),
         "later writes must never interleave onto the poisoned pipe"
     );
-    std::fs::remove_dir_all(resource_directory).expect("fixture resource is removed");
 }

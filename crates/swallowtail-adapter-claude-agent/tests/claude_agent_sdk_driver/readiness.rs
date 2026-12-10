@@ -12,7 +12,6 @@ use std::fs;
 use std::io;
 use std::path::PathBuf;
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -24,10 +23,10 @@ use swallowtail_runtime::{
     DebugObservation, DebugObservationKind, DiagnosticObserver, InteractiveSessionHandle,
     ProcessExit, SessionOptions,
 };
+use swallowtail_testkit::ScratchDir;
 
 const CAPTURE_CHILD_ENV: &str = "SWALLOWTAIL_CARD100_CAPTURE_CHILD";
 const CAPTURE_JOURNAL_ENV: &str = "SWALLOWTAIL_CARD100_CAPTURE_JOURNAL";
-static NEXT_CAPTURE_JOURNAL: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Default)]
 struct RecordingObserver {
@@ -116,12 +115,8 @@ fn wrapper_death_preserves_partial_capture_journal() {
         }
     }
 
-    let sequence = NEXT_CAPTURE_JOURNAL.fetch_add(1, Ordering::Relaxed);
-    let path = std::env::temp_dir().join(format!(
-        "swallowtail-card100-capture-{}-{}.jsonl",
-        std::process::id(),
-        sequence
-    ));
+    let scratch = ScratchDir::new("swallowtail-card100-capture");
+    let path = scratch.path().join("capture.jsonl");
     let mut child = ReapOnDrop::new(
         Command::new(std::env::current_exe().expect("test binary path"))
             .arg("wrapper_death_preserves_partial_capture_journal")
@@ -159,8 +154,6 @@ fn wrapper_death_preserves_partial_capture_journal() {
         Value::String("construction_failed".to_owned())
     );
     assert_eq!(record["stderrTailPresent"], Value::Bool(false));
-    fs::remove_file(path).expect("capture journal is removed");
-    fs::remove_file(ready_path).expect("capture durability marker is removed");
 }
 
 fn first_turn_failure(scenario: SdkScenario) -> String {

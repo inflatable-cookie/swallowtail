@@ -70,7 +70,6 @@ mod tests {
     use super::prepare;
     use futures_executor::block_on;
     use std::io::Write;
-    use std::path::PathBuf;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use swallowtail_core::ExecutionHostId;
@@ -79,34 +78,25 @@ mod tests {
         AttachmentService, BlockingJob, BlockingWorkService, BoxFuture, CleanupOutcome,
         HostServices, MaterializedFileRef, RuntimeFailure, ScopeId,
     };
+    use swallowtail_testkit::ScratchDir;
 
     const OVERSIZED_BYTES: usize = 1024 * 1024 + 1;
     const FAILURE_CODE: &str = "swallowtail.opencode.attachment_materialization_failed";
 
-    struct FixtureDirectory(PathBuf);
+    struct FixtureDirectory(ScratchDir);
 
     impl FixtureDirectory {
         fn new(name: &str) -> Self {
-            let path = std::env::temp_dir().join(format!(
-                "swallowtail-opencode-input-{}-{name}",
-                std::process::id()
-            ));
-            let _ = std::fs::remove_dir_all(&path);
-            std::fs::create_dir_all(&path).expect("fixture directory creates");
-            Self(path)
+            Self(ScratchDir::new(&format!(
+                "swallowtail-opencode-input-{name}"
+            )))
         }
 
         fn file(&self, name: &str, bytes: &[u8]) -> String {
-            let path = self.0.join(name);
+            let path = self.0.path().join(name);
             let mut file = std::fs::File::create(&path).expect("fixture file creates");
             file.write_all(bytes).expect("fixture file writes");
             path.to_string_lossy().into_owned()
-        }
-    }
-
-    impl Drop for FixtureDirectory {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
         }
     }
 

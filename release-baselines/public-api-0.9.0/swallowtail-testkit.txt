@@ -333,6 +333,14 @@ impl swallowtail_testkit::RuntimePreflightFixture
 pub fn swallowtail_testkit::RuntimePreflightFixture::with_instance_harness_configuration_posture(self, swallowtail_core::harness_configuration::HarnessConfigurationPosture) -> Self
 impl core::default::Default for swallowtail_testkit::RuntimePreflightFixture
 pub fn swallowtail_testkit::RuntimePreflightFixture::default() -> Self
+pub struct swallowtail_testkit::ScratchDir
+impl swallowtail_testkit::ScratchDir
+pub fn swallowtail_testkit::ScratchDir::new(&str) -> Self
+pub fn swallowtail_testkit::ScratchDir::path(&self) -> &std::path::Path
+impl core::convert::AsRef<std::path::Path> for swallowtail_testkit::ScratchDir
+pub fn swallowtail_testkit::ScratchDir::as_ref(&self) -> &std::path::Path
+impl core::ops::drop::Drop for swallowtail_testkit::ScratchDir
+pub fn swallowtail_testkit::ScratchDir::drop(&mut self)
 pub struct swallowtail_testkit::ScriptedAdmissionPort
 impl swallowtail_testkit::ScriptedAdmissionPort
 pub fn swallowtail_testkit::ScriptedAdmissionPort::current() -> Self

@@ -1,6 +1,3 @@
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::SystemTime;
 use swallowtail_core::{
     AdapterId, AdapterIdentity, AdapterVersion, AddableRouteAvailability, AddableRouteDescriptor,
     AddableRouteId, ConfigFieldDescriptor, ConfigFieldId, ConfigFieldKind, ConfigFieldRef,
@@ -11,8 +8,7 @@ use swallowtail_host_local::{JsonFileConnectionLifecycleStore, MemoryConnectionL
 use swallowtail_runtime::{
     AddableRouteCatalog, ConnectionLifecycleStore, InstanceAdmissionRequest, admit_instance,
 };
-
-static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+use swallowtail_testkit::ScratchDir;
 
 fn fixture_driver(adapter: &str) -> AdapterIdentity {
     AdapterIdentity::new(
@@ -91,20 +87,6 @@ fn installed_request(id: &str) -> InstanceAdmissionRequest {
     )
 }
 
-fn temporary_root() -> PathBuf {
-    let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    let nanos = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .expect("system time follows epoch")
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!(
-        "swallowtail-lifecycle-admission-{}-{nanos}-{sequence}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&path).expect("fixture root is created");
-    path
-}
-
 #[test]
 fn memory_store_admits_two_instances_of_one_family() {
     let store = MemoryConnectionLifecycleStore::new();
@@ -133,7 +115,8 @@ fn json_file_store_keeps_config_values_behind_opaque_refs() {
     let path = "/host/private/bin/provider";
     let url = "https://example.invalid/v1";
     let env_body = "PROVIDER_TOKEN=secret-bytes";
-    let document_path = temporary_root().join("lifecycle.json");
+    let root = ScratchDir::new("swallowtail-lifecycle-admission");
+    let document_path = root.path().join("lifecycle.json");
     let store = JsonFileConnectionLifecycleStore::open(&document_path)
         .expect("json store opens on missing path");
     let catalog = catalog();

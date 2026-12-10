@@ -1,6 +1,3 @@
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::SystemTime;
 use swallowtail_core::{
     AccessProfileId, AccessStatus, AdapterId, AdapterIdentity, AdapterVersion, AddableRouteId,
     AdmittedInstanceRecord, ConfigFieldId, ConfigFieldRef, ConfiguredInstanceId, CredentialFieldId,
@@ -10,8 +7,7 @@ use swallowtail_core::{
 };
 use swallowtail_host_local::{JsonFileConnectionLifecycleStore, MemoryConnectionLifecycleStore};
 use swallowtail_runtime::ConnectionLifecycleStore;
-
-static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+use swallowtail_testkit::ScratchDir;
 
 fn driver() -> AdapterIdentity {
     AdapterIdentity::new(
@@ -69,20 +65,6 @@ fn unmarked_marker(instance_id: &str) -> OverlayMarker {
     .with_favourite(true)
 }
 
-fn temporary_root() -> PathBuf {
-    let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    let nanos = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .expect("system time follows epoch")
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!(
-        "swallowtail-lifecycle-store-{}-{nanos}-{sequence}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&path).expect("fixture root is created");
-    path
-}
-
 fn round_trip_family_instances(store: &impl ConnectionLifecycleStore) {
     store
         .put_instance(populated("work"))
@@ -122,7 +104,8 @@ fn memory_adapter_round_trips_distinct_family_instances() {
 #[test]
 fn json_file_adapter_round_trips_distinct_family_instances_without_secret_bytes() {
     let secret = "sk-secret-bytes-xyz";
-    let path = temporary_root().join("lifecycle.json");
+    let root = ScratchDir::new("swallowtail-lifecycle-store");
+    let path = root.path().join("lifecycle.json");
     {
         let store = JsonFileConnectionLifecycleStore::open(&path)
             .expect("json store opens on missing path");
@@ -159,7 +142,8 @@ fn json_file_adapter_round_trips_distinct_family_instances_without_secret_bytes(
 
 #[test]
 fn json_file_adapter_round_trips_unmarked_overlay_markers() {
-    let path = temporary_root().join("unmarked-overlay.json");
+    let root = ScratchDir::new("swallowtail-lifecycle-store");
+    let path = root.path().join("unmarked-overlay.json");
     {
         let store = JsonFileConnectionLifecycleStore::open(&path)
             .expect("json store opens on missing path");

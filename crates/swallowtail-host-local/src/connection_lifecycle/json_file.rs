@@ -191,40 +191,27 @@ fn staging_path(path: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "swallowtail-json-file-{name}-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |elapsed| elapsed.as_nanos())
-        ));
-        fs::create_dir_all(&dir).expect("scratch dir");
-        dir
-    }
+    use swallowtail_testkit::ScratchDir;
 
     #[test]
     fn a_durable_write_replaces_the_document_and_leaves_no_staging_file() {
-        let dir = scratch("replace");
-        let path = dir.join("lifecycle.json");
+        let dir = ScratchDir::new("swallowtail-json-file-replace");
+        let path = dir.path().join("lifecycle.json");
         write_durably(&path, b"first").expect("first write");
         write_durably(&path, b"second").expect("second write");
         assert_eq!(fs::read_to_string(&path).expect("read"), "second");
         assert!(!staging_path(&path).exists());
-        fs::remove_dir_all(&dir).expect("cleanup");
     }
 
     #[test]
     fn a_failed_rename_removes_the_staging_file_and_keeps_the_target() {
-        let dir = scratch("failed-rename");
+        let dir = ScratchDir::new("swallowtail-json-file-failed-rename");
         // A directory at the target path makes the rename fail after the
         // staging file was written and synced.
-        let path = dir.join("lifecycle.json");
+        let path = dir.path().join("lifecycle.json");
         fs::create_dir(&path).expect("blocking directory");
         assert!(write_durably(&path, b"doc").is_err());
         assert!(!staging_path(&path).exists(), "staging file leaked");
         assert!(path.is_dir());
-        fs::remove_dir_all(&dir).expect("cleanup");
     }
 }

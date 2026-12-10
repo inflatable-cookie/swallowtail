@@ -2,10 +2,9 @@ use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::{Context, Poll, Wake, Waker};
 use std::thread;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 use swallowtail_host_local::{LocalMaterializationLimits, LocalProcessHost, LocalProcessLimits};
 use swallowtail_runtime::{
     AttachmentDescriptor, AttachmentRef, AttachmentRole, AttachmentService, CleanupOutcome,
@@ -13,14 +12,13 @@ use swallowtail_runtime::{
     SchemaDocument, SchemaRef, SchemaService, ScopeId, TimeService, WorkingResourceRef,
     WorkingResourceService,
 };
-
-static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+use swallowtail_testkit::ScratchDir;
 
 #[test]
 fn approved_materializations_are_bounded_redacted_and_explicitly_released() {
-    let root = temporary_root();
-    let sources = root.join("sources");
-    let materialized = root.join("materialized");
+    let root = ScratchDir::new("swallowtail-local-services");
+    let sources = root.path().join("sources");
+    let materialized = root.path().join("materialized");
     std::fs::create_dir_all(&sources).expect("source directory is created");
     let attachment_path = sources.join("private-attachment.txt");
     let schema_path = sources.join("private-schema.json");
@@ -79,14 +77,13 @@ fn approved_materializations_are_bounded_redacted_and_explicitly_released() {
     assert!(schema_path.exists(), "consumer source must remain");
 
     drop(host);
-    std::fs::remove_dir_all(root).expect("fixture root is removed");
 }
 
 #[test]
 fn temporary_resources_are_scope_bound_and_cleanup_authority_is_enforced() {
-    let root = temporary_root();
-    let borrowed = root.join("borrowed");
-    let materialized = root.join("materialized");
+    let root = ScratchDir::new("swallowtail-local-services");
+    let borrowed = root.path().join("borrowed");
+    let materialized = root.path().join("materialized");
     std::fs::create_dir_all(&borrowed).expect("borrowed resource is created");
     let borrowed_ref = working_resource_ref("borrowed");
     let owner = scope("owner");
@@ -141,14 +138,13 @@ fn temporary_resources_are_scope_bound_and_cleanup_authority_is_enforced() {
     assert_eq!(entry_count(&materialized), 0);
 
     drop(host);
-    std::fs::remove_dir_all(root).expect("fixture root is removed");
 }
 
 #[test]
 fn unapproved_and_oversized_inputs_fail_without_leaving_materializations() {
-    let root = temporary_root();
-    let sources = root.join("sources");
-    let materialized = root.join("materialized");
+    let root = ScratchDir::new("swallowtail-local-services");
+    let sources = root.path().join("sources");
+    let materialized = root.path().join("materialized");
     std::fs::create_dir_all(&sources).expect("source directory is created");
     let attachment_path = sources.join("large.bin");
     let schema_path = sources.join("large.json");
@@ -202,7 +198,6 @@ fn unapproved_and_oversized_inputs_fail_without_leaving_materializations() {
     assert_eq!(entry_count(&materialized), 0);
 
     drop(host);
-    std::fs::remove_dir_all(root).expect("fixture root is removed");
 }
 
 #[test]
@@ -242,20 +237,6 @@ fn working_resource_ref(suffix: &str) -> WorkingResourceRef {
 
 fn scope(suffix: &str) -> ScopeId {
     ScopeId::new(format!("fixture-scope-{suffix}")).expect("scope is valid")
-}
-
-fn temporary_root() -> PathBuf {
-    let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    let nanos = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .expect("system time follows epoch")
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!(
-        "swallowtail-local-services-{}-{nanos}-{sequence}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&path).expect("fixture root is created");
-    path
 }
 
 fn entry_count(path: &Path) -> usize {

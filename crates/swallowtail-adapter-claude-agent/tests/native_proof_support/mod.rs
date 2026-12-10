@@ -26,6 +26,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use swallowtail_testkit::ScratchDir;
 
 pub(super) const PLAN: &str =
     include_str!("../fixtures/claude-agent-sdk-native-proof/probe-plan.json");
@@ -102,58 +103,7 @@ pub(super) fn hops() -> Vec<Hop> {
     hops
 }
 
-/// Random suffix for a fixture root, so two roots minted in the same clock
-/// tick still differ. Read fresh each call; no process-global state.
-fn random_suffix() -> String {
-    let mut bytes = [0u8; 8];
-    let read_random = std::fs::File::open("/dev/urandom")
-        .and_then(|mut file| file.read_exact(&mut bytes))
-        .is_ok();
-    if !read_random {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .expect("system time follows epoch")
-            .as_nanos();
-        let mixed = nanos ^ ((u128::from(std::process::id())) << 64) ^ (nanos << 1);
-        bytes.copy_from_slice(&mixed.to_le_bytes()[..8]);
-    }
-    let mut hex = String::with_capacity(16);
-    for byte in bytes {
-        use std::fmt::Write as _;
-        let _ = write!(&mut hex, "{byte:02x}");
-    }
-    hex
-}
-
-/// Creates a fixture root no other concurrently running test can share.
-///
-/// A pid-plus-nanoseconds name is not unique inside one process: the system
-/// clock tick is far coarser than the gap between two parallel fixture
-/// starts, so two tests could mint the same root, overwrite each other's
-/// peer config, and delete each other's tree on drop. Exclusive creation
-/// with a fresh random suffix makes sharing impossible: a collision retries
-/// with a new name instead of reusing the directory.
-fn unique_fixture_root(prefix: &str) -> PathBuf {
-    for _ in 0..100 {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .expect("system time follows epoch")
-            .as_nanos();
-        let root = std::env::temp_dir().join(format!(
-            "{prefix}-{}-{nanos}-{}",
-            std::process::id(),
-            random_suffix()
-        ));
-        match std::fs::create_dir(&root) {
-            Ok(()) => return root,
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-                std::thread::sleep(Duration::from_millis(1));
-            }
-            Err(error) => panic!("fixture root {} is created: {error}", root.display()),
-        }
-    }
-    panic!("a unique {prefix} fixture root cannot be minted");
-}
+static NEXT_PROBE_NONCE: AtomicUsize = AtomicUsize::new(0);
 
 fn fixture_path(relative: &str) -> PathBuf {
     let crate_directory = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -437,12 +387,14 @@ pub(super) struct NativeProofFixture {
     sidecar: SidecarProcess,
     endpoint: FakeEndpoint,
     root: PathBuf,
+    _scratch: ScratchDir,
 }
 
 impl NativeProofFixture {
     pub(super) fn start(options: &FixtureOptions<'_>) -> Self {
-        let root = unique_fixture_root("swallowtail-native-proof");
-        for directory in ["", "home", "workspace", "settings", "tmp", "peer"] {
+        let scratch = ScratchDir::new("swallowtail-native-proof");
+        let root = scratch.path().to_path_buf();
+        for directory in ["home", "workspace", "settings", "tmp", "peer"] {
             std::fs::create_dir_all(root.join(directory)).expect("fixture directory is created");
         }
         // Controlled settings live beside the fixture but are not selected by
@@ -528,6 +480,7 @@ impl NativeProofFixture {
             sidecar,
             endpoint,
             root,
+            _scratch: scratch,
         }
     }
 
@@ -924,6 +877,7 @@ pub(super) fn verify_probe_admission() -> Result<(), String> {
 /// One isolated peer tree for a probe-only run.
 pub(super) struct ProbeFixture {
     root: PathBuf,
+    _scratch: ScratchDir,
     ownership_nonce: String,
 }
 
@@ -939,8 +893,9 @@ impl ProbeFixture {
     /// the fake native; `overrides` rewrites the admission copy so the refusal
     /// paths can be exercised.
     pub(super) fn start(scenario: &str, overrides: &dyn Fn(&mut Value)) -> Self {
-        let root = unique_fixture_root("swallowtail-probe");
-        for directory in ["", "peer", "home", "workspace", "tmp", "settings"] {
+        let scratch = ScratchDir::new("swallowtail-probe");
+        let root = scratch.path().to_path_buf();
+        for directory in ["peer", "home", "workspace", "tmp", "settings"] {
             std::fs::create_dir_all(root.join(directory)).expect("probe directory is created");
         }
         #[cfg(unix)]
@@ -954,14 +909,13 @@ impl ProbeFixture {
         // The peer carries a per-run ownership nonce: the runner is told the
         // same nonce on its command line, so a pre-existing tree cannot stand in
         // for the peer this fixture created.
+        let nonce_dir = root
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("probe");
         let ownership_nonce = format!(
-            "{}-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .expect("system time follows epoch")
-                .as_nanos(),
-            random_suffix()
+            "{nonce_dir}-{}",
+            NEXT_PROBE_NONCE.fetch_add(1, Ordering::Relaxed)
         );
         std::fs::write(
             root.join("peer/ownership.json"),
@@ -1004,6 +958,7 @@ impl ProbeFixture {
             .expect("probe options copy is written");
         Self {
             root,
+            _scratch: scratch,
             ownership_nonce,
         }
     }
@@ -1176,24 +1131,5 @@ impl ProbeFixture {
             &self.root.join("peer/native-observations.json"),
             "probe native observations",
         )
-    }
-}
-
-impl Drop for ProbeFixture {
-    fn drop(&mut self) {
-        // Nucleus permits a fixture to tear down temporary roots it created in
-        // this run. Guard that: only a direct child of the platform temporary
-        // directory carrying this fixture's own prefix is removed, so a
-        // mis-pointed root can never be deleted.
-        let temporary = std::env::temp_dir();
-        let owned = self
-            .root
-            .file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| name.starts_with("swallowtail-probe-"))
-            && self.root.parent() == Some(temporary.as_path());
-        if owned {
-            let _ = std::fs::remove_dir_all(&self.root);
-        }
     }
 }

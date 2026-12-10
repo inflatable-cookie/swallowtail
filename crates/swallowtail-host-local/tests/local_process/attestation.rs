@@ -239,11 +239,8 @@ fn a_released_owned_group_number_stops_existing_and_frees_its_identity() {
 fn a_reparented_descendant_is_orphaned_and_lost_by_an_ancestry_walk() {
     // The grandchild pid travels through a file, not stdout, so the orphaned
     // grandchild never holds a captured pipe and cannot delay this test.
-    let pid_file = std::env::temp_dir().join(format!(
-        "swallowtail-reparent-{}-{:?}.pid",
-        std::process::id(),
-        Instant::now(),
-    ));
+    let scratch = swallowtail_testkit::ScratchDir::new("swallowtail-reparent");
+    let pid_file = scratch.path().join("reparent.pid");
     let program = r#"
         my $pidfile = $ARGV[0];
         my $pid = fork();

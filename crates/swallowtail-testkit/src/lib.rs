@@ -52,6 +52,7 @@ mod registered_tool_assertions;
 mod registered_tool_fixture;
 mod remote_acp_fixture;
 mod runtime_assertions;
+mod scratch_dir;
 mod scripted_process;
 mod session_access_assertions;
 mod session_access_fixture;
@@ -144,6 +145,7 @@ pub use runtime_assertions::{
     assert_cleanup_states_remain_distinct, assert_dynamic_role_registration_and_calls,
     assert_missing_roles_are_explicit,
 };
+pub use scratch_dir::ScratchDir;
 pub use scripted_process::{ScriptedOutcome, ScriptedProcess, ScriptedProcessService};
 pub use session_access_assertions::assert_consumer_tool_exclusion_keys_on_boundary_claim;
 pub use session_access_fixture::{SessionAccessFixtureCase, SessionAccessPreflightFixture};

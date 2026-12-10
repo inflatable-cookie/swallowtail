@@ -1,6 +1,3 @@
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::SystemTime;
 use swallowtail_core::{
     AccessProfileId, AccessStatus, AdapterId, AdapterIdentity, AdapterVersion,
     AddableRouteAvailability, AddableRouteDescriptor, AddableRouteId, ConfiguredInstanceId,
@@ -12,8 +9,7 @@ use swallowtail_runtime::{
     AddableRouteCatalog, ConnectionLifecycleStore, InstanceAdmissionRequest,
     ReadinessRefreshRequest, admit_instance, refresh_readiness,
 };
-
-static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+use swallowtail_testkit::ScratchDir;
 
 fn fixture_driver() -> AdapterIdentity {
     AdapterIdentity::new(
@@ -66,20 +62,6 @@ fn not_ready_access() -> AccessStatus {
     )
 }
 
-fn temporary_root() -> PathBuf {
-    let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    let nanos = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .expect("system time follows epoch")
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!(
-        "swallowtail-lifecycle-refresh-{}-{nanos}-{sequence}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&path).expect("fixture root is created");
-    path
-}
-
 fn refresh_keeps_enablement(store: &impl ConnectionLifecycleStore) {
     let catalog = catalog();
     let disabled = admit_instance(
@@ -127,7 +109,8 @@ fn memory_store_refresh_leaves_enablement_unchanged() {
 
 #[test]
 fn json_file_store_persists_refreshed_access_status_without_047() {
-    let document_path = temporary_root().join("lifecycle.json");
+    let root = ScratchDir::new("swallowtail-lifecycle-refresh");
+    let document_path = root.path().join("lifecycle.json");
     {
         let store = JsonFileConnectionLifecycleStore::open(&document_path)
             .expect("json store opens on missing path");

@@ -325,7 +325,7 @@ fn watcher_cleanup_stops_cooperative_child_processes() {
             environment,
             super::support::fixture_environment("sleep-with-cooperative-child"),
         )
-        .approve_working_resource(resource, resource_directory.clone())
+        .approve_working_resource(resource, resource_directory.path())
         .approve_watcher_operation(operation.clone(), request)
         .build_services(
             ExecutionHostId::new("fixture.host.watcher.cooperative-child")
@@ -342,7 +342,7 @@ fn watcher_cleanup_stops_cooperative_child_processes() {
             .watcher_id()
             .clone();
 
-    let pid_path = resource_directory.join("cooperative-child.pid");
+    let pid_path = resource_directory.path().join("cooperative-child.pid");
     let deadline = Instant::now() + Duration::from_secs(2);
     let pid = loop {
         if let Ok(contents) = std::fs::read_to_string(&pid_path) {
@@ -371,7 +371,6 @@ fn watcher_cleanup_stops_cooperative_child_processes() {
         !process_is_alive(pid),
         "cooperative child is stopped with the owned process group"
     );
-    std::fs::remove_dir_all(resource_directory).expect("fixture resource is removed");
 }
 
 #[cfg(unix)]

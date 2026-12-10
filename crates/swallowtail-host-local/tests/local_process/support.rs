@@ -3,19 +3,18 @@ use std::future::Future;
 use std::io::{Read, Write};
 use std::pin::pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::{Context, Poll, Wake, Waker};
 use std::thread;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 use swallowtail_host_local::{LocalProcessHost, LocalProcessLimits};
 use swallowtail_runtime::{
     EnvironmentRef, ExecutableRef, ProcessHandle, ProcessOutputStream, ProcessRequest,
     ProcessService, RuntimeFailure, ScopeId, WorkingResourceRef,
 };
+use swallowtail_testkit::ScratchDir;
 
 const CHILD_MODE: &str = "SWALLOWTAIL_PROCESS_FIXTURE_MODE";
 const CHILD_SECRET: &str = "SWALLOWTAIL_PROCESS_FIXTURE_SECRET";
-static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 #[test]
 fn process_fixture() {
@@ -366,18 +365,8 @@ pub(crate) fn assert_failure_code<T>(result: Result<T, RuntimeFailure>, expected
     assert!(!format!("{failure:?}").contains("stderr-secret"));
 }
 
-pub(crate) fn temporary_resource() -> std::path::PathBuf {
-    let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    let nanos = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .expect("system time follows epoch")
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!(
-        "swallowtail-process-{}-{nanos}-{sequence}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&path).expect("fixture resource is created");
-    path
+pub(crate) fn temporary_resource() -> ScratchDir {
+    ScratchDir::new("swallowtail-process")
 }
 
 struct ThreadWake(thread::Thread);

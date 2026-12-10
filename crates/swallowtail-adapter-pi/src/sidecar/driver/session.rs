@@ -19,6 +19,9 @@ use swallowtail_runtime::{
 
 pub(super) mod cleanup;
 
+const PROMPT_TIMEOUT_CODE: &str = "swallowtail.pi.sdk-sidecar.prompt_timed_out";
+const PROMPT_TIMEOUT_MESSAGE: &str = "Pi SDK sidecar prompt timed out before acceptance";
+
 pub(super) fn cleanup_failure(code: &'static str, message: &'static str) -> CleanupOutcome {
     CleanupOutcome::Failed(swallowtail_core::SafeDiagnostic::new(code, message))
 }
@@ -80,48 +83,54 @@ impl InteractiveSessionHandle for PiSdkSidecarSessionHandle {
         Box::pin(async move {
             services.require_execution_host(&self.execution_host_id)?;
             validate_turn(&request, &services, self.image_attachments)?;
-            reap_finished(&self.active).await?;
-            if self.completed_prompts.load(Ordering::SeqCst) >= 2 {
-                return Err(failure(
-                    "swallowtail.pi.sdk-sidecar.prompt_limit_reached",
-                    "Pi SDK sidecar session reached its completed prompt limit",
-                ));
-            }
-            if self.active.lock_unpoisoned().is_some() {
-                return Err(failure(
-                    "swallowtail.pi.sdk-sidecar.turn_active",
-                    "Pi SDK sidecar session already has an active turn",
-                ));
-            }
             let deadline = request.deadline().expect("validated turn deadline");
+            let attachment = run_before_deadline(
+                async {
+                    reap_finished(&self.active).await?;
+                    if self.completed_prompts.load(Ordering::SeqCst) >= 2 {
+                        return Err(failure(
+                            "swallowtail.pi.sdk-sidecar.prompt_limit_reached",
+                            "Pi SDK sidecar session reached its completed prompt limit",
+                        ));
+                    }
+                    if self.active.lock_unpoisoned().is_some() {
+                        return Err(failure(
+                            "swallowtail.pi.sdk-sidecar.turn_active",
+                            "Pi SDK sidecar session already has an active turn",
+                        ));
+                    }
+                    let turn_scope = ScopeId::new(format!(
+                        "pi-sdk-sidecar:turn:{}",
+                        request.turn_id().as_str()
+                    ))
+                    .map_err(|_| {
+                        failure(
+                            "swallowtail.pi.sdk-sidecar.scope_invalid",
+                            "Pi SDK sidecar turn scope was invalid",
+                        )
+                    })?;
+                    prepare_attachment(request.attachments().next().cloned(), &services, turn_scope)
+                        .await
+                },
+                Some(deadline),
+                &services,
+                PROMPT_TIMEOUT_CODE,
+                PROMPT_TIMEOUT_MESSAGE,
+            )
+            .await?;
+            // Preparation may become ready on the same poll as the deadline.
             if services
                 .time()
                 .expect("validated sidecar time service")
                 .now()
                 >= deadline.instant()
             {
-                return Err(failure(
-                    "swallowtail.pi.sdk-sidecar.prompt_timed_out",
-                    "Pi SDK sidecar prompt timed out before acceptance",
-                ));
+                return Err(failure(PROMPT_TIMEOUT_CODE, PROMPT_TIMEOUT_MESSAGE));
             }
             let (turn, events, terminal) = SidecarActiveTurn::new(
                 request.turn_id().clone(),
                 Arc::clone(&self.completed_prompts),
             )?;
-            let turn_scope = ScopeId::new(format!(
-                "pi-sdk-sidecar:turn:{}",
-                request.turn_id().as_str()
-            ))
-            .map_err(|_| {
-                failure(
-                    "swallowtail.pi.sdk-sidecar.scope_invalid",
-                    "Pi SDK sidecar turn scope was invalid",
-                )
-            })?;
-            let attachment =
-                prepare_attachment(request.attachments().next().cloned(), &services, turn_scope)
-                    .await?;
             let materialization = attachment
                 .as_ref()
                 .map_or_else(SharedAttachmentMaterialization::default, |input| {
@@ -236,8 +245,8 @@ impl InteractiveSessionHandle for PiSdkSidecarSessionHandle {
                 },
                 Some(deadline),
                 &services,
-                "swallowtail.pi.sdk-sidecar.prompt_timed_out",
-                "Pi SDK sidecar prompt timed out before acceptance",
+                PROMPT_TIMEOUT_CODE,
+                PROMPT_TIMEOUT_MESSAGE,
             )
             .await;
             match response {
@@ -271,7 +280,7 @@ impl InteractiveSessionHandle for PiSdkSidecarSessionHandle {
                 }
                 Err(error) => {
                     guard.disarm();
-                    if error.diagnostic().code() == "swallowtail.pi.sdk-sidecar.prompt_timed_out"
+                    if error.diagnostic().code() == PROMPT_TIMEOUT_CODE
                         && prompt_dispatched.load(Ordering::SeqCst)
                     {
                         // The prompt write may have already reached the sidecar

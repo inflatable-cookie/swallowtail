@@ -138,11 +138,15 @@ deliberately, never to a moving branch.
 
 How it runs:
 
+- named selection is exact: `scripts/verify-consumers.sh <id> ...` fails on
+  an unknown name instead of silently proving the known subset
 - clones each consumer at its pinned revision into a scratch root (shared
   objects; the checkout is only read)
 - adds a `[patch]` for every Swallowtail git package the consumer locks,
   pointing at this tree, and drops those lock entries
-- fails if any Swallowtail package still resolves from git
+- fails unless every locked Swallowtail package resolves to this tree by
+  name, source and version: no remote `source`, and the exact tree version
+  (a patch the resolver ignored fails here even when the git prefix is gone)
 - runs the consumer's own provider-free tests over its Swallowtail paths
 - first runs Swallowtail-side `consumer_call_shapes` tests that mirror
   consumer call sequences the consumers do not test themselves

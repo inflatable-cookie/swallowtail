@@ -23,15 +23,66 @@ const ALL_HARNESSES: [&AcpHarness; 6] = [
 use swallowtail_runtime::{
     CleanupOutcome, Deadline, DiscoveryCancellation, EnvironmentRef, ExecutableRef,
     InstalledExecutableTarget, MonotonicInstant, OperationContent, PreparedAccessEvidence,
-    RequestId, RuntimeTurnId, ScopeId, TerminalStatus, TurnRequest, WorkingResourceRef,
-    WorkingStateRestorationOutcome,
+    RequestId, RuntimeEventKind, RuntimeTurnId, ScopeId, TerminalStatus, TurnRequest,
+    WorkingResourceRef, WorkingStateRestorationOutcome,
 };
-use swallowtail_testkit::assert_prepared_operation_evidence_matches_plan;
+use swallowtail_testkit::{
+    assert_prepared_operation_evidence_matches_plan, assert_semantic_event_overflow_conformance,
+};
 
 #[test]
 fn prepared_session_names_route_and_release_then_drains_one_prompt() {
     for harness in ALL_HARNESSES {
         prepared_session_names_route_and_release_then_drains_one_prompt_for(harness);
+    }
+}
+
+#[test]
+fn prepared_turn_preserves_accepted_events_on_semantic_overflow() {
+    const CAPACITY: usize = 128;
+    let host_id = ExecutionHostId::new("fixture.prepared.overflow").expect("host");
+    let prepared = prepare(&GOOSE, host_id.clone());
+
+    // Started and 63 two-event chunks leave one slot. Either the last chunk's
+    // delta or the terminal activity completion fills it before overflow.
+    for message_chunks in [64, 63] {
+        let session = prepared
+            .prepare_session(session_input("overflow"))
+            .expect("session prepares");
+        let operation = FixtureHost::new(&GOOSE, Scenario::SemanticOverflow { message_chunks });
+        let services = operation.services(host_id.clone());
+        let mut handle = block_on(session.open_session(services.clone())).expect("session opens");
+        let mut turn = block_on(handle.start_turn(
+            TurnRequest::new(
+                RuntimeTurnId::new("acp-overflow").expect("turn"),
+                OperationContent::new("fixture prompt").expect("prompt"),
+            ),
+            services.clone(),
+        ))
+        .expect("turn starts");
+        let events = turn.take_events().expect("events");
+        let terminal = turn.take_terminal_outcome().expect("terminal");
+        let cleanup = Box::pin(async move {
+            let turn_cleanup = turn.close().await;
+            turn_cleanup.merge(close_session(handle, services).await)
+        });
+
+        let observed = block_on(assert_semantic_event_overflow_conformance(
+            events, terminal, cleanup, CAPACITY,
+        ));
+        assert_eq!(
+            observed.terminal().status(),
+            &TerminalStatus::RuntimeFailed(observed.stream_error().diagnostic().clone())
+        );
+        let last = observed.delivered().last().expect("full buffer").kind();
+        if message_chunks == 64 {
+            assert_eq!(last, &RuntimeEventKind::OutputDelta);
+        } else {
+            assert!(matches!(last, RuntimeEventKind::Activity(_)));
+        }
+        assert_eq!(observed.close_cleanup(), &CleanupOutcome::Clean);
+        assert_eq!(operation.process_waits(), 1);
+        assert_eq!(operation.releases(), 1);
     }
 }
 

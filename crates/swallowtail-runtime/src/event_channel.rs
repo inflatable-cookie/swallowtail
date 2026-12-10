@@ -107,6 +107,23 @@ impl RuntimeEventSender {
         };
         wake(waiter);
     }
+
+    /// Closes an open stream with one failure after its buffered events drain.
+    ///
+    /// A stream that is already closed or marked terminal keeps its original
+    /// ending.
+    pub fn fail(&self, failure: RuntimeFailure) {
+        let waiter = {
+            let mut state = locked(&self.state);
+            if state.closed || state.terminal {
+                return;
+            }
+            state.failure = Some(failure);
+            state.closed = true;
+            state.waiter.take()
+        };
+        wake(waiter);
+    }
 }
 
 /// Bounded ordered stream paired with a [`RuntimeEventSender`].
@@ -182,10 +199,11 @@ fn channel_closed() -> RuntimeFailure {
 #[cfg(test)]
 mod tests {
     use super::runtime_event_channel;
-    use crate::{RuntimeEvent, RuntimeEventKind};
+    use crate::{RuntimeEvent, RuntimeEventKind, RuntimeFailure};
     use futures_core::Stream;
     use std::pin::Pin;
     use std::task::{Context, Poll, Waker};
+    use swallowtail_core::SafeDiagnostic;
 
     #[test]
     fn bounded_stream_preserves_order_and_closes_after_terminal() {
@@ -232,6 +250,39 @@ mod tests {
             Pin::new(&mut stream).poll_next(&mut context),
             Poll::Ready(Some(Err(_)))
         ));
+    }
+
+    #[test]
+    fn producer_failure_drains_the_buffer_and_surfaces_once() {
+        let (sender, mut stream) = runtime_event_channel(2).expect("capacity is valid");
+        sender
+            .send(RuntimeEvent::new(1, RuntimeEventKind::Started))
+            .expect("start is accepted");
+        let failure = RuntimeFailure::new(SafeDiagnostic::new("test.ingress", "Ingress failed"));
+        sender.fail(failure.clone());
+        sender.fail(RuntimeFailure::new(SafeDiagnostic::new(
+            "test.duplicate",
+            "Duplicate failure",
+        )));
+        assert!(
+            sender
+                .send(RuntimeEvent::new(2, RuntimeEventKind::OutputAvailable))
+                .is_err()
+        );
+
+        let mut context = Context::from_waker(Waker::noop());
+        assert!(matches!(
+            Pin::new(&mut stream).poll_next(&mut context),
+            Poll::Ready(Some(Ok(event))) if event.sequence() == 1
+        ));
+        assert_eq!(
+            Pin::new(&mut stream).poll_next(&mut context),
+            Poll::Ready(Some(Err(failure)))
+        );
+        assert_eq!(
+            Pin::new(&mut stream).poll_next(&mut context),
+            Poll::Ready(None)
+        );
     }
 
     #[test]

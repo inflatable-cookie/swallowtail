@@ -1086,7 +1086,9 @@ fn v2_permission_and_form_callbacks_enforce_one_shot_ordered_answers_and_expiry(
         .unwrap();
 
         // 5. Take frm_3 before the provider cancels it. Otherwise the hub can
-        //    remove the queued request before the consumer sees it.
+        //    remove the queued request before the consumer sees it; that
+        //    same-batch case is pinned deterministically by
+        //    v2_form_created_and_cancelled_in_one_batch_never_reaches_the_consumer.
         let req5 = within("form frm_3 request", requests.next())
             .await
             .unwrap()
@@ -1188,6 +1190,134 @@ fn v2_permission_and_form_callbacks_enforce_one_shot_ordered_answers_and_expiry(
             Box::new(session).close(close_session_req(), env.services.clone()),
         )
         .await;
+        server.shutdown();
+    });
+}
+
+/// Deterministic same-batch case for swallowtail#396: the provider creates
+/// and cancels a form back to back, before the consumer can take the queued
+/// callback request. Dropping the queued request is the intended semantics
+/// (see `V2CallbackHub::expire_provider_request`): the consumer never sees a
+/// request it cannot answer, and a late answer under the id announced on the
+/// events stream fails cleanly without reaching the provider. The text
+/// delta after the cancellation is the barrier that proves the pump has
+/// processed the whole batch, so no assertion here depends on scheduling.
+#[test]
+fn v2_form_created_and_cancelled_in_one_batch_never_reaches_the_consumer() {
+    block_on(async {
+        let sid = "ses_created";
+        let mut initial = V2ServerState::default();
+        initial.prompt_events.push_back(vec![
+            v2_event(
+                "session.inbox.delivered",
+                json!({"sessionID":sid,"inboxID":"msg_same_batch_turn"}),
+            ),
+            v2_event(
+                "form.created",
+                json!({
+                    "form": {
+                        "id": "frm_same_batch",
+                        "sessionID": sid,
+                        "title": "Same-batch form",
+                        "fields": [
+                            {"key": "note", "type": "string", "title": "Note"}
+                        ]
+                    }
+                }),
+            ),
+            v2_event(
+                "form.cancelled",
+                json!({"id":"frm_same_batch","sessionID":sid}),
+            ),
+            v2_event(
+                "session.text.delta",
+                json!({"sessionID":sid,"assistantMessageID":"msg_same_a1","ordinal":0,"delta":"after-cancel"}),
+            ),
+        ]);
+
+        let mut server = V2TestServer::start(initial);
+        let env = TestEnv::new(server.endpoint());
+        let attachment = env.probe().await;
+        let mut session = attachment
+            .open_session(
+                env.session_config("same_batch", false, true, false),
+                env.services.clone(),
+            )
+            .await
+            .unwrap();
+
+        let mut turn = session
+            .start_turn(
+                turn_request("same_batch_turn", "same batch"),
+                env.services.clone(),
+            )
+            .await
+            .unwrap();
+        let mut events = turn.take_events().unwrap();
+        let mut exchange = turn.take_callbacks().expect("callback exchange present");
+        let mut requests = exchange.take_requests().unwrap();
+        let responder = exchange.responder();
+        let terminal = turn.take_terminal_outcome().unwrap();
+
+        // The delta is handled after the cancellation, so receiving it
+        // proves the pump processed both form events in order.
+        let mut callback_requested = Vec::new();
+        loop {
+            let ev = events.next().await.unwrap().unwrap();
+            if let RuntimeEventKind::CallbackRequested(callback_id) = ev.kind() {
+                callback_requested.push(callback_id.clone());
+            }
+            if matches!(ev.kind(), RuntimeEventKind::OutputDelta) {
+                break;
+            }
+        }
+        assert_eq!(callback_requested.len(), 1);
+
+        let waker = futures_util::task::noop_waker();
+        let mut context = std::task::Context::from_waker(&waker);
+        assert!(
+            requests.poll_next_unpin(&mut context).is_pending(),
+            "a form cancelled in the same batch must not reach the consumer"
+        );
+
+        let late_error = responder
+            .respond(CallbackResponse::new(
+                callback_requested[0].clone(),
+                RuntimeTurnId::new("same_batch_turn").unwrap(),
+                CallbackResult::Failure {
+                    kind: CallbackFailureKind::ConsumerFailed,
+                    detail: None,
+                },
+            ))
+            .await
+            .expect_err("late answer to a same-batch cancelled form must fail cleanly");
+        assert_eq!(
+            late_error.diagnostic().code(),
+            "swallowtail.opencode.v2.callback_unknown_or_duplicate"
+        );
+
+        server.push_event(v2_event(
+            "session.step.ended",
+            json!({"sessionID":sid,"assistantMessageID":"msg_same_a1","finish":"stop","cost":0.01,"tokens":{"input":8,"output":4,"reasoning":0,"cache":{"read":0,"write":0}}}),
+        ));
+        server.push_event(v2_event(
+            "session.execution.succeeded",
+            json!({"sessionID":sid}),
+        ));
+        let outcome = terminal.await;
+        assert_eq!(outcome.status(), &TerminalStatus::Completed);
+        assert_eq!(turn.close().await, CleanupOutcome::Clean);
+        assert!(
+            !server
+                .requests()
+                .iter()
+                .any(|(route, _)| route.contains("/form/frm_same_batch/reply")),
+            "no reply for the cancelled form may reach the provider"
+        );
+
+        let _ = Box::new(session)
+            .close(close_session_req(), env.services.clone())
+            .await;
         server.shutdown();
     });
 }

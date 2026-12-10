@@ -1,3 +1,8 @@
+from provider_route_matrix.feature_schema import (
+    feature_columns,
+    validate_feature_values,
+)
+
 expected_no_counts = Counter(
     {
         "unverified_newer_allowed": 10,
@@ -33,6 +38,12 @@ expected_no_counts = Counter(
 actual_no_counts = Counter()
 no_cells = []
 matrix_columns = list(rows[0])
+feature_inventory = feature_columns(matrix_columns)
+try:
+    validate_feature_values(rows, feature_inventory)
+except ValueError as error:
+    raise SystemExit(str(error)) from error
+
 audited_columns = matrix_columns[
     matrix_columns.index("unverified_newer_allowed") : matrix_columns.index(
         "owned_runtime_lifecycle"
@@ -44,22 +55,6 @@ for row in rows:
         if row[feature] == "No":
             actual_no_counts[feature] += 1
             no_cells.append((row["provider"], row["solution"], feature))
-audited_value_counts = Counter(
-    row[feature] for row in rows for feature in audited_columns
-)
-if audited_value_counts != Counter(
-    {
-        "Yes": 107,
-        "Caller-supplied": 12,
-        "Not applicable": 93,
-        "No": 296,
-        "Session-negotiated": 1,
-        "Partial": 1,
-    }
-):
-    raise SystemExit(
-        f"provider solution disposition counts changed: {dict(audited_value_counts)}"
-    )
 if actual_no_counts != expected_no_counts:
     raise SystemExit(
         f"provider solution No inventory changed: {dict(actual_no_counts)}"

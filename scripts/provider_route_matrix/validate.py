@@ -1,6 +1,8 @@
+import sys
 from pathlib import Path
 
 fragment_root = Path(__file__).parent
+sys.path.insert(0, str(fragment_root.parent))
 namespace = {"__name__": "__main__"}
 
 for fragment_name in [

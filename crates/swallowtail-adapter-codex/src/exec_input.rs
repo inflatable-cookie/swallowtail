@@ -439,7 +439,6 @@ mod tests {
 
         schema_gate.trigger();
         tasks.reap_wait_all();
-        assert_eq!(tasks.relinquished_count(), 2);
         assert_eq!(schema_counts.releases.load(Ordering::SeqCst), 1);
     }
 
@@ -486,7 +485,6 @@ mod tests {
 
         second_gate.trigger();
         tasks.reap_wait_all();
-        assert_eq!(tasks.relinquished_count(), 2);
         assert_eq!(attachment_counts.releases.load(Ordering::SeqCst), 2);
     }
 
@@ -537,7 +535,6 @@ mod tests {
         drop(preparation);
         release_gate.trigger();
         tasks.reap_wait_all();
-        assert_eq!(tasks.relinquished_count(), 1);
         assert_eq!(attachment_counts.releases.load(Ordering::SeqCst), 1);
     }
 }

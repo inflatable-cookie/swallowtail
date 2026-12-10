@@ -2,6 +2,66 @@ use super::*;
 
 mod lifecycle;
 
+#[cfg(unix)]
+#[test]
+fn prepared_launch_rejects_replaced_artifact_with_same_reported_version() {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use swallowtail_host_local::{LocalProcessHost, LocalProcessLimits};
+    use swallowtail_testkit::ScratchDir;
+
+    let scratch = ScratchDir::new("codex-artifact-binding");
+    let program = scratch.as_ref().join("codex");
+    let replacement = scratch.as_ref().join("replacement");
+    let fixture = fixture(CodexPreparedDriver::AppServer, "host.local", "codex");
+    let write_script = |path: &std::path::Path, other: &str| {
+        fs::write(path, format!("#!/bin/sh\nif [ \"$1\" = --version ]; then\n  printf '%s\\n' 'codex-cli 0.145.0'\nelse\n  {other}\nfi\n")).unwrap();
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+    };
+    write_script(&program, "exit 1");
+    let host = LocalProcessHost::builder(LocalProcessLimits::default())
+        .approve_executable(fixture.target.executable().clone(), &program)
+        .approve_environment(
+            EnvironmentRef::new("saved-login").unwrap(),
+            [(
+                "MARKER".into(),
+                scratch.as_ref().join("replacement-ran").into_os_string(),
+            )],
+        )
+        .build_services(fixture.host);
+    let services = host.services().clone();
+    let prepared = block_on(prepare_codex(
+        fixture.input,
+        CodexPreparationProbe::new(
+            RequestId::new("artifact-probe").unwrap(),
+            ScopeId::new("artifact-probe").unwrap(),
+            Deadline::at(
+                services
+                    .time()
+                    .unwrap()
+                    .now()
+                    .saturating_add_duration(std::time::Duration::from_secs(5)),
+            ),
+            DiscoveryCancellation::new(),
+        ),
+        services.clone(),
+    ))
+    .expect("original executable prepares");
+    let catalogue = prepared
+        .prepare_catalogue(RequestId::new("artifact-drift").unwrap(), None)
+        .unwrap();
+
+    write_script(&replacement, ": > \"$MARKER\"");
+    fs::rename(replacement, program).unwrap();
+
+    let error = block_on(catalogue.list_models(services)).expect_err("replaced executable fails");
+    assert_eq!(
+        error.diagnostic().code(),
+        "swallowtail.local_process.executable_binding_mismatch"
+    );
+    assert!(!scratch.as_ref().join("replacement-ran").exists());
+}
+
 #[test]
 fn prepared_driver_binds_exact_target_version_access_and_fixed_instance_facts() {
     for driver in [

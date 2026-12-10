@@ -176,7 +176,11 @@ pub(super) fn from_runtime(
 }
 
 pub(super) fn runtime_from_operation(error: ProviderSessionOperationFailure) -> RuntimeFailure {
-    RuntimeFailure::new(error.diagnostic().clone())
+    let result = RuntimeFailure::new(error.diagnostic().clone());
+    match error.cleanup() {
+        Some(cleanup) => result.with_cleanup(cleanup.clone()),
+        None => result,
+    }
 }
 
 pub(super) fn control_failure(

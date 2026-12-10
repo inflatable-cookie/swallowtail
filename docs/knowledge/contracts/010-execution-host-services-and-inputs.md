@@ -449,6 +449,10 @@ Count, size, media, representation, and transport limits participate in
 preflight. Temporary materialization and uploads belong to the operation scope
 and clean up after provider/process work.
 
+For attachment and schema file materialization, ownership transfers when the
+lease is returned. The host settles provisional files if the pending
+materialization is dropped at a deadline.
+
 ## Schemas And Results
 
 A structured-output request carries a bounded schema document or opaque schema

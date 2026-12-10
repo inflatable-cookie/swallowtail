@@ -1,4 +1,4 @@
-use crate::RuntimeFailure;
+use crate::{CleanupOutcome, RuntimeFailure};
 use std::error::Error;
 use std::fmt;
 use swallowtail_core::SafeDiagnostic;
@@ -29,6 +29,7 @@ pub enum ProviderSessionOperationFailureStage {
 pub struct ProviderSessionOperationFailure {
     stage: ProviderSessionOperationFailureStage,
     diagnostic: SafeDiagnostic,
+    cleanup: Option<Box<CleanupOutcome>>,
 }
 
 impl ProviderSessionOperationFailure {
@@ -38,7 +39,11 @@ impl ProviderSessionOperationFailure {
         stage: ProviderSessionOperationFailureStage,
         diagnostic: SafeDiagnostic,
     ) -> Self {
-        Self { stage, diagnostic }
+        Self {
+            stage,
+            diagnostic,
+            cleanup: None,
+        }
     }
 
     pub(crate) fn from_runtime(
@@ -58,6 +63,19 @@ impl ProviderSessionOperationFailure {
     /// Returns the bounded, redacted diagnostic.
     pub const fn diagnostic(&self) -> &SafeDiagnostic {
         &self.diagnostic
+    }
+
+    /// Returns cleanup evidence retained alongside the original failure stage.
+    #[must_use]
+    pub fn cleanup(&self) -> Option<&CleanupOutcome> {
+        self.cleanup.as_deref()
+    }
+
+    /// Records cleanup evidence without changing the original failure stage.
+    #[must_use]
+    pub fn with_cleanup(mut self, cleanup: CleanupOutcome) -> Self {
+        self.cleanup = Some(Box::new(cleanup));
+        self
     }
 }
 

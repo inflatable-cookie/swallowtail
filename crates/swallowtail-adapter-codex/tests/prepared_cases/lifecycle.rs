@@ -49,6 +49,5 @@ fn cancellation_and_deadline_remain_distinct_safe_preparation_failures() {
         failure.diagnostic().safe().code(),
         "swallowtail.codex.discovery_timed_out"
     );
-    assert!(state.force_stopped());
-    assert!(state.waited());
+    assert!(!state.started());
 }

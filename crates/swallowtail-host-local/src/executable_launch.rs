@@ -13,6 +13,7 @@ pub(crate) const MAXIMUM_BOOTSTRAP_ENVIRONMENT_BYTES: usize = 16 * 1024;
 #[derive(Clone)]
 pub struct LocalExecutableLaunch {
     program: PathBuf,
+    script: Option<PathBuf>,
     prefix_arguments: Vec<OsString>,
     bootstrap_environment: Vec<(OsString, OsString)>,
     reject_node_startup_environment: bool,
@@ -24,6 +25,7 @@ impl LocalExecutableLaunch {
     pub fn new(program: impl Into<PathBuf>) -> Self {
         Self {
             program: program.into(),
+            script: None,
             prefix_arguments: Vec::new(),
             bootstrap_environment: Vec::new(),
             reject_node_startup_environment: false,
@@ -38,13 +40,17 @@ impl LocalExecutableLaunch {
     #[must_use]
     pub fn interpreted_script(interpreter: impl Into<PathBuf>, script: impl Into<PathBuf>) -> Self {
         let script = script.into();
-        Self::new(interpreter).with_prefix_arguments([OsString::from(script.as_os_str())])
+        let mut launch =
+            Self::new(interpreter).with_prefix_arguments([OsString::from(script.as_os_str())]);
+        launch.script = Some(script);
+        launch
     }
 
     /// Fixes arguments that the host places before driver-owned arguments.
     #[must_use]
     pub fn with_prefix_arguments(mut self, arguments: impl IntoIterator<Item = OsString>) -> Self {
         self.prefix_arguments = arguments.into_iter().collect();
+        self.script = None;
         self
     }
 
@@ -75,6 +81,10 @@ impl LocalExecutableLaunch {
 
     pub(crate) fn program(&self) -> &Path {
         &self.program
+    }
+
+    pub(crate) fn script(&self) -> Option<&Path> {
+        self.script.as_deref()
     }
 
     pub(crate) fn prefix_arguments(&self) -> &[OsString] {

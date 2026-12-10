@@ -195,9 +195,11 @@ impl core::fmt::Debug for swallowtail_runtime::RequestId
 pub fn swallowtail_runtime::RequestId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct swallowtail_runtime::prelude::RuntimeFailure
 impl swallowtail_runtime::RuntimeFailure
+pub fn swallowtail_runtime::RuntimeFailure::cleanup(&self) -> core::option::Option<&swallowtail_runtime::CleanupOutcome>
 pub const fn swallowtail_runtime::RuntimeFailure::diagnostic(&self) -> &swallowtail_core::diagnostic::SafeDiagnostic
 pub const fn swallowtail_runtime::RuntimeFailure::new(swallowtail_core::diagnostic::SafeDiagnostic) -> Self
 pub const fn swallowtail_runtime::RuntimeFailure::provider_session_ref(&self) -> core::option::Option<&swallowtail_core::provider_reference::SessionRef>
+pub fn swallowtail_runtime::RuntimeFailure::with_cleanup(self, swallowtail_runtime::CleanupOutcome) -> Self
 pub fn swallowtail_runtime::RuntimeFailure::with_failure_classification(self, swallowtail_core::failure::FailureClassification) -> Self
 pub fn swallowtail_runtime::RuntimeFailure::with_provider_session_ref(self, swallowtail_core::provider_reference::SessionRef) -> Self
 impl core::convert::From<swallowtail_runtime::RegisteredToolFailure> for swallowtail_runtime::RuntimeFailure
@@ -2539,9 +2541,11 @@ pub fn swallowtail_runtime::ProviderSessionManagementPlan::new(swallowtail_core:
 pub const fn swallowtail_runtime::ProviderSessionManagementPlan::preflight(&self) -> &swallowtail_core::preflight::PreflightPlan
 pub struct swallowtail_runtime::ProviderSessionOperationFailure
 impl swallowtail_runtime::ProviderSessionOperationFailure
+pub fn swallowtail_runtime::ProviderSessionOperationFailure::cleanup(&self) -> core::option::Option<&swallowtail_runtime::CleanupOutcome>
 pub const fn swallowtail_runtime::ProviderSessionOperationFailure::diagnostic(&self) -> &swallowtail_core::diagnostic::SafeDiagnostic
 pub const fn swallowtail_runtime::ProviderSessionOperationFailure::new(swallowtail_runtime::ProviderSessionOperationFailureStage, swallowtail_core::diagnostic::SafeDiagnostic) -> Self
 pub const fn swallowtail_runtime::ProviderSessionOperationFailure::stage(&self) -> swallowtail_runtime::ProviderSessionOperationFailureStage
+pub fn swallowtail_runtime::ProviderSessionOperationFailure::with_cleanup(self, swallowtail_runtime::CleanupOutcome) -> Self
 impl core::error::Error for swallowtail_runtime::ProviderSessionOperationFailure
 impl core::fmt::Display for swallowtail_runtime::ProviderSessionOperationFailure
 pub fn swallowtail_runtime::ProviderSessionOperationFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -3101,9 +3105,11 @@ pub type swallowtail_runtime::RuntimeEventStream::Item = core::result::Result<sw
 pub fn swallowtail_runtime::RuntimeEventStream::poll_next(core::pin::Pin<&mut Self>, &mut core::task::wake::Context<'_>) -> core::task::poll::Poll<core::option::Option<Self::Item>>
 pub struct swallowtail_runtime::RuntimeFailure
 impl swallowtail_runtime::RuntimeFailure
+pub fn swallowtail_runtime::RuntimeFailure::cleanup(&self) -> core::option::Option<&swallowtail_runtime::CleanupOutcome>
 pub const fn swallowtail_runtime::RuntimeFailure::diagnostic(&self) -> &swallowtail_core::diagnostic::SafeDiagnostic
 pub const fn swallowtail_runtime::RuntimeFailure::new(swallowtail_core::diagnostic::SafeDiagnostic) -> Self
 pub const fn swallowtail_runtime::RuntimeFailure::provider_session_ref(&self) -> core::option::Option<&swallowtail_core::provider_reference::SessionRef>
+pub fn swallowtail_runtime::RuntimeFailure::with_cleanup(self, swallowtail_runtime::CleanupOutcome) -> Self
 pub fn swallowtail_runtime::RuntimeFailure::with_failure_classification(self, swallowtail_core::failure::FailureClassification) -> Self
 pub fn swallowtail_runtime::RuntimeFailure::with_provider_session_ref(self, swallowtail_core::provider_reference::SessionRef) -> Self
 impl core::convert::From<swallowtail_runtime::RegisteredToolFailure> for swallowtail_runtime::RuntimeFailure
@@ -3891,6 +3897,7 @@ pub fn swallowtail_runtime::ProcessHandle::request_stop(&self) -> swallowtail_ru
 pub fn swallowtail_runtime::ProcessHandle::wait(&self) -> swallowtail_runtime::BoxFuture<'_, core::result::Result<swallowtail_runtime::ProcessExit, swallowtail_runtime::RuntimeFailure>>
 pub fn swallowtail_runtime::ProcessHandle::write_stdin(&self, swallowtail_runtime::ProcessInputChunk) -> swallowtail_runtime::BoxFuture<'_, core::result::Result<(), swallowtail_runtime::RuntimeFailure>>
 pub trait swallowtail_runtime::ProcessService: core::marker::Send + core::marker::Sync
+pub fn swallowtail_runtime::ProcessService::bind_executable(&self, swallowtail_runtime::ScopeId, swallowtail_runtime::ExecutableRef) -> swallowtail_runtime::BoxFuture<'static, core::result::Result<swallowtail_runtime::ExecutableRef, swallowtail_runtime::RuntimeFailure>>
 pub fn swallowtail_runtime::ProcessService::start(&self, swallowtail_runtime::ScopeId, swallowtail_runtime::ProcessRequest) -> swallowtail_runtime::BoxFuture<'static, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::ProcessHandle>, swallowtail_runtime::RuntimeFailure>>
 pub fn swallowtail_runtime::ProcessService::start_checked(&self, swallowtail_runtime::ScopeId, swallowtail_runtime::CheckedProcessRef, swallowtail_runtime::ProcessRequest) -> swallowtail_runtime::BoxFuture<'static, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::ProcessHandle>, swallowtail_runtime::RuntimeFailure>>
 pub fn swallowtail_runtime::ProcessService::validate_checked(&self, swallowtail_runtime::ScopeId, swallowtail_runtime::CheckedProcessRef, swallowtail_runtime::ProcessRequest) -> swallowtail_runtime::BoxFuture<'static, core::result::Result<(), swallowtail_runtime::RuntimeFailure>>

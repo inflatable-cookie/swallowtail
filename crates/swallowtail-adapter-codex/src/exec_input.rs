@@ -1,9 +1,9 @@
-use crate::exec_validation::validate;
+use crate::exec::{ExecDeadline, before_deadline};
 use crate::model_verbosity::CodexModelVerbosity;
 use crate::selection::CodexExecBehavior;
 use std::sync::Arc;
 use std::sync::Mutex;
-use swallowtail_core::{ModelId, PreflightPlan};
+use swallowtail_core::ModelId;
 use swallowtail_runtime::{
     AttachmentFileLease, AttachmentService, CleanupOutcome, ExternalSearchPolicy, HostServices,
     RuntimeFailure, SchemaFileLease, SchemaService, ScopeId, StructuredRunRequest,
@@ -82,15 +82,14 @@ impl ExecMaterializations {
     reason = "invariant established by validation earlier on this path"
 )]
 pub(crate) async fn prepare(
-    plan: &PreflightPlan,
     request: &StructuredRunRequest,
     services: &HostServices,
     scope: &ScopeId,
     model: &ModelId,
     behavior: CodexExecBehavior,
     model_verbosity: Option<CodexModelVerbosity>,
+    deadline: &mut ExecDeadline,
 ) -> Result<PreparedExecInput, RuntimeFailure> {
-    validate(plan, request, services, behavior, model, model_verbosity)?;
     let attachment_service = services.attachment().cloned();
     let schema_service = services.schema().cloned();
     let mut materializations =
@@ -113,14 +112,16 @@ pub(crate) async fn prepare(
 
     if let Some(service) = attachment_service {
         for descriptor in request.attachments() {
-            let lease = match service
-                .materialize_file(scope.clone(), descriptor.clone())
-                .await
+            let lease = match before_deadline(deadline, async {
+                service
+                    .materialize_file(scope.clone(), descriptor.clone())
+                    .await
+            })
+            .await
             {
                 Ok(lease) => lease,
                 Err(error) => {
-                    let _ = materializations.release().await;
-                    return Err(error);
+                    return Err(error.with_cleanup(materializations.release().await));
                 }
             };
             arguments.extend([
@@ -133,14 +134,16 @@ pub(crate) async fn prepare(
 
     if let Some(output) = request.structured_output() {
         let service = schema_service.expect("validated schema service is present");
-        let lease = match service
-            .materialize_file(scope.clone(), output.document().clone())
-            .await
+        let lease = match before_deadline(deadline, async {
+            service
+                .materialize_file(scope.clone(), output.document().clone())
+                .await
+        })
+        .await
         {
             Ok(lease) => lease,
             Err(error) => {
-                let _ = materializations.release().await;
-                return Err(error);
+                return Err(error.with_cleanup(materializations.release().await));
             }
         };
         arguments.extend([

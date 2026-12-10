@@ -16,6 +16,13 @@ impl CompatibilityBehavior for swallowtail_core::InstalledExecutableCompatibilit
 }
 
 pub(super) fn discovery_runtime_failure(error: RuntimeFailure) -> PreparationFailure {
+    if error.diagnostic().code() == swallowtail_runtime::EXECUTABLE_NOT_FOUND_CODE {
+        return preparation_failure(
+            PreparationStage::ProcessSpawn,
+            "swallowtail.codex.discovery_absent",
+            "Codex executable was not found",
+        );
+    }
     let stage = match error.diagnostic().code() {
         "swallowtail.codex.discovery_axis_mismatch"
         | "swallowtail.installed_executable.host_services_missing"

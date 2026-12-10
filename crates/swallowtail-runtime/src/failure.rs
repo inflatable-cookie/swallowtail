@@ -1,3 +1,4 @@
+use crate::CleanupOutcome;
 use std::error::Error;
 use std::fmt;
 use swallowtail_core::{FailureClassification, SafeDiagnostic, SessionRef};
@@ -7,6 +8,7 @@ use swallowtail_core::{FailureClassification, SafeDiagnostic, SessionRef};
 pub struct RuntimeFailure {
     diagnostic: SafeDiagnostic,
     provider_session_ref: Option<Box<SessionRef>>,
+    cleanup: Option<Box<CleanupOutcome>>,
 }
 
 impl RuntimeFailure {
@@ -16,6 +18,7 @@ impl RuntimeFailure {
         Self {
             diagnostic,
             provider_session_ref: None,
+            cleanup: None,
         }
     }
 
@@ -23,6 +26,25 @@ impl RuntimeFailure {
     /// Returns the exact safe diagnostic and optional portable classification.
     pub const fn diagnostic(&self) -> &SafeDiagnostic {
         &self.diagnostic
+    }
+
+    /// Returns the cleanup evidence when a failed operation settled owned work.
+    #[must_use]
+    pub fn cleanup(&self) -> Option<&CleanupOutcome> {
+        self.cleanup.as_deref()
+    }
+
+    /// Attaches cleanup evidence without changing the original failure.
+    ///
+    /// Repeated calls retain the most severe cleanup outcome.
+    #[must_use]
+    pub fn with_cleanup(mut self, cleanup: CleanupOutcome) -> Self {
+        let cleanup = match self.cleanup.take() {
+            Some(previous) => previous.merge(cleanup),
+            None => cleanup,
+        };
+        self.cleanup = Some(Box::new(cleanup));
+        self
     }
 
     /// Returns provider-session identity carried as contextual failure evidence.

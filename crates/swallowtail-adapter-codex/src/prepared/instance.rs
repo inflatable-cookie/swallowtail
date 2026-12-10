@@ -8,7 +8,7 @@ use swallowtail_core::{
     HarnessConfigurationPosture, InstalledExecutableObservation, InstanceOwnership,
     InstancePolicyId, InstanceTargetRef, ProtocolFacadeId,
 };
-use swallowtail_runtime::{PreparationFailure, PreparationStage};
+use swallowtail_runtime::{ExecutableRef, PreparationFailure, PreparationStage};
 
 #[expect(
     clippy::expect_used,
@@ -17,15 +17,15 @@ use swallowtail_runtime::{PreparationFailure, PreparationStage};
 pub(super) fn configured_instance(
     input: &CodexPreparationInput,
     observation: &InstalledExecutableObservation,
+    executable: &ExecutableRef,
 ) -> Result<ConfiguredInstance, PreparationFailure> {
-    let target =
-        InstanceTargetRef::new(input.target.executable().as_host_value()).map_err(|_| {
-            preparation_failure(
-                PreparationStage::TargetSelection,
-                "swallowtail.codex.preparation.target_invalid",
-                "Codex approved target could not be bound to the configured instance",
-            )
-        })?;
+    let target = InstanceTargetRef::new(executable.as_host_value()).map_err(|_| {
+        preparation_failure(
+            PreparationStage::TargetSelection,
+            "swallowtail.codex.preparation.target_invalid",
+            "Codex approved target could not be bound to the configured instance",
+        )
+    })?;
     let (descriptor, ownership, facade, policy, capabilities, posture) = match input.driver {
         CodexPreparedDriver::StructuredExec => {
             let behavior = observation

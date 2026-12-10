@@ -472,3 +472,67 @@ impl DiagnosticObserver for DebugCapture {
             .push(observation.detail().to_owned());
     }
 }
+#[test]
+fn connection_spawn_refusal_keeps_cleanup_evidence_and_the_start_error() {
+    use swallowtail_core::SafeDiagnostic;
+    use swallowtail_runtime::RuntimeFailure;
+    use swallowtail_testkit::{RecordingOutcome, ScriptedProcess, ScriptedProcessService};
+
+    let process = ScriptedProcess::new()
+        .with_force_stop_error(RuntimeFailure::new(SafeDiagnostic::new(
+            "test.stop_refused", "Stop refused",
+        )))
+        .with_wait_pending();
+    let recording = RecordingHostServices::new(RecordingOutcome::Fail(SafeDiagnostic::new(
+        "test.spawn_refused", "Pump spawn refused",
+    )));
+    let services = host_services(Arc::new(ScriptedProcessService::with_process(process.clone())))
+        .with_task(recording.services().task().unwrap().clone())
+        .with_time(Arc::new(FakeClock::immediate_at(0)));
+
+    let error = block_on(driver().list_models(
+        app_server_plan(DriverRole::ModelCatalog),
+        ModelCatalogRequest::new(RequestId::new("catalog-pump-refused").unwrap()),
+        services,
+    )).expect_err("pump spawn refusal ends startup even if the process does not exit");
+
+    assert_eq!(error.diagnostic().code(), "test.spawn_refused");
+    assert!(matches!(
+        error.cleanup(),
+        Some(CleanupOutcome::Failed(diagnostic)) if diagnostic.code() == "swallowtail.codex.app_server.start_cleanup_failed"
+    ));
+    assert_eq!(process.force_stop_calls(), 1);
+    assert_eq!(process.wait_calls(), 1);
+}
+
+#[test]
+fn initialize_write_failure_keeps_cleanup_evidence_and_joins_the_pump() {
+    use swallowtail_core::SafeDiagnostic;
+    use swallowtail_runtime::RuntimeFailure;
+    use swallowtail_testkit::{RecordedHostCall, ScriptedProcess, ScriptedProcessService};
+
+    let process = ScriptedProcess::new()
+        .with_open_output()
+        .with_write_stdin_error(RuntimeFailure::new(SafeDiagnostic::new(
+            "test.initialize_write_refused", "Initialize write refused",
+        )))
+        .with_force_stop_pending();
+    let recording = RecordingHostServices::default();
+    let services = host_services(Arc::new(ScriptedProcessService::with_process(process.clone())))
+        .with_task(recording.services().task().unwrap().clone())
+        .with_time(Arc::new(FakeClock::immediate_at(0)));
+
+    let error = block_on(driver().list_models(
+        app_server_plan(DriverRole::ModelCatalog),
+        ModelCatalogRequest::new(RequestId::new("catalog-initialize-refused").unwrap()),
+        services,
+    )).expect_err("initialize write refusal ends startup");
+
+    assert_eq!(error.diagnostic().code(), "test.initialize_write_refused");
+    assert!(matches!(
+        error.cleanup(),
+        Some(CleanupOutcome::Failed(diagnostic)) if diagnostic.code() == "swallowtail.codex.app_server.start_cleanup_failed"
+    ));
+    assert_eq!(process.force_stop_calls(), 1);
+    assert_eq!(recording.count(RecordedHostCall::TaskJoin), 1);
+}

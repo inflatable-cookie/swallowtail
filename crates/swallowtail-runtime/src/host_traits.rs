@@ -172,7 +172,29 @@ pub trait ProcessHandle: Send + Sync {
 
 /// Host boundary for starting an explicitly authorized local process.
 pub trait ProcessService: Send + Sync {
+    /// Binds an approved reference to the executable artifact used by a probe.
+    ///
+    /// The returned reference must remain valid for subsequent starts of that
+    /// artifact. Starting it after drift must fail before spawn. A host whose
+    /// approved references already enforce this may return the reference
+    /// itself. A pending binding must release provisional work when dropped.
+    fn bind_executable(
+        &self,
+        _scope: ScopeId,
+        _executable: crate::ExecutableRef,
+    ) -> BoxFuture<'static, Result<crate::ExecutableRef, RuntimeFailure>> {
+        Box::pin(async {
+            Err(RuntimeFailure::new(SafeDiagnostic::new(
+                "swallowtail.process.executable_binding_unavailable",
+                "The host cannot bind an executable artifact",
+            )))
+        })
+    }
+
     /// Starts `request` within `scope` without ambient launch-policy inference.
+    ///
+    /// Until the handle is returned, the host owns the launch and must settle
+    /// provisional process work if the pending future is dropped.
     fn start(
         &self,
         scope: ScopeId,
@@ -404,6 +426,9 @@ impl AttachmentFileLease {
 /// Host boundary for materializing attachments as files.
 pub trait AttachmentService: Send + Sync {
     /// Materializes one admitted attachment within the operation scope.
+    ///
+    /// The host owns provisional files until the lease is returned and
+    /// settles them if the pending future is dropped.
     fn materialize_file(
         &self,
         scope: ScopeId,
@@ -455,6 +480,9 @@ impl SchemaFileLease {
 /// Host boundary for materializing structured-output schemas as files.
 pub trait SchemaService: Send + Sync {
     /// Materializes one schema document within the operation scope.
+    ///
+    /// The host owns provisional files until the lease is returned and
+    /// settles them if the pending future is dropped.
     fn materialize_file(
         &self,
         scope: ScopeId,

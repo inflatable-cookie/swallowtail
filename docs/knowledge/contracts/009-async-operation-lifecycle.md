@@ -176,6 +176,10 @@ A completed provider result does not erase a cleanup failure. Terminal outcome
 therefore carries a separate cleanup outcome: clean, degraded, failed, or not
 applicable. Internal details remain redacted by default.
 
+A Codex startup failure can carry cleanup evidence even when startup returns
+without a handle. The primary diagnostic or failure stage stays available
+alongside the cleanup outcome.
+
 Provider completion never means consumer validation, acceptance, or product
 state mutation.
 
@@ -188,6 +192,8 @@ owned process joins.
 - requests are idempotent
 - acknowledgement is distinct from terminal cancellation
 - deadlines use host monotonic time and propagate to child work
+- a Codex exec deadline covers startup effects, including input
+  materialization, process launch, and prompt delivery
 - bounded model-catalogue requests may carry the same host-monotonic deadline;
   expiry closes and joins the owned provider connection
 - a time-service wait resolves to a `DeadlineObservation` carrying the exact

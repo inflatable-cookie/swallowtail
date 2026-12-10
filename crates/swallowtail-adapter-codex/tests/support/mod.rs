@@ -223,6 +223,14 @@ impl FakeProcessService {
 }
 
 impl ProcessService for FakeProcessService {
+    fn bind_executable(
+        &self,
+        _scope: ScopeId,
+        executable: swallowtail_runtime::ExecutableRef,
+    ) -> BoxFuture<'static, Result<swallowtail_runtime::ExecutableRef, RuntimeFailure>> {
+        Box::pin(async move { Ok(executable) })
+    }
+
     fn start(
         &self,
         _scope: ScopeId,

@@ -126,13 +126,17 @@ pub(super) async fn run_controlled_rpc<T>(
     let (connection, task) = match started {
         Ok(started) => started,
         Err(error) => {
-            let cleanup = resource.release().await;
+            let cleanup = error
+                .cleanup()
+                .cloned()
+                .unwrap_or(CleanupOutcome::NotApplicable)
+                .merge(resource.release().await);
             let failure = match initialize_control(&error) {
                 Some(InitControl::Cancelled) => operation.cancelled(),
                 Some(InitControl::TimedOut) => operation.timed_out(),
                 None => operation.runtime(error),
             };
-            return Err(cleanup_or(cleanup, failure));
+            return Err(failure.with_cleanup(cleanup));
         }
     };
     if let Err(control) = control_before_dispatch(operation, cancellation, deadline, services) {

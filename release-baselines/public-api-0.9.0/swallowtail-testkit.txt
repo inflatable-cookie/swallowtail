@@ -419,6 +419,7 @@ pub fn swallowtail_testkit::ScriptedProcessService::with_processes(impl core::it
 impl core::default::Default for swallowtail_testkit::ScriptedProcessService
 pub fn swallowtail_testkit::ScriptedProcessService::default() -> Self
 impl swallowtail_runtime::host_traits::ProcessService for swallowtail_testkit::ScriptedProcessService
+pub fn swallowtail_testkit::ScriptedProcessService::bind_executable(&self, swallowtail_runtime::identity::ScopeId, swallowtail_runtime::host_reference::ExecutableRef) -> swallowtail_runtime::async_types::BoxFuture<'static, core::result::Result<swallowtail_runtime::host_reference::ExecutableRef, swallowtail_runtime::failure::RuntimeFailure>>
 pub fn swallowtail_testkit::ScriptedProcessService::start(&self, swallowtail_runtime::identity::ScopeId, swallowtail_runtime::process_input::ProcessRequest) -> swallowtail_runtime::async_types::BoxFuture<'static, core::result::Result<alloc::boxed::Box<dyn swallowtail_runtime::host_traits::ProcessHandle>, swallowtail_runtime::failure::RuntimeFailure>>
 pub struct swallowtail_testkit::ScriptedRegisteredToolDispatcher
 impl swallowtail_testkit::ScriptedRegisteredToolDispatcher

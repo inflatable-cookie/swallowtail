@@ -1,10 +1,11 @@
+mod binding;
 mod launch;
 mod validation;
 
 use crate::host::LocalProcessHost;
 use swallowtail_runtime::{
-    BoxFuture, CheckedProcessRef, ProcessHandle, ProcessRequest, ProcessService, RuntimeFailure,
-    ScopeId,
+    BoxFuture, CheckedProcessRef, ExecutableRef, ProcessHandle, ProcessRequest, ProcessService,
+    RuntimeFailure, ScopeId,
 };
 
 impl LocalProcessHost {
@@ -79,7 +80,7 @@ impl LocalProcessHost {
             .transpose()
             .map_err(|_| crate::checked_node::denied())?;
         runtime
-            .during_spawn(launch, || self.start_process(scope, request))
+            .during_spawn(launch, || self.start_approved_process(scope, request))
             .map_err(|_| {
                 crate::output::failure(
                     "swallowtail.local_process.runtime_custody_mismatch",
@@ -110,7 +111,7 @@ impl LocalProcessHost {
                 "Bootstrap input exceeds its host limit",
             ));
         }
-        let process = self.start_process(&scope, request)?;
+        let process = self.start_approved_process(&scope, request)?;
         if let Err(error) = process.bootstrap(bootstrap, timeout).await {
             let stopped = process.force_stop().await;
             let joined = process.wait().await;
@@ -123,21 +124,22 @@ impl LocalProcessHost {
 }
 
 impl ProcessService for LocalProcessHost {
+    fn bind_executable(
+        &self,
+        _scope: ScopeId,
+        executable: ExecutableRef,
+    ) -> BoxFuture<'static, Result<ExecutableRef, RuntimeFailure>> {
+        let host = self.clone();
+        Box::pin(async move { host.bind_launch(&executable) })
+    }
+
     fn start(
         &self,
         scope: ScopeId,
         request: ProcessRequest,
     ) -> BoxFuture<'static, Result<Box<dyn ProcessHandle>, RuntimeFailure>> {
-        if self
-            .approvals
-            .checked_nodes
-            .values()
-            .any(|checked| checked.executable == *request.executable())
-        {
-            return Box::pin(async { Err(crate::checked_node::denied()) });
-        }
         let result = self
-            .start_process(&scope, request)
+            .start_ordinary_process(&scope, request)
             .map(|handle| Box::new(handle) as Box<dyn ProcessHandle>);
         Box::pin(async move { result })
     }

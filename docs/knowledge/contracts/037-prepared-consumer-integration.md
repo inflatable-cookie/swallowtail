@@ -279,6 +279,13 @@ mileage-may-vary and does not extend the guaranteed range. A newer point is
 not hard-denied solely because it is above the current maintained upper
 milestone.
 
+Codex preparation obtains an artifact-bound executable reference from the
+process service. The version probe and prepared plan use that same reference.
+The local host binds the launch recipe and SHA-256 of the approved executable
+and any explicitly configured interpreter script. It revalidates them before
+spawn and refuses drift. The execution host controls updates to the approved
+paths through spawn. Hosts with immutable references may use those directly.
+
 Opaque hosted-facade revisions, SDK package versions, protocol revisions, and
 native runtime versions remain separate axes. Preparation cannot infer one
 from another, convert an opaque claim into an ordered range, or silently

@@ -203,7 +203,7 @@ impl ModelCatalogDriver for CodexAppServerDriver {
             let cleanup = close_connection(&connection, task, budget).await;
             match (result, cleanup) {
                 (Ok(models), CleanupOutcome::Clean) => Ok(models),
-                (Err(error), _) => Err(error),
+                (Err(error), cleanup) => Err(error.with_cleanup(cleanup)),
                 (Ok(_), _) => Err(failure(
                     "swallowtail.codex.app_server.catalog_cleanup_failed",
                     "Codex app-server catalog cleanup failed",

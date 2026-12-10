@@ -71,6 +71,7 @@ impl CodexAppServerDriver {
                 scope("management", &request_id),
                 agreement.binding().working_resource().cloned(),
                 &services,
+                None,
             )
             .await?;
         let initialization = race_controls(
@@ -82,13 +83,13 @@ impl CodexAppServerDriver {
         match initialization {
             Controlled::Completed(Ok(())) => {}
             Controlled::Completed(Err(error)) => {
-                let _ = cancel_connection(
+                let cleanup = cancel_connection(
                     &connection,
                     task,
                     close_budget(&services, agreement.deadline()),
                 )
                 .await;
-                return Err(error);
+                return Err(error.with_cleanup(cleanup));
             }
             Controlled::Cancelled | Controlled::Deadline => {
                 let cleanup = cancel_connection(

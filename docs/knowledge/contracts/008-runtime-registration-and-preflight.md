@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-08-19
+Updated: 2026-12-10
 
 ## Purpose
 
@@ -161,7 +161,11 @@ configuration, or invokes a provider SDK.
 Successful preflight produces an immutable execution plan bound to the exact
 driver registration, instance revision, model route, requirements, access
 profile, ownership, and execution host. Execution rejects a stale plan when a
-material bound revision changes.
+material bound revision changes. The stale-plan failure names the dimension
+which changed: driver, instance, model route, or access.
+
+An interface axis carries one version. Preflight rejects a configured instance
+or requirements that bind two versions to one axis.
 
 Contract 037 permits a provider-specific prepared integration to construct
 these low-level inputs when it receives one explicit driver, host, target,

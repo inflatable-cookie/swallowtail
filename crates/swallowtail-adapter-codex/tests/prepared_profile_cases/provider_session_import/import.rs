@@ -52,6 +52,17 @@ fn import_revalidates_exact_thread_and_binding_load_resume_stay_unchanged() {
     .expect("imported session loads through the existing path");
     assert_eq!(loaded.replay().count(), 2);
     let (_, handle) = loaded.into_parts();
+    // The imported binding is frozen to the import plan; loading reissues it
+    // under the session plan (Contract 017).
+    outcome
+        .binding()
+        .export_persisted(session.plan())
+        .expect_err("the session plan did not issue the imported binding");
+    handle
+        .resume_binding()
+        .expect("loaded session keeps its binding")
+        .export_persisted(session.plan())
+        .expect("the loaded binding exports under the session plan");
     assert_eq!(
         block_on(support::close_session(handle, load_services)),
         CleanupOutcome::Clean

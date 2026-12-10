@@ -8,8 +8,8 @@ use swallowtail_core::{
     ProviderRequestPolicy,
 };
 use swallowtail_runtime::{
-    HostServices, RegisteredToolPayload, ResolvedSkillBundle, RuntimeFailure, SchemaDocument,
-    SessionOptions, ToolDeclaration, resolve_idiom_instructions,
+    HostServices, IdiomSessionOption, RegisteredToolPayload, ResolvedSkillBundle, RuntimeFailure,
+    SchemaDocument, SessionOptions, ToolDeclaration, resolve_idiom_instructions,
 };
 
 const JSON_SCHEMA_MEDIA_TYPE: &str = "application/schema+json";
@@ -70,12 +70,7 @@ impl CodexSessionInput {
             Capability::HarnessModeSelection,
             "harness mode selection",
         )?;
-        validate_feature_binding(
-            plan,
-            options.idioms().is_some(),
-            Capability::IdiomsSessionOption,
-            "idioms session option",
-        )?;
+        validate_idioms(plan, options)?;
         validate_feature_binding(
             plan,
             !tools.is_empty(),
@@ -265,6 +260,18 @@ impl CodexSessionInput {
             turn_sandbox_policy,
             provider_requests,
         }
+    }
+}
+
+/// The plan fixes the idiom source and maximum, so both must match exactly.
+fn validate_idioms(plan: &PreflightPlan, options: &SessionOptions) -> Result<(), RuntimeFailure> {
+    let requested = options
+        .idioms()
+        .map(IdiomSessionOption::capability_requirement);
+    if requested.as_ref() == capability_requirement(plan, Capability::IdiomsSessionOption) {
+        Ok(())
+    } else {
+        Err(plan_mismatch("idioms session option"))
     }
 }
 

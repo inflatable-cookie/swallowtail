@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-09-03
+Updated: 2026-12-10
 
 ## Purpose
 
@@ -47,14 +47,22 @@ provider id, catalogue candidate, runtime handle, management binding, or
 consumer-thread identity.
 
 Export requires the exact preflight plan which issued or accepted the binding.
+The binding freezes the attachment fingerprint when it is issued, imported or
+restored, and export refuses a plan which does not reproduce it. Import freezes
+the import plan. A load or resume reissues the binding under its session plan.
+A consumer on a route which cannot attach may explicitly accept an imported
+binding into its prepared session plan. Export never moves a binding to another
+plan.
+
 The record retains one bounded provider-session reference plus a fingerprint of
 the adapter, transport, configured instance and revision, target, execution
 host, facade, instance policy, access profile, model route and revision, model,
 provider when present, interface versions, exact working-resource presence or
-absence, session access policy, and binding origin. Target and any working-
-resource value enter only the fingerprint. Credentials, endpoint secrets,
-prompts, transcripts, provider payloads, and consumer metadata never enter the
-record.
+absence, session access policy, provider-state policy and harness-configuration
+posture. Binding origin is stored beside the fingerprint and covered by the
+record's integrity check. Target and any working-resource value enter only the
+fingerprint. Credentials, endpoint secrets, prompts, transcripts, provider
+payloads, and consumer metadata never enter the record.
 
 Restore requires a current preflight plan and access policy. A resource-bound
 record additionally requires the exact working resource. A resource-free

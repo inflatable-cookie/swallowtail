@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use swallowtail_core::ExecutionHostId;
+use swallowtail_core::{ExecutionHostId, IdiomSourceRef};
 use swallowtail_idioms::{
     BoundedText, Idiom, IdiomConstraint, IdiomId, IdiomScope, IdiomSet, IdiomSignal, IdiomSink,
     MonotonicInstant, Provenance, SignalKind, StaticRulesSource,
@@ -10,6 +10,10 @@ use swallowtail_runtime::{
     HostServices, IdiomSessionOption, IdiomSourceUnavailable, OperationContent, ZeroIdiomMaximum,
     append_folded_idioms, fold_idioms, fold_idioms_with_bound, resolve_idiom_instructions,
 };
+
+fn source_ref() -> IdiomSourceRef {
+    IdiomSourceRef::new("fixture.rules").expect("source ref")
+}
 
 fn at(ticks: u64) -> MonotonicInstant {
     MonotonicInstant::from_ticks(ticks)
@@ -71,11 +75,11 @@ pub fn assert_idioms_route_opt_in_contract() {
 
 fn assert_session_option_bounds() {
     assert_eq!(
-        IdiomSessionOption::new(IdiomScope::Project, 0).expect_err("zero maximum"),
+        IdiomSessionOption::new(source_ref(), IdiomScope::Project, 0).expect_err("zero maximum"),
         ZeroIdiomMaximum
     );
     assert_eq!(
-        IdiomSessionOption::new(IdiomScope::Project, 8)
+        IdiomSessionOption::new(source_ref(), IdiomScope::Project, 8)
             .expect("option")
             .maximum(),
         8
@@ -137,8 +141,9 @@ fn assert_fold_rule_determinism_and_bounds() {
 fn assert_resolve_fails_closed_without_source() {
     let host_id = ExecutionHostId::new("fixture.idioms.host").expect("host id is valid");
     let services = HostServices::new(host_id);
-    let options = swallowtail_runtime::SessionOptions::default()
-        .with_idioms(IdiomSessionOption::new(IdiomScope::Project, 8).expect("option"));
+    let options = swallowtail_runtime::SessionOptions::default().with_idioms(
+        IdiomSessionOption::new(source_ref(), IdiomScope::Project, 8).expect("option"),
+    );
     assert_eq!(
         resolve_idiom_instructions(&services, &options)
             .expect_err("missing source must fail closed"),
@@ -149,11 +154,13 @@ fn assert_resolve_fails_closed_without_source() {
 fn assert_resolve_folds_registered_source() {
     let host_id = ExecutionHostId::new("fixture.idioms.host").expect("host id is valid");
     let source = StaticRulesSource::new(vec![idiom("named-exports", IdiomScope::Project, 90, 0)]);
-    let services = HostServices::new(host_id).with_idiom_source(Arc::new(source));
+    let services = HostServices::new(host_id).with_idiom_source(source_ref(), Arc::new(source));
     let instructions = OperationContent::new("consumer guidance".to_owned()).expect("content");
     let options = swallowtail_runtime::SessionOptions::default()
         .with_developer_instructions(instructions)
-        .with_idioms(IdiomSessionOption::new(IdiomScope::Project, 8).expect("option"));
+        .with_idioms(
+            IdiomSessionOption::new(source_ref(), IdiomScope::Project, 8).expect("option"),
+        );
     let resolved = resolve_idiom_instructions(&services, &options)
         .expect("registered source resolves")
         .expect("combined instructions");

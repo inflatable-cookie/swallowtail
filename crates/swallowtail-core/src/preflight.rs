@@ -161,6 +161,31 @@ impl PlanBinding {
             access_status: context.access_status.clone(),
         }
     }
+
+    /// Names the first bound record that differs from `current`.
+    fn changed_dimension(&self, current: &Self) -> Option<PreflightDimension> {
+        // Destructured so a new bound record cannot be left uncompared.
+        let Self {
+            driver,
+            instance,
+            model_route,
+            access_profile,
+            access_status,
+        } = self;
+        if driver != &current.driver {
+            Some(PreflightDimension::Driver)
+        } else if instance != &current.instance {
+            Some(PreflightDimension::Instance)
+        } else if model_route != &current.model_route {
+            Some(PreflightDimension::ModelRoute)
+        } else if access_profile != &current.access_profile
+            || access_status != &current.access_status
+        {
+            Some(PreflightDimension::Access)
+        } else {
+            None
+        }
+    }
 }
 
 /// Immutable evidence that one explicit selection passed preflight.
@@ -173,12 +198,14 @@ pub struct PreflightPlan {
 #[derive(Clone, Debug, Eq, PartialEq)]
 /// Rejection raised when current evidence no longer matches a prepared plan.
 pub struct StalePreflightPlan {
+    dimension: PreflightDimension,
     diagnostic: SafeDiagnostic,
 }
 
 impl StalePreflightPlan {
-    fn binding_changed() -> Self {
+    fn binding_changed(dimension: PreflightDimension) -> Self {
         Self {
+            dimension,
             diagnostic: SafeDiagnostic::new(
                 "swallowtail.preflight_plan_stale",
                 "A material preflight binding changed",
@@ -188,6 +215,7 @@ impl StalePreflightPlan {
 
     fn preflight_failed(failure: PreflightFailure) -> Self {
         Self {
+            dimension: failure.dimension(),
             diagnostic: SafeDiagnostic::new(
                 "swallowtail.preflight_plan_stale",
                 format!(
@@ -196,6 +224,15 @@ impl StalePreflightPlan {
                 ),
             ),
         }
+    }
+
+    /// Returns the admission dimension that made the plan stale.
+    ///
+    /// This is the dimension current evidence failed preflight on, or the
+    /// first bound record that changed when it still passes.
+    #[must_use]
+    pub const fn dimension(&self) -> PreflightDimension {
+        self.dimension
     }
 
     #[must_use]

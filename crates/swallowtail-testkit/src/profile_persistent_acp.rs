@@ -59,15 +59,8 @@ pub(crate) fn run_with_common_contract(common: &CommonContract) -> SyntheticProf
     let resource =
         WorkingResourceRef::new("persistent-acp-resource").expect("resource reference is valid");
     let binding = SessionResumeBinding::new(
+        &plan,
         provider_session.clone(),
-        plan.instance_id().clone(),
-        plan.execution_host_id().clone(),
-        plan.model_route_id()
-            .expect("persistent ACP plan has a route")
-            .clone(),
-        plan.model_id()
-            .expect("persistent ACP plan has a model")
-            .clone(),
         resource.clone(),
         policy.clone(),
     );

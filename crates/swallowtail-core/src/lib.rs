@@ -123,9 +123,9 @@ pub use requirement::{
 };
 pub use runtime_identity::{
     AccessProfileId, ConfigFieldRef, ConfiguredInstanceId, CredentialRef, DriverRole,
-    EndpointAudience, ExecutionHostId, ExecutionLayer, HostServiceKind, InstanceOwnership,
-    InstancePolicyId, InstanceRevision, InstanceTargetRef, IntegrationFamilyId, ModelRouteId,
-    ModelRouteRevision, OperationShape, ProtocolFacadeId, TransportFamilyId,
+    EndpointAudience, ExecutionHostId, ExecutionLayer, HostServiceKind, IdiomSourceRef,
+    InstanceOwnership, InstancePolicyId, InstanceRevision, InstanceTargetRef, IntegrationFamilyId,
+    ModelRouteId, ModelRouteRevision, OperationShape, ProtocolFacadeId, TransportFamilyId,
 };
 pub use session_access::{
     ExternalNetworkPolicy, ExternalSearchPolicy, FilesystemBoundary, HarnessIsolation,

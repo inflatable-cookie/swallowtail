@@ -569,24 +569,15 @@ impl ClaudeAgentSdkSessionHandle {
         &self,
         provider_session_ref: swallowtail_core::SessionRef,
     ) -> Result<SessionResumeBinding, RuntimeFailure> {
-        let route_id = self.plan.model_route_id().cloned().ok_or_else(|| {
-            failure(
+        if self.plan.model_route_id().is_none() {
+            return Err(failure(
                 "swallowtail.claude-agent.sdk.resume_route_missing",
                 "Claude Agent SDK resumed session has no bound model route",
-            )
-        })?;
-        let model_id = self.plan.model_id().cloned().ok_or_else(|| {
-            failure(
-                "swallowtail.claude-agent.sdk.resume_model_missing",
-                "Claude Agent SDK resumed session has no bound model",
-            )
-        })?;
+            ));
+        }
         Ok(SessionResumeBinding::new(
+            &self.plan,
             provider_session_ref,
-            self.plan.instance_id().clone(),
-            self.execution_host_id.clone(),
-            route_id,
-            model_id,
             self.working_resource.clone(),
             self.access_policy.clone(),
         ))

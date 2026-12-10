@@ -42,7 +42,7 @@ use swallowtail_idioms::{IdiomScope, MonotonicInstant, StaticRulesSource,
 
 let source = StaticRulesSource::new(records);
 let delivery = prepare_session_idioms(&source, IdiomScope::Project,
-    MonotonicInstant::from_ticks(0), 8);
+    MonotonicInstant::from_ticks(0), 8); // one tick is one second
 ```
 
 Selection includes user-scope records plus records matching the context
@@ -60,10 +60,12 @@ service set:
 
 ```rust
 use std::sync::Arc;
+use swallowtail_core::IdiomSourceRef;
 use swallowtail_runtime::HostServices;
 
+let source_ref = IdiomSourceRef::new("team-rules")?;
 let services = HostServices::new(host_id)
-    .with_idiom_source(Arc::new(source))
+    .with_idiom_source(source_ref.clone(), Arc::new(source))
     .with_idiom_recorder(Arc::new(recorder)); // optional; missing = no-op
 ```
 
@@ -74,13 +76,13 @@ use swallowtail_runtime::{IdiomSessionOption, SessionOptions};
 
 let options = SessionOptions::default()
     .with_developer_instructions(consumer_text)      // stays first
-    .with_idioms(IdiomSessionOption::new(IdiomScope::Project, 8)?);
+    .with_idioms(IdiomSessionOption::new(source_ref, IdiomScope::Project, 8)?);
 ```
 
-At session open the runtime selects from the registered source and folds
-the result after your instructions under a labeled `[idioms]` block —
-bounded, deterministic, and pinned by conformance. Missing source, plan
-mismatch, or a route that does not advertise the capability fail closed
+The prepared plan fixes the source reference and the maximum. At session open
+the runtime selects from that source and folds at most that many idioms after
+your instructions under a labeled `[idioms]` block — deterministic and pinned
+by conformance. A missing or differently named source, plan mismatch, or a route that does not advertise the capability fail closed
 before provider work. No option means no idioms work anywhere.
 
 ## Recording Signals

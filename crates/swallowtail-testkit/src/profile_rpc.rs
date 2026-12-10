@@ -86,13 +86,8 @@ pub(crate) fn run_with_common_contract(common: &CommonContract) -> SyntheticProf
         SessionRef::new("provider/session/private").expect("session reference is valid");
     assert!(!format!("{provider_session:?}").contains(provider_session.as_provider_value()));
     let resume_binding = SessionResumeBinding::new(
+        &plan,
         provider_session,
-        plan.instance_id().clone(),
-        plan.execution_host_id().clone(),
-        plan.model_route_id()
-            .expect("RPC plan has a model route")
-            .clone(),
-        plan.model_id().expect("RPC plan has a model").clone(),
         swallowtail_runtime::WorkingResourceRef::new("rpc-resource")
             .expect("resource ref is valid"),
         swallowtail_runtime::SessionAccessPolicy::ambient_harness(

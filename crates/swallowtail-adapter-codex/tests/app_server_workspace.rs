@@ -420,11 +420,8 @@ fn managed_turn_start_refusal_on_a_retained_thread_keeps_the_same_root() {
     let working_resource = working_resource();
     let access = codex_bounded_workspace_access_policy();
     let binding = SessionResumeBinding::new(
+        &plan,
         SessionRef::new("thread-provider-existing").unwrap(),
-        plan.instance_id().clone(),
-        plan.execution_host_id().clone(),
-        plan.model_route_id().unwrap().clone(),
-        plan.model_id().unwrap().clone(),
         working_resource.clone(),
         access.clone(),
     );

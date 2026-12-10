@@ -253,30 +253,18 @@ impl ProviderSessionImportOutcome {
         }
 
         let preflight = plan.preflight();
+        if preflight.model_route_id().is_none() {
+            return Err(binding_failure(
+                "Provider-session import lost its model-route binding",
+            ));
+        }
         let binding = SessionResumeBinding::new(
+            preflight,
             revalidation.provider_session_ref.clone(),
-            preflight.instance_id().clone(),
-            preflight.execution_host_id().clone(),
-            preflight.model_route_id().cloned().ok_or_else(|| {
-                binding_failure("Provider-session import lost its model-route binding")
-            })?,
-            preflight
-                .model_id()
-                .cloned()
-                .ok_or_else(|| binding_failure("Provider-session import lost its model binding"))?,
             revalidation.working_resource.clone(),
             plan.agreement().session().access_policy().clone(),
         )
         .with_origin(ProviderSessionBindingOrigin::ExplicitlyImported);
-        if !binding.matches_attachment(
-            preflight,
-            plan.agreement().working_resource(),
-            plan.agreement().session().access_policy(),
-        ) {
-            return Err(binding_failure(
-                "Provider-session import binding differs from its immutable plan",
-            ));
-        }
         Ok(Self {
             binding,
             revalidation,

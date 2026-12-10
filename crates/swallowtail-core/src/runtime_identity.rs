@@ -14,6 +14,35 @@ text_identity!(ProtocolFacadeId, "protocol facade id");
 text_identity!(InstancePolicyId, "instance policy id");
 text_identity!(EndpointAudience, "endpoint audience");
 
+/// Opaque reference naming one host-registered idiom source (Contract 056).
+///
+/// The session option, the immutable plan and the host registration carry the
+/// same value, so a plan cannot execute against a different source.
+#[derive(Clone, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct IdiomSourceRef(String);
+
+impl IdiomSourceRef {
+    /// Creates a source reference after rejecting blank text.
+    pub fn new(value: impl Into<String>) -> Result<Self, ValueRequired> {
+        required_text("idiom source reference", value).map(Self)
+    }
+
+    /// Returns the opaque value for host resolution; consumers should not log it.
+    #[must_use]
+    pub fn as_host_value(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for IdiomSourceRef {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_tuple("IdiomSourceRef")
+            .field(&"<opaque>")
+            .finish()
+    }
+}
+
 /// Host-owned reference to an endpoint, executable, SDK, or service.
 #[derive(Clone, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct InstanceTargetRef(String);

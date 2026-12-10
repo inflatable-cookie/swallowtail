@@ -161,6 +161,9 @@ impl V2SessionHandle {
                         ));
                     }
                     check_permissions(&session, config.provider_callbacks)?;
+                    let binding = binding
+                        .accepted_by(&config.plan)
+                        .ok_or_else(binding_mismatch)?;
                     (session.id, binding)
                 }
                 None => {
@@ -203,24 +206,12 @@ impl V2SessionHandle {
                         ));
                     }
                     let session_ref = SessionRef::new(data.id.clone()).map_err(|_| malformed())?;
-                    let binding = match (config.plan.model_route_id(), config.plan.model_id()) {
-                        (Some(route_id), Some(model_id)) => SessionResumeBinding::new(
-                            session_ref,
-                            config.plan.instance_id().clone(),
-                            config.plan.execution_host_id().clone(),
-                            route_id.clone(),
-                            model_id.clone(),
-                            config.resource.clone(),
-                            policy.clone(),
-                        ),
-                        _ => SessionResumeBinding::without_model(
-                            session_ref,
-                            config.plan.instance_id().clone(),
-                            config.plan.execution_host_id().clone(),
-                            config.resource.clone(),
-                            policy.clone(),
-                        ),
-                    };
+                    let binding = SessionResumeBinding::new(
+                        &config.plan,
+                        session_ref,
+                        config.resource.clone(),
+                        policy.clone(),
+                    );
                     (data.id, binding)
                 }
             };

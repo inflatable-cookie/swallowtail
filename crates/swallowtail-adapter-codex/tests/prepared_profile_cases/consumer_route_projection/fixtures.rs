@@ -23,11 +23,8 @@ pub(super) fn history_binding(
         .expect("read-only session prepares");
     let plan = session.plan();
     SessionResumeBinding::new(
+        plan,
         swallowtail_core::SessionRef::new("thread-provider-import").unwrap(),
-        plan.instance_id().clone(),
-        plan.execution_host_id().clone(),
-        plan.model_route_id().unwrap().clone(),
-        plan.model_id().unwrap().clone(),
         working_resource(),
         session.request().access_policy().clone(),
     )
@@ -38,7 +35,14 @@ pub(super) fn session_options() -> SessionOptions {
         .with_reasoning_mode(ReasoningMode::new("low").unwrap())
         .with_tools([tool("lookup")])
         .with_developer_instructions(OperationContent::new("private instructions").unwrap())
-        .with_idioms(IdiomSessionOption::new(IdiomScope::Project, 8).unwrap())
+        .with_idioms(
+            IdiomSessionOption::new(
+                swallowtail_core::IdiomSourceRef::new("fixture.rules").unwrap(),
+                IdiomScope::Project,
+                8,
+            )
+            .unwrap(),
+        )
 }
 
 pub(super) fn bounded_session_profile(suffix: &str) -> CodexSessionProfileInput {

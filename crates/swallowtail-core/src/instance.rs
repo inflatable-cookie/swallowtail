@@ -152,8 +152,11 @@ impl ConfiguredInstance {
         &self.capabilities
     }
 
-    #[must_use]
     /// Replaces exact interface-version observations for the instance.
+    ///
+    /// Bind at most one version per interface axis. Preflight rejects an
+    /// instance carrying two, so no plan holds conflicting observations.
+    #[must_use]
     pub fn with_interface_versions(
         mut self,
         versions: impl IntoIterator<Item = InterfaceVersionBinding>,

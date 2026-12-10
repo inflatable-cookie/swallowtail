@@ -121,6 +121,7 @@ pub fn swallowtail_runtime::HostServices::emit_failure_debug(&self, swallowtail_
 pub const fn swallowtail_runtime::HostServices::execution_host_id(&self) -> &swallowtail_core::runtime_identity::ExecutionHostId
 pub fn swallowtail_runtime::HostServices::idiom_recorder(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_idioms::engine::IdiomSink>>
 pub fn swallowtail_runtime::HostServices::idiom_source(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_idioms::engine::IdiomSource>>
+pub fn swallowtail_runtime::HostServices::idiom_source_ref(&self) -> core::option::Option<&swallowtail_core::runtime_identity::IdiomSourceRef>
 pub fn swallowtail_runtime::HostServices::loopback_callback(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::LoopbackCallbackService>>
 pub fn swallowtail_runtime::HostServices::network(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::NetworkPolicyService>>
 pub fn swallowtail_runtime::HostServices::new(swallowtail_core::runtime_identity::ExecutionHostId) -> Self
@@ -140,7 +141,7 @@ pub fn swallowtail_runtime::HostServices::with_credential(self, alloc::sync::Arc
 pub fn swallowtail_runtime::HostServices::with_device_code_display(self, alloc::sync::Arc<dyn swallowtail_runtime::DeviceCodeDisplayService>) -> Self
 pub fn swallowtail_runtime::HostServices::with_diagnostic_observer(self, alloc::sync::Arc<dyn swallowtail_runtime::DiagnosticObserver>) -> Self
 pub fn swallowtail_runtime::HostServices::with_idiom_recorder(self, alloc::sync::Arc<dyn swallowtail_idioms::engine::IdiomSink>) -> Self
-pub fn swallowtail_runtime::HostServices::with_idiom_source(self, alloc::sync::Arc<dyn swallowtail_idioms::engine::IdiomSource>) -> Self
+pub fn swallowtail_runtime::HostServices::with_idiom_source(self, swallowtail_core::runtime_identity::IdiomSourceRef, alloc::sync::Arc<dyn swallowtail_idioms::engine::IdiomSource>) -> Self
 pub fn swallowtail_runtime::HostServices::with_loopback_callback(self, alloc::sync::Arc<dyn swallowtail_runtime::LoopbackCallbackService>) -> Self
 pub fn swallowtail_runtime::HostServices::with_network(self, alloc::sync::Arc<dyn swallowtail_runtime::NetworkPolicyService>) -> Self
 pub fn swallowtail_runtime::HostServices::with_process(self, alloc::sync::Arc<dyn swallowtail_runtime::ProcessService>) -> Self
@@ -1870,6 +1871,7 @@ pub fn swallowtail_runtime::HostServices::emit_failure_debug(&self, swallowtail_
 pub const fn swallowtail_runtime::HostServices::execution_host_id(&self) -> &swallowtail_core::runtime_identity::ExecutionHostId
 pub fn swallowtail_runtime::HostServices::idiom_recorder(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_idioms::engine::IdiomSink>>
 pub fn swallowtail_runtime::HostServices::idiom_source(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_idioms::engine::IdiomSource>>
+pub fn swallowtail_runtime::HostServices::idiom_source_ref(&self) -> core::option::Option<&swallowtail_core::runtime_identity::IdiomSourceRef>
 pub fn swallowtail_runtime::HostServices::loopback_callback(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::LoopbackCallbackService>>
 pub fn swallowtail_runtime::HostServices::network(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::NetworkPolicyService>>
 pub fn swallowtail_runtime::HostServices::new(swallowtail_core::runtime_identity::ExecutionHostId) -> Self
@@ -1889,7 +1891,7 @@ pub fn swallowtail_runtime::HostServices::with_credential(self, alloc::sync::Arc
 pub fn swallowtail_runtime::HostServices::with_device_code_display(self, alloc::sync::Arc<dyn swallowtail_runtime::DeviceCodeDisplayService>) -> Self
 pub fn swallowtail_runtime::HostServices::with_diagnostic_observer(self, alloc::sync::Arc<dyn swallowtail_runtime::DiagnosticObserver>) -> Self
 pub fn swallowtail_runtime::HostServices::with_idiom_recorder(self, alloc::sync::Arc<dyn swallowtail_idioms::engine::IdiomSink>) -> Self
-pub fn swallowtail_runtime::HostServices::with_idiom_source(self, alloc::sync::Arc<dyn swallowtail_idioms::engine::IdiomSource>) -> Self
+pub fn swallowtail_runtime::HostServices::with_idiom_source(self, swallowtail_core::runtime_identity::IdiomSourceRef, alloc::sync::Arc<dyn swallowtail_idioms::engine::IdiomSource>) -> Self
 pub fn swallowtail_runtime::HostServices::with_loopback_callback(self, alloc::sync::Arc<dyn swallowtail_runtime::LoopbackCallbackService>) -> Self
 pub fn swallowtail_runtime::HostServices::with_network(self, alloc::sync::Arc<dyn swallowtail_runtime::NetworkPolicyService>) -> Self
 pub fn swallowtail_runtime::HostServices::with_process(self, alloc::sync::Arc<dyn swallowtail_runtime::ProcessService>) -> Self
@@ -1906,9 +1908,11 @@ pub fn swallowtail_runtime::HostServices::working_resource(&self) -> core::optio
 pub fn swallowtail_runtime::HostServices::working_resource_io(&self) -> core::option::Option<&alloc::sync::Arc<dyn swallowtail_runtime::WorkingResourceIoService>>
 pub struct swallowtail_runtime::IdiomSessionOption
 impl swallowtail_runtime::IdiomSessionOption
+pub fn swallowtail_runtime::IdiomSessionOption::capability_requirement(&self) -> swallowtail_core::requirement::CapabilityRequirement
 pub const fn swallowtail_runtime::IdiomSessionOption::maximum(&self) -> usize
-pub fn swallowtail_runtime::IdiomSessionOption::new(swallowtail_idioms::record::IdiomScope, usize) -> core::result::Result<Self, swallowtail_runtime::ZeroIdiomMaximum>
+pub fn swallowtail_runtime::IdiomSessionOption::new(swallowtail_core::runtime_identity::IdiomSourceRef, swallowtail_idioms::record::IdiomScope, usize) -> core::result::Result<Self, swallowtail_runtime::ZeroIdiomMaximum>
 pub const fn swallowtail_runtime::IdiomSessionOption::scope(&self) -> &swallowtail_idioms::record::IdiomScope
+pub const fn swallowtail_runtime::IdiomSessionOption::source(&self) -> &swallowtail_core::runtime_identity::IdiomSourceRef
 pub struct swallowtail_runtime::IdiomSourceUnavailable
 impl core::error::Error for swallowtail_runtime::IdiomSourceUnavailable
 impl core::fmt::Display for swallowtail_runtime::IdiomSourceUnavailable
@@ -3267,6 +3271,7 @@ pub const fn swallowtail_runtime::SessionReplayItem::sequence(&self) -> u64
 pub fn swallowtail_runtime::SessionReplayItem::with_content(swallowtail_core::provider_reference::SessionRef, u64, swallowtail_runtime::SessionReplayKind, swallowtail_runtime::OperationContent) -> Self
 pub struct swallowtail_runtime::SessionResumeBinding
 impl swallowtail_runtime::SessionResumeBinding
+pub fn swallowtail_runtime::SessionResumeBinding::accepted_by(self, &swallowtail_core::preflight::PreflightPlan) -> core::option::Option<Self>
 pub const fn swallowtail_runtime::SessionResumeBinding::access_policy(&self) -> &swallowtail_core::session_access::SessionAccessPolicy
 pub const fn swallowtail_runtime::SessionResumeBinding::configured_instance_id(&self) -> &swallowtail_core::runtime_identity::ConfiguredInstanceId
 pub const fn swallowtail_runtime::SessionResumeBinding::execution_host_id(&self) -> &swallowtail_core::runtime_identity::ExecutionHostId
@@ -3276,11 +3281,10 @@ pub fn swallowtail_runtime::SessionResumeBinding::matches_plan(&self, &swallowta
 pub fn swallowtail_runtime::SessionResumeBinding::matches_resource_free_attachment(&self, &swallowtail_core::preflight::PreflightPlan, &swallowtail_core::session_access::SessionAccessPolicy) -> bool
 pub const fn swallowtail_runtime::SessionResumeBinding::model_id(&self) -> core::option::Option<&swallowtail_core::model::ModelId>
 pub const fn swallowtail_runtime::SessionResumeBinding::model_route_id(&self) -> core::option::Option<&swallowtail_core::runtime_identity::ModelRouteId>
-pub const fn swallowtail_runtime::SessionResumeBinding::new(swallowtail_core::provider_reference::SessionRef, swallowtail_core::runtime_identity::ConfiguredInstanceId, swallowtail_core::runtime_identity::ExecutionHostId, swallowtail_core::runtime_identity::ModelRouteId, swallowtail_core::model::ModelId, swallowtail_runtime::WorkingResourceRef, swallowtail_core::session_access::SessionAccessPolicy) -> Self
+pub fn swallowtail_runtime::SessionResumeBinding::new(&swallowtail_core::preflight::PreflightPlan, swallowtail_core::provider_reference::SessionRef, swallowtail_runtime::WorkingResourceRef, swallowtail_core::session_access::SessionAccessPolicy) -> Self
 pub const fn swallowtail_runtime::SessionResumeBinding::origin(&self) -> swallowtail_core::provider_session_management::ProviderSessionBindingOrigin
 pub const fn swallowtail_runtime::SessionResumeBinding::provider_session_ref(&self) -> &swallowtail_core::provider_reference::SessionRef
-pub const fn swallowtail_runtime::SessionResumeBinding::resource_free(swallowtail_core::provider_reference::SessionRef, swallowtail_core::runtime_identity::ConfiguredInstanceId, swallowtail_core::runtime_identity::ExecutionHostId, swallowtail_core::runtime_identity::ModelRouteId, swallowtail_core::model::ModelId, swallowtail_core::session_access::SessionAccessPolicy) -> Self
-pub const fn swallowtail_runtime::SessionResumeBinding::without_model(swallowtail_core::provider_reference::SessionRef, swallowtail_core::runtime_identity::ConfiguredInstanceId, swallowtail_core::runtime_identity::ExecutionHostId, swallowtail_runtime::WorkingResourceRef, swallowtail_core::session_access::SessionAccessPolicy) -> Self
+pub fn swallowtail_runtime::SessionResumeBinding::resource_free(&swallowtail_core::preflight::PreflightPlan, swallowtail_core::provider_reference::SessionRef, swallowtail_core::session_access::SessionAccessPolicy) -> Self
 pub const fn swallowtail_runtime::SessionResumeBinding::working_resource(&self) -> core::option::Option<&swallowtail_runtime::WorkingResourceRef>
 impl swallowtail_runtime::SessionResumeBinding
 pub fn swallowtail_runtime::SessionResumeBinding::export_persisted(&self, &swallowtail_core::preflight::PreflightPlan) -> core::result::Result<swallowtail_runtime::PersistedSessionResumeBinding, swallowtail_runtime::SessionResumeBindingPersistenceFailure>
@@ -3334,10 +3338,12 @@ impl swallowtail_runtime::SignInStartRequest
 pub fn swallowtail_runtime::SignInStartRequest::new(swallowtail_runtime::ScopeId, swallowtail_core::runtime_identity::ConfiguredInstanceId, swallowtail_core::runtime_identity::IntegrationFamilyId, swallowtail_core::connection_lifecycle::identity::AddableRouteId, swallowtail_runtime::SignInAuthorityBinding, swallowtail_runtime::SignInMethod) -> Self
 pub fn swallowtail_runtime::SignInStartRequest::with_credential_authority(self, impl core::ops::function::Fn(&swallowtail_runtime::ScopeId, &swallowtail_core::runtime_identity::CredentialRef) -> core::result::Result<swallowtail_core::access::AccessProfile, swallowtail_runtime::RuntimeFailure> + core::marker::Send + core::marker::Sync + 'static) -> Self
 pub const fn swallowtail_runtime::SignInStartRequest::with_deadline(self, swallowtail_runtime::Deadline) -> Self
-pub struct swallowtail_runtime::SignalFuture(_)
+pub struct swallowtail_runtime::SignalFuture
 impl core::future::future::Future for swallowtail_runtime::SignalFuture
 pub type swallowtail_runtime::SignalFuture::Output = ()
 pub fn swallowtail_runtime::SignalFuture::poll(core::pin::Pin<&mut Self>, &mut core::task::wake::Context<'_>) -> core::task::poll::Poll<Self::Output>
+impl core::ops::drop::Drop for swallowtail_runtime::SignalFuture
+pub fn swallowtail_runtime::SignalFuture::drop(&mut self)
 pub struct swallowtail_runtime::StderrTail
 impl swallowtail_runtime::StderrTail
 pub fn swallowtail_runtime::StderrTail::append(&mut self, &[u8])

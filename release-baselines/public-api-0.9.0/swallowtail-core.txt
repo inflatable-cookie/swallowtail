@@ -119,6 +119,8 @@ pub swallowtail_core::CapabilityConstraint::AttachmentMediaType(alloc::string::S
 pub swallowtail_core::CapabilityConstraint::CancellationScope(swallowtail_core::CancellationScope)
 pub swallowtail_core::CapabilityConstraint::ContextLimit(u64)
 pub swallowtail_core::CapabilityConstraint::HarnessMode(swallowtail_core::HarnessMode)
+pub swallowtail_core::CapabilityConstraint::IdiomMaximum(u64)
+pub swallowtail_core::CapabilityConstraint::IdiomSource(swallowtail_core::IdiomSourceRef)
 pub swallowtail_core::CapabilityConstraint::MaximumConcurrency(u32)
 pub swallowtail_core::CapabilityConstraint::MaximumTurns(u32)
 pub swallowtail_core::CapabilityConstraint::Named(swallowtail_core::NamedCapabilityConstraint)
@@ -877,6 +879,12 @@ pub const fn swallowtail_core::HarnessSchedulingBounds::maximum_completed_prompt
 pub const fn swallowtail_core::HarnessSchedulingBounds::maximum_pending_follow_up(self) -> core::num::nonzero::NonZeroU32
 pub const fn swallowtail_core::HarnessSchedulingBounds::maximum_pending_steering(self) -> core::num::nonzero::NonZeroU32
 pub const fn swallowtail_core::HarnessSchedulingBounds::new(core::num::nonzero::NonZeroU32, core::num::nonzero::NonZeroU32, core::num::nonzero::NonZeroU32, core::num::nonzero::NonZeroU32) -> Self
+pub struct swallowtail_core::IdiomSourceRef(_)
+impl swallowtail_core::IdiomSourceRef
+pub fn swallowtail_core::IdiomSourceRef::as_host_value(&self) -> &str
+pub fn swallowtail_core::IdiomSourceRef::new(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, swallowtail_core::ValueRequired>
+impl core::fmt::Debug for swallowtail_core::IdiomSourceRef
+pub fn swallowtail_core::IdiomSourceRef::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct swallowtail_core::IncompatibleSessionAccessPolicy
 impl swallowtail_core::IncompatibleSessionAccessPolicy
 pub const fn swallowtail_core::IncompatibleSessionAccessPolicy::diagnostic(&self) -> &swallowtail_core::SafeDiagnostic
@@ -1365,6 +1373,7 @@ pub fn swallowtail_core::SessionRef::fmt(&self, &mut core::fmt::Formatter<'_>) -
 pub struct swallowtail_core::StalePreflightPlan
 impl swallowtail_core::StalePreflightPlan
 pub const fn swallowtail_core::StalePreflightPlan::diagnostic(&self) -> &swallowtail_core::SafeDiagnostic
+pub const fn swallowtail_core::StalePreflightPlan::dimension(&self) -> swallowtail_core::PreflightDimension
 impl core::error::Error for swallowtail_core::StalePreflightPlan
 impl core::fmt::Display for swallowtail_core::StalePreflightPlan
 pub fn swallowtail_core::StalePreflightPlan::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result

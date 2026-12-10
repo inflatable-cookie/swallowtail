@@ -4,7 +4,7 @@ use super::remote_acp::validate_remote_acp;
 use super::session_access::validate_session_access;
 use super::session_provider_state::validate_session_provider_state;
 use super::{PreflightContext, PreflightDimension, PreflightFailure};
-use crate::{ExecutionLayer, OperationRequirements, OperationShape};
+use crate::{ExecutionLayer, InterfaceVersionBinding, OperationRequirements, OperationShape};
 
 pub(super) fn validate(
     context: &PreflightContext<'_>,
@@ -104,6 +104,8 @@ fn validate_interface_versions(
     context: &PreflightContext<'_>,
     requirements: &OperationRequirements,
 ) -> Result<(), PreflightFailure> {
+    require_one_version_per_axis(context.instance.interface_versions())?;
+    require_one_version_per_axis(requirements.interface_versions())?;
     for required in requirements.interface_versions() {
         if !context.instance.has_interface_version(required) {
             return Err(failure(
@@ -123,6 +125,30 @@ fn validate_interface_versions(
                 ),
             ));
         }
+    }
+    Ok(())
+}
+
+/// Rejects two versions on one interface axis: a plan binds exact points, and
+/// conflicting observations name none (Contract 029).
+///
+/// Both callers iterate ordered sets keyed by axis first, so conflicting
+/// bindings are adjacent.
+fn require_one_version_per_axis<'a>(
+    bindings: impl Iterator<Item = &'a InterfaceVersionBinding>,
+) -> Result<(), PreflightFailure> {
+    let mut previous = None;
+    for binding in bindings {
+        if previous == Some(binding.axis()) {
+            return Err(failure(
+                PreflightDimension::InterfaceVersion,
+                format!(
+                    "Interface axis '{}' carries conflicting versions",
+                    binding.axis().as_str()
+                ),
+            ));
+        }
+        previous = Some(binding.axis());
     }
     Ok(())
 }

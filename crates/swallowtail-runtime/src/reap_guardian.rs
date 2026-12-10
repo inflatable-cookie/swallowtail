@@ -27,6 +27,7 @@ use crate::{
     BoxFuture, DeadlineBound, HostServices, JoinedTask, RuntimeFailure, ScopeId, ScopedTaskService,
     TaskReapReservation, TaskRelinquishOutcome,
 };
+use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
@@ -37,7 +38,8 @@ use swallowtail_core::{ExecutionHostId, SafeDiagnostic};
 #[derive(Default)]
 struct SignalState {
     triggered: bool,
-    waiter: Option<Waker>,
+    last_waiter: u64,
+    waiters: BTreeMap<u64, Waker>,
 }
 
 /// One-shot cross-task signal, so a guardian can be released early without
@@ -54,35 +56,60 @@ impl OneShotSignal {
         Arc::new(Self::default())
     }
 
-    /// Triggers the signal and wakes its waiter. Triggering again is a no-op.
+    /// Triggers the signal and wakes every waiter. Triggering again is a no-op.
     pub fn trigger(&self) {
-        let mut state = self.state.lock_unpoisoned();
-        state.triggered = true;
-        if let Some(waiter) = state.waiter.take() {
+        let waiters = {
+            let mut state = self.state.lock_unpoisoned();
+            state.triggered = true;
+            std::mem::take(&mut state.waiters)
+        };
+        // Woken outside the lock: a waker may poll its future inline.
+        for waiter in waiters.into_values() {
             waiter.wake();
         }
     }
 
     /// Returns a future that resolves once the signal is triggered.
+    ///
+    /// Any number of futures may wait on one signal at once.
     #[must_use]
     pub fn future(self: &Arc<Self>) -> SignalFuture {
-        SignalFuture(Arc::clone(self))
+        SignalFuture {
+            signal: Arc::clone(self),
+            waiter: None,
+        }
     }
 }
 
 /// Future that resolves when its [`OneShotSignal`] is triggered.
-pub struct SignalFuture(Arc<OneShotSignal>);
+pub struct SignalFuture {
+    signal: Arc<OneShotSignal>,
+    /// This future's registration, once it has had to wait.
+    waiter: Option<u64>,
+}
 
 impl Future for SignalFuture {
     type Output = ();
 
-    fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
-        let mut state = self.0.state.lock_unpoisoned();
+    fn poll(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
+        let signal = Arc::clone(&self.signal);
+        let mut state = signal.state.lock_unpoisoned();
         if state.triggered {
-            Poll::Ready(())
-        } else {
-            state.waiter = Some(context.waker().clone());
-            Poll::Pending
+            return Poll::Ready(());
+        }
+        let waiter = *self.waiter.get_or_insert_with(|| {
+            state.last_waiter += 1;
+            state.last_waiter
+        });
+        state.waiters.insert(waiter, context.waker().clone());
+        Poll::Pending
+    }
+}
+
+impl Drop for SignalFuture {
+    fn drop(&mut self) {
+        if let Some(waiter) = self.waiter {
+            self.signal.state.lock_unpoisoned().waiters.remove(&waiter);
         }
     }
 }
@@ -565,6 +592,57 @@ mod tests {
         run: impl FnOnce(u32) -> BoxFuture<'static, u32> + Send + 'static,
     ) -> ReapGuardian<u32, u32> {
         ReapGuardian::arm(&services(tasks), Box::new(Grant), scope(), run).expect("guardian arms")
+    }
+
+    #[derive(Default)]
+    struct CountingWake(AtomicUsize);
+
+    impl std::task::Wake for CountingWake {
+        fn wake(self: Arc<Self>) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn a_trigger_wakes_every_future_waiting_on_the_signal() {
+        let signal = OneShotSignal::new();
+        let first_wake = Arc::new(CountingWake::default());
+        let second_wake = Arc::new(CountingWake::default());
+        let first_waker = Waker::from(Arc::clone(&first_wake));
+        let second_waker = Waker::from(Arc::clone(&second_wake));
+        let mut first = pin!(signal.future());
+        let mut second = pin!(signal.future());
+        let mut first_context = Context::from_waker(&first_waker);
+        let mut second_context = Context::from_waker(&second_waker);
+        assert!(first.as_mut().poll(&mut first_context).is_pending());
+        assert!(second.as_mut().poll(&mut second_context).is_pending());
+
+        signal.trigger();
+
+        assert_eq!(first_wake.0.load(Ordering::SeqCst), 1);
+        assert_eq!(second_wake.0.load(Ordering::SeqCst), 1);
+        assert!(first.as_mut().poll(&mut first_context).is_ready());
+        assert!(second.as_mut().poll(&mut second_context).is_ready());
+    }
+
+    #[test]
+    fn a_dropped_wait_leaves_no_waker_behind() {
+        let signal = OneShotSignal::new();
+        let wake = Arc::new(CountingWake::default());
+        let waker = Waker::from(Arc::clone(&wake));
+        {
+            let mut abandoned = pin!(signal.future());
+            assert!(
+                abandoned
+                    .as_mut()
+                    .poll(&mut Context::from_waker(&waker))
+                    .is_pending()
+            );
+        }
+
+        signal.trigger();
+
+        assert_eq!(wake.0.load(Ordering::SeqCst), 0);
     }
 
     #[test]

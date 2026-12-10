@@ -13,7 +13,7 @@ use swallowtail_core::{InterfaceVersion, InterfaceVersionAxis, InterfaceVersionB
 use swallowtail_runtime::{CleanupOutcome, InteractiveSessionDriver, RequestId};
 
 #[test]
-fn missing_ambiguous_or_incompatible_version_bindings_fail_before_process_work() {
+fn missing_or_incompatible_version_bindings_fail_before_process_work() {
     // Missing the wire axis entirely.
     let missing: Vec<_> = sidecar_versions()
         .into_iter()
@@ -23,16 +23,6 @@ fn missing_ambiguous_or_incompatible_version_bindings_fail_before_process_work()
     assert_eq!(
         error.diagnostic().code(),
         "swallowtail.pi.sdk-sidecar.version_missing"
-    );
-
-    // Two bindings on the package axis.
-    let mut ambiguous = sidecar_versions().to_vec();
-    ambiguous.push(binding(PI_SDK_SIDECAR_PACKAGE_AXIS, "0.84.2"));
-    ambiguous.push(binding(PI_SDK_SIDECAR_PACKAGE_AXIS, "0.84.1"));
-    let error = version_case(ambiguous);
-    assert_eq!(
-        error.diagnostic().code(),
-        "swallowtail.pi.sdk-sidecar.version_ambiguous"
     );
 
     // One off-point value per axis.
@@ -101,15 +91,12 @@ fn unbound_or_mismatched_resume_bindings_fail_before_process_work() {
     let host_id = make_host_id("pi.fixture.sdk-sidecar.resume-mismatch");
     let fixture = SidecarFixtureHost::new(SidecarScenario::Complete);
     let selected = sidecar_selection(host_id.clone());
-    // Same route dimensions but a different configured instance: the binding
-    // no longer matches the plan.
+    // The same route issued on a different execution host: the binding no
+    // longer matches the plan.
+    let other = sidecar_selection(make_host_id("pi.fixture.sdk-sidecar.resume-other-host"));
     let binding = swallowtail_runtime::SessionResumeBinding::new(
+        &other.plan,
         swallowtail_core::SessionRef::new("pi-sidecar-session-fixture").expect("valid session ref"),
-        swallowtail_core::ConfiguredInstanceId::new("pi.fixture.other-instance")
-            .expect("valid instance"),
-        selected.plan.execution_host_id().clone(),
-        selected.plan.model_route_id().expect("model route").clone(),
-        selected.plan.model_id().expect("model").clone(),
         selected.resource.clone(),
         swallowtail_core::SessionAccessPolicy::ambient_harness(
             swallowtail_core::ResourceAccess::Read,

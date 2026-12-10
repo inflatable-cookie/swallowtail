@@ -54,11 +54,8 @@ fn agreement() -> SessionPlanAgreement {
 
 fn reasoning_binding(plan: &swallowtail_core::PreflightPlan) -> SessionResumeBinding {
     SessionResumeBinding::new(
+        plan,
         SessionRef::new(FIXTURE_SESSION_REF).expect("valid session ref"),
-        plan.instance_id().clone(),
-        plan.execution_host_id().clone(),
-        plan.model_route_id().expect("route").clone(),
-        plan.model_id().expect("model").clone(),
         WorkingResourceRef::new("pi.fixture.workspace").expect("valid resource"),
         ambient_read(),
     )

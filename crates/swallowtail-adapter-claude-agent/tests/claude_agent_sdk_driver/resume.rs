@@ -9,23 +9,17 @@ use futures_executor::block_on;
 use swallowtail_adapter_claude_agent::sdk::{
     ClaudeAgentSdkSessionListing, ClaudeAgentSdkSessionProfile,
 };
-use swallowtail_core::{
-    ConfiguredInstanceId, ExecutionHostId, ModelId, ModelRouteId, ResourceAccess,
-    SessionAccessPolicy, SessionRef,
-};
+use swallowtail_core::{PreflightPlan, ResourceAccess, SessionAccessPolicy, SessionRef};
 use swallowtail_runtime::{InteractiveSessionHandle, RequestId, SessionResumeBinding};
 
 fn persistent_profile() -> ClaudeAgentSdkSessionProfile {
     ClaudeAgentSdkSessionProfile::read_only().with_persist_session(true)
 }
 
-fn binding(host: &ExecutionHostId) -> SessionResumeBinding {
+fn binding(plan: &PreflightPlan) -> SessionResumeBinding {
     SessionResumeBinding::new(
+        plan,
         SessionRef::new("session-1").expect("fixture provider session id is valid"),
-        ConfiguredInstanceId::new("claude-agent-sdk.fixture").expect("fixture instance is valid"),
-        host.clone(),
-        ModelRouteId::new("claude-agent-sdk.fixture.route").expect("fixture route is valid"),
-        ModelId::new("claude-sonnet-5").expect("fixture model is valid"),
         swallowtail_runtime::WorkingResourceRef::new("claude-agent-sdk.fixture.workspace")
             .expect("fixture resource is valid"),
         SessionAccessPolicy::ambient_harness(ResourceAccess::Read),
@@ -77,7 +71,11 @@ fn persistence_is_opt_in_and_resume_attaches_without_replay() {
     let cleanup_services = services.clone();
     let mut session = block_on(
         prepared
-            .resume_session(request_id("resume-1"), binding(&host), services.clone())
+            .resume_session(
+                request_id("resume-1"),
+                binding(prepared.plan()),
+                services.clone(),
+            )
             .expect("resume request prepares"),
     )
     .expect("resume attaches");
@@ -111,7 +109,11 @@ fn persistence_off_refuses_resume_before_any_host_or_sidecar_effect() {
     let prepared = prepared_session(host.clone());
     let services = fixture.services(host.clone());
     let future = prepared
-        .resume_session(request_id("resume-disabled"), binding(&host), services)
+        .resume_session(
+            request_id("resume-disabled"),
+            binding(prepared.plan()),
+            services,
+        )
         .expect("resume request shape is constructible");
     let error = match block_on(future) {
         Ok(_) => panic!("default profile cannot resume"),
@@ -149,7 +151,7 @@ fn resume_cwd_and_account_mismatches_fail_before_turn_acceptance() {
             prepared
                 .resume_session(
                     request_id("resume-mismatch"),
-                    binding(&host),
+                    binding(prepared.plan()),
                     services.clone(),
                 )
                 .expect("resume request prepares"),
@@ -191,7 +193,7 @@ fn unknown_session_and_resume_session_at_are_typed() {
         prepared
             .resume_session(
                 request_id("resume-unknown"),
-                binding(&host),
+                binding(prepared.plan()),
                 services.clone(),
             )
             .expect("resume request prepares"),
@@ -218,7 +220,7 @@ fn unknown_session_and_resume_session_at_are_typed() {
         prepared
             .resume_session_at(
                 request_id("resume-boundary"),
-                binding(&host),
+                binding(prepared.plan()),
                 "message-boundary-1",
                 services.clone(),
             )

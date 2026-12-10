@@ -58,11 +58,8 @@ fn load_transports_bounded_ordered_replay_before_readiness() {
     )
     .expect("sidecar session prepares");
     let binding = SessionResumeBinding::new(
+        prepared.plan(),
         SessionRef::new(FIXTURE_SESSION_REF).expect("valid session ref"),
-        prepared.plan().instance_id().clone(),
-        prepared.plan().execution_host_id().clone(),
-        prepared.plan().model_route_id().expect("route").clone(),
-        prepared.plan().model_id().expect("model").clone(),
         prepared
             .request()
             .working_resource()
@@ -456,11 +453,8 @@ fn assert_joined_cleanup(fixture: &SidecarFixtureHost) {
 
 fn fixture_binding(plan: &swallowtail_core::PreflightPlan) -> SessionResumeBinding {
     SessionResumeBinding::new(
+        plan,
         SessionRef::new(FIXTURE_SESSION_REF).expect("valid session ref"),
-        plan.instance_id().clone(),
-        plan.execution_host_id().clone(),
-        plan.model_route_id().expect("route").clone(),
-        plan.model_id().expect("model").clone(),
         WorkingResourceRef::new("pi.fixture.workspace").expect("valid resource"),
         ambient_read(),
     )

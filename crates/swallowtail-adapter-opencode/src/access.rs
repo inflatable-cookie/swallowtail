@@ -1,4 +1,4 @@
-use crate::failure::failure;
+use crate::failure::{failure, with_cleanup_failure};
 use swallowtail_core::{
     CredentialRef, EndpointAudience, PreflightPlan, ResourceRepresentation, SafeDiagnostic,
     SessionAccessPolicy,
@@ -8,6 +8,7 @@ use swallowtail_runtime::{
     ScopeId, WorkingResourceRef, validate_session_resource_lease,
 };
 
+#[derive(Default)]
 pub(crate) struct AccessLeases {
     pub(crate) endpoint: String,
     pub(crate) credential: Option<CredentialLease>,
@@ -146,18 +147,35 @@ impl AccessLeases {
                 ResourceRepresentation::Filesystem,
             )
             .await?;
-        if let Err(error) = validate_session_resource_lease(&scope, policy, reference, &lease) {
-            let _ = resource_service.release(lease).await;
-            return Err(error);
+        let validation = validate_session_resource_lease(&scope, policy, reference, &lease);
+        if validation.is_ok() {
+            self.directory = lease
+                .filesystem()
+                .map(|filesystem| filesystem.as_driver_value().to_owned());
         }
-        self.directory = lease
-            .filesystem()
-            .map(|filesystem| filesystem.as_driver_value().to_owned());
         self.resource = Some(lease);
-        Ok(())
+        validation
     }
 
     pub(crate) async fn release(&mut self, services: &HostServices) -> CleanupOutcome {
+        let (resource, credential) = self.release_leases(services).await;
+        CleanupOutcome::merge(resource, credential)
+    }
+
+    pub(crate) async fn release_after_failed_open(
+        &mut self,
+        services: &HostServices,
+        error: RuntimeFailure,
+    ) -> RuntimeFailure {
+        let (resource, credential) = self.release_leases(services).await;
+        let error = with_cleanup_failure(error, "working-resource release", resource.diagnostic());
+        with_cleanup_failure(error, "credential release", credential.diagnostic())
+    }
+
+    async fn release_leases(
+        &mut self,
+        services: &HostServices,
+    ) -> (CleanupOutcome, CleanupOutcome) {
         let resource = match self.resource.take() {
             Some(lease) => match services.working_resource() {
                 Some(service) => service.release(lease).await,
@@ -178,7 +196,7 @@ impl AccessLeases {
             },
             None => CleanupOutcome::NotApplicable,
         };
-        CleanupOutcome::merge(resource, credential)
+        (resource, credential)
     }
 }
 

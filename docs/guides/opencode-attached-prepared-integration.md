@@ -54,6 +54,9 @@ belong to someone else. The open failure carries a valid foreign ID as a typed
 evidence grants no deletion authority; use the separately prepared inactive
 delete operation when deletion is authorized.
 
+See the [owned startup cleanup contract](../knowledge/contracts/042-harness-managed-recovery-and-active-turn-reattachment.md#opencode-http)
+for cancellation, deadline expiry, and cleanup diagnostics.
+
 ## Catalogue
 
 `prepare_catalogue` accepts a request identity and optional deadline. It reads

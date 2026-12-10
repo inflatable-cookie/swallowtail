@@ -1,9 +1,11 @@
-use super::ManagedSession;
 use super::launch::{ArtifactPin, LaunchInput, OwnedServer, verify_config};
+use super::{ManagedSession, check_startup};
 use crate::access::AccessLeases;
 use crate::driver::{OnInterrupt, race_with_wait};
 use crate::failure::failure;
-use crate::http_v2::{V2SessionConfig, V2SessionHandle, models::ModelRef};
+use crate::http_v2::{
+    V2SessionConfig, V2SessionHandle, interrupted, models::ModelRef, operation_scope,
+};
 use crate::{OpenCodePreparationInput, OpenCodePreparationProbe, OpenCodeSessionProfileInput};
 use std::num::NonZeroU32;
 use std::path::PathBuf;
@@ -274,9 +276,11 @@ impl OpenCodeOwnedPreparedSession {
             return Err(refused());
         }
         let clock = services.time().cloned().ok_or_else(refused)?;
-        if self.probe.cancellation.is_requested() || clock.now() >= self.probe.deadline.instant() {
-            return Err(refused());
-        }
+        check_startup(
+            &self.probe.cancellation,
+            self.probe.deadline,
+            clock.as_ref(),
+        )?;
         let target = EndpointRef::from_instance_target(plan.instance_target_ref());
         let credential = plan.credential_reference().cloned().ok_or_else(refused)?;
         let audience = plan.endpoint_audience().clone();
@@ -308,10 +312,10 @@ impl OpenCodeOwnedPreparedSession {
         let result = self
             .open_bound(&plan, &mut access, &endpoint, &services, clock)
             .await;
-        if result.is_err() {
-            let _ = access.release(&services).await;
+        match result {
+            Ok(handle) => Ok(handle),
+            Err(error) => Err(access.release_after_failed_open(&services, error).await),
         }
-        result
     }
 
     async fn open_bound(
@@ -365,6 +369,7 @@ impl OpenCodeOwnedPreparedSession {
         let model = plan.model_id().ok_or_else(refused)?.as_str();
         let runtime_session_id =
             RuntimeSessionId::new(self.request.request_id().as_str()).map_err(|_| refused())?;
+        let open_scope = operation_scope("session", self.request.request_id().as_str())?;
         let (mut server, endpoint) = OwnedServer::launch(
             LaunchInput {
                 artifact: &self.target.artifact,
@@ -393,20 +398,28 @@ impl OpenCodeOwnedPreparedSession {
             OnInterrupt::Drain,
         )
         .await;
-        let config_result = if check.interrupt.is_some() {
-            Err(refused())
-        } else {
-            check.value.unwrap_or_else(|| Err(refused()))
+        let config_result = match check.interrupt {
+            Some(cause) => Err(interrupted(cause)),
+            None => check.value.unwrap_or_else(|| Err(refused())),
         };
         if let Err(error) = config_result {
-            let _ = server.close().await;
-            return Err(error);
+            return Err(server.close_after_failed_open(error).await);
         }
         let session_config = V2SessionConfig {
             request_id: self.request.request_id().clone(),
             runtime_session_id,
             plan: plan.clone(),
-            deadline: Some(self.request.deadline().unwrap_or(self.probe.deadline)),
+            deadline: Some(
+                self.request
+                    .deadline()
+                    .map_or(self.probe.deadline, |deadline| {
+                        if deadline.instant() < self.probe.deadline.instant() {
+                            deadline
+                        } else {
+                            self.probe.deadline
+                        }
+                    }),
+            ),
             resource,
             directory: directory.to_owned(),
             model: ModelRef::configured(provider.to_owned(), model.to_owned()),
@@ -421,21 +434,14 @@ impl OpenCodeOwnedPreparedSession {
             maximum: self.maximum_requests,
             clock,
         };
-        let owned_access = std::mem::replace(
-            access,
-            AccessLeases {
-                endpoint: String::new(),
-                credential: None,
-                resource: None,
-                directory: None,
-            },
-        );
         V2SessionHandle::open_bound(
             session_config,
             services.clone(),
-            owned_access,
+            std::mem::take(access),
             endpoint,
+            open_scope,
             Some(managed),
+            Some(&self.probe.cancellation),
         )
         .await
         .map(|handle| Box::new(handle) as Box<dyn InteractiveSessionHandle>)

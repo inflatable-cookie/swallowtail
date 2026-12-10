@@ -934,27 +934,20 @@ fn v2_permission_and_form_callbacks_enforce_one_shot_ordered_answers_and_expiry(
                 }
             }),
         )]);
-        // After frm_2 cancel -> ask frm_3 and cancel it out-of-band while the turn stays active.
-        initial.reply_events.push_back(vec![
-            v2_event(
-                "form.created",
-                json!({
-                    "form": {
-                        "id": "frm_3",
-                        "sessionID": sid,
-                        "title": "Expired form",
-                        "fields": [
-                            {"key": "expired", "type": "string", "title": "Expired"}
-                        ]
-                    }
-                }),
-            ),
-            v2_event("form.cancelled", json!({"id":"frm_3","sessionID":sid})),
-            v2_event(
-                "session.text.delta",
-                json!({"sessionID":sid,"assistantMessageID":"msg_cb_a1","ordinal":0,"delta":"after-cancel"}),
-            ),
-        ]);
+        // After frm_2 cancel -> ask frm_3. Cancel it after the consumer receives it.
+        initial.reply_events.push_back(vec![v2_event(
+            "form.created",
+            json!({
+                "form": {
+                    "id": "frm_3",
+                    "sessionID": sid,
+                    "title": "Expired form",
+                    "fields": [
+                        {"key": "expired", "type": "string", "title": "Expired"}
+                    ]
+                }
+            }),
+        )]);
 
         let mut server = V2TestServer::start(initial);
         let env = TestEnv::new(server.endpoint());
@@ -1092,9 +1085,8 @@ fn v2_permission_and_form_callbacks_enforce_one_shot_ordered_answers_and_expiry(
         .await
         .unwrap();
 
-        // 5. Take frm_3, wait until form.cancelled has been processed (signaled by
-        //    the subsequent text delta), and verify a late reply fails cleanly via
-        //    expire_provider_request without hitting the server.
+        // 5. Take frm_3 before the provider cancels it. Otherwise the hub can
+        //    remove the queued request before the consumer sees it.
         let req5 = within("form frm_3 request", requests.next())
             .await
             .unwrap()
@@ -1103,6 +1095,15 @@ fn v2_permission_and_form_callbacks_enforce_one_shot_ordered_answers_and_expiry(
             req5.provider_request_ref(),
             Some(&ProviderRequestRef::new("frm_3").unwrap())
         );
+        server.push_event(v2_event(
+            "form.cancelled",
+            json!({"id":"frm_3","sessionID":sid}),
+        ));
+        // The subsequent text delta confirms the pump processed the cancellation.
+        server.push_event(v2_event(
+            "session.text.delta",
+            json!({"sessionID":sid,"assistantMessageID":"msg_cb_a1","ordinal":0,"delta":"after-cancel"}),
+        ));
         within("output after frm_3 cancellation", async {
             loop {
                 let ev = events.next().await.unwrap().unwrap();

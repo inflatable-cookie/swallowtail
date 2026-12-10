@@ -1,6 +1,8 @@
+use super::check_startup;
 use super::gateway::Gateway;
 use crate::driver::{OnInterrupt, race_with_wait};
-use crate::failure::failure;
+use crate::failure::{failure, with_cleanup_failure};
+use crate::http_v2::interrupted;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -112,36 +114,85 @@ pub(super) struct OwnedServer {
 }
 
 impl OwnedServer {
-    #[expect(
-        clippy::expect_used,
-        reason = "invariant established by validation earlier on this path"
-    )]
     pub(super) async fn launch(
         input: LaunchInput<'_>,
         services: &HostServices,
     ) -> Result<(Self, ControlEndpoint), RuntimeFailure> {
         let clock = services.time().ok_or_else(refusal)?;
-        if clock.now() >= input.deadline.instant() || input.cancellation.is_requested() {
-            return Err(refusal());
-        }
+        check_startup(input.cancellation, input.deadline, clock.as_ref())?;
         let root = LaunchRoot::new(input.scratch_root)?;
+        let prepared = (|| {
+            let home = root.0.join("home");
+            let scratch = root.0.join("tmp");
+            fs::create_dir(&home).map_err(|_| refusal())?;
+            fs::create_dir(&scratch).map_err(|_| refusal())?;
+            let executable = root.capture(input.artifact, input.artifact_pin)?;
+            let gateway_token = token()?;
+            let password = token()?;
+            check_startup(input.cancellation, input.deadline, clock.as_ref())?;
+            let gateway = Gateway::start(
+                input.upstream_endpoint.clone(),
+                input.upstream_auth.clone(),
+                input.model_id.to_owned(),
+                gateway_token.clone(),
+                services.clone(),
+                input.scope.clone(),
+            )?;
+            Ok((executable, gateway_token, password, gateway))
+        })();
+        let (executable, gateway_token, password, gateway) = match prepared {
+            Ok(prepared) => prepared,
+            Err(error) => return Err(root.record_removal(Some(error)).unwrap_or_else(refusal)),
+        };
+        let mut server = Self {
+            gateway,
+            process: None,
+            root,
+        };
+        let result = async {
+            let (host, request) =
+                server.process_request(&input, executable, &gateway_token, &password)?;
+            check_startup(input.cancellation, input.deadline, clock.as_ref())?;
+            let process = host.start(input.scope.clone(), request).await?;
+            let readiness_abort = AtomicBool::new(false);
+            let race = race_with_wait(
+                read_control_endpoint(process.as_ref(), &password),
+                Some(input.cancellation.wait_requested()),
+                Some(clock.wait_until(input.deadline)),
+                &readiness_abort,
+                OnInterrupt::Abandon,
+            )
+            .await;
+            server.process = Some(process);
+            match race.interrupt {
+                Some(cause) => Err(interrupted(cause)),
+                None => race.value.unwrap_or_else(|| Err(refusal())),
+            }
+        }
+        .await;
+        match result {
+            Ok(endpoint) => Ok((server, endpoint)),
+            Err(error) => Err(server.close_after_failed_open(error).await),
+        }
+    }
+
+    fn process_request(
+        &self,
+        input: &LaunchInput<'_>,
+        executable: PathBuf,
+        gateway_token: &str,
+        password: &str,
+    ) -> Result<(LocalProcessHost, ProcessRequest), RuntimeFailure> {
+        let root = &self.root;
         let home = root.0.join("home");
         let scratch = root.0.join("tmp");
-        fs::create_dir(&home).map_err(|_| refusal())?;
-        fs::create_dir(&scratch).map_err(|_| refusal())?;
-        let executable = root.capture(input.artifact, input.artifact_pin)?;
-        let gateway_token = token()?;
-        let password = token()?;
-        let gateway = Gateway::start(
-            input.upstream_endpoint.clone(),
-            input.upstream_auth.clone(),
-            input.model_id.to_owned(),
-            gateway_token.clone(),
-            services.clone(),
-            input.scope.clone(),
+        let config = config(input, self.gateway.port(), gateway_token);
+        let profile = profile(
+            &root.0,
+            input.directory,
+            self.gateway.port(),
+            input.allow_write,
         )?;
-        let config = config(&input, gateway.port(), &gateway_token);
-        let profile = profile(&root.0, input.directory, gateway.port(), input.allow_write)?;
         let exe_ref = ExecutableRef::new("opencode-owned-seatbelt").map_err(|_| refusal())?;
         let env_ref = EnvironmentRef::new("opencode-owned-environment").map_err(|_| refusal())?;
         let cwd_ref = WorkingResourceRef::new("opencode-owned-directory").map_err(|_| refusal())?;
@@ -165,7 +216,7 @@ impl OwnedServer {
                     ("OPENCODE_DISABLE_CLAUDE_CODE".into(), "1".into()),
                     ("OPENCODE_DISABLE_AUTOUPDATE".into(), "1".into()),
                     ("OPENCODE_DISABLE_MODELS_FETCH".into(), "1".into()),
-                    ("OPENCODE_SERVER_PASSWORD".into(), password.as_str().into()),
+                    ("OPENCODE_SERVER_PASSWORD".into(), password.into()),
                 ],
             )
             .approve_working_resource(cwd_ref.clone(), input.directory)
@@ -174,51 +225,47 @@ impl OwnedServer {
             .with_arguments(["serve", "--hostname", "127.0.0.1", "--port", "0"].map(str::to_owned))
             .with_environment([env_ref])
             .with_working_resource(cwd_ref);
-        if clock.now() >= input.deadline.instant() || input.cancellation.is_requested() {
-            return Err(refusal());
-        }
-        let process = host.start(input.scope.clone(), request).await?;
-        let mut server = Self {
-            gateway,
-            process: Some(process),
-            root,
-        };
-        let readiness_abort = Arc::new(AtomicBool::new(false));
-        let race = race_with_wait(
-            read_control_endpoint(
-                server.process.as_deref().expect("owned process started"),
-                &password,
-            ),
-            Some(input.cancellation.wait_requested()),
-            Some(clock.wait_until(input.deadline)),
-            &readiness_abort,
-            OnInterrupt::Abandon,
-        )
-        .await;
-        let endpoint = race.value.unwrap_or(Err(failure(
-            "swallowtail.opencode.managed.readiness_interrupted",
-            "OpenCode managed process did not become ready within the selected controls",
-        )));
-        match endpoint {
-            Ok(endpoint) => Ok((server, endpoint)),
-            Err(error) => {
-                let _ = server.close().await;
-                Err(error)
-            }
-        }
+        Ok((host, request))
     }
 
     pub(super) async fn close(&mut self) -> Result<(), RuntimeFailure> {
-        let gateway = self.gateway.close().await;
+        self.cleanup(None).await.map_or(Ok(()), Err)
+    }
+
+    pub(super) async fn close_after_failed_open(
+        &mut self,
+        error: RuntimeFailure,
+    ) -> RuntimeFailure {
+        self.cleanup(Some(error)).await.unwrap_or_else(refusal)
+    }
+
+    async fn cleanup(&mut self, mut failure: Option<RuntimeFailure>) -> Option<RuntimeFailure> {
+        failure = record_cleanup(failure, "gateway join", self.gateway.close().await);
         if let Some(process) = self.process.take() {
-            let stop = process.force_stop().await;
-            let wait = process.wait().await;
-            let directory = fs::remove_dir_all(&self.root.0).map_err(|_| refusal());
-            stop?;
-            wait?;
-            directory?;
+            failure = record_cleanup(
+                failure,
+                "server stop",
+                process.force_stop().await.map(|_| ()),
+            );
+            failure = record_cleanup(failure, "server join", process.wait().await.map(|_| ()));
         }
-        gateway
+        self.root.record_removal(failure)
+    }
+}
+
+fn record_cleanup(
+    failure: Option<RuntimeFailure>,
+    action: &str,
+    result: Result<(), RuntimeFailure>,
+) -> Option<RuntimeFailure> {
+    match (failure, result) {
+        (Some(error), Err(cleanup)) => Some(with_cleanup_failure(
+            error,
+            action,
+            Some(cleanup.diagnostic()),
+        )),
+        (None, Err(cleanup)) => Some(cleanup),
+        (failure, Ok(())) => failure,
     }
 }
 
@@ -464,6 +511,18 @@ impl LaunchRoot {
                 .map_err(|_| artifact_rejected())?;
         }
         Ok(target)
+    }
+
+    fn record_removal(&self, failure: Option<RuntimeFailure>) -> Option<RuntimeFailure> {
+        let result = match fs::remove_dir_all(&self.0) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(_) => Err(crate::failure::failure(
+                "swallowtail.opencode.managed.launch_root_cleanup_failed",
+                "OpenCode managed launch directory could not be removed",
+            )),
+        };
+        record_cleanup(failure, "launch-directory removal", result)
     }
 }
 

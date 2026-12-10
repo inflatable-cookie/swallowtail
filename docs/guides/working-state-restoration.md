@@ -45,9 +45,12 @@ The route returns `SettledSessionAttachment::Loaded` with bounded ordered
 replay. An attachment-phase failure retains the successful observation in
 `SettledSessionRestorationFailure`.
 
-OpenCode HTTP still composes the same two phases, but its attachment phase
-always fails: the attached entry admits no load. Use its reconciliation result
-on its own.
+Durable owned OpenCode HTTP returns the same two-phase facade. Prepare the
+owned session for the exact store generation, then call its
+`prepare_settled_session_restoration` with the retained binding, observation
+bounds, and observation probe. The loaded handle continues through the
+prepared host gateway. Attached OpenCode uses the observation-only facade.
+[Durable owned sessions](opencode-attached-prepared-integration.md#durable-owned-sessions).
 
 This path does not replace `prepare_working_state_restoration`. Use the common
 facade for observation-only recovery across routes. Use the consuming

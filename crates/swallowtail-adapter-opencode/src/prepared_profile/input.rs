@@ -118,7 +118,7 @@ impl OpenCodeSessionReconciliationInput {
         self
     }
 
-    pub(super) fn into_parts(
+    pub(crate) fn into_parts(
         self,
     ) -> (
         RequestId,

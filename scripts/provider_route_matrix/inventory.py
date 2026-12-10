@@ -19,7 +19,7 @@ expected_no_counts = Counter(
         "consumer_tool_exchange": 16,
         "permission_exchange": 14,
         "question_exchange": 14,
-        "load_session": 14,
+        "load_session": 13,
         "resume_session": 14,
         "provider_session_catalogue": 2,
         "provider_session_import": 2,
@@ -59,5 +59,5 @@ if actual_no_counts != expected_no_counts:
     raise SystemExit(
         f"provider solution No inventory changed: {dict(actual_no_counts)}"
     )
-if len(no_cells) != 296 or len(no_cells) != len(set(no_cells)):
-    raise SystemExit("provider solution No inventory must contain 296 unique cells")
+if len(no_cells) != 295 or len(no_cells) != len(set(no_cells)):
+    raise SystemExit("provider solution No inventory must contain 295 unique cells")

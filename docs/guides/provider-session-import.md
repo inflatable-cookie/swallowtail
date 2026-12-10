@@ -16,10 +16,10 @@ The [route matrix](provider-route-matrix.md) owns the classification. Only
 | `codex.app-server` | prepared cwd-scoped thread catalogue | read-before-bind exact revalidation | ordinary `load_session` | ordinary `resume_session` |
 | `opencode.http` | prepared directory-scoped v2 HTTP catalogue | identity, lookup, and activity revalidation | history pages only; no `load_session` | not admitted |
 
-An imported `opencode.http` binding reads the session through history pages and
-reconciliation. It cannot continue it: the attached entry refuses open, load
-and resume, and owned sessions are ephemeral
-([OpenCode guide](opencode-attached-prepared-integration.md)).
+An imported `opencode.http` binding grants history and reconciliation.
+Durable owned restoration applies to sessions created under the owned
+profile and its exact store generation.
+[OpenCode prepared integration](opencode-attached-prepared-integration.md#durable-owned-sessions).
 
 Another transport from the same provider does not inherit support. In
 particular, Codex exec does not become an import route, and generic ACP routes

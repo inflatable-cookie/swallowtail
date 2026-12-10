@@ -108,9 +108,40 @@ forwarding and the turn settles as failed. Close joins the active turn and
 gateway, stops the owned server and releases local access.
 
 PNG input and permission or form exchanges are explicit session options.
-Owned sessions are ephemeral. Load, resume, detachment and reattachment stay
-unavailable. The attached entry always refuses open, load and resume.
+By default the owned launch removes its isolated home on close.
 [Exact retry evidence](../research/506-opencode-http-2-4-5-retry-queue.md).
+
+### Durable Owned Sessions
+
+Opt in on the exact Darwin arm64 2.4.5 or 2.4.6 artifact. On the execution
+host, approve a private root for the configured instance with
+`LocalProcessHostBuilder::approve_durable_store` and provision its
+`DurableStoreIdentity` with `DurableStoreService::open`. Supply that root and
+identity to `OpenCodeOwnedTarget::with_durable_store` before calling
+`prepare_opencode_owned`. Keep the store root outside the working resource.
+
+1. Open a session and export its `resume_binding()` under the prepared
+   session plan. Keep the persisted binding with the exact store identity.
+2. After losing the handle, prepare the same durable profile with that
+   generation, resource, version, and gateway policy. Restore the persisted
+   binding under the new plan with `SessionResumeBinding::restore_persisted`.
+3. Use the session input for load's request ID and deadline. Pass the restored
+   binding, model, interrupted turn and observation bounds in
+   `OpenCodeSessionReconciliationInput`. Call
+   `prepare_settled_session_restoration` on the owned prepared session with a
+   separate observation probe, then consume the facade with `restore`.
+4. An eligible settled result returns a live handle and a separate bounded
+   load replay. Start a new turn explicitly on that handle. The same owned
+   gateway enforces the prepared request limit for each new prompt.
+
+The host holds exclusive store custody across observation, load, and the
+life of the server. A predecessor holding the store blocks restoration.
+Close stops the process and keeps the durable home. Deleting its generation
+takes separately authorized host control.
+[Host durable stores](../knowledge/contracts/010-execution-host-services-and-inputs.md#host-owned-durable-stores).
+
+The durable profile offers settled load with replay. Replay-free resume,
+active-turn detachment, and stream reattachment stay unavailable.
 
 ## External Session Catalogue And Import
 
@@ -152,10 +183,11 @@ For an interrupted attached turn, build
 turn, optional provider turn, bounds, and deadline. Then call
 `prepare_session_reconciliation` and `reconcile`. The read-only operation
 classifies retained session state without prompting, aborting, answering a
-callback, or granting attachment or management authority. A settled result may form a restoration plan, but interactive attachment
-still refuses under the attached admission policy; active or ambiguous work stays
-observational. Pass the handle’s exact inbox reference to attribute a terminal result. Without
-it, reconciliation reports session-scoped observations.
+callback, or granting attachment or management authority. The attached
+entry exposes observation for settled, active, and ambiguous results.
+Pass the exact inbox reference to attribute a terminal result. Without it,
+reconciliation reports session-scoped observations. Imported bindings
+stay observational even when an owned durable profile is configured.
 
 For newest-first history browse without attaching a handle, build
 `OpenCodeSessionHistoryInput` with that exact binding, model, history id,

@@ -1,4 +1,6 @@
-use super::launch::{ArtifactPin, LaunchInput, OwnedServer, verify_config};
+use super::launch::{
+    ArtifactPin, ControlEndpoint, DurableHome, LaunchInput, OwnedServer, verify_config,
+};
 use super::{ManagedSession, StartupControls};
 use crate::access::AccessLeases;
 use crate::driver::{OnInterrupt, race_with_wait};
@@ -7,23 +9,24 @@ use crate::http_v2::{
     V2SessionConfig, V2SessionHandle, interrupted, models::ModelRef, operation_scope,
 };
 use crate::{OpenCodePreparationInput, OpenCodePreparationProbe, OpenCodeSessionProfileInput};
+use sha2::{Digest, Sha256};
 use std::num::NonZeroU32;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use swallowtail_core::{
-    AccessRequirement, Capability, CapabilityConstraint, CapabilityProfile, CapabilityRequirement,
-    ConfiguredInstanceBuilder, CredentialMechanism, CredentialState, Diagnostic, DriverRole,
-    EndpointAuthorization, EntitlementState, ExecutionLayer, ExtensionNamespace,
-    HarnessConfigurationPosture, HarnessIsolation, HostServiceKind, InstanceOwnership,
-    InstancePolicyId, ModelRoute, NamedCapabilityConstraint, OperationRequirements, OperationShape,
-    PreflightContext, PreflightPlan, ProtocolFacadeId, ResourceAccess, RuntimeReadiness,
-    SessionAccessPolicy, SessionProviderStatePolicy, preflight,
+    AccessProfile, AccessRequirement, Capability, CapabilityConstraint, CapabilityProfile,
+    CapabilityRequirement, ConfiguredInstanceBuilder, CredentialMechanism, CredentialState,
+    Diagnostic, DriverRole, EndpointAuthorization, EntitlementState, ExecutionLayer,
+    ExtensionNamespace, HarnessConfigurationPosture, HarnessIsolation, HostServiceKind,
+    InstanceOwnership, InstancePolicyId, ModelRoute, NamedCapabilityConstraint,
+    OperationRequirements, OperationShape, PreflightContext, PreflightPlan, ProtocolFacadeId,
+    ResourceAccess, RuntimeReadiness, SessionAccessPolicy, SessionProviderStatePolicy, preflight,
 };
 use swallowtail_host_local::LocalProcessHost;
 use swallowtail_runtime::{
-    CredentialLease, EndpointRef, ExecutableRef, HostServices, InteractiveSessionHandle,
-    OpenSessionRequest, PreparationFailure, PreparationStage, PreparedOperationEvidence,
-    ProviderRecoveryPolicy, RuntimeFailure, RuntimeSessionId,
+    CredentialLease, DurableStoreIdentity, EndpointRef, ExecutableRef, HostServices,
+    InteractiveSessionHandle, OpenSessionRequest, PreparationFailure, PreparationStage,
+    PreparedOperationEvidence, ProviderRecoveryPolicy, RuntimeFailure, RuntimeSessionId, ScopeId,
 };
 use swallowtail_transport_http::SecretHeader;
 
@@ -35,9 +38,21 @@ pub struct OpenCodeOwnedTarget {
     artifact: PathBuf,
     artifact_pin: &'static ArtifactPin,
     scratch_root: PathBuf,
+    durable: Option<DurableHome>,
 }
 
 impl OpenCodeOwnedTarget {
+    #[cfg(all(test, target_os = "macos", target_arch = "aarch64"))]
+    pub(crate) fn fake_artifact(scratch_root: PathBuf) -> std::io::Result<Self> {
+        let artifact = scratch_root.join("fixture-opencode");
+        Ok(Self {
+            artifact_pin: ArtifactPin::fake_artifact(&artifact)?,
+            artifact,
+            scratch_root,
+            durable: None,
+        })
+    }
+
     /// Uses an executable already approved by the local host and a host-owned scratch root.
     ///
     /// Registration hashes the full executable to bind its exact version. Launch
@@ -57,7 +72,26 @@ impl OpenCodeOwnedTarget {
             artifact: artifact.to_owned(),
             artifact_pin: ArtifactPin::identify(artifact).map_err(preparation)?,
             scratch_root,
+            durable: None,
         })
+    }
+
+    /// Selects a host-provisioned store generation for the durable owned profile.
+    ///
+    /// The host supplies the private root used to provision the identity. The
+    /// generation must belong to the configured instance passed at preparation.
+    /// The host rechecks the identity and acquires custody when it starts OpenCode.
+    pub fn with_durable_store(
+        mut self,
+        root: PathBuf,
+        identity: DurableStoreIdentity,
+    ) -> Result<Self, PreparationFailure> {
+        if !root.is_absolute() {
+            return Err(preparation(refused()));
+        }
+        let root = root.canonicalize().map_err(|_| preparation(refused()))?;
+        self.durable = Some(DurableHome { root, identity });
+        Ok(self)
     }
 }
 
@@ -70,6 +104,12 @@ pub struct OpenCodeOwnedPreparedSession {
     maximum_requests: NonZeroU32,
     image: bool,
     callbacks: bool,
+    durable_route: Option<DurableRoute>,
+}
+
+struct DurableRoute {
+    instance: ConfiguredInstanceBuilder,
+    access_profile: AccessProfile,
 }
 
 /// Admits an exact managed OpenCode session plan before any discovery or access.
@@ -139,8 +179,38 @@ fn admit_owned(
     }
     let version = crate::opencode_server_binding(target.artifact_pin.version)
         .expect("qualified artifact version");
-    let descriptor = crate::opencode_http_descriptor()
-        .with_interface_compatibility(crate::selection::opencode_owned_http_claim());
+    let (ownership, state_policy, policy_id) = match &target.durable {
+        Some(store) => {
+            if store.identity.instance() != &input.instance_id {
+                return Err(preparation(refused()));
+            }
+            let policy = serde_json::to_vec(&(
+                store.identity.id().as_host_value(),
+                store.identity.generation().as_host_value(),
+                input
+                    .access_profile
+                    .credential_reference()
+                    .map(|reference| reference.as_host_value()),
+                maximum_requests.get(),
+                image,
+            ))
+            .map_err(|_| preparation(refused()))?;
+            (
+                InstanceOwnership::HostOwnedPersistent,
+                SessionProviderStatePolicy::DurableProviderSessionPreserved,
+                format!(
+                    "opencode-durable-host-gateway.{}",
+                    hex::encode(Sha256::digest(policy))
+                ),
+            )
+        }
+        None => (
+            InstanceOwnership::HostOwnedEphemeral,
+            SessionProviderStatePolicy::Prohibited,
+            "opencode-owned-host-gateway".to_owned(),
+        ),
+    };
+    let descriptor = owned_descriptor(target.durable.is_some());
     let scope_namespace =
         ExtensionNamespace::new("opencode/host-gateway").expect("fixed namespace");
     let gateway_budget = NamedCapabilityConstraint::new(
@@ -190,23 +260,31 @@ fn admit_owned(
     if image {
         capabilities.push(crate::prepared::image_attachment_capability());
     }
+    if target.durable.is_some() {
+        capabilities.extend([
+            CapabilityRequirement::new(Capability::ProviderDurableRetention, []),
+            CapabilityRequirement::new(Capability::LoadSession, []),
+        ]);
+    }
     let instance = ConfiguredInstanceBuilder {
         id: input.instance_id,
         revision: input.instance_revision,
         driver_id: descriptor.identity().id().clone(),
         execution_host_id: input.execution_host_id,
         target_reference: input.endpoint_target,
-        ownership: InstanceOwnership::HostOwnedEphemeral,
+        ownership,
         access_profile_id: input.access_profile.id().clone(),
         support_authority: input.access_profile.support_authority(),
         protocol_facade_id: ProtocolFacadeId::new(crate::selection::HTTP_FACADE_ID)
             .expect("fixed facade"),
-        policy_id: InstancePolicyId::new("opencode-owned-host-gateway").expect("fixed policy"),
+        policy_id: InstancePolicyId::new(policy_id).expect("valid policy"),
         capabilities: CapabilityProfile::new(capabilities.clone()),
-    }
-    .build()
-    .with_interface_versions([version.clone()])
-    .with_harness_configuration_posture(HarnessConfigurationPosture::ProviderSuppressed);
+    };
+    let durable_route = target.durable.as_ref().map(|_| DurableRoute {
+        instance: instance.clone(),
+        access_profile: input.access_profile.clone(),
+    });
+    let instance = configured_instance(instance, version.clone());
     let route = ModelRoute::new(
         id,
         revision,
@@ -233,13 +311,13 @@ fn admit_owned(
             .with_runtime_readiness([RuntimeReadiness::Ready])
             .with_support_authorities([input.access_profile.support_authority()]),
     )
-    .with_ownership_modes([InstanceOwnership::HostOwnedEphemeral])
+    .with_ownership_modes([ownership])
     .with_host_services(host_services)
     .with_capabilities(capabilities)
     .with_extension_namespaces(namespaces)
     .with_harness_isolation(HarnessIsolation::AmbientHost)
     .with_session_access_policy(session_policy)
-    .with_session_provider_state_policy(SessionProviderStatePolicy::Prohibited)
+    .with_session_provider_state_policy(state_policy)
     .with_interface_versions([version])
     .with_harness_configuration_posture(HarnessConfigurationPosture::ProviderSuppressed)
     .require_model_route();
@@ -267,7 +345,26 @@ fn admit_owned(
         maximum_requests,
         image,
         callbacks,
+        durable_route,
     })
+}
+
+fn owned_descriptor(durable: bool) -> swallowtail_core::DriverDescriptor {
+    crate::opencode_http_descriptor().with_interface_compatibility(if durable {
+        crate::selection::opencode_durable_owned_http_claim()
+    } else {
+        crate::selection::opencode_owned_http_claim()
+    })
+}
+
+fn configured_instance(
+    builder: ConfiguredInstanceBuilder,
+    version: swallowtail_core::InterfaceVersionBinding,
+) -> swallowtail_core::ConfiguredInstance {
+    builder
+        .build()
+        .with_interface_versions([version])
+        .with_harness_configuration_posture(HarnessConfigurationPosture::ProviderSuppressed)
 }
 
 impl OpenCodeOwnedPreparedSession {
@@ -298,34 +395,53 @@ impl OpenCodeOwnedPreparedSession {
         self,
         services: HostServices,
     ) -> Result<Box<dyn InteractiveSessionHandle>, RuntimeFailure> {
-        let plan = self.plan().clone();
+        let startup = startup_controls(&self.probe, self.request.deadline(), &services)?;
+        let connection = self
+            .connect(&services, &startup, &self.probe.scope_id)
+            .await?;
+        let (config, open_scope) = match self.session_config(&connection, startup.deadline, None) {
+            Ok(parts) => parts,
+            Err(error) => return Err(connection.close_after_failure(&services, error).await),
+        };
+        V2SessionHandle::open_bound(
+            config,
+            services,
+            connection.access,
+            connection.endpoint,
+            open_scope,
+            Some(connection.managed),
+            Some(&startup.cancellation),
+        )
+        .await
+        .map(|handle| Box::new(handle) as Box<dyn InteractiveSessionHandle>)
+    }
+
+    async fn connect(
+        &self,
+        services: &HostServices,
+        startup: &StartupControls,
+        scope: &ScopeId,
+    ) -> Result<OwnedConnection, RuntimeFailure> {
+        let plan = self.plan();
         services.require_execution_host(plan.execution_host_id())?;
+        let available = services.available_kinds();
         if !plan
             .requirements()
             .host_services()
-            .all(|service| services.available_kinds().contains(&service))
+            .all(|kind| available.contains(&kind))
         {
             return Err(refused());
         }
-        let startup = StartupControls {
-            cancellation: self.probe.cancellation.clone(),
-            deadline: match self.request.deadline() {
-                Some(deadline) if deadline.instant() < self.probe.deadline.instant() => deadline,
-                _ => self.probe.deadline,
-            },
-            clock: services.time().cloned().ok_or_else(refused)?,
-        };
         startup.check()?;
         let target = EndpointRef::from_instance_target(plan.instance_target_ref());
         let credential = plan.credential_reference().cloned().ok_or_else(refused)?;
         let audience = plan.endpoint_audience().clone();
-        let scope = self.probe.scope_id.clone();
         let network = services.network().ok_or_else(refused)?;
         let grant = startup
             .bound(network.authorize(scope.clone(), target.clone(), audience.clone()))
             .await?;
         startup.check()?;
-        if grant.endpoint() != &target || grant.audience() != &audience || grant.scope() != &scope {
+        if grant.endpoint() != &target || grant.audience() != &audience || grant.scope() != scope {
             return Err(refused());
         }
         let endpoint = grant.authorized().as_driver_value().to_owned();
@@ -345,29 +461,29 @@ impl OpenCodeOwnedPreparedSession {
         };
         let result = async {
             startup.check()?;
-            self.open_bound(&plan, &mut access, &endpoint, &services, &startup)
+            self.connect_bound(&mut access, &endpoint, services, startup, scope)
                 .await
         }
         .await;
         match result {
             Ok(handle) => Ok(handle),
-            Err(error) => Err(access.release_after_failed_open(&services, error).await),
+            Err(error) => Err(access.release_after_failed_open(services, error).await),
         }
     }
 
-    async fn open_bound(
-        self,
-        plan: &PreflightPlan,
+    async fn connect_bound(
+        &self,
         access: &mut AccessLeases,
         upstream: &str,
         services: &HostServices,
         startup: &StartupControls,
-    ) -> Result<Box<dyn InteractiveSessionHandle>, RuntimeFailure> {
-        let scope = self.probe.scope_id.clone();
+        scope: &ScopeId,
+    ) -> Result<OwnedConnection, RuntimeFailure> {
+        let plan = self.plan();
         let Some(CredentialLease::Secret(key)) = access.credential.as_ref() else {
             return Err(refused());
         };
-        if key.scope() != &scope
+        if key.scope() != scope
             || Some(key.reference()) != plan.credential_reference()
             || key.audience() != plan.endpoint_audience()
         {
@@ -400,19 +516,20 @@ impl OpenCodeOwnedPreparedSession {
                 .canonicalize()
                 .map_err(|_| refused())?
                 .starts_with(&canonical)
+            || self.target.durable.as_ref().is_some_and(|home| {
+                canonical.starts_with(&home.root) || home.root.starts_with(&canonical)
+            })
         {
             return Err(refused());
         }
         let provider = plan.provider_id().ok_or_else(refused)?.as_str();
         let model = plan.model_id().ok_or_else(refused)?.as_str();
-        let runtime_session_id =
-            RuntimeSessionId::new(self.request.request_id().as_str()).map_err(|_| refused())?;
-        let open_scope = operation_scope("session", self.request.request_id().as_str())?;
         let (mut server, endpoint) = OwnedServer::launch(
             LaunchInput {
                 artifact: &self.target.artifact,
                 artifact_pin: self.target.artifact_pin,
                 scratch_root: &self.target.scratch_root,
+                durable: self.target.durable.as_ref(),
                 directory,
                 model_id: model,
                 provider_id: provider,
@@ -429,7 +546,13 @@ impl OpenCodeOwnedPreparedSession {
         .await?;
         let aborted = std::sync::Arc::new(AtomicBool::new(false));
         let check = race_with_wait(
-            verify_config(&endpoint, directory, scope, services, aborted.clone()),
+            verify_config(
+                &endpoint,
+                directory,
+                scope.clone(),
+                services,
+                aborted.clone(),
+            ),
             Some(startup.cancellation.wait_requested()),
             Some(startup.clock.wait_until(startup.deadline)),
             &aborted,
@@ -443,37 +566,87 @@ impl OpenCodeOwnedPreparedSession {
         if let Err(error) = config_result {
             return Err(server.close_after_failed_open(error).await);
         }
-        let session_config = V2SessionConfig {
-            request_id: self.request.request_id().clone(),
-            runtime_session_id,
+        Ok(OwnedConnection {
+            access: std::mem::take(access),
+            endpoint,
+            managed: ManagedSession {
+                server,
+                maximum: self.maximum_requests,
+                clock: std::sync::Arc::clone(&startup.clock),
+            },
+        })
+    }
+
+    fn session_config(
+        &self,
+        connection: &OwnedConnection,
+        deadline: swallowtail_runtime::Deadline,
+        resume_binding: Option<swallowtail_runtime::SessionResumeBinding>,
+    ) -> Result<(V2SessionConfig, ScopeId), RuntimeFailure> {
+        let plan = self.plan();
+        let request_id = self.request.request_id();
+        let config = V2SessionConfig {
+            request_id: request_id.clone(),
+            runtime_session_id: RuntimeSessionId::new(request_id.as_str())
+                .map_err(|_| refused())?,
             plan: plan.clone(),
-            deadline: Some(startup.deadline),
-            resource,
-            directory: directory.to_owned(),
-            model: ModelRef::configured(provider.to_owned(), model.to_owned()),
+            deadline: Some(deadline),
+            resource: self
+                .request
+                .working_resource()
+                .cloned()
+                .ok_or_else(refused)?,
+            directory: connection.access.directory.clone().ok_or_else(refused)?,
+            model: ModelRef::configured(
+                plan.provider_id().ok_or_else(refused)?.as_str().to_owned(),
+                plan.model_id().ok_or_else(refused)?.as_str().to_owned(),
+            ),
             image_attachments: self.image,
             provider_callbacks: self.callbacks,
             active_turn_detachment: false,
-            resume_binding: None,
+            resume_binding,
             private_session_id: None,
         };
-        let managed = ManagedSession {
-            server,
-            maximum: self.maximum_requests,
-            clock: std::sync::Arc::clone(&startup.clock),
-        };
-        V2SessionHandle::open_bound(
-            session_config,
-            services.clone(),
-            std::mem::take(access),
-            endpoint,
-            open_scope,
-            Some(managed),
-            Some(&startup.cancellation),
-        )
-        .await
-        .map(|handle| Box::new(handle) as Box<dyn InteractiveSessionHandle>)
+        Ok((config, operation_scope("session", request_id.as_str())?))
     }
+}
+
+struct OwnedConnection {
+    access: AccessLeases,
+    endpoint: ControlEndpoint,
+    managed: ManagedSession,
+}
+
+impl OwnedConnection {
+    async fn close_after_failure(
+        mut self,
+        services: &HostServices,
+        error: RuntimeFailure,
+    ) -> RuntimeFailure {
+        let error = self.managed.close_after_failed_open(error).await;
+        self.access.release_after_failed_open(services, error).await
+    }
+
+    async fn close(mut self, services: &HostServices) -> Result<(), RuntimeFailure> {
+        if let Err(error) = self.managed.close().await {
+            return Err(self.access.release_after_failed_open(services, error).await);
+        }
+        crate::http_v2::finish(Ok(()), self.access.release(services).await)
+    }
+}
+
+fn startup_controls(
+    probe: &OpenCodePreparationProbe,
+    deadline: Option<swallowtail_runtime::Deadline>,
+    services: &HostServices,
+) -> Result<StartupControls, RuntimeFailure> {
+    Ok(StartupControls {
+        cancellation: probe.cancellation.clone(),
+        deadline: deadline
+            .filter(|deadline| deadline.instant() < probe.deadline.instant())
+            .unwrap_or(probe.deadline),
+        clock: services.time().cloned().ok_or_else(refused)?,
+    })
 }
 
 fn preparation(error: RuntimeFailure) -> PreparationFailure {
@@ -492,3 +665,5 @@ fn refused() -> RuntimeFailure {
 
 #[cfg(test)]
 mod startup_tests;
+
+mod restoration;

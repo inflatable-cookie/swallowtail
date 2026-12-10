@@ -159,7 +159,6 @@ input_callback_classifications = {
 }
 
 session_continuity_classifications = {
-    ("load_session", "opencode.http"): "contract_or_corpus_required",
     ("resume_session", "opencode.http"): "contract_or_corpus_required",
     ("load_session", "claude-agent.sdk"): "selected_surface_absence",
     ("resume_session", "claude-agent.sdk"): "selected_surface_absence",

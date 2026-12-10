@@ -266,6 +266,7 @@ fn prepared(
             artifact: PathBuf::from("/unread/opencode"),
             artifact_pin: ArtifactPin::baseline(),
             scratch_root: PathBuf::from("/unread/scratch"),
+            durable: None,
         },
         OpenCodePreparationProbe::new(
             ScopeId::new("owned-startup-probe").unwrap(),

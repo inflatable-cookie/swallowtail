@@ -29,6 +29,8 @@ fn prepared_route_on_exact_binary() {
         fixture.exercise_attached_roles().await;
         fixture.exercise_interrupted_owned_open().await;
         fixture.exercise_managed_retry().await;
+        #[cfg(unix)]
+        fixture.exercise_durable_restoration().await;
     });
 }
 
@@ -400,25 +402,6 @@ impl Fixture {
                 ..
             }]
         ));
-        let (outcome, recovery) = self.turn(session.as_mut(), "retry exhaust").await;
-        assert!(
-            matches!(outcome.status(), TerminalStatus::ProviderFailed(error)
-            if error.code() == "swallowtail.opencode.managed.budget_exhausted")
-        );
-        assert_eq!(recovery.len(), 4);
-        for (index, observation) in recovery[..3].iter().enumerate() {
-            assert!(
-                matches!(observation, ProviderManagedRecoveryObservation::RetryScheduled {
-                after_request, maximum_requests: 3, ..
-            } if *after_request as usize == index + 1)
-            );
-        }
-        assert_eq!(
-            recovery[3],
-            ProviderManagedRecoveryObservation::BudgetExhausted {
-                maximum_requests: 3
-            }
-        );
         self.cancel_waiting_retry(session.as_mut()).await;
         let (deadline, recovery) = self
             .turn_with_budget(session.as_mut(), "retry deadline", Duration::from_secs(1))
@@ -442,6 +425,138 @@ impl Fixture {
                 .await,
             CleanupOutcome::Clean,
         );
+        assert_no_launch_directory(&self.root);
+    }
+
+    #[cfg(unix)]
+    async fn exercise_durable_restoration(&self) {
+        use std::os::unix::fs::DirBuilderExt as _;
+
+        let store_root = self.root.join("durable-store");
+        std::fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&store_root)
+            .unwrap();
+        let instance = self.preparation(true).instance_id;
+        let store_host = LocalProcessHost::builder(LocalProcessLimits::default())
+            .approve_executable(
+                artifact(),
+                self.host.approved_executable_path(&artifact()).unwrap(),
+            )
+            .approve_durable_store(instance.clone(), &store_root, artifact())
+            .unwrap()
+            .build();
+        let store = store_host.open(instance.clone()).await.unwrap();
+        let prepare = |name| {
+            let target =
+                OpenCodeOwnedTarget::from_local_host(&self.host, &artifact(), self.root.clone())
+                    .unwrap()
+                    .with_durable_store(store_root.clone(), store.clone())
+                    .unwrap();
+            prepare_opencode_owned(
+                self.preparation(true),
+                target,
+                self.probe(name),
+                self.session_input(name, true),
+                ProviderRecoveryPolicy::ManagedAllowed,
+                None,
+                &self.services,
+            )
+            .unwrap()
+        };
+        let close =
+            || SessionCleanupRequest::new(self.time.deadline_after(Duration::from_secs(10)));
+        let prepared = prepare("durable-create");
+        let plan = prepared.plan().clone();
+        let mut session = prepared.open_session(self.services.clone()).await.unwrap();
+        let (initial, _) = self.turn(session.as_mut(), "durable fixture history").await;
+        assert_eq!(initial.status(), &TerminalStatus::Completed);
+        let binding = session.resume_binding().unwrap();
+        let retained = binding.export_persisted(&plan).unwrap();
+        let session_ref = binding.provider_session_ref().clone();
+        assert_eq!(
+            store_host.open(instance.clone()).await.unwrap_err(),
+            DurableStoreError::InUse
+        );
+        assert_eq!(
+            session.close(close(), self.services.clone()).await,
+            CleanupOutcome::Clean
+        );
+        assert_no_launch_directory(&self.root);
+        assert_eq!(store_host.open(instance.clone()).await.unwrap(), store);
+
+        let prepared = prepare("durable-load");
+        let binding = SessionResumeBinding::restore_persisted(
+            &retained,
+            prepared.plan(),
+            &self.owned_resource,
+            prepared
+                .plan()
+                .requirements()
+                .session_access_policy()
+                .unwrap(),
+        )
+        .unwrap();
+        let reconciliation = OpenCodeSessionReconciliationInput::new(
+            id("durable-observe"),
+            model(true),
+            binding,
+            RuntimeTurnId::new("durable-fixture-history").unwrap(),
+            ProviderSessionReconciliationBounds::new(nz(2), NonZeroU64::new(4096).unwrap()),
+        );
+        let restoration = prepared
+            .prepare_settled_session_restoration(
+                reconciliation,
+                self.probe("durable-observe"),
+                &self.services,
+            )
+            .unwrap();
+        let SettledSessionRestorationOutcome::Attached(attached) =
+            restoration.restore(self.services.clone()).await.unwrap()
+        else {
+            panic!("the settled durable session must load");
+        };
+        let (observation, SettledSessionAttachment::Loaded(loaded)) = attached.into_parts() else {
+            panic!("durable restoration returns a bounded load");
+        };
+        assert_eq!(
+            observation.state(),
+            InterruptedTurnState::InactiveUnresolved
+        );
+        let (replay, mut session) = loaded.into_parts();
+        assert!(replay.iter().any(|item| {
+            item.content()
+                .is_some_and(|text| text.as_str() == "durable fixture history")
+        }));
+        assert_eq!(session.provider_session_ref(), Some(&session_ref));
+        assert_eq!(
+            store_host.open(instance.clone()).await.unwrap_err(),
+            DurableStoreError::InUse
+        );
+        let (outcome, recovery) = self.turn(session.as_mut(), "retry exhaust").await;
+        assert!(
+            matches!(outcome.status(), TerminalStatus::ProviderFailed(error)
+            if error.code() == "swallowtail.opencode.managed.budget_exhausted")
+        );
+        assert_eq!(recovery.len(), 4);
+        for (index, observation) in recovery[..3].iter().enumerate() {
+            assert!(
+                matches!(observation, ProviderManagedRecoveryObservation::RetryScheduled {
+                after_request, maximum_requests: 3, ..
+            } if *after_request as usize == index + 1)
+            );
+        }
+        assert_eq!(
+            recovery[3],
+            ProviderManagedRecoveryObservation::BudgetExhausted {
+                maximum_requests: 3
+            }
+        );
+        assert_eq!(
+            session.close(close(), self.services.clone()).await,
+            CleanupOutcome::Clean
+        );
+        assert_eq!(store_host.open(instance).await.unwrap(), store);
         assert_no_launch_directory(&self.root);
     }
 

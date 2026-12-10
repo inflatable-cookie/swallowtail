@@ -96,7 +96,7 @@ impl super::PiSdkSidecarDriver {
         .await;
         let cleanup = guardian.finish().await;
         match (result, cleanup) {
-            (Err(error), _) => Err(error),
+            (Err(error), cleanup) => Err(super::with_cleanup(error, cleanup)),
             (Ok(models), CleanupOutcome::Clean) => Ok(models),
             (Ok(_), _) => Err(failure(
                 "swallowtail.pi.sdk-sidecar.catalogue_cleanup_failed",

@@ -109,8 +109,8 @@ impl PiSdkSidecarDriver {
                 })
             }
             Err(error) => {
-                pending.abort().await;
-                Err(error)
+                let cleanup = pending.abort().await;
+                Err(super::with_cleanup(error, cleanup))
             }
         }
     }

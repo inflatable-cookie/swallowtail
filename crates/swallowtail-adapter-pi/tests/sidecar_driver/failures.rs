@@ -4,6 +4,11 @@ use crate::support::{
     sidecar_selection, turn_request,
 };
 use futures_executor::block_on;
+use std::sync::Arc;
+use swallowtail_core::{CredentialRef, EndpointAudience, SafeDiagnostic};
+use swallowtail_runtime::{
+    BoxFuture, CredentialLease, CredentialService, DelegatedCredential, RuntimeFailure, ScopeId,
+};
 use swallowtail_runtime::{CleanupOutcome, InteractiveSessionDriver, TerminalStatus};
 
 #[test]
@@ -144,6 +149,95 @@ fn bootstrap_identity_mismatch_fails_before_provider_work() {
     }
 }
 
+#[test]
+fn bootstrap_failure_preserves_cleanup_failure() {
+    let host = make_host_id("pi.fixture.sdk-sidecar.bootstrap-cleanup");
+    let fixture = SidecarFixtureHost::new(SidecarScenario::BootstrapVersionMismatch)
+        .with_process_exit_failure();
+    let selected = sidecar_selection(host.clone());
+    let error = block_on(driver(selected.credential).open_session(
+        selected.plan,
+        sidecar_open_request("bootstrap-cleanup", selected.resource),
+        fixture.services(host),
+    ))
+    .err()
+    .expect("bootstrap mismatch fails");
+    assert_eq!(
+        error.diagnostic().code(),
+        "swallowtail.pi.sdk-sidecar.bootstrap_mismatch"
+    );
+    assert!(
+        error
+            .diagnostic()
+            .message()
+            .contains("cleanup failed (swallowtail.pi.sdk-sidecar.process_cleanup_failed)")
+    );
+    assert_eq!(
+        fixture.cleanup_events(),
+        [
+            CleanupEvent::ProcessWait,
+            CleanupEvent::ResourceRelease,
+            CleanupEvent::CredentialRelease
+        ]
+    );
+}
+
+struct RejectedCredential;
+
+impl CredentialService for RejectedCredential {
+    fn acquire(
+        &self,
+        _scope: ScopeId,
+        reference: CredentialRef,
+        audience: EndpointAudience,
+    ) -> BoxFuture<'static, Result<CredentialLease, RuntimeFailure>> {
+        Box::pin(async move {
+            Ok(CredentialLease::Delegated(DelegatedCredential::new(
+                ScopeId::new("wrong-scope").expect("valid scope"),
+                reference,
+                audience,
+            )))
+        })
+    }
+
+    fn release(&self, _lease: CredentialLease) -> BoxFuture<'static, CleanupOutcome> {
+        Box::pin(async {
+            CleanupOutcome::Failed(SafeDiagnostic::new(
+                "fixture.release_failed",
+                "credential release failed",
+            ))
+        })
+    }
+}
+
+#[test]
+fn rejected_startup_lease_preserves_cleanup_failure() {
+    let host = make_host_id("pi.fixture.sdk-sidecar.start-cleanup");
+    let fixture = SidecarFixtureHost::new(SidecarScenario::Complete);
+    let selected = sidecar_selection(host.clone());
+    let services = fixture
+        .services(host)
+        .with_credential(Arc::new(RejectedCredential));
+    let error = block_on(driver(selected.credential).open_session(
+        selected.plan,
+        sidecar_open_request("startup-cleanup", selected.resource),
+        services,
+    ))
+    .err()
+    .expect("mismatched credential fails");
+    assert_eq!(
+        error.diagnostic().code(),
+        "swallowtail.pi.sdk-sidecar.credential_lease_rejected"
+    );
+    assert!(
+        error
+            .diagnostic()
+            .message()
+            .contains("cleanup failed (fixture.release_failed): credential release failed")
+    );
+    assert!(!fixture.process_started());
+}
+
 struct SteppingClock {
     calls: std::sync::atomic::AtomicUsize,
     expire_on_call: usize,
@@ -162,7 +256,7 @@ impl swallowtail_runtime::TimeService for SteppingClock {
     fn wait_until(
         &self,
         _deadline: swallowtail_runtime::Deadline,
-    ) -> swallowtail_runtime::BoxFuture<'static, swallowtail_runtime::DeadlineObservation> {
+    ) -> BoxFuture<'static, swallowtail_runtime::DeadlineObservation> {
         Box::pin(std::future::pending())
     }
 }

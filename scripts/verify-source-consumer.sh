@@ -76,16 +76,20 @@ swallowtail-core = { git = "$release_source_url", rev = "$release_source_commit"
 swallowtail-runtime = { git = "$release_source_url", rev = "$release_source_commit" }
 swallowtail-host-local = { git = "$release_source_url", rev = "$release_source_commit" }
 swallowtail-adapter-codex = { git = "$release_source_url", rev = "$release_source_commit" }
+futures-util = "0.3"
 EOF
 
-cat > "$release_consumer_root/src/main.rs" <<'EOF'
-fn main() {
-    let _ = swallowtail_adapter_codex::codex_exec_descriptor();
-    let _ = core::mem::size_of::<swallowtail_core::AdapterId>();
-    let _ = core::mem::size_of::<swallowtail_runtime::RuntimeFailure>();
-    use swallowtail_host_local as _;
-}
-EOF
+# User-path proof (docs/guides/quickstart.md): compile the documented
+# quickstart example itself, copied unchanged, with the documented direct
+# dependencies above (including futures-util, which the section 6 drain
+# imports directly). The example drains events, awaits the terminal
+# outcome, and retains the CleanupOutcome from close() -- the exact
+# published path, not a retyped stub. The front-door docs check
+# (scripts/check-consumer-front-door.py) fails if the guide snippet and
+# this example ever drift apart, so guide, example, and this external
+# compile share one enforced source.
+cp "$release_source_root/crates/swallowtail-adapter-codex/examples/quickstart.rs" \
+  "$release_consumer_root/src/main.rs"
 
 RUSTUP_TOOLCHAIN="$SWALLOWTAIL_CURRENT_STABLE" cargo generate-lockfile --manifest-path "$release_consumer_root/Cargo.toml"
 RUSTUP_TOOLCHAIN="$SWALLOWTAIL_CURRENT_STABLE" cargo check --manifest-path "$release_consumer_root/Cargo.toml" --locked

@@ -205,6 +205,66 @@ if prepared and release_relative not in changelog and not re.search(
 if "security/advisories/new" not in read("SECURITY.md"):
     fail("SECURITY.md does not name the private reporting path")
 
+# The quickstart is part of the front door: it must carry the same single
+# install identity as the README, state the current MSRV floor, declare
+# every direct dependency its snippets import, and show the
+# drain-and-close pattern that compiles (close resolves to CleanupOutcome,
+# never a Result to unwrap). Guide, example, and external consumer share
+# one enforced source: the section 6 drain_and_close text in the guide
+# must match the quickstart example byte for byte, check:examples builds
+# the example, and package:source-consumer compiles that example copied
+# unchanged into an external crate with the documented dependencies.
+quickstart = read("docs/guides/quickstart.md")
+quickstart_install = re.findall(
+    r'^swallowtail-[a-z0-9-]+ = \{ git = "https://github\.com/inflatable-cookie/swallowtail", '
+    rf'tag = "{re.escape(install_tag)}" \}}$',
+    quickstart,
+    re.MULTILINE,
+)
+if len(quickstart_install) != len(expected_dependencies):
+    fail("quickstart.md does not pin the README install identity for every dependency")
+
+pins = read("config/pins.env")
+msrv_match = re.search(r"^SWALLOWTAIL_MSRV=(\S+)$", pins, re.MULTILINE)
+if msrv_match is None:
+    fail("config/pins.env does not state SWALLOWTAIL_MSRV")
+if f"Rust `{msrv_match.group(1)}` or newer" not in quickstart:
+    fail("quickstart.md does not state the current Rust floor")
+if "close().await.expect" in quickstart:
+    fail("quickstart.md calls Result-style cleanup on close(); it returns CleanupOutcome")
+if "CleanupOutcome" not in quickstart:
+    fail("quickstart.md drain example does not retain the CleanupOutcome")
+# The drain snippet imports futures_util directly; Cargo does not expose
+# transitive dependencies, so the guide must declare it as a direct
+# dependency and show the StreamExt import the snippet relies on.
+if not re.search(r'^futures-util = "0.3"$', quickstart, re.MULTILINE):
+    fail("quickstart.md does not declare the direct futures-util dependency")
+if "use futures_util::StreamExt as _;" not in quickstart:
+    fail("quickstart.md drain example does not show the StreamExt import")
+
+quickstart_example = read("crates/swallowtail-adapter-codex/examples/quickstart.rs")
+
+
+def drain_block(document: str) -> str:
+    match = re.search(
+        r"^async fn drain_and_close\(.*?^\}$",
+        document,
+        re.MULTILINE | re.DOTALL,
+    )
+    if match is None:
+        fail("drain_and_close not found")
+    return match.group(0)
+
+
+if drain_block(quickstart) != drain_block(quickstart_example):
+    fail(
+        "quickstart.md section 6 drain_and_close drifted from "
+        "crates/swallowtail-adapter-codex/examples/quickstart.rs"
+    )
+for required in ("events.next().await", "handle.close().await"):
+    if required not in quickstart_example:
+        fail(f"quickstart example no longer exercises {required!r}")
+
 print(
     "consumer front door passed: "
     f"{len(expected_packages)} release packages, {len(expected_routes)} release routes, "

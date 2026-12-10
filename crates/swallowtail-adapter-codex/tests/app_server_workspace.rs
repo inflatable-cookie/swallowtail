@@ -140,11 +140,8 @@ fn resumed_thread_mismatch_preserves_the_workspace_release_failure() {
     let access = codex_bounded_workspace_access_policy();
     let working_resource = working_resource();
     let binding = SessionResumeBinding::new(
+        &plan,
         SessionRef::new("thread-provider-existing").unwrap(),
-        plan.instance_id().clone(),
-        plan.execution_host_id().clone(),
-        plan.model_route_id().unwrap().clone(),
-        plan.model_id().unwrap().clone(),
         working_resource.clone(),
         access.clone(),
     );

@@ -59,12 +59,12 @@ fn remote_transport_lifecycles_run_sequentially() {
     run_scenario(close::close_with_undelivered_events_still_closes_the_websocket());
 }
 
-fn run_scenario(scenario: impl Future<Output = ()>) {
+fn run_scenario<T>(scenario: impl Future<Output = T>) -> T {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .unwrap()
-        .block_on(scenario);
+        .block_on(scenario)
 }
 
 fn config(endpoint: Url, transport: RemoteAcpTransport) -> TransportConfig {

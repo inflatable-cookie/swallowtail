@@ -325,22 +325,22 @@ where
                         return Ok(0);
                     }
                 }
-                match decoder.push(chunk) {
-                    Ok(items) => {
-                        for item in items {
+                for item in decoder.decode_chunk(chunk) {
+                    match item {
+                        Ok(item) => {
                             if !sender.send(StreamItem::Body(item)) {
                                 *failure.borrow_mut() =
                                     Some(StreamError::Transport(TransportError::Cancelled));
                                 return Ok(0);
                             }
                         }
-                        Ok(chunk.len())
-                    }
-                    Err(error) => {
-                        *failure.borrow_mut() = Some(StreamError::Decode(error));
-                        Ok(0)
+                        Err(error) => {
+                            *failure.borrow_mut() = Some(StreamError::Decode(error));
+                            return Ok(0);
+                        }
                     }
                 }
+                Ok(chunk.len())
             })
             .map_err(|_| StreamError::Transport(TransportError::Transport))?;
         let result = transfer.perform();

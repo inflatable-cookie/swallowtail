@@ -497,6 +497,7 @@ pub fn swallowtail_testkit::assert_provider_session_management_contract()
 pub fn swallowtail_testkit::assert_reference_opacity(&swallowtail_core::provider_reference::SessionRef)
 pub fn swallowtail_testkit::assert_registered_tool_conformance(&swallowtail_testkit::ComposeRegisteredToolHost)
 pub async fn swallowtail_testkit::assert_semantic_event_overflow_conformance(swallowtail_runtime::async_types::BoxEventStream, swallowtail_runtime::async_types::BoxFuture<'static, swallowtail_runtime::outcome::TerminalOutcome>, swallowtail_runtime::async_types::BoxFuture<'static, swallowtail_runtime::outcome::CleanupOutcome>, usize) -> swallowtail_testkit::SemanticOverflowObservation
+pub fn swallowtail_testkit::assert_sse_prefix_across_chunks<Item: core::fmt::Debug + core::cmp::PartialEq, Error: core::fmt::Debug + core::cmp::PartialEq>(&[u8], impl core::iter::traits::collect::IntoIterator<Item = usize>, &[core::result::Result<Item, Error>], impl core::ops::function::FnMut(&[&[u8]]) -> alloc::vec::Vec<core::result::Result<Item, Error>>)
 pub fn swallowtail_testkit::assert_successful_preflight_binding()
 pub fn swallowtail_testkit::block_on_fixture<F: core::future::future::Future>(F) -> <F as core::future::future::Future>::Output
 pub fn swallowtail_testkit::conformance_deadline() -> swallowtail_runtime::time::Deadline

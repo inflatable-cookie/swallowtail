@@ -23,6 +23,7 @@ zeroize.workspace = true
 [dev-dependencies]
 futures-executor.workspace = true
 futures-util.workspace = true
+swallowtail-testkit.workspace = true
 
 [lints]
 workspace = true

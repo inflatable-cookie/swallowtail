@@ -115,6 +115,7 @@ pub(crate) enum Reply {
     Disconnect,
     SemanticOverflowOnDelta,
     SemanticOverflowOnOutputAvailable,
+    MalformedAfterOutput,
 }
 
 pub(crate) struct FakeServer {
@@ -315,6 +316,12 @@ fn send(stream: &mut TcpStream, facade: Facade, reply: Reply) {
                 facade.model
             );
             let _ = stream.write_all(done.as_bytes());
+        }
+        Reply::MalformedAfterOutput => {
+            let (prefix, _) = facade.stream.split_once("data: [DONE]").unwrap();
+            stream
+                .write_all(format!("{prefix}event: unsupported\n\n").as_bytes())
+                .unwrap();
         }
         Reply::Catalogue => unreachable!(),
     }

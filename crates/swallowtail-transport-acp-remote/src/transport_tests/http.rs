@@ -12,6 +12,8 @@ use std::sync::{Arc, Mutex};
 use swallowtail_core::RemoteAcpTransport;
 use swallowtail_core::sync::MutexExt as _;
 use swallowtail_protocol_acp::Message;
+use swallowtail_runtime::CleanupOutcome;
+use swallowtail_testkit::{assert_sse_prefix_across_chunks, remote_acp_requirements};
 use tokio::net::TcpListener;
 use url::Url;
 
@@ -84,7 +86,7 @@ pub(super) async fn portability_server()
 pub(super) async fn http2_incomplete_sse_disconnect_invalidates_without_recovery() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
-    let server = disconnect_server(listener, None);
+    let server = terminal_sse_server(listener, vec![HTTP_DISCONNECT_CORPUS.into()], None);
 
     let endpoint = Url::parse(&format!("http://{address}/acp")).unwrap();
     let (mut commands, command_rx, event_tx, mut events, ready_tx, ready_rx) = channels().await;
@@ -108,8 +110,80 @@ pub(super) async fn http2_incomplete_sse_disconnect_invalidates_without_recovery
     server.await.unwrap();
 }
 
-fn disconnect_server(
+#[test]
+fn http2_delivers_sse_prefix_before_classified_reader_failure() {
+    const PREFIX: &str = concat!(
+        "data: {\"jsonrpc\":\"2.0\",\"method\":\"fixture/first\"}\n\n",
+        "data: {\"jsonrpc\":\"2.0\",\"method\":\"fixture/second\"}\n\n",
+    );
+    let transport = RemoteAcpTransport::StreamableHttpSse;
+    let maximum = remote_acp_requirements(transport)
+        .bounds()
+        .maximum_frame_bytes();
+    let data = vec![b'x'; usize::try_from(maximum.get()).unwrap()];
+    // The decoder counts one joining newline, so this data line exceeds the bound by one.
+    let oversized = [b"data: ", data.as_slice(), b"\n\n"].concat();
+    for (malformed, kind) in [
+        (
+            b"data: \xff\n\n".as_slice(),
+            RemoteAcpErrorKind::ProtocolRejected,
+        ),
+        (oversized.as_slice(), RemoteAcpErrorKind::CapacityExceeded),
+    ] {
+        let wire = [PREFIX.as_bytes(), malformed].concat();
+        assert_sse_prefix_across_chunks(
+            &wire,
+            [
+                b"data".len(),
+                PREFIX.len() - 1,
+                PREFIX.len(),
+                PREFIX.len() + b"data: ".len(),
+            ],
+            &[
+                Ok("fixture/first".to_owned()),
+                Ok("fixture/second".to_owned()),
+                Err(kind),
+            ],
+            |chunks| super::run_scenario(observe_sse_notifications(chunks)),
+        );
+    }
+}
+
+async fn observe_sse_notifications(chunks: &[&[u8]]) -> Vec<Result<String, RemoteAcpErrorKind>> {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = Url::parse(&format!("http://{}/acp", listener.local_addr().unwrap())).unwrap();
+    let chunks = chunks
+        .iter()
+        .map(|chunk| Bytes::copy_from_slice(chunk))
+        .collect();
+    let server = terminal_sse_server(listener, chunks, None);
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        let mut connection =
+            super::close::connect(RemoteAcpTransport::StreamableHttpSse, &endpoint).await;
+        connection.send(initialize()).await.unwrap();
+        assert_initialize(&connection.next_event().await.unwrap().unwrap());
+        let mut items = Vec::new();
+        while let Some(event) = connection.next_event().await {
+            items.push(
+                event
+                    .map(|message| match message {
+                        Message::Notification { method, .. } => method,
+                        other => panic!("expected notification, got {other:?}"),
+                    })
+                    .map_err(|error| error.kind()),
+            );
+        }
+        assert_eq!(connection.close().await, CleanupOutcome::Clean);
+        server.await.unwrap();
+        items
+    })
+    .await
+    .expect("SSE failure and cleanup settle")
+}
+
+fn terminal_sse_server(
     listener: TcpListener,
+    chunks: Vec<Bytes>,
     mut headers_received: Option<tokio::sync::oneshot::Sender<()>>,
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
@@ -120,6 +194,7 @@ fn disconnect_server(
             .next()
             .unwrap();
         let mut posts = tokio::task::JoinSet::new();
+        let mut chunks = Some(chunks);
         while let Some(request) = connection.accept().await {
             let (request, mut respond) = request.unwrap();
             if request.method() == http::Method::POST {
@@ -134,9 +209,14 @@ fn disconnect_server(
                 });
             } else {
                 let mut stream = open_sse(&mut respond);
-                stream
-                    .send_data(Bytes::from_static(HTTP_DISCONNECT_CORPUS.as_bytes()), true)
-                    .unwrap();
+                let mut chunks = chunks
+                    .take()
+                    .expect("one stream opens")
+                    .into_iter()
+                    .peekable();
+                while let Some(chunk) = chunks.next() {
+                    stream.send_data(chunk, chunks.peek().is_none()).unwrap();
+                }
                 connection.graceful_shutdown();
             }
         }
@@ -152,7 +232,11 @@ fn disconnect_fixture_accepts_a_post_body_after_headers() {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let (headers_tx, headers_rx) = tokio::sync::oneshot::channel();
-        let server = disconnect_server(listener, Some(headers_tx));
+        let server = terminal_sse_server(
+            listener,
+            vec![HTTP_DISCONNECT_CORPUS.into()],
+            Some(headers_tx),
+        );
         let socket = tokio::net::TcpStream::connect(address).await.unwrap();
         let (mut client, connection) = h2::client::handshake(socket).await.unwrap();
         let driver = tokio::spawn(connection);

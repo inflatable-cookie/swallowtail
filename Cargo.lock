@@ -2259,6 +2259,7 @@ version = "0.9.0"
 dependencies = [
  "serde_json",
  "swallowtail-protocol-sse",
+ "swallowtail-testkit",
 ]
 
 [[package]]
@@ -2333,6 +2334,7 @@ dependencies = [
  "swallowtail-core",
  "swallowtail-protocol-sse",
  "swallowtail-runtime",
+ "swallowtail-testkit",
  "url",
  "zeroize",
 ]

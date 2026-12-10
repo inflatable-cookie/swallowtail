@@ -48,7 +48,7 @@ async fn connect_to(
         .await
 }
 
-async fn connect(transport: RemoteAcpTransport, endpoint: &Url) -> RemoteAcpConnection {
+pub(super) async fn connect(transport: RemoteAcpTransport, endpoint: &Url) -> RemoteAcpConnection {
     let plan = plan(transport);
     let target = EndpointRef::from_instance_target(plan.instance_target_ref());
     connect_to(&plan, target, endpoint).await.unwrap()

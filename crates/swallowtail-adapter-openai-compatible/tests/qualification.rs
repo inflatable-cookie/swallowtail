@@ -185,6 +185,38 @@ fn disconnect_fails_closed() {
 }
 
 #[test]
+fn malformed_sse_delivers_output_before_terminal_failure_and_join() {
+    block_on(async {
+        let facade = Facade::LLAMA;
+        let server = FakeServer::start(facade, vec![Reply::MalformedAfterOutput]);
+        let fixture = support::prepare(facade.preset, &server.base, &server.base);
+        let run = fixture.run(facade.model, "malformed", None);
+        let mut handle = run.start_run(fixture.services.clone()).await.unwrap();
+        let mut events = handle.take_events().unwrap();
+        assert_eq!(
+            events.next().await.unwrap().unwrap().kind(),
+            &RuntimeEventKind::Started
+        );
+        let mut output = String::new();
+        while let Some(event) = events.next().await {
+            let event = event.unwrap();
+            if event.kind() == &RuntimeEventKind::OutputDelta {
+                output.push_str(event.content().unwrap().as_str());
+            }
+        }
+        assert_eq!(output, facade.output);
+        let terminal = handle.take_terminal_outcome().unwrap().await;
+        assert!(
+            matches!(terminal.status(), TerminalStatus::ProviderFailed(error) if error.code().ends_with("stream_rejected"))
+        );
+        assert!(terminal.output().is_none());
+        assert_eq!(terminal.cleanup(), &CleanupOutcome::Clean);
+        assert_eq!(handle.close().await, CleanupOutcome::Clean);
+        server.finish();
+    });
+}
+
+#[test]
 fn active_run_deadline_joins_the_socket() {
     block_on(async {
         let facade = Facade::OLLAMA;

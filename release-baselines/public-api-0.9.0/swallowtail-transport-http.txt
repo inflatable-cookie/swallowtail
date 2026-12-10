@@ -74,9 +74,11 @@ impl core::fmt::Display for swallowtail_transport_http::SseDecodeError
 pub fn swallowtail_transport_http::SseDecodeError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct swallowtail_transport_http::SseDecoder
 impl swallowtail_transport_http::SseDecoder
+pub fn swallowtail_transport_http::SseDecoder::decode_chunk<'a>(&'a mut self, &'a [u8]) -> impl core::iter::traits::iterator::Iterator<Item = core::result::Result<swallowtail_transport_http::SseFrame, swallowtail_transport_http::SseDecodeError>> + 'a
 pub fn swallowtail_transport_http::SseDecoder::finish(self) -> core::result::Result<(), swallowtail_transport_http::SseDecodeError>
 pub fn swallowtail_transport_http::SseDecoder::new() -> Self
 pub fn swallowtail_transport_http::SseDecoder::push(&mut self, &[u8]) -> core::result::Result<alloc::vec::Vec<swallowtail_transport_http::SseFrame>, swallowtail_transport_http::SseDecodeError>
+pub fn swallowtail_transport_http::SseDecoder::with_event_limit(usize) -> Self
 impl core::default::Default for swallowtail_transport_http::SseDecoder
 pub fn swallowtail_transport_http::SseDecoder::default() -> Self
 impl core::ops::drop::Drop for swallowtail_transport_http::SseDecoder
@@ -84,6 +86,7 @@ pub fn swallowtail_transport_http::SseDecoder::drop(&mut self)
 impl swallowtail_transport_http::BodyDecoder for swallowtail_transport_http::SseDecoder
 pub type swallowtail_transport_http::SseDecoder::Error = swallowtail_transport_http::SseDecodeError
 pub type swallowtail_transport_http::SseDecoder::Item = swallowtail_transport_http::SseFrame
+pub fn swallowtail_transport_http::SseDecoder::decode_chunk<'a>(&'a mut self, &'a [u8]) -> impl core::iter::traits::iterator::Iterator<Item = core::result::Result<Self::Item, Self::Error>> + 'a
 pub fn swallowtail_transport_http::SseDecoder::finish(self) -> core::result::Result<(), Self::Error>
 pub fn swallowtail_transport_http::SseDecoder::push(&mut self, &[u8]) -> core::result::Result<alloc::vec::Vec<Self::Item>, Self::Error>
 pub struct swallowtail_transport_http::SseFrame
@@ -110,10 +113,12 @@ pub const swallowtail_transport_http::STREAM_CAPACITY: usize
 pub trait swallowtail_transport_http::BodyDecoder: core::marker::Send + 'static
 pub type swallowtail_transport_http::BodyDecoder::Error: core::marker::Send + 'static
 pub type swallowtail_transport_http::BodyDecoder::Item: core::marker::Send + 'static
+pub fn swallowtail_transport_http::BodyDecoder::decode_chunk<'a>(&'a mut self, &'a [u8]) -> impl core::iter::traits::iterator::Iterator<Item = core::result::Result<Self::Item, Self::Error>> + 'a where Self: core::marker::Sized
 pub fn swallowtail_transport_http::BodyDecoder::finish(self) -> core::result::Result<(), Self::Error>
 pub fn swallowtail_transport_http::BodyDecoder::push(&mut self, &[u8]) -> core::result::Result<alloc::vec::Vec<Self::Item>, Self::Error>
 impl swallowtail_transport_http::BodyDecoder for swallowtail_transport_http::SseDecoder
 pub type swallowtail_transport_http::SseDecoder::Error = swallowtail_transport_http::SseDecodeError
 pub type swallowtail_transport_http::SseDecoder::Item = swallowtail_transport_http::SseFrame
+pub fn swallowtail_transport_http::SseDecoder::decode_chunk<'a>(&'a mut self, &'a [u8]) -> impl core::iter::traits::iterator::Iterator<Item = core::result::Result<Self::Item, Self::Error>> + 'a
 pub fn swallowtail_transport_http::SseDecoder::finish(self) -> core::result::Result<(), Self::Error>
 pub fn swallowtail_transport_http::SseDecoder::push(&mut self, &[u8]) -> core::result::Result<alloc::vec::Vec<Self::Item>, Self::Error>

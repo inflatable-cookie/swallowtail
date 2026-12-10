@@ -129,37 +129,52 @@ impl SseDecoder {
     /// Creates a decoder bounded by [`DEFAULT_EVENT_LIMIT`] per event.
     #[must_use]
     pub fn new() -> Self {
+        Self::with_event_limit(DEFAULT_EVENT_LIMIT)
+    }
+
+    /// Creates a decoder with a byte limit per event, including its delimiter.
+    #[must_use]
+    pub fn with_event_limit(limit: usize) -> Self {
         Self {
-            framer: SseFramer::new(RecordLimit::Wire(DEFAULT_EVENT_LIMIT)),
+            framer: SseFramer::new(RecordLimit::Wire(limit)),
         }
     }
 
-    /// Accepts one transport chunk and returns every complete decoded frame.
+    /// Adds a chunk and returns its complete frames as a batch on success.
     ///
-    /// Frames without an event name or data payload (comments, keep-alive
-    /// noise, and blank separators) are skipped rather than surfaced.
+    /// Use [`Self::decode_chunk`] to retain frames decoded before a failure.
     ///
     /// # Errors
     ///
-    /// Returns a classified [`SseDecodeError`] when a frame is not UTF-8 or a
-    /// configured bound would be exceeded.
+    /// Returns the first invalid UTF-8 or event limit error in the chunk.
     pub fn push(&mut self, chunk: &[u8]) -> Result<Vec<SseFrame>, SseDecodeError> {
-        let mut raw_frames = Vec::new();
-        let mut remaining = chunk;
-        while let Some(frame) = self
-            .framer
-            .next_record(&mut remaining)
-            .map_err(framing_error)?
-        {
-            raw_frames.push(frame);
-        }
-        let mut frames = Vec::new();
-        for frame in raw_frames {
+        self.decode_chunk(chunk).collect()
+    }
+
+    /// Decodes a chunk in wire order, yielding any valid prefix before a terminal error.
+    ///
+    /// Drain the iterator before passing another chunk, and discard the decoder
+    /// after an error. Frames without an event name or data are skipped.
+    pub fn decode_chunk<'a>(
+        &'a mut self,
+        mut chunk: &'a [u8],
+    ) -> impl Iterator<Item = Result<SseFrame, SseDecodeError>> + 'a {
+        std::iter::from_fn(move || match self.next_frame(&mut chunk) {
+            Ok(frame) => frame.map(Ok),
+            Err(error) => {
+                chunk = &[];
+                Some(Err(error))
+            }
+        })
+    }
+
+    fn next_frame(&mut self, chunk: &mut &[u8]) -> Result<Option<SseFrame>, SseDecodeError> {
+        while let Some(frame) = self.framer.next_record(chunk).map_err(framing_error)? {
             if let Some(frame) = decode_frame(&frame)? {
-                frames.push(frame);
+                return Ok(Some(frame));
             }
         }
-        Ok(frames)
+        Ok(None)
     }
 
     /// Verifies that the stream ended outside a partial event.
@@ -179,6 +194,13 @@ impl BodyDecoder for SseDecoder {
 
     fn push(&mut self, chunk: &[u8]) -> Result<Vec<Self::Item>, Self::Error> {
         Self::push(self, chunk)
+    }
+
+    fn decode_chunk<'a>(
+        &'a mut self,
+        chunk: &'a [u8],
+    ) -> impl Iterator<Item = Result<Self::Item, Self::Error>> + 'a {
+        Self::decode_chunk(self, chunk)
     }
 
     fn finish(self) -> Result<(), Self::Error> {

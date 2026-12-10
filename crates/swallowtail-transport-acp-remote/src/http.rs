@@ -30,7 +30,7 @@ const HEADER_SESSION_ID: &str = "acp-session-id";
 
 enum StreamItem {
     Message { session: bool, text: String },
-    Failed,
+    Failed(RemoteAcpError),
 }
 
 struct HttpState {
@@ -163,8 +163,8 @@ pub(crate) async fn run(
                             }
                         }
                     }
-                    Ok(Some(StreamItem::Failed)) | Ok(None) => break Err(transport_error()),
-                    Err(error) => break Err(error),
+                    Ok(Some(StreamItem::Failed(error))) | Err(error) => break Err(error),
+                    Ok(None) => break Err(transport_error()),
                 }
             }
         }

@@ -50,9 +50,11 @@ stress_check_file() {
     printf 'stress summary missing or unparseable in %s: expected N/N stress run iterations: N passed\n' "$stress_file" >&2
     return 1
   fi
-  # Anchor to the end of the line: trailing text such as `, 1 failed`
-  # must fail, never satisfy the proof through a matching substring.
-  if [[ "$stress_match" =~ ([0-9]+)/([0-9]+)\ stress\ run\ iterations:\ ([0-9]+)\ passed[[:space:]]*$ ]]; then
+  # Anchor the whole line to the recognized Nextest summary shape:
+  # leading text other than the `Summary [...]` prefix and trailing text
+  # such as `, 1 failed` must both fail, never satisfy the proof through
+  # a matching substring.
+  if [[ "$stress_match" =~ ^[[:space:]]*Summary\ \[[^]]*\][[:space:]]+([0-9]+)/([0-9]+)\ stress\ run\ iterations:\ ([0-9]+)\ passed[[:space:]]*$ ]]; then
     stress_done=${BASH_REMATCH[1]}
     stress_total=${BASH_REMATCH[2]}
     stress_passed=${BASH_REMATCH[3]}

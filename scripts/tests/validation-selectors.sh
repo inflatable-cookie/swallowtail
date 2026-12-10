@@ -978,6 +978,11 @@ validation_expect_failure \
 validation_expect_failure \
   "stress run failed" \
   bash scripts/run-stress.sh --check scripts/tests/fixtures/stress-trailing.txt 10
+# Leading text that is not the Nextest `Summary [...]` prefix must not
+# satisfy the proof through a matching substring either.
+validation_expect_failure \
+  "stress run failed" \
+  bash scripts/run-stress.sh --check scripts/tests/fixtures/stress-leading.txt 10
 validation_expect_failure \
   "stress summary missing or unparseable" \
   bash scripts/run-stress.sh --check scripts/tests/fixtures/stress-missing.txt 10

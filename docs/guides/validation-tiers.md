@@ -56,12 +56,13 @@ effigy test:stress <package> <filter> [count]
 ```
 
 The selector runs Nextest stress through the Oxide route and fails unless
-the captured output contains the exact all-passed summary
-`N/N stress run iterations: N passed` with every iteration passed. A
-missing or unparseable summary fails closed, as does a total that disagrees
-with the requested count (default 10). The wrapper streams the Nextest
-output while it runs and then checks the saved log, so the proof is the
-parsed summary, not the exit status the child returned.
+the captured output ends in a Nextest summary line of the exact all-passed
+form `Summary [...] N/N stress run iterations: N passed` with every
+iteration passed. A missing summary, an unparseable summary, extra leading
+or trailing text on the summary line, or a total that disagrees with the
+requested count (default 10) all fail closed. The wrapper streams the
+Nextest output while it runs and then checks the saved log, so the proof is
+the parsed summary, not the exit status the child returned.
 
 ## Affected Archive Proof
 

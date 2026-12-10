@@ -332,7 +332,7 @@ mod tests {
                         event_sender.clone(),
                         pump_cancellation,
                         None,
-                        SharedExecMaterializations::new(ExecMaterializations::new(None, None)),
+                        SharedExecMaterializations::new(ExecMaterializations::new()),
                         parser,
                         services,
                     )
@@ -385,7 +385,7 @@ mod tests {
                         event_sender.clone(),
                         pump_cancellation,
                         None,
-                        SharedExecMaterializations::new(ExecMaterializations::new(None, None)),
+                        SharedExecMaterializations::new(ExecMaterializations::new()),
                         parser,
                         services,
                     )

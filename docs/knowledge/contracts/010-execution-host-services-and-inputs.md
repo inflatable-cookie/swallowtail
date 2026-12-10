@@ -445,11 +445,13 @@ redacts it from formatting, and fixes cleanup authority to `OperationScope`.
 `AttachmentService::release_file` is awaited after provider/process work and
 must finish removal before returning `Clean`.
 
-The runtime's bounded inline reader reserves reap custody before asking the
-host to materialize a file. The host task keeps the lease through the blocking
-read and awaited release. Dropping preparation, the last returned handle, or a
-pending release hands remaining work to the selected host under the original
-scope. A handoff records ownership transfer, with cleanup still pending.
+The runtime's bounded inline reader and file-lease materialization helpers
+(`materialize_attachment_file`, `materialize_schema_file`) reserve reap custody
+before asking the host to materialize a file. The host task keeps the lease
+through blocking reads, process startup, execution, and awaited release.
+Dropping preparation, startup, the last returned handle, or a pending release
+hands remaining work to the selected host under the original scope. A handoff
+records ownership transfer, with cleanup still pending.
 
 Count, size, media, representation, and transport limits participate in
 preflight. Temporary materialization and uploads belong to the operation scope

@@ -686,6 +686,70 @@ fn v2_interactive_turn_settlement_streams_deltas_tools_and_exact_per_step_usage(
 }
 
 #[test]
+fn semantic_event_overflow_terminates_as_runtime_failed_with_joined_cleanup() {
+    block_on(async {
+        let sid = "ses_created";
+        let mut events_batch = vec![v2_event(
+            "session.inbox.delivered",
+            json!({"sessionID":sid,"inboxID":"msg_turn_overflow"}),
+        )];
+        // EVENT_CAPACITY = 256: Started (1) + AssistantMessage Activity(Started) (1)
+        // + 254 OutputDelta (254) = 256; the 255th delta overflows.
+        for index in 0..256 {
+            events_batch.push(v2_event(
+                "session.text.delta",
+                json!({
+                    "sessionID": sid,
+                    "assistantMessageID": "msg_asst_1",
+                    "ordinal": 0,
+                    "delta": format!("d{index}"),
+                }),
+            ));
+        }
+        let mut initial = V2ServerState::default();
+        initial.prompt_events.push_back(events_batch);
+
+        let mut server = V2TestServer::start(initial);
+        let env = TestEnv::new(server.endpoint());
+        let attachment = env.probe().await;
+        let mut session = attachment
+            .open_session(
+                env.session_config("t-overflow", false, false, false),
+                env.services.clone(),
+            )
+            .await
+            .expect("session opens");
+        let mut turn = session
+            .start_turn(
+                turn_request("turn_overflow", "overflow"),
+                env.services.clone(),
+            )
+            .await
+            .expect("turn starts");
+        let events = turn.take_events().expect("event stream is available");
+        let terminal = turn
+            .take_terminal_outcome()
+            .expect("terminal outcome is available");
+        let close_services = env.services.clone();
+        let observed = swallowtail_testkit::assert_semantic_event_overflow_conformance(
+            events,
+            terminal,
+            Box::pin(async move {
+                let turn_cleanup = turn.close().await;
+                let session_cleanup = Box::new(session)
+                    .close(close_session_req(), close_services)
+                    .await;
+                turn_cleanup.merge(session_cleanup)
+            }),
+            256,
+        )
+        .await;
+        assert_eq!(observed.close_cleanup(), &CleanupOutcome::Clean);
+        server.shutdown();
+    });
+}
+
+#[test]
 fn v2_turn_fails_closed_when_step_usage_is_missing_or_duplicated() {
     block_on(async {
         let sid = "ses_created";

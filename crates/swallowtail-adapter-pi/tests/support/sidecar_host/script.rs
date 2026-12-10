@@ -220,6 +220,18 @@ pub(super) fn respond(
                         }),
                     );
                 }
+                SidecarScenario::SemanticOverflowOnOutputAvailable => {
+                    // EVENT_CAPACITY = 256:
+                    // Started (1) + agent_start->Progress (1) + 254 output_delta (254) = 256.
+                    // OutputAvailable in TurnEvents::finish on settled overflows.
+                    for index in 0..254 {
+                        output(
+                            state,
+                            json!({"type": "event", "event": "output_delta", "delta": format!("d{index}")}),
+                        );
+                    }
+                    settled(state, "stop");
+                }
                 SidecarScenario::Hold
                 | SidecarScenario::AbortRejected
                 | SidecarScenario::ResponseMismatch

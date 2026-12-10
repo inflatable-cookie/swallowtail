@@ -379,3 +379,40 @@ fn prepared_operations_keep_the_api_base_out_of_debug() {
     assert!(!format!("{catalogue:?}").contains(base));
     assert!(!format!("{run:?}").contains(base));
 }
+
+#[test]
+fn semantic_event_overflow_terminates_as_runtime_failed_with_joined_cleanup() {
+    block_on(async {
+        let server = FakeServer::start(
+            Facade::OLLAMA,
+            vec![
+                Reply::SemanticOverflowOnDelta,
+                Reply::SemanticOverflowOnOutputAvailable,
+            ],
+        );
+        let fixture = support::prepare(Facade::OLLAMA.preset, &server.base, &server.base);
+        for name in ["overflow-delta", "overflow-output-available"] {
+            let mut handle = fixture
+                .run(Facade::OLLAMA.model, name, None)
+                .start_run(fixture.services.clone())
+                .await
+                .unwrap();
+            let events = handle.take_events().unwrap();
+            let terminal = handle.take_terminal_outcome().unwrap();
+            let observed = swallowtail_testkit::assert_semantic_event_overflow_conformance(
+                events,
+                terminal,
+                handle.close(),
+                64,
+            )
+            .await;
+            assert!(matches!(
+                observed.terminal().status(),
+                TerminalStatus::RuntimeFailed(diagnostic)
+                    if diagnostic.code() == "swallowtail.event_buffer_rejected"
+            ));
+            assert_eq!(observed.terminal().cleanup(), &CleanupOutcome::Clean);
+        }
+        server.finish();
+    });
+}

@@ -113,6 +113,8 @@ pub(crate) enum Reply {
     WaitForCancel,
     MismatchedModel,
     Disconnect,
+    SemanticOverflowOnDelta,
+    SemanticOverflowOnOutputAvailable,
 }
 
 pub(crate) struct FakeServer {
@@ -282,6 +284,37 @@ fn send(stream: &mut TcpStream, facade: Facade, reply: Reply) {
                         .as_bytes(),
                 )
                 .unwrap();
+        }
+        Reply::SemanticOverflowOnDelta => {
+            // EVENT_CAPACITY is 64: Started (1) + 63 OutputDelta fills exact capacity,
+            // and the 64th OutputDelta overflows.
+            for index in 0..64 {
+                let frame = format!(
+                    "data: {{\"model\":\"{}\",\"choices\":[{{\"index\":0,\"delta\":{{\"content\":\"d{index}\"}}}}]}}\n\n",
+                    facade.model
+                );
+                if stream.write_all(frame.as_bytes()).is_err() {
+                    break;
+                }
+            }
+        }
+        Reply::SemanticOverflowOnOutputAvailable => {
+            // EVENT_CAPACITY is 64: Started (1) + 63 OutputDelta fills exact capacity,
+            // and OutputAvailable on [DONE] overflows.
+            for index in 0..63 {
+                let frame = format!(
+                    "data: {{\"model\":\"{}\",\"choices\":[{{\"index\":0,\"delta\":{{\"content\":\"d{index}\"}}}}]}}\n\n",
+                    facade.model
+                );
+                if stream.write_all(frame.as_bytes()).is_err() {
+                    break;
+                }
+            }
+            let done = format!(
+                "data: {{\"model\":\"{}\",\"choices\":[{{\"index\":0,\"delta\":{{}},\"finish_reason\":\"stop\"}}]}}\n\ndata: [DONE]\n\n",
+                facade.model
+            );
+            let _ = stream.write_all(done.as_bytes());
         }
         Reply::Catalogue => unreachable!(),
     }

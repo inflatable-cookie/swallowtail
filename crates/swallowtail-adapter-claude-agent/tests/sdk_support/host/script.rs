@@ -650,6 +650,30 @@ fn query(scenario: SdkScenario, state: &mut ProcessState, id: &str) {
                        "isError": false}),
             );
         }
+        SdkScenario::SemanticOverflowOnOutputAvailable => {
+            // EVENT_CAPACITY = 256:
+            // Started (1) + TurnStarted->Progress (1) + 126 * (Activity + OutputDelta) (252)
+            // + TurnEnded Usage (1) + TurnEnded Activity Completed (1) = 256 exact capacity.
+            // OutputAvailable in finish is event 257 and overflows.
+            for index in 0..126 {
+                push(
+                    state,
+                    json!({"type": "event", "event": "output_delta", "delta": format!("d{index}")}),
+                );
+            }
+            push(state, turn_ended_record(false, query_number));
+        }
+        SdkScenario::SemanticOverflowOnDelta => {
+            // EVENT_CAPACITY = 256:
+            // Started (1) + TurnStarted->Progress (1) + 127 * (Activity + OutputDelta) (254) = 256.
+            // The 128th output_delta overflows.
+            for index in 0..128 {
+                push(
+                    state,
+                    json!({"type": "event", "event": "output_delta", "delta": format!("d{index}")}),
+                );
+            }
+        }
         _ => {
             push(
                 state,

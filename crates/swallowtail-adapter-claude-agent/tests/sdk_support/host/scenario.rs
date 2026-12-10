@@ -167,6 +167,12 @@ pub(crate) enum SdkScenario {
     /// carrier tool. The turn ends only after the host answers that callback,
     /// so approval and denial both pass through the facade's callback exchange.
     RegisteredToolAdmission,
+    /// Fills the bounded semantic event buffer to exact capacity (256) before
+    /// `OutputAvailable` in `finish` overflows it.
+    SemanticOverflowOnOutputAvailable,
+    /// Fills the bounded semantic event buffer to exact capacity (256) and
+    /// overflows on the next `output_delta`.
+    SemanticOverflowOnDelta,
 }
 
 /// One host service that never answers, so a caller bound is the only thing

@@ -25,6 +25,7 @@ pub(crate) enum AppServerMode {
     HoldDynamicToolCall,
     RegisteredToolCall,
     MalformedNotification,
+    SemanticOverflow,
     DisconnectTurn,
     MismatchedTurnSession,
     SubstituteResume,

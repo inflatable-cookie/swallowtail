@@ -329,22 +329,28 @@ impl SdkActiveTurn {
         self.sequence.fetch_add(1, Ordering::SeqCst)
     }
 
-    fn finish(&self, status: TerminalStatus) {
+    fn finish(&self, mut status: TerminalStatus) {
         if self.finished.swap(true, Ordering::SeqCst) {
             return;
         }
         self.admission.abandon(CallbackAbandonment::TurnTerminated);
         let output = self.output.lock_unpoisoned().clone();
-        let mut outcome = TerminalOutcome::new(status, CleanupOutcome::NotApplicable);
-        if let Ok(content) = OperationContent::new(output)
-            && content.byte_len() != 0
-        {
+        let output = OperationContent::new(output)
+            .ok()
+            .filter(|content| content.byte_len() != 0);
+        if let Some(content) = output.as_ref() {
             let sequence = self.next_sequence();
-            let _ = self.events.send(RuntimeEvent::with_content(
+            if let Err(error) = self.events.send(RuntimeEvent::with_content(
                 sequence,
                 RuntimeEventKind::OutputAvailable,
                 content.clone(),
-            ));
+            )) && !matches!(status, TerminalStatus::RuntimeFailed(_))
+            {
+                status = TerminalStatus::RuntimeFailed(error.diagnostic().clone());
+            }
+        }
+        let mut outcome = TerminalOutcome::new(status, CleanupOutcome::NotApplicable);
+        if let Some(content) = output {
             outcome = outcome.with_output(content);
         }
         self.events.mark_terminal();

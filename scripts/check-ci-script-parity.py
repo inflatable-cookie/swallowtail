@@ -31,6 +31,10 @@ EFFIGY_ONLY: dict[str, str] = {
         "compile-only selector; check-research-number-collision.py imports it "
         "and CI runs that script"
     ),
+    "scripts/check-editorconfig-format.py": (
+        "text-layout check behind check:format:claude-agent-sdk-startup-lookup; "
+        "no hosted job runs that format selector"
+    ),
     "scripts/check-msrv.sh": (
         "local MSRV toolchain gate (package:msrv); the hosted rust-floor jobs "
         "call cargo +toolchain directly"

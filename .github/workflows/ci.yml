@@ -218,6 +218,7 @@ jobs:
           python3 scripts/tests/release-removals.py
           bash scripts/tests/validation-selectors.sh
           bash scripts/tests/format-selectors.sh
+          python3 scripts/tests/editorconfig-format.py
 
   docs-and-api:
     name: Documentation and semantic API

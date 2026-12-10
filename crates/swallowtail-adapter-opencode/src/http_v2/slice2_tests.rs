@@ -861,6 +861,17 @@ fn v2_png_attachment_is_encoded_validated_and_released() {
 
 #[test]
 fn v2_permission_and_form_callbacks_enforce_one_shot_ordered_answers_and_expiry() {
+    async fn within<T>(phase: &str, future: impl Future<Output = T>) -> T {
+        let clock = ThreadServices::new();
+        let deadline = clock.deadline_after(Duration::from_secs(15));
+        let timer = clock.wait_until(deadline);
+        futures_util::pin_mut!(future);
+        match futures_util::future::select(future, timer).await {
+            futures_util::future::Either::Left((result, _)) => result,
+            futures_util::future::Either::Right(_) => panic!("timed out waiting for {phase}"),
+        }
+    }
+
     block_on(async {
         let sid = "ses_created";
         let mut initial = V2ServerState::default();
@@ -950,22 +961,26 @@ fn v2_permission_and_form_callbacks_enforce_one_shot_ordered_answers_and_expiry(
 
         let mut server = V2TestServer::start(initial);
         let env = TestEnv::new(server.endpoint());
-        let attachment = env.probe().await;
-        let mut session = attachment
-            .open_session(
+        let attachment = within("probe", env.probe()).await;
+        let mut session = within(
+            "open session",
+            attachment.open_session(
                 env.session_config("cb", false, true, false),
                 env.services.clone(),
-            )
-            .await
-            .unwrap();
+            ),
+        )
+        .await
+        .unwrap();
 
-        let mut turn = session
-            .start_turn(
+        let mut turn = within(
+            "start turn",
+            session.start_turn(
                 turn_request("cb_turn", "run callbacks"),
                 env.services.clone(),
-            )
-            .await
-            .unwrap();
+            ),
+        )
+        .await
+        .unwrap();
         let mut events = turn.take_events().unwrap();
         let mut exchange = turn.take_callbacks().expect("callback exchange present");
         let mut requests = exchange.take_requests().unwrap();
@@ -973,7 +988,10 @@ fn v2_permission_and_form_callbacks_enforce_one_shot_ordered_answers_and_expiry(
         let terminal = turn.take_terminal_outcome().unwrap();
 
         // 1. Permission per_1: "always" must be refused locally; "once" succeeds.
-        let req1 = requests.next().await.unwrap().unwrap();
+        let req1 = within("permission per_1 request", requests.next())
+            .await
+            .unwrap()
+            .unwrap();
         assert_eq!(
             req1.provider_request_ref(),
             Some(&ProviderRequestRef::new("per_1").unwrap())
@@ -983,17 +1001,26 @@ fn v2_permission_and_form_callbacks_enforce_one_shot_ordered_answers_and_expiry(
             req1.turn_id().unwrap().clone(),
             CallbackResult::Success(CallbackPayload::new(br#"{"reply":"always"}"#, 1024).unwrap()),
         );
-        assert!(responder.respond(bad_always).await.is_err());
+        assert!(
+            within("reject always response", responder.respond(bad_always))
+                .await
+                .is_err()
+        );
 
         let ok_once = CallbackResponse::new(
             req1.callback_id().clone(),
             req1.turn_id().unwrap().clone(),
             CallbackResult::Success(CallbackPayload::new(br#"{"reply":"once"}"#, 1024).unwrap()),
         );
-        responder.respond(ok_once).await.unwrap();
+        within("per_1 response", responder.respond(ok_once))
+            .await
+            .unwrap();
 
         // 2. Permission per_2: Failure maps to deny-first reject.
-        let req2 = requests.next().await.unwrap().unwrap();
+        let req2 = within("permission per_2 request", requests.next())
+            .await
+            .unwrap()
+            .unwrap();
         let deny = CallbackResponse::new(
             req2.callback_id().clone(),
             req2.turn_id().unwrap().clone(),
@@ -1002,10 +1029,15 @@ fn v2_permission_and_form_callbacks_enforce_one_shot_ordered_answers_and_expiry(
                 detail: None,
             },
         );
-        responder.respond(deny).await.unwrap();
+        within("per_2 response", responder.respond(deny))
+            .await
+            .unwrap();
 
         // 3. Form frm_1: ordered correlation across single-choice and multiselect.
-        let req3 = requests.next().await.unwrap().unwrap();
+        let req3 = within("form frm_1 request", requests.next())
+            .await
+            .unwrap()
+            .unwrap();
         let user_input = match req3.kind() {
             CallbackRequestKind::HarnessUserInput(user_input) => user_input,
             other => panic!("expected HarnessUserInput, got {other:?}"),
@@ -1033,43 +1065,56 @@ fn v2_permission_and_form_callbacks_enforce_one_shot_ordered_answers_and_expiry(
             64 * 1024,
         )
         .unwrap();
-        responder
-            .respond(CallbackResponse::new(
+        within(
+            "frm_1 response",
+            responder.respond(CallbackResponse::new(
                 req3.callback_id().clone(),
                 req3.turn_id().unwrap().clone(),
                 CallbackResult::UserInput(form_answer),
-            ))
-            .await
-            .unwrap();
+            )),
+        )
+        .await
+        .unwrap();
 
         // 4. Form frm_2: Failure maps to DELETE /api/session/{id}/form/frm_2.
-        let req4 = requests.next().await.unwrap().unwrap();
-        responder
-            .respond(CallbackResponse::new(
+        let req4 = within("form frm_2 request", requests.next())
+            .await
+            .unwrap()
+            .unwrap();
+        within(
+            "frm_2 response",
+            responder.respond(CallbackResponse::new(
                 req4.callback_id().clone(),
                 req4.turn_id().unwrap().clone(),
                 CallbackResult::Failure {
                     kind: CallbackFailureKind::ConsumerFailed,
                     detail: None,
                 },
-            ))
-            .await
-            .unwrap();
+            )),
+        )
+        .await
+        .unwrap();
 
         // 5. Take frm_3, wait until form.cancelled has been processed (signaled by
         //    the subsequent text delta), and verify a late reply fails cleanly via
         //    expire_provider_request without hitting the server.
-        let req5 = requests.next().await.unwrap().unwrap();
+        let req5 = within("form frm_3 request", requests.next())
+            .await
+            .unwrap()
+            .unwrap();
         assert_eq!(
             req5.provider_request_ref(),
             Some(&ProviderRequestRef::new("frm_3").unwrap())
         );
-        loop {
-            let ev = events.next().await.unwrap().unwrap();
-            if matches!(ev.kind(), RuntimeEventKind::OutputDelta) {
-                break;
+        within("output after frm_3 cancellation", async {
+            loop {
+                let ev = events.next().await.unwrap().unwrap();
+                if matches!(ev.kind(), RuntimeEventKind::OutputDelta) {
+                    break;
+                }
             }
-        }
+        })
+        .await;
         let expired_user_input = match req5.kind() {
             CallbackRequestKind::HarnessUserInput(user_input) => user_input,
             other => panic!("expected HarnessUserInput for frm_3, got {other:?}"),
@@ -1085,14 +1130,16 @@ fn v2_permission_and_form_callbacks_enforce_one_shot_ordered_answers_and_expiry(
             64 * 1024,
         )
         .unwrap();
-        let expired_err = responder
-            .respond(CallbackResponse::new(
+        let expired_err = within(
+            "expired frm_3 response",
+            responder.respond(CallbackResponse::new(
                 req5.callback_id().clone(),
                 req5.turn_id().unwrap().clone(),
                 CallbackResult::UserInput(expired_answer),
-            ))
-            .await
-            .expect_err("reply to out-of-band cancelled form must fail cleanly");
+            )),
+        )
+        .await
+        .expect_err("reply to out-of-band cancelled form must fail cleanly");
         assert_eq!(
             expired_err.diagnostic().code(),
             "swallowtail.opencode.v2.callback_unknown_or_duplicate"
@@ -1106,9 +1153,12 @@ fn v2_permission_and_form_callbacks_enforce_one_shot_ordered_answers_and_expiry(
             "session.execution.succeeded",
             json!({"sessionID":sid}),
         ));
-        let outcome = terminal.await;
+        let outcome = within("terminal outcome", terminal).await;
         assert_eq!(outcome.status(), &TerminalStatus::Completed);
-        assert_eq!(turn.close().await, CleanupOutcome::Clean);
+        assert_eq!(
+            within("close turn", turn.close()).await,
+            CleanupOutcome::Clean
+        );
 
         let recorded = server.requests();
         assert!(recorded.iter().any(|(r, b)| {
@@ -1135,9 +1185,11 @@ fn v2_permission_and_form_callbacks_enforce_one_shot_ordered_answers_and_expiry(
                 .any(|(r, _)| r.contains("/form/frm_3/reply"))
         );
 
-        let _ = Box::new(session)
-            .close(close_session_req(), env.services.clone())
-            .await;
+        let _ = within(
+            "close session",
+            Box::new(session).close(close_session_req(), env.services.clone()),
+        )
+        .await;
         server.shutdown();
     });
 }

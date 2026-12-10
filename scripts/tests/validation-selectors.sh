@@ -6,6 +6,7 @@ cd "$validation_repo_root"
 
 source "$validation_repo_root/scripts/validation/archive.sh"
 source "$validation_repo_root/scripts/validation/path.sh"
+source "$validation_repo_root/scripts/validation/consumer-proof.sh"
 
 validation_scratch_base=${TMPDIR:-/tmp}
 while [[ "$validation_scratch_base" == */ && "$validation_scratch_base" != / ]]; do
@@ -854,6 +855,110 @@ validation_expect_failure \
     "$validation_nextest_fixture/metadata.json"
 rm -rf "$validation_nextest_fixture"
 
+# Consumer-proof selection is exact: an unknown name fails instead of
+# silently proving the known subset. The gate runs before any checkout
+# access, so these fixtures point the proof at an empty projects root.
+validation_consumer_projects=$(mktemp -d "${validation_scratch_base}/validation-consumer-projects.XXXXXXXX")
+validation_cleanup_paths+=("$validation_consumer_projects")
+validation_known_consumer=$(jq -r '.consumers[0].id' config/consumer-proof.json)
+validation_expect_failure \
+  "unknown consumer: no-such-consumer" \
+  env GITHUB_ACTIONS=false SWALLOWTAIL_OXIDE_EXEC_CHILD=1 \
+    SWALLOWTAIL_CONSUMER_PROJECTS_ROOT="$validation_consumer_projects" \
+    bash scripts/verify-consumers.sh no-such-consumer
+validation_expect_failure \
+  "unknown consumer: no-such-consumer" \
+  env GITHUB_ACTIONS=false SWALLOWTAIL_OXIDE_EXEC_CHILD=1 \
+    SWALLOWTAIL_CONSUMER_PROJECTS_ROOT="$validation_consumer_projects" \
+    bash scripts/verify-consumers.sh "$validation_known_consumer" no-such-consumer
+
+# The lock assertion proves resolved identity by name, source and version:
+# a registry fallback at the same version fails even though the original
+# git prefix is gone, as does a version drift with no source at all. A
+# patched name cargo dropped (stale lock entry, as bovine-desktop carries
+# for swallowtail-acp-client) carries no resolved identity, so it passes.
+validation_consumer_fixture=$(mktemp -d "${validation_scratch_base}/validation-consumer-lock.XXXXXXXX")
+validation_cleanup_paths+=("$validation_consumer_fixture")
+validation_tree_core=$(consumer_proof_crate_version "$validation_repo_root" swallowtail-core)
+cat >"$validation_consumer_fixture/pass.lock" <<EOF
+[[package]]
+name = "swallowtail-consumer-proof-fixture"
+version = "0.0.0"
+
+[[package]]
+name = "swallowtail-core"
+version = "$validation_tree_core"
+EOF
+cat >"$validation_consumer_fixture/registry.lock" <<EOF
+[[package]]
+name = "swallowtail-core"
+version = "$validation_tree_core"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+EOF
+cat >"$validation_consumer_fixture/other-git.lock" <<EOF
+[[package]]
+name = "swallowtail-core"
+version = "$validation_tree_core"
+source = "git+https://example.com/other/swallowtail#abc123"
+EOF
+cat >"$validation_consumer_fixture/version.lock" <<EOF
+[[package]]
+name = "swallowtail-core"
+version = "0.0.0"
+EOF
+cat >"$validation_consumer_fixture/unprovable.lock" <<EOF
+[[package]]
+name = "swallowtail-foreign"
+version = "1.2.3"
+EOF
+cat >"$validation_consumer_fixture/foreign-registry.lock" <<EOF
+[[package]]
+name = "swallowtail-foreign"
+version = "1.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+EOF
+consumer_proof_assert_local_identities \
+  "$validation_repo_root" "$validation_consumer_fixture/pass.lock" \
+  'swallowtail-core' || {
+  printf 'resolved-identity proof rejected a local lock\n' >&2
+  exit 1
+}
+validation_expect_failure \
+  "resolves from registry+https://github.com/rust-lang/crates.io-index, not this tree" \
+  consumer_proof_assert_local_identities \
+    "$validation_repo_root" "$validation_consumer_fixture/registry.lock" \
+    'swallowtail-core'
+validation_expect_failure \
+  "resolves from git+https://example.com/other/swallowtail" \
+  consumer_proof_assert_local_identities \
+    "$validation_repo_root" "$validation_consumer_fixture/other-git.lock" \
+    'swallowtail-core'
+validation_expect_failure \
+  "resolves as 0.0.0, not this tree's $validation_tree_core" \
+  consumer_proof_assert_local_identities \
+    "$validation_repo_root" "$validation_consumer_fixture/version.lock" \
+    'swallowtail-core'
+# A stale entry dropped by the resolver proves nothing and fails nothing.
+consumer_proof_assert_local_identities \
+  "$validation_repo_root" "$validation_consumer_fixture/pass.lock" \
+  'swallowtail-core
+swallowtail-acp-client' || {
+  printf 'resolved-identity proof rejected a dropped stale entry\n' >&2
+  exit 1
+}
+validation_expect_failure \
+  "swallowtail-foreign is in the consumer lock but not in this tree; cannot prove its identity" \
+  consumer_proof_assert_local_identities \
+    "$validation_repo_root" "$validation_consumer_fixture/unprovable.lock" \
+    'swallowtail-foreign'
+validation_expect_failure \
+  "resolves from registry+https://github.com/rust-lang/crates.io-index, not this tree" \
+  consumer_proof_assert_local_identities \
+    "$validation_repo_root" "$validation_consumer_fixture/foreign-registry.lock" \
+    'swallowtail-foreign'
+rm -rf "$validation_consumer_fixture"
+
 printf 'validation selector argument and archive-scope tests passed\n'
+printf 'consumer-proof selection and resolved-identity fixtures passed\n'
 
 python3 -B scripts/tests/nextest-filters.py

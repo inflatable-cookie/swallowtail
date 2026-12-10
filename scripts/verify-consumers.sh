@@ -8,6 +8,9 @@ set -euo pipefail
 #   scripts/verify-consumers.sh                 every consumer
 #   scripts/verify-consumers.sh soundcheck ...  named consumers only
 #
+# Named selection is exact: an unknown name fails instead of silently
+# proving the known subset.
+#
 # Each consumer is exported with `git archive` into a run-owned scratch root
 # and redirected to this tree with a `[patch]` override there. The consumer
 # checkouts are only read. Local-only: Bovine Desktop is a private repository.
@@ -16,6 +19,8 @@ set -euo pipefail
 
 release_repo_root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$release_repo_root"
+
+source "$release_repo_root/scripts/validation/consumer-proof.sh"
 
 if [[ ${GITHUB_ACTIONS:-} == "true" ]]; then
   printf 'consumer proof is local-only: it reads private sibling checkouts\n' >&2
@@ -67,6 +72,15 @@ proof_git_source=$(jq -r '.swallowtail_git_source' "$proof_data")
 proof_selected=("$@")
 proof_results=()
 proof_failed=0
+# Newline-separated Swallowtail crate names the last patch step redirected;
+# the lock assertion after each cargo command checks them by name, source
+# and version.
+proof_patch_names=
+
+proof_known_ids=$(jq -r '.consumers[].id' "$proof_data")
+if ((${#proof_selected[@]})) && ! consumer_proof_validate_selection "$proof_known_ids" "${proof_selected[@]}"; then
+  exit 2
+fi
 
 proof_wanted() {
   local id=$1
@@ -125,6 +139,7 @@ proof_patch_workspace() {
     printf 'no Swallowtail git packages in %s\n' "$lock" >&2
     return 1
   fi
+  proof_patch_names=$patch_names
   # Drop the locked git entries so Cargo resolves those names through the
   # patch; every other locked package keeps its pinned version.
   awk -v source="source = \"git+$proof_git_source" '
@@ -144,18 +159,6 @@ proof_patch_workspace() {
       fi
     done
   } >> "$manifest"
-}
-
-proof_assert_patched() {
-  local lock=$1
-  if grep -q "source = \"git+$proof_git_source" "$lock"; then
-    printf 'a Swallowtail package still resolves from git, not this tree:\n' >&2
-    awk -v source="source = \"git+$proof_git_source" '
-      /^name = / { name = $3 }
-      index($0, source) == 1 { print "  " name }
-    ' "$lock" >&2
-    return 1
-  fi
 }
 
 proof_install_courier() {
@@ -209,7 +212,7 @@ proof_cargo_workspace() {
     done < <(proof_field "$index" ".commands[$command_index][]")
     printf 'consumer proof: cargo %s\n' "${cargo_args[*]}"
     proof_cargo "$workspace" "$build/consumer" "" "${cargo_args[@]}" || return 1
-    proof_assert_patched "$workspace/Cargo.lock" || return 1
+    consumer_proof_assert_local_identities "$release_repo_root" "$workspace/Cargo.lock" "$proof_patch_names" || return 1
   done
 }
 
@@ -240,6 +243,8 @@ proof_staged_fixture() {
     return 1
   fi
   printf '%s\n' "$observed"
+  consumer_proof_assert_local_identities "$release_repo_root" "$staged/Cargo.lock" \
+    "$(proof_field "$index" '.swallowtail_crates[]')" || return 1
 }
 
 proof_count=$(jq '.consumers | length' "$proof_data")

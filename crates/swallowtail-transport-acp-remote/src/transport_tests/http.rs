@@ -1,6 +1,6 @@
 use super::{
-    NO_CLOSE_EVIDENCE, HTTP_CORPUS, HTTP_DISCONNECT_CORPUS, assert_initialize, channels, config, corpus_messages,
-    initialize, message, send,
+    HTTP_CORPUS, HTTP_DISCONNECT_CORPUS, NO_CLOSE_EVIDENCE, assert_initialize, channels, config,
+    corpus_messages, initialize, message, send,
 };
 use crate::RemoteAcpErrorKind;
 use crate::worker::WorkerCommand;

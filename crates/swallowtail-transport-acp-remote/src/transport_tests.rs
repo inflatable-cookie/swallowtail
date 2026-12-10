@@ -55,6 +55,7 @@ fn remote_transport_lifecycles_run_sequentially() {
     run_scenario(host::full_events_channel_delivers_terminal_error_on_next_event());
     run_scenario(close::connect_rejects_an_endpoint_the_plan_did_not_target());
     run_scenario(close::rejected_http_delete_reports_failed_cleanup());
+    run_scenario(close::closed_events_still_send_the_http_delete());
     run_scenario(close::close_with_undelivered_events_still_closes_the_websocket());
 }
 

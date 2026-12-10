@@ -28,8 +28,15 @@ url.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
+# The loopback agent for the `remote` branch's session proof.
+async-tungstenite.workspace = true
+bytes = "1"
 futures-executor.workspace = true
+http-body-util = { version = "0.1", features = ["channel"] }
+hyper = { version = "1", features = ["http2", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
 swallowtail-testkit.workspace = true
+tokio = { workspace = true, features = ["net", "rt", "sync", "time"] }
 
 [lints]
 workspace = true

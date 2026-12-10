@@ -1,6 +1,9 @@
 //! Plan-target binding and close evidence, driven through the public client.
 
-use super::{assert_initialize, host, http, initialize};
+use super::{
+    HTTP_CORPUS, NO_CLOSE_EVIDENCE, assert_initialize, channels, config, corpus_messages, host,
+    http, initialize, message, send,
+};
 use crate::{RemoteAcpClient, RemoteAcpConnectRequest, RemoteAcpConnection, RemoteAcpErrorKind};
 use async_tungstenite::tungstenite::Message as WebSocketMessage;
 use async_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
@@ -126,6 +129,46 @@ pub(super) async fn rejected_http_delete_reports_failed_cleanup() {
     }
 }
 
+/// HTTP delivery cannot block within the plan's bounds, so drive the worker with
+/// its event receiver already closed, as `close` leaves it: once for a `POST`
+/// reply and once for a stream event.
+pub(super) async fn closed_events_still_send_the_http_delete() {
+    for after_initialize in [false, true] {
+        let (endpoint, server, evidence) = http::portability_server().await;
+        let (mut commands, command_rx, event_tx, mut events, ready_tx, ready_rx) = channels().await;
+        let worker = tokio::spawn(crate::http::run(
+            config(endpoint, RemoteAcpTransport::StreamableHttpSse),
+            command_rx,
+            event_tx,
+            ready_tx,
+            None,
+            None,
+            &NO_CLOSE_EVIDENCE,
+        ));
+        ready_rx.await.unwrap().unwrap();
+        let session_new = corpus_messages(HTTP_CORPUS, "client_request").swap_remove(1);
+        if after_initialize {
+            send(&mut commands, initialize()).await;
+            assert_initialize(&message(&mut events, "HTTP initialize response arrives").await);
+        }
+        events.close();
+        let next = if after_initialize {
+            session_new
+        } else {
+            initialize()
+        };
+        send(&mut commands, next).await;
+        tokio::time::timeout(std::time::Duration::from_secs(10), worker)
+            .await
+            .expect("worker ends once events are refused")
+            .unwrap()
+            .expect("refused delivery closes the connection");
+        assert!(evidence.lock_unpoisoned().delete_seen);
+        server.abort();
+        let _ = server.await;
+    }
+}
+
 /// Closing with more events pending than the connection buffers must still send
 /// the close frame: the worker's blocked delivery is not a transport failure.
 pub(super) async fn close_with_undelivered_events_still_closes_the_websocket() {
@@ -178,8 +221,7 @@ pub(super) async fn close_with_undelivered_events_still_closes_the_websocket() {
     let endpoint = Url::parse(&format!("ws://{address}/acp")).unwrap();
     let mut connection = connect(RemoteAcpTransport::WebSocket, &endpoint).await;
     connection.send(initialize()).await.unwrap();
-    let parked =
-        tokio::time::timeout(std::time::Duration::from_secs(10), blocked.notified()).await;
+    let parked = tokio::time::timeout(std::time::Duration::from_secs(10), blocked.notified()).await;
     *crate::websocket::BLOCKED_EVENT_SEND_HOOK.lock_unpoisoned() = None;
     parked.expect("worker parks on a full events channel");
 

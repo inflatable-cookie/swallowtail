@@ -1,6 +1,6 @@
 use super::{
-    NO_CLOSE_EVIDENCE, WEBSOCKET_CORPUS, WEBSOCKET_DISCONNECT_CORPUS, assert_initialize, channels, config,
-    corpus_messages, initialize, message, send,
+    NO_CLOSE_EVIDENCE, WEBSOCKET_CORPUS, WEBSOCKET_DISCONNECT_CORPUS, assert_initialize, channels,
+    config, corpus_messages, initialize, message, send,
 };
 use crate::RemoteAcpErrorKind;
 use crate::worker::WorkerCommand;

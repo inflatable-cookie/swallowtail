@@ -1,4 +1,5 @@
-use super::support;
+use super::support::{self, NoTransport};
+use crate::{EndpointDescriptor, EndpointPreset};
 use futures_channel::oneshot;
 use futures_executor::block_on;
 use futures_util::future::{Either, join, select};
@@ -6,13 +7,11 @@ use std::future::{Future, pending};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use swallowtail_adapter_openai_compatible::{EndpointDescriptor, EndpointPreset};
 use swallowtail_core::EndpointAudience;
 use swallowtail_runtime::{
-    BlockingJob, BlockingWorkService, BoxFuture, CleanupOutcome, CredentialLease, CredentialRef,
-    CredentialService, Deadline, EndpointRef, ModelCatalogRequest, MonotonicInstant, NetworkGrant,
-    NetworkPolicyService, RequestId, RuntimeFailure, ScopeId, SecretLease, TerminalStatus,
-    TimeService,
+    BoxFuture, CleanupOutcome, CredentialLease, CredentialRef, CredentialService, Deadline,
+    EndpointRef, ModelCatalogRequest, MonotonicInstant, NetworkGrant, NetworkPolicyService,
+    RequestId, RuntimeFailure, ScopeId, SecretLease, TerminalStatus, TimeService,
 };
 use swallowtail_testkit::FakeClock;
 
@@ -90,18 +89,6 @@ impl CredentialService for Pause {
 
     fn release(&self, _lease: CredentialLease) -> BoxFuture<'static, CleanupOutcome> {
         panic!("pending acquisition issued no lease");
-    }
-}
-
-struct NoTransport;
-
-impl BlockingWorkService for NoTransport {
-    fn run(
-        &self,
-        _scope: ScopeId,
-        _job: BlockingJob,
-    ) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
-        panic!("the interrupted access stage must prevent transport");
     }
 }
 

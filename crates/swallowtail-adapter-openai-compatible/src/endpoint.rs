@@ -182,9 +182,25 @@ impl EndpointDescriptor {
             Some(EndpointPreset::KimiPlatform | EndpointPreset::AlibabaModelStudio)
         )
     }
+
+    #[cfg(test)]
+    pub(crate) fn loopback_fixture(self, base_url: &str) -> Result<Self, RuntimeFailure> {
+        let base = parse_base(base_url)?;
+        if base.scheme() != "http" || !loopback(&base) || base.path() != self.base.path() {
+            return Err(endpoint_invalid());
+        }
+        let port = base.port().ok_or_else(endpoint_invalid)?;
+        let audience = EndpointAudience::new(format!("fixture.loopback.{port}"))
+            .map_err(|_| endpoint_invalid())?;
+        Ok(Self {
+            base,
+            audience,
+            ..self
+        })
+    }
 }
 
-pub(crate) fn parse_base(value: &str) -> Result<Url, RuntimeFailure> {
+fn parse_base(value: &str) -> Result<Url, RuntimeFailure> {
     let mut url = Url::parse(value).map_err(|_| endpoint_invalid())?;
     if !matches!(url.scheme(), "http" | "https")
         || url.host().is_none()
@@ -200,20 +216,12 @@ pub(crate) fn parse_base(value: &str) -> Result<Url, RuntimeFailure> {
     Ok(url)
 }
 
-pub(crate) fn loopback(url: &Url) -> bool {
+fn loopback(url: &Url) -> bool {
     match url.host() {
         Some(Host::Ipv4(ip)) => ip.is_loopback(),
         Some(Host::Ipv6(ip)) => ip.is_loopback(),
         _ => false,
     }
-}
-
-pub(crate) fn validate_transport_base(value: &str) -> Result<Url, RuntimeFailure> {
-    let base = parse_base(value)?;
-    if base.scheme() != "https" && !loopback(&base) {
-        return Err(endpoint_invalid());
-    }
-    Ok(base)
 }
 
 fn workspace_host(host: &str) -> bool {

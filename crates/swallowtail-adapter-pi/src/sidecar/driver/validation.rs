@@ -197,6 +197,9 @@ pub(super) fn validate_turn(
     services: &HostServices,
     image_attachments: bool,
 ) -> Result<(), RuntimeFailure> {
+    if services.time().is_none() || services.task().is_none() {
+        return Err(plan_mismatch("turn host services"));
+    }
     if request.deadline().is_none() {
         return Err(unsupported("turn without a host deadline"));
     }

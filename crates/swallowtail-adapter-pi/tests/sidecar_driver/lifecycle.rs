@@ -9,8 +9,38 @@ use swallowtail_adapter_pi::PiSdkSidecarDriver;
 use swallowtail_core::CredentialRef;
 use swallowtail_runtime::{
     AttachmentDescriptor, AttachmentRef, AttachmentRole, CancellationAcknowledgement,
-    CleanupOutcome, EnvironmentRef, InteractiveSessionDriver, TerminalStatus,
+    CleanupOutcome, EnvironmentRef, HostServices, InteractiveSessionDriver, TerminalStatus,
 };
+
+#[test]
+fn turn_rejects_missing_host_ports_without_panicking() {
+    let host_id = make_host_id("pi.fixture.sdk-sidecar.turn-ports");
+    let fixture = SidecarFixtureHost::new(SidecarScenario::Complete);
+    let selected = sidecar_selection(host_id.clone());
+    let services = fixture.services(host_id.clone());
+    let mut session = block_on(driver(selected.credential.clone()).open_session(
+        selected.plan,
+        sidecar_open_request("sidecar-session-ports", selected.resource),
+        services.clone(),
+    ))
+    .expect("sidecar session opens");
+    let result = block_on(session.start_turn(
+        turn_request("sidecar-turn-ports", deadline()),
+        HostServices::new(host_id),
+    ));
+    let error = match result {
+        Err(error) => error,
+        Ok(_) => panic!("missing ports must be rejected"),
+    };
+    assert_eq!(
+        error.diagnostic().code(),
+        "swallowtail.pi.sdk-sidecar.request_plan_mismatch"
+    );
+    assert_eq!(
+        block_on(close_session(session, services)),
+        CleanupOutcome::Clean
+    );
+}
 
 #[test]
 fn native_abort_is_idempotent_and_resolves_cancelled() {

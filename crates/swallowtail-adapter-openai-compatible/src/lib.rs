@@ -10,6 +10,10 @@ mod prepared;
 mod run;
 mod wire;
 
+#[cfg(test)]
+#[path = "../tests/qualification.rs"]
+mod qualification;
+
 pub use endpoint::{EndpointAuthentication, EndpointDescriptor, EndpointPreset, ModelListing};
 pub use prepared::{
     PreparationInput, PreparedCatalogue, PreparedChat, PreparedRun, driver_descriptor, prepare,

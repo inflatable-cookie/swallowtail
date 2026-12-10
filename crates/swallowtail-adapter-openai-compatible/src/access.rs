@@ -5,12 +5,12 @@ use std::time::Duration;
 use swallowtail_core::PreflightPlan;
 use swallowtail_runtime::{
     BoxFuture, CleanupOutcome, CredentialLease, Deadline, DeadlineObservation, EndpointRef,
-    HostServices, ImmediateCancellation, RuntimeFailure, ScopeId, TimeService,
+    HostServices, ImmediateCancellation, NetworkGrant, RuntimeFailure, ScopeId, TimeService,
 };
 use swallowtail_transport_http::{HttpRequest, SecretHeader};
 
 pub(crate) struct Access<'a> {
-    transport_base: &'a str,
+    grant: NetworkGrant,
     services: &'a HostServices,
     lease: Option<CredentialLease>,
 }
@@ -105,8 +105,7 @@ impl<'a> Acquisition<'a> {
 
 impl<'a> Access<'a> {
     pub(crate) async fn acquire(
-        endpoint: &'a EndpointDescriptor,
-        transport_base: &'a str,
+        endpoint: &EndpointDescriptor,
         plan: &PreflightPlan,
         scope: &ScopeId,
         services: &'a HostServices,
@@ -135,7 +134,7 @@ impl<'a> Access<'a> {
         }
         endpoint.verify_grant(grant.authorized().as_driver_value())?;
         let mut access = Self {
-            transport_base,
+            grant,
             services,
             lease: None,
         };
@@ -144,13 +143,17 @@ impl<'a> Access<'a> {
             let lease = acquisition
                 .wait(async {
                     credentials
-                        .acquire(scope.clone(), reference.clone(), audience.clone())
+                        .acquire(
+                            scope.clone(),
+                            reference.clone(),
+                            access.grant.audience().clone(),
+                        )
                         .await
                 })
                 .await??;
             let valid = lease.scope() == scope
                 && lease.reference() == reference
-                && lease.audience() == audience
+                && lease.audience() == access.grant.audience()
                 && matches!(lease, CredentialLease::Secret(_));
             access.lease = Some(lease);
             if let Err(stop) = acquisition.check() {
@@ -169,21 +172,22 @@ impl<'a> Access<'a> {
         Ok(access)
     }
 
-    pub(crate) fn request(&self, request: HttpRequest) -> Result<HttpRequest, RuntimeFailure> {
-        if let Some(CredentialLease::Secret(key)) = &self.lease {
+    pub(crate) fn request(
+        &self,
+        request: HttpRequest,
+    ) -> Result<(&str, HttpRequest), RuntimeFailure> {
+        let request = if let Some(CredentialLease::Secret(key)) = &self.lease {
             let header = SecretHeader::bearer(key.expose_secret().to_vec()).map_err(|_| {
                 failure(
                     "swallowtail.openai_compatible.credential_invalid",
                     "The bearer credential could not be encoded",
                 )
             })?;
-            return Ok(request.with_secret_header(header));
-        }
-        Ok(request)
-    }
-
-    pub(crate) fn base_url(&self) -> &str {
-        self.transport_base
+            request.with_secret_header(header)
+        } else {
+            request
+        };
+        Ok((self.grant.authorized().as_driver_value(), request))
     }
 
     #[expect(

@@ -20,8 +20,9 @@ Choose a descriptor explicitly.
 The custom descriptor takes an exact approved base, audience, authentication
 mode, and listing posture. Bearer credentials require HTTPS. The attached
 local presets use a literal loopback address. Scoped host authorization must
-resolve the configured target to exactly the selected base. The driver
-verifies that grant before acquiring any credential.
+resolve the configured target to exactly the selected base. The driver sends
+requests to the verified grant URL and requires any bearer lease to match the
+grant's audience.
 
 The request uses one `user` message, `stream: true`, and an explicit output
 token maximum. Kimi uses `max_completion_tokens`. The other descriptors use
@@ -57,8 +58,10 @@ See the [prepared example](../../crates/swallowtail-adapter-openai-compatible/ex
 ## Qualify an exact endpoint release
 
 Run `effigy validate:chat-qualification` to exercise the scenario against
-fakes for all four presets ([Research 503](../research/503-compatible-chat-facade-evidence.md)). The hosted cases validate the real preset
-authority and use a loopback socket with fixture credentials. The live scenario needs
+fakes for all four presets ([Research 503](../research/503-compatible-chat-facade-evidence.md)).
+The hosted cases check the preset authority and exercise its wire behavior with
+test-only loopback descriptors. Each loopback request uses a grant for that
+listener and a fixture bearer lease for the grant's audience. The live scenario needs
 the exact official artifact or the dated hosted facade and the exact
 approved endpoint before it can qualify a live release under
 [Contract 029](../knowledge/contracts/029-interface-version-qualification-and-compatibility.md#currentness-by-tier--2026-12-07).

@@ -36,7 +36,6 @@ pub const fn swallowtail_adapter_openai_compatible::PreparedChat::endpoint(&self
 pub const fn swallowtail_adapter_openai_compatible::PreparedChat::instance(&self) -> &swallowtail_core::instance::ConfiguredInstance
 pub fn swallowtail_adapter_openai_compatible::PreparedChat::prepare_catalogue(&self, swallowtail_runtime::roles::basic::ModelCatalogRequest) -> core::result::Result<swallowtail_adapter_openai_compatible::PreparedCatalogue, swallowtail_runtime::preparation::PreparationFailure>
 pub fn swallowtail_adapter_openai_compatible::PreparedChat::prepare_run(&self, &swallowtail_core::instance::ModelRoute, &swallowtail_runtime::roles::basic::StructuredRunRequest) -> core::result::Result<swallowtail_adapter_openai_compatible::PreparedRun, swallowtail_runtime::preparation::PreparationFailure>
-pub fn swallowtail_adapter_openai_compatible::PreparedChat::with_transport_base(self, &str) -> core::result::Result<Self, swallowtail_runtime::failure::RuntimeFailure>
 pub struct swallowtail_adapter_openai_compatible::PreparedRun
 impl swallowtail_adapter_openai_compatible::PreparedRun
 pub const fn swallowtail_adapter_openai_compatible::PreparedRun::evidence(&self) -> &swallowtail_runtime::prepared_operation::PreparedOperationEvidence

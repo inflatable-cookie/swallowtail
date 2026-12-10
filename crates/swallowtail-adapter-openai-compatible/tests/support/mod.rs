@@ -1,13 +1,13 @@
+use crate::{
+    EndpointDescriptor, EndpointPreset, PreparationInput, PreparedChat, PreparedRun,
+    prepare as prepare_chat,
+};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::num::NonZeroU64;
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
-use swallowtail_adapter_openai_compatible::{
-    EndpointDescriptor, EndpointPreset, PreparationInput, PreparedChat, PreparedRun,
-    prepare as prepare_chat,
-};
 use swallowtail_core::{
     AccessProfile, AccessProfileId, AccessStatus, ConfiguredInstanceId, CredentialMechanism,
     CredentialState, EndpointAuthorization, EntitlementMetering, EntitlementState, ExecutionHostId,
@@ -16,13 +16,26 @@ use swallowtail_core::{
 };
 use swallowtail_host_local::{LocalProcessHost, LocalProcessLimits};
 use swallowtail_runtime::{
-    CredentialRef, CredentialService, Deadline, EndpointRef, HostServices, OperationContent,
-    OperationPolicy, PreparedAccessEvidence, RequestId, StructuredRunRequest,
+    BlockingJob, BlockingWorkService, BoxFuture, CredentialRef, CredentialService, Deadline,
+    EndpointRef, HostServices, OperationContent, OperationPolicy, PreparedAccessEvidence,
+    RequestId, RuntimeFailure, ScopeId, StructuredRunRequest,
 };
 use swallowtail_testkit::{FakeBlockingWorkService, FakeCredentialService};
 
 const FIXTURE_KEY: &str = "fixture-only-bearer-key";
 const SOCKET_BOUND: Duration = Duration::from_secs(7);
+
+pub(super) struct NoTransport;
+
+impl BlockingWorkService for NoTransport {
+    fn run(
+        &self,
+        _scope: ScopeId,
+        _job: BlockingJob,
+    ) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
+        panic!("access must stop before transport dispatch");
+    }
+}
 
 #[derive(Clone, Copy)]
 pub(crate) struct Facade {

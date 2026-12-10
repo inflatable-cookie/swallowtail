@@ -1,4 +1,3 @@
-use crate::endpoint::validate_transport_base;
 use crate::{
     EndpointAuthentication, EndpointDescriptor, ModelListing, ROUTE_ID, catalogue, failure, run,
     wire,
@@ -16,7 +15,6 @@ use swallowtail_runtime::{
     PreparedAccessEvidence, PreparedOperationEvidence, RunHandle, RuntimeFailure,
     StructuredRunRequest, base_requirements, build_plan,
 };
-use url::Url;
 
 const RUN_CAPABILITIES: [Capability; 3] = [
     Capability::StructuredRun,
@@ -86,7 +84,6 @@ fn host_requirements(role: DriverRole) -> Vec<HostServiceKind> {
 #[derive(Clone, Debug)]
 pub struct PreparedChat {
     endpoint: EndpointDescriptor,
-    transport_base: Option<Url>,
     instance: ConfiguredInstance,
     access: AccessProfile,
     evidence: PreparedAccessEvidence,
@@ -142,7 +139,6 @@ pub fn prepare(
     .build();
     Ok(PreparedChat {
         endpoint,
-        transport_base: None,
         instance,
         access: input.access,
         evidence: input.evidence,
@@ -163,24 +159,6 @@ impl PreparedChat {
         &self.endpoint
     }
 
-    /// Overrides the HTTP transport base URL while keeping the endpoint's
-    /// logical identity, audience, and host network-grant validation unchanged.
-    ///
-    /// # Errors
-    ///
-    /// Rejects malformed URLs or cleartext URLs outside loopback.
-    pub fn with_transport_base(mut self, base_url: &str) -> Result<Self, RuntimeFailure> {
-        self.transport_base = Some(validate_transport_base(base_url)?);
-        Ok(self)
-    }
-
-    fn transport_base_url(&self) -> String {
-        self.transport_base.as_ref().map_or_else(
-            || self.endpoint.base_url().to_owned(),
-            |url| url.as_str().to_owned(),
-        )
-    }
-
     /// Prepares a read-only model listing on the selected endpoint.
     ///
     /// # Errors
@@ -196,7 +174,6 @@ impl PreparedChat {
             evidence,
             request,
             endpoint: self.endpoint.clone(),
-            transport_base: self.transport_base_url(),
         })
     }
 
@@ -237,7 +214,6 @@ impl PreparedChat {
             evidence,
             request: request.clone(),
             endpoint: self.endpoint.clone(),
-            transport_base: self.transport_base_url(),
             body,
         })
     }
@@ -300,7 +276,6 @@ pub struct PreparedCatalogue {
     evidence: PreparedOperationEvidence,
     request: ModelCatalogRequest,
     endpoint: EndpointDescriptor,
-    transport_base: String,
 }
 
 impl PreparedCatalogue {
@@ -321,7 +296,6 @@ impl PreparedCatalogue {
     ) -> Result<Vec<ModelCatalogEntry>, RuntimeFailure> {
         catalogue::list(
             &self.endpoint,
-            &self.transport_base,
             self.evidence.plan(),
             &self.request,
             &services,
@@ -336,7 +310,6 @@ pub struct PreparedRun {
     evidence: PreparedOperationEvidence,
     request: StructuredRunRequest,
     endpoint: EndpointDescriptor,
-    transport_base: String,
     body: Vec<u8>,
 }
 
@@ -372,7 +345,6 @@ impl PreparedRun {
     ) -> Result<Box<dyn RunHandle>, RuntimeFailure> {
         run::start(
             &self.endpoint,
-            self.transport_base.clone(),
             self.evidence.plan(),
             &self.request,
             self.body.clone(),

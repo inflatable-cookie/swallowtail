@@ -6,3 +6,5 @@
 #![allow(missing_docs, reason = "integration-test crate, not documented API")]
 #[path = "../conformance_suite.rs"]
 mod conformance_suite;
+#[path = "../threaded_task_join.rs"]
+mod threaded_task_join;

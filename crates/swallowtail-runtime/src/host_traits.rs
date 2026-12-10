@@ -53,6 +53,15 @@ pub trait JoinedTask: Send {
     /// place; callers must then use their host-specific polling policy.
     fn register_waker(&self, _waker: &Waker) {}
 
+    /// Exposes a concrete handle for custody checks by its issuing task service.
+    ///
+    /// A handle that opts in lets its service validate private lifecycle
+    /// authority before transferring ownership. The default exposes no handle.
+    #[doc(hidden)]
+    fn as_any_mut(&mut self) -> Option<&mut dyn Any> {
+        None
+    }
+
     /// Transfers this task's worker to its exact owning host for later reaping.
     ///
     /// This is the handle-side half of [`ScopedTaskService::relinquish`].

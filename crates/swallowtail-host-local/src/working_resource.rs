@@ -1,6 +1,7 @@
 use crate::host::LocalProcessHost;
 use crate::output::failure;
 use std::fs;
+use std::path::Path;
 use swallowtail_runtime::{
     BoxFuture, CleanupOutcome, LeaseCleanupAuthority, MaterializedResourceRef, ResourceAccess,
     ResourceLease, ResourceRepresentation, RuntimeFailure, ScopeId, WorkingResourceRef,
@@ -23,13 +24,13 @@ impl WorkingResourceService for LocalProcessHost {
             filesystem_lease(
                 ResourceLease::consumer_owned(scope, reference, access, representation),
                 representation,
-                path,
+                &path,
             )
         } else if let Some(path) = scoped {
             filesystem_lease(
                 ResourceLease::operation_scoped(scope, reference, access, representation),
                 representation,
-                path,
+                &path,
             )
         } else {
             Err(failure(
@@ -56,22 +57,25 @@ impl WorkingResourceService for LocalProcessHost {
             ))
         } else {
             self.materialization
-                .create_directory("resource")
-                .and_then(|path| {
+                .create_directory_with("resource", |path| {
+                    filesystem_reference(representation, path)
+                })
+                .and_then(|(path, filesystem)| {
                     let reference = self
                         .materialization
                         .insert_working_resource(scope.clone(), path.clone());
                     if reference.is_err() {
                         let _ = fs::remove_dir_all(&path);
                     }
-                    reference.map(|reference| (reference, path))
-                })
-                .and_then(|(reference, path)| {
-                    filesystem_lease(
-                        ResourceLease::operation_scoped(scope, reference, access, representation),
-                        representation,
-                        path,
-                    )
+                    reference.map(|reference| {
+                        let lease = ResourceLease::operation_scoped(
+                            scope,
+                            reference,
+                            access,
+                            representation,
+                        );
+                        with_filesystem(lease, filesystem)
+                    })
                 })
         };
         Box::pin(async move { result })
@@ -91,10 +95,27 @@ impl WorkingResourceService for LocalProcessHost {
 fn filesystem_lease(
     lease: ResourceLease,
     representation: ResourceRepresentation,
-    path: std::path::PathBuf,
+    path: &Path,
 ) -> Result<ResourceLease, RuntimeFailure> {
+    filesystem_reference(representation, path).map(|filesystem| with_filesystem(lease, filesystem))
+}
+
+fn with_filesystem(
+    lease: ResourceLease,
+    filesystem: Option<MaterializedResourceRef>,
+) -> ResourceLease {
+    match filesystem {
+        Some(filesystem) => lease.with_filesystem(filesystem),
+        None => lease,
+    }
+}
+
+fn filesystem_reference(
+    representation: ResourceRepresentation,
+    path: &Path,
+) -> Result<Option<MaterializedResourceRef>, RuntimeFailure> {
     if representation != ResourceRepresentation::Filesystem {
-        return Ok(lease);
+        return Ok(None);
     }
     let value = path.to_str().ok_or_else(|| {
         failure(
@@ -108,5 +129,5 @@ fn filesystem_lease(
             "Local working-resource path cannot be passed to the selected driver",
         )
     })?;
-    Ok(lease.with_filesystem(materialized))
+    Ok(Some(materialized))
 }

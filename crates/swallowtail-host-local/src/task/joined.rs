@@ -1,4 +1,5 @@
-use super::reaper::ReapPermit;
+use super::{LocalScopedTaskService, reaper::ReapPermit};
+use std::any::Any;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::task::Waker;
@@ -122,12 +123,18 @@ impl JoinedTask for LocalJoinedTask {
         self.signal.register(waker);
     }
 
-    fn relinquish_to_host(
+    fn as_any_mut(&mut self) -> Option<&mut dyn Any> {
+        Some(self)
+    }
+}
+
+impl LocalJoinedTask {
+    pub(super) fn relinquish(
         &mut self,
-        execution_host_id: &ExecutionHostId,
+        service: &LocalScopedTaskService,
         scope: &ScopeId,
     ) -> Result<(), RuntimeFailure> {
-        if &self.execution_host_id != execution_host_id {
+        if &self.execution_host_id != service.execution_host_id() {
             return Err(task_failure(
                 "swallowtail.local_task.execution_host_mismatch",
                 "Local task belongs to a different execution host",
@@ -158,6 +165,17 @@ impl JoinedTask for LocalJoinedTask {
                 "Local task was not started under a reap reservation",
             )
         })?;
+        if !service
+            .reaper
+            .upgrade()
+            .is_some_and(|reaper| reap_permit.belongs_to(&reaper))
+        {
+            self.reap_permit = Some(reap_permit);
+            return Err(task_failure(
+                "swallowtail.local_task.reap_lifecycle_mismatch",
+                "Local task belongs to a different local host lifecycle",
+            ));
+        }
         let worker = self.worker.take().ok_or_else(|| {
             task_failure(
                 "swallowtail.local_task.already_relinquished",

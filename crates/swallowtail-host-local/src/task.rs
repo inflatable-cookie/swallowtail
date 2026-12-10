@@ -148,7 +148,16 @@ impl ScopedTaskService for LocalScopedTaskService {
                 "Local task ownership was already transferred",
             )
         })?;
-        joined_task.relinquish_to_host(&self.execution_host_id, scope)?;
+        let joined_task = joined_task
+            .as_any_mut()
+            .and_then(|handle| handle.downcast_mut::<LocalJoinedTask>())
+            .ok_or_else(|| {
+                task_failure(
+                    "swallowtail.local_task.relinquish_foreign",
+                    "Local task service cannot take custody of a foreign task",
+                )
+            })?;
+        joined_task.relinquish(self, scope)?;
         drop(task.take());
         Ok(TaskRelinquishOutcome::AcceptedForReap)
     }

@@ -140,6 +140,32 @@ fn temporary_resources_are_scope_bound_and_cleanup_authority_is_enforced() {
     drop(host);
 }
 
+#[cfg(unix)]
+#[test]
+fn unrepresentable_temporary_filesystem_lease_leaves_no_directory() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt as _;
+
+    let scratch = ScratchDir::new("swallowtail-local-services");
+    let materialized = scratch.path().join(OsStr::from_bytes(b"materialized-\xff"));
+    let host = LocalProcessHost::builder(LocalProcessLimits::default())
+        .with_temporary_root(&materialized)
+        .build();
+
+    assert_failure_code(
+        block_on(host.create_temporary(
+            scope("unrepresentable"),
+            ResourceAccess::ReadWrite,
+            ResourceRepresentation::Filesystem,
+        )),
+        "swallowtail.local_materialization.resource_path_not_utf8",
+    );
+    assert!(
+        !materialized.exists() || entry_count(&materialized) == 0,
+        "a failed lease must leave no working directory while its host is alive"
+    );
+}
+
 #[test]
 fn unapproved_and_oversized_inputs_fail_without_leaving_materializations() {
     let root = ScratchDir::new("swallowtail-local-services");

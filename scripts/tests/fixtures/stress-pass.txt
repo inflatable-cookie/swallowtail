@@ -1,0 +1,3 @@
+running 3 tests (binary: swallowtail-core)
+.......
+Summary [seed 424242] 10/10 stress run iterations: 10 passed

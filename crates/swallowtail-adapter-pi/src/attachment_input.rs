@@ -96,7 +96,6 @@ mod tests {
     use super::{AttachmentFailureNamespace, prepare_attachment};
     use std::future::Future;
     use std::io::Write;
-    use std::path::PathBuf;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::task::{Context, Poll, Waker};
@@ -120,31 +119,21 @@ mod tests {
         panic!("fixture future did not resolve within bounded polls");
     }
 
-    /// A fixture directory under the process temp dir, removed on drop.
-    struct FixtureDirectory(PathBuf);
+    /// A fixture directory under the active test temp root, removed on drop.
+    struct FixtureDirectory(swallowtail_testkit::ScratchDir);
 
     impl FixtureDirectory {
         fn new(name: &str) -> Self {
-            let path = std::env::temp_dir().join(format!(
-                "swallowtail-pi-attachment-input-{}-{name}",
-                std::process::id()
-            ));
-            let _ = std::fs::remove_dir_all(&path);
-            std::fs::create_dir_all(&path).expect("fixture directory creates");
-            Self(path)
+            Self(swallowtail_testkit::ScratchDir::new(&format!(
+                "swallowtail-pi-attachment-input-{name}"
+            )))
         }
 
         fn file(&self, name: &str, bytes: &[u8]) -> String {
-            let path = self.0.join(name);
+            let path = self.0.path().join(name);
             let mut file = std::fs::File::create(&path).expect("fixture file creates");
             file.write_all(bytes).expect("fixture file writes");
             path.to_string_lossy().into_owned()
-        }
-    }
-
-    impl Drop for FixtureDirectory {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
         }
     }
 

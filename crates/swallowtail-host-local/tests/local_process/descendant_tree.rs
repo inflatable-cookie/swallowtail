@@ -20,23 +20,25 @@ fn host_tree_termination_reaches_the_native_grandchild() {
     let (host, executable, environment, resource) = fixture_host(
         "sidecar-with-native-descendant",
         LocalProcessLimits::default(),
-        &resource_directory,
+        resource_directory.path(),
     );
     let process = start(&host, request(&executable, &environment, &resource))
         .expect("sidecar fixture starts");
-    await_marker(&resource_directory, "descendant-started");
+    await_marker(resource_directory.path(), "descendant-started");
 
     // The sidecar is still running: only the host's tree authority can reach
     // the descendant the SDK launched.
     block_on(process.force_stop()).expect("host terminates the descendant tree");
     let _ = block_on(process.wait());
-    let descendant_pid = await_pid(&resource_directory);
+    let descendant_pid = await_pid(resource_directory.path());
     await_process_exit(descendant_pid);
     assert!(
-        !resource_directory.join("descendant-survived").exists(),
+        !resource_directory
+            .path()
+            .join("descendant-survived")
+            .exists(),
         "the native descendant must not survive host tree termination"
     );
-    std::fs::remove_dir_all(resource_directory).expect("fixture resource is removed");
 }
 
 #[test]
@@ -58,11 +60,14 @@ fn a_nearest_child_join_without_host_tree_ownership_leaves_the_descendant_runnin
         .expect("control sidecar starts");
     let control_exit = control.wait().expect("the nearest child joins");
     assert!(control_exit.success(), "the nearest child exited cleanly");
-    await_marker(&control_directory, "descendant-started");
-    std::fs::write(control_directory.join("descendant-release"), b"release")
-        .expect("control releases the descendant");
-    await_marker(&control_directory, "descendant-survived");
-    std::fs::remove_dir_all(control_directory).expect("control resource is removed");
+    await_marker(control_directory.path(), "descendant-started");
+    std::fs::write(
+        control_directory.path().join("descendant-release"),
+        b"release",
+    )
+    .expect("control releases the descendant");
+    await_marker(control_directory.path(), "descendant-survived");
+    drop(control_directory);
 
     // The host-owned launch recipe covers the same topology: the descendant
     // is enrolled in the tree and never reaches its survival marker.
@@ -70,19 +75,21 @@ fn a_nearest_child_join_without_host_tree_ownership_leaves_the_descendant_runnin
     let (host, executable, environment, resource) = fixture_host(
         "sidecar-exits-with-native-descendant",
         LocalProcessLimits::default(),
-        &resource_directory,
+        resource_directory.path(),
     );
     let process = start(&host, request(&executable, &environment, &resource))
         .expect("sidecar fixture starts");
-    await_marker(&resource_directory, "descendant-started");
+    await_marker(resource_directory.path(), "descendant-started");
     let _ = block_on(process.wait());
-    let descendant_pid = await_pid(&resource_directory);
+    let descendant_pid = await_pid(resource_directory.path());
     await_process_exit(descendant_pid);
     assert!(
-        !resource_directory.join("descendant-survived").exists(),
+        !resource_directory
+            .path()
+            .join("descendant-survived")
+            .exists(),
         "host tree ownership, not the nearest-child join, is what stopped the descendant"
     );
-    std::fs::remove_dir_all(resource_directory).expect("fixture resource is removed");
 }
 
 fn await_pid(directory: &Path) -> u32 {

@@ -11,7 +11,6 @@ use serde_json::{Value, json};
 use server::{Gate, SessionRecord, V2ServerState, V2TestServer, v2_event};
 use std::io::Write;
 use std::num::{NonZeroU32, NonZeroU64};
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
@@ -301,33 +300,22 @@ impl TestEnv {
 }
 
 struct TempPng {
-    dir: PathBuf,
+    _dir: swallowtail_testkit::ScratchDir,
     path: String,
 }
 
 impl TempPng {
     fn new(name: &str) -> Self {
-        let base = std::env::var_os("NUCLEUS_TEST_TMPDIR")
-            .map(PathBuf::from)
-            .unwrap_or_else(std::env::temp_dir);
-        let dir = base.join(format!("swallowtail-v2-png-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("temp png dir creates");
-        let file_path = dir.join("fixture.png");
+        let dir = swallowtail_testkit::ScratchDir::new(&format!("swallowtail-v2-png-{name}"));
+        let file_path = dir.path().join("fixture.png");
         let mut file = std::fs::File::create(&file_path).expect("temp png creates");
         // Minimal valid PNG header bytes.
         file.write_all(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
             .expect("temp png writes");
         Self {
-            dir,
+            _dir: dir,
             path: file_path.to_string_lossy().into_owned(),
         }
-    }
-}
-
-impl Drop for TempPng {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
     }
 }
 

@@ -8,7 +8,6 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use swallowtail_adapter_pi::prepare_pi_sdk_sidecar_session;
 use swallowtail_adapter_pi::sidecar::{
     PI_SDK_SIDECAR_ENTRY_FILE, PI_SDK_SIDECAR_V2_ENTRY_FILE, PiSdkSidecarWire,
@@ -230,6 +229,7 @@ fn prompt(id: &str, text: &str) -> TurnRequest {
 struct NodeFixture {
     node: PathBuf,
     version: String,
+    _scratch: swallowtail_testkit::ScratchDir,
     root: PathBuf,
     leases: SidecarFixtureHost,
 }
@@ -254,18 +254,13 @@ impl NodeFixture {
             matches!(version.as_str(), "22.23.2" | "22.23.3"),
             "real Node sidecar proof requires Node 22.23.2 or 22.23.3, found {version}",
         );
-        static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let root = std::env::temp_dir().join(format!(
-            "swallowtail-pi-wire-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed),
-        ));
-        std::fs::create_dir(&root).unwrap();
-        let root = root.canonicalize().unwrap();
+        let scratch = swallowtail_testkit::ScratchDir::new("swallowtail-pi-wire");
+        let root = scratch.path().canonicalize().unwrap();
         std::fs::write(root.join("session"), "").unwrap();
         Self {
             node,
             version,
+            _scratch: scratch,
             root,
             leases: SidecarFixtureHost::new(SidecarScenario::Complete),
         }
@@ -410,12 +405,6 @@ impl NodeFixture {
         };
         assert_eq!(self.leases.cleanup_events(), expected);
         assert!(self.leases.observed_process_exit().is_some());
-    }
-}
-
-impl Drop for NodeFixture {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.root);
     }
 }
 

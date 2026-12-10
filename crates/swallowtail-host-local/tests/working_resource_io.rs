@@ -1,21 +1,19 @@
 use futures_executor::block_on;
 use std::fs;
 use std::num::NonZeroUsize;
-use std::sync::atomic::{AtomicU64, Ordering};
 use swallowtail_host_local::{LocalProcessHost, LocalProcessLimits};
 use swallowtail_runtime::{
     ResourceAccess, ResourceRepresentation, ScopeId, WorkingResourceIoService,
     WorkingResourceLocator, WorkingResourceReadRequest, WorkingResourceRef, WorkingResourceService,
     WorkingResourceText, WorkingResourceWriteRequest,
 };
-
-static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(1);
+use swallowtail_testkit::ScratchDir;
 
 #[test]
 fn reads_stay_bounded_by_the_approved_canonical_root() {
-    let fixture = fixture_root();
-    let root = fixture.join("workspace");
-    let outside = fixture.join("outside.txt");
+    let fixture = ScratchDir::new("swallowtail-working-resource-io");
+    let root = fixture.path().join("workspace");
+    let outside = fixture.path().join("outside.txt");
     fs::create_dir_all(root.join("src")).expect("fixture directory is created");
     fs::write(root.join("src/lib.rs"), "one\ntwo\nthree\n").expect("fixture source is written");
     fs::write(&outside, "private outside text").expect("outside fixture is written");
@@ -70,17 +68,15 @@ fn reads_stay_bounded_by_the_approved_canonical_root() {
             "swallowtail.local_resource_io.boundary_rejected"
         );
     }
-
-    fs::remove_dir_all(&fixture).expect("fixture cleanup succeeds");
 }
 
 #[test]
 fn writes_replace_or_create_regular_files_inside_the_approved_root() {
-    let fixture = fixture_root();
-    let root = fixture.join("workspace");
+    let fixture = ScratchDir::new("swallowtail-working-resource-io");
+    let root = fixture.path().join("workspace");
     fs::create_dir_all(root.join("src")).expect("fixture directory is created");
     fs::write(root.join("src/existing.rs"), "old").expect("fixture source is written");
-    let outside = fixture.join("outside.txt");
+    let outside = fixture.path().join("outside.txt");
     fs::write(&outside, "outside").expect("outside fixture is written");
     #[cfg(unix)]
     std::os::unix::fs::symlink(&outside, root.join("src/escaped-link"))
@@ -145,14 +141,12 @@ fn writes_replace_or_create_regular_files_inside_the_approved_root() {
             "swallowtail.local_resource_io.boundary_rejected"
         );
     }
-
-    fs::remove_dir_all(&fixture).expect("fixture cleanup succeeds");
 }
 
 #[test]
 fn writes_create_nested_relative_parents_inside_the_approved_root() {
-    let fixture = fixture_root();
-    let root = fixture.join("workspace");
+    let fixture = ScratchDir::new("swallowtail-working-resource-io");
+    let root = fixture.path().join("workspace");
     fs::create_dir_all(&root).expect("fixture directory is created");
     let reference = WorkingResourceRef::new("workspace.nested-write").expect("valid reference");
     let scope = ScopeId::new("working-resource-nested-write").expect("valid scope");
@@ -179,15 +173,15 @@ fn writes_create_nested_relative_parents_inside_the_approved_root() {
         fs::read_to_string(root.join(".claude/skills/example/SKILL.md")).expect("file is readable"),
         "nested skill"
     );
-    fs::remove_dir_all(&fixture).expect("fixture cleanup succeeds");
 }
 
 #[cfg(unix)]
 #[test]
 fn temporary_material_is_private_on_a_shared_configured_root() {
     use std::os::unix::fs::PermissionsExt;
-    let fixture = fixture_root();
-    fs::create_dir_all(&fixture).expect("shared root is created");
+    let scratch = ScratchDir::new("swallowtail-working-resource-io");
+    let fixture = scratch.path().join("shared-root");
+    fs::create_dir(&fixture).expect("shared root is created");
     fs::set_permissions(&fixture, fs::Permissions::from_mode(0o777))
         .expect("shared root is world-accessible");
     let host = LocalProcessHost::builder(LocalProcessLimits::default())
@@ -248,13 +242,4 @@ fn temporary_material_is_private_on_a_shared_configured_root() {
             & 0o777,
         0o600
     );
-    fs::remove_dir_all(&fixture).expect("fixture cleanup succeeds");
-}
-
-fn fixture_root() -> std::path::PathBuf {
-    let sequence = NEXT_FIXTURE.fetch_add(1, Ordering::SeqCst);
-    std::env::temp_dir().join(format!(
-        "swallowtail-working-resource-io-{}-{sequence}",
-        std::process::id()
-    ))
 }

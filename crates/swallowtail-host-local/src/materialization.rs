@@ -337,21 +337,12 @@ mod tests {
     use super::{create_or_replace_private_file, create_private_directory};
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
-    use std::sync::atomic::{AtomicU64, Ordering};
-
-    static SEQUENCE: AtomicU64 = AtomicU64::new(1);
-
-    fn fixture_path(label: &str) -> std::path::PathBuf {
-        let sequence = SEQUENCE.fetch_add(1, Ordering::SeqCst);
-        std::env::temp_dir().join(format!(
-            "swallowtail-private-create-{label}-{}-{sequence}",
-            std::process::id()
-        ))
-    }
+    use swallowtail_testkit::ScratchDir;
 
     #[test]
     fn private_helpers_create_directories_and_files_with_exact_modes() {
-        let directory = fixture_path("dir");
+        let scratch = ScratchDir::new("swallowtail-private-create");
+        let directory = scratch.path().join("dir");
         let file = directory.join("mcp.json");
         create_private_directory(&directory).expect("private directory is created");
         create_or_replace_private_file(&file, b"secret-bearer").expect("private file is created");
@@ -365,7 +356,6 @@ mod tests {
             .permissions()
             .mode()
             & 0o777;
-        let _ = fs::remove_dir_all(&directory);
         assert_eq!(dir_mode, 0o700);
         assert_eq!(file_mode, 0o600);
     }
@@ -373,7 +363,8 @@ mod tests {
     #[test]
     fn private_file_create_does_not_write_into_a_preexisting_shared_inode() {
         use std::io::Read;
-        let parent = fixture_path("shared-parent");
+        let scratch = ScratchDir::new("swallowtail-private-create");
+        let parent = scratch.path().join("shared-parent");
         fs::create_dir(&parent).expect("shared parent is created");
         fs::set_permissions(&parent, fs::Permissions::from_mode(0o777))
             .expect("shared parent is world-accessible");
@@ -393,7 +384,6 @@ mod tests {
         let mut held_content = Vec::new();
         held.read_to_end(&mut held_content)
             .expect("held descriptor is still readable");
-        let _ = fs::remove_dir_all(&parent);
         assert_eq!(file_mode, 0o600);
         assert_eq!(new_content, b"secret-bearer");
         assert_eq!(held_content, b"attacker-held");
@@ -401,7 +391,8 @@ mod tests {
 
     #[test]
     fn private_directory_create_does_not_adopt_a_preexisting_shared_directory() {
-        let directory = fixture_path("shared-dir");
+        let scratch = ScratchDir::new("swallowtail-private-create");
+        let directory = scratch.path().join("shared-dir");
         fs::create_dir(&directory).expect("shared directory is planted");
         fs::set_permissions(&directory, fs::Permissions::from_mode(0o777))
             .expect("shared directory is world-accessible");
@@ -412,7 +403,6 @@ mod tests {
             .permissions()
             .mode()
             & 0o777;
-        let _ = fs::remove_dir_all(&directory);
         assert_eq!(dir_mode, 0o777);
         assert_eq!(
             error.diagnostic().code(),

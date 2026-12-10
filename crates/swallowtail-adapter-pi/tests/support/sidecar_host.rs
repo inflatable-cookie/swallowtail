@@ -13,6 +13,7 @@ use swallowtail_runtime::{
     BoxFuture, CleanupOutcome, HostServices, MaterializedFileRef, ProcessExit, ProcessOutputChunk,
     ProcessRequest, RuntimeFailure, ScopeId,
 };
+use swallowtail_testkit::ScratchDir;
 use task_time::FixtureTaskService;
 
 /// Large named hang guard for fixture waits that must resolve through
@@ -99,6 +100,7 @@ struct Shared {
     time: Mutex<TimeState>,
     task_spawns: AtomicUsize,
     guardian_transfers: AtomicUsize,
+    scratch_files: Mutex<BTreeMap<String, ScratchDir>>,
 }
 
 #[derive(Default)]
@@ -163,6 +165,7 @@ impl SidecarFixtureHost {
                 time: Mutex::new(TimeState::default()),
                 task_spawns: AtomicUsize::new(0),
                 guardian_transfers: AtomicUsize::new(0),
+                scratch_files: Mutex::new(BTreeMap::new()),
             }),
             scenario,
             held_command: None,
@@ -455,24 +458,35 @@ impl AttachmentService for SidecarFixtureHost {
         scope: ScopeId,
         descriptor: AttachmentDescriptor,
     ) -> BoxFuture<'static, Result<AttachmentFileLease, RuntimeFailure>> {
-        let path = std::env::temp_dir().join(format!(
-            "swallowtail-pi-sidecar-{}-{}.png",
-            std::process::id(),
-            descriptor.reference().as_host_value()
-        ));
+        let scratch = ScratchDir::new("swallowtail-pi-sidecar");
+        let path = scratch.path().join("attachment.png");
+        let path_string = path.to_string_lossy().into_owned();
         let result = std::fs::write(&path, b"\x89PNG\r\n\x1a\n").map_err(|_| fixture_failure());
+        if result.is_ok() {
+            self.shared
+                .scratch_files
+                .lock()
+                .expect("sidecar fixture scratch lock poisoned")
+                .insert(path_string.clone(), scratch);
+        }
         Box::pin(async move {
             result?;
             Ok(AttachmentFileLease::operation_scoped(
                 scope,
                 descriptor.reference().clone(),
-                MaterializedFileRef::new(path.to_string_lossy()).map_err(|_| fixture_failure())?,
+                MaterializedFileRef::new(path_string).map_err(|_| fixture_failure())?,
             ))
         })
     }
 
     fn release_file(&self, lease: AttachmentFileLease) -> BoxFuture<'static, CleanupOutcome> {
-        let _ = std::fs::remove_file(lease.file().as_driver_value());
+        let file_path = lease.file().as_driver_value();
+        let _ = std::fs::remove_file(file_path);
+        self.shared
+            .scratch_files
+            .lock()
+            .expect("sidecar fixture scratch lock poisoned")
+            .remove(file_path);
         self.shared
             .cleanup
             .lock()

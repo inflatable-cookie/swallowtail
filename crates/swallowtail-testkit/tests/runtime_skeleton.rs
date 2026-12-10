@@ -369,3 +369,25 @@ fn portable_schema_is_transport_only_and_redacted() {
     assert_eq!(too_large.maximum(), 4);
     assert_eq!(too_large.actual(), 5);
 }
+
+// Covers swallowtail_runtime::read_bounded_attachment's positive file bound
+// using ScratchDir; lives in testkit because testkit depends on runtime.
+#[cfg(unix)]
+#[test]
+fn a_file_exactly_at_the_bound_is_accepted() {
+    use std::io::Write;
+
+    let scratch = swallowtail_testkit::ScratchDir::new("swallowtail-attachment-read");
+    let fixture = scratch.path().join("attachment.bin");
+    let mut file = std::fs::File::create(&fixture).expect("fixture file is created");
+    file.write_all(b"12345678")
+        .expect("fixture bytes are written");
+    drop(file);
+
+    let bytes = swallowtail_runtime::read_bounded_attachment(
+        fixture.to_str().expect("fixture path is UTF-8"),
+        8,
+    )
+    .expect("a file exactly at the bound is accepted");
+    assert_eq!(bytes, b"12345678");
+}

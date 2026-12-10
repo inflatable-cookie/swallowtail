@@ -45,6 +45,8 @@ const QUALIFIED_NODE_VERSIONS = new Set(["22.23.2", "22.23.3"]);
 const MAXIMUM_COMMAND_RECORD_BYTES = 2 * 1024 * 1024;
 const MAXIMUM_OUTPUT_RECORD_BYTES = 1024 * 1024;
 const MAXIMUM_COMMAND_ID_BYTES = 128;
+const MAXIMUM_TURN_ID_BYTES = 1024;
+const MAXIMUM_TRACKED_TURN_IDS = 4096;
 const MAXIMUM_PENDING_COMMANDS = 16;
 const MAXIMUM_REPLAY_ITEMS = 1024;
 const MAXIMUM_IMAGE_BYTES = 1024 * 1024;
@@ -784,7 +786,13 @@ async function handlePrompt(params) {
   if (state.activeTurnId !== null || state.controlsInFlight !== 0 || session.isStreaming || !session.isIdle) {
     throw new SidecarFailure("turn_active");
   }
-  if (state.usedTurnIds.has(turnId)) {
+  // Preserve exact duplicate detection for this connection, within the host's
+  // command budget. Evicting an ID could let a delayed control name a new turn.
+  if (
+    Buffer.byteLength(turnId) > MAXIMUM_TURN_ID_BYTES ||
+    state.usedTurnIds.size >= MAXIMUM_TRACKED_TURN_IDS ||
+    state.usedTurnIds.has(turnId)
+  ) {
     throw new SidecarFailure("invalid_command");
   }
   state.usedTurnIds.add(turnId);

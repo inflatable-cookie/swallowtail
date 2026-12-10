@@ -114,6 +114,8 @@ const NODE_FLOOR = [22, 19, 0];
 
 const MAXIMUM_RECORD_BYTES = 1024 * 1024;
 const MAXIMUM_COMMAND_ID_BYTES = 128;
+const MAXIMUM_TURN_ID_BYTES = 1024;
+const MAXIMUM_TRACKED_TURN_IDS = 4096;
 const MAXIMUM_PENDING_COMMANDS = 16;
 const MAXIMUM_PENDING_CALLBACKS = 8;
 const MAXIMUM_CAPABILITIES = 64;
@@ -1816,7 +1818,13 @@ async function handleQuery(params) {
   if (text.length > MAXIMUM_PROMPT_BYTES) {
     throw new SidecarFailure("prompt_too_large");
   }
-  if (state.usedTurnIds.has(turnId)) {
+  // Preserve exact duplicate detection for this connection, within the host's
+  // command budget. Evicting an ID could let a delayed control name a new turn.
+  if (
+    Buffer.byteLength(turnId) > MAXIMUM_TURN_ID_BYTES ||
+    state.usedTurnIds.size >= MAXIMUM_TRACKED_TURN_IDS ||
+    state.usedTurnIds.has(turnId)
+  ) {
     throw new SidecarFailure("invalid_command");
   }
   state.usedTurnIds.add(turnId);

@@ -36,9 +36,8 @@ impl TurnCancellation {
         &self,
         deadline: Option<Deadline>,
     ) -> BoxFuture<'_, Result<CancellationAcknowledgement, RuntimeFailure>> {
-        let already = self.requested.swap(true, Ordering::SeqCst);
         Box::pin(async move {
-            if already {
+            if self.requested.swap(true, Ordering::SeqCst) {
                 if self.rejected.load(Ordering::SeqCst) {
                     return Err(failure(
                         "swallowtail.pi.sdk-sidecar.abort_rejected",
@@ -66,7 +65,10 @@ impl TurnCancellation {
                     "swallowtail.pi.sdk-sidecar.abort_rejected",
                     "Pi SDK sidecar rejected native abort",
                 ),
-                Err(error) if error.diagnostic().code() == TURN_RELEASED => return Err(error),
+                Err(error) if error.diagnostic().code() == TURN_RELEASED => {
+                    self.requested.store(false, Ordering::SeqCst);
+                    return Err(error);
+                }
                 Err(error) => {
                     let _ = self.turn.reconcile_abort_response(false);
                     error

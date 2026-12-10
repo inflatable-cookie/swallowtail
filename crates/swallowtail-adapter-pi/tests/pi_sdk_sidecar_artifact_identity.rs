@@ -271,7 +271,7 @@ fn v2_asset_corpus_and_claims_have_exact_identities() {
     for (bytes, expected) in [
         (
             protocol.as_slice(),
-            "ee12b38291a4ab2533061f4ec172c3cc778f0d61f9c7571f16a53c2802dab8ef",
+            "e32632678eb9051054f7ed5c4e5e61c573b7a3d163b059b7074d627a33a5a528",
         ),
         (
             results.as_slice(),
@@ -692,7 +692,7 @@ fn current_package_claims_match_the_exact_artifact_ledger() {
 
     assert_eq!(
         sha256(PI_SDK_SIDECAR_SOURCE.as_bytes()),
-        "6fedd2b094705bfcf1fa85921c73d9f6a46bfea17367dd608c62573a38260f96"
+        "c6e8f87b9af44e8909d209daf13851d6296c57887b643404d2f5c504216d14da"
     );
     for (file, bytes, expected) in [
         (

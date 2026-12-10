@@ -248,12 +248,22 @@ export function query({options}) {
             (root / "manifest.json").write_text('{"version":"2.1.317"}')
             sdk.write_text("""export function query({prompt,options}) {
               const child=options.spawnClaudeCodeProcess({command:options.pathToClaudeCodeExecutable,args:["-e","process.stdin.resume()"],cwd:options.cwd,env:options.env});
-              const stream=(async function*() { let count=0; for await(const input of prompt) { if(count++ === 0) { yield {type:"system",subtype:"init",cwd:options.cwd,model:options.model,session_id:"owned",tools:["Write"],permissionMode:"default"}; yield {type:"assistant",message:{content:[{type:"tool_use",id:"owned",name:"Write"}]}};
+              let interrupt;
+              const interrupted = new Promise(resolve => { interrupt = resolve; });
+              const cancel = options.cwd.endsWith("/sidecar-cancel/workspace");
+              const stream=(async function*() { let count=0; for await(const input of prompt) { if(count++ === 0) {
+              yield {type:"system",subtype:"init",cwd:options.cwd,model:options.model,session_id:"owned",tools:["Write"],permissionMode:"default"};
+              if (cancel) {
+                await interrupted;
+                yield {type:"result",subtype:"error_during_execution",is_error:true,terminal_reason:"aborted_streaming",usage:{input_tokens:1,output_tokens:1}};
+                return;
+              }
+              yield {type:"assistant",message:{content:[{type:"tool_use",id:"owned",name:"Write"}]}};
               await options.canUseTool("Write",{file_path:"owned"});
               yield {type:"user",message:{content:[{type:"tool_result",tool_use_id:"owned",is_error:true}]}}; }
               yield {type:"assistant",message:{content:[{type:"text",text:"continued"}]}};
               yield {type:"result",subtype:"success",result:"continued",is_error:false,usage:{input_tokens:1,output_tokens:1}}; }})();
-              return Object.assign(stream,{initializationResult:async()=>({}), supportedModels:async()=>[{value:options.model}], accountInfo:async()=>({apiProvider:"firstParty",subscriptionType:"max",tokenSource:"oauth"}), close:()=>child.stdin.end()});
+              return Object.assign(stream,{initializationResult:async()=>({}), supportedModels:async()=>[{value:options.model}], accountInfo:async()=>({apiProvider:"firstParty",subscriptionType:"max",tokenSource:"oauth"}), interrupt:async()=>interrupt(), close:()=>child.stdin.end()});
             }""")
             cases = root / "cases"
             cases.mkdir()
@@ -263,6 +273,11 @@ export function query({options}) {
             self.assertEqual(observed["returncode"], 0, observed)
             self.assertTrue(observed["allClosed"])
             self.assertTrue(observed["closeResponse"]["data"]["nativeExitObserved"])
+            cancelled = T.case(
+                cases, sdk, Path(node), Path(node), "cancel", sidecar=True, bound=5
+            )
+            self.assertEqual(cancelled["returncode"], 0, cancelled)
+            T.assert_case(cancelled, "0.3.317", "shipped-sidecar")
             prepared = T.case(
                 cases,
                 sdk,
@@ -273,6 +288,7 @@ export function query({options}) {
                 owned_fake=True,
                 bound=15,
             )
+            self.assertEqual(prepared["driverWaitCode"], 0, prepared["driverStderr"])
             T.assert_case(prepared, "0.3.317", "prepared")
             lifecycle = T.case(
                 cases,

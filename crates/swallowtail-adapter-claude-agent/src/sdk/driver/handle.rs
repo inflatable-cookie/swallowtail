@@ -1,5 +1,5 @@
 use super::session::ActiveSlot;
-use crate::sdk::connection::{InterruptKind, SdkConnection};
+use crate::sdk::connection::{InterruptKind, SdkConnection, TURN_RELEASED};
 use crate::sdk::failure::{command_rejected, failure};
 use crate::sdk::turn::SdkActiveTurn;
 use serde_json::Value;
@@ -52,9 +52,8 @@ impl CancellationControl for TurnCancellation {
         reason = "invariant established by validation earlier on this path"
     )]
     fn request(&self) -> BoxFuture<'_, Result<CancellationAcknowledgement, RuntimeFailure>> {
-        let already = self.requested.swap(true, Ordering::SeqCst);
         Box::pin(async move {
-            if already {
+            if self.requested.swap(true, Ordering::SeqCst) {
                 return Ok(CancellationAcknowledgement::AlreadyRequested);
             }
             let id = format!("interrupt:{}", self.turn.runtime_id().as_str());
@@ -72,7 +71,11 @@ impl CancellationControl for TurnCancellation {
             else {
                 return Ok(CancellationAcknowledgement::Requested);
             };
-            let response = response?;
+            let response = response.inspect_err(|error| {
+                if error.diagnostic().code() == TURN_RELEASED {
+                    self.requested.store(false, Ordering::SeqCst);
+                }
+            })?;
             if !response.success {
                 return Err(command_rejected(
                     "swallowtail.claude-agent.sdk.interrupt_rejected",

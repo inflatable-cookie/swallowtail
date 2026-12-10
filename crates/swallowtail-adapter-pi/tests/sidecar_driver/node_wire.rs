@@ -116,11 +116,14 @@ fn real_sidecars_refuse_controls_from_a_completed_handle_after_successor_start()
         let mut successor =
             block_on(session.start_turn(prompt("second", "hold-successor"), services.clone()))
                 .expect("successor starts");
-        let error = block_on(first.cancellation().request()).expect_err("stale abort is refused");
-        assert_eq!(
-            error.diagnostic().code(),
-            "swallowtail.pi.sdk-sidecar.turn_released"
-        );
+        for _ in 0..2 {
+            let error =
+                block_on(first.cancellation().request()).expect_err("stale abort is refused");
+            assert_eq!(
+                error.diagnostic().code(),
+                "swallowtail.pi.sdk-sidecar.turn_released"
+            );
+        }
         for (class, id) in [
             (HarnessMessageClass::Steering, "steer"),
             (HarnessMessageClass::FollowUp, "follow-up"),

@@ -79,6 +79,8 @@ pub(crate) struct CommandResult {
     pub(crate) original_failure_code: Option<ClaudeAgentSdkFailureCode>,
 }
 
+pub(super) const TURN_RELEASED: &str = "swallowtail.claude-agent.sdk.turn_released";
+
 pub(crate) enum InterruptKind {
     Request,
     Deadline,
@@ -230,7 +232,7 @@ impl SdkConnection {
                     .is_some_and(|current| Arc::ptr_eq(current, turn))
             {
                 return Err(failure(
-                    "swallowtail.claude-agent.sdk.turn_released",
+                    TURN_RELEASED,
                     "Claude Agent SDK turn no longer owns interruption",
                 ));
             }

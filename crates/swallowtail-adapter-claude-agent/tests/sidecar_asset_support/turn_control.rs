@@ -26,11 +26,14 @@ fn a_completed_handle_cannot_interrupt_its_successor() {
     assert_eq!(status(&mut *first), TerminalStatus::Completed);
 
     let mut successor = fixture.start(&mut *session, "second", "hold-successor");
-    let error = block_on(first.cancellation().request()).expect_err("stale interrupt is refused");
-    assert_eq!(
-        error.diagnostic().code(),
-        "swallowtail.claude-agent.sdk.turn_released"
-    );
+    for _ in 0..2 {
+        let error =
+            block_on(first.cancellation().request()).expect_err("stale interrupt is refused");
+        assert_eq!(
+            error.diagnostic().code(),
+            "swallowtail.claude-agent.sdk.turn_released"
+        );
+    }
     assert!(!fixture.root().join("interrupts").exists());
     fixture.release("finish-successor");
     assert_eq!(status(&mut *successor), TerminalStatus::Completed);

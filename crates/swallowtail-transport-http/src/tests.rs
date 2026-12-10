@@ -941,3 +941,266 @@ fn subscription_poll_next_drives_lazy_blocking_work_service_without_deadlock() {
         StreamItem::Body(frame) if frame.data() == b"lazy-2"
     ));
 }
+
+#[test]
+fn subscription_close_surfaces_host_blocking_failure_without_worker_result() {
+    struct FailingBlocking;
+
+    impl BlockingWorkService for FailingBlocking {
+        fn run(
+            &self,
+            _scope: ScopeId,
+            _job: BlockingJob,
+        ) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
+            Box::pin(async {
+                Err(RuntimeFailure::new(SafeDiagnostic::new(
+                    "fixture.blocking_rejected",
+                    "Fixture blocking work rejected",
+                )))
+            })
+        }
+    }
+
+    struct SilentNoResultBlocking;
+
+    impl BlockingWorkService for SilentNoResultBlocking {
+        fn run(
+            &self,
+            _scope: ScopeId,
+            _job: BlockingJob,
+        ) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
+            Box::pin(async { Ok(()) })
+        }
+    }
+
+    let failing_services = HostServices::new(
+        ExecutionHostId::new("transport-failing-fixture").expect("fixture host id is valid"),
+    )
+    .with_blocking_work(Arc::new(FailingBlocking));
+    let subscription = HttpTransport::new()
+        .subscribe(
+            scope(),
+            "http://127.0.0.1:1",
+            HttpRequest::new(Method::Get, "/events"),
+            SseDecoder::new(),
+            &failing_services,
+            cancelled(),
+        )
+        .expect("subscription starts");
+    let error = futures_executor::block_on(subscription.close())
+        .expect_err("host blocking failure must surface on close");
+    assert_eq!(error, StreamError::Transport(TransportError::Transport));
+
+    let silent_services = HostServices::new(
+        ExecutionHostId::new("transport-silent-fixture").expect("fixture host id is valid"),
+    )
+    .with_blocking_work(Arc::new(SilentNoResultBlocking));
+    let subscription = HttpTransport::new()
+        .subscribe(
+            scope(),
+            "http://127.0.0.1:1",
+            HttpRequest::new(Method::Get, "/events"),
+            SseDecoder::new(),
+            &silent_services,
+            cancelled(),
+        )
+        .expect("subscription starts");
+    let error = futures_executor::block_on(subscription.close())
+        .expect_err("missing worker result must surface on close");
+    assert_eq!(
+        error,
+        StreamError::Transport(TransportError::BlockingResultMissing)
+    );
+}
+
+#[test]
+fn subscription_close_after_poll_drain_remains_ok_and_preserves_late_work_failure() {
+    struct PanickingJobBlocking;
+
+    impl BlockingWorkService for PanickingJobBlocking {
+        fn run(
+            &self,
+            _scope: ScopeId,
+            job: BlockingJob,
+        ) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
+            let (sender, receiver) = result_channel();
+            thread::spawn(move || {
+                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job));
+                let _ = sender.send(result);
+            });
+            Box::pin(async move {
+                match receiver.recv().await {
+                    Some(Ok(inner)) => inner,
+                    Some(Err(_)) | None => Err(RuntimeFailure::new(SafeDiagnostic::new(
+                        "fixture.blocking_panicked",
+                        "Fixture blocking work panicked",
+                    ))),
+                }
+            })
+        }
+    }
+
+    struct PanicAfterTwoChunksDecoder {
+        pushes: usize,
+    }
+
+    impl crate::BodyDecoder for PanicAfterTwoChunksDecoder {
+        type Item = usize;
+        type Error = ();
+
+        fn push(&mut self, _chunk: &[u8]) -> Result<Vec<Self::Item>, Self::Error> {
+            self.pushes += 1;
+            if self.pushes == 1 {
+                Ok(vec![1])
+            } else {
+                panic!("decoder panic before terminal result");
+            }
+        }
+
+        fn finish(self) -> Result<(), Self::Error> {
+            Ok(())
+        }
+    }
+
+    let (second_tx, second_rx) = std::sync::mpsc::channel::<()>();
+    let endpoint = serve(move |mut stream| {
+        read_request(&mut stream);
+        write_all(&mut stream, b"HTTP/1.1 200 OK\r\n\r\nfirst");
+        let _ = second_rx.recv();
+        write_all(&mut stream, b"second");
+    });
+    let panicking_services = HostServices::new(
+        ExecutionHostId::new("transport-panic-fixture").expect("fixture host id is valid"),
+    )
+    .with_blocking_work(Arc::new(PanickingJobBlocking));
+
+    let mut subscription = HttpTransport::new()
+        .subscribe(
+            scope(),
+            &endpoint,
+            HttpRequest::new(Method::Get, "/events"),
+            PanicAfterTwoChunksDecoder { pushes: 0 },
+            &panicking_services,
+            cancelled(),
+        )
+        .expect("subscription starts");
+
+    let first = futures_executor::block_on(futures_util::future::poll_fn(|context| {
+        subscription.poll_next(context)
+    }))
+    .expect("first item arrives")
+    .expect("first item succeeds");
+    assert_eq!(first, StreamItem::Body(1));
+
+    let _ = second_tx.send(());
+    let close_error = futures_executor::block_on(subscription.close())
+        .expect_err("panicked job without terminal result must fail close");
+    assert_eq!(
+        close_error,
+        StreamError::Transport(TransportError::Transport)
+    );
+}
+
+#[test]
+fn shared_cancel_flag_wakes_delivery_blocked_on_full_queue() {
+    struct SignallingBlocking {
+        finished_tx: std::sync::mpsc::Sender<()>,
+    }
+
+    impl BlockingWorkService for SignallingBlocking {
+        fn run(
+            &self,
+            _scope: ScopeId,
+            job: BlockingJob,
+        ) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
+            let finished_tx = self.finished_tx.clone();
+            let (sender, receiver) = result_channel();
+            thread::spawn(move || {
+                let outcome = job();
+                let _ = finished_tx.send(());
+                let _ = sender.send(outcome);
+            });
+            Box::pin(async move {
+                receiver.recv().await.ok_or_else(|| {
+                    RuntimeFailure::new(SafeDiagnostic::new(
+                        "fixture.blocking_panicked",
+                        "Fixture blocking work panicked",
+                    ))
+                })?
+            })
+        }
+    }
+
+    struct OverflowSignallingDecoder {
+        emitted: usize,
+        overflow_tx: Option<std::sync::mpsc::Sender<()>>,
+    }
+
+    impl crate::BodyDecoder for OverflowSignallingDecoder {
+        type Item = usize;
+        type Error = ();
+
+        fn push(&mut self, _chunk: &[u8]) -> Result<Vec<Self::Item>, Self::Error> {
+            let total = crate::STREAM_CAPACITY + 1;
+            if self.emitted >= total {
+                return Ok(Vec::new());
+            }
+            let items: Vec<usize> = (self.emitted..total).collect();
+            self.emitted = total;
+            if let Some(tx) = self.overflow_tx.take() {
+                let _ = tx.send(());
+            }
+            Ok(items)
+        }
+
+        fn finish(self) -> Result<(), Self::Error> {
+            Ok(())
+        }
+    }
+
+    let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
+    let endpoint = serve(move |mut stream| {
+        read_request(&mut stream);
+        write_all(&mut stream, b"HTTP/1.1 200 OK\r\n\r\nbatch");
+        let _ = release_rx.recv();
+    });
+
+    let (overflow_tx, overflow_rx) = std::sync::mpsc::channel();
+    let (finished_tx, finished_rx) = std::sync::mpsc::channel();
+    let services = HostServices::new(
+        ExecutionHostId::new("transport-full-queue-cancel").expect("fixture host id is valid"),
+    )
+    .with_blocking_work(Arc::new(SignallingBlocking { finished_tx }));
+
+    let signal = cancelled();
+    let subscription = HttpTransport::new()
+        .subscribe(
+            scope(),
+            &endpoint,
+            HttpRequest::new(Method::Get, "/events"),
+            OverflowSignallingDecoder {
+                emitted: 0,
+                overflow_tx: Some(overflow_tx),
+            },
+            &services,
+            Arc::clone(&signal),
+        )
+        .expect("subscription starts");
+
+    overflow_rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("decoder emits enough items to fill the queue and block");
+    // Give the worker thread a moment to block inside ChannelSender::send on the last item.
+    assert!(
+        finished_rx.recv_timeout(Duration::from_millis(50)).is_err(),
+        "worker must be blocked on the full queue before cancellation"
+    );
+
+    signal.store(true, Ordering::SeqCst);
+
+    finished_rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("shared cancel flag must wake blocked delivery without dropping subscription");
+    drop(release_tx);
+    futures_executor::block_on(subscription.close()).expect("cancelled stream closes cleanly");
+}

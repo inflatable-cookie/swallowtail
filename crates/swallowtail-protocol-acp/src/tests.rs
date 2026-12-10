@@ -214,3 +214,51 @@ fn tool_call_locations_treat_null_line_as_none() {
     assert_eq!(call.locations[1].path.as_str(), "src/main.rs");
     assert_eq!(call.locations[1].line, Some(42));
 }
+
+#[test]
+fn decoder_rejects_mixed_envelopes_and_non_string_methods() {
+    let invalid_frames = [
+        br#"{"jsonrpc":"2.0","id":1,"method":"session/prompt","result":{}}"#.as_slice(),
+        br#"{"jsonrpc":"2.0","id":1,"method":"session/prompt","error":{"code":-32000,"message":"err"}}"#,
+        br#"{"jsonrpc":"2.0","method":"session/update","result":{}}"#,
+        br#"{"jsonrpc":"2.0","method":"session/update","error":{"code":-32000,"message":"err"}}"#,
+        br#"{"jsonrpc":"2.0","id":1,"params":{},"result":{}}"#,
+        br#"{"jsonrpc":"2.0","id":1,"method":123,"result":{}}"#,
+        br#"{"jsonrpc":"2.0","id":1,"method":null,"result":{}}"#,
+        br#"{"jsonrpc":"2.0","id":1,"method":{},"error":{"code":-32000,"message":"err"}}"#,
+        br#"{"jsonrpc":"2.0","id":1,"method":123}"#,
+        br#"{"jsonrpc":"2.0","method":null}"#,
+        br#"[]"#,
+    ];
+
+    for frame in invalid_frames {
+        let label = std::str::from_utf8(frame).unwrap_or("<non-utf8>");
+        assert_eq!(
+            decode_message(frame)
+                .expect_err(&format!("decode_message must reject {label}"))
+                .kind(),
+            ProtocolErrorKind::InvalidMessage,
+            "decode_message: {label}"
+        );
+        let mut ndjson = frame.to_vec();
+        ndjson.push(b'\n');
+        let mut decoder = NdjsonDecoder::default();
+        assert_eq!(
+            decoder
+                .push(&ndjson)
+                .expect_err(&format!("NdjsonDecoder::push must reject {label}"))
+                .kind(),
+            ProtocolErrorKind::InvalidMessage,
+            "NdjsonDecoder::push: {label}"
+        );
+    }
+
+    assert_eq!(
+        decode_message(br#"{"jsonrpc":"2.0","id":1,"result":null}"#)
+            .expect("valid null result decodes"),
+        Message::Response {
+            id: json!(1),
+            result: Ok(json!(null)),
+        }
+    );
+}

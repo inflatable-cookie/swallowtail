@@ -1,8 +1,13 @@
 use crate::TransportError;
 use std::collections::{BTreeMap, VecDeque};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::task::{Context, Poll, Waker};
+use std::time::Duration;
 use swallowtail_core::sync::{CondvarExt as _, MutexExt as _};
+
+/// Poll interval while blocked on a full channel so external cancellation wakes the producer.
+const CANCEL_POLL_INTERVAL: Duration = Duration::from_millis(10);
 
 /// One buffered streaming item produced by a shared HTTP exchange.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -70,6 +75,7 @@ struct ChannelShared<Item> {
     capacity: usize,
     state: Mutex<ChannelState<Item>>,
     available: Condvar,
+    cancelled: Option<Arc<AtomicBool>>,
 }
 
 pub(crate) struct ChannelSender<Item> {
@@ -81,6 +87,20 @@ pub(crate) struct ChannelReceiver<Item> {
 }
 
 pub(crate) fn channel<Item>(capacity: usize) -> (ChannelSender<Item>, ChannelReceiver<Item>) {
+    channel_inner(capacity, None)
+}
+
+pub(crate) fn channel_with_cancellation<Item>(
+    capacity: usize,
+    cancelled: Arc<AtomicBool>,
+) -> (ChannelSender<Item>, ChannelReceiver<Item>) {
+    channel_inner(capacity, Some(cancelled))
+}
+
+fn channel_inner<Item>(
+    capacity: usize,
+    cancelled: Option<Arc<AtomicBool>>,
+) -> (ChannelSender<Item>, ChannelReceiver<Item>) {
     let shared = Arc::new(ChannelShared {
         capacity,
         state: Mutex::new(ChannelState {
@@ -90,6 +110,7 @@ pub(crate) fn channel<Item>(capacity: usize) -> (ChannelSender<Item>, ChannelRec
             waker: None,
         }),
         available: Condvar::new(),
+        cancelled,
     });
     (
         ChannelSender {
@@ -100,17 +121,32 @@ pub(crate) fn channel<Item>(capacity: usize) -> (ChannelSender<Item>, ChannelRec
 }
 
 impl<Item> ChannelSender<Item> {
+    fn is_cancelled(&self) -> bool {
+        self.shared
+            .cancelled
+            .as_ref()
+            .is_some_and(|cancelled| cancelled.load(Ordering::SeqCst))
+    }
+
     /// Sends one item, blocking this producer thread while the channel is full.
     ///
-    /// Returns `false` when the consumer was dropped, which is the only
-    /// condition that abandons a provider stream.
+    /// Returns `false` when the consumer was dropped or cancellation was
+    /// requested, abandoning the provider stream.
     pub(crate) fn send(&self, item: Item) -> bool {
         let waker = {
             let mut state = self.shared.state.lock_unpoisoned();
-            while state.items.len() >= self.shared.capacity && !state.closed {
-                state = self.shared.available.wait_unpoisoned(state);
+            while state.items.len() >= self.shared.capacity && !state.closed && !self.is_cancelled()
+            {
+                state = if self.shared.cancelled.is_some() {
+                    self.shared
+                        .available
+                        .wait_timeout_unpoisoned(state, CANCEL_POLL_INTERVAL)
+                        .0
+                } else {
+                    self.shared.available.wait_unpoisoned(state)
+                };
             }
-            if state.closed {
+            if state.closed || self.is_cancelled() {
                 return false;
             }
             state.items.push_back(item);
@@ -163,6 +199,11 @@ impl<Item> ChannelReceiver<Item> {
         let mut state = self.shared.state.lock_unpoisoned();
         state.items.pop_front()
     }
+
+    fn notify_available(&self) {
+        let _state = self.shared.state.lock_unpoisoned();
+        self.shared.available.notify_all();
+    }
 }
 
 impl<Item> Drop for ChannelReceiver<Item> {
@@ -173,7 +214,8 @@ impl<Item> Drop for ChannelReceiver<Item> {
     }
 }
 
-type WorkerFuture = std::pin::Pin<Box<dyn Future<Output = ()> + Send + 'static>>;
+type WorkerFuture =
+    std::pin::Pin<Box<dyn Future<Output = Result<(), TransportError>> + Send + 'static>>;
 
 /// Bounded, backpressured subscription to one streamed HTTP exchange.
 ///
@@ -182,15 +224,16 @@ type WorkerFuture = std::pin::Pin<Box<dyn Future<Output = ()> + Send + 'static>>
 pub struct Subscription<Item, Error> {
     receiver: Option<ChannelReceiver<StreamItem<Item>>>,
     terminal: ChannelReceiver<Result<(), StreamError<Error>>>,
-    cancelled: Arc<std::sync::atomic::AtomicBool>,
+    cancelled: Arc<AtomicBool>,
     work: Option<WorkerFuture>,
+    work_failure: Option<TransportError>,
 }
 
 impl<Item, Error> Subscription<Item, Error> {
     pub(crate) fn new(
         receiver: ChannelReceiver<StreamItem<Item>>,
         terminal: ChannelReceiver<Result<(), StreamError<Error>>>,
-        cancelled: Arc<std::sync::atomic::AtomicBool>,
+        cancelled: Arc<AtomicBool>,
         work: WorkerFuture,
     ) -> Self {
         Self {
@@ -198,12 +241,13 @@ impl<Item, Error> Subscription<Item, Error> {
             terminal,
             cancelled,
             work: Some(work),
+            work_failure: None,
         }
     }
 
     /// Returns the shared cancellation signal for this subscription.
     #[must_use]
-    pub fn cancellation(&self) -> Arc<std::sync::atomic::AtomicBool> {
+    pub fn cancellation(&self) -> Arc<AtomicBool> {
         Arc::clone(&self.cancelled)
     }
 
@@ -212,18 +256,33 @@ impl<Item, Error> Subscription<Item, Error> {
     /// # Errors
     ///
     /// Returns any terminal streaming failure other than the cancellation
-    /// itself.
+    /// itself, including a host blocking-job failure when no worker result
+    /// was published.
     pub async fn close(mut self) -> Result<(), StreamError<Error>> {
-        self.cancelled
-            .store(true, std::sync::atomic::Ordering::SeqCst);
-        drop(self.receiver.take());
-        if let Some(work) = self.work.take() {
-            work.await;
+        self.cancelled.store(true, Ordering::SeqCst);
+        let terminal_pending = self.receiver.take().is_some();
+        if let Some(work) = self.work.take()
+            && let Err(error) = work.await
+        {
+            self.work_failure = Some(error);
         }
         match self.terminal.try_take() {
-            Some(Err(StreamError::Transport(error))) if error.is_cancelled() => Ok(()),
+            Some(Err(StreamError::Transport(error))) if error.is_cancelled() => {
+                match self.work_failure {
+                    Some(error) => Err(StreamError::Transport(error)),
+                    None => Ok(()),
+                }
+            }
             Some(Err(error)) => Err(error),
-            Some(Ok(())) | None => Ok(()),
+            Some(Ok(())) => match self.work_failure {
+                Some(error) => Err(StreamError::Transport(error)),
+                None => Ok(()),
+            },
+            None if terminal_pending => Err(StreamError::Transport(
+                self.work_failure
+                    .unwrap_or(TransportError::BlockingResultMissing),
+            )),
+            None => Ok(()),
         }
     }
 
@@ -239,13 +298,19 @@ impl<Item, Error> Subscription<Item, Error> {
             return Poll::Ready(None);
         }
         if let Some(work) = self.work.as_mut()
-            && work.as_mut().poll(context).is_ready()
+            && let Poll::Ready(result) = work.as_mut().poll(context)
         {
             self.work = None;
+            if let Err(error) = result {
+                self.work_failure = Some(error);
+            }
         }
         let Some(receiver) = self.receiver.as_mut() else {
             return Poll::Ready(None);
         };
+        if self.cancelled.load(Ordering::SeqCst) {
+            receiver.notify_available();
+        }
         match receiver.poll_next(context) {
             Poll::Ready(Some(item)) => Poll::Ready(Some(Ok(item))),
             Poll::Ready(None) => match self.terminal.poll_next(context) {
@@ -259,7 +324,9 @@ impl<Item, Error> Subscription<Item, Error> {
                 }
                 Poll::Ready(None) => {
                     self.receiver = None;
-                    Poll::Ready(Some(Err(StreamError::Transport(TransportError::Transport))))
+                    Poll::Ready(Some(Err(StreamError::Transport(
+                        self.work_failure.unwrap_or(TransportError::Transport),
+                    ))))
                 }
                 Poll::Pending => Poll::Pending,
             },
@@ -270,7 +337,6 @@ impl<Item, Error> Subscription<Item, Error> {
 
 impl<Item, Error> Drop for Subscription<Item, Error> {
     fn drop(&mut self) {
-        self.cancelled
-            .store(true, std::sync::atomic::Ordering::SeqCst);
+        self.cancelled.store(true, Ordering::SeqCst);
     }
 }

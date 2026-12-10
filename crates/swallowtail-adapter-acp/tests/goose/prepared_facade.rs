@@ -78,8 +78,8 @@ fn prepared_permission_cancellation_observes_interrupted_tool_and_cleanup() {
         .position(|message| message.get("id").and_then(serde_json::Value::as_u64) == Some(900))
         .expect("permission request receives its response");
     assert!(
-        cancel_index < reply_index,
-        "cancel precedes the permission reply"
+        reply_index < cancel_index,
+        "the permission reply precedes cancel"
     );
     assert_eq!(
         writes[reply_index]["result"]["outcome"],

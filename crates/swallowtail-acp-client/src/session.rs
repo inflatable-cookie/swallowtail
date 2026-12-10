@@ -5,11 +5,13 @@ use crate::turn::{
     AcpTurnHandle, AcpTurnSink, ActiveSlot, ActiveTask, ActiveTurn, ActiveTurnConfig,
     TurnCancellation,
 };
-use serde_json::{Value, json};
-use std::sync::{
-    Arc, Mutex,
-    atomic::{AtomicBool, Ordering},
+use futures_channel::oneshot;
+use futures_util::{
+    future::{AbortHandle, Abortable, Either, select},
+    lock::Mutex as AsyncMutex,
 };
+use serde_json::{Value, json};
+use std::sync::{Arc, Mutex};
 use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{CancellationScope, ExecutionHostId, SafeDiagnostic, SessionRef};
 use swallowtail_runtime::{
@@ -60,7 +62,7 @@ impl AcpSessionConfig {
 /// Session-level cancellation controller backed by [`AcpConnection::cancel_session`].
 pub struct SessionCancellation {
     connection: Arc<AcpConnection>,
-    requested: AtomicBool,
+    requested: AsyncMutex<bool>,
 }
 
 impl SessionCancellation {
@@ -69,7 +71,7 @@ impl SessionCancellation {
     pub fn new(connection: Arc<AcpConnection>) -> Self {
         Self {
             connection,
-            requested: AtomicBool::new(false),
+            requested: AsyncMutex::new(false),
         }
     }
 }
@@ -80,12 +82,13 @@ impl CancellationControl for SessionCancellation {
     }
 
     fn request(&self) -> BoxFuture<'_, Result<CancellationAcknowledgement, RuntimeFailure>> {
-        let already = self.requested.swap(true, Ordering::SeqCst);
         Box::pin(async move {
-            if already {
+            let mut requested = self.requested.lock().await;
+            if *requested {
                 Ok(CancellationAcknowledgement::AlreadyRequested)
             } else {
                 self.connection.cancel_session().await?;
+                *requested = true;
                 Ok(CancellationAcknowledgement::Requested)
             }
         })
@@ -94,8 +97,7 @@ impl CancellationControl for SessionCancellation {
 
 /// Shared [`InteractiveSessionHandle`] implementation for ACP v1 adapters.
 ///
-/// Prevents `start_turn` session-wedging by validating task service and scope
-/// before installing the active turn, and clears the active turn on any error.
+/// The session owns prompt dispatch and settlement until the caller claims the turn.
 pub struct AcpSessionHandle {
     config: AcpSessionConfig,
     request_id: RequestId,
@@ -110,7 +112,13 @@ pub struct AcpSessionHandle {
     resource: Option<ResourceLease>,
     credential: Option<CredentialLease>,
     active: ActiveSlot,
+    pending_start: Option<PendingStart>,
     negotiated_model_options: Option<NegotiatedSessionModelOptions>,
+}
+
+struct PendingStart {
+    abort: AbortHandle,
+    settled: oneshot::Receiver<()>,
 }
 
 impl AcpSessionHandle {
@@ -257,6 +265,7 @@ where
         resource: Some(resource),
         credential: None,
         active: Arc::new(Mutex::new(None)),
+        pending_start: None,
         negotiated_model_options: None,
     })
 }
@@ -291,12 +300,15 @@ impl InteractiveSessionHandle for AcpSessionHandle {
             let diagnostics = self.config.turn_config.diagnostics;
             services.require_execution_host(&self.execution_host_id)?;
             validate_turn(&request, self.config.turn_validation, diagnostics)?;
+            if let Some(pending) = &mut self.pending_start {
+                // Keep the receiver in the session even if this retry is also dropped.
+                let _ = (&mut pending.settled).await;
+                self.pending_start = None;
+            }
             reap_finished(&self.active).await?;
             if self.active.lock_unpoisoned().is_some() {
                 return Err((diagnostics.turn_active)());
             }
-            // Validate task service and scope BEFORE registering the active turn
-            // so a pre-flight validation error can never wedge the session.
             let task_service = services
                 .task()
                 .cloned()
@@ -314,65 +326,57 @@ impl InteractiveSessionHandle for AcpSessionHandle {
                 self.config.turn_config,
             )?;
             let turn_sink: Arc<dyn AcpTurnSink> = turn;
-            self.connection.set_active_turn(Arc::clone(&turn_sink))?;
-
             let connection = Arc::clone(&self.connection);
             let prompt_turn = Arc::clone(&turn_sink);
-            let prompt = request.content().as_str().to_owned();
-            let session_id = self.provider_id.clone();
-
-            let response = match connection
-                .begin_request(
-                    "session/prompt",
-                    json!({
-                        "sessionId": session_id,
-                        "prompt": [{"type": "text", "text": prompt}]
-                    }),
-                )
-                .await
-            {
-                Ok(response) => response,
-                Err(error) => {
-                    self.connection.clear_active_turn(&turn_sink);
-                    turn_sink.fail(&error);
-                    return Err(error);
-                }
-            };
-            let task = match task_service.spawn(
+            let cancellation = Arc::new(TurnCancellation::new(
+                Arc::clone(&self.connection),
+                self.provider_id.clone(),
+                Arc::clone(&turn_sink),
+            ));
+            let prompt_cancellation = Arc::clone(&cancellation);
+            let prompt = json!({
+                "sessionId": self.provider_id,
+                "prompt": [{"type": "text", "text": request.content().as_str()}]
+            });
+            // Keep the send alive if the start future is dropped mid-write. Once
+            // dispatched, the worker cancels and drains a prompt nobody claimed.
+            let (started, dispatch_result) = oneshot::channel();
+            let (claim, claimed) = oneshot::channel();
+            let (settle, settled) = oneshot::channel();
+            let (abort, abort_registration) = AbortHandle::new_pair();
+            let task = task_service.spawn(
                 scope,
                 Box::pin(async move {
-                    let response = response.await;
-                    match response {
-                        Ok(response) => match response.get("stopReason").and_then(Value::as_str) {
-                            Some(reason) => prompt_turn.finish_prompt(reason),
-                            None => prompt_turn.fail(&(diagnostics.malformed)()),
-                        },
-                        Err(error) => prompt_turn.fail(&error),
+                    let prompt = drive_prompt(
+                        &connection,
+                        &prompt_turn,
+                        &prompt_cancellation,
+                        prompt,
+                        started,
+                        claimed,
+                    );
+                    if Abortable::new(prompt, abort_registration).await.is_err() {
+                        prompt_turn.fail(&(diagnostics.connection_ended)());
                     }
                     connection.clear_active_turn(&prompt_turn);
+                    let _ = settle.send(());
                 }),
-            ) {
-                Ok(task) => task,
-                Err(error) => {
-                    self.connection.clear_active_turn(&turn_sink);
-                    turn_sink.fail(&error);
-                    let _ = self.connection.cancel_session().await;
-                    return Err(error);
-                }
-            };
+            )?;
             *self.active.lock_unpoisoned() = Some(ActiveTask {
-                turn: Arc::clone(&turn_sink),
+                turn: turn_sink,
                 task: Some(task),
             });
+            self.pending_start = Some(PendingStart { abort, settled });
+            dispatch_result
+                .await
+                .map_err(|_| (diagnostics.connection_ended)())??;
+            let _ = claim.send(());
+            self.pending_start = None;
             Ok(Box::new(AcpTurnHandle::new(
                 request.turn_id().clone(),
                 events,
                 terminal,
-                TurnCancellation::new(
-                    Arc::clone(&self.connection),
-                    self.provider_id.clone(),
-                    turn_sink,
-                ),
+                cancellation,
                 Arc::clone(&self.active),
                 diagnostics,
             )) as Box<dyn TurnHandle>)
@@ -395,21 +399,25 @@ impl InteractiveSessionHandle for AcpSessionHandle {
             request,
             services,
             Box::pin(async move {
-                let active = self.active.lock_unpoisoned().take();
-                if let Some(mut active) = active {
-                    if !active.turn.is_finished() {
-                        active.turn.mark_cancelled();
-                        let _ = self
-                            .connection
-                            .notify("session/cancel", json!({"sessionId": self.provider_id}))
-                            .await;
+                let mut active = self.active.lock_unpoisoned().take();
+                if let Some(mut pending) = self.pending_start.take() {
+                    if matches!(pending.settled.try_recv(), Ok(None)) {
+                        // Shutdown can interrupt even an abandoned, stalled write.
+                        pending.abort.abort();
+                        let _ = self.connection.cancel_session().await;
                     }
-                    self.connection.begin_close().await;
-                    if let Some(task) = active.task.take() {
-                        let _ = task.join().await;
-                    }
-                } else {
-                    self.connection.begin_close().await;
+                } else if let Some(active) = &active
+                    && !active.turn.is_finished()
+                {
+                    active.turn.mark_cancelled();
+                    let _ = self
+                        .connection
+                        .notify("session/cancel", json!({"sessionId": self.provider_id}))
+                        .await;
+                }
+                self.connection.begin_close().await;
+                if let Some(task) = active.as_mut().and_then(|active| active.task.take()) {
+                    let _ = task.join().await;
                 }
                 let task_cleanup = match self.pump_task.take() {
                     Some(task) => match task.join().await {
@@ -443,6 +451,52 @@ impl InteractiveSessionHandle for AcpSessionHandle {
                     .merge(credential_cleanup)
             }),
         )
+    }
+}
+
+async fn drive_prompt(
+    connection: &AcpConnection,
+    turn: &Arc<dyn AcpTurnSink>,
+    cancellation: &TurnCancellation,
+    prompt: Value,
+    started: oneshot::Sender<Result<(), RuntimeFailure>>,
+    claimed: oneshot::Receiver<()>,
+) {
+    let diagnostics = connection.diagnostics();
+    let response = async {
+        connection.register_active_turn(Arc::clone(turn)).await?;
+        if started.is_canceled() {
+            return Err((diagnostics.connection_ended)());
+        }
+        connection.begin_request("session/prompt", prompt).await
+    }
+    .await;
+    let response = match response {
+        Ok(response) => {
+            let _ = started.send(Ok(()));
+            response
+        }
+        Err(error) => {
+            turn.fail(&error);
+            let _ = started.send(Err(error));
+            return;
+        }
+    };
+    let result = match select(response, claimed).await {
+        Either::Left((result, _)) => result,
+        Either::Right((claim, response)) => {
+            if claim.is_err() && cancellation.request().await.is_err() {
+                let _ = connection.cancel_session().await;
+            }
+            response.await
+        }
+    };
+    match result {
+        Ok(response) => match response.get("stopReason").and_then(Value::as_str) {
+            Some(reason) => turn.finish_prompt(reason),
+            None => turn.fail(&(diagnostics.malformed)()),
+        },
+        Err(error) => turn.fail(&error),
     }
 }
 

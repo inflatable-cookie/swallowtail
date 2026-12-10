@@ -143,6 +143,14 @@ active text prompt at a time:
 - cancellation remains pending until the prompt returns `cancelled` or the
   process is stopped and joined
 
+The shared ACP client binds a turn handle's cancellation to its own active
+prompt. A completed handle's request is an acknowledged no-op, and a new
+prompt waits for any cancellation already being sent for its predecessor.
+A dropped start leaves dispatch and settlement with the session. It cancels
+and drains an abandoned prompt before sending another. Session close can
+interrupt a stalled start and join its tasks. Session cancellation is recorded
+after the transport accepts the stop request and can be retried after failure.
+
 Gemini `0.51.0` advertises load support, but its implementation starts history
 replay without awaiting completion before returning the load response. The
 first driver therefore does not claim `Resume` or call `session/load`.

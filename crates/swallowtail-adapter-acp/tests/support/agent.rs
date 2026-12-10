@@ -42,7 +42,7 @@ struct AgentState {
     output: VecDeque<ProcessOutputChunk>,
     writes: Vec<Value>,
     prompt_id: Option<u64>,
-    permission_cancel_sent: bool,
+    permission_replied: bool,
     stopped: bool,
     waits: usize,
     hold_wait: bool,
@@ -966,9 +966,34 @@ impl SharedAgent {
             }
             Some("session/cancel") => {
                 let session_id = expected_session_id(self.harness);
-                if self.scenario == Scenario::Permission && self.harness.route_id() == "goose.acp" {
-                    state.permission_cancel_sent = true;
-                } else if let Some(prompt_id) = state.prompt_id.take() {
+                if self.scenario == Scenario::Permission && !state.permission_replied {
+                    return Err(fixture_failure());
+                }
+                if let Some(prompt_id) = state.prompt_id.take() {
+                    if self.scenario == Scenario::Permission && self.harness.route_id() == "goose.acp" {
+                        Self::enqueue(
+                            &mut state,
+                            json!({
+                                "jsonrpc": "2.0",
+                                "method": "session/update",
+                                "params": {
+                                    "sessionId": session_id,
+                                    "update": {
+                                        "sessionUpdate": "tool_call_update",
+                                        "toolCallId": "tool-goose",
+                                        "status": "failed",
+                                        "content": [{
+                                            "type": "content",
+                                            "content": {
+                                                "type": "text",
+                                                "text": "Tool call was interrupted before completing"
+                                            }
+                                        }]
+                                    }
+                                }
+                            }),
+                        );
+                    }
                     if let Some(fixture) = cancel_fixture(self.harness) {
                         for update in fixture["post_cancel_updates"]
                             .as_array()
@@ -1006,47 +1031,12 @@ impl SharedAgent {
                     }
                 }
             }
-            None if id == Some(900) && self.scenario == Scenario::Permission && self.harness.route_id() == "goose.acp" => {
-                let session_id = expected_session_id(self.harness);
+            None if id == Some(900) && self.scenario == Scenario::Permission => {
                 let outcome = &message["result"]["outcome"];
-                if !state.permission_cancel_sent
-                    || outcome["outcome"] != "cancelled"
-                    || outcome.get("optionId").is_some()
-                {
+                if outcome["outcome"] != "cancelled" || outcome.get("optionId").is_some() {
                     return Err(fixture_failure());
                 }
-                if let Some(prompt_id) = state.prompt_id.take() {
-                    Self::enqueue(
-                        &mut state,
-                        json!({
-                            "jsonrpc": "2.0",
-                            "method": "session/update",
-                            "params": {
-                                "sessionId": session_id,
-                                "update": {
-                                    "sessionUpdate": "tool_call_update",
-                                    "toolCallId": "tool-goose",
-                                    "status": "failed",
-                                    "content": [{
-                                        "type": "content",
-                                        "content": {
-                                            "type": "text",
-                                            "text": "Tool call was interrupted before completing"
-                                        }
-                                    }]
-                                }
-                            }
-                        }),
-                    );
-                    Self::enqueue(
-                        &mut state,
-                        json!({
-                            "jsonrpc": "2.0",
-                            "id": prompt_id,
-                            "result": {"stopReason": "cancelled"}
-                        }),
-                    );
-                }
+                state.permission_replied = true;
             }
             None if id == Some(702) || id == Some(900) => {}
             _ => return Err(fixture_failure()),

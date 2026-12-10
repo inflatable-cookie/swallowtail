@@ -116,6 +116,8 @@ retained only in one connection-scoped private cookie store for affinity. They
 are sensitive transport state, not credentials or ACP session ids. They cannot
 cross operation, endpoint, audience, host, or configured-instance boundaries
 and are discarded after connection close.
+The configured count and byte bounds apply to all retained cookies, including
+expired entries; exceeding either bound fails the connection.
 
 WebSocket uses one full-duplex connection. The first proof must preserve
 upgrade-response cookies even though it does not reconnect. It does not claim
@@ -182,6 +184,9 @@ Malformed SSE data retains `ProtocolRejected`, exceeded bounds retain
 `CapacityExceeded`, and disconnects are `TransportFailed`. The actor joins its
 readers before publishing the failure. The caller drains the events and awaits
 `close` to join the host-owned connection work.
+
+The public send methods confirm acceptance into the worker's queue, not peer
+delivery. A later transport failure is reported through the event stream.
 
 ## Version Evidence
 

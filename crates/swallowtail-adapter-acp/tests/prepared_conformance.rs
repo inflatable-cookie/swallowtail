@@ -45,6 +45,9 @@ fn prepared_turn_preserves_accepted_events_on_semantic_overflow() {
 
     // Started and 63 two-event chunks leave one slot. Either the last chunk's
     // delta or the terminal activity completion fills it before overflow.
+    // The fixture withholds session-new metadata for this scenario so no
+    // prompt-turn `Progress` event can race turn registration and shift the
+    // boundary.
     for message_chunks in [64, 63] {
         let session = prepared
             .prepare_session(session_input("overflow"))

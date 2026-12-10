@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::task::{Context, Poll, Waker};
 use swallowtail_core::SafeDiagnostic;
 use swallowtail_core::sync::MutexExt as _;
@@ -26,7 +26,7 @@ impl OutputState {
     pub(crate) fn push(&self, chunk: ProcessOutputChunk) {
         let mut inner = self.inner.lock_unpoisoned();
         inner.chunks.push_back(chunk);
-        wake_all(&mut inner.waiters);
+        wake_waiters(inner);
     }
 
     pub(crate) fn fail_limit(&self) {
@@ -37,7 +37,7 @@ impl OutputState {
                 "Local process output exceeded its host-approved limit",
             ));
         }
-        wake_all(&mut inner.waiters);
+        wake_waiters(inner);
     }
 
     pub(crate) fn fail_read(&self) {
@@ -48,13 +48,13 @@ impl OutputState {
                 "Local process output could not be read",
             ));
         }
-        wake_all(&mut inner.waiters);
+        wake_waiters(inner);
     }
 
     pub(crate) fn close_reader(&self) {
         let mut inner = self.inner.lock_unpoisoned();
         inner.closed_readers = inner.closed_readers.saturating_add(1);
-        wake_all(&mut inner.waiters);
+        wake_waiters(inner);
     }
 
     /// Records a reader-supervision failure and wakes output consumers.
@@ -68,13 +68,13 @@ impl OutputState {
         }
         inner.closed_readers = 2;
         inner.supervision_complete = true;
-        wake_all(&mut inner.waiters);
+        wake_waiters(inner);
     }
 
     pub(crate) fn complete_supervision(&self) {
         let mut inner = self.inner.lock_unpoisoned();
         inner.supervision_complete = true;
-        wake_all(&mut inner.waiters);
+        wake_waiters(inner);
     }
 
     pub(crate) fn read(self: &Arc<Self>) -> OutputFuture {
@@ -120,8 +120,11 @@ pub(crate) fn failure(code: &'static str, message: &'static str) -> RuntimeFailu
     RuntimeFailure::new(SafeDiagnostic::new(code, message))
 }
 
-fn wake_all(waiters: &mut Vec<Waker>) {
-    for waiter in waiters.drain(..) {
+fn wake_waiters(mut inner: MutexGuard<'_, OutputInner>) {
+    let waiters = std::mem::take(&mut inner.waiters);
+    // A waker can immediately poll the output state again.
+    drop(inner);
+    for waiter in waiters {
         waiter.wake();
     }
 }

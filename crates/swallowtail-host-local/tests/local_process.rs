@@ -8,6 +8,9 @@
 mod attestation;
 #[path = "local_process/descendant_tree.rs"]
 mod descendant_tree;
+#[cfg(unix)]
+#[path = "local_process/inline_waker.rs"]
+mod inline_waker;
 #[path = "local_process/supervision.rs"]
 mod supervision;
 #[path = "local_process/support.rs"]

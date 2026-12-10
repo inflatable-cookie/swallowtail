@@ -1,6 +1,6 @@
 use crate::child::StdinCoordinator;
 use crate::output::{OutputState, failure};
-use crate::process_reader::ReaderControl;
+use crate::process_reader::{ReaderControl, reader_panicked_failure};
 use std::process::{Child, ExitStatus};
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
@@ -289,10 +289,7 @@ pub(crate) fn supervise_child(
     let reader_error = if matches!(stdout_outcome, JoinOutcome::Panicked)
         || matches!(stderr_outcome, JoinOutcome::Panicked)
     {
-        Some(failure(
-            "swallowtail.local_process.reader_panicked",
-            "Local process output supervision failed",
-        ))
+        Some(reader_panicked_failure())
     } else if matches!(stdout_outcome, JoinOutcome::TimedOut)
         || matches!(stderr_outcome, JoinOutcome::TimedOut)
     {

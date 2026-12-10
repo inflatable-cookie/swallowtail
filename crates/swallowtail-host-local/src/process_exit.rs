@@ -34,11 +34,15 @@ impl ExitState {
         &self,
         result: Result<swallowtail_runtime::ProcessExit, RuntimeFailure>,
     ) {
-        let mut inner = self.inner.lock_unpoisoned();
-        if inner.result.is_none() {
+        let waiters = {
+            let mut inner = self.inner.lock_unpoisoned();
+            if inner.result.is_some() {
+                return;
+            }
             inner.result = Some(result);
-        }
-        for waiter in inner.waiters.drain(..) {
+            std::mem::take(&mut inner.waiters)
+        };
+        for waiter in waiters {
             waiter.wake();
         }
     }

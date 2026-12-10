@@ -133,7 +133,12 @@ fn http2_delivers_sse_prefix_before_classified_reader_failure() {
         let wire = [PREFIX.as_bytes(), malformed].concat();
         assert_sse_prefix_across_chunks(
             &wire,
-            [PREFIX.len()],
+            [
+                b"data".len(),
+                PREFIX.len() - 1,
+                PREFIX.len(),
+                PREFIX.len() + b"data: ".len(),
+            ],
             &[
                 Ok("fixture/first".to_owned()),
                 Ok("fixture/second".to_owned()),

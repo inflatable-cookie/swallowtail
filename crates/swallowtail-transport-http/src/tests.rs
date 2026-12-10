@@ -486,7 +486,7 @@ fn assert_sse_prefix_before_error(
     let body = [PREFIX, malformed, TRAILING].concat();
     assert_sse_prefix_across_chunks(
         &body,
-        [PREFIX.len()],
+        1..body.len(),
         &[
             Ok(b"first".to_vec()),
             Ok(b"second".to_vec()),

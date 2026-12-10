@@ -321,7 +321,7 @@ fn send(stream: &mut TcpStream, facade: Facade, reply: Reply) {
             let (prefix, _) = facade.stream.split_once("data: [DONE]").unwrap();
             stream
                 .write_all(format!("{prefix}event: unsupported\n\n").as_bytes())
-                    .unwrap();
+                .unwrap();
         }
         Reply::Catalogue => unreachable!(),
     }

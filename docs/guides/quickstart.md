@@ -33,7 +33,12 @@ swallowtail-core = { git = "https://github.com/inflatable-cookie/swallowtail", t
 swallowtail-runtime = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.8.0" }
 swallowtail-host-local = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.8.0" }
 swallowtail-adapter-codex = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.8.0" }
+futures-util = "0.3"
 ```
+
+Section 6 also imports `futures_util::StreamExt` and uses `futures_util::join!`
+directly. Cargo does not expose transitive dependencies, so `futures-util`
+must be a direct dependency of your crate, as shown above.
 
 ## 3. Approve The Executable To The Host
 
@@ -106,15 +111,13 @@ once, drain them concurrently, then close to join process and task work.
 and retain it separately from the terminal status:
 
 ```rust
-async fn drain_and_close(
-    mut handle: Box<dyn RunHandle>,
-) -> (TerminalOutcome, CleanupOutcome) {
+use futures_util::StreamExt as _;
+
+async fn drain_and_close(mut handle: Box<dyn RunHandle>) -> (TerminalOutcome, CleanupOutcome) {
     let mut events = handle.take_events().expect("event stream");
     let terminal = handle.take_terminal_outcome().expect("terminal outcome");
     let ((), terminal) = futures_util::join!(
-        async {
-            while let Some(_event) = events.next().await {}
-        },
+        async { while let Some(_event) = events.next().await {} },
         terminal,
     );
     let cleanup = handle.close().await;
@@ -144,9 +147,12 @@ effigy check:examples
 ```
 
 The user path is also proven from outside the workspace: the source-consumer
-check builds a throwaway consumer crate against this exact source and
-compiles the section 6 drain-and-close pattern against the public
-`RunHandle` trait:
+check builds a throwaway consumer crate with the documented dependencies
+above (including the direct `futures-util`) and compiles the `quickstart`
+example itself, copied unchanged — so the section 6 drain loop, terminal
+await, and `CleanupOutcome` close are compiled exactly as published here.
+The front-door docs check fails if the section 6 snippet above and the
+example ever drift apart:
 
 ```sh
 effigy package:source-consumer

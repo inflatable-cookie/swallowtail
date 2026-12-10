@@ -185,9 +185,9 @@ pub use host_reference::{
 pub use host_registry::HostServices;
 pub use host_traits::{
     AttachmentFileLease, AttachmentService, BlockingJob, BlockingWorkService, CredentialService,
-    DiagnosticObserver, JoinedTask, ProcessHandle, ProcessService, ResourceLease, SchemaFileLease,
-    SchemaService, ScopedTaskService, TaskReapReservation, TaskRelinquishOutcome, TimeService,
-    WorkingResourceService,
+    DiagnosticObserver, JoinedTask, ProcessHandle, ProcessService, ResourceLease,
+    ResourceLeaseIssuer, SchemaFileLease, SchemaService, ScopedTaskService, TaskReapReservation,
+    TaskRelinquishOutcome, TimeService, WorkingResourceService,
 };
 pub use identity::{
     AccessEvidenceSourceId, CallbackId, DeviceAuthorizationId, DirectToolCallId, HarnessCommandId,

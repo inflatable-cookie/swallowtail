@@ -425,7 +425,7 @@ Host-owned durable stores use the separate lifecycle below.
 Every resource lease records its owning scope. `WorkingResourceService::release`
 is the explicit awaited cleanup boundary: consumer-owned leases return
 `NotApplicable`; operation-scoped leases remove only material owned by the same
-host and scope and report cleanup failure rather than hiding it.
+host and scope. The local host checks the lease issuer before cleanup.
 
 Temporary resource creation validates that it can issue the requested
 representation before registering the resource. Failure to issue the lease
@@ -436,11 +436,15 @@ in preflight. A write-capable harness cannot run against a read-only resource
 capability without an explicit failure.
 
 Contract 015 adds a distinct `WorkingResourceIo` service for bidirectional
-protocols whose agent calls back into the client filesystem. The callback port
-does not expose general filesystem authority. Each operation repeats the owning
-scope and resource lease, resolves under that lease, applies content bounds,
-and rejects traversal or cross-host use before I/O. A resolved filesystem path
-alone does not authorize a callback implementation inside an adapter.
+protocols whose agent calls back into the client filesystem. The resource
+service and callback port share an opaque lease issuer. Distinct host
+instances have distinct issuers even when they approve the same reference.
+The port rejects foreign and unbound leases before resolving a path or
+performing I/O, then checks scope, access, representation and traversal.
+The read bound applies to the full file before line selection. The local
+host consumes at most the requested byte count plus one byte to detect
+overflow. Adapters need the callback port as well as a lease to perform
+host-mediated I/O.
 
 Contract 017 extends that port with bounded text replacement under an exact
 `ReadWrite` filesystem lease. Callback mediation does not approve a provider

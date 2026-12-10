@@ -10,6 +10,105 @@ use swallowtail_runtime::{
 use swallowtail_testkit::ScratchDir;
 
 #[test]
+fn working_resource_ports_reject_leases_from_another_host_instance() {
+    let first = ScratchDir::new("swallowtail-resource-issuer-first");
+    let second = ScratchDir::new("swallowtail-resource-issuer-second");
+    fs::write(first.path().join("file.txt"), "first").expect("first file");
+    fs::write(second.path().join("file.txt"), "second").expect("second file");
+
+    let reference = WorkingResourceRef::new("workspace.shared").expect("valid reference");
+    let scope = ScopeId::new("shared-scope").expect("valid scope");
+    let build_host = |root| {
+        LocalProcessHost::builder(LocalProcessLimits::default())
+            .approve_working_resource(reference.clone(), root)
+            .build()
+    };
+    let first_host = build_host(first.path());
+    let second_host = build_host(second.path());
+    let first_lease = block_on(first_host.resolve(
+        scope.clone(),
+        reference.clone(),
+        ResourceAccess::ReadWrite,
+        ResourceRepresentation::Filesystem,
+    ))
+    .expect("first host issues a lease");
+    let second_lease = block_on(second_host.resolve(
+        scope,
+        reference,
+        ResourceAccess::ReadWrite,
+        ResourceRepresentation::Filesystem,
+    ))
+    .expect("second host issues a lease for the same reference");
+
+    let locator = WorkingResourceLocator::new("file.txt").expect("valid locator");
+    let bound = NonZeroUsize::new(6).expect("non-zero");
+    let read = WorkingResourceReadRequest::new(locator.clone(), bound);
+    let write = WorkingResourceWriteRequest::new(
+        locator,
+        WorkingResourceText::new("update".to_owned(), bound).expect("bounded text"),
+    );
+    assert_eq!(
+        block_on(second_host.read_text(&first_lease, read.clone()))
+            .expect_err("foreign lease cannot read the second workspace")
+            .diagnostic()
+            .code(),
+        "swallowtail.local_resource_io.lease_rejected"
+    );
+    assert_eq!(
+        block_on(second_host.write_text(&first_lease, write))
+            .expect_err("foreign lease cannot change the second workspace")
+            .diagnostic()
+            .code(),
+        "swallowtail.local_resource_io.lease_rejected"
+    );
+    let second_clone = second_host.clone();
+    assert_eq!(
+        block_on(second_clone.read_text(&second_lease, read))
+            .expect("the issuing host can read up to the exact bound")
+            .as_driver_value(),
+        "second"
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn reads_enforce_the_bound_when_the_file_contains_more_than_its_metadata_reports() {
+    // procfs reports a size of zero for status, whose first line fits the byte
+    // limit but whose full contents do not.
+    let root = std::path::Path::new("/proc/self");
+    assert_eq!(
+        fs::metadata(root.join("status"))
+            .expect("procfs status")
+            .len(),
+        0
+    );
+    let reference = WorkingResourceRef::new("workspace.proc-fixture").expect("valid reference");
+    let host = LocalProcessHost::builder(LocalProcessLimits::default())
+        .approve_working_resource(reference.clone(), root)
+        .build();
+    let lease = block_on(host.resolve(
+        ScopeId::new("bounded-read").expect("valid scope"),
+        reference,
+        ResourceAccess::Read,
+        ResourceRepresentation::Filesystem,
+    ))
+    .expect("approved lease");
+
+    let request = WorkingResourceReadRequest::new(
+        WorkingResourceLocator::new("status").expect("valid locator"),
+        NonZeroUsize::new(128).expect("non-zero"),
+    )
+    .with_lines(Some(1), Some(1));
+    assert_eq!(
+        block_on(host.read_text(&lease, request))
+            .expect_err("the entire file must fit even for a single-line request")
+            .diagnostic()
+            .code(),
+        "swallowtail.local_resource_io.byte_limit_exceeded"
+    );
+}
+
+#[test]
 fn reads_stay_bounded_by_the_approved_canonical_root() {
     let fixture = ScratchDir::new("swallowtail-working-resource-io");
     let root = fixture.path().join("workspace");
@@ -41,6 +140,19 @@ fn reads_stay_bounded_by_the_approved_canonical_root() {
     .with_lines(Some(2), Some(1));
     let content = block_on(host.read_text(&lease, read)).expect("bounded read succeeds");
     assert_eq!(content.as_driver_value(), "two\n");
+
+    let smaller_bound = WorkingResourceReadRequest::new(
+        WorkingResourceLocator::new("src/lib.rs").expect("valid locator"),
+        NonZeroUsize::new(4).expect("non-zero"),
+    )
+    .with_lines(Some(2), Some(1));
+    assert_eq!(
+        block_on(host.read_text(&lease, smaller_bound))
+            .expect_err("the file exceeds the bound even though the selected line fits")
+            .diagnostic()
+            .code(),
+        "swallowtail.local_resource_io.byte_limit_exceeded"
+    );
 
     let traversal = WorkingResourceReadRequest::new(
         WorkingResourceLocator::new("../outside.txt").expect("valid locator"),

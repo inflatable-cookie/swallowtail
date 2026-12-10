@@ -12,3 +12,5 @@ mod durable_store;
 mod scripted_process_latch;
 #[path = "../threaded_task_join.rs"]
 mod threaded_task_join;
+#[path = "../working_resource_io.rs"]
+mod working_resource_io;

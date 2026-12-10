@@ -22,13 +22,15 @@ impl WorkingResourceService for LocalProcessHost {
             .working_resource_path(&scope, &reference);
         let result = if let Some(path) = approved {
             filesystem_lease(
-                ResourceLease::consumer_owned(scope, reference, access, representation),
+                ResourceLease::consumer_owned(scope, reference, access, representation)
+                    .with_issuer(&self.resource_lease_issuer),
                 representation,
                 &path,
             )
         } else if let Some(path) = scoped {
             filesystem_lease(
-                ResourceLease::operation_scoped(scope, reference, access, representation),
+                ResourceLease::operation_scoped(scope, reference, access, representation)
+                    .with_issuer(&self.resource_lease_issuer),
                 representation,
                 &path,
             )
@@ -73,7 +75,8 @@ impl WorkingResourceService for LocalProcessHost {
                             reference,
                             access,
                             representation,
-                        );
+                        )
+                        .with_issuer(&self.resource_lease_issuer);
                         with_filesystem(lease, filesystem)
                     })
                 })
@@ -84,6 +87,11 @@ impl WorkingResourceService for LocalProcessHost {
     fn release(&self, lease: ResourceLease) -> BoxFuture<'static, CleanupOutcome> {
         let outcome = if lease.cleanup_authority() == LeaseCleanupAuthority::Consumer {
             CleanupOutcome::NotApplicable
+        } else if !self.resource_lease_issuer.owns(&lease) {
+            CleanupOutcome::Failed(swallowtail_core::SafeDiagnostic::new(
+                "swallowtail.local_materialization.lease_issuer_mismatch",
+                "Working-resource cleanup requires a lease from this host",
+            ))
         } else {
             self.materialization
                 .release_working_resource(lease.scope(), lease.reference())

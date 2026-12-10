@@ -127,6 +127,19 @@ requires raw secrets.
 optional host-local adapters for tests and small apps. Consumers may supply
 SQLite, keychain-backed, or product stores under consumer authority.
 
+Share one JSON store handle per document on a host-controlled local
+filesystem. Opening a second handle, including from another process,
+returns `swallowtail.connection_lifecycle.json_writer_in_use` until the
+first closes. Keep the sibling `.<name>.lock` and `.<name>.tmp` paths
+reserved for the store. The lock file may remain after close.
+
+A write commits when the synced staging file is renamed over the document.
+Failures before rename leave the prior state in place. On Unix the store
+then syncs the containing directory. If that sync fails, the store returns
+`swallowtail.connection_lifecycle.json_durability_unconfirmed`. The new
+state is visible in the handle and on disk, and its survival across a crash
+is uncertain. The open handle uses that committed state for subsequent writes.
+
 Enablement is a host preference. A disabled instance may still be 047
 `Ready`. An enabled instance may be `NotReady`.
 

@@ -24,6 +24,12 @@ Normal validation scripts:
   Versions come from `config/pins.env`.
 - `ensure-pinned-ruff.sh` — supplies the pinned Ruff to `lint:python` from a
   matching host install or a cached local venv.
+- `check-editorconfig-format.py` — the utf-8, lf, no-trailing-whitespace,
+  final-newline and two-space-indent rules the SDK startup-lookup format check
+  owns. It runs on the python3 every checkout already has, replacing an
+  unpinned `eclint` step. Behind
+  `effigy check:format:claude-agent-sdk-startup-lookup`. Hermetic tests:
+  `effigy validate:editorconfig-format:test`
 - `check-ci-script-parity.py` — the scripts CI calls and the scripts Effigy
   selectors call must be the same set. Each difference is listed in the script
   with its reason, and a listed entry that stops differing fails. Behind

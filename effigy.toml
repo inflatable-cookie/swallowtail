@@ -250,10 +250,10 @@ description = "Compile the SDK startup-lookup Python test and syntax-check its N
 [tasks."check:format:claude-agent-sdk-startup-lookup"]
 run = [
   "bash scripts/ensure-pinned-ruff.sh -- bash scripts/check-python-format.sh scripts/tests/claude-agent-sdk-startup-lookup.py",
-  "eclint check --indent_style space --indent_size 2 --end_of_line lf --charset utf-8 --trim_trailing_whitespace --insert_final_newline scripts/claude-agent-sdk-startup-lookup.mjs scripts/tests/fixtures/sdk-startup-probes.mjs",
+  "python3 scripts/check-editorconfig-format.py scripts/claude-agent-sdk-startup-lookup.mjs scripts/tests/fixtures/sdk-startup-probes.mjs",
 ]
 group = "Format"
-description = "Check Python formatting and EditorConfig for the SDK startup-lookup files."
+description = "Check Python formatting and text layout (utf-8, lf, two-space indent, no trailing whitespace, final newline) for the SDK startup-lookup files."
 
 [tasks."format:claude-agent-sdk-startup-lookup"]
 run = "bash scripts/ensure-pinned-ruff.sh -- ruff format --no-cache scripts/tests/claude-agent-sdk-startup-lookup.py"
@@ -405,6 +405,12 @@ visibility = "internal"
 run = "bash scripts/tests/format-selectors.sh"
 group = "Routing"
 description = "Self-test the format selector scripts and their exact cargo fmt argv."
+
+[tasks."validate:editorconfig-format:test"]
+run = "python3 -B scripts/tests/editorconfig-format.py"
+group = "Routing"
+description = "Self-test the text-layout checker behind check:format:claude-agent-sdk-startup-lookup."
+visibility = "internal"
 
 [tasks."check:lease-api-fixture"]
 run = "bash scripts/verify-lease-api-fixture.sh"

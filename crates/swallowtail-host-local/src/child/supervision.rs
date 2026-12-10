@@ -2,13 +2,15 @@ use super::{LocalProcessHandle, LocalProcessParts, SharedChild, StdinCoordinator
 use crate::limits::LocalProcessLimits;
 use crate::output::{OutputState, failure};
 use crate::process_exit::{ExitState, ReaderSupervision, cleanup_owned_process, supervise_child};
-use crate::process_reader::{ReaderControl, spawn_reader};
+use crate::process_reader::{ReaderControl, reader_panicked_failure, spawn_reader};
+use std::io;
+use std::process::Child;
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use swallowtail_core::sync::MutexExt as _;
-use swallowtail_runtime::{ProcessOutputStream, RuntimeFailure};
+use swallowtail_runtime::{CleanupOutcome, ProcessOutputStream, RuntimeFailure};
 
 impl LocalProcessHandle {
     #[expect(
@@ -28,37 +30,40 @@ impl LocalProcessHandle {
         } = process;
         let output = Arc::new(OutputState::default());
         let reader_control = Arc::new(ReaderControl::default());
-        let stdout_reader = spawn_reader(
-            "swallowtail-stdout",
-            stdout,
-            limits.stdout_bytes(),
-            ProcessOutputStream::Stdout,
-            Arc::clone(&output),
-            Arc::clone(&reader_control),
-        );
-        let stderr_reader = spawn_reader(
-            "swallowtail-stderr",
-            stderr,
-            limits.stderr_bytes(),
-            ProcessOutputStream::Stderr,
-            Arc::clone(&output),
-            Arc::clone(&reader_control),
-        );
+        let stdout_reader = start_task("swallowtail-stdout", |name| {
+            spawn_reader(
+                name,
+                stdout,
+                limits.stdout_bytes(),
+                ProcessOutputStream::Stdout,
+                Arc::clone(&output),
+                Arc::clone(&reader_control),
+            )
+        });
+        let stderr_reader = start_task("swallowtail-stderr", |name| {
+            spawn_reader(
+                name,
+                stderr,
+                limits.stderr_bytes(),
+                ProcessOutputStream::Stderr,
+                Arc::clone(&output),
+                Arc::clone(&reader_control),
+            )
+        });
         let (stdout_reader, stderr_reader) = match (stdout_reader, stderr_reader) {
             (Ok(stdout_reader), Ok(stderr_reader)) => (stdout_reader, stderr_reader),
             (stdout_reader, stderr_reader) => {
-                reader_control.cancel();
-                let _ = cleanup_owned_process(&mut child, &mut group_owner);
-                if let Ok(reader) = stdout_reader {
-                    let _ = reader.join();
-                }
-                if let Ok(reader) = stderr_reader {
-                    let _ = reader.join();
-                }
+                let cleanup = rollback_startup(
+                    &mut child,
+                    &mut group_owner,
+                    &reader_control,
+                    [stdout_reader.ok(), stderr_reader.ok()],
+                );
                 return Err(failure(
                     "swallowtail.local_process.reader_start_failed",
                     "Local process output supervision could not start",
-                ));
+                )
+                .with_cleanup(cleanup));
             }
         };
 
@@ -79,9 +84,8 @@ impl LocalProcessHandle {
         ))));
         let supervisor_parts = Arc::clone(&supervision_slot);
         let event_sender = commands.clone();
-        let supervisor = thread::Builder::new()
-            .name("swallowtail-process".to_owned())
-            .spawn(move || {
+        let supervisor = start_task("swallowtail-process", |name| {
+            thread::Builder::new().name(name.to_owned()).spawn(move || {
                 let (mut child, mut group_owner, readers) = supervisor_parts
                     .lock_unpoisoned()
                     .take()
@@ -95,21 +99,25 @@ impl LocalProcessHandle {
                     &supervisor_output,
                     &supervisor_exit,
                 );
-            });
+            })
+        });
         if supervisor.is_err() {
             stdin_coordinator.shutdown_and_join();
-            if let Some((mut child, mut group_owner, readers)) =
-                supervision_slot.lock_unpoisoned().take()
-            {
-                reader_control.cancel();
-                let _ = cleanup_owned_process(&mut child, &mut group_owner);
-                let _ = readers.stdout.join();
-                let _ = readers.stderr.join();
-            }
+            let (mut child, mut group_owner, readers) = supervision_slot
+                .lock_unpoisoned()
+                .take()
+                .expect("failed thread spawn leaves local process supervision parts in the slot");
+            let cleanup = rollback_startup(
+                &mut child,
+                &mut group_owner,
+                &readers.control,
+                [Some(readers.stdout), Some(readers.stderr)],
+            );
             return Err(failure(
                 "swallowtail.local_process.supervisor_start_failed",
                 "Local process supervision could not start",
-            ));
+            )
+            .with_cleanup(cleanup));
         }
 
         Ok(Self {
@@ -124,3 +132,35 @@ impl LocalProcessHandle {
         })
     }
 }
+
+fn rollback_startup(
+    child: &mut Child,
+    group_owner: &mut Option<Child>,
+    control: &ReaderControl,
+    readers: [Option<thread::JoinHandle<()>>; 2],
+) -> CleanupOutcome {
+    control.cancel();
+    let mut failure = cleanup_owned_process(child, group_owner).err();
+    for reader in readers.into_iter().flatten() {
+        if reader.join().is_err() {
+            failure.get_or_insert_with(reader_panicked_failure);
+        }
+    }
+    failure.map_or(CleanupOutcome::Clean, |error| {
+        CleanupOutcome::Failed(error.diagnostic().clone())
+    })
+}
+
+fn start_task(
+    name: &str,
+    start: impl FnOnce(&str) -> io::Result<thread::JoinHandle<()>>,
+) -> io::Result<thread::JoinHandle<()>> {
+    #[cfg(all(unix, test))]
+    if let Some(result) = tests::startup_fault(name) {
+        return result;
+    }
+    start(name)
+}
+
+#[cfg(all(unix, test))]
+mod tests;

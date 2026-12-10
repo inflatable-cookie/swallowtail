@@ -167,6 +167,22 @@ The process service may:
   completion
 - report cleanup state
 
+The local host publishes process wait and output state before waking callers,
+and releases the corresponding lock before invoking the wakers. An executor
+can poll the same handle inline from its wake callback. Every local `wait`
+returns the first published result, including after a later stop. The testkit
+scripted handle follows the same latch once a result is published.
+
+If either output reader fails to start after the root spawns,
+`ProcessService::start` returns `swallowtail.local_process.reader_start_failed`.
+If both readers start and the supervisor thread fails to start, it returns
+`swallowtail.local_process.supervisor_start_failed`. In both cases the host
+cancels started readers, attempts to terminate and reap the process using its
+ownership anchor, and joins every started reader before returning the failure.
+`RuntimeFailure::cleanup` carries `Clean` when those actions succeed, or
+`Failed` with the first safe cleanup diagnostic. The primary diagnostic still
+identifies the startup stage.
+
 Process completion evidence separates two facts. Root exit reports whether the
 one spawned root process ended and with which platform code. Owned-tree
 completion reports whether the host observed that no member of its exact owned

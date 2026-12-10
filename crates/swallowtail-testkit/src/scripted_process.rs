@@ -40,6 +40,12 @@ enum OutputEntry {
     Error(RuntimeFailure),
 }
 
+enum ScriptedWait {
+    Pending,
+    Configured(Result<ProcessExit, RuntimeFailure>),
+    Published(Result<ProcessExit, RuntimeFailure>),
+}
+
 struct ScriptedProcessState {
     outputs: VecDeque<OutputEntry>,
     output_closed: bool,
@@ -52,9 +58,9 @@ struct ScriptedProcessState {
     close_stdin_outcome: ScriptedOutcome<()>,
     request_stop_outcome: ScriptedOutcome<()>,
     force_stop_outcome: ScriptedOutcome<()>,
-    exit_on_request_stop: Option<Result<ProcessExit, RuntimeFailure>>,
-    exit_on_force_stop: Option<Result<ProcessExit, RuntimeFailure>>,
-    wait_result: Option<Result<ProcessExit, RuntimeFailure>>,
+    exit_on_request_stop: Option<ProcessExit>,
+    exit_on_force_stop: Option<ProcessExit>,
+    wait: ScriptedWait,
     wait_wakers: Vec<Waker>,
     read_output_calls: usize,
     request_stop_calls: usize,
@@ -81,7 +87,7 @@ impl Default for ScriptedProcessState {
             force_stop_outcome: ScriptedOutcome::ready_ok(()),
             exit_on_request_stop: None,
             exit_on_force_stop: None,
-            wait_result: Some(Ok(ProcessExit::new(true, Some(0)))),
+            wait: ScriptedWait::Configured(Ok(ProcessExit::new(true, Some(0)))),
             wait_wakers: Vec::new(),
             read_output_calls: 0,
             request_stop_calls: 0,
@@ -94,11 +100,28 @@ impl Default for ScriptedProcessState {
     }
 }
 
+impl ScriptedProcessState {
+    fn configure_wait(&mut self, wait: ScriptedWait) {
+        if !matches!(self.wait, ScriptedWait::Published(_)) {
+            self.wait = wait;
+        }
+    }
+
+    fn publish_wait(&mut self, result: Result<ProcessExit, RuntimeFailure>) -> Vec<Waker> {
+        if matches!(self.wait, ScriptedWait::Published(_)) {
+            return Vec::new();
+        }
+        self.wait = ScriptedWait::Published(result);
+        std::mem::take(&mut self.wait_wakers)
+    }
+}
+
 /// Deterministic, scriptable in-memory [`ProcessHandle`].
 ///
 /// Cloning a `ScriptedProcess` shares the same underlying state, so a test can
 /// keep a handle for inspecting stdin, pushing output, or completing exit while
 /// passing a clone to an adapter or [`ScriptedProcessService`].
+/// The first published wait result is shared by all clones and future waits.
 #[derive(Clone)]
 pub struct ScriptedProcess {
     state: Arc<Mutex<ScriptedProcessState>>,
@@ -281,13 +304,13 @@ impl ScriptedProcess {
         self
     }
 
-    /// Configures the exit returned by [`ProcessHandle::wait`].
+    /// Configures the exit for the first [`ProcessHandle::wait`] poll.
     #[must_use]
     pub fn with_exit(self, exit: ProcessExit) -> Self {
         self.state
             .lock()
             .expect("scripted process lock poisoned")
-            .wait_result = Some(Ok(exit));
+            .configure_wait(ScriptedWait::Configured(Ok(exit)));
         self
     }
 
@@ -297,7 +320,7 @@ impl ScriptedProcess {
         self.state
             .lock()
             .expect("scripted process lock poisoned")
-            .wait_result = Some(Err(error));
+            .configure_wait(ScriptedWait::Configured(Err(error)));
         self
     }
 
@@ -308,7 +331,7 @@ impl ScriptedProcess {
         self.state
             .lock()
             .expect("scripted process lock poisoned")
-            .wait_result = None;
+            .configure_wait(ScriptedWait::Pending);
         self
     }
 
@@ -317,8 +340,8 @@ impl ScriptedProcess {
     #[must_use]
     pub fn with_exit_on_request_stop(self, exit: ProcessExit) -> Self {
         let mut state = self.state.lock().expect("scripted process lock poisoned");
-        state.wait_result = None;
-        state.exit_on_request_stop = Some(Ok(exit));
+        state.configure_wait(ScriptedWait::Pending);
+        state.exit_on_request_stop = Some(exit);
         drop(state);
         self
     }
@@ -328,8 +351,8 @@ impl ScriptedProcess {
     #[must_use]
     pub fn with_exit_on_force_stop(self, exit: ProcessExit) -> Self {
         let mut state = self.state.lock().expect("scripted process lock poisoned");
-        state.wait_result = None;
-        state.exit_on_force_stop = Some(Ok(exit));
+        state.configure_wait(ScriptedWait::Pending);
+        state.exit_on_force_stop = Some(exit);
         drop(state);
         self
     }
@@ -380,12 +403,13 @@ impl ScriptedProcess {
         wake_all(wakers);
     }
 
-    /// Completes any pending or future [`ProcessHandle::wait`] call with `result`.
+    /// Publishes `result` to pending and future waits if exit is still unsettled.
     pub fn complete_wait(&self, result: Result<ProcessExit, RuntimeFailure>) {
         let wakers = {
-            let mut state = self.state.lock().expect("scripted process lock poisoned");
-            state.wait_result = Some(result);
-            std::mem::take(&mut state.wait_wakers)
+            self.state
+                .lock()
+                .expect("scripted process lock poisoned")
+                .publish_wait(result)
         };
         wake_all(wakers);
     }
@@ -563,9 +587,8 @@ impl ProcessHandle for ScriptedProcess {
             } else {
                 Vec::new()
             };
-            let wait_wakers = if let Some(exit) = state.exit_on_request_stop.clone() {
-                state.wait_result = Some(exit);
-                std::mem::take(&mut state.wait_wakers)
+            let wait_wakers = if let Some(exit) = state.exit_on_request_stop {
+                state.publish_wait(Ok(exit))
             } else {
                 Vec::new()
             };
@@ -595,9 +618,8 @@ impl ProcessHandle for ScriptedProcess {
             } else {
                 Vec::new()
             };
-            let wait_wakers = if let Some(exit) = state.exit_on_force_stop.clone() {
-                state.wait_result = Some(exit);
-                std::mem::take(&mut state.wait_wakers)
+            let wait_wakers = if let Some(exit) = state.exit_on_force_stop {
+                state.publish_wait(Ok(exit))
             } else {
                 Vec::new()
             };
@@ -636,11 +658,20 @@ impl Future for WaitFuture {
 
     fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
         let mut guard = self.state.lock().expect("scripted process lock poisoned");
-        if let Some(result) = guard.wait_result.clone() {
-            return Poll::Ready(result);
+        match &guard.wait {
+            ScriptedWait::Pending => {
+                guard.wait_wakers.push(context.waker().clone());
+                Poll::Pending
+            }
+            ScriptedWait::Configured(result) => {
+                let result = result.clone();
+                let wakers = guard.publish_wait(result.clone());
+                drop(guard);
+                wake_all(wakers);
+                Poll::Ready(result)
+            }
+            ScriptedWait::Published(result) => Poll::Ready(result.clone()),
         }
-        guard.wait_wakers.push(context.waker().clone());
-        Poll::Pending
     }
 }
 

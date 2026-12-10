@@ -1,11 +1,11 @@
-use crate::output::OutputState;
+use crate::output::{OutputState, failure};
 use std::io::{self, Read};
 #[cfg(unix)]
 use std::os::fd::AsFd;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
-use swallowtail_runtime::{ProcessOutputChunk, ProcessOutputStream};
+use swallowtail_runtime::{ProcessOutputChunk, ProcessOutputStream, RuntimeFailure};
 
 pub(crate) struct ReaderControl {
     cancelled: AtomicBool,
@@ -27,6 +27,13 @@ impl Default for ReaderControl {
             cancelled: AtomicBool::new(false),
         }
     }
+}
+
+pub(crate) fn reader_panicked_failure() -> RuntimeFailure {
+    failure(
+        "swallowtail.local_process.reader_panicked",
+        "Local process output supervision failed",
+    )
 }
 
 #[cfg(unix)]

@@ -31,6 +31,8 @@ impl SseDecoder {
     /// # Errors
     ///
     /// Returns the first framing or chat SSE decoding error in the chunk.
+    /// The batch API distinguishes overflow while buffering an incomplete
+    /// record from overflow on a complete record.
     pub fn push(&mut self, input: &[u8]) -> Result<Vec<SseRecord>, ProtocolError> {
         let mut records = Vec::new();
         let mut remaining = input;

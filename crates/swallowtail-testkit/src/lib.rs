@@ -56,6 +56,7 @@ mod scratch_dir;
 mod scripted_process;
 mod session_access_assertions;
 mod session_access_fixture;
+mod sse_assertions;
 mod topology_fixture;
 
 pub use assertions::{
@@ -150,4 +151,5 @@ pub use scratch_dir::ScratchDir;
 pub use scripted_process::{ScriptedOutcome, ScriptedProcess, ScriptedProcessService};
 pub use session_access_assertions::assert_consumer_tool_exclusion_keys_on_boundary_claim;
 pub use session_access_fixture::{SessionAccessFixtureCase, SessionAccessPreflightFixture};
+pub use sse_assertions::assert_sse_prefix_across_chunks;
 pub use topology_fixture::ExecutionTopologyFixture;

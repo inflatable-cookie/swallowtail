@@ -13,6 +13,7 @@ use swallowtail_core::RemoteAcpTransport;
 use swallowtail_core::sync::MutexExt as _;
 use swallowtail_protocol_acp::Message;
 use swallowtail_runtime::CleanupOutcome;
+use swallowtail_testkit::{assert_sse_prefix_across_chunks, remote_acp_requirements};
 use tokio::net::TcpListener;
 use url::Url;
 
@@ -111,44 +112,68 @@ pub(super) async fn http2_incomplete_sse_disconnect_invalidates_without_recovery
 
 #[test]
 fn http2_delivers_sse_prefix_before_classified_reader_failure() {
-    super::run_scenario(async {
-        let prefix = concat!(
-            "data: {\"jsonrpc\":\"2.0\",\"method\":\"fixture/first\"}\n\n",
-            "data: {\"jsonrpc\":\"2.0\",\"method\":\"fixture/second\"}\n\n",
-        );
-        let malformed = b"data: \xff\n\n";
-        for chunks in [
-            vec![Bytes::from([prefix.as_bytes(), malformed].concat())],
-            vec![
-                Bytes::from_static(prefix.as_bytes()),
-                Bytes::from_static(malformed),
+    const PREFIX: &str = concat!(
+        "data: {\"jsonrpc\":\"2.0\",\"method\":\"fixture/first\"}\n\n",
+        "data: {\"jsonrpc\":\"2.0\",\"method\":\"fixture/second\"}\n\n",
+    );
+    let transport = RemoteAcpTransport::StreamableHttpSse;
+    let maximum = remote_acp_requirements(transport)
+        .bounds()
+        .maximum_frame_bytes();
+    let data = vec![b'x'; usize::try_from(maximum.get()).unwrap()];
+    // The decoder counts one joining newline, so this data line exceeds the bound by one.
+    let oversized = [b"data: ", data.as_slice(), b"\n\n"].concat();
+    for (malformed, kind) in [
+        (
+            b"data: \xff\n\n".as_slice(),
+            RemoteAcpErrorKind::ProtocolRejected,
+        ),
+        (oversized.as_slice(), RemoteAcpErrorKind::CapacityExceeded),
+    ] {
+        let wire = [PREFIX.as_bytes(), malformed].concat();
+        assert_sse_prefix_across_chunks(
+            &wire,
+            [PREFIX.len()],
+            &[
+                Ok("fixture/first".to_owned()),
+                Ok("fixture/second".to_owned()),
+                Err(kind),
             ],
-        ] {
-            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-            let endpoint =
-                Url::parse(&format!("http://{}/acp", listener.local_addr().unwrap())).unwrap();
-            let server = terminal_sse_server(listener, chunks, None);
-            let mut connection =
-                super::close::connect(RemoteAcpTransport::StreamableHttpSse, &endpoint).await;
-            connection.send(initialize()).await.unwrap();
-            tokio::time::timeout(std::time::Duration::from_secs(10), async {
-                assert_initialize(&connection.next_event().await.unwrap().unwrap());
-                for expected in ["fixture/first", "fixture/second"] {
-                    let event = connection.next_event().await.unwrap().unwrap();
-                    assert!(
-                        matches!(event, Message::Notification { method, .. } if method == expected)
-                    );
-                }
-                let error = connection.next_event().await.unwrap().unwrap_err();
-                assert_eq!(error.kind(), RemoteAcpErrorKind::ProtocolRejected);
-                assert!(connection.next_event().await.is_none());
-                assert_eq!(connection.close().await, CleanupOutcome::Clean);
-                server.await.unwrap();
-            })
-            .await
-            .expect("SSE failure and cleanup settle");
+            |chunks| super::run_scenario(observe_sse_notifications(chunks)),
+        );
+    }
+}
+
+async fn observe_sse_notifications(chunks: &[&[u8]]) -> Vec<Result<String, RemoteAcpErrorKind>> {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = Url::parse(&format!("http://{}/acp", listener.local_addr().unwrap())).unwrap();
+    let chunks = chunks
+        .iter()
+        .map(|chunk| Bytes::copy_from_slice(chunk))
+        .collect();
+    let server = terminal_sse_server(listener, chunks, None);
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        let mut connection =
+            super::close::connect(RemoteAcpTransport::StreamableHttpSse, &endpoint).await;
+        connection.send(initialize()).await.unwrap();
+        assert_initialize(&connection.next_event().await.unwrap().unwrap());
+        let mut items = Vec::new();
+        while let Some(event) = connection.next_event().await {
+            items.push(
+                event
+                    .map(|message| match message {
+                        Message::Notification { method, .. } => method,
+                        other => panic!("expected notification, got {other:?}"),
+                    })
+                    .map_err(|error| error.kind()),
+            );
         }
-    });
+        assert_eq!(connection.close().await, CleanupOutcome::Clean);
+        server.await.unwrap();
+        items
+    })
+    .await
+    .expect("SSE failure and cleanup settle")
 }
 
 fn terminal_sse_server(

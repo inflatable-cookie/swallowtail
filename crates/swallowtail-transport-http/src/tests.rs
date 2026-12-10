@@ -15,6 +15,7 @@ use swallowtail_core::{ExecutionHostId, SafeDiagnostic};
 use swallowtail_runtime::{
     BlockingJob, BlockingWorkService, BoxFuture, HostServices, RuntimeFailure, ScopeId,
 };
+use swallowtail_testkit::assert_sse_prefix_across_chunks;
 
 struct ThreadedBlocking;
 
@@ -482,15 +483,16 @@ fn assert_sse_prefix_before_error(
 ) {
     const PREFIX: &[u8] = b"data: first\n\ndata: second\n\n";
     const TRAILING: &[u8] = b"data: ignored\n\n";
-    for split in [false, true] {
-        let endpoint = serve(move |mut stream| {
-            read_request(&mut stream);
-            let body = [PREFIX, malformed, TRAILING].concat();
-            let chunks = if split {
-                vec![PREFIX, &body[PREFIX.len()..]]
-            } else {
-                vec![body.as_slice()]
-            };
+    let body = [PREFIX, malformed, TRAILING].concat();
+    assert_sse_prefix_across_chunks(
+        &body,
+        [PREFIX.len()],
+        &[
+            Ok(b"first".to_vec()),
+            Ok(b"second".to_vec()),
+            Err(StreamError::Decode(SseDecodeError::new(kind))),
+        ],
+        |chunks| {
             let mut response = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n".to_vec();
             for chunk in chunks {
                 writeln!(response, "{:x}\r", chunk.len()).unwrap();
@@ -498,40 +500,35 @@ fn assert_sse_prefix_before_error(
                 response.extend_from_slice(b"\r\n");
             }
             response.extend_from_slice(b"0\r\n\r\n");
-            write_all(&mut stream, &response);
-        });
-        let mut subscription = HttpTransport::new()
-            .subscribe(
-                scope(),
-                &endpoint,
-                HttpRequest::new(Method::Get, "/events").with_response_limit(1),
-                decoder(),
-                &services(),
-                cancelled(),
-            )
-            .expect("subscription starts");
-        futures_executor::block_on(async {
-            let mut items = Vec::new();
-            while let Some(item) =
-                futures_util::future::poll_fn(|context| subscription.poll_next(context)).await
-            {
-                items.push(item.map(|item| match item {
-                    StreamItem::Body(frame) => frame.into_parts().1,
-                    StreamItem::Headers(_) => panic!("headers were not requested"),
-                }));
-            }
-            assert_eq!(
-                items,
-                [
-                    Ok(b"first".to_vec()),
-                    Ok(b"second".to_vec()),
-                    Err(StreamError::Decode(SseDecodeError::new(kind))),
-                ],
-                "split={split}"
-            );
-            assert_eq!(subscription.close().await, Ok(()));
-        });
-    }
+            let endpoint = serve(move |mut stream| {
+                read_request(&mut stream);
+                write_all(&mut stream, &response);
+            });
+            let mut subscription = HttpTransport::new()
+                .subscribe(
+                    scope(),
+                    &endpoint,
+                    HttpRequest::new(Method::Get, "/events").with_response_limit(1),
+                    decoder(),
+                    &services(),
+                    cancelled(),
+                )
+                .expect("subscription starts");
+            futures_executor::block_on(async {
+                let mut items = Vec::new();
+                while let Some(item) =
+                    futures_util::future::poll_fn(|context| subscription.poll_next(context)).await
+                {
+                    items.push(item.map(|item| match item {
+                        StreamItem::Body(frame) => frame.into_parts().1,
+                        StreamItem::Headers(_) => panic!("headers were not requested"),
+                    }));
+                }
+                assert_eq!(subscription.close().await, Ok(()));
+                items
+            })
+        },
+    );
 }
 
 #[test]

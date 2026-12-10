@@ -17,6 +17,9 @@ doctest = false
 serde_json.workspace = true
 swallowtail-protocol-sse.workspace = true
 
+[dev-dependencies]
+swallowtail-testkit.workspace = true
+
 [lints]
 workspace = true
 

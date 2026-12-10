@@ -1,6 +1,7 @@
 use swallowtail_protocol_openai_chat::{
     CodecLimits, Payload, ProtocolErrorKind, SseDecoder, SseRecord, decode_payload,
 };
+use swallowtail_testkit::assert_sse_prefix_across_chunks;
 
 const LLAMA_SUCCESS: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -42,30 +43,30 @@ fn valid_sse_prefix_and_terminal_error_are_invariant_at_every_chunk_boundary() {
             b"data: ignored\n\n",
         ]
         .concat();
-        for split in 0..=wire.len() {
-            let mut decoder = SseDecoder::new(CodecLimits::new(16, 4, 1, 1, 8));
-            let (head, tail) = wire.split_at(split);
-            let mut items = Vec::new();
-            for chunk in [head, tail] {
-                items.extend(
-                    decoder
-                        .decode_chunk(chunk)
-                        .map(|result| result.map_err(|error| error.kind())),
-                );
-                if matches!(items.last(), Some(Err(_))) {
-                    break;
+        assert_sse_prefix_across_chunks(
+            &wire,
+            1..wire.len(),
+            &[
+                Ok(SseRecord::Data(b"first".to_vec())),
+                Ok(SseRecord::Data(b"second".to_vec())),
+                Err(kind),
+            ],
+            |chunks| {
+                let mut decoder = SseDecoder::new(CodecLimits::new(16, 4, 1, 1, 8));
+                let mut items = Vec::new();
+                for chunk in chunks {
+                    items.extend(
+                        decoder
+                            .decode_chunk(chunk)
+                            .map(|result| result.map_err(|error| error.kind())),
+                    );
+                    if matches!(items.last(), Some(Err(_))) {
+                        break;
+                    }
                 }
-            }
-            assert_eq!(
-                items,
-                [
-                    Ok(SseRecord::Data(b"first".to_vec())),
-                    Ok(SseRecord::Data(b"second".to_vec())),
-                    Err(kind)
-                ],
-                "{kind:?}, split={split}"
-            );
-        }
+                items
+            },
+        );
     }
 }
 

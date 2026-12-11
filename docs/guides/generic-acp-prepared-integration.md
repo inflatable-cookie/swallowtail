@@ -479,10 +479,10 @@ The version axis is `claude-agent.acp-adapter`. The narrower generic descriptor
 preserves the unguarded `0.53.0..=0.100.0` release claims (deprecated
 `0.53.0..=0.65.0`, maintained `0.66.0..=0.100.0`, excluding `0.58.0`) on
 `claude-agent.acp.stdio-v1` under `QualifiedOnly`, requiring bare semver
-`--version` output. Guarded `0.101.0..=0.113.0` points governed by Research
-493's binding rulings (silent MCP drop refusal, `RemoteControlAtStartup` veto,
-`plugin-command.js` `execFile` denial) and `0.114.0+` fail closed without the
-retired checked-process guard. Initialize must report
+`--version` output. Releases above `0.100.0` fail closed.
+[Research 511](../research/511-claude-agent-acp-0-117-0-minimal-surface.md) traces why
+omitting consumer MCP leaves startup and prompt paths reachable through
+`0.117.0`. Initialize must report
 `agentInfo.name = "@agentclientprotocol/claude-agent-acp"` and the exact
 version selected at preflight.
 

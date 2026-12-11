@@ -9,27 +9,6 @@
   ],
   "routes": [
     {
-      "id": "claude-agent.acp",
-      "driver": "swallowtail.claude-agent.acp",
-      "transport": "acp-v1-stdio",
-      "qualified": "1.46.0",
-      "prepared_profiles": [
-        {
-          "operation": "interactive-session",
-          "availability": "available"
-        }
-      ],
-      "unavailable_operations": [],
-      "not_applicable_operations": [],
-      "unknown_posture": "preserve-namespaced",
-      "exact_absences": [
-        "raw tool input",
-        "raw tool output",
-        "child topology",
-        "public load or resume"
-      ]
-    },
-    {
       "id": "claude-agent.sdk",
       "driver": "swallowtail.claude-agent.sdk",
       "transport": "swallowtail-claude-agent-sdk-jsonl-v1",

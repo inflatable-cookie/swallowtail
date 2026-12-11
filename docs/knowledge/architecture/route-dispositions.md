@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-12-08
+Updated: 2026-12-11
 
 ## Purpose
 
@@ -40,17 +40,11 @@ Schema input, so the harness-validated, zero-retry structured run remains a
 [provider limitation](../../research/508-opencode-http-2-4-6-qualification.md#structured-run-provider-limitation).
 It returns once an official release ships that input.
 
-Tom ruled on 2026-12-11 that `claude-agent.acp` stays, and that current
-`claude-agent-acp` releases qualify on the generic descriptor with a minimal
-surface. Swallowtail stops offering MCP and every other capability that
-reached the Research 493 risk branches, so those branches are unreachable;
-it adds no per-provider launch policy. The route isn't cut.
-
 Research 511 showed the minimal surface can't qualify past `0.100.0`: from
 `0.113.0`, Remote Control can start at session open and a text prompt can
 reach the plugin subprocess path, both outside ACP negotiation. On 2026-12-11
-Tom ruled to cut `claude-agent.acp` in the next minor. `claude-agent.sdk`
-remains the Claude route.
+Tom ruled to cut `claude-agent.acp` in `0.10.0` (removed in swallowtail#425).
+`claude-agent.sdk` remains the Claude route.
 
 ## Chat Route Identity
 
@@ -98,7 +92,6 @@ addable-route handoff. Recover the old interfaces and frozen evidence from
 | `kimi-code.acp` | ACP | none | thin ACP harness | resource-scoped session catalogue/import; load/resume; plan mode and reasoning selection; host text-write callback; owned-process mediation ruling (claim held at `0.38.0` under `QualifiedOnly` with `0.39.0`/`0.39.1` excluded and `terminal: false`) | generic ACP (M2) |
 | `gemini-cli.acp` | ACP | none | thin ACP harness | host text read/write callbacks (`lane:reframe-0-8`); exact `0.61.0` MCP live honouring (`lane:registered-tool-remaining-acp`; generic ACP cancels permission requests instead of selecting `proceed_once`) | generic ACP (M2) |
 | `opencode.acp` | ACP | none | OpenCode 2 native ACP | 1.x `acp --pure` path, stdio MCP entry, and `1.18.18` HTTP MCP honouring retired; replaced with OpenCode 2 native `opencode acp` descriptor; `2.4.5` fails closed under Contract 042 because shipped `opencode acp` retries internally (`opencode/retry`, 2 HTTP requests before notification) with no pre-launch suppression switch and no `ManagedAllowed` ruling; `lane:reframe-0-8` owns the Contract 029 adaptation to qualify bounded recovery or upstream suppression; unexposed v2 session list/load/resume/fork/close/delete and model/effort/mode selection recorded as `producer_gap` (`lane:reframe-0-8`) in the feature matrix | generic ACP (M2) |
-| `claude-agent.acp` | ACP | none | thin ACP bridge | specialised route retired; preserves unguarded `0.53.0..=0.100.0` (excl. `0.58.0`); [Research 511](../../research/511-claude-agent-acp-0-117-0-minimal-surface.md) finds startup and prompt paths still reachable through `0.117.0` with consumer MCP omitted; `lane:reframe-0-8` owns adaptation under Contract 029; `claude-agent.sdk` serves current Claude; dropped checked guarded launches, custom callbacks and replay, structured runs, plan-mode and reasoning selection, provider-data deletion, and live HTTP MCP honouring (Q-001 retired) | generic ACP (M2) |
 | `ollama.attached` | Chat | none | OpenAI-compatible facade | native inventory and digest/runner identity; NDJSON; residency and migration observation; `options.num_ctx`; native JSON Schema; reasoning controls; bounded transcript replay | `Ollama` descriptor |
 | `llama-cpp.attached` | Chat | none | OpenAI-compatible facade | build, commit, template and readiness checks; catalogue metadata; typed activity | `LlamaCpp` descriptor |
 | `kimi-platform.chat` | Chat | none | OpenAI-compatible facade | K3-specific reasoning selection and summaries; usage extensions; catalogue metadata; typed provider diagnostics | `KimiPlatform` descriptor |
@@ -115,6 +108,7 @@ addable-route handoff. Recover the old interfaces and frozen evidence from
 | `bedrock.catalogue` | Cut | none | no consumer | Rust SDK model catalogue | removed |
 | `claude-code.headless` | Cut | none | superseded by `claude-agent.sdk` | read-only plan-mode run; agentic-turn bound | removed |
 | `claude-code.response-only` | Cut | none | superseded by `claude-agent.sdk` | tool-free bounded text response | removed |
+| `claude-agent.acp` | Cut | none | superseded by `claude-agent.sdk`; 2026-12-11 ruling on [Research 511](../../research/511-claude-agent-acp-0-117-0-minimal-surface.md) | unguarded `0.53.0..=0.100.0` (excl. `0.58.0`) generic ACP session and streamable-HTTP MCP emission (specialised guarded launches, callbacks, replay, structured runs, plan/reasoning, deletion and live HTTP MCP honouring retired in `v0.8.0`, Q-001 retired); Research 511 showed Remote Control and plugin subprocess paths remain reachable through `0.117.0` outside ACP negotiation | removed (`0.10.0`) |
 | `pi.rpc` | Cut | none | superseded by `pi.sdk-sidecar` | RPC catalogue, run and session | removed |
 | `oh-my-pi.rpc` | Cut | none | not tier 1 | RPC v2 catalogue, run, session; typed questions; model and reasoning selection | removed; `oh-my-pi.acp` generic ACP (M2) |
 | `cursor-agent.catalogue` | Cut | none | not tier 1 | authenticated model catalogue | removed |

@@ -127,12 +127,6 @@ Swallowtail never searches for or installs an executable, starts an attached
 service, acquires a model, or logs into a provider implicitly. The host admits
 those resources explicitly.
 
-The Claude Agent ACP route needs the separately pinned
-`@agentclientprotocol/claude-agent-acp` npm sidecar. A Rust source tag does not
-contain `node_modules`; follow the
-[Generic ACP guide](docs/guides/generic-acp-prepared-integration.md#claude-agent-claude-agentacp) for the
-application-local sidecar boundary and its qualified versions.
-
 ## Compatibility
 
 Swallowtail package versions and provider-interface versions are independent.

@@ -1,6 +1,6 @@
 # Generic ACP Prepared Integration
 
-Select one descriptor from `swallowtail-adapter-acp`. The twelve generic ACP
+Select one descriptor from `swallowtail-adapter-acp`. The eleven generic ACP
 descriptors are [Goose](#goose-gooseacp) (`goose.acp`),
 [Kiro](#kiro-kiroacp) (`kiro.acp`),
 [Cline](#cline-clineacp) (`cline.acp`),
@@ -10,7 +10,6 @@ descriptors are [Goose](#goose-gooseacp) (`goose.acp`),
 [Cursor Agent](#cursor-agent-cursor-agentacp) (`cursor-agent.acp`),
 [Grok Build](#grok-build-grok-buildacp) (`grok-build.acp`),
 [Kimi Code](#kimi-code-kimi-codeacp) (`kimi-code.acp`),
-[Claude Agent](#claude-agent-claude-agentacp) (`claude-agent.acp`),
 [OpenCode](#opencode-opencodeacp) (`opencode.acp`), and
 [Oh My Pi](#oh-my-pi-oh-my-piacp) (`oh-my-pi.acp`). Each keeps its own driver
 identity, version axis, qualified releases, and access profile.
@@ -26,7 +25,7 @@ identity, version axis, qualified releases, and access profile.
    The prepared driver checks that reference against its session plan.
 2. Call `prepare_acp(&GOOSE, input, probe, services)` or select `&KIRO`,
    `&CLINE`, `&DEEPAGENTS`, `&COPILOT_CLI`, `&GEMINI_CLI`, `&CURSOR`,
-   `&GROK`, `&KIMI`, `&CLAUDE_AGENT`, `&OPENCODE`, or `&OH_MY_PI`. The
+   `&GROK`, `&KIMI`, `&OPENCODE`, or `&OH_MY_PI`. The
    bounded probe runs `--version` on the supplied target. Preparation requires
    a qualified release. Each descriptor defines the version format, installed
    identity, and compatibility claim. Use `validate_execution_binding` before
@@ -458,41 +457,6 @@ The former `kimi-code.headless` and `kimi-code.local-server` routes were cut in
 Reframe M2b and remain recoverable from tag `v0.7.1`.
 
 [Prepared Kimi Code example](../../crates/swallowtail-adapter-acp/examples/prepared_kimi_code_acp.rs)
-
-### Claude Agent (`claude-agent.acp`)
-
-Use `swallowtail_adapter_acp::CLAUDE_AGENT`. The route is `claude-agent.acp`
-and the driver ID is `swallowtail.claude-agent.acp`. It launches the
-host-approved `claude-agent-acp` executable with no subcommand arguments.
-
-The specialised guarded `claude-agent.acp` route, the `claude-code.headless`
-and `claude-code.response-only` routes, and the
-`.github/workflows/acp239-trusted-native.yml` workflow are retired. Dropped
-guarantees relative to v0.7.1: checked guarded launches, custom callbacks and
-replay, structured runs, plan-mode and reasoning selection, provider-data
-deletion, and live HTTP MCP honouring (Q-001 retired). For the specialised
-Tier-1 Claude integration with registered tools and the Longhorn MCP carrier,
-use [Claude Agent SDK Prepared Integration](claude-agent-sdk-prepared-integration.md)
-(`claude-agent.sdk`).
-
-The version axis is `claude-agent.acp-adapter`. The narrower generic descriptor
-preserves the unguarded `0.53.0..=0.100.0` release claims (deprecated
-`0.53.0..=0.65.0`, maintained `0.66.0..=0.100.0`, excluding `0.58.0`) on
-`claude-agent.acp.stdio-v1` under `QualifiedOnly`, requiring bare semver
-`--version` output. Releases above `0.100.0` fail closed.
-[Research 511](../research/511-claude-agent-acp-0-117-0-minimal-surface.md) traces why
-omitting consumer MCP leaves startup and prompt paths reachable through
-`0.117.0`. Initialize must report
-`agentInfo.name = "@agentclientprotocol/claude-agent-acp"` and the exact
-version selected at preflight.
-
-`CLAUDE_AGENT.access_profile(id)` binds maintainer-supported local subscription
-access on `api.anthropic.com` without a credential lease. The route-owned HTTP
-MCP name is `swallowtail-claude-agent-acp`; SSE declarations fail with
-`swallowtail.claude-agent.acp.mcp_sse_unsupported`, and emission does not claim
-live honouring (`is_honoured() == false`).
-
-[Prepared Claude Agent ACP example](../../crates/swallowtail-adapter-acp/examples/prepared_claude_agent_acp.rs)
 
 ### OpenCode (`opencode.acp`)
 

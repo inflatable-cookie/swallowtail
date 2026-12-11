@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-12-08
+Updated: 2026-12-11
 Realization: roadmap g02.001; g03.043; g03.059; g04.003; g05.021
 
 ## Boundary
@@ -100,7 +100,8 @@ The owned OpenCode HTTP entry depends on `swallowtail-host-local` for binary
 approval and sandboxed process lifecycle on Darwin arm64.
 
 Release metadata, dependency topology, and semantic API checks distinguish the
-17-package current source and its 18-route inventory from the immutable
+17-package current source and its 17-route inventory from the immutable
+17-package, 18-route `v0.9.0` tag, the 16-package, 18-route `v0.8.0` tag, the
 40-package, 51-route `v0.6.0` tag, the 40-package, 50-route `v0.5.4` tag, the
 47-route `v0.3.3` tag, and the
 30-package `v0.3.2` source.
@@ -111,8 +112,8 @@ tag contents, or evidence.
 
 ## Version And Toolchains
 
-All packages in current source share version `0.9.0`. The latest source tag
-is `v0.8.0`.
+All packages in current source share version `0.10.0`. The latest source tag
+is `v0.9.0`.
 
 - unified MSRV: Rust `1.97.1` for the source after `v0.6.0` (the next
   pre-1.0 minor, `0.7.0`); `v0.2.0` through `v0.6.0` keep Rust `1.95.0`
@@ -174,11 +175,11 @@ The candidate is one clean canonical commit plus deterministic evidence:
 
 - exact commit and parent
 - clean worktree
-- 17-package current-source metadata and 37-edge topology, kept distinct from
+- 17-package current-source metadata and 38-edge topology, kept distinct from
   the immutable 41-package `v0.7.1` and `v0.7.0`, 40-package `v0.6.0`, `v0.5.4` and `v0.3.3`, 30-package
   `v0.3.2`, 28-package `v0.2.0` / `v0.3.1` and 27-package `v0.1.x` evidence
-- frozen 17-package current-source semantic API inventory and 18-route
-  inventory; semantic changes compare against the tagged `v0.8.0` baseline
+- frozen 17-package current-source semantic API inventory and 17-route
+  inventory; semantic changes compare against the tagged `v0.9.0` baseline
   under Contract 036's minor-release and reviewed-removal rules
 - documented public API
 - dependency and security policy

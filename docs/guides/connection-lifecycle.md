@@ -11,12 +11,11 @@ persistence, UI, and selection policy, and keep secret bytes on the host.
 
 ## Route Applicability
 
-Five production routes currently export an `AddableRouteDescriptor`:
+Three production routes currently export an `AddableRouteDescriptor`:
 
 | Route | Topology | Host service for Available | Credential |
 | --- | --- | --- | --- |
 | `codex.app-server` | installed | Process | none; cached local ChatGPT login |
-| `claude-agent.acp` | installed | Process | none; inherited local Claude subscription |
 | `claude-agent.sdk` | installed | Process and Credential | secret delegated subscription field `delegated_subscription`; `Unsupported` on Windows, where retained descendant-tree ownership cannot be proved |
 | `pi.sdk-sidecar` | installed | Process and Credential | secret delegated harness credential field `harness_credential` |
 
@@ -52,7 +51,6 @@ Call the adapter-local constructor with the same `HostServices` the later
 prepare will use:
 
 - `codex_app_server_addable_route_descriptor`
-- `claude_agent_acp_addable_route_descriptor`
 - `pi_sdk_sidecar_addable_route_descriptor`
 
 Then `AddableRouteCatalog::from_descriptors`. There is no umbrella registry
@@ -109,8 +107,8 @@ API-key collection writes opaque refs and does not need URL-open, loopback,
 or device-code ports. Presence of a port does not start sign-in. Missing
 ports fail the loop that requires them.
 
-Codex app-server and Claude Agent ACP advertise no credential field. Do not extract ChatGPT tokens or Claude
-keychain bytes, or invent a local-runtime secret.
+Codex app-server advertises no credential field. Do not extract ChatGPT tokens
+or invent a local-runtime secret.
 
 Hosted interactive OAuth through URL-open and loopback is not a realized
 consumer path. It is parked until a named production route requires that
@@ -160,8 +158,7 @@ never a default diagnostic, and never a routing key.
 `observe_instance_update` reuses a Contract 029 claim and optional Contract
 032 installed-executable observation. It does not install, upgrade,
 authenticate, or admit. Codex app-server can reuse `codex_app_server_claim`
-plus a prepared 032 observation. Claude Agent ACP reuses
-`claude_agent_acp_claim` the same way.
+plus a prepared 032 observation.
 
 ## Overlay And Prepared Handoff
 
@@ -229,8 +226,6 @@ Realized addable-route sequences:
 
 - [Codex app-server](codex-prepared-integration.md); `codex.exec` is not
   addable
-- [Claude Agent ACP](generic-acp-prepared-integration.md#claude-agent-claude-agentacp);
-  `claude-code.headless` and `claude-code.response-only` are not addable
 
 Those route guides keep their existing prepared-facade examples as the
 canonical route-map examples.

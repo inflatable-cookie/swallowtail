@@ -1,4 +1,4 @@
-use super::{CLAUDE_AGENT, GOOSE, KIRO, OH_MY_PI, OPENCODE};
+use super::{GOOSE, KIRO, OH_MY_PI, OPENCODE};
 use crate::{AcpHarness, AcpHttpAdvertisement, AcpMcpGate, AcpMcpPlacement};
 use serde_json::json;
 use swallowtail_core::{
@@ -352,18 +352,6 @@ fn auth_classifiers_redact_provider_errors_and_preserve_route_codes() {
             "swallowtail.kiro.acp.request_rejected",
         ),
         (
-            &CLAUDE_AGENT,
-            swallowtail_protocol_acp::ACP_AUTH_REQUIRED,
-            "unrelated provider text: placement-canary",
-            "swallowtail.claude-agent.acp.auth_required",
-        ),
-        (
-            &CLAUDE_AGENT,
-            -32603,
-            "placement-canary",
-            "swallowtail.claude-agent.acp.request_rejected",
-        ),
-        (
             &OPENCODE,
             swallowtail_protocol_acp::ACP_AUTH_REQUIRED,
             "unrelated provider text: placement-canary",
@@ -395,44 +383,7 @@ fn auth_classifiers_redact_provider_errors_and_preserve_route_codes() {
 }
 
 #[test]
-fn claude_agent_opencode_and_oh_my_pi_descriptors_bind_and_classify_versions() {
-    let claude_claim = CLAUDE_AGENT
-        .compatibility_claim()
-        .expect("claude has claim");
-    for qualified in [
-        "0.53.0", "0.57.0", "0.59.0", "0.65.0", "0.66.0", "0.81.2", "0.100.0",
-    ] {
-        let binding = (CLAUDE_AGENT.version.parse_stdout)(format!("{qualified}\n").as_bytes())
-            .expect("bare claude-agent-acp version parses");
-        assert_eq!(binding.version().as_str(), qualified);
-        assert!(
-            matches!(
-                claude_claim.assess(binding.version()),
-                swallowtail_core::InterfaceCompatibilityAssessment::Qualified(_)
-            ),
-            "preserved unguarded release {qualified} must remain qualified"
-        );
-    }
-    // Excluded 0.58.0, older <0.53.0, guarded 0.101.0..=0.113.0 (Research 493 rulings),
-    // and newer 0.114.0+ must bind as well-formed semver and fail closed as Incompatible.
-    for incompatible in [
-        "0.52.0", "0.58.0", "0.101.0", "0.106.0", "0.111.0", "0.113.0", "0.114.0",
-    ] {
-        let binding = (CLAUDE_AGENT.version.parse_stdout)(format!("{incompatible}\n").as_bytes())
-            .expect("well-formed semver parses so claim can classify it");
-        assert!(
-            !claude_claim.assess(binding.version()).is_permitted(),
-            "release {incompatible} must fail closed"
-        );
-    }
-    for malformed in [
-        b"claude-agent-acp 0.100.0\n".as_slice(),
-        b"0.100.0 extra\n".as_slice(),
-        b"0.100.0-beta.1\n".as_slice(),
-    ] {
-        assert!((CLAUDE_AGENT.version.parse_stdout)(malformed).is_none());
-    }
-
+fn opencode_and_oh_my_pi_descriptors_bind_and_classify_versions() {
     assert!(OPENCODE.latest_qualified_release().is_none());
     assert!(OPENCODE.compatibility_claim().is_none());
     assert!(
@@ -483,7 +434,7 @@ fn claude_agent_opencode_and_oh_my_pi_descriptors_bind_and_classify_versions() {
 
 #[test]
 fn qualified_release_reporting_agrees_with_compatibility_admission() {
-    for harness in [&GOOSE, &KIRO, &CLAUDE_AGENT, &OPENCODE, &OH_MY_PI] {
+    for harness in [&GOOSE, &KIRO, &OPENCODE, &OH_MY_PI] {
         let latest = harness.latest_qualified_release();
         let claim = harness.compatibility_claim();
         assert_eq!(latest.is_some(), claim.is_some(), "{}", harness.route_id());
@@ -502,25 +453,8 @@ fn qualified_release_reporting_agrees_with_compatibility_admission() {
 }
 
 #[test]
-fn claude_agent_opencode_and_oh_my_pi_access_and_mcp_boundaries() {
-    let claude_profile =
-        CLAUDE_AGENT.access_profile(AccessProfileId::new("fixture.claude-agent").expect("id"));
-    assert_eq!(
-        claude_profile.support_authority(),
-        SupportAuthority::IntegrationMaintainerSupported
-    );
-    assert_eq!(
-        claude_profile.entitlement_metering(),
-        &EntitlementMetering::SubscriptionAllowance
-    );
-    assert_eq!(
-        claude_profile.endpoint_audience().as_str(),
-        "api.anthropic.com"
-    );
-    assert!(claude_profile.credential_reference().is_none());
-
+fn opencode_and_oh_my_pi_access_and_mcp_boundaries() {
     for (harness, server_name) in [
-        (&CLAUDE_AGENT, "swallowtail-claude-agent-acp"),
         (&OPENCODE, "swallowtail-opencode-acp"),
         (&OH_MY_PI, "swallowtail-oh-my-pi-acp"),
     ] {

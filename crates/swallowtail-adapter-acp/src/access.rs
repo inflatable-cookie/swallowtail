@@ -79,26 +79,6 @@ impl AccessPolicy {
         }
     }
 
-    pub(crate) const fn maintainer_subscription(
-        audience: &'static str,
-        profile_label: &'static str,
-        policy_id: &'static str,
-    ) -> Self {
-        Self {
-            audience,
-            profile_label,
-            policy_id,
-            fixed_profile_id: None,
-            mechanism: CredentialMechanism::LocalUnauthenticated,
-            metering: EntitlementMetering::SubscriptionAllowance,
-            authority: SupportAuthority::IntegrationMaintainerSupported,
-            requires_credential_reference: false,
-            session_requirements: |id, authority| {
-                ready_access(id, CredentialState::NotRequired, authority)
-            },
-        }
-    }
-
     pub(crate) const fn with_authority(mut self, authority: SupportAuthority) -> Self {
         self.authority = authority;
         self

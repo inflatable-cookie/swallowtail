@@ -1,4 +1,10 @@
-# Guarded ACP full-route evidence
+# Guarded ACP full-route evidence (Retired)
+
+> **Retired (2026-12-11):** `claude-agent.acp` was cut in `0.10.0` per
+> [route dispositions](../architecture/route-dispositions.md) and
+> [Research 511](../../research/511-claude-agent-acp-0-117-0-minimal-surface.md);
+> `claude-agent.sdk` remains the Claude route. The `effigy` selector named
+> below is no longer defined in `effigy.toml`. Kept only as historical record.
 
 [Research 483](../../research/483-claude-agent-acp-0-106-0-evidence.md) and
 [Research 493](../../research/493-claude-agent-acp-0-113-0-evidence.md) record the

@@ -1,10 +1,9 @@
 //! Claude Agent SDK sidecar route: asset, identity, private wire, and driver.
 //!
 //! The `claude-agent.sdk` route drives the official TypeScript Claude Agent
-//! SDK inside a host-owned Node sidecar over a private wire. It is a distinct
-//! route: different package, wire, and version axes from `claude-agent.acp`,
-//! and a different axis from the Claude Code routes, which drive the same
-//! native binary directly. Nothing here inherits an ACP or Claude Code claim.
+//! SDK inside a host-owned Node sidecar over a private wire. It has its own
+//! package, wire, and version axes, separate from the retired `claude-agent.acp`
+//! and Claude Code routes. Nothing here inherits an ACP or Claude Code claim.
 //!
 //! Swallowtail never possesses the user's subscription credential. The
 //! application provisions the Node runtime, the `.` SDK entry point, its peer

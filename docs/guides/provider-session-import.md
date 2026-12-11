@@ -23,7 +23,7 @@ profile and its exact store generation.
 
 Another transport from the same provider does not inherit support. In
 particular, Codex exec does not become an import route, and generic ACP routes
-such as `kimi-code.acp` map no catalogue, load or resume.
+map no catalogue, load or resume.
 
 ## Prepared Flow
 

@@ -1,9 +1,5 @@
 no_classification_overrides = {
     **{(feature, "opencode.http"): "recovery_admission_pending" for feature in ["streaming_events", "usage_evidence", "cancellation_or_interruption"]},
-    (
-        "usage_evidence",
-        "kimi-code.acp",
-    ): "upstream_unsupported",
     ("usage_evidence", "grok-build.acp"): "contract_or_corpus_required",
     ("usage_evidence", "cline.acp"): "selected_surface_absence",
     ("usage_evidence", "copilot-cli.acp"): "selected_surface_absence",
@@ -63,9 +59,6 @@ generation_control_classifications = {
     ("output_token_limit", "gemini-cli.acp"): "contract_or_corpus_required",
     ("reasoning_selection", "gemini-cli.acp"): "contract_or_corpus_required",
     ("structured_output", "gemini-cli.acp"): "upstream_unsupported",
-    ("output_token_limit", "kimi-code.acp"): "upstream_unsupported",
-    ("reasoning_selection", "kimi-code.acp"): "selected_surface_absence",
-    ("structured_output", "kimi-code.acp"): "upstream_unsupported",
     ("output_token_limit", "codex.app-server; codex.exec"): "upstream_unsupported",
     ("output_token_limit", "opencode.http"): "upstream_unsupported",
     ("reasoning_selection", "opencode.http"): "selected_surface_absence",
@@ -132,10 +125,6 @@ input_callback_classifications = {
     ("consumer_tool_exchange", "gemini-cli.acp"): "composite_partial_only",
     ("permission_exchange", "gemini-cli.acp"): "contract_or_corpus_required",
     ("external_search", "gemini-cli.acp"): "contract_or_corpus_required",
-    ("attachments", "kimi-code.acp"): "composite_partial_only",
-    ("consumer_tool_exchange", "kimi-code.acp"): "composite_partial_only",
-    ("permission_exchange", "kimi-code.acp"): "composite_partial_only",
-    ("external_search", "kimi-code.acp"): "contract_or_corpus_required",
     ("permission_exchange", "codex.app-server; codex.exec"): "contract_or_corpus_required",
     ("consumer_tool_exchange", "opencode.http"): "contract_or_corpus_required",
     ("external_search", "opencode.http"): "contract_or_corpus_required",
@@ -144,7 +133,6 @@ input_callback_classifications = {
     ("permission_exchange", "grok-build.acp"): "upstream_unsupported",
     ("external_search", "grok-build.acp"): "contract_or_corpus_required",
     ("question_exchange", "gemini-cli.acp"): "contract_or_corpus_required",
-    ("question_exchange", "kimi-code.acp"): "composite_partial_only",
     ("question_exchange", "grok-build.acp"): "upstream_unsupported",
 }
 
@@ -180,9 +168,6 @@ session_continuity_classifications = {
     ("load_session", "gemini-cli.acp"): "upstream_ordering_blocked",
     ("resume_session", "gemini-cli.acp"): "upstream_unsupported",
     ("native_session_close", "gemini-cli.acp"): "upstream_unsupported",
-    ("load_session", "kimi-code.acp"): "selected_surface_absence",
-    ("resume_session", "kimi-code.acp"): "selected_surface_absence",
-    ("native_session_close", "kimi-code.acp"): "upstream_unsupported",
     ("native_session_close", "codex.app-server; codex.exec"): "upstream_unsupported",
     ("native_session_close", "opencode.http"): "upstream_unsupported",
     ("load_session", "grok-build.acp"): "contract_or_corpus_required",
@@ -214,7 +199,6 @@ for feature in ["provider_session_archive", "provider_session_restore"]:
         "goose.acp",
         "kiro.acp",
         "deepagents.acp",
-        "kimi-code.acp",
         "opencode.http",
         "cursor-agent.acp",
     ]:
@@ -232,7 +216,6 @@ for route in [
     "goose.acp",
     "kiro.acp",
     "deepagents.acp",
-    "kimi-code.acp",
     "cursor-agent.acp",
 ]:
     provider_retention_classifications[("provider_session_delete", route)] = (
@@ -254,7 +237,6 @@ for route in [
     "goose.acp",
     "kiro.acp",
     "deepagents.acp",
-    "kimi-code.acp",
 ]:
     provider_retention_classifications[("owned_remote_resource_cleanup", route)] = (
         "upstream_unsupported"

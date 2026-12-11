@@ -7,7 +7,7 @@ use futures_executor::block_on;
 use futures_util::StreamExt;
 use swallowtail_adapter_acp::{
     AcpHarness, AcpPreparationInput, AcpPreparationProbe, AcpSessionProfileInput, CLINE,
-    COPILOT_CLI, CURSOR, DEEPAGENTS, GEMINI_CLI, GOOSE, GROK, KIMI, KIRO, OH_MY_PI, OPENCODE,
+    COPILOT_CLI, CURSOR, DEEPAGENTS, GEMINI_CLI, GOOSE, GROK, KIRO, OH_MY_PI, OPENCODE,
     prepare_acp,
 };
 use swallowtail_core::{
@@ -80,19 +80,6 @@ fn grok_qualification_scenario_against_fake() {
         expected_args: &["--no-auto-update", "agent", "stdio"],
         credential_ref: Some("qualification.grok.oauth"),
         expect_authenticate_method: Some("cached_token"),
-    });
-}
-
-#[test]
-fn kimi_qualification_scenario_against_fake() {
-    qualify_against_fake(&QualificationCase {
-        harness: &KIMI,
-        probe_stdout: "0.38.0",
-        exact_release: "0.38.0",
-        expected_probe_args: &["--version"],
-        expected_args: &["acp"],
-        credential_ref: Some("qualification.kimi.oauth"),
-        expect_authenticate_method: None,
     });
 }
 

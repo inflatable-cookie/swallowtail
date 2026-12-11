@@ -1,5 +1,5 @@
 structured = Counter(row["structured_run"] for row in rows)
-if structured != Counter({"Yes": 2, "No": 14}):
+if structured != Counter({"Yes": 2, "No": 13}):
     raise SystemExit(
         f"provider solution structured_run dispositions changed: {dict(structured)}"
     )

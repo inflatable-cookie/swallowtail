@@ -95,7 +95,6 @@ addable-route handoff. Recover the old interfaces and frozen evidence from
 | `copilot-cli.acp` | ACP | none | thin ACP harness | route-specific reasoning-selection and built-in tool allowlist refusal evidence; specialised Copilot live-proof authorizations from Contract 023 (`v0.7.1`) retired with `swallowtail-adapter-copilot-cli` | generic ACP (M2) |
 | `cursor-agent.acp` | ACP | none | thin ACP harness | durable-session attachment recovery beyond negotiation; host text-read callback | generic ACP (M2) |
 | `grok-build.acp` | ACP | none | thin ACP harness | operation-private structured run; consumer-mediated one-shot permissions; durable-session attachment recovery; host text-read callback | generic ACP (M2) |
-| `kimi-code.acp` | ACP | none | thin ACP harness | resource-scoped session catalogue/import; load/resume; plan mode and reasoning selection; host text-write callback; owned-process mediation ruling (claim held at `0.38.0` under `QualifiedOnly` with `0.39.0`/`0.39.1` excluded and `terminal: false`) | generic ACP (M2) |
 | `gemini-cli.acp` | ACP | none | thin ACP harness | host text read/write callbacks (`lane:reframe-0-8`); exact `0.61.0` MCP live honouring (`lane:registered-tool-remaining-acp`; generic ACP cancels permission requests instead of selecting `proceed_once`) | generic ACP (M2) |
 | `opencode.acp` | ACP | none | OpenCode 2 native ACP | 1.x `acp --pure` path, stdio MCP entry, and `1.18.18` HTTP MCP honouring retired; replaced with OpenCode 2 native `opencode acp` descriptor; `2.4.5` fails closed under Contract 042 because shipped `opencode acp` retries internally (`opencode/retry`, 2 HTTP requests before notification) with no pre-launch suppression switch and no `ManagedAllowed` ruling; `lane:reframe-0-8` owns the Contract 029 adaptation to qualify bounded recovery or upstream suppression; unexposed v2 session list/load/resume/fork/close/delete and model/effort/mode selection recorded as `producer_gap` (`lane:reframe-0-8`) in the feature matrix | generic ACP (M2) |
 | `ollama.attached` | Chat | none | OpenAI-compatible facade | native inventory and digest/runner identity; NDJSON; residency and migration observation; `options.num_ctx`; native JSON Schema; reasoning controls; bounded transcript replay | `Ollama` descriptor |
@@ -121,6 +120,7 @@ addable-route handoff. Recover the old interfaces and frozen evidence from
 | `cursor-agent.headless` | Cut | none | not tier 1 | typed bracket model parameters; qualified high effort | removed |
 | `cline.headless` | Cut | none | not tier 1 | canonical `--plan` run | removed |
 | `gemini-cli.headless` | Cut | none | not tier 1 | one-prompt run with usage | removed |
+| `kimi-code.acp` | Cut | none | not tier 1 | generic ACP; Research 512 and the 2026-12-11 operator ruling | removed |
 | `kimi-code.headless` | Cut | none | not tier 1 | one-prompt run | removed |
 | `kimi-code.local-server` | Cut | none | not tier 1 | REST/WebSocket session; turn reconciliation; replay-free resume; detachment; archive/restore | removed |
 | `grok-build.catalogue` | Cut | none | not tier 1 | non-inference model catalogue | removed |

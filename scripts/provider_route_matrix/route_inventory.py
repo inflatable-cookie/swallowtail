@@ -16,7 +16,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 FEATURE_MATRIX = REPO / "docs" / "guides" / "provider-solution-feature-matrix.csv"
-EXPECTED_ROUTE_COUNT = 17
+EXPECTED_ROUTE_COUNT = 16
 
 # Provider-session lifecycle posture per route:
 # (persistent-session posture, management binding, archive, restore, delete,
@@ -35,7 +35,6 @@ LIFECYCLE_POSTURES: dict[str, tuple[str, str, str, str, str, str]] = {
     "cursor-agent.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "gemini-cli.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "grok-build.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
-    "kimi-code.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "openai-compatible.chat": ("not-applicable", "no", "not-applicable", "not-applicable", "not-applicable", "not-applicable"),
     "opencode.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "opencode.http": ("supported", "yes", "unsupported", "unsupported", "supported", "ProviderDataDeleted"),

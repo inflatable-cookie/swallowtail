@@ -13,11 +13,6 @@ retained_execution_classifications = {
     ("provider_managed_recovery", "pi.sdk-sidecar"): "upstream_unsupported",
     ("stream_reattachment", "gemini-cli.acp"): "operation_shape_not_applicable",
     ("provider_managed_recovery", "gemini-cli.acp"): "upstream_unsupported",
-    ("stream_reattachment", "kimi-code.acp"): "operation_shape_not_applicable",
-    (
-        "provider_managed_recovery",
-        "kimi-code.acp",
-    ): "shared_contract_and_corpus_required",
     (
         "stream_reattachment",
         "codex.app-server; codex.exec",
@@ -81,7 +76,6 @@ owned_runtime_not_applicable = {
     "pi.sdk-sidecar",
     "gemini-cli.acp",
     "grok-build.acp",
-    "kimi-code.acp",
     "codex.app-server; codex.exec",
     "opencode.http",
 }
@@ -114,7 +108,6 @@ residual_no_provider_billing = {
     for route in {
         "claude-agent.sdk",
         "oh-my-pi.acp",
-        "kimi-code.acp",
         "cline.acp",
         "copilot-cli.acp",
         "opencode.acp",

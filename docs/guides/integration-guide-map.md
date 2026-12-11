@@ -42,7 +42,6 @@ conflicts or when you are qualifying a new claim.
 | `cursor-agent.acp` | [Cursor generic ACP (M2)](generic-acp-prepared-integration.md#cursor-agent-cursor-agentacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_cursor_acp.rs) | complete |
 | `gemini-cli.acp` | [Gemini CLI generic ACP (M2)](generic-acp-prepared-integration.md#gemini-cli-gemini-cliacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_gemini_acp.rs) | complete |
 | `grok-build.acp` | [Grok Build generic ACP (M2)](generic-acp-prepared-integration.md#grok-build-grok-buildacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_grok_build_acp.rs) | complete |
-| `kimi-code.acp` | [Kimi Code generic ACP (M2)](generic-acp-prepared-integration.md#kimi-code-kimi-codeacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_kimi_code_acp.rs) | complete |
 | `cline.acp` | [Cline generic ACP (M2)](generic-acp-prepared-integration.md#cline-clineacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_cline_acp.rs) | complete |
 | `goose.acp` | [Goose generic ACP (M1)](generic-acp-prepared-integration.md#goose-gooseacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_goose_acp.rs) | complete |
 | `kiro.acp` | [Kiro generic ACP (M1)](generic-acp-prepared-integration.md#kiro-kiroacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_kiro_acp.rs) | complete |

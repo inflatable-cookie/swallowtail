@@ -72,8 +72,7 @@ snapshots through
 This avoids adding another matrix column dominated by permanent negative
 cells. Inspect the prepared profile when a sidebar checklist is mandatory.
 Current positive projections are Codex app-server plan updates, Codex exec
-todo-list items, and ACP plan updates from Claude Agent, Cursor, Kimi Code, and
-Grok Build. Other routes retain their existing plan or task activity without
+todo-list items, and ACP plan updates from Cursor and Grok Build. Other routes retain their existing plan or task activity without
 parsing opaque display text into a checklist.
 
 ## Child Topology And Control
@@ -93,7 +92,7 @@ Contract 045 distinctions:
 - `operator_control` — direct consumer-issued control through a bound
   Swallowtail role
 
-Four operation rows expose qualified topology:
+Two operation rows expose qualified topology:
 
 - Codex app-server interactive sessions are version-profile-dependent and can
   expose parentage, metadata, child-authored activity, and visible
@@ -101,8 +100,6 @@ Four operation rows expose qualified topology:
 - Codex exec structured runs expose version-profile-dependent parentage,
   metadata, and visible collaboration actions but no durable child activity
   inspection channel
-- Kimi local-server interactive and structured operations expose child
-  identity, operation parent, metadata, and lifecycle
 
 No current operation exposes direct operator child control. Visible Codex
 collaboration actions describe provider-owned behavior; they are not command

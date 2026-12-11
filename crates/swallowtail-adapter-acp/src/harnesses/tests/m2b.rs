@@ -1,4 +1,4 @@
-use crate::{CURSOR, GROK, KIMI};
+use crate::{CURSOR, GROK};
 use serde_json::json;
 use swallowtail_core::{
     AccessProfileId, CredentialMechanism, DriverRole, EntitlementMetering, HostServiceKind,
@@ -226,101 +226,5 @@ fn grok_descriptor_binds_exact_runtime_builds_claims_and_cached_token_auth() {
     assert_eq!(
         missing_auth.diagnostic().code(),
         "swallowtail.grok-build.acp.auth_method_unavailable"
-    );
-}
-
-#[test]
-fn kimi_descriptor_preserves_authority_cap_exclusions_and_agent_identity() {
-    assert_eq!(KIMI.route_id(), "kimi-code.acp");
-    assert_eq!(KIMI.executable_name(), "kimi");
-    assert_eq!(KIMI.release_axis(), "kimi-code.executable");
-    assert_eq!(KIMI.latest_qualified_release(), Some("0.38.0"));
-    assert_eq!(KIMI.http_mcp_server_name(), None);
-
-    let descriptor = KIMI.driver_descriptor();
-    assert_eq!(descriptor.identity().id().as_str(), "swallowtail.kimi.acp");
-    assert!(
-        descriptor
-            .required_host_services(DriverRole::InteractiveSession)
-            .any(|service| service == HostServiceKind::Credential)
-    );
-
-    let profile = KIMI.access_profile(AccessProfileId::new("kimi.membership").expect("id"));
-    assert_eq!(profile.id().as_str(), "kimi.membership");
-    assert_eq!(
-        profile.credential_mechanism(),
-        &CredentialMechanism::InteractiveOauth
-    );
-    assert_eq!(
-        profile.entitlement_metering(),
-        &EntitlementMetering::SubscriptionAllowance
-    );
-    assert_eq!(profile.endpoint_audience().as_str(), "kimi-code-membership");
-    assert_eq!(
-        profile.support_authority(),
-        SupportAuthority::IntegrationMaintainerSupported
-    );
-
-    let claim = KIMI
-        .compatibility_claim()
-        .expect("kimi compatibility claim");
-    assert_eq!(claim.id().as_str(), "kimi.acp.executable-window-5");
-    assert!(matches!(
-        claim.assess(&InterfaceVersion::new("0.28.1").expect("ver")),
-        InterfaceCompatibilityAssessment::Qualified(matched)
-            if matched.support_status() == InterfaceSupportStatus::Deprecated
-    ));
-    assert!(matches!(
-        claim.assess(&InterfaceVersion::new("0.29.0").expect("ver")),
-        InterfaceCompatibilityAssessment::Qualified(matched)
-            if matched.support_status() == InterfaceSupportStatus::Maintained
-    ));
-    assert!(matches!(
-        claim.assess(&InterfaceVersion::new("0.38.0").expect("ver")),
-        InterfaceCompatibilityAssessment::Qualified(matched)
-            if matched.support_status() == InterfaceSupportStatus::Maintained
-    ));
-    // 0.39.0, 0.39.1 (excluded) and every point above 0.38.0 through 2.1.1 fail closed.
-    for rejected in [
-        "0.28.0", "0.28.2", "0.39.0", "0.39.1", "0.43.0", "2.0.0", "2.1.1",
-    ] {
-        assert!(
-            matches!(
-                claim.assess(&InterfaceVersion::new(rejected).expect("ver")),
-                InterfaceCompatibilityAssessment::Incompatible
-            ),
-            "{rejected} must be incompatible"
-        );
-    }
-
-    assert_eq!(
-        (KIMI.version.parse_stdout)(b"0.38.0\n")
-            .expect("kimi version parses")
-            .version()
-            .as_str(),
-        "0.38.0"
-    );
-    for bad in [
-        b"kimi 0.38.0\n".as_slice(),
-        b"0.38.0 extra\n".as_slice(),
-        b" 0.38.0\n".as_slice(),
-    ] {
-        assert!((KIMI.version.parse_stdout)(bad).is_none());
-    }
-
-    let bound = KIMI.release_binding("0.38.0").expect("bound");
-    assert!(
-        KIMI.validate_initialize(
-            &json!({"agentInfo": {"name": "Kimi Code CLI", "version": "0.38.0"}}),
-            &bound
-        )
-        .is_ok()
-    );
-    assert!(
-        KIMI.validate_initialize(
-            &json!({"agentInfo": {"name": "kimi-code", "version": "0.38.0"}}),
-            &bound
-        )
-        .is_err()
     );
 }

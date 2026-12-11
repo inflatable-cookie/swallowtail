@@ -8,8 +8,8 @@ from collections import Counter
 with open(sys.argv[1], newline="", encoding="utf-8") as feature_file:
     rows = list(csv.DictReader(feature_file))
 
-if len(rows) != 16:
-    raise SystemExit("provider solution feature matrix must contain exactly 16 rows")
+if len(rows) != 15:
+    raise SystemExit("provider solution feature matrix must contain exactly 15 rows")
 
 providers = [row["provider"] for row in rows]
 if providers != sorted(providers, key=str.casefold):
@@ -17,7 +17,7 @@ if providers != sorted(providers, key=str.casefold):
 
 expected = Counter(
     {
-        "Caller-supplied": 11,
+        "Caller-supplied": 10,
         "Yes": 3,
         "Session-negotiated": 1,
         "Partial": 1,

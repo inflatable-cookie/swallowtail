@@ -8,7 +8,6 @@ deepagents.acp
 gemini-cli.acp
 goose.acp
 grok-build.acp
-kimi-code.acp
 kiro.acp
 oh-my-pi.acp
 openai-compatible.chat

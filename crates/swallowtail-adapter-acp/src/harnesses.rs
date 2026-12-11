@@ -990,8 +990,6 @@ mod tests;
 
 mod cursor;
 mod grok;
-mod kimi;
 
 pub use cursor::CURSOR;
 pub use grok::GROK;
-pub use kimi::KIMI;

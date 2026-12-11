@@ -46,6 +46,12 @@ reach the plugin subprocess path, both outside ACP negotiation. On 2026-12-11
 Tom ruled to cut `claude-agent.acp` in `0.10.0` (removed in swallowtail#425).
 `claude-agent.sdk` remains the Claude route.
 
+[Research 512](../../research/512-kimi-code-acp-2-10-0-minimal-surface.md) found
+`kimi-code.acp` blocked the same way at `2.10.0`: with the minimal surface,
+Kimi still runs Bash locally, user hooks and MCP servers, URL fetch, web search
+and an `rg` download outside ACP negotiation. On 2026-12-11 Tom ruled to cut
+`kimi-code.acp` on the 0.10 line.
+
 ## Chat Route Identity
 
 `openai-compatible.chat` is the single production route ID. Consumers bind

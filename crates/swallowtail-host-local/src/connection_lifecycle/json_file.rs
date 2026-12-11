@@ -2,7 +2,7 @@ use super::document::{JsonDocument, refuse_secret_byte_fields};
 use super::state::StoreState;
 use std::ffi::OsString;
 use std::fmt;
-use std::fs::{self, File, OpenOptions, TryLockError};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -154,13 +154,15 @@ fn lock_writer(path: &Path) -> Result<File, ConnectionLifecycleStoreFailure> {
         .truncate(false)
         .open(sidecar_path(path, ".lock"))
         .map_err(|_| lock_failed())?;
-    match lock.try_lock() {
+    match crate::file_lock::acquire_exclusive(&lock, crate::file_lock::EXCLUSIVE_LOCK_BUDGET) {
         Ok(()) => Ok(lock),
-        Err(TryLockError::WouldBlock) => Err(ConnectionLifecycleStoreFailure::new(
-            "swallowtail.connection_lifecycle.json_writer_in_use",
-            "JSON-file store already has an open writer for the lifecycle document",
-        )),
-        Err(TryLockError::Error(_)) => Err(lock_failed()),
+        Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+            Err(ConnectionLifecycleStoreFailure::new(
+                "swallowtail.connection_lifecycle.json_writer_in_use",
+                "JSON-file store already has an open writer for the lifecycle document",
+            ))
+        }
+        Err(_) => Err(lock_failed()),
     }
 }
 
@@ -339,5 +341,27 @@ mod tests {
         );
         assert!(!sidecar_path(&path, ".tmp").exists(), "staging file leaked");
         assert!(path.is_dir());
+    }
+
+    #[test]
+    fn reopen_absorbs_a_lingering_writer_lock_duplicate() {
+        let dir = ScratchDir::new("swallowtail-json-file-relock");
+        let path = dir.path().join("lifecycle.json");
+        let store = JsonFileConnectionLifecycleStore::open(&path).expect("open store");
+        // A spawn on another thread inherits exactly this kind of duplicate
+        // across fork; until that child execs, the owner's close cannot free
+        // the description, so the immediate reopen must wait it out.
+        let duplicate = store
+            ._writer_lock
+            .try_clone()
+            .expect("duplicate descriptor");
+        drop(store);
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                drop(duplicate);
+            });
+            JsonFileConnectionLifecycleStore::open(&path).expect("transient holder is absorbed");
+        });
     }
 }

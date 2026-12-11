@@ -18,6 +18,7 @@ mod deadline;
 #[cfg(unix)]
 mod durable_store;
 mod executable_launch;
+mod file_lock;
 mod guarded_capture;
 mod host;
 mod hosted;

@@ -28,9 +28,18 @@ See the [0.9.0 release notes](docs/releases/0.9.0.md) for compatibility, migrati
 - Let a newer Claude Agent SDK Node that passes the sidecar floor open only as observed `UnverifiedNewer`, with its version recorded.
 - Bind Pi sidecar source identities to the crate version (`swallowtail-pi-sdk-sidecar@<crate version>`).
 - Classify `opencode.http` session import as import-only in the route-matrix summary, per Contract 046.
-- Lint the maintained shell scripts with shellcheck, the Python scripts with Ruff, and the GitHub workflows with actionlint, all pinned in `config/pins.env`. `effigy lint:deps` joins `qa` and CI, and `cargo deny check bans` runs beside the other dependency checks.
+- Lint the maintained shell scripts with shellcheck, the Python scripts with Ruff, and the GitHub workflows with actionlint, all pinned in `config/pins.env`. `effigy lint:deps` joins `qa` and CI, and `cargo deny check bans` runs beside the other dependency checks and denies wildcard version requirements.
 - Deny `unwrap_used` and `expect_used` in library code. Locks follow one poison policy: they recover rather than panic, through the new `swallowtail_core::sync` helpers.
 - Retire the frozen v0.5.4 route-ledger checks from the release front-door check, so each release note lists its package and route inventories in full.
+- Give idioms the host clock in whole seconds and enforce the option's maximum. The prepared plan binds the maximum through the new `IdiomSource` and `IdiomMaximum` capability constraints.
+- Reject two versions on one interface axis at preflight, and keep the changed dimension on `StalePreflightPlan`.
+- Apply SemVer precedence to semantic ranges and exclusions, and keep exact pins' build identity. Validate idiom text against field-specific limits.
+- Give Pi shutdown and acknowledgement windows and Codex teardown waits their intended 500 ms. The Pi sidecar process, pump and leases stay under host-owned cleanup when a caller drops an operation.
+- Let HTTP callers configure the per-event bound of a successful SSE stream.
+- Align focused Codex test selectors with their current proof, and fail validation when an Effigy nextest filter matches no test.
+
+### Removed
+- Remove the retired Pi installed-binary probe and its unused feature.
 
 ### Fixed
 - Fix bugs found in the level-up review. The JSON-file lifecycle store fsyncs its file and directory and removes a failed staging file. A failed ACP `session/cancel` can be retried. Remote ACP cancel and close interrupt a hung send when no deadline is set. Duplicate captured HTTP response headers keep every value. A failed Claude Agent resume unregisters its turn. Generic ACP reports a release that did not come back clean as cleanup evidence.
@@ -42,7 +51,9 @@ See the [0.9.0 release notes](docs/releases/0.9.0.md) for compatibility, migrati
 - Distinguish cancellation from deadline expiry during OpenCode owned startup, and keep cleanup failure evidence in the open error.
 - Keep inline attachment leases and Codex exec attachment and schema leases in host cleanup custody when preparation or release is dropped.
 - Collapse Pi SDK sidecar response delivery into one queued path, and bound the previous turn's deadline-watcher reap by the next turn's deadline.
-- Wake local process waiters and output readers after releasing the state lock, and keep the first published wait result in scripted process fixtures.
+- Wake local process waiters and output readers after releasing the state lock, preserve cleanup evidence when local process supervision fails to start, and keep the first published wait result in scripted process fixtures.
+- Give JSON lifecycle stores one writer per document, and keep the open handle in step with a committed rename when directory sync fails.
+- Wake every future waiting on a `OneShotSignal`.
 - Deliver valid chat, HTTP and remote ACP SSE records before a terminal decode error, independent of chunking. Mixed LF and CRLF delimiters work across chunks.
 - Let generic ACP use the full event buffer. On semantic overflow, deliver accepted events in order, then surface `swallowtail.event_buffer_rejected` and report `RuntimeFailed` while cleanup joins.
 - Retain completed activity IDs within an operation-wide budget, so later reuse fails closed.
@@ -54,6 +65,7 @@ See the [0.9.0 release notes](docs/releases/0.9.0.md) for compatibility, migrati
 - Bind OpenAI-compatible catalogue and chat requests to the verified host grant and its credential audience. Keep the request URL out of prepared-operation debug output.
 - Bind working-resource I/O leases to the issuing host and enforce byte limits while reading.
 - Bound expired remote ACP affinity cookies.
+- Require the issuing host lifecycle for a reserved task handoff, even when two local host compositions share an execution-host ID.
 
 ## [0.8.0] - 2026-12-08
 

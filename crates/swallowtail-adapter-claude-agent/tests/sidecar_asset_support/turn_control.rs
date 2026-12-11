@@ -83,6 +83,48 @@ fn successor_waits_for_the_in_flight_interrupt_receipt() {
     fixture.close(session);
 }
 
+#[test]
+fn long_and_control_char_turn_ids_complete_against_the_real_sidecar() {
+    let fixture = Fixture::new();
+    let mut session = fixture.open();
+
+    // 1. A 200-byte turn ID completes normally through the real sidecar.
+    let long_turn_id = "t".repeat(200);
+    let mut long_turn = fixture.start(&mut *session, &long_turn_id, "complete");
+    assert_eq!(status(&mut *long_turn), TerminalStatus::Completed);
+    let _ = block_on(long_turn.close());
+
+    // 2. A turn ID containing control characters completes normally too.
+    let control_turn_id = "turn-\n-\r-\t-\u{0007}-\u{007f}-control";
+    let mut control_turn = fixture.start(&mut *session, control_turn_id, "complete");
+    assert_eq!(status(&mut *control_turn), TerminalStatus::Completed);
+    let _ = block_on(control_turn.close());
+
+    // 3. Interrupting a 200-byte turn ID correlates on turnId without hitting
+    // validCommandId on the wire.
+    let interrupted_turn_id = "i".repeat(200);
+    let mut interrupted_turn = fixture.start(&mut *session, &interrupted_turn_id, "hold-interrupt");
+    let cancel_result = std::thread::scope(|scope| {
+        let cancellation = interrupted_turn.cancellation();
+        let handle = scope.spawn(|| block_on(cancellation.request()));
+        while !fixture.root().join("interrupts").exists() {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        fixture.release("release-interrupt");
+        handle.join().unwrap()
+    });
+    cancel_result.expect("interrupt succeeds for 200-byte turn ID");
+    assert_eq!(status(&mut *interrupted_turn), TerminalStatus::Cancelled);
+    let _ = block_on(interrupted_turn.close());
+
+    // 4. The real sidecar stays alive and serves the next turn normally.
+    let mut next_turn = fixture.start(&mut *session, "next-turn", "complete");
+    assert_eq!(status(&mut *next_turn), TerminalStatus::Completed);
+    let _ = block_on(next_turn.close());
+
+    fixture.close(session);
+}
+
 fn status(turn: &mut dyn TurnHandle) -> TerminalStatus {
     block_on(turn.take_terminal_outcome().expect("turn has a terminal"))
         .status()

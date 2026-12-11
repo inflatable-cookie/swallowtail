@@ -404,9 +404,12 @@ fn post_init_rejection_preserves_usable_session_without_replay_or_desync() {
         .filter(|input| input["command"] == "query")
         .collect::<Vec<_>>();
     assert_eq!(queries.len(), 3, "the retry sequence has no replayed query");
-    assert_eq!(queries[0]["id"], "query:turn-1");
-    assert_eq!(queries[1]["id"], "query:turn-2");
-    assert_eq!(queries[2]["id"], "query:turn-3");
+    assert_eq!(queries[0]["params"]["turnId"], "turn-1");
+    assert_eq!(queries[1]["params"]["turnId"], "turn-2");
+    assert_eq!(queries[2]["params"]["turnId"], "turn-3");
+    assert_ne!(queries[0]["id"], queries[1]["id"]);
+    assert_ne!(queries[1]["id"], queries[2]["id"]);
+    assert_ne!(queries[0]["id"], queries[2]["id"]);
 
     let outcome = block_on(Box::new(session).close(cleanup_request(), cleanup_services));
     assert!(matches!(

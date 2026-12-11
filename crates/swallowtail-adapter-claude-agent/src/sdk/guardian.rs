@@ -63,13 +63,11 @@ impl OpenGuard {
         services: &HostServices,
         reservation: Box<dyn TaskReapReservation>,
         scope: ScopeId,
-        request_id: &str,
         deadline: Deadline,
     ) -> Result<(Self, RecordingLease), RuntimeFailure> {
         let (ledger, lease) = GuardLedger::new();
         let signal = OneShotSignal::new();
         let fired = Arc::new(DeadlineFlag::default());
-        let guardian_request_id = request_id.to_owned();
         let time = services
             .time()
             .cloned()
@@ -109,14 +107,8 @@ impl OpenGuard {
                 // No readiness was reached, so there is no agreed protocol
                 // state to close cooperatively: the guardian goes straight
                 // to the host termination request and the ordered release.
-                let report = cleanup::run(
-                    acquired,
-                    &task_services,
-                    &bounded,
-                    &guardian_request_id,
-                    Cooperative::None,
-                )
-                .await;
+                let report =
+                    cleanup::run(acquired, &task_services, &bounded, Cooperative::None).await;
                 *task_report_fill.lock_unpoisoned() = Some(report);
                 task_cleaned.trigger();
             }),

@@ -55,14 +55,12 @@ impl SessionGuardian {
         services: &HostServices,
         reservation: Box<dyn TaskReapReservation>,
         scope: ScopeId,
-        request_id: &str,
     ) -> Result<Self, RuntimeFailure> {
         let time = services
             .time()
             .cloned()
             .expect("validated sidecar time service");
         let task_services = services.clone();
-        let request_id = request_id.to_owned();
         let inner = ReapGuardian::arm(
             services,
             reservation,
@@ -70,14 +68,7 @@ impl SessionGuardian {
             move |work: CleanupWork| -> BoxFuture<'static, CleanupReport> {
                 Box::pin(async move {
                     let bounded = DeadlineBound::new(time, work.deadline);
-                    cleanup::run(
-                        work.owned,
-                        &task_services,
-                        &bounded,
-                        &request_id,
-                        work.cooperative,
-                    )
-                    .await
+                    cleanup::run(work.owned, &task_services, &bounded, work.cooperative).await
                 })
             },
         )?;

@@ -232,8 +232,6 @@ impl PendingSession {
             readiness,
             active,
             permission_mode,
-            permission_mode_changes: 0,
-            model_changes: 0,
             first_turn_rejection: None,
             registered: self.registered.take(),
         }
@@ -407,15 +405,8 @@ impl ClaudeAgentSdkDriver {
                 &services,
                 close_reservation,
                 close_scope,
-                request_id.as_str(),
             )?;
-            let (guard, lease) = OpenGuard::arm(
-                &services,
-                open_reservation,
-                open_scope,
-                request_id.as_str(),
-                deadline,
-            )?;
+            let (guard, lease) = OpenGuard::arm(&services, open_reservation, open_scope, deadline)?;
             let started = bounded
                 .run(self.acquire_and_list(
                     &plan,
@@ -594,7 +585,6 @@ impl ClaudeAgentSdkDriver {
                 &services,
                 close_reservation,
                 close_scope,
-                request.request_id().as_str(),
             )
             .map_err(OpenFailure::admission)?;
             // Armed before the first acquisition. From here on, every lease,
@@ -604,14 +594,8 @@ impl ClaudeAgentSdkDriver {
             // The lease travels inside the bounded future: dropping that
             // future, however it ends, is what tells cleanup that no further
             // acquisition can arrive.
-            let (guard, lease) = OpenGuard::arm(
-                &services,
-                open_reservation,
-                open_scope,
-                request.request_id().as_str(),
-                deadline,
-            )
-            .map_err(OpenFailure::admission)?;
+            let (guard, lease) = OpenGuard::arm(&services, open_reservation, open_scope, deadline)
+                .map_err(OpenFailure::admission)?;
             let opened = bounded
                 .run(self.acquire_and_start(
                     &plan,
@@ -839,15 +823,8 @@ impl ClaudeAgentSdkDriver {
                 guard,
             )
             .await?;
-        let listing = startup::list(
-            &pending.connection,
-            plan,
-            request.request_id().as_str(),
-            &pending.leased_cwd,
-            1_000,
-            0,
-        )
-        .await?;
+        let listing =
+            startup::list(&pending.connection, plan, &pending.leased_cwd, 1_000, 0).await?;
         Ok((pending, listing))
     }
 }

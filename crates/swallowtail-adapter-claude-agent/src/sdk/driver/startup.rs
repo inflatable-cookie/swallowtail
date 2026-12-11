@@ -318,14 +318,13 @@ pub(crate) async fn resume(
 pub(crate) async fn list(
     connection: &SdkConnection,
     plan: &PreflightPlan,
-    request_id: &str,
     leased_cwd: &str,
     limit: usize,
     offset: usize,
 ) -> Result<Vec<SessionListing>, RuntimeFailure> {
     let response = connection
         .command(
-            format!("list-sessions:{request_id}"),
+            connection.next_command_id("list-sessions"),
             ClaudeAgentSdkCommand::ListSessions,
             json!({
                 "cwd": leased_cwd,
@@ -453,7 +452,11 @@ async fn start(
         params["selectedSkillBundle"] = bundle.clone();
     }
     let response = connection
-        .command("open-1".to_owned(), ClaudeAgentSdkCommand::Open, params)
+        .command(
+            connection.next_command_id("open"),
+            ClaudeAgentSdkCommand::Open,
+            params,
+        )
         .await
         .map_err(OpenFailure::sidecar_exchange)?;
     if !response.success {

@@ -6,13 +6,17 @@ mutations.
 
 ## Current Tagged Release
 
+- [Swallowtail 0.9.0](0.9.0.md) — tagged `v0.9.0` at `7b154632`; tag object
+  `90d8056d`; tagged 2026-12-11; source-only breaking pre-1.0 minor with 17
+  packages, 18 production routes, and unified Rust `1.97.1` floor; durable
+  owned OpenCode state and level-up rounds 1 to 4
+
+## Tagged Releases
+
 - [Swallowtail 0.8.0](0.8.0.md) — tagged `v0.8.0` at `937d5a41`; tag object
   `bffab84b`; tagged 2026-12-08; source-only breaking pre-1.0 minor with 16
   packages, 18 production routes, and unified Rust `1.97.1` floor; specialised
   routes, generic ACP and generic chat
-
-## Tagged Releases
-
 - [Swallowtail 0.7.1](0.7.1.md) — tagged `v0.7.1` at `28cce84a`; tag object
   `9d5830a1`; tagged 2026-11-29; source-only compatible patch with 41
   packages, 51 production routes, and unified Rust `1.97.1` floor; 2026-11

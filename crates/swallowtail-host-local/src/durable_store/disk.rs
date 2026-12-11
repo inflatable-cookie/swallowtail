@@ -1,10 +1,11 @@
+use crate::file_lock::EXCLUSIVE_LOCK_BUDGET;
 use nix::errno::Errno;
 use nix::sys::signal::kill;
 use nix::unistd::{Pid, geteuid};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 use std::fmt::Write as _;
-use std::fs::{self, DirBuilder, File, Metadata, OpenOptions, TryLockError};
+use std::fs::{self, DirBuilder, File, Metadata, OpenOptions};
 use std::io::{self, Read as _};
 use std::os::unix::fs::{DirBuilderExt as _, MetadataExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
@@ -124,9 +125,11 @@ impl LockedSlot {
             .map_err(unavailable)?;
         let metadata = lock.metadata().map_err(unavailable)?;
         require_private(&metadata, metadata.is_file()).map_err(unavailable)?;
-        lock.try_lock().map_err(|error| match error {
-            TryLockError::WouldBlock => Error::InUse,
-            TryLockError::Error(_) => Error::StorageUnavailable,
+        crate::file_lock::acquire_exclusive(&lock, EXCLUSIVE_LOCK_BUDGET).map_err(|error| {
+            match error.kind() {
+                io::ErrorKind::WouldBlock => Error::InUse,
+                _ => Error::StorageUnavailable,
+            }
         })?;
 
         let record = match read_record(&path.join("record")) {
@@ -257,4 +260,56 @@ fn write_record(path: &Path, record: &Record) -> io::Result<()> {
 
 pub(super) fn unavailable<T>(_error: T) -> Error {
     Error::StorageUnavailable
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::expect_used, reason = "tests assert by panicking")]
+
+    use super::*;
+    use crate::file_lock::EXCLUSIVE_LOCK_BUDGET;
+    use std::os::unix::fs::PermissionsExt as _;
+    use std::time::{Duration, Instant};
+    use swallowtail_testkit::ScratchDir;
+
+    fn private_slot_fixture() -> (ScratchDir, ConfiguredInstanceId) {
+        let root = ScratchDir::new("durable-store-lock");
+        fs::set_permissions(root.path(), fs::Permissions::from_mode(0o700)).expect("private root");
+        let instance = ConfiguredInstanceId::new("fixture.instance").expect("instance");
+        (root, instance)
+    }
+
+    #[test]
+    fn lingering_duplicate_releases_before_the_budget_expires() {
+        let (root, instance) = private_slot_fixture();
+        let slot = LockedSlot::lock(root.path(), &instance, true).expect("slot opens");
+        // A spawn on another thread inherits exactly this kind of duplicate
+        // across fork; until that child execs, the owner's close cannot free
+        // the description, so the immediate re-lock must wait it out.
+        let duplicate = slot._lock.try_clone().expect("duplicate descriptor");
+        drop(slot);
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                std::thread::sleep(Duration::from_millis(50));
+                drop(duplicate);
+            });
+            LockedSlot::lock(root.path(), &instance, false).expect("transient holder is absorbed");
+        });
+    }
+
+    #[test]
+    fn live_holder_still_reports_in_use_after_the_budget() {
+        let (root, instance) = private_slot_fixture();
+        let _held = LockedSlot::lock(root.path(), &instance, true).expect("slot opens");
+        let started = Instant::now();
+        match LockedSlot::lock(root.path(), &instance, false) {
+            Err(Error::InUse) => {}
+            Err(_) => panic!("live holder must report InUse"),
+            Ok(_) => panic!("live holder must refuse the slot"),
+        }
+        assert!(
+            started.elapsed() >= EXCLUSIVE_LOCK_BUDGET,
+            "the wait spans the budget instead of returning early"
+        );
+    }
 }

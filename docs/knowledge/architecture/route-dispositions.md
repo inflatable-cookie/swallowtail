@@ -46,6 +46,12 @@ surface. Swallowtail stops offering MCP and every other capability that
 reached the Research 493 risk branches, so those branches are unreachable;
 it adds no per-provider launch policy. The route isn't cut.
 
+Research 511 showed the minimal surface can't qualify past `0.100.0`: from
+`0.113.0`, Remote Control can start at session open and a text prompt can
+reach the plugin subprocess path, both outside ACP negotiation. On 2026-12-11
+Tom ruled to cut `claude-agent.acp` in the next minor. `claude-agent.sdk`
+remains the Claude route.
+
 ## Chat Route Identity
 
 `openai-compatible.chat` is the single production route ID. Consumers bind

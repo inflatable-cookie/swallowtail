@@ -175,7 +175,7 @@ The candidate is one clean canonical commit plus deterministic evidence:
 
 - exact commit and parent
 - clean worktree
-- 17-package current-source metadata and 37-edge topology, kept distinct from
+- 17-package current-source metadata and 38-edge topology, kept distinct from
   the immutable 41-package `v0.7.1` and `v0.7.0`, 40-package `v0.6.0`, `v0.5.4` and `v0.3.3`, 30-package
   `v0.3.2`, 28-package `v0.2.0` / `v0.3.1` and 27-package `v0.1.x` evidence
 - frozen 17-package current-source semantic API inventory and 17-route

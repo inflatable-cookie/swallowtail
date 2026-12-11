@@ -1,4 +1,11 @@
-# Guarded ACP qualification procedure
+# Guarded ACP qualification procedure (Retired)
+
+> **Retired (2026-12-11):** `claude-agent.acp` was cut in `0.10.0` per
+> [route dispositions](../architecture/route-dispositions.md) and
+> [Research 511](../../research/511-claude-agent-acp-0-117-0-minimal-surface.md);
+> `claude-agent.sdk` remains the Claude route. The `effigy` selectors named
+> below are no longer defined in `effigy.toml`. Kept only as historical context
+> for the linked qualification research records.
 
 ## Authority and trust
 

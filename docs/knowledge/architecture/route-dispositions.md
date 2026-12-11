@@ -40,12 +40,6 @@ Schema input, so the harness-validated, zero-retry structured run remains a
 [provider limitation](../../research/508-opencode-http-2-4-6-qualification.md#structured-run-provider-limitation).
 It returns once an official release ships that input.
 
-Tom ruled on 2026-12-11 that `claude-agent.acp` stays, and that current
-`claude-agent-acp` releases qualify on the generic descriptor with a minimal
-surface. Swallowtail stops offering MCP and every other capability that
-reached the Research 493 risk branches, so those branches are unreachable;
-it adds no per-provider launch policy. The route isn't cut.
-
 Research 511 showed the minimal surface can't qualify past `0.100.0`: from
 `0.113.0`, Remote Control can start at session open and a text prompt can
 reach the plugin subprocess path, both outside ACP negotiation. On 2026-12-11

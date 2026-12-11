@@ -61,7 +61,9 @@ rule:
 
 - one line per constraint (`Text`, `File`, `Tool`, `Command`), prefixed by
   scope and provenance labels
-- total folded bytes bounded; overflow truncates with an explicit marker
+- total folded bytes bounded; overflow removes complete lines as needed to fit
+  the explicit marker, when the total bound can hold it; otherwise the marker
+  is omitted
 - consumer-supplied developer instructions stay first; the folded idioms
   block appends after them under an explicit labeled block (settled
   2026-08-09)

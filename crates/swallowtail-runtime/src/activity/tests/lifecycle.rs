@@ -1,9 +1,58 @@
 #[test]
-fn lifecycle_tracker_evicts_terminal_activities_before_refusing_new_ones() {
-    use super::lifecycle::{ActivityLifecycleTracker, ActivityTransitionFailure, MAX_TRACKED_ACTIVITIES};
+fn event_channel_retains_completion_identity_under_capacity_pressure() {
+    use crate::{RuntimeEvent, runtime_event_channel};
+    use super::lifecycle::{MAX_OPERATION_ACTIVITIES, MAX_TRACKED_ACTIVITIES};
 
-    let observation = |index: usize, phase: ActivityLifecyclePhase, status: ActivityStatus| {
-        ActivityObservation::new(
+    let event = |sequence: u64, index: usize, phase: ActivityLifecyclePhase| {
+        let status = if phase == ActivityLifecyclePhase::Completed {
+            ActivityStatus::Completed
+        } else {
+            ActivityStatus::InProgress
+        };
+        let observation = ActivityObservation::new(
+            ActivityId::new(format!("activity-{index}")).unwrap(),
+            run_id(), ActivityKind::AssistantMessage, phase, status,
+            Some(ActivityAssistantPhase::Final), ActivityDisclosure::ProviderDisplayContent,
+        ).unwrap();
+        RuntimeEvent::new(sequence, RuntimeEventKind::Activity(observation))
+    };
+
+    for phase in [ActivityLifecyclePhase::Completed, ActivityLifecyclePhase::Updated] {
+        let (sender, _stream) = runtime_event_channel(MAX_TRACKED_ACTIVITIES + 3).unwrap();
+        sender.send(RuntimeEvent::new(1, RuntimeEventKind::Started)).unwrap();
+        for index in 0..=MAX_TRACKED_ACTIVITIES {
+            sender.send(event(index as u64 + 2, index, ActivityLifecyclePhase::Completed)).unwrap();
+        }
+        let failure = sender.send(event(MAX_TRACKED_ACTIVITIES as u64 + 3, 0, phase)).unwrap_err();
+        let expected = if phase == ActivityLifecyclePhase::Completed {
+            "Activity emitted more than one completion"
+        } else {
+            "Activity emitted an observation after completion"
+        };
+        assert!(failure.to_string().contains(expected), "{failure}");
+    }
+
+    let (sender, _stream) = runtime_event_channel(MAX_OPERATION_ACTIVITIES + 2).unwrap();
+    sender.send(RuntimeEvent::new(1, RuntimeEventKind::Started)).unwrap();
+    for index in 0..MAX_OPERATION_ACTIVITIES {
+        sender.send(event(index as u64 + 2, index, ActivityLifecyclePhase::Completed)).unwrap();
+    }
+    let failure = sender.send(event(MAX_OPERATION_ACTIVITIES as u64 + 2, MAX_OPERATION_ACTIVITIES, ActivityLifecyclePhase::Completed)).unwrap_err();
+    assert!(failure.to_string().contains("Activity tracking budget exhausted"), "{failure}");
+}
+
+#[test]
+fn event_channel_bounds_in_flight_activities_and_frees_completed_slots() {
+    use super::lifecycle::MAX_TRACKED_ACTIVITIES;
+    use crate::{RuntimeEvent, runtime_event_channel};
+
+    let event = |sequence: u64, index: usize, phase: ActivityLifecyclePhase| {
+        let status = if phase == ActivityLifecyclePhase::Completed {
+            ActivityStatus::Completed
+        } else {
+            ActivityStatus::InProgress
+        };
+        let observation = ActivityObservation::new(
             ActivityId::new(format!("activity-{index}")).unwrap(),
             run_id(),
             ActivityKind::AssistantMessage,
@@ -12,48 +61,26 @@ fn lifecycle_tracker_evicts_terminal_activities_before_refusing_new_ones() {
             Some(ActivityAssistantPhase::Final),
             ActivityDisclosure::ProviderDisplayContent,
         )
-        .unwrap()
+        .unwrap();
+        RuntimeEvent::new(sequence, RuntimeEventKind::Activity(observation))
     };
-    let mut tracker = ActivityLifecycleTracker::default();
-    for index in 0..MAX_TRACKED_ACTIVITIES {
-        tracker
-            .observe(&observation(
-                index,
-                ActivityLifecyclePhase::Updated,
-                ActivityStatus::InProgress,
-            ))
-            .expect("in-flight activities below the bound are admitted");
-    }
-    assert_eq!(
-        tracker.observe(&observation(
-            MAX_TRACKED_ACTIVITIES,
-            ActivityLifecyclePhase::Updated,
-            ActivityStatus::InProgress,
-        )),
-        Err(ActivityTransitionFailure::TrackerFull),
-        "a full tracker of in-flight activities refuses a new one"
-    );
 
-    tracker
-        .observe(&observation(
-            0,
-            ActivityLifecyclePhase::Completed,
-            ActivityStatus::Completed,
-        ))
-        .expect("the first activity completes");
-    tracker
-        .observe(&observation(
-            MAX_TRACKED_ACTIVITIES,
-            ActivityLifecyclePhase::Updated,
-            ActivityStatus::InProgress,
-        ))
-        .expect("a completed activity is evicted to admit a new one");
-    assert!(
-        tracker.established(observation(0, ActivityLifecyclePhase::Updated, ActivityStatus::InProgress).activity_id()).is_none(),
-        "the evicted terminal activity is no longer tracked"
-    );
-    assert!(
-        tracker.established(observation(1, ActivityLifecyclePhase::Updated, ActivityStatus::InProgress).activity_id()).is_some(),
-        "in-flight activities survive eviction"
-    );
+    for complete_first in [false, true] {
+        let (sender, _stream) = runtime_event_channel(MAX_TRACKED_ACTIVITIES + 5).unwrap();
+        sender.send(RuntimeEvent::new(1, RuntimeEventKind::Started)).unwrap();
+        for index in 0..MAX_TRACKED_ACTIVITIES {
+            sender.send(event(index as u64 + 2, index, ActivityLifecyclePhase::Updated)).unwrap();
+        }
+        let next = MAX_TRACKED_ACTIVITIES as u64 + 2;
+        if complete_first {
+            sender.send(event(next, 0, ActivityLifecyclePhase::Completed)).unwrap();
+            sender.send(event(next + 1, MAX_TRACKED_ACTIVITIES, ActivityLifecyclePhase::Updated))
+                .expect("completion frees an in-flight slot");
+            let failure = sender.send(event(next + 2, 0, ActivityLifecyclePhase::Updated)).unwrap_err();
+            assert!(failure.to_string().contains("Activity emitted an observation after completion"), "{failure}");
+        } else {
+            let failure = sender.send(event(next, MAX_TRACKED_ACTIVITIES, ActivityLifecyclePhase::Updated)).unwrap_err();
+            assert!(failure.to_string().contains("Activity tracking budget exhausted"), "{failure}");
+        }
+    }
 }

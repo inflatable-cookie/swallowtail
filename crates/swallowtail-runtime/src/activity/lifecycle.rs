@@ -2,7 +2,7 @@ use super::{
     ActivityAssistantPhase, ActivityCorrelation, ActivityDisclosure, ActivityId, ActivityKind,
     ActivityLifecyclePhase, ActivityObservation, ActivityOperationId, ActivityStatus,
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use swallowtail_core::ProviderActivityRef;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -12,20 +12,18 @@ pub(crate) enum ActivityTransitionFailure {
     StatusRegression,
     DuplicateCompletion,
     AfterCompletion,
-    /// The tracker holds [`MAX_TRACKED_ACTIVITIES`] activities that are all
-    /// still in flight, so a new activity cannot be admitted.
+    /// The in-flight or total operation activity budget is exhausted.
     TrackerFull,
 }
 
-/// Upper bound on activities the tracker holds at once.
-///
-/// Completed activities are evicted first when a new one needs room, so the
-/// bound only bites when this many activities are simultaneously in flight.
+/// Maximum simultaneous in-flight activities and distinct IDs per operation.
 pub(crate) const MAX_TRACKED_ACTIVITIES: usize = 1024;
+pub(crate) const MAX_OPERATION_ACTIVITIES: usize = 16_384;
 
 #[derive(Debug, Default)]
 pub(crate) struct ActivityLifecycleTracker {
     activities: HashMap<ActivityId, ObservedActivityState>,
+    completed: HashSet<ActivityId>,
 }
 
 impl ActivityLifecycleTracker {
@@ -33,19 +31,30 @@ impl ActivityLifecycleTracker {
         &mut self,
         observation: &ActivityObservation,
     ) -> Result<(), ActivityTransitionFailure> {
+        if self.completed.contains(observation.activity_id()) {
+            return Err(
+                if observation.phase() == ActivityLifecyclePhase::Completed {
+                    ActivityTransitionFailure::DuplicateCompletion
+                } else {
+                    ActivityTransitionFailure::AfterCompletion
+                },
+            );
+        }
         let Some(state) = self.activities.get_mut(observation.activity_id()) else {
-            if self.activities.len() >= MAX_TRACKED_ACTIVITIES {
-                // Terminal entries no longer guard anything useful, so they make
-                // room first. Only an all-in-flight tracker refuses the new one.
-                self.activities.retain(|_, state| !state.completed);
+            if self.activities.len() + self.completed.len() >= MAX_OPERATION_ACTIVITIES {
+                return Err(ActivityTransitionFailure::TrackerFull);
+            }
+            if observation.phase() == ActivityLifecyclePhase::Completed {
+                self.completed.insert(observation.activity_id().clone());
+            } else {
                 if self.activities.len() >= MAX_TRACKED_ACTIVITIES {
                     return Err(ActivityTransitionFailure::TrackerFull);
                 }
+                self.activities.insert(
+                    observation.activity_id().clone(),
+                    ObservedActivityState::from_observation(observation),
+                );
             }
-            self.activities.insert(
-                observation.activity_id().clone(),
-                ObservedActivityState::from_observation(observation),
-            );
             return Ok(());
         };
         if !state.matches_fixed_identity(observation) {
@@ -62,15 +71,6 @@ impl ActivityLifecycleTracker {
             (None, Some(next)) => state.correlation = Some(next.clone()),
             _ => {}
         }
-        if state.completed {
-            return Err(
-                if observation.phase() == ActivityLifecyclePhase::Completed {
-                    ActivityTransitionFailure::DuplicateCompletion
-                } else {
-                    ActivityTransitionFailure::AfterCompletion
-                },
-            );
-        }
         if observation.phase() == ActivityLifecyclePhase::Started {
             return Err(ActivityTransitionFailure::PhaseRegression);
         }
@@ -79,7 +79,10 @@ impl ActivityLifecycleTracker {
         }
 
         state.status = observation.status();
-        state.completed = observation.phase() == ActivityLifecyclePhase::Completed;
+        if observation.phase() == ActivityLifecyclePhase::Completed {
+            self.activities.remove(observation.activity_id());
+            self.completed.insert(observation.activity_id().clone());
+        }
         Ok(())
     }
 
@@ -103,7 +106,6 @@ struct ObservedActivityState {
     assistant_phase: Option<ActivityAssistantPhase>,
     disclosure: ActivityDisclosure,
     correlation: Option<ActivityCorrelation>,
-    completed: bool,
 }
 
 impl ObservedActivityState {
@@ -116,7 +118,6 @@ impl ObservedActivityState {
             assistant_phase: observation.assistant_phase(),
             disclosure: observation.disclosure(),
             correlation: observation.correlation().cloned(),
-            completed: observation.phase() == ActivityLifecyclePhase::Completed,
         }
     }
 

@@ -40,6 +40,12 @@ Schema input, so the harness-validated, zero-retry structured run remains a
 [provider limitation](../../research/508-opencode-http-2-4-6-qualification.md#structured-run-provider-limitation).
 It returns once an official release ships that input.
 
+Tom ruled on 2026-12-11 that `claude-agent.acp` stays, and that current
+`claude-agent-acp` releases qualify on the generic descriptor with a minimal
+surface. Swallowtail stops offering MCP and every other capability that
+reached the Research 493 risk branches, so those branches are unreachable;
+it adds no per-provider launch policy. The route isn't cut.
+
 ## Chat Route Identity
 
 `openai-compatible.chat` is the single production route ID. Consumers bind

@@ -9,7 +9,6 @@ descriptors are [Goose](#goose-gooseacp) (`goose.acp`),
 [Gemini CLI](#gemini-cli-gemini-cliacp) (`gemini-cli.acp`),
 [Cursor Agent](#cursor-agent-cursor-agentacp) (`cursor-agent.acp`),
 [Grok Build](#grok-build-grok-buildacp) (`grok-build.acp`),
-[Kimi Code](#kimi-code-kimi-codeacp) (`kimi-code.acp`),
 [OpenCode](#opencode-opencodeacp) (`opencode.acp`), and
 [Oh My Pi](#oh-my-pi-oh-my-piacp) (`oh-my-pi.acp`). Each keeps its own driver
 identity, version axis, qualified releases, and access profile.
@@ -25,7 +24,7 @@ identity, version axis, qualified releases, and access profile.
    The prepared driver checks that reference against its session plan.
 2. Call `prepare_acp(&GOOSE, input, probe, services)` or select `&KIRO`,
    `&CLINE`, `&DEEPAGENTS`, `&COPILOT_CLI`, `&GEMINI_CLI`, `&CURSOR`,
-   `&GROK`, `&KIMI`, `&OPENCODE`, or `&OH_MY_PI`. The
+   `&GROK`, `&OPENCODE`, or `&OH_MY_PI`. The
    bounded probe runs `--version` on the supplied target. Preparation requires
    a qualified release. Each descriptor defines the version format, installed
    identity, and compatibility claim. Use `validate_execution_binding` before
@@ -426,37 +425,6 @@ The former `grok-build.catalogue` route was cut in Reframe M2b and remains
 recoverable from tag `v0.7.1`.
 
 [Prepared Grok Build example](../../crates/swallowtail-adapter-acp/examples/prepared_grok_build_acp.rs)
-
-### Kimi Code (`kimi-code.acp`)
-
-Use `swallowtail_adapter_acp::KIMI`. The route is `kimi-code.acp` and the
-driver ID is `swallowtail.kimi.acp`. It selects the host-approved `kimi`
-executable with the single argument `acp`.
-
-The version axis is `kimi-code.executable`. The descriptor retains claim
-`kimi.acp.executable-window-5` under `QualifiedOnly`: deprecated exact `0.28.1`
-and maintained `0.29.0..=0.38.0`, with `0.39.0` and `0.39.1` explicitly
-excluded. Every point above `0.38.0` through official stable `2.1.1` fails
-closed because [Research 403](../research/403-kimi-code-acp-2-1-1-currentness-stop.md)
-found no shipped per-session control covering both provider-local spawn
-branches under [Contract 015](../knowledge/contracts/015-acp-v1-negotiation-and-client-callbacks.md).
-The generic adapter advertises `terminal: false` and never widens process
-authority.
-
-`KIMI.access_profile(id)` binds the `kimi-code-membership` audience
-(`InteractiveOauth`, `SubscriptionAllowance`, `IntegrationMaintainerSupported`).
-The host must bind an opaque `CredentialRef` before preparation and supply a
-delegated `CredentialService`; the driver acquires the delegated lease on open
-and releases it on close or abort. Initialize must report
-`agentInfo.name = "Kimi Code CLI"` and the exact version selected at preflight.
-The generic route does not expose resource-scoped session catalogue/import,
-load/resume, plan mode, reasoning selection, host text-write callbacks, or
-consumer HTTP MCP placement.
-
-The former `kimi-code.headless` and `kimi-code.local-server` routes were cut in
-Reframe M2b and remain recoverable from tag `v0.7.1`.
-
-[Prepared Kimi Code example](../../crates/swallowtail-adapter-acp/examples/prepared_kimi_code_acp.rs)
 
 ### OpenCode (`opencode.acp`)
 

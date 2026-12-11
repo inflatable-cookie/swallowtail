@@ -216,12 +216,6 @@ fn initialize_result(harness: &AcpHarness, version: &str) -> Value {
                     result["_meta"] = json!({"agentVersion": version});
                 }
                 "cursor-agent.acp" => {}
-                "kimi-code.acp" => {
-                    result["agentInfo"] = json!({
-                        "name": "Kimi Code CLI",
-                        "version": version
-                    });
-                }
                 _ => {
                     result["agentInfo"] = json!({
                         "name": agent_name(harness),

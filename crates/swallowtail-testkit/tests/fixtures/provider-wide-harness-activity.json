@@ -218,27 +218,6 @@
       ]
     },
     {
-      "id": "kimi-code.acp",
-      "driver": "swallowtail.goose.acp",
-      "transport": "acp-v1-stdio",
-      "qualified": "1.46.0",
-      "prepared_profiles": [
-        {
-          "operation": "interactive-session",
-          "availability": "available"
-        }
-      ],
-      "unavailable_operations": [],
-      "not_applicable_operations": [],
-      "unknown_posture": "preserve-namespaced",
-      "exact_absences": [
-        "raw tool input",
-        "raw tool output",
-        "child topology",
-        "public load or resume"
-      ]
-    },
-    {
       "id": "kiro.acp",
       "driver": "swallowtail.kiro.acp",
       "transport": "acp-v1-stdio",

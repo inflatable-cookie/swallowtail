@@ -5,3 +5,6 @@
 # generic qualification cannot pass 0.100.0 without reaching Remote Control
 # and plugin subprocess paths outside ACP negotiation.
 route	claude-agent.acp	2026-12-11	Cut per docs/knowledge/architecture/route-dispositions.md (Research 511 and operator ruling)
+# 2026-12-11, task 427: Cut kimi-code.acp after Research 512 showed
+# process, network and hook paths outside ACP negotiation prevent qualification.
+route	kimi-code.acp	2026-12-11	Cut per docs/knowledge/architecture/route-dispositions.md (Research 512 and operator ruling)

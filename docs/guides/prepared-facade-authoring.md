@@ -93,7 +93,6 @@ The representative proofs fix these differences:
 
 | Route | Native evidence | Prepared operations | Authority that remains absent |
 | --- | --- | --- | --- |
-| Kimi Code ACP | executable observation, environment, delegated credential reference | new, load, resume, prompt, interruption | containment, provider-state ownership, implicit login |
 | OpenAI-compatible Chat | approved endpoint, credential audience, and caller-selected model | one attached Chat Completions attempt and model listing where exposed | provider sessions, model fallback, and server lifecycle |
 
 These are not variants of one shared session or prompt abstraction.
@@ -144,7 +143,7 @@ Before rollout:
 - run the shared prepared-evidence assertions
 - classify the public API change against the held release baseline
 
-Kimi ACP and OpenAI-compatible Chat satisfy this pattern without a
+OpenAI-compatible Chat satisfies this pattern without a
 new shared lifecycle or access rule. The remaining adapter rollout can reuse
 the pattern while keeping each route's native operations and evidence local.
 
@@ -186,9 +185,8 @@ impl <Route>PreparedExec {
 }
 ```
 
-The three representative compile-tested examples show the real shape:
+The representative compile-tested example show the real shape:
 
-- [Kimi Code generic ACP](../../crates/swallowtail-adapter-acp/examples/prepared_kimi_code_acp.rs)
 - [OpenAI-compatible chat](../../crates/swallowtail-adapter-openai-compatible/examples/prepared_chat.rs)
 
 ## Validation

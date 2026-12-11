@@ -1,13 +1,13 @@
-if len(residual_feature_classifications) != 27:
+if len(residual_feature_classifications) != 26:
     raise SystemExit(
-        "residual feature starting inventory must contain exactly 27 cells"
+        "residual feature starting inventory must contain exactly 26 cells"
     )
 if Counter(residual_feature_classifications.values()) != Counter(
     {
         "interface_axis_not_runtime_ordered": 1,
         "exact_release_only": 8,
         "operation_shape_not_applicable": 1,
-        "no_provider_billing_boundary": 9,
+        "no_provider_billing_boundary": 8,
         "selected_surface_absence": 6,
         "non_authoritative_cost_evidence": 2,
     }
@@ -41,7 +41,7 @@ for cell, classification in residual_feature_classifications.items():
         )
 if Counter(
     residual_feature_values[cell] for cell in residual_feature_classifications
-) != Counter({"Not applicable": 11, "No": 15, "Yes": 1}):
+) != Counter({"Not applicable": 10, "No": 15, "Yes": 1}):
     raise SystemExit("residual feature final counts changed")
 
 provider_retention_values = {
@@ -54,12 +54,12 @@ provider_retention_values = {
         "owned_remote_resource_cleanup",
     ]
 }
-if len(provider_retention_classifications) != 60:
-    raise SystemExit("provider-retention starting inventory must contain 60 cells")
+if len(provider_retention_classifications) != 56:
+    raise SystemExit("provider-retention starting inventory must contain 56 cells")
 if Counter(provider_retention_classifications.values()) != Counter(
     {
         "operation_shape_not_applicable": 15,
-        "upstream_unsupported": 43,
+        "upstream_unsupported": 39,
         "selected_surface_absence": 2,
     }
 ):
@@ -83,7 +83,7 @@ provider_retention_final_counts = Counter(
     provider_retention_values[cell] for cell in provider_retention_classifications
 )
 if provider_retention_final_counts != Counter(
-    {"Not applicable": 15, "No": 45}
+    {"Not applicable": 15, "No": 41}
 ):
     raise SystemExit(
         "provider-retention final counts changed: "
@@ -98,16 +98,15 @@ retained_execution_values = {
         "provider_managed_recovery",
     ]
 }
-if len(retained_execution_classifications) != 31:
+if len(retained_execution_classifications) != 29:
     raise SystemExit(
-        "retained-execution starting inventory must contain exactly 31 cells"
+        "retained-execution starting inventory must contain exactly 29 cells"
     )
 if Counter(retained_execution_classifications.values()) != Counter(
     {
-        "operation_shape_not_applicable": 15,
+        "operation_shape_not_applicable": 14,
         "upstream_unsupported": 14,
         "selected_surface_absence": 1,
-        "shared_contract_and_corpus_required": 1,
     }
 ):
     raise SystemExit("retained-execution classification counts changed")
@@ -127,7 +126,7 @@ retained_execution_final_counts = Counter(
     retained_execution_values[cell] for cell in retained_execution_classifications
 )
 if retained_execution_final_counts != Counter(
-    {"Not applicable": 15, "No": 15, "Yes": 1}
+    {"Not applicable": 14, "No": 14, "Yes": 1}
 ):
     raise SystemExit(
         "retained-execution final counts changed: "
@@ -176,13 +175,13 @@ runtime_rollover_values = {
         "owned_runtime_lifecycle",
     ]
 }
-if len(runtime_rollover_classifications) != 15:
+if len(runtime_rollover_classifications) != 14:
     raise SystemExit(
-        "runtime-ownership/rollover inventory must contain exactly 15 cells"
+        "runtime-ownership/rollover inventory must contain exactly 14 cells"
     )
 if Counter(runtime_rollover_classifications.values()) != Counter(
     {
-        "operation_shape_not_applicable": 15,
+        "operation_shape_not_applicable": 14,
     }
 ):
     raise SystemExit("runtime-ownership/rollover classification counts changed")
@@ -199,7 +198,7 @@ for cell, classification in runtime_rollover_classifications.items():
         )
 if Counter(
     runtime_rollover_values[cell] for cell in runtime_rollover_classifications
-) != Counter({"Not applicable": 14, "Yes": 1}):
+) != Counter({"Not applicable": 13, "Yes": 1}):
     raise SystemExit("runtime-ownership/rollover final counts changed")
 
 generation_control_no_cells = {
@@ -208,8 +207,8 @@ generation_control_no_cells = {
     for feature in ["output_token_limit", "reasoning_selection", "structured_output"]
     if row[feature] == "No"
 }
-if len(generation_control_no_cells) != 44:
-    raise SystemExit("generation-control inventory must contain exactly 44 No cells")
+if len(generation_control_no_cells) != 41:
+    raise SystemExit("generation-control inventory must contain exactly 41 No cells")
 if generation_control_no_cells != set(generation_control_classifications):
     raise SystemExit("generation-control No classifications changed")
 
@@ -225,8 +224,8 @@ input_callback_no_cells = {
     ]
     if row[feature] == "No"
 }
-if len(input_callback_no_cells) != 69:
-    raise SystemExit("input/callback inventory must contain exactly 69 No cells")
+if len(input_callback_no_cells) != 64:
+    raise SystemExit("input/callback inventory must contain exactly 64 No cells")
 owned_opencode_inputs = {
     (feature, "opencode.http")
     for feature in ("attachments", "permission_exchange", "question_exchange")
@@ -240,8 +239,8 @@ session_continuity_no_cells = {
     for feature in ["load_session", "resume_session", "native_session_close"]
     if row[feature] == "No"
 }
-if len(session_continuity_no_cells) != 39:
-    raise SystemExit("session-continuity inventory must contain exactly 39 No cells")
+if len(session_continuity_no_cells) != 36:
+    raise SystemExit("session-continuity inventory must contain exactly 36 No cells")
 if session_continuity_no_cells != set(session_continuity_classifications):
     raise SystemExit("session-continuity No classifications changed")
 
@@ -267,15 +266,14 @@ for row in rows:
 if classification_counts != Counter(
     {
         "non_authoritative_cost_evidence": 2,
-        "upstream_unsupported": 92,
-        "contract_or_corpus_required": 36,
-        "missing_shared_contract_or_currentness_evidence": 13,
+        "upstream_unsupported": 84,
+        "contract_or_corpus_required": 35,
+        "missing_shared_contract_or_currentness_evidence": 10,
         "exact_release_only": 8,
-        "selected_surface_absence": 115,
+        "selected_surface_absence": 112,
         "operation_shape_not_applicable": 1,
-        "composite_partial_only": 6,
+        "composite_partial_only": 2,
         "upstream_ordering_blocked": 1,
-        "shared_contract_and_corpus_required": 1,
     }
 ):
     raise SystemExit(
@@ -285,5 +283,5 @@ if classification_counts != Counter(
 route_ids = [
     route for row in rows for route in re.split(r"\s*(?:;|\+)\s*", row["route_id"])
 ]
-if len(route_ids) != 17 or len(set(route_ids)) != 17:
-    raise SystemExit("provider solution matrix must cover 17 unique route identities")
+if len(route_ids) != 16 or len(set(route_ids)) != 16:
+    raise SystemExit("provider solution matrix must cover 16 unique route identities")

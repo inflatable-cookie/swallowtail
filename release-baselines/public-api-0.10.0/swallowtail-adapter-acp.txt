@@ -87,7 +87,6 @@ pub static swallowtail_adapter_acp::DEEPAGENTS: swallowtail_adapter_acp::AcpHarn
 pub static swallowtail_adapter_acp::GEMINI_CLI: swallowtail_adapter_acp::AcpHarness
 pub static swallowtail_adapter_acp::GOOSE: swallowtail_adapter_acp::AcpHarness
 pub static swallowtail_adapter_acp::GROK: swallowtail_adapter_acp::AcpHarness
-pub static swallowtail_adapter_acp::KIMI: swallowtail_adapter_acp::AcpHarness
 pub static swallowtail_adapter_acp::KIRO: swallowtail_adapter_acp::AcpHarness
 pub static swallowtail_adapter_acp::OH_MY_PI: swallowtail_adapter_acp::AcpHarness
 pub static swallowtail_adapter_acp::OPENCODE: swallowtail_adapter_acp::AcpHarness

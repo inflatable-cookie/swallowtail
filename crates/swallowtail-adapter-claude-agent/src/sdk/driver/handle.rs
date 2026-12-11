@@ -56,7 +56,7 @@ impl CancellationControl for TurnCancellation {
             if self.requested.swap(true, Ordering::SeqCst) {
                 return Ok(CancellationAcknowledgement::AlreadyRequested);
             }
-            let id = format!("interrupt:{}", self.turn.runtime_id().as_str());
+            let id = self.connection.next_command_id("interrupt");
             // Cancellation is a request, never a claim of provider truth. Both
             // halves are bounded by the caller's turn deadline: the wire write
             // itself, because a stalled process write would otherwise hold this

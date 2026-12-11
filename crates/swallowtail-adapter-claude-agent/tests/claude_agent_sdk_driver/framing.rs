@@ -928,3 +928,225 @@ fn ordinary_completed_recipient_allows_normal_subsequent_reuse() {
             .contains(&crate::sdk_support::CleanupEvent::ProcessWait)
     );
 }
+
+fn preparation_with_request_id(
+    host: swallowtail_core::ExecutionHostId,
+    request_id: swallowtail_runtime::RequestId,
+) -> swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionPreparation {
+    use swallowtail_core::{
+        AccessProfileId, ConfiguredInstanceId, CredentialRef, InstanceRevision, InstanceTargetRef,
+        ModelId, ModelRouteId, ModelRouteRevision,
+    };
+    use swallowtail_runtime::{Deadline, EnvironmentRef, MonotonicInstant, WorkingResourceRef};
+
+    swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionPreparation::new(
+        ConfiguredInstanceId::new("claude-agent-sdk.fixture").expect("valid instance"),
+        InstanceRevision::new("fixture-revision").expect("valid revision"),
+        host,
+        InstanceTargetRef::new("claude-agent-sdk.fixture.launch-recipe").expect("valid target"),
+        EnvironmentRef::new("claude-agent-sdk.fixture.environment").expect("valid environment"),
+        CredentialRef::new("claude-agent-sdk.fixture.delegated-subscription")
+            .expect("valid credential"),
+        AccessProfileId::new("claude-agent-sdk.fixture.subscription").expect("valid access id"),
+        ModelRouteId::new("claude-agent-sdk.fixture.route").expect("valid route"),
+        ModelRouteRevision::new("fixture-route-revision").expect("valid route revision"),
+        ModelId::new("claude-sonnet-5").expect("valid model"),
+        WorkingResourceRef::new("claude-agent-sdk.fixture.workspace").expect("valid resource"),
+        request_id,
+        Deadline::at(MonotonicInstant::from_ticks(10_000)),
+    )
+}
+
+#[test]
+fn long_and_control_char_caller_ids_keep_wire_command_ids_bounded_and_clean() {
+    use swallowtail_runtime::{
+        Deadline, InteractiveSessionHandle as _, MonotonicInstant, OperationContent, RequestId,
+        RuntimeTurnId, TurnRequest,
+    };
+
+    let long_request_id = "r".repeat(200);
+    let control_request_id = format!("req-\n\t\x07\x7f-{long_request_id}");
+    let long_turn_id = "t".repeat(200);
+    let control_turn_id = "turn-\n-\r-\t-\u{0007}-\u{007f}-ctrl".to_owned();
+
+    let host = host_id("claude-agent-sdk.fixture.wire-id-namespace");
+    let fixture = SdkFixtureHost::new(SdkScenario::ModelChangeConfirmed);
+    let services = fixture.services(host.clone());
+    let prep = preparation_with_request_id(
+        host,
+        RequestId::new(control_request_id.clone()).expect("valid request id"),
+    );
+    let prepared = swallowtail_adapter_claude_agent::sdk::prepare_claude_agent_sdk_session(
+        prep,
+        swallowtail_runtime::SessionOptions::default(),
+    )
+    .expect("prepared session");
+    let mut session = block_on(prepared.open_route_session(services.clone())).expect("open");
+
+    // 1. Long turn ID completes and accepts request cancellation.
+    let mut long_turn = block_on(
+        session.start_turn(
+            TurnRequest::new(
+                RuntimeTurnId::new(long_turn_id.clone()).expect("valid long turn id"),
+                OperationContent::new("read it").expect("valid content"),
+            )
+            .with_deadline(Deadline::at(MonotonicInstant::from_ticks(10_000))),
+            services.clone(),
+        ),
+    )
+    .expect("long turn starts");
+    let terminal = block_on(long_turn.take_terminal_outcome().expect("terminal"));
+    assert_eq!(terminal.status(), &TerminalStatus::Completed);
+    let _ = block_on(long_turn.close());
+
+    // 2. Control-char turn ID completes, then mid-session controls also succeed
+    // with the long/control-char RequestId.
+    let mut control_turn = block_on(
+        session.start_turn(
+            TurnRequest::new(
+                RuntimeTurnId::new(control_turn_id.clone()).expect("valid control turn id"),
+                OperationContent::new("read it").expect("valid content"),
+            )
+            .with_deadline(Deadline::at(MonotonicInstant::from_ticks(10_000))),
+            services.clone(),
+        ),
+    )
+    .expect("control-char turn starts");
+    let terminal = block_on(control_turn.take_terminal_outcome().expect("terminal"));
+    assert_eq!(terminal.status(), &TerminalStatus::Completed);
+    let _ = block_on(control_turn.close());
+
+    // 3. Duplicate turn ID is rejected locally without hitting the sidecar.
+    let reused = block_on(
+        session.start_turn(
+            TurnRequest::new(
+                RuntimeTurnId::new(long_turn_id.clone()).expect("valid long turn id"),
+                OperationContent::new("reuse").expect("valid content"),
+            )
+            .with_deadline(Deadline::at(MonotonicInstant::from_ticks(10_000))),
+            services.clone(),
+        ),
+    )
+    .err()
+    .expect("duplicate caller turn id must fail");
+    assert_eq!(
+        reused.diagnostic().code(),
+        "swallowtail.claude-agent.sdk.command_id_reused"
+    );
+
+    let mode = block_on(session.set_permission_mode(
+        ClaudeAgentSdkPermissionMode::Plan,
+        services.clone(),
+        Deadline::at(MonotonicInstant::from_ticks(10_000)),
+    ))
+    .expect("permission mode change succeeds");
+    assert_eq!(mode, ClaudeAgentSdkPermissionMode::Plan);
+
+    let model = block_on(session.set_model(
+        "claude-opus-5",
+        services.clone(),
+        Deadline::at(MonotonicInstant::from_ticks(10_000)),
+    ))
+    .expect("model change succeeds");
+    assert_eq!(model, "claude-opus-5");
+
+    let _ = block_on(Box::new(session).close(cleanup_request(), services));
+
+    // 4. Exercise request interrupt, deadline-interrupt, and close-interrupt on
+    // a 200-byte turn ID too.
+    let deadline_host = host_id("claude-agent-sdk.fixture.wire-id-deadline");
+    let deadline_fixture = SdkFixtureHost::new(SdkScenario::ToolAdmission);
+    let deadline_services = deadline_fixture.services(deadline_host.clone());
+    let mut deadline_session =
+        block_on(prepared_session(deadline_host).open_session(deadline_services.clone()))
+            .expect("open");
+    let mut cancelled_turn = block_on(
+        deadline_session.start_turn(
+            TurnRequest::new(
+                RuntimeTurnId::new("c".repeat(200)).expect("valid long turn id"),
+                OperationContent::new("owned").expect("valid content"),
+            )
+            .with_deadline(Deadline::at(MonotonicInstant::from_ticks(1_100))),
+            deadline_services.clone(),
+        ),
+    )
+    .expect("turn starts");
+    block_on(cancelled_turn.cancellation().request()).expect("request interrupt");
+    deadline_fixture.emit_and_wait_until_dispatched(failed_native_result("aborted_streaming"));
+    assert_eq!(
+        block_on(cancelled_turn.take_terminal_outcome().expect("terminal")).status(),
+        &TerminalStatus::Cancelled
+    );
+    let _ = block_on(cancelled_turn.close());
+
+    let mut timed_out_turn = block_on(
+        deadline_session.start_turn(
+            TurnRequest::new(
+                RuntimeTurnId::new("d".repeat(200)).expect("valid long turn id"),
+                OperationContent::new("owned").expect("valid content"),
+            )
+            .with_deadline(Deadline::at(MonotonicInstant::from_ticks(1_100))),
+            deadline_services.clone(),
+        ),
+    )
+    .expect("timed-out turn starts");
+    deadline_fixture
+        .emit_and_wait_until_dispatched(serde_json::json!({"type":"event","event":"progress"}));
+    deadline_fixture.advance_time_to_ticks(1_100);
+    let _ = block_on(timed_out_turn.take_terminal_outcome().expect("terminal"));
+    let _ = block_on(timed_out_turn.close());
+    deadline_fixture.wait_for_command("interrupt");
+    let _ = block_on(deadline_session.close(cleanup_request(), deadline_services));
+
+    // 5. Verify listing command IDs as well.
+    let list_host = host_id("claude-agent-sdk.fixture.wire-id-listing");
+    let list_fixture = SdkFixtureHost::new(SdkScenario::SessionListing);
+    let list_services = list_fixture.services(list_host.clone());
+    let list_prep = preparation_with_request_id(
+        list_host,
+        RequestId::new(control_request_id).expect("valid request id"),
+    );
+    let list_prepared = swallowtail_adapter_claude_agent::sdk::prepare_claude_agent_sdk_session(
+        list_prep,
+        swallowtail_runtime::SessionOptions::default(),
+    )
+    .expect("prepared listing");
+    let listing = block_on(list_prepared.list_sessions(list_services)).expect("list sessions");
+    assert_eq!(listing.len(), 1);
+
+    let mut all_inputs = fixture.inputs();
+    let query_turns: Vec<_> = all_inputs
+        .iter()
+        .filter(|input| input["command"] == "query")
+        .map(|input| input["params"]["turnId"].as_str().expect("turnId"))
+        .collect();
+    assert_eq!(
+        query_turns,
+        vec![long_turn_id.as_str(), control_turn_id.as_str()],
+        "turn identity travels in params.turnId and duplicate turn was rejected locally"
+    );
+
+    all_inputs.extend(deadline_fixture.inputs());
+    all_inputs.extend(list_fixture.inputs());
+    for command in [
+        "open",
+        "query",
+        "interrupt",
+        "set_permission_mode",
+        "set_model",
+        "list_sessions",
+        "close",
+    ] {
+        assert!(
+            all_inputs.iter().any(|input| input["command"] == command),
+            "expected {command} to be recorded"
+        );
+    }
+    for input in &all_inputs {
+        let id = input["id"].as_str().expect("wire command id");
+        assert!(
+            !id.is_empty() && id.len() <= 128 && !id.chars().any(char::is_control),
+            "wire command id {id:?} violated sidecar bounds"
+        );
+    }
+}

@@ -71,7 +71,7 @@ pub(super) fn spawn_turn_deadline(
                     // answering still resolves at its deadline; the interrupt
                     // stays a request, and bounded session close owns the
                     // descendant termination.
-                    let id = format!("deadline-interrupt:{}", turn.runtime_id().as_str());
+                    let id = connection.next_command_id("deadline-interrupt");
                     if let Ok(response) = connection
                         .interrupt(id, &turn, InterruptKind::Deadline)
                         .await

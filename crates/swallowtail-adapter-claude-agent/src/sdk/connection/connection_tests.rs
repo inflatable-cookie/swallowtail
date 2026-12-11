@@ -188,3 +188,28 @@ fn used_ids_stays_bounded_and_rejects_recent_duplicates() {
     );
     assert_eq!(set.len(), 4);
 }
+
+#[test]
+fn connection_mints_unique_wire_ids_independent_of_caller_turn_ids() {
+    let connection = SdkConnection::new(
+        Arc::new(pending_gate_process()),
+        HostServices::new(ExecutionHostId::new("sdk.wire-ids").expect("host")),
+    );
+    let query_id = connection.next_command_id("query");
+    let interrupt_id = connection.next_command_id("interrupt");
+    assert_eq!(query_id, "query:w-1");
+    assert_eq!(interrupt_id, "interrupt:w-2");
+    assert!(query_id.len() <= crate::sdk::wire::MAXIMUM_COMMAND_ID_BYTES);
+    assert!(interrupt_id.len() <= crate::sdk::wire::MAXIMUM_COMMAND_ID_BYTES);
+
+    connection
+        .reserve_caller_turn_id("query:w-1")
+        .expect("caller turn id matching wire id shape does not collide");
+    let duplicate = connection
+        .reserve_caller_turn_id("query:w-1")
+        .expect_err("reused caller turn id fails locally");
+    assert_eq!(
+        duplicate.diagnostic().code(),
+        "swallowtail.claude-agent.sdk.command_id_reused"
+    );
+}

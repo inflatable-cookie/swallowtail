@@ -68,10 +68,6 @@ pub struct ClaudeAgentSdkSessionHandle {
     /// The last mode the sidecar confirmed, starting at the one it echoed at
     /// open.
     pub(super) permission_mode: ClaudeAgentSdkPermissionMode,
-    /// Correlation counter, so each change carries its own single-use id.
-    pub(super) permission_mode_changes: u32,
-    /// Correlation counter for model changes.
-    pub(super) model_changes: u32,
     pub(super) first_turn_rejection: Option<ClaudeAgentSdkFailureCode>,
     pub(super) registered: Option<super::registered::ClaudeAgentSdkRegisteredToolSession>,
 }
@@ -178,7 +174,6 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
                 deadline_task: Some(deadline_task),
                 deadline_scope,
             });
-            let id = format!("query:{}", request.turn_id().as_str());
             // Only a rejection before the first successful init confirmation
             // makes the session terminal. Later query failures belong to the
             // individual turn unless the sidecar explicitly says otherwise.
@@ -186,6 +181,13 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
             if let Err(error) = self.connection.commit_turn_query(&turn) {
                 return Err(self.reject_turn(&turn, error));
             }
+            if let Err(error) = self
+                .connection
+                .reserve_caller_turn_id(request.turn_id().as_str())
+            {
+                return Err(self.reject_turn(&turn, error));
+            }
+            let id = self.connection.next_command_id("query");
             let response = bounded
                 .run(self.connection.command(
                     id,
@@ -379,12 +381,7 @@ impl ClaudeAgentSdkSessionHandle {
                 return Err(model_unsupported());
             }
             let bounded = DeadlineBound::new(require_time(&services)?, deadline);
-            self.model_changes += 1;
-            let id = format!(
-                "set-model:{}:{}",
-                self.request_id.as_str(),
-                self.model_changes
-            );
+            let id = self.connection.next_command_id("set-model");
             let Some(response) = bounded
                 .run(self.connection.command(
                     id,
@@ -479,12 +476,7 @@ impl ClaudeAgentSdkSessionHandle {
         Box::pin(async move {
             services.require_execution_host(&self.execution_host_id)?;
             let bounded = DeadlineBound::new(require_time(&services)?, deadline);
-            self.permission_mode_changes += 1;
-            let id = format!(
-                "set-permission-mode:{}:{}",
-                self.request_id.as_str(),
-                self.permission_mode_changes
-            );
+            let id = self.connection.next_command_id("set-permission-mode");
             let Some(response) = bounded
                 .run(self.connection.command(
                     id,

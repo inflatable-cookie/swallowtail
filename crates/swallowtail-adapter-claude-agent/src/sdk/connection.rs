@@ -18,7 +18,7 @@ use std::future::Future;
 use std::pin::Pin;
 #[cfg(test)]
 use std::sync::Barrier;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use swallowtail_core::SafeDiagnostic;
@@ -92,6 +92,8 @@ pub(crate) struct SdkConnection {
     services: HostServices,
     pending: Mutex<BTreeMap<String, PendingCommand>>,
     used_ids: Mutex<BoundedIdSet>,
+    used_caller_turn_ids: Mutex<BoundedIdSet>,
+    next_wire_id: AtomicU64,
     active_turn: Mutex<Option<Arc<SdkActiveTurn>>>,
     interrupts_in_flight: AtomicUsize,
     closed: AtomicBool,
@@ -109,6 +111,8 @@ impl SdkConnection {
             services,
             pending: Mutex::new(BTreeMap::new()),
             used_ids: Mutex::new(BoundedIdSet::new(MAXIMUM_TRACKED_COMMAND_IDS)),
+            used_caller_turn_ids: Mutex::new(BoundedIdSet::new(MAXIMUM_TRACKED_COMMAND_IDS)),
+            next_wire_id: AtomicU64::new(1),
             active_turn: Mutex::new(None),
             interrupts_in_flight: AtomicUsize::new(0),
             closed: AtomicBool::new(false),
@@ -118,6 +122,35 @@ impl SdkConnection {
             #[cfg(test)]
             send_registration_gate: Mutex::new(None),
         })
+    }
+
+    /// Allocates a unique, bounded, connection-owned wire command ID.
+    ///
+    /// Outbound commands use this namespace so no caller-supplied identifier
+    /// can collide with another command's wire ID, carry control characters,
+    /// or exceed `MAXIMUM_COMMAND_ID_BYTES`.
+    pub(crate) fn next_command_id(&self, prefix: &str) -> String {
+        let seq = self.next_wire_id.fetch_add(1, Ordering::SeqCst);
+        let id = format!("{prefix}:w-{seq}");
+        debug_assert!(id.len() <= super::wire::MAXIMUM_COMMAND_ID_BYTES);
+        id
+    }
+
+    /// Reserves a caller-supplied turn ID for `query` independently of wire
+    /// IDs so repeating a settled turn ID is rejected locally before dispatch
+    /// without colliding with connection-owned wire IDs.
+    pub(crate) fn reserve_caller_turn_id(&self, turn_id: &str) -> Result<(), RuntimeFailure> {
+        if !self
+            .used_caller_turn_ids
+            .lock_unpoisoned()
+            .insert(turn_id.to_owned())
+        {
+            return Err(failure(
+                "swallowtail.claude-agent.sdk.command_id_reused",
+                "Claude Agent SDK sidecar command id was reused",
+            ));
+        }
+        Ok(())
     }
 
     pub(crate) fn emit_protocol_debug(&self, error: &RuntimeFailure, stage: &'static str) {

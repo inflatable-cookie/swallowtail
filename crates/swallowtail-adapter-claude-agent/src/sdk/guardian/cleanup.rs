@@ -97,7 +97,6 @@ pub(crate) async fn run(
     mut owned: Owned,
     services: &HostServices,
     bounded: &DeadlineBound,
-    request_id: &str,
     cooperative: Cooperative,
 ) -> CleanupReport {
     let connection = owned.connection.take();
@@ -117,7 +116,7 @@ pub(crate) async fn run(
     };
     let (close_evidence, cooperative_failure) = match (&connection, cooperative) {
         (Some(connection), Cooperative::Session { turn_to_interrupt }) => {
-            cooperative_close(connection, bounded, request_id, turn_to_interrupt.as_ref()).await
+            cooperative_close(connection, bounded, turn_to_interrupt.as_ref()).await
         }
         _ => (None, None),
     };
@@ -184,12 +183,11 @@ fn observed_root_exit(
 async fn cooperative_close(
     connection: &Arc<SdkConnection>,
     bounded: &DeadlineBound,
-    request_id: &str,
     turn_to_interrupt: Option<&Arc<SdkActiveTurn>>,
 ) -> (Option<SidecarCloseEvidence>, Option<SafeDiagnostic>) {
     let mut cooperative_failure = None;
     if let Some(turn) = turn_to_interrupt {
-        let id = format!("close-interrupt:{request_id}");
+        let id = connection.next_command_id("close-interrupt");
         if let Some(Ok(response)) = bounded
             .run(connection.interrupt(id, turn, InterruptKind::SessionClose))
             .await
@@ -211,7 +209,7 @@ async fn cooperative_close(
     }
     // The sidecar's own bounded native join. Bounded here as well, so a silent
     // sidecar cannot consume the whole cleanup budget inside this stage.
-    let id = format!("close:{request_id}");
+    let id = connection.next_command_id("close");
     let close_result = bounded
         .run(connection.command(
             id,

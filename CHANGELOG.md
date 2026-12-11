@@ -5,6 +5,56 @@ annotated Git tags from the canonical repository.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-11
+
+See the [0.9.0 release notes](docs/releases/0.9.0.md) for compatibility, migration, and rollback.
+
+### Breaking
+- Remove the shared APIs left behind by the 0.8 route cuts: direct-tool continuation, provider-run checkpoints and reconciliation, recovered-resource cleanup, realtime and rollover, retired model-serving and artifact APIs, and unused credential, provider-agent, model-catalogue, billing, quota and rate-limit records. The API snapshot is `release-baselines/public-api-0.9.0/`.
+- Require host access-profile evidence before sign-in completion stores credentials. The runtime checks the bound account, endpoint audience, mechanism and billing. Async completion now returns the session on failure, as synchronous completion does.
+- Mark extensible core enums `#[non_exhaustive]`. Exhaustive matches need a wildcard arm.
+- Freeze a session resume binding's attachment fingerprint when it is issued, imported or restored. `SessionResumeBinding::new` and `resource_free` take the issuing plan, `without_model` is removed, and `accepted_by` reissues a binding under an accepting plan. `with_idiom_source` and `IdiomSessionOption::new` take an `IdiomSourceRef`.
+- Require the remote ACP connect endpoint reference to be the plan's instance target (`EndpointRef::from_instance_target`).
+- Build configured instances from named required fields.
+
+### Added
+- Add the `swallowtail-protocol-sse` package. Chat, HTTP and remote ACP share its SSE framing.
+- Add an opt-in durable store host service with stable per-instance identity, exclusive process custody, and separately authorized generation deletion.
+- Add an opt-in durable owned OpenCode profile for exact `2.4.5` and `2.4.6`. It restores a settled session with bounded replay and continues under the host-enforced per-prompt gateway budget ([Contract 042](docs/knowledge/contracts/042-harness-managed-recovery-and-active-turn-reattachment.md)).
+- Add `swallowtail_runtime::prelude` and `InteractiveSessionHandle::reasoning_effort`.
+
+### Changed
+- Scope Claude SDK interrupt and Pi SDK abort, steering, and follow-up to the originating turn. A successor start returns busy while a control is in flight.
+- Let a newer Claude Agent SDK Node that passes the sidecar floor open only as observed `UnverifiedNewer`, with its version recorded.
+- Bind Pi sidecar source identities to the crate version (`swallowtail-pi-sdk-sidecar@<crate version>`).
+- Classify `opencode.http` session import as import-only in the route-matrix summary, per Contract 046.
+- Lint the maintained shell scripts with shellcheck, the Python scripts with Ruff, and the GitHub workflows with actionlint, all pinned in `config/pins.env`. `effigy lint:deps` joins `qa` and CI, and `cargo deny check bans` runs beside the other dependency checks.
+- Deny `unwrap_used` and `expect_used` in library code. Locks follow one poison policy: they recover rather than panic, through the new `swallowtail_core::sync` helpers.
+- Retire the frozen v0.5.4 route-ledger checks from the release front-door check, so each release note lists its package and route inventories in full.
+
+### Fixed
+- Fix bugs found in the level-up review. The JSON-file lifecycle store fsyncs its file and directory and removes a failed staging file. A failed ACP `session/cancel` can be retried. Remote ACP cancel and close interrupt a hung send when no deadline is set. Duplicate captured HTTP response headers keep every value. A failed Claude Agent resume unregisters its turn. Generic ACP reports a release that did not come back clean as cleanup evidence.
+- Bind ACP cancellation to the active prompt, settle dropped turn starts before session reuse, and reply to permission callbacks before sending `session/cancel`.
+- Remote ACP close reports failed cleanup when the HTTP `DELETE` or WebSocket close frame fails.
+- Bind prepared Codex launches to the probed executable artifact, apply exec deadlines during startup, and retain cleanup evidence on startup failure.
+- Return typed errors when Claude Agent SDK session operations lack required host ports, and release rejected working-resource leases during a failed open.
+- Reject missing Pi turn host services and retain cleanup diagnostics when sidecar startup fails.
+- Distinguish cancellation from deadline expiry during OpenCode owned startup, and keep cleanup failure evidence in the open error.
+- Keep inline attachment leases and Codex exec attachment and schema leases in host cleanup custody when preparation or release is dropped.
+- Collapse Pi SDK sidecar response delivery into one queued path, and bound the previous turn's deadline-watcher reap by the next turn's deadline.
+- Wake local process waiters and output readers after releasing the state lock, and keep the first published wait result in scripted process fixtures.
+- Deliver valid chat, HTTP and remote ACP SSE records before a terminal decode error, independent of chunking. Mixed LF and CRLF delimiters work across chunks.
+- Let generic ACP use the full event buffer. On semantic overflow, deliver accepted events in order, then surface `swallowtail.event_buffer_rejected` and report `RuntimeFailed` while cleanup joins.
+- Retain completed activity IDs within an operation-wide budget, so later reuse fails closed.
+- Disable automatic HTTP/2 retries for remote ACP and clarify that a send success confirms queue acceptance only.
+- Refuse unrepresentable temporary filesystem resource paths before creating or registering their directories.
+
+### Security
+- Check the bearer before the operation-bridge listener routes a request, and cap concurrent connections.
+- Bind OpenAI-compatible catalogue and chat requests to the verified host grant and its credential audience. Keep the request URL out of prepared-operation debug output.
+- Bind working-resource I/O leases to the issuing host and enforce byte limits while reading.
+- Bound expired remote ACP affinity cookies.
+
 ## [0.8.0] - 2026-12-08
 
 See the [0.8.0 release notes](docs/releases/0.8.0.md) for compatibility, migration, and rollback.

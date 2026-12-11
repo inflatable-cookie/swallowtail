@@ -1,0 +1,7 @@
+# Reviewed removals from tagged v0.9.0 on the 0.10 line (Contract 036).
+# Package set matches v0.9.0.
+# Shared API cuts are recorded in public-api-0.10.0.
+# 2026-12-11, task 425: Cut claude-agent.acp after Research 511 showed
+# generic qualification cannot pass 0.100.0 without reaching Remote Control
+# and plugin subprocess paths outside ACP negotiation.
+route	claude-agent.acp	2026-12-11	Cut per docs/knowledge/architecture/route-dispositions.md (Research 511 and operator ruling)

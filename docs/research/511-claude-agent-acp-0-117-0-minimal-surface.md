@@ -1,5 +1,8 @@
 # 511 Claude Agent ACP minimal surface through 0.117.0
 
+> Disposition: this record established the 2026-12-11 ruling to cut
+> `claude-agent.acp` in `0.10.0` ([route dispositions](../knowledge/architecture/route-dispositions.md)).
+
 The generic descriptor remains qualified through `0.100.0`. Removing consumer
 MCP closes the silent retry branch. An ordinary session open can still start
 Remote Control, and an ordinary text prompt can still enter the plugin command
@@ -10,7 +13,7 @@ requires them to be unreachable using the generic descriptor.
 ## Official identities
 
 On 2026-12-11, npm `latest` and GitHub's latest stable release agreed on
-`0.117.0`. The [identity ledger](../../crates/swallowtail-adapter-acp/tests/claude_agent/fixtures/claude-agent-acp-0.117.0/identity.json)
+`0.117.0`. The [identity ledger](https://github.com/inflatable-cookie/swallowtail/blob/c80dc5de8dde9c0d14d6df90f26e1a44337ccb0b/crates/swallowtail-adapter-acp/tests/claude_agent/fixtures/claude-agent-acp-0.117.0/identity.json)
 covers baseline `0.100.0` and all 26 published stable points above it through
 `0.117.0`. For each npm tarball, the downloaded SHA-512 matched registry
 integrity and the GitHub release tag resolved to npm's `gitHead`. The ledger
@@ -58,7 +61,7 @@ capability does not remove that timer. See `0.101.0` `dist/acp-agent.js:9686`,
 
 ## Scenario result and disposition
 
-The prepared-route [fake scenario](../../crates/swallowtail-adapter-acp/tests/qualification.rs)
+The prepared-route [fake scenario](https://github.com/inflatable-cookie/swallowtail/blob/c80dc5de8dde9c0d14d6df90f26e1a44337ccb0b/crates/swallowtail-adapter-acp/tests/qualification.rs)
 covers version selection, launch and access, session open, prompt events,
 cancel, joined teardown and pre-launch refusal of guarded points. The new
 artifacts were inspected statically. Their setup and prompt paths already
@@ -66,10 +69,9 @@ disprove the required reachability boundary, so the exact-artifact scenario
 stopped before execution. The historical guarded proof does not establish
 stock behavior. A successful live turn would also leave those branches reachable.
 
-Before and after, `QualifiedOnly` admits deprecated `0.53.0..=0.65.0` and
-maintained `0.66.0..=0.100.0`, excluding `0.58.0`. The existing HTTP MCP
-emission surface stays within that claim. All later points fail closed.
-`lane:reframe-0-8` owns adaptation. A new attempt needs upstream controls
-that keep these paths closed on the generic descriptor, or a separate ruling
-on route policy. Once the boundary is established, the exact-artifact
-scenario can use an owned loopback model on a trusted disposable runner.
+Before the `0.10.0` cut, `QualifiedOnly` admitted deprecated `0.53.0..=0.65.0`
+and maintained `0.66.0..=0.100.0`, excluding `0.58.0`. Based on the reachability
+findings above, Tom ruled on 2026-12-11 to cut `claude-agent.acp` in `0.10.0`
+([route dispositions](../knowledge/architecture/route-dispositions.md)), with
+`claude-agent.sdk` remaining the Claude route. Historical `claude-agent.acp`
+artifacts stay recoverable from `v0.9.0` and `c80dc5de`.

@@ -11,7 +11,6 @@ no_classification_overrides = {
     ("usage_evidence", "goose.acp"): "selected_surface_absence",
     ("usage_evidence", "kiro.acp"): "selected_surface_absence",
     ("usage_evidence", "deepagents.acp"): "selected_surface_absence",
-    ("usage_evidence", "claude-agent.acp"): "selected_surface_absence",
     ("usage_evidence", "oh-my-pi.acp"): "selected_surface_absence",
     ("structured_run", "cline.acp"): "selected_surface_absence",
     ("structured_run", "copilot-cli.acp"): "selected_surface_absence",
@@ -20,7 +19,6 @@ no_classification_overrides = {
     ("structured_run", "goose.acp"): "selected_surface_absence",
     ("structured_run", "kiro.acp"): "selected_surface_absence",
     ("structured_run", "deepagents.acp"): "selected_surface_absence",
-    ("structured_run", "claude-agent.acp"): "selected_surface_absence",
     ("structured_run", "oh-my-pi.acp"): "selected_surface_absence",
     ("structured_run", "claude-agent.sdk"): "selected_surface_absence",
     ("usage_evidence", "claude-agent.sdk"): "selected_surface_absence",
@@ -57,9 +55,6 @@ generation_control_classifications = {
     ("output_token_limit", "claude-agent.sdk"): "selected_surface_absence",
     ("reasoning_selection", "claude-agent.sdk"): "selected_surface_absence",
     ("structured_output", "claude-agent.sdk"): "selected_surface_absence",
-    ("output_token_limit", "claude-agent.acp"): "selected_surface_absence",
-    ("reasoning_selection", "claude-agent.acp"): "selected_surface_absence",
-    ("structured_output", "claude-agent.acp"): "selected_surface_absence",
     ("output_token_limit", "oh-my-pi.acp"): "selected_surface_absence",
     ("reasoning_selection", "oh-my-pi.acp"): "selected_surface_absence",
     ("structured_output", "oh-my-pi.acp"): "selected_surface_absence",
@@ -124,11 +119,6 @@ input_callback_classifications = {
     ("permission_exchange", "cursor-agent.acp"): "contract_or_corpus_required",
     ("external_search", "cursor-agent.acp"): "contract_or_corpus_required",
     ("question_exchange", "cursor-agent.acp"): "contract_or_corpus_required",
-    ("attachments", "claude-agent.acp"): "selected_surface_absence",
-    ("consumer_tool_exchange", "claude-agent.acp"): "selected_surface_absence",
-    ("permission_exchange", "claude-agent.acp"): "selected_surface_absence",
-    ("question_exchange", "claude-agent.acp"): "selected_surface_absence",
-    ("external_search", "claude-agent.acp"): "selected_surface_absence",
     ("attachments", "oh-my-pi.acp"): "selected_surface_absence",
     ("consumer_tool_exchange", "oh-my-pi.acp"): "selected_surface_absence",
     ("permission_exchange", "oh-my-pi.acp"): "selected_surface_absence",
@@ -183,9 +173,6 @@ session_continuity_classifications = {
     ("load_session", "cursor-agent.acp"): "contract_or_corpus_required",
     ("resume_session", "cursor-agent.acp"): "contract_or_corpus_required",
     ("native_session_close", "cursor-agent.acp"): "upstream_unsupported",
-    ("load_session", "claude-agent.acp"): "contract_or_corpus_required",
-    ("resume_session", "claude-agent.acp"): "contract_or_corpus_required",
-    ("native_session_close", "claude-agent.acp"): "upstream_unsupported",
     ("load_session", "oh-my-pi.acp"): "contract_or_corpus_required",
     ("resume_session", "oh-my-pi.acp"): "contract_or_corpus_required",
     ("native_session_close", "oh-my-pi.acp"): "upstream_unsupported",
@@ -218,7 +205,6 @@ for feature in ["provider_session_archive", "provider_session_restore"]:
             "operation_shape_not_applicable"
         )
     for route in [
-        "claude-agent.acp",
         "oh-my-pi.acp",
         "gemini-cli.acp",
         "grok-build.acp",
@@ -243,7 +229,6 @@ for route in [
     "copilot-cli.acp",
     "opencode.acp",
     "oh-my-pi.acp",
-    "claude-agent.acp",
     "goose.acp",
     "kiro.acp",
     "deepagents.acp",
@@ -266,7 +251,6 @@ for route in [
     "copilot-cli.acp",
     "opencode.acp",
     "oh-my-pi.acp",
-    "claude-agent.acp",
     "goose.acp",
     "kiro.acp",
     "deepagents.acp",
@@ -278,9 +262,6 @@ for route in [
 provider_retention_classifications[
     ("owned_remote_resource_cleanup", "gemini-cli.acp")
 ] = "selected_surface_absence"
-provider_retention_classifications[
-    ("owned_remote_resource_cleanup", "claude-agent.acp")
-] = "upstream_unsupported"
 provider_retention_classifications[
     ("owned_remote_resource_cleanup", "oh-my-pi.acp")
 ] = "upstream_unsupported"

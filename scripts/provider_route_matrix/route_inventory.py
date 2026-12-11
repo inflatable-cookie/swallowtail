@@ -16,14 +16,13 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 FEATURE_MATRIX = REPO / "docs" / "guides" / "provider-solution-feature-matrix.csv"
-EXPECTED_ROUTE_COUNT = 18
+EXPECTED_ROUTE_COUNT = 17
 
 # Provider-session lifecycle posture per route:
 # (persistent-session posture, management binding, archive, restore, delete,
 # deletion strength). Data, not inventory: a new route must gain an explicit
 # entry here or the check fails.
 LIFECYCLE_POSTURES: dict[str, tuple[str, str, str, str, str, str]] = {
-    "claude-agent.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "claude-agent.sdk": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "cline.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),
     "copilot-cli.acp": ("unsupported", "no", "unsupported", "unsupported", "unsupported", "unsupported"),

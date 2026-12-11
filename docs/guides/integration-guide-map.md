@@ -12,7 +12,7 @@ Coverage states:
 - **missing** — no canonical task-oriented guide exists
 - **complete** — guide, example, and coverage validation meet Contract 052
 
-All 18 production route rows and every portable feature family have completed
+All 17 production route rows and every portable feature family have completed
 the checklist. Coverage state describes documentation evidence, not the
 underlying production capability.
 
@@ -38,7 +38,6 @@ conflicts or when you are qualifying a new claim.
 | --- | --- | --- | --- |
 | `codex.exec` | [Codex](codex-prepared-integration.md) | [prepared discovery](../../crates/swallowtail-adapter-codex/examples/prepared_discovery.rs) | complete |
 | `codex.app-server` | [Codex](codex-prepared-integration.md) | [prepared discovery](../../crates/swallowtail-adapter-codex/examples/prepared_discovery.rs) | complete |
-| `claude-agent.acp` | [Claude Agent generic ACP (M2)](generic-acp-prepared-integration.md#claude-agent-claude-agentacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_claude_agent_acp.rs) | complete |
 | `claude-agent.sdk` | [Claude Agent SDK sidecar](claude-agent-sdk-prepared-integration.md) | [prepared SDK sidecar](../../crates/swallowtail-adapter-claude-agent/examples/prepared_claude_agent_sdk.rs) | complete |
 | `cursor-agent.acp` | [Cursor generic ACP (M2)](generic-acp-prepared-integration.md#cursor-agent-cursor-agentacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_cursor_acp.rs) | complete |
 | `gemini-cli.acp` | [Gemini CLI generic ACP (M2)](generic-acp-prepared-integration.md#gemini-cli-gemini-cliacp) | [prepared ACP](../../crates/swallowtail-adapter-acp/examples/prepared_gemini_acp.rs) | complete |

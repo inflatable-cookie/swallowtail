@@ -7,8 +7,6 @@ retained_execution_classifications = {
     ): "upstream_unsupported",
     ("stream_reattachment", "claude-agent.sdk"): "operation_shape_not_applicable",
     ("provider_managed_recovery", "claude-agent.sdk"): "selected_surface_absence",
-    ("stream_reattachment", "claude-agent.acp"): "operation_shape_not_applicable",
-    ("provider_managed_recovery", "claude-agent.acp"): "upstream_unsupported",
     ("stream_reattachment", "oh-my-pi.acp"): "operation_shape_not_applicable",
     ("provider_managed_recovery", "oh-my-pi.acp"): "upstream_unsupported",
     ("stream_reattachment", "pi.sdk-sidecar"): "operation_shape_not_applicable",
@@ -56,7 +54,6 @@ working_resource_write_classifications = {
     ("bounded_workspace_text_write", "kiro.acp"): "selected_surface_absence",
     ("bounded_workspace_text_write", "deepagents.acp"): "selected_surface_absence",
     ("bounded_workspace_text_write", "claude-agent.sdk"): "selected_surface_absence",
-    ("bounded_workspace_text_write", "claude-agent.acp"): "selected_surface_absence",
     ("bounded_workspace_text_write", "oh-my-pi.acp"): "selected_surface_absence",
     ("bounded_workspace_text_write", "pi.sdk-sidecar"): "upstream_unsupported",
     (
@@ -80,7 +77,6 @@ owned_runtime_not_applicable = {
     "kiro.acp",
     "deepagents.acp",
     "cursor-agent.acp",
-    "claude-agent.acp",
     "oh-my-pi.acp",
     "pi.sdk-sidecar",
     "gemini-cli.acp",
@@ -106,7 +102,6 @@ residual_exact_release_only = {
     ("unverified_newer_allowed", "deepagents.acp"),
     ("unverified_newer_allowed", "pi.sdk-sidecar"),
     ("unverified_newer_allowed", "claude-agent.sdk"),
-    ("unverified_newer_allowed", "claude-agent.acp"),
     ("unverified_newer_allowed", "opencode.acp"),
     ("unverified_newer_allowed", "oh-my-pi.acp"),
 }
@@ -118,7 +113,6 @@ residual_no_provider_billing = {
     ("billed_cost_evidence", route)
     for route in {
         "claude-agent.sdk",
-        "claude-agent.acp",
         "oh-my-pi.acp",
         "kimi-code.acp",
         "cline.acp",

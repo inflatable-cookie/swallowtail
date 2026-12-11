@@ -58,14 +58,6 @@ struct SharedAgent {
     version: String,
 }
 
-const CLAUDE_AGENT_INITIALIZE: &str =
-    include_str!("../claude_agent/fixtures/claude-agent-acp-0.100.0/initialize.json");
-const CLAUDE_AGENT_SESSION_NEW: &str =
-    include_str!("../claude_agent/fixtures/claude-agent-acp-0.100.0/session-new.json");
-const CLAUDE_AGENT_SESSION_PROMPT: &str =
-    include_str!("../claude_agent/fixtures/claude-agent-acp-0.100.0/session-prompt.json");
-const CLAUDE_AGENT_SESSION_CANCEL: &str =
-    include_str!("../claude_agent/fixtures/claude-agent-acp-0.100.0/session-cancel.json");
 const OPENCODE_INITIALIZE: &str =
     include_str!("../opencode/fixtures/opencode-acp-2.4.5/initialize.json");
 const OPENCODE_SESSION_NEW: &str =
@@ -85,7 +77,6 @@ const OH_MY_PI_SESSION_CANCEL: &str =
 
 pub(super) fn expected_session_id(harness: &AcpHarness) -> &'static str {
     match harness.route_id() {
-        "claude-agent.acp" => "claude-acp-0-100-0-session",
         "opencode.acp" => "ses_opencode_2_4_5_fixture",
         "oh-my-pi.acp" => "01a254b2-85f4-7304-b1e8-7cafe4c3f3cd",
         _ => "opaque-fixture-session",
@@ -94,7 +85,6 @@ pub(super) fn expected_session_id(harness: &AcpHarness) -> &'static str {
 
 pub(super) fn expected_prompt_output(harness: &AcpHarness) -> &'static str {
     match harness.route_id() {
-        "claude-agent.acp" => "Claude display text.",
         "opencode.acp" => "Hello from fake.",
         "oh-my-pi.acp" => "Hello from omp fake.",
         _ => "fixture response.",
@@ -103,7 +93,6 @@ pub(super) fn expected_prompt_output(harness: &AcpHarness) -> &'static str {
 
 fn prompt_fixture(harness: &AcpHarness) -> Option<Value> {
     let raw = match harness.route_id() {
-        "claude-agent.acp" => CLAUDE_AGENT_SESSION_PROMPT,
         "opencode.acp" => OPENCODE_SESSION_PROMPT,
         "oh-my-pi.acp" => OH_MY_PI_SESSION_PROMPT,
         _ => return None,
@@ -113,7 +102,6 @@ fn prompt_fixture(harness: &AcpHarness) -> Option<Value> {
 
 fn cancel_fixture(harness: &AcpHarness) -> Option<Value> {
     let raw = match harness.route_id() {
-        "claude-agent.acp" => CLAUDE_AGENT_SESSION_CANCEL,
         "opencode.acp" => OPENCODE_SESSION_CANCEL,
         "oh-my-pi.acp" => OH_MY_PI_SESSION_CANCEL,
         _ => return None,
@@ -123,7 +111,6 @@ fn cancel_fixture(harness: &AcpHarness) -> Option<Value> {
 
 fn agent_name(harness: &AcpHarness) -> &'static str {
     match harness.route_id() {
-        "claude-agent.acp" => "@agentclientprotocol/claude-agent-acp",
         "opencode.acp" => "OpenCode",
         "oh-my-pi.acp" => "oh-my-pi",
         "gemini-cli.acp" => "gemini-cli",
@@ -135,7 +122,7 @@ fn auth_error_message(harness: &AcpHarness) -> &'static str {
     match harness.route_id() {
         "kiro.acp" | "deepagents.acp" => "not authenticated; sign in or set API key",
         "copilot-cli.acp" => "unauthorized: not logged in",
-        "claude-agent.acp" | "gemini-cli.acp" => "Authentication required",
+        "gemini-cli.acp" => "Authentication required",
         "opencode.acp" => "not authenticated",
         "oh-my-pi.acp" => "not authenticated; missing API key",
         _ => "auth_required",
@@ -144,11 +131,6 @@ fn auth_error_message(harness: &AcpHarness) -> &'static str {
 
 fn session_new_result(harness: &AcpHarness) -> Value {
     match harness.route_id() {
-        "claude-agent.acp" => {
-            let fixture: Value =
-                serde_json::from_str(CLAUDE_AGENT_SESSION_NEW).expect("frozen Claude session/new");
-            fixture["result"].clone()
-        }
         "opencode.acp" => {
             let fixture: Value = serde_json::from_str(OPENCODE_SESSION_NEW)
                 .expect("frozen OpenCode 2.4.5 session/new");
@@ -174,12 +156,7 @@ fn session_new_result(harness: &AcpHarness) -> Value {
     }
 }
 
-fn permission_options(harness: &AcpHarness) -> Value {
-    if harness.route_id() == "claude-agent.acp" {
-        let fixture: Value =
-            serde_json::from_str(CLAUDE_AGENT_SESSION_NEW).expect("frozen Claude session/new");
-        return fixture["permission_options"].clone();
-    }
+fn permission_options(_harness: &AcpHarness) -> Value {
     json!([
         {"optionId": "allow_always", "name": "allow_always", "kind": "allow_always"},
         {"optionId": "allow_once", "name": "allow_once", "kind": "allow_once"},
@@ -190,14 +167,6 @@ fn permission_options(harness: &AcpHarness) -> Value {
 
 fn initialize_result(harness: &AcpHarness, version: &str) -> Value {
     match harness.route_id() {
-        "claude-agent.acp" => {
-            let mut result: Value =
-                serde_json::from_str(CLAUDE_AGENT_INITIALIZE).expect("frozen Claude initialize");
-            if result["agentInfo"]["version"] != version {
-                result["agentInfo"]["version"] = json!(version);
-            }
-            result
-        }
         "opencode.acp" => {
             let mut result: Value =
                 serde_json::from_str(OPENCODE_INITIALIZE).expect("frozen OpenCode 2.4.5 initialize");
@@ -1102,7 +1071,7 @@ fn enqueue_session_metadata(state: &mut AgentState, harness: &AcpHarness) {
                 }),
             );
         }
-        "claude-agent.acp" | "oh-my-pi.acp" => {}
+        "oh-my-pi.acp" => {}
         _ => {
             for update in [
                 json!({"sessionUpdate": "config_option_update", "configOptions": []}),

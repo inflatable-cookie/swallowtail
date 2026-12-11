@@ -1,8 +1,6 @@
 //! Claude Agent SDK sidecar integration for Swallowtail.
 //!
-//! `claude-agent.sdk` is the specialised Tier-1 route in this crate. The
-//! generic ACP descriptor for `claude-agent.acp` lives in
-//! `swallowtail-adapter-acp`.
+//! `claude-agent.sdk` is the specialised Tier-1 Claude route.
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]

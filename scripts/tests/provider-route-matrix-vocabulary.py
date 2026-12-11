@@ -23,7 +23,7 @@ def main() -> None:
     if headers is None:
         raise SystemExit("feature matrix has no header")
 
-    target = next(row for row in rows if row["route_id"] == "claude-agent.acp")
+    target = next(row for row in rows if row["route_id"] == "claude-agent.sdk")
     target["registered_tools"] = "Yse"
 
     with tempfile.TemporaryDirectory(
@@ -43,7 +43,7 @@ def main() -> None:
             check=False,
         )
 
-    expected_error = "claude-agent.acp registered_tools has invalid feature value 'Yse'"
+    expected_error = "claude-agent.sdk registered_tools has invalid feature value 'Yse'"
     if result.returncode == 0 or expected_error not in result.stderr:
         raise SystemExit(
             "cross-classification fixture did not reject the registered_tools typo; "

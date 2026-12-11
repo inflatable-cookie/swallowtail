@@ -26,7 +26,7 @@ alongside the original links; they do not change the recorded findings.
 
 ## Research Records
 
-- [511 Claude Agent ACP minimal surface through 0.117.0](./511-claude-agent-acp-0-117-0-minimal-surface.md) — freezes 26 published points and traces the startup and prompt paths that block generic qualification.
+- [511 Claude Agent ACP minimal surface through 0.117.0](./511-claude-agent-acp-0-117-0-minimal-surface.md) — record behind the 2026-12-11 `0.10.0` cut of `claude-agent.acp`; freezes 26 published points and traces the startup and prompt paths that block generic qualification.
 - [508 OpenCode 2.4.6 HTTP qualification](./508-opencode-http-2-4-6-qualification.md) — freezes the exact Darwin arm64 artifact and re-proves the owned gateway and attached roles.
 - [507 Pi SDK sidecar qualification through 1.8.0](./507-pi-sdk-sidecar-1-8-0-qualification.md) — freezes ten exact SDK hops and verifies both shipped sidecar wires with offline session, prompt, replay and abort fixtures.
 - [506 OpenCode 2.4.5 HTTP retry queue](./506-opencode-http-2-4-5-retry-queue.md) — traces the separate retry schedules, full retry wire records, and title-agent configuration.

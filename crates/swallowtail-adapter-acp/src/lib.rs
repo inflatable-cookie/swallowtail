@@ -21,8 +21,7 @@ mod selection;
 pub use descriptor::AcpHarness;
 pub use driver::AcpDriver;
 pub use harnesses::{
-    CLAUDE_AGENT, CLINE, COPILOT_CLI, CURSOR, DEEPAGENTS, GEMINI_CLI, GOOSE, GROK, KIMI, KIRO,
-    OH_MY_PI, OPENCODE,
+    CLINE, COPILOT_CLI, CURSOR, DEEPAGENTS, GEMINI_CLI, GOOSE, GROK, KIMI, KIRO, OH_MY_PI, OPENCODE,
 };
 pub use mcp::{AcpMcpEmission, AcpMcpGate, AcpMcpPlacement};
 pub use prepared::{

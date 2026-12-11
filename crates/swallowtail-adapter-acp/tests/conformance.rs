@@ -8,18 +8,16 @@ use crate::support::{
 use futures_executor::block_on;
 use futures_util::StreamExt;
 use swallowtail_adapter_acp::{
-    AcpHarness, AcpMcpPlacement, CLAUDE_AGENT, CLINE, COPILOT_CLI, DEEPAGENTS, GEMINI_CLI, GOOSE,
-    KIRO, OH_MY_PI,
+    AcpHarness, AcpMcpPlacement, CLINE, COPILOT_CLI, DEEPAGENTS, GEMINI_CLI, GOOSE, KIRO, OH_MY_PI,
 };
 
-const ALL_HARNESSES: [&AcpHarness; 8] = [
+const ALL_HARNESSES: [&AcpHarness; 7] = [
     &GOOSE,
     &KIRO,
     &CLINE,
     &DEEPAGENTS,
     &COPILOT_CLI,
     &GEMINI_CLI,
-    &CLAUDE_AGENT,
     &OH_MY_PI,
 ];
 
@@ -27,7 +25,7 @@ pub(crate) fn expected_arguments(harness: &AcpHarness) -> &'static [&'static str
     match harness.route_id() {
         "goose.acp" | "kiro.acp" | "oh-my-pi.acp" => &["acp"],
         "cline.acp" | "gemini-cli.acp" => &["--acp"],
-        "deepagents.acp" | "claude-agent.acp" => &[],
+        "deepagents.acp" => &[],
         "copilot-cli.acp" => &["--acp", "--stdio"],
         other => panic!("unexpected route {other}"),
     }
@@ -78,11 +76,7 @@ fn success_turn_uses_acp_only_and_joins_cleanup_for(harness: &'static AcpHarness
             .as_provider_value(),
         expected_session_id(harness)
     );
-    if harness.route_id() == "claude-agent.acp" {
-        assert!(session.negotiated_model_options().is_some());
-    } else {
-        assert!(session.negotiated_model_options().is_none());
-    }
+    assert!(session.negotiated_model_options().is_none());
     let mut turn = block_on(session.start_turn(
         TurnRequest::new(
             RuntimeTurnId::new("acp-turn").expect("valid turn"),

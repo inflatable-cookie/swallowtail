@@ -441,9 +441,7 @@ impl AcpConnectionHooks for AcpSessionHooks {
 #[cfg(test)]
 mod tests {
     use super::{AcpSessionHooks, SessionUpdateDisposition, report_cleanup};
-    use crate::{
-        CLAUDE_AGENT, CLINE, COPILOT_CLI, DEEPAGENTS, GEMINI_CLI, GOOSE, KIRO, OH_MY_PI, OPENCODE,
-    };
+    use crate::{CLINE, COPILOT_CLI, DEEPAGENTS, GEMINI_CLI, GOOSE, KIRO, OH_MY_PI, OPENCODE};
     use serde_json::json;
     use std::future::Future;
     use std::pin::pin;
@@ -491,7 +489,6 @@ mod tests {
             &DEEPAGENTS,
             &COPILOT_CLI,
             &GEMINI_CLI,
-            &CLAUDE_AGENT,
             &OPENCODE,
             &OH_MY_PI,
         ] {
@@ -553,16 +550,10 @@ mod tests {
         let deepagents = DEEPAGENTS.release_binding("0.1.34").expect("version");
         let copilot = COPILOT_CLI.release_binding("1.0.80").expect("version");
         let gemini = GEMINI_CLI.release_binding("0.63.0").expect("version");
-        let claude = CLAUDE_AGENT.release_binding("0.100.0").expect("version");
         let opencode = OPENCODE.release_binding("2.4.5").expect("version");
         let omp = OH_MY_PI.release_binding("18.3.4").expect("version");
         assert!(GOOSE.validate_initialize(&json!({}), &goose).is_err());
         assert!(KIRO.validate_initialize(&json!({}), &kiro).is_ok());
-        assert!(
-            CLAUDE_AGENT
-                .validate_initialize(&json!({}), &claude)
-                .is_err()
-        );
         assert!(OPENCODE.validate_initialize(&json!({}), &opencode).is_err());
         assert!(OH_MY_PI.validate_initialize(&json!({}), &omp).is_err());
         assert!(
@@ -579,14 +570,6 @@ mod tests {
                 .validate_initialize(
                     &json!({"agentInfo": {"name": "goose", "version": "1.59.0"}}),
                     &goose
-                )
-                .is_ok()
-        );
-        assert!(
-            CLAUDE_AGENT
-                .validate_initialize(
-                    &json!({"agentInfo": {"name": "@agentclientprotocol/claude-agent-acp", "version": "0.100.0"}}),
-                    &claude
                 )
                 .is_ok()
         );

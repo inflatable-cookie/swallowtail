@@ -6,9 +6,9 @@ use crate::support::{
 use futures_executor::block_on;
 use futures_util::StreamExt;
 use swallowtail_adapter_acp::{
-    AcpHarness, AcpPreparationInput, AcpPreparationProbe, AcpSessionProfileInput, CLAUDE_AGENT,
-    CLINE, COPILOT_CLI, CURSOR, DEEPAGENTS, GEMINI_CLI, GOOSE, GROK, KIMI, KIRO, OH_MY_PI,
-    OPENCODE, prepare_acp,
+    AcpHarness, AcpPreparationInput, AcpPreparationProbe, AcpSessionProfileInput, CLINE,
+    COPILOT_CLI, CURSOR, DEEPAGENTS, GEMINI_CLI, GOOSE, GROK, KIMI, KIRO, OH_MY_PI, OPENCODE,
+    prepare_acp,
 };
 use swallowtail_core::{
     AccessProfileId, AccessStatus, ConfiguredInstanceId, CredentialRef, CredentialState,
@@ -146,56 +146,6 @@ fn gemini_cli_qualification_scenario_against_fake() {
         credential_ref: Some("qualification.gemini.api-key"),
         expect_authenticate_method: None,
     });
-}
-
-#[test]
-fn claude_agent_qualification_scenario_against_fake() {
-    let session_new: serde_json::Value = serde_json::from_str(include_str!(
-        "claude_agent/fixtures/claude-agent-acp-0.100.0/session-new.json"
-    ))
-    .expect("frozen claude session/new");
-    let session_prompt: serde_json::Value = serde_json::from_str(include_str!(
-        "claude_agent/fixtures/claude-agent-acp-0.100.0/session-prompt.json"
-    ))
-    .expect("frozen claude session/prompt");
-    let session_cancel: serde_json::Value = serde_json::from_str(include_str!(
-        "claude_agent/fixtures/claude-agent-acp-0.100.0/session-cancel.json"
-    ))
-    .expect("frozen claude session/cancel");
-    assert_eq!(session_new["live_acp_initialize"], false);
-    assert_eq!(
-        session_new["result"]["sessionId"],
-        "claude-acp-0-100-0-session"
-    );
-    assert_eq!(
-        session_new["permission_options"].as_array().map(Vec::len),
-        Some(3)
-    );
-    assert_eq!(session_prompt["expected_output"], "Claude display text.");
-    assert_eq!(session_prompt["result"]["stopReason"], "end_turn");
-    assert_eq!(session_cancel["result"]["stopReason"], "cancelled");
-
-    qualify_against_fake(&QualificationCase {
-        harness: &CLAUDE_AGENT,
-        probe_stdout: "0.100.0",
-        exact_release: "0.100.0",
-        expected_probe_args: &["--version"],
-        expected_args: &[],
-        credential_ref: None,
-        expect_authenticate_method: None,
-    });
-    for preserved in ["0.53.0", "0.81.2"] {
-        assert_prepare_qualified(&CLAUDE_AGENT, preserved, preserved);
-    }
-}
-
-#[test]
-fn claude_agent_guarded_and_excluded_releases_fail_closed() {
-    for rejected in [
-        "0.58.0", "0.101.0", "0.106.0", "0.111.0", "0.113.0", "0.114.0",
-    ] {
-        assert_prepare_fails_closed(&CLAUDE_AGENT, rejected);
-    }
 }
 
 #[test]
@@ -339,61 +289,6 @@ fn oh_my_pi_qualification_scenario_against_fake() {
     for rejected in ["18.3.3", "18.3.5"] {
         assert_prepare_fails_closed(&OH_MY_PI, &format!("omp/{rejected}"));
     }
-}
-
-fn assert_prepare_qualified(
-    harness: &'static AcpHarness,
-    exact_release: &str,
-    version_stdout: &str,
-) {
-    let host_id = ExecutionHostId::new("qualification.host").expect("host");
-    let executable = ExecutableRef::new(format!("/fixture/bin/{}", harness.executable_name()))
-        .expect("approved executable");
-    let environment =
-        EnvironmentRef::new("qualification.delegated-environment").expect("environment");
-    let access_id = AccessProfileId::new("qualification.host-owned").expect("profile");
-    let access_profile = harness.access_profile(access_id.clone());
-    let support_authority = access_profile.support_authority();
-    let discovery = DiscoveryHost::new(version_stdout);
-    let services = discovery.services(host_id.clone());
-    let prepared = block_on(prepare_acp(
-        harness,
-        AcpPreparationInput::new(
-            ConfiguredInstanceId::new("qualification.instance").expect("instance"),
-            InstanceRevision::new("qualification.revision").expect("revision"),
-            host_id,
-            InstalledExecutableTarget::new(
-                executable,
-                InterfaceVersionAxis::new(harness.release_axis()).expect("axis"),
-            ),
-            environment,
-            access_profile,
-            PreparedAccessEvidence::caller_asserted(AccessStatus::new(
-                access_id,
-                CredentialState::NotRequired,
-                EntitlementState::Available,
-                EndpointAuthorization::Allowed,
-                RuntimeReadiness::Ready,
-                support_authority,
-            )),
-        ),
-        AcpPreparationProbe::new(
-            RequestId::new("qualification-version").expect("request"),
-            ScopeId::new("qualification-probe").expect("scope"),
-            Deadline::at(MonotonicInstant::from_ticks(1_000)),
-            DiscoveryCancellation::new(),
-        ),
-        services,
-    ))
-    .expect("preserved release must qualify");
-    assert_eq!(
-        prepared.observation().version().version().as_str(),
-        exact_release
-    );
-    assert!(matches!(
-        prepared.observation().compatibility(),
-        InstalledExecutableCompatibility::Qualified(_)
-    ));
 }
 
 fn assert_prepare_fails_closed(harness: &'static AcpHarness, version_stdout: &str) {
@@ -558,11 +453,7 @@ fn qualify_against_fake(case: &QualificationCase) {
                 .as_provider_value(),
             expected_session_id(harness)
         );
-        if harness.route_id() == "claude-agent.acp" {
-            assert!(handle.negotiated_model_options().is_some());
-        } else {
-            assert!(handle.negotiated_model_options().is_none());
-        }
+        assert!(handle.negotiated_model_options().is_none());
 
         let mut turn = start(&mut *handle, services.clone(), request);
         if expected_status == TerminalStatus::Cancelled {

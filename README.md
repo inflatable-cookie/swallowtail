@@ -19,15 +19,15 @@ New here? Two short reads get you from zero to a working run:
 
 ## Release Posture
 
-`v0.9.0` is the current source tag, at
-`7b15463250362566c12f639cb1c50976a90a6b20`. See the
-[0.9.0 release notes](docs/releases/0.9.0.md). Releases are
+`v0.10.0` is the current source tag, at
+`1b387a18709cacbae5e0ed89089e4f81a7071ab7`. See the
+[0.10.0 release notes](docs/releases/0.10.0.md). Releases are
 distributed as annotated Git tags from the
 [canonical repository](https://github.com/inflatable-cookie/swallowtail).
 There is no crates.io publication, GitHub Release object, binary bundle, or
 installer in this release line.
 
-The `0.10.0` candidate has 17 packages sharing that version. They require
+The `0.10.0` release has 17 packages sharing that version. They require
 Rust `1.97.1` and provide 16 production routes: five specialised routes, ten
 generic ACP descriptors and one OpenAI-compatible chat route. The two routes
 cut since `v0.9.0` remain available from that tag.

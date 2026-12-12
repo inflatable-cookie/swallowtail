@@ -1,8 +1,9 @@
 use super::{RecordedHostCall, RecordingService};
 use swallowtail_core::SafeDiagnostic;
 use swallowtail_runtime::{
-    BoxFuture, ResourceAccess, ResourceLease, RuntimeFailure, WorkingResourceIoService,
-    WorkingResourceReadRequest, WorkingResourceText, WorkingResourceWriteRequest,
+    BoxFuture, ResourceAccess, ResourceLease, ResourceRepresentation, RuntimeFailure,
+    WorkingResourceIoService, WorkingResourceReadRequest, WorkingResourceText,
+    WorkingResourceWriteRequest,
 };
 
 impl RecordingService {
@@ -29,6 +30,20 @@ impl WorkingResourceIoService for RecordingService {
     ) -> BoxFuture<'static, Result<WorkingResourceText, RuntimeFailure>> {
         let result = self
             .check_resource_issuer(lease)
+            .and_then(|()| {
+                if !matches!(
+                    lease.access(),
+                    ResourceAccess::Read | ResourceAccess::ReadWrite
+                ) || lease.representation() != ResourceRepresentation::Filesystem
+                {
+                    Err(RuntimeFailure::new(SafeDiagnostic::new(
+                        "fixture.resource_lease_rejected",
+                        "Recording resource read requires a filesystem read lease from this host",
+                    )))
+                } else {
+                    Ok(())
+                }
+            })
             .and_then(|()| self.record(RecordedHostCall::WorkingResourceReadText))
             .and_then(|()| {
                 WorkingResourceText::new(
@@ -51,12 +66,14 @@ impl WorkingResourceIoService for RecordingService {
         _request: WorkingResourceWriteRequest,
     ) -> BoxFuture<'static, Result<(), RuntimeFailure>> {
         let result = self.check_resource_issuer(lease).and_then(|()| {
-            if lease.access() == ResourceAccess::ReadWrite {
+            if lease.access() == ResourceAccess::ReadWrite
+                && lease.representation() == ResourceRepresentation::Filesystem
+            {
                 self.record(RecordedHostCall::WorkingResourceWriteText)
             } else {
                 Err(RuntimeFailure::new(SafeDiagnostic::new(
-                    "fixture.resource_write_denied",
-                    "Recording resource lease does not allow writes",
+                    "fixture.resource_lease_rejected",
+                    "Recording resource write requires a filesystem read-write lease from this host",
                 )))
             }
         });

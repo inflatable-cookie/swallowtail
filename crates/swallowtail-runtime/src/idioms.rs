@@ -441,7 +441,7 @@ mod tests {
         );
         let folded = fold_idioms_with_bound(&set, 64);
         assert!(folded.ends_with("… [idioms truncated]"));
-        assert!(folded.len() <= 64 + "… [idioms truncated]".len() + 1);
+        assert!(folded.len() <= 64);
     }
 
     #[test]

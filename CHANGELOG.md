@@ -5,6 +5,21 @@ annotated Git tags from the canonical repository.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-12
+
+See the [0.10.0 release notes](docs/releases/0.10.0.md) for compatibility, migration, and rollback.
+
+### Breaking
+- Cut `claude-agent.acp` (`swallowtail_adapter_acp::CLAUDE_AGENT`), its version
+  claims, tests, fixtures, example, and matrix/guide entries per the
+  2026-12-11 ruling on Research 511, and open the `0.10.0` minor line with new
+  API, route, dependency, and removal baselines.
+- Cut `kimi-code.acp` and its descriptor, version claims, fixtures, example,
+  and guide and matrix entries per the 2026-12-11 ruling on Research 512.
+
+### Fixed
+- Distinguish working-resource read failures from invalid UTF-8, tighten testkit lease checks, and correct an idioms assertion (#428).
+
 ## [0.9.0] - 2026-12-11
 
 See the [0.9.0 release notes](docs/releases/0.9.0.md) for compatibility, migration, and rollback.

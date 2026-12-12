@@ -1,7 +1,7 @@
 use crate::host::LocalProcessHost;
 use crate::output::failure;
 use std::fs;
-use std::io::Read as _;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use swallowtail_runtime::{
     BoxFuture, LeaseCleanupAuthority, ResourceAccess, ResourceLease, ResourceRepresentation,
@@ -88,27 +88,14 @@ impl LocalProcessHost {
             )
         })?;
         let maximum = request.maximum_bytes().get();
-        let mut bytes = Vec::new();
-        file.take((maximum + 1) as u64)
-            .read_to_end(&mut bytes)
-            .map_err(|_| {
-                failure(
-                    "swallowtail.local_resource_io.text_unavailable",
-                    "Working-resource file is not available as UTF-8 text",
-                )
-            })?;
+        let bytes = read_working_resource_bytes(file.take((maximum + 1) as u64))?;
         if bytes.len() > maximum {
             return Err(failure(
                 "swallowtail.local_resource_io.byte_limit_exceeded",
                 "Working-resource file exceeds the approved read limit",
             ));
         }
-        let content = String::from_utf8(bytes).map_err(|_| {
-            failure(
-                "swallowtail.local_resource_io.text_unavailable",
-                "Working-resource file is not available as UTF-8 text",
-            )
-        })?;
+        let content = decode_working_resource_text(bytes)?;
         let content = select_lines(&content, request.line(), request.limit());
         WorkingResourceText::new(content, request.maximum_bytes()).map_err(|_| {
             failure(
@@ -202,4 +189,55 @@ impl LocalProcessHost {
     }
 }
 
+fn read_working_resource_bytes(mut reader: impl Read) -> Result<Vec<u8>, RuntimeFailure> {
+    let mut bytes = Vec::new();
+    reader.read_to_end(&mut bytes).map_err(|_| {
+        failure(
+            "swallowtail.local_resource_io.read_failed",
+            "Working-resource file could not be read",
+        )
+    })?;
+    Ok(bytes)
+}
+
+fn decode_working_resource_text(bytes: Vec<u8>) -> Result<String, RuntimeFailure> {
+    String::from_utf8(bytes).map_err(|_| {
+        failure(
+            "swallowtail.local_resource_io.text_unavailable",
+            "Working-resource file is not available as UTF-8 text",
+        )
+    })
+}
+
 include!("working_resource_io/path.rs");
+
+#[cfg(test)]
+mod tests {
+    use super::{decode_working_resource_text, read_working_resource_bytes};
+    use std::io::{self, Read};
+
+    struct FailingReader;
+
+    impl Read for FailingReader {
+        fn read(&mut self, _buffer: &mut [u8]) -> io::Result<usize> {
+            Err(io::Error::other("fixture read failure"))
+        }
+    }
+
+    #[test]
+    fn read_io_failures_have_a_distinct_diagnostic_from_invalid_utf8() {
+        let read_error =
+            read_working_resource_bytes(FailingReader).expect_err("reader failure is reported");
+        let text_error = decode_working_resource_text(vec![0xff])
+            .expect_err("invalid UTF-8 remains unavailable as text");
+
+        assert_eq!(
+            read_error.diagnostic().code(),
+            "swallowtail.local_resource_io.read_failed"
+        );
+        assert_eq!(
+            text_error.diagnostic().code(),
+            "swallowtail.local_resource_io.text_unavailable"
+        );
+    }
+}

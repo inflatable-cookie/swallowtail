@@ -63,6 +63,21 @@ EFFIGY_ONLY: dict[str, str] = {
         "SDK startup-lookup probe behind check:claude-agent-sdk-startup-lookup; "
         "no workflow runs it"
     ),
+    "scripts/claude-agent-sdk-trusted-lease-cli.mjs": (
+        "Leased-checkout fixture reached through validate:claude-agent-sdk-trusted-native."
+    ),
+    "scripts/claude-agent-sdk-trusted-lease-host.mjs": (
+        "Leased-checkout fixture reached through validate:claude-agent-sdk-trusted-native."
+    ),
+    "scripts/claude-agent-sdk-trusted-lease-proof.mjs": (
+        "Leased-checkout fixture reached through validate:claude-agent-sdk-trusted-native."
+    ),
+    "scripts/claude-agent-sdk-trusted-lease.py": (
+        "Leased-checkout fixture reached through validate:claude-agent-sdk-trusted-native."
+    ),
+    "scripts/tests/claude-agent-sdk-trusted-lease.py": (
+        "Leased-checkout fixture reached through validate:claude-agent-sdk-trusted-native."
+    ),
     "scripts/claude-agent-sdk-trusted-boundary-fake.mjs": (
         "trusted-boundary fixture reached through validate:claude-agent-sdk-"
         "trusted-native, which the SDK240 workflow calls"

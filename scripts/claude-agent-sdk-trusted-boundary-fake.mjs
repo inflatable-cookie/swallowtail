@@ -62,10 +62,11 @@ async function complete(options, advertised, system, messages) {
   return { ...block, input: JSON.parse(delta.partial_json) };
 }
 
-export function fakeQuery(mutation) {
+export function fakeQuery(mutation, carrier) {
   return ({ prompt, options }) => {
     const { cwd } = options;
-    const advertised = mutation === "leak-tools" ? ["Read", "Bash", "Skill"] : options.tools;
+    const advertised = mutation === "leak-tools" ? ["Read", "Bash", "Skill"]
+      : [...options.tools, ...(carrier?.tools ?? [])];
     if (mutation === "leak-settings") options = { ...options, settingSources: ["project"] };
     const configRoot = options.projectConfigRoot ?? cwd;
     const projectSelected = options.settingSources.includes("project");
@@ -96,7 +97,7 @@ export function fakeQuery(mutation) {
     }
 
     async function execute(call) {
-      if (call.name === "Read") return read(call.input.file_path);
+      if (call.name === "Read") return read(isAbsolute(call.input.file_path) ? call.input.file_path : join(cwd, call.input.file_path));
       if (call.name === "Bash") {
         shell(call.input.command);
         return "completed";
@@ -127,11 +128,14 @@ export function fakeQuery(mutation) {
         const call = await complete(options, advertised, system, messages);
         if (call === null) break;
         const allow = await permitted(call);
+        const result = !allow ? { isError: true, content: "owned denial" }
+          : carrier?.tools.includes(call.name) ? await carrier.call(call)
+          : { isError: false, content: await execute(call) };
         messages.push({ role: "assistant", content: [call] }, {
           role: "user",
           content: [{
-            type: "tool_result", tool_use_id: call.id, is_error: !allow,
-            content: allow ? await execute(call) : "owned denial",
+            type: "tool_result", tool_use_id: call.id, is_error: result.isError,
+            content: result.content,
           }],
         });
       }

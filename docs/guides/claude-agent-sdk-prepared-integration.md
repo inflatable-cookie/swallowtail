@@ -656,8 +656,11 @@ for the session ID, leased cwd and admitted key-source label before reporting
 confirmed readiness. The Rust route also checks the bound session ID, cwd
 and first-party projection. Cwd, source, boundary and unknown-session
 failures use typed `resume_*` diagnostics. These are readiness and
-transcript-binding checks. The qualified SDK provides no original-account
-match, and the first-turn check occurs after prompt submission.
+transcript-binding checks. On SDK `0.3.337` / native `2.1.337`, the prepared
+stream-json path has no established pre-request original-account match, and
+the first-turn check occurs after prompt submission. Newer Claude Code
+versions document a headless resume guard that still needs qualification on
+the prepared SDK path. [Native account-switch protections](../research/514-claude-agent-sdk-trusted-subscription-preflight-classifier.md#native-account-switch-protections)
 
 `ClaudeAgentSdkPreparedSession::list_sessions` performs a separate bounded
 route-local query. It calls the pinned SDK's `listSessions` with the leased cwd,

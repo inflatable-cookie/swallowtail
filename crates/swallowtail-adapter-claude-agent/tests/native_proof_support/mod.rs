@@ -1134,6 +1134,6 @@ impl ProbeFixture {
     }
 }
 
-#[cfg(unix)]
 mod account_source;
+#[cfg(unix)]
 mod workspace;

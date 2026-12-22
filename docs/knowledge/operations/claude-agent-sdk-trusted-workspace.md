@@ -44,7 +44,7 @@ a native account.
 | Operation | Minimum provider evidence |
 | --- | --- |
 | Open | A positive native Claude plan source for the auth that will serve this first-party query at the leased endpoint, before any prompt is sent. Bind the account used at open for a session that will support resume. |
-| Resume | Fresh source evidence for the new query plus a provider-backed match to the original account for the resumed session. A provider-enforced same-account resume check can supply the match without exposing an identifier. |
+| Resume | Fresh source evidence for the new query plus a provider-backed match to the original account for the resumed session. A provider-enforced same-account check can supply the match without exposing an identifier if it is active on the prepared SDK path and refuses a mismatch before sending a request. |
 | Running query | Native enforcement that keeps requests on the bound source and account or fails before using a different one, including during automatic steps and retries. A change signal suffices only if it invalidates the binding before further use. |
 
 Refuse missing, stale or conflicting evidence, direct API-key or Console auth,
@@ -57,7 +57,9 @@ record. Its backend and open-string labels establish neither a positive plan
 source nor account continuity. The first-turn `system/init` can reveal a
 disallowed key source only after the prompt has been queued. Separate CLI
 status, retained login, a filtered environment and an opaque delegated lease
-cannot fill these gaps. The supported interface leaves trusted admission
+cannot fill these gaps. The qualified pair has no established pre-request
+same-account check on SDK stream-json resume. The later documented headless
+guard is a candidate for separate qualification. Trusted admission remains
 unavailable on this pair. [Exact launch proof and native controls](../../research/514-claude-agent-sdk-trusted-subscription-preflight-classifier.md#prepared-launch-evidence-task-445)
 
 ## Evidence and limits

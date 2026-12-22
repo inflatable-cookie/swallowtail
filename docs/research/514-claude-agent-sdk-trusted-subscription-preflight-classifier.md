@@ -38,22 +38,55 @@ stdio peer.
 | Surface | Evidentiary limit |
 | --- | --- |
 | `query.accountInfo()` and `initializationResult()` | The wrapper resolves `(await this.initialization).account` on each account call. `AccountInfo` has six optional fields and no stable account reference, account comparison, or freshness marker. A second call reads the same launch snapshot. Known cloud/gateway and key sources remain reasons to refuse. |
+| Experimental `get_usage` control | The 0.3.337 declaration describes `subscription_type` as a Claude.ai plan label or null for API-key and third-party sessions. `rate_limits_available` describes plan-window availability and can be false with missing profile scope. The usage reply is a potential source observation from the same query. The SDK marks the API unstable, and the reply carries neither an account binding nor a guarantee about the auth that will serve a model request. |
 | `system/init` and `credential_expires_at` | The first init is consumed after the sidecar queues a prompt. The closed `ApiKeySource` values can expose a disallowed key then. An expiry on a result arrives even later and describes the login's known end, with early revocation undetected on this pair. Neither surface binds pre-prompt auth to the launch. |
 | `forceLoginMethod` and `forceLoginOrgUUID` | The method constrains login selection on supported paths. Managed organization pins check claude.ai organization membership at startup, within which different accounts can sign in. Saved Console credentials and Anthropic profiles have different coverage. The prepared sidecar sends no auth pin and receives no effective-policy receipt. [Authentication](https://code.claude.com/docs/en/authentication#restrict-login-to-your-organization) |
 | `Options.settings` and `managedSettings` | The frozen SDK puts `settings` in the flag tier. Parent `managedSettings` is filtered and subordinate to admin policy. Passing a value is not evidence that the native process enforced it against its effective auth. [Parent settings precedence](https://code.claude.com/docs/en/settings-reference#parentsettingsbehavior) |
 | `allowedProviders` and `enforceAnthropicSignIn` | Machine-managed provider policy can refuse a disallowed backend on its next request. The `anthropic` choice spans plan and Console auth. The separate managed sign-in requirement can also accept Enterprise Admin Console sign-in. Neither control pins an individual plan account. [Provider restrictions](https://code.claude.com/docs/en/authentication#restrict-which-api-providers-a-machine-may-use), [managed sign-in](https://code.claude.com/docs/en/settings-reference#enforceanthropicsignin) |
-| `resume` and `auth_status` | The resume ID selects a transcript. The auth event reports authentication progress, output and an optional error. The documented account-switch stop is scoped to Remote Control. These surfaces provide no documented same-account check or pre-request invalidation for the local SDK query. [SDK resume](https://code.claude.com/docs/en/agent-sdk/sessions#resume-by-id), [Claude Code changelog](https://code.claude.com/docs/en/changelog#2-1-234) |
+| `resume` and `auth_status` | The resume ID selects a transcript. The auth event reports authentication progress, output and an optional error. On `2.1.337`, these SDK surfaces give no established same-account pre-request check or running-query invalidation. [SDK resume](https://code.claude.com/docs/en/agent-sdk/sessions#resume-by-id) |
 
 Open needs a positive effective native plan source for this launch and
 endpoint before sending a prompt. A resumable session also needs a binding
 to the account used at open. Resume needs a fresh source check plus a
-provider-backed match to that account. A native same-account refusal is
-sufficient for the match. An opaque reference is sufficient only when it
-comes from the provider and carries documented account equality semantics.
+provider-backed match to that account. An active native check that refuses a
+mismatch before any request can establish the match. An opaque reference
+is sufficient only when it comes from the provider and carries documented
+account equality semantics.
 A running query needs an immutable binding or native refusal before any
 request can use changed auth, including within a turn. A separate status
 sample, identity labels, a hash of those labels or a prompt-time observation
 cannot supply these guarantees. Credit state stays with Claude.
+
+### Native account-switch protections
+
+Static inspection of the Darwin arm64 `2.1.337` binary confirmed a resume
+refusal path whose surrounding messages address organizations with limited
+conversation retention. Separate account-dialog checks use feature flags
+with false defaults and honor `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG`. The native
+archive and binary matched the frozen identity ledger and the wrapper
+manifest. Static findings establish the presence of conditional code. The
+binary was not executed and neither check was shown to be active on this
+pair's prepared SDK stream-json resume. [Frozen identity ledger](../../crates/swallowtail-adapter-claude-agent/tests/fixtures/claude-agent-sdk-0.3.337/identity.json)
+
+- `2.1.339` documents an interactive prompt before continuing on a different
+  account or organization. [Claude Code 2.1.339](https://code.claude.com/docs/en/changelog#2-1-339)
+- `2.1.341` documents a rolling rollout of refusal in `claude -p` before
+  continuing a session started on another account or API key.
+  `--allow-account-switch` and `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` bypass
+  that protection. SDK `0.3.341`, released December 9, pairs with this native
+  version. [Claude Code 2.1.341](https://code.claude.com/docs/en/changelog#2-1-341),
+  [CLI flags](https://code.claude.com/docs/en/cli-reference#cli-flags),
+  [error reference](https://code.claude.com/docs/en/errors),
+  [SDK 0.3.341](https://github.com/anthropics/claude-agent-sdk-typescript/releases/tag/v0.3.341)
+- `2.1.348` documents a headless refusal when a Claude plan session would
+  continue using a Console API key. [Claude Code 2.1.348](https://code.claude.com/docs/en/changelog#2-1-348)
+
+The headless guard is the leading resume-continuity candidate. A separate
+qualification must show that it is active on the exact prepared SDK
+stream-json launch, permits a same-account resume, and refuses drift before
+any request can send the new prompt or prior history. The check guards entry
+to an existing transcript. Open still needs positive plan-source evidence
+and a running query still needs enforcement against later auth changes.
 
 ### Executable limitation
 
@@ -116,7 +149,7 @@ Legacy key sources and unverified token-source values remain uncertain.
 The optional init observation can disqualify a known source but cannot supply
 advance authority for streamed prompts. Verified evidence for direct Console
 API auth, conflicting source or account drift gives a bounded refusal.
-Absent, malformed, wrong-phase or inconclusive host verification also
+Absent, malformed, wrong-phase or inconclusive provider-backed evidence also
 refuses. Open-string subscription labels and credit state are outside the
 decision. `billing_mode_unverifiable` is retired for this policy.
 

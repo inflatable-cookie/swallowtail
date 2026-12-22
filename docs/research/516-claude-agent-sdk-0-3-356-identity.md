@@ -70,6 +70,17 @@ messages establishes that the binaries carry those messages. Activation,
 request ordering on refusal, and account equality remain unobserved.
 [Claude Code error reference](https://code.claude.com/docs/en/errors)
 
+In the [Linux original job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51190327382/job/158107448737),
+the prepared route opened a retained synthetic transcript on `.341`, `.348`
+and `.356`. The owned peer recorded zero model requests during resume open.
+After turn submission the native process received a user frame before its
+`system/init` with the dummy API-key source. The peer received one resumed
+request containing both fixture history and the new prompt. The adapter
+returned `resume_account_mismatch` from first-turn readiness, and the test
+joined both processes. The same dummy key was configured on seed and resume.
+This exercises dispatch and the adapter's negative source check. A
+provider-backed transition over the same path remains unobserved.
+
 | Required observation | What the SDK provides |
 | --- | --- |
 | Positive effective plan source before prompt | `accountInfo()` still returns the account in the initialization promise. `AccountInfo` has the same six optional fields as .337. The .352 text change can help explain a label, but the declaration does not bind it to the serving authentication path. Experimental `get_usage` projects usage and plan metadata without that request binding. |

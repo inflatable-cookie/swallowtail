@@ -193,3 +193,13 @@ the prepared adapter's first-turn check returned `resume_account_mismatch`.
 The peer uses a dummy API key and provides no plan-account continuity evidence.
 Artifact `17599669606` has SHA-256
 `600f50a31b02aee62ef043c7f9cd10871c292e664345b540756112a74f647eaa`.
+
+The corrected [Linux x64 job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51190327382/job/158107448737)
+passed 165 restricted lifecycle cases and three owned API-key resume controls at
+`eb6ac4ae537afe13c804cfd13c0f46fdb7118dcc`. All 150 prepared lifecycle
+cases observed native and driver waits with root-only degraded cleanup.
+The [receipt](claude-agent-sdk-trusted-qualification.json) binds the exact
+identity, Node, runner image and artifact. The
+[intermediate Linux job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51188122314/job/158099868699)
+recorded the refusals and waits while failing an assertion that incorrectly
+expected the SDK to emit the resume flag and ID as separate arguments.

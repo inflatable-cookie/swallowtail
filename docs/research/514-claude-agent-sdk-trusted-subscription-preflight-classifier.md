@@ -216,3 +216,50 @@ existing `integration` test target:
 - missing, conflicting, malformed, and prototype-inherited fail-closed matrix;
 - identifier-trap (`email`/`organization` throwing getters) and non-secret
   sentinel non-leakage verification with empty stderr check.
+
+## Addendum (2026-12-22): Included-only turn enforcement
+
+This addendum reuses Research 505, Research 420 erratum and the Research 514
+classifier; it repeats no account-label work and adds no numbered research.
+The reviewed pair is the exact qualified SDK `0.3.337` / native `2.1.337`.
+The reacquired wrapper tarball matched SHA-256
+`1f83c81579465d1a641ae76cc6d34b1a0cc3c1a87f73eeb61e5265d4f2e704b2`; the
+reacquired Darwin arm64 and Linux x64 native archives matched their fixture
+integrities and binary SHA-256s (`75b51a9f...57f` and `e102f575...282`).
+Both native binaries were inspected statically; neither was executed. Official
+Anthropic documentation was read on 2026-12-22. No live turn, account,
+credential, runtime, default, release or repin change occurred.
+
+### Decision
+
+No supported control on this pair lets an application require included-only
+server-side enforcement before any billable action throughout a turn. The
+existing preflight classifier still prevents API-key and external-cloud
+fallback; it does not prove that a Claude plan login cannot draw pay-as-you-go
+usage credits, and no SDK, native or request control can make Anthropic refuse
+that fallthrough before a model request. Anthropic's [Use the Claude Agent SDK
+with your Claude plan](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan)
+(rechecked 2026-12-22) still says Agent SDK usage draws from subscription
+limits; it does not exclude the usage-credit fallthrough under the same login.
+
+### Controls and transition gaps
+
+| Surface | Exact evidence | Gap |
+| --- | --- | --- |
+| `Options.maxBudgetUsd` | `0.3.337` `sdk.d.ts:2110-2115` (local USD cap and `error_max_budget_usd`); `sdk.d.ts:6524-6533` (cumulative estimate, not a billing statement; cap counts spend since this `query()` call started or last `/clear`); official [agent loop](https://code.claude.com/docs/en/agent-sdk/agent-loop) says the check runs after responses arrive, can overshoot by one response plus subagent spend, and `/clear` resets it. | Meters catalog/list or managed `modelPricing` estimates (`sdk.d.ts:8031`), not subscription allowance or usage credits. It is post-response, per `query()` lifecycle, and does not stop the provider switching the next request to credits. Resume, retry, settings change and mid-turn automatic steps can cross the reset boundary. |
+| `DISABLE_EXTRA_USAGE_COMMAND` | Present in both `2.1.337` binaries. Its only consumer returns false before the `/usage-credits` command is offered; it is not an account or request switch. Official [costs](https://code.claude.com/docs/en/costs) says `/usage-credits` opens Settings > Usage to enable or disable credits, view balance and spend, or request an organization admin action. | Hides a UI command. It does not disable usage credits or overage on the account, and it does not refuse a credit-billed request. |
+| Account controls | Official [usage credits](https://support.claude.com/en/articles/12429409-manage-usage-credits-for-paid-claude-plans) puts enable/disable, monthly spend limit and balance in Claude Settings > Usage; org admins own org spend limits. SDK `Settings` pins `forceLoginMethod` (`sdk.d.ts:9802-9804`) and `allowedProviders` (`sdk.d.ts:9830-9832`) for sign-in/provider, not billing mode. `AccountInfo` remains open-string (section 2 above). | The same Claude login can have credits enabled, disabled, or changed by the user or admin during a turn. No SDK option, settings key, control request or app API atomically forces credits off or asks the server to reject credit draw. |
+| Rate-limit events | `rate_limit_event` carries `status`, `rateLimitType` including `seven_day_overage_included` and `overage`, `overageStatus`, `overageDisabledReason`, `isUsingOverage`, `overageInUse`, `overageEnabled`, and `errorCode: credits_required` (`sdk.d.ts:6481-6517`). Research 420 erratum places `overageEnabled` on this event surface, not `AccountInfo`; the sidecar forwards only active-turn `status`. | Notification after the provider decision. `overageStatus: allowed/allowed_warning` means paid extra usage covers overflow, not that no charge occurs. It cannot veto the first credit-billed request, can arrive mid-turn or between turns, and does not prove pre-prompt or per-request included-only state. |
+| `taskBudget`, `maxTurns` | `taskBudget` is an alpha API-side token pacing budget sent as `output_config.task_budget` (`sdk.d.ts:2117-2126`); `maxTurns` caps turns (`sdk.d.ts:2108-2111`). | Neither is a billing-mode gate or included-allowance cutoff. |
+| Hooks and callbacks | `canUseTool` gates tools. The frozen hook list has `PreToolUse`, `UserPromptSubmit` and `PostToolBatch` but no pre-model-request billing hook (`sdk.d.ts:1046,1080`); `PostToolBatchHookSpecificOutput` only adds context (`sdk.d.ts:2869-2878`). | Tool or prompt approval cannot veto every model request inside the automatic multi-step loop, subagents or retries, or attest whether a request is included-plan or credit-billed. |
+| Automatic continuation | `Settings.autoContinueAtUsageLimit` waits for a claude.ai usage-limit reset and continues automatically (`sdk.d.ts:10485-10487`); both `2.1.337` binaries contain the `quota-auto-resume` state and re-prompt path. Official [costs](https://code.claude.com/docs/en/costs) says v2.1.234 or later can wait and continue after reset and managed settings control auto start. | It runs only after a usage limit stops the session. With usage credits enabled, official [usage credits](https://support.claude.com/en/articles/12429409-manage-usage-credits-for-paid-claude-plans) says the next request switches to pay-as-you-go and keeps working, so there is no stop/reset gate before the billable action. |
+| Usage report | Experimental read-only `usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET` (`sdk.d.ts:3470-3479`) reports session totals and plan limits, including `extra_usage.is_enabled`, `monthly_limit` and `used_credits` (`sdk.d.ts:7216-7285`); values can be null without profile scope. | Observation only, explicitly experimental, and not a precondition or server-enforced lock. State can change mid-turn and the call cannot block a request. |
+| Retries, resume and open | `SDKAPIRetryMessage` reports attempts (`sdk.d.ts:4017-4038`); `CLAUDE_CODE_MAX_RETRIES` and retry-watchdog environment controls change retry waits on `2.1.337`. `resume` starts a new `query()` lifecycle (`sdk.d.ts:2296-2301`); open and resume preflight still depend on `AccountInfo`. | Each retry is another billable-capable provider request. Resume is a new query budget lifecycle and may use a changed account credit setting. Open and resume classifier refusals remain valid but cannot prove included-only billing; no retry control selects included-only mode. |
+
+**Exhaustion within a multi-step turn.** Official [agent loop](https://code.claude.com/docs/en/agent-sdk/agent-loop) states that tool results feed back to Claude and steps repeat until a response has no tool calls, without yielding control. When included usage is exhausted mid-turn with credits enabled, the next model request can draw credits under the same login. Rate-limit events, `maxBudgetUsd` and hooks arrive after or outside that request boundary, so none prevents the first billable action. With credits disabled, the documented pay-as-you-go switch does not apply, but the app cannot pin that account state or prove it before every request.
+
+**Settings change.** Account usage-credit enablement, spend limits and admin policy live outside the SDK session; `applyFlagSettings`/`updateSettings` cannot write them (`sdk.d.ts:3370-3385`). An external change during a turn, retry, pause or resume is therefore not invalidated by any session-bound token, and no pre-request recheck can close the race.
+
+### Missing guarantee and unblock
+
+The missing guarantee is a server-enforced, session-bound included-only billing mode that refuses every model request at or beyond the included plan allowance without falling through to usage credits or overage, atomically across automatic tool steps, subagents, classifier calls, retries, settings changes, resume and open, plus a frozen pre-request or account signal that proves the mode is active. Anthropic would need to expose and document that mode (or an app-settable account prohibition on usage credits) with a dedicated server refusal, and a future qualified SDK/native pair would need frozen declarations and proof across those transitions. Until then `billing_mode_unverifiable` and every other Research 514 refusal stand; neither `DISABLE_EXTRA_USAGE_COMMAND` nor `autoContinueAtUsageLimit` qualifies as an included-only control.

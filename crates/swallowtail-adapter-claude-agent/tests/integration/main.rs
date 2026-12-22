@@ -24,5 +24,8 @@ mod claude_agent_sdk_0_3_322_identity;
 #[path = "../claude_agent_sdk_node_22_23_3_identity.rs"]
 mod claude_agent_sdk_node_22_23_3_identity;
 
+#[path = "../claude_agent_sdk_subscription_preflight.rs"]
+mod claude_agent_sdk_subscription_preflight;
+
 #[path = "../sdk_support/mod.rs"]
 mod sdk_support;

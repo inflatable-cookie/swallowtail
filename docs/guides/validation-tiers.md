@@ -352,10 +352,10 @@ this project's shared slot, and the run removes only the directory it created:
   an environment-baked binary path); the route keeps Oxide's lease and
   admission while the fixture builds privately.
 - `verify-affected-packages.sh` (`package:verify-affected`) archives packages
-  and compiles the extracted subset in a run-owned root beside the sibling
-  checkouts, outside `TMPDIR`. It shares the
-  `SWALLOWTAIL_VALIDATION_SCRATCH_ROOT` override with the private-target
-  driver;
+  and compiles the extracted subset in a run-owned root outside `TMPDIR`.
+  `SWALLOWTAIL_VALIDATION_SCRATCH_ROOT` takes precedence, then nonempty
+  `NUCLEUS_RUN_SCRATCH`, then the sibling-checkout root. The selected root
+  must already be writable; the driver removes only its own directory;
 - `verify-source-consumer.sh` (`package:source-consumer`) generates a consumer
   workspace and lock outside this checkout;
 - `verify-consumers.sh` (`proof:consumers`) clones the real consumers at their

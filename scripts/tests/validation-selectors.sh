@@ -356,7 +356,7 @@ validation_cleanup_paths+=("$validation_driver_fixture")
 validation_driver_bin="$validation_driver_fixture/bin"
 validation_host_temp="$validation_driver_fixture/host temp"
 mkdir -p "$validation_driver_bin" "$validation_host_temp"
-validation_driver_scratch_base=${SWALLOWTAIL_VALIDATION_SCRATCH_ROOT:-}
+validation_driver_scratch_base=${SWALLOWTAIL_VALIDATION_SCRATCH_ROOT:-${NUCLEUS_RUN_SCRATCH:-}}
 if [[ -z "$validation_driver_scratch_base" ]]; then
   validation_driver_common_dir=$(cd "$validation_repo_root" && git rev-parse --git-common-dir)
   validation_driver_common_dir=$(cd "$validation_repo_root" && cd "$validation_driver_common_dir" && pwd -P)
@@ -495,7 +495,21 @@ if find "$validation_host_temp" -mindepth 1 -print -quit | rg -q .; then
   exit 1
 fi
 
-for validation_driver_outcome in success failure acp-remote; do
+# A missing Nucleus root also fails closed, with no fallback to test temp.
+validation_nucleus_log="$validation_driver_fixture/log-invalid-nucleus"
+mkdir -p "$validation_nucleus_log"
+if env -u SWALLOWTAIL_VALIDATION_SCRATCH_ROOT GITHUB_ACTIONS=false EFFIGY_OXIDE_ESCAPE=oxide \
+  VALIDATION_DRIVER_LOG="$validation_nucleus_log" VALIDATION_HOST_TEMP="$validation_host_temp" \
+  NUCLEUS_RUN_SCRATCH="$validation_invalid_root" TMPDIR="$validation_host_temp" \
+  PATH="$validation_driver_bin:$PATH" bash scripts/verify-affected-packages.sh swallowtail-adapter-pi \
+  >"$validation_nucleus_log/stdout" 2>"$validation_nucleus_log/stderr"; then
+  printf 'affected-package driver accepted a missing Nucleus root\n' >&2
+  exit 1
+fi
+rg -q 'scratch root is not an available writable directory' "$validation_nucleus_log/stderr"
+[[ ! -e "$validation_nucleus_log/mktemp.log" ]]
+
+for validation_driver_outcome in success failure acp-remote nucleus; do
   validation_driver_root=$(mktemp -d \
     "$validation_driver_scratch_base/affected-driver-$validation_driver_outcome.XXXXXXXX")
   validation_cleanup_paths+=("$validation_driver_root")
@@ -513,11 +527,14 @@ for validation_driver_outcome in success failure acp-remote; do
   else
     validation_driver_package=swallowtail-adapter-pi
   fi
-  if env GITHUB_ACTIONS=false EFFIGY_OXIDE_ESCAPE=oxide \
+  validation_root_env=(SWALLOWTAIL_VALIDATION_SCRATCH_ROOT="$validation_driver_root/" NUCLEUS_RUN_SCRATCH="$validation_invalid_root")
+  if [[ $validation_driver_outcome == nucleus ]]; then
+    validation_root_env=(-u SWALLOWTAIL_VALIDATION_SCRATCH_ROOT NUCLEUS_RUN_SCRATCH="$validation_driver_root/")
+  fi
+  if env "${validation_root_env[@]}" GITHUB_ACTIONS=false EFFIGY_OXIDE_ESCAPE=oxide \
     "${validation_driver_failure_env[@]}" \
     VALIDATION_DRIVER_LOG="$validation_driver_log" \
     VALIDATION_HOST_TEMP="$validation_host_temp" \
-    SWALLOWTAIL_VALIDATION_SCRATCH_ROOT="$validation_driver_root/" \
     TMPDIR="$validation_host_temp" TMP="$validation_host_temp" \
     TEMP="$validation_host_temp" PATH="$validation_driver_bin:$PATH" \
     bash scripts/verify-affected-packages.sh "$validation_driver_package" \
@@ -554,6 +571,30 @@ for validation_driver_outcome in success failure acp-remote; do
     exit 1
   fi
 done
+# Model a checkout whose sibling-checkout root is inside this fixture.
+mkdir -p "$validation_driver_fixture/default/projects/repo.git" "$validation_driver_fixture/default-log"
+validation_real_git=$(command -v git)
+{
+  printf '#!/usr/bin/env bash\n'
+  printf 'validation_real_git=%q\n' "$validation_real_git"
+  cat <<'EOF'
+if [[ ${1:-} == rev-parse && ${2:-} == --git-common-dir ]]; then
+  printf '%s\n' "${VALIDATION_FAKE_COMMON:?}"
+else
+  exec "$validation_real_git" "$@"
+fi
+EOF
+} >"$validation_driver_bin/git"
+chmod +x "$validation_driver_bin/git"
+env -u SWALLOWTAIL_VALIDATION_SCRATCH_ROOT -u NUCLEUS_RUN_SCRATCH \
+  GITHUB_ACTIONS=false EFFIGY_OXIDE_ESCAPE=oxide \
+  VALIDATION_FAKE_COMMON="$validation_driver_fixture/default/projects/repo.git" \
+  VALIDATION_DRIVER_LOG="$validation_driver_fixture/default-log" VALIDATION_HOST_TEMP="$validation_host_temp" \
+  TMPDIR="$validation_host_temp" PATH="$validation_driver_bin:$PATH" \
+  bash scripts/verify-affected-packages.sh swallowtail-adapter-pi
+validation_default_extract=$(cat "$validation_driver_fixture/default-log/extract.log")
+[[ "$validation_default_extract" == "$validation_driver_fixture/default"/swallowtail-affected.*/extracted ]]
+[[ ! -e "${validation_default_extract%/extracted}" ]]
 rm -rf "$validation_driver_fixture"
 
 # Host-path debt is exempt by exact line, never by file. A listed line passes;

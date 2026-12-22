@@ -5,8 +5,10 @@
 // asset (`claude-agent-sdk-sidecar.mjs`) in a later integration step.
 //
 // Contract summary (frozen @anthropic-ai/claude-agent-sdk 0.3.284..=0.3.337):
-// - Evaluates pre-prompt `AccountInfo` at `open` and `resume` (plus optional
-//   `system/init` `apiKeySource` cross-check when supplied).
+// - Requires first-party `AccountInfo` and a fresh, host-verified delegated
+//   Claude plan login for the exact launch and account at open and resume.
+// - An optional `system/init` source can disqualify, but arrives too late in
+//   streaming input to provide pre-prompt evidence.
 // - Never reads, logs, stores, or reflects `email`, `organization`, or any raw
 //   input string values; emits only bounded, closed-set classification tags.
 // - Performs no I/O, environment access, network calls, or account probes.
@@ -16,21 +18,14 @@
 // - Separates current metered `ApiKeySource` values from `none` (absence of an
 //   API key, even for bearer-token or third-party auth) and from the five
 //   legacy `ApiKeySource` values current CLIs never emit on that surface.
-// - Treats open-string `AccountInfo.tokenSource` and `AccountInfo.subscriptionType`
-//   as unverified for billing: `firstParty` or presence bits never prove
-//   subscription-only non-metered billing, and `overageEnabled` belongs to
-//   `SDKRateLimitInfo` rather than pre-prompt `AccountInfo`.
-// - Because frozen SDK `0.3.284..=0.3.337` exposes no affirmative pre-prompt
-//   billing-mode proof (and subscription sign-in can still fall through to
-//   pay-as-you-go usage credits), no synthetic allow case is invented: records
-//   without proven metering, conflict, missingness, or malformation refuse
-//   closed with `billing_mode_unverifiable` (`category: "uncertain"`).
+// - Ignores subscription labels, allowance and account-managed credit state.
+//   The SDK's open strings cannot furnish the host's login verification.
 
-export const CLASSIFIER_CONTRACT_VERSION = "swallowtail-claude-subscription-preflight-v1";
+export const CLASSIFIER_CONTRACT_VERSION = "swallowtail-claude-subscription-preflight-v2";
 
 export const PREFLIGHT_PHASES = Object.freeze(["open", "resume"]);
 
-export const DECISIONS = Object.freeze(["refuse"]);
+export const DECISIONS = Object.freeze(["allow", "refuse"]);
 
 export const REFUSAL_CATEGORIES = Object.freeze([
   "metered",
@@ -81,9 +76,9 @@ export const LEGACY_API_KEY_SOURCES = Object.freeze([
   "oauth",
 ]);
 
-// Non-metered labels observed on open-string `AccountInfo.tokenSource`; neither
-// proves subscription-only non-metered billing on its own.
-export const KNOWN_NON_METERED_TOKEN_LABELS = Object.freeze(["none", "oauth"]);
+// Ambiguous labels on the open-string tokenSource surface. They never
+// establish the source or contradict a legacy ApiKeySource.
+const AMBIGUOUS_TOKEN_SOURCE_LABELS = new Set(["none", "oauth"]);
 
 export const REFUSAL_CODES = Object.freeze([
   "metered_non_first_party_provider",
@@ -97,14 +92,15 @@ export const REFUSAL_CODES = Object.freeze([
   "auth_source_conflict",
   "legacy_api_key_source",
   "token_source_unverified",
-  "subscription_evidence_missing",
-  "billing_mode_unverifiable",
+  "delegated_auth_missing",
+  "delegated_auth_unverified",
+  "metered_console_auth_source",
+  "account_drift",
 ]);
 
 const NON_FIRST_PARTY_PROVIDER_SET = new Set(NON_FIRST_PARTY_PROVIDERS);
 const CURRENT_METERED_API_KEY_SOURCE_SET = new Set(CURRENT_METERED_API_KEY_SOURCES);
 const LEGACY_API_KEY_SOURCE_SET = new Set(LEGACY_API_KEY_SOURCES);
-const KNOWN_NON_METERED_TOKEN_LABEL_SET = new Set(KNOWN_NON_METERED_TOKEN_LABELS);
 const PREFLIGHT_PHASE_SET = new Set(PREFLIGHT_PHASES);
 
 function isPlainRecord(value) {
@@ -129,19 +125,6 @@ function classifyProviderValue(value) {
     return "non_first_party";
   }
   return "unrecognized";
-}
-
-function classifySubscriptionValue(value) {
-  if (value === undefined) {
-    return "absent";
-  }
-  if (typeof value !== "string") {
-    return "malformed";
-  }
-  if (value.trim().length === 0) {
-    return "empty";
-  }
-  return "present_unverified";
 }
 
 function classifyApiKeySourceValue(value) {
@@ -170,7 +153,7 @@ function classifyTokenSourceValue(value) {
   if (typeof value !== "string") {
     return "malformed";
   }
-  if (KNOWN_NON_METERED_TOKEN_LABEL_SET.has(value)) {
+  if (AMBIGUOUS_TOKEN_SOURCE_LABELS.has(value)) {
     return value;
   }
   return "unverified";
@@ -183,23 +166,7 @@ function classifySystemInitApiKeySource(systemInit) {
   if (!isPlainRecord(systemInit)) {
     return "malformed";
   }
-  const value = ownProperty(systemInit, "apiKeySource");
-  if (value === undefined) {
-    return "absent";
-  }
-  if (typeof value !== "string") {
-    return "malformed";
-  }
-  if (CURRENT_METERED_API_KEY_SOURCE_SET.has(value)) {
-    return "metered";
-  }
-  if (value === ABSENT_API_KEY_LABEL) {
-    return "none";
-  }
-  if (LEGACY_API_KEY_SOURCE_SET.has(value)) {
-    return "legacy";
-  }
-  return "unrecognized";
+  return classifyApiKeySourceValue(ownProperty(systemInit, "apiKeySource"));
 }
 
 function buildRefusal(phase, code, category, evidence) {
@@ -213,6 +180,50 @@ function buildRefusal(phase, code, category, evidence) {
   });
 }
 
+function evaluateDelegatedAuth(verification, phase, evidence) {
+  if (verification === undefined) {
+    return buildRefusal(phase, "delegated_auth_missing", "missing", evidence);
+  }
+  if (!isPlainRecord(verification) || ownProperty(verification, "phase") !== phase) {
+    return buildRefusal(phase, "delegated_auth_unverified", "uncertain", evidence);
+  }
+
+  const source = ownProperty(verification, "source");
+  const binding = ownProperty(verification, "binding");
+  if (source === "console_api") {
+    return buildRefusal(phase, "metered_console_auth_source", "metered", evidence);
+  }
+  if (source === "conflicting") {
+    return buildRefusal(phase, "auth_source_conflict", "conflicting", evidence);
+  }
+  if (binding === "account_drift") {
+    return buildRefusal(phase, "account_drift", "conflicting", evidence);
+  }
+  if (source !== "native_claude_plan" || binding !== "matched") {
+    return buildRefusal(phase, "delegated_auth_unverified", "uncertain", evidence);
+  }
+  return Object.freeze({
+    contract: CLASSIFIER_CONTRACT_VERSION,
+    phase,
+    decision: "allow",
+    code: "verified_claude_plan_auth",
+    evidence: Object.freeze(evidence),
+  });
+}
+
+/**
+ * Bounded projection from the trusted host caller. The host correlates the
+ * actual native login with the exact launch, the current delegated lease's
+ * scope, reference and audience, and the selected account (the bound account
+ * on resume). Reverify for each launch. Never construct this from AccountInfo,
+ * prepared request data, an opaque lease alone, or a previous decision.
+ *
+ * @typedef {object} DelegatedAuthVerification
+ * @property {"open" | "resume"} phase
+ * @property {"native_claude_plan" | "console_api" | "conflicting" | "unverified"} source
+ * @property {"matched" | "account_drift" | "unverified"} binding
+ */
+
 /**
  * Classifies pre-prompt `AccountInfo` (and optional `system/init` `apiKeySource`)
  * for opt-in trusted Claude Agent SDK sessions at `open` or `resume`.
@@ -222,7 +233,7 @@ function buildRefusal(phase, code, category, evidence) {
  * malformed unrelated fields.
  *
  * @param {unknown} account
- * @param {{ phase?: "open" | "resume", systemInit?: unknown }} [options]
+ * @param {{ phase?: "open" | "resume", systemInit?: unknown, delegatedAuth?: DelegatedAuthVerification }} [options]
  */
 export function classifySubscriptionPreflight(account, options = {}) {
   const optionsValid = isPlainRecord(options);
@@ -238,18 +249,15 @@ export function classifySubscriptionPreflight(account, options = {}) {
   const accountValid = isPlainRecord(account);
   // Read only own non-identifying evidence fields; never touch `email` or `organization`.
   const apiProvider = accountValid ? ownProperty(account, "apiProvider") : undefined;
-  const subscriptionType = accountValid ? ownProperty(account, "subscriptionType") : undefined;
   const tokenSource = accountValid ? ownProperty(account, "tokenSource") : undefined;
   const apiKeySource = accountValid ? ownProperty(account, "apiKeySource") : undefined;
 
   const apiProviderClass = classifyProviderValue(apiProvider);
-  const subscriptionClass = classifySubscriptionValue(subscriptionType);
   const tokenSourceClass = classifyTokenSourceValue(tokenSource);
   const apiKeySourceClass = classifyApiKeySourceValue(apiKeySource);
 
   const evidence = {
     apiProviderClass,
-    subscriptionClass,
     tokenSourceClass,
     apiKeySourceClass,
     systemInitApiKeySourceClass,
@@ -287,11 +295,7 @@ export function classifySubscriptionPreflight(account, options = {}) {
   }
 
   // 4. Malformed field types refuse as `uncertain`.
-  if (
-    apiKeySourceClass === "malformed" ||
-    tokenSourceClass === "malformed" ||
-    subscriptionClass === "malformed"
-  ) {
+  if (apiKeySourceClass === "malformed" || tokenSourceClass === "malformed") {
     return buildRefusal(phase, "account_evidence_malformed", "uncertain", evidence);
   }
 
@@ -326,19 +330,5 @@ export function classifySubscriptionPreflight(account, options = {}) {
     return buildRefusal(phase, "token_source_unverified", "uncertain", evidence);
   }
 
-  // 8. Missing or empty `subscriptionType` refuses as `missing` / `uncertain`.
-  if (subscriptionClass === "absent") {
-    return buildRefusal(phase, "subscription_evidence_missing", "missing", evidence);
-  }
-  if (subscriptionClass === "empty") {
-    return buildRefusal(phase, "account_evidence_malformed", "uncertain", evidence);
-  }
-
-  // 9. Frozen SDK `0.3.284..=0.3.337` provides no affirmative pre-prompt
-  //    billing-mode proof: `subscriptionType` and `tokenSource` are open
-  //    strings, `apiKeySource: "none"` only marks absence of an API key,
-  //    `overageEnabled` lives on `SDKRateLimitInfo` rather than `AccountInfo`,
-  //    and subscription sign-in can still fall through to pay-as-you-go usage
-  //    credits. Refuse closed as `uncertain`; never invent a success case.
-  return buildRefusal(phase, "billing_mode_unverifiable", "uncertain", evidence);
+  return evaluateDelegatedAuth(ownProperty(options, "delegatedAuth"), phase, evidence);
 }

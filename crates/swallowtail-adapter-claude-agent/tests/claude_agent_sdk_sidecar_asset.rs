@@ -1075,6 +1075,40 @@ fn rejected_rate_limit_preserves_the_provider_error_result() {
 }
 
 #[test]
+fn mid_turn_allowance_exhaustion_preserves_provider_continuation_or_stop() {
+    for (scenario, stopped, status) in [
+        ("rate-plan-credits", false, "allowed_warning"),
+        ("rate-plan-stopped", true, "rejected"),
+    ] {
+        let mut sidecar = SidecarProcess::start_scenario(scenario);
+        let open = sidecar.command(
+            "open-1",
+            "open",
+            json!({"cwd": sidecar.cwd(), "model": "m-1"}),
+        );
+        assert_eq!(open["success"], true);
+        sidecar.command("query-1", "query", json!({"text": "first turn"}));
+        assert_eq!(sidecar.next_event()["event"], "turn_started");
+        assert_eq!(sidecar.next_event()["delta"], "before allowance exhaustion");
+        assert_eq!(
+            sidecar.next_event(),
+            json!({"type": "event", "event": "progress"})
+        );
+        if !stopped {
+            assert_eq!(sidecar.next_event()["delta"], "fixture reply");
+        }
+        let ended = sidecar.next_event();
+        assert_eq!(ended["event"], "turn_ended");
+        assert_eq!(ended["isError"], stopped);
+        assert_eq!(ended["rateLimitStatus"], status);
+        assert_eq!(
+            sidecar.command("close-1", "close", json!({"joinBoundMs": 2_000}))["success"],
+            true
+        );
+    }
+}
+
+#[test]
 fn malformed_rate_limits_remain_terminal() {
     for scenario in [
         "rate-missing-info",

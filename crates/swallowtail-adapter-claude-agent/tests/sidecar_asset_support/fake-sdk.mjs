@@ -450,13 +450,27 @@ export function query({ prompt, options }) {
       }
       if (SCENARIO.startsWith("rate-")) {
         const variant = SCENARIO.slice(5);
+        const planContinuesOnCredits = variant === "plan-credits";
+        const planStopsAtAllowance = variant === "plan-stopped";
         rateStep += 1;
-        if (rateStep === 1) {
+        const planExhausted = planContinuesOnCredits || planStopsAtAllowance;
+        if (planExhausted && rateStep === 1) {
+          return { value: { type: "assistant", message: { content: [{ type: "text", text: "before allowance exhaustion" }] } }, done: false };
+        }
+        const step = rateStep - Number(planExhausted);
+        if (step === 1) {
           const message = {
             type: "rate_limit_event",
             rate_limit_info: { status: variant === "cancel" ? "allowed_warning" : variant },
             uuid: "fixture-uuid", session_id: "private-session",
           };
+          if (planExhausted) {
+            message.rate_limit_info = {
+              status: planContinuesOnCredits ? "allowed_warning" : "rejected",
+              overageEnabled: planContinuesOnCredits,
+              isUsingOverage: planContinuesOnCredits,
+            };
+          }
           if (variant === "missing-info") delete message.rate_limit_info;
           if (variant === "null-info") message.rate_limit_info = null;
           if (variant === "array-info") message.rate_limit_info = [];
@@ -468,17 +482,17 @@ export function query({ prompt, options }) {
           }
           return { value: message, done: false };
         }
-        if (rateStep === 2) {
+        if (step === 2) {
           if (variant === "cancel") {
             await rateInterrupt;
             return { value: resultMessage(), done: false };
           }
-          if (variant === "rejected") {
+          if (variant === "rejected" || planStopsAtAllowance) {
             return { value: { ...resultMessage({ isError: true }), result: "private rejection detail" }, done: false };
           }
           return { value: { type: "assistant", message: { content: [{ type: "text", text: "fixture reply" }] } }, done: false };
         }
-        if (rateStep === 3 && variant !== "cancel" && variant !== "rejected") {
+        if (step === 3 && variant !== "cancel" && variant !== "rejected" && !planStopsAtAllowance) {
           return { value: resultMessage(), done: false };
         }
         return { value: undefined, done: true };

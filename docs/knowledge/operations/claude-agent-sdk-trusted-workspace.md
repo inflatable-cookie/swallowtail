@@ -22,6 +22,39 @@ The offline fixture tests the following contract:
    stdio peer, and the same assertions as the fake-backed proof. Native
    discovery requires a disposable, confined environment.
 
+## Host-selected Claude plan policy
+
+On 2026-12-22 Tom clarified that normal credits managed by the selected
+Claude plan account are expected. The host explicitly selects the Claude plan
+policy for a trusted workspace. Admit verified native first-party Claude plan
+auth at open and resume whether account-managed credits are enabled, disabled,
+absent or unknown. Claude handles allowance exhaustion on that same account,
+including continuation on credits or a stop during a turn, retry or resume.
+Swallowtail adds no balance query, consent prompt, credit purchase or
+activation, settings mutation, or account, model or route fallback.
+
+Before the first prompt on each open or resume, require both a first-party
+SDK backend and positive host verification of the native login actually used
+by the exact prepared launch. Under [Contract 017's delegated authentication
+boundary](../contracts/017-provider-owned-session-load-replay-and-host-containment.md#delegated-authentication-and-sign-in),
+bind the host verification to the current delegated lease's scope, reference
+and endpoint audience and to the selected account binding. On resume compare
+against the account bound at open. Refuse missing, stale or conflicting
+verification, direct API-key or Console auth, cloud or gateway auth, and
+account drift. Unknown usage or credit state does not make auth uncertain.
+
+A matching delegated lease alone establishes scoped authority. The host must
+also verify native Claude plan provenance and account continuity for that
+launch. The private classifier consumes the host's bounded source and binding
+verdicts for the current phase. It has no access to account identifiers,
+credentials or the provider store. If the host cannot verify the binding,
+preflight refuses. The frozen SDK fields cannot supply this verdict:
+`firstParty` identifies the backend, `none` reports API-key absence on the
+documented key-source surface, and open-string labels cannot authenticate the
+login. An optional `system/init` observation can identify a disallowed source
+when available. On the qualified streaming path it follows the first prompt
+and cannot authorize that prompt.
+
 ## Evidence and limits
 
 On the current qualified SDK `0.3.337` / native `2.1.337` pair, included-only
@@ -30,8 +63,9 @@ prevents the same Claude plan login from drawing usage credits during automatic
 steps, retries, resume or a settings change, and the app cannot require
 server-side refusal before a billable action. The
 [Research 514 addendum](../../research/514-claude-agent-sdk-trusted-subscription-preflight-classifier.md#addendum-2026-12-22-included-only-turn-enforcement)
-records the controls, scope gaps and missing guarantee; the pre-prompt
-classifier refusals, including `billing_mode_unverifiable`, stand.
+records the controls, scope gaps and missing guarantee under the historical
+included-only criterion. The host-selected policy above admits account-managed
+credits and gates on auth provenance.
 
 The proof pins SDK `0.3.317` / native `2.1.317`, the retained control in
 [trusted-original qualification](claude-agent-sdk-trusted-qualification.md).

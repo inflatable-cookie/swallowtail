@@ -14,14 +14,50 @@ official Anthropic public documentation cited in §5.
 No live provider turn, account, credential, user data, paid call, release,
 waiver, public API change, or shared entry-asset edit occurred in this work.
 
-## 1 Problem and Integration Boundary
+## Claude plan source admission (task 443, 2026-12-22)
 
-An opt-in trusted Claude workspace session must refuse metered API-key or
-external-cloud billing before sending the first prompt at both `open` and
-`resume`, and must never invent a subscription-only success case when frozen
-SDK evidence cannot prove non-metered billing, while leaving the existing
-restricted `claude-agent.sdk` observation behaviour and native authentication
-options intact.
+The [host-selected Claude plan policy](../knowledge/operations/claude-agent-sdk-trusted-workspace.md#host-selected-claude-plan-policy)
+supersedes the included-only classifier criterion below. The pre-prompt
+evidence in §2 and the included-only control findings in the addendum still
+apply. The frozen account record cannot verify the effective native login or
+establish included-only billing. Usage credits managed by the selected
+account are compatible with verified Claude plan auth.
+
+The private v2 classifier accepts the existing `AccountInfo` input and a
+separate host result in `options.delegatedAuth`. Its closed fields describe
+the check's `phase`, verified auth `source`, and launch/account `binding`.
+Admission requires the current open or resume phase,
+`source: "native_claude_plan"`, `binding: "matched"`, and SDK backend
+`firstParty` with no disqualifying source evidence. The host verifies the
+actual native login against the exact launch and delegated credential scope,
+reference and audience, and against the selected account (the original
+account on resume). The delegated lease represents scoped authority, which
+alone cannot establish login provenance. Prepared integration must supply
+the verification from the host boundary and fail closed when it cannot.
+The classifier takes no identity or credential bytes and cannot verify the
+login itself.
+
+Definite SDK API-key, cloud and gateway evidence still disqualifies first.
+Legacy key sources and unverified token-source values remain uncertain.
+The optional init observation can disqualify a known source but cannot supply
+advance authority for streamed prompts. Host evidence for direct Console
+API auth, conflicting source or account drift gives a bounded refusal.
+Absent, malformed, wrong-phase or inconclusive host verification also
+refuses. Open-string subscription labels and credit state are outside the
+decision. `billing_mode_unverifiable` is retired for this policy.
+
+Offline fixtures cover both phases, including identical admission through
+changes in credits or allowance, verified host evidence that cannot override
+disallowed SDK sources, legacy/no-key uncertainty and non-custody. Sidecar
+stream fixtures exercise provider continuation and stop after mid-turn
+exhaustion. The source classifier remains private pending prepared integration.
+
+## 1 Original Problem and Integration Boundary
+
+The original opt-in criterion required a pre-prompt refusal for metered
+API-key and external-cloud billing at both `open` and `resume`. Admission
+required affirmative included-only proof from the frozen SDK. The classifier
+was separate from restricted `claude-agent.sdk` readiness.
 
 To stay separate from concurrent work on the shared sidecar entry asset
 (`claude-agent-sdk-sidecar.mjs`), this slice ships a standalone, zero-dependency,
@@ -53,7 +89,7 @@ and `apiKeySource` to presence booleans (`*Present`). Existing resume
 `system/init` checks run after the first prompt is queued. Neither proves
 subscription-only non-metered billing before the first prompt.
 
-## 3 Classifier Contract (`swallowtail-claude-subscription-preflight-v1`)
+## 3 Historical Classifier Contract (`swallowtail-claude-subscription-preflight-v1`)
 
 Entry point: `classifySubscriptionPreflight(account, options = {})`, where
 `options` accepts `{ phase?: "open" | "resume", systemInit?: unknown }`.
@@ -153,10 +189,9 @@ from `AccountInfo` (or `system/init`):
    `SDKSystemMessage` (`system/init`) arrives only after the first user turn is
    queued, so it cannot supply pre-prompt proof at `open` or `resume`.
 
-Until a future qualified SDK/native release exposes an explicit, frozen,
-pre-prompt billing-mode guarantee that excludes pay-as-you-go usage credits and
-overage, this classifier refuses `firstParty` non-metered-looking records with
-`billing_mode_unverifiable` (`category: "uncertain"`).
+Under the original included-only criterion, the classifier returned
+`billing_mode_unverifiable` (`category: "uncertain"`) for otherwise eligible
+`firstParty` records because this pre-prompt guarantee was unavailable.
 
 ## 5 Billing vs Distribution Distinction (Official Sources)
 
@@ -196,7 +231,7 @@ and unverifiable billing-mode records closed before the first prompt). It makes
 no legal or distribution claim and authorizes no third-party product
 distribution posture.
 
-## 6 Synthetic Verification
+## 6 Original Synthetic Verification
 
 Covered by `tests/claude_agent_sdk_subscription_preflight.rs` inside the
 existing `integration` test target:
@@ -213,7 +248,8 @@ existing `integration` test target:
 - legacy `ApiKeySource` (`user`, `project`, `org`, `temporary`, `oauth`) and
   open-string `tokenSource` (`ANTHROPIC_AUTH_TOKEN`, `claudeAi`, etc.) matrix
   proving bounded `uncertain` refusal without claiming proven metering;
-- missing, conflicting, malformed, and prototype-inherited fail-closed matrix;
+- missing, malformed and prototype-inherited inputs, including bounded
+  uncertainty for legacy OAuth/no-key combinations;
 - identifier-trap (`email`/`organization` throwing getters) and non-secret
   sentinel non-leakage verification with empty stderr check.
 
@@ -232,10 +268,14 @@ credential, runtime, default, release or repin change occurred.
 
 ### Decision
 
+This decision records the original included-only criterion. The
+[Claude plan source policy above](#claude-plan-source-admission-task-443-2026-12-22)
+supersedes its admission conclusion.
+
 No supported control on this pair lets an application require included-only
 server-side enforcement before any billable action throughout a turn. The
-existing preflight classifier still prevents API-key and external-cloud
-fallback; it does not prove that a Claude plan login cannot draw pay-as-you-go
+standalone preflight classifier refused API-key and external-cloud sources.
+The preflight could not prove that a Claude plan login cannot draw pay-as-you-go
 usage credits, and no SDK, native or request control can make Anthropic refuse
 that fallthrough before a model request. Anthropic's [Use the Claude Agent SDK
 with your Claude plan](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan)
@@ -254,7 +294,7 @@ limits; it does not exclude the usage-credit fallthrough under the same login.
 | Hooks and callbacks | `canUseTool` gates tools. The frozen hook list has `PreToolUse`, `UserPromptSubmit` and `PostToolBatch` but no pre-model-request billing hook (`sdk.d.ts:1046,1080`); `PostToolBatchHookSpecificOutput` only adds context (`sdk.d.ts:2869-2878`). | Tool or prompt approval cannot veto every model request inside the automatic multi-step loop, subagents or retries, or attest whether a request is included-plan or credit-billed. |
 | Automatic continuation | `Settings.autoContinueAtUsageLimit` waits for a claude.ai usage-limit reset and continues automatically (`sdk.d.ts:10485-10487`); both `2.1.337` binaries contain the `quota-auto-resume` state and re-prompt path. Official [costs](https://code.claude.com/docs/en/costs) says v2.1.234 or later can wait and continue after reset and managed settings control auto start. | It runs only after a usage limit stops the session. With usage credits enabled, official [usage credits](https://support.claude.com/en/articles/12429409-manage-usage-credits-for-paid-claude-plans) says the next request switches to pay-as-you-go and keeps working, so there is no stop/reset gate before the billable action. |
 | Usage report | Experimental read-only `usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET` (`sdk.d.ts:3470-3479`) reports session totals and plan limits, including `extra_usage.is_enabled`, `monthly_limit` and `used_credits` (`sdk.d.ts:7216-7285`); values can be null without profile scope. | Observation only, explicitly experimental, and not a precondition or server-enforced lock. State can change mid-turn and the call cannot block a request. |
-| Retries, resume and open | `SDKAPIRetryMessage` reports attempts (`sdk.d.ts:4017-4038`); `CLAUDE_CODE_MAX_RETRIES` and retry-watchdog environment controls change retry waits on `2.1.337`. `resume` starts a new `query()` lifecycle (`sdk.d.ts:2296-2301`); open and resume preflight still depend on `AccountInfo`. | Each retry is another billable-capable provider request. Resume is a new query budget lifecycle and may use a changed account credit setting. Open and resume classifier refusals remain valid but cannot prove included-only billing; no retry control selects included-only mode. |
+| Retries, resume and open | `SDKAPIRetryMessage` reports attempts (`sdk.d.ts:4017-4038`); `CLAUDE_CODE_MAX_RETRIES` and retry-watchdog environment controls change retry waits on `2.1.337`. `resume` starts a new `query()` lifecycle (`sdk.d.ts:2296-2301`); open and resume preflight still depend on `AccountInfo`. | Each retry is another billable-capable provider request. Resume is a new query budget lifecycle and may use a changed account credit setting. Preflight cannot prove included-only billing, and no retry control selects included-only mode. |
 
 **Exhaustion within a multi-step turn.** Official [agent loop](https://code.claude.com/docs/en/agent-sdk/agent-loop) states that tool results feed back to Claude and steps repeat until a response has no tool calls, without yielding control. When included usage is exhausted mid-turn with credits enabled, the next model request can draw credits under the same login. Rate-limit events, `maxBudgetUsd` and hooks arrive after or outside that request boundary, so none prevents the first billable action. With credits disabled, the documented pay-as-you-go switch does not apply, but the app cannot pin that account state or prove it before every request.
 
@@ -262,4 +302,4 @@ limits; it does not exclude the usage-credit fallthrough under the same login.
 
 ### Missing guarantee and unblock
 
-The missing guarantee is a server-enforced, session-bound included-only billing mode that refuses every model request at or beyond the included plan allowance without falling through to usage credits or overage, atomically across automatic tool steps, subagents, classifier calls, retries, settings changes, resume and open, plus a frozen pre-request or account signal that proves the mode is active. Anthropic would need to expose and document that mode (or an app-settable account prohibition on usage credits) with a dedicated server refusal, and a future qualified SDK/native pair would need frozen declarations and proof across those transitions. Until then `billing_mode_unverifiable` and every other Research 514 refusal stand; neither `DISABLE_EXTRA_USAGE_COMMAND` nor `autoContinueAtUsageLimit` qualifies as an included-only control.
+The missing guarantee is a server-enforced, session-bound included-only billing mode that refuses every model request at or beyond the included plan allowance without falling through to usage credits or overage, atomically across automatic tool steps, subagents, classifier calls, retries, settings changes, resume and open, plus a frozen pre-request or account signal that proves the mode is active. Anthropic would need to expose and document that mode (or an app-settable account prohibition on usage credits) with a dedicated server refusal, and a future qualified SDK/native pair would need frozen declarations and proof across those transitions. Neither `DISABLE_EXTRA_USAGE_COMMAND` nor `autoContinueAtUsageLimit` qualifies as an included-only control.

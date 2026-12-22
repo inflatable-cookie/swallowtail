@@ -917,6 +917,13 @@ def check_workflows():
             # the released binary predates task platform support.
             # swallowtail#320 keeps an explicit workflow_dispatch for manual
             # re-runs while the pull_request filter stays narrowed to SDK paths.
+            concurrency = (
+                "concurrency:\n"
+                "  group: sdk240-trusted-native-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}\n"
+                "  cancel-in-progress: true\n"
+            )
+            if concurrency not in text:
+                fail("trusted SDK workflow lost PR-scoped concurrency or dispatch isolation")
             pins_path = ROOT / "config" / "pins.env"
             if not pins_path.is_file():
                 fail("config/pins.env is missing")

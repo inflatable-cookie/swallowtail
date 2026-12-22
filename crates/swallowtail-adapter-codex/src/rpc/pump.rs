@@ -83,7 +83,7 @@ impl RpcConnection {
             TerminalStatus::Cancelled
         };
         if let Some(turn) = self.active_turn.lock_unpoisoned().take() {
-            turn.finish(terminal, cleanup);
+            turn.finish_on_pump_end(terminal, cleanup);
         }
         self.fail_pending(failure(
             "swallowtail.codex.app_server.connection_ended",
@@ -151,6 +151,13 @@ impl RpcConnection {
                 retained.pop_front();
             }
             retained.push_back(notification);
+        } else if self.strict_turn_observation() {
+            if method == "turn/completed" {
+                return Err(crate::turn_state::unexpected_terminal_notification());
+            }
+            if method == "model/rerouted" || (method == "error" && params.get("turnId").is_some()) {
+                return Err(crate::turn_state::unexpected_turn_notification());
+            }
         }
         Ok(())
     }

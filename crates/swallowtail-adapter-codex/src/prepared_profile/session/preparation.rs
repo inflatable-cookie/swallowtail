@@ -7,7 +7,8 @@ use crate::prepared_profile::plan::{
     model_route, require_driver, requirements,
 };
 use crate::prepared_profile::session_capabilities::{
-    session_capabilities, supports_harness_mode, supports_workspace_roots,
+    session_capabilities, supports_harness_mode, supports_strict_turn_observation,
+    supports_workspace_roots,
 };
 use crate::registered_tools::CodexRegisteredToolBinding;
 use crate::{CodexPreparedDriver, CodexPreparedIntegration, codex_bounded_workspace_capability};
@@ -52,9 +53,16 @@ pub(super) fn prepare_session(
         deadline,
         mut options,
         user_input_exchange,
+        strict_turn_observation,
         registered_tools,
         selected_skill,
     } = parts;
+    if strict_turn_observation && !supports_strict_turn_observation(prepared) {
+        return Err(failure(
+            "swallowtail.codex.preparation.turn_observation_version_unsupported",
+            "Codex strict turn observation requires exact qualified app-server version 0.179.0",
+        ));
+    }
     // Registered declarations replace the session's tool set outright, so one
     // dynamic tool name can never mean two different things on the wire.
     let registered = match registered_tools {
@@ -144,6 +152,7 @@ pub(super) fn prepare_session(
         .with_options(options);
     Ok(CodexPreparedSession {
         kind,
+        strict_turn_observation,
         registered,
         selected_skill,
         evidence: CodexPreparedEvidence::from_prepared_with_activity_profile(

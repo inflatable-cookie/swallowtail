@@ -161,3 +161,11 @@ pub(super) fn supports_harness_mode(prepared: &CodexPreparedIntegration) -> bool
         && semver::Version::parse(prepared.observation().version().version().as_str())
             .is_ok_and(|version| version >= PLAN_MODE_MINIMUM_VERSION)
 }
+
+pub(super) fn supports_strict_turn_observation(prepared: &CodexPreparedIntegration) -> bool {
+    matches!(
+        prepared.observation().compatibility(),
+        InstalledExecutableCompatibility::Qualified(_)
+    ) && prepared.observation().version().version().as_str()
+        == crate::selection::CODEX_APP_SERVER_LATEST_QUALIFIED_VERSION
+}

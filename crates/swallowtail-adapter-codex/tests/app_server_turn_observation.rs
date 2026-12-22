@@ -1,0 +1,1095 @@
+//! Scripted stdio driver integration tests for opt-in Codex `0.179.0` strict
+//! turn observation (`CodexAppServerDriver::with_strict_turn_observation` and
+//! `CodexSessionProfileInput::with_strict_turn_observation`).
+//!
+//! Exercises the real `CodexAppServerDriver` -> `RpcConnection` + pump ->
+//! `PendingSessionOpen` -> `CodexSessionHandle` -> `ActiveTurn` path over
+//! scripted stdio without live providers, credentials, or consumer changes.
+
+use crate::support::{
+    FakeProcessService, app_server_plan_for_version, app_server_session_agreement, close_session,
+    host_services, session_resume_binding, working_resource,
+};
+use futures_executor::block_on;
+use futures_util::StreamExt;
+use serde_json::{Value, json};
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use swallowtail_adapter_codex::{
+    CODEX_CLI_AXIS, CodexAppServerDriver, CodexModelSelection, CodexPreparationInput,
+    CodexPreparationProbe, CodexPreparedDriver, CodexSessionProfileInput,
+    codex_chatgpt_subscription_access_profile, prepare_codex,
+};
+use swallowtail_core::{
+    AccessProfileId, AccessStatus, ConfiguredInstanceId, CredentialState, DriverRole,
+    EndpointAuthorization, EntitlementState, ExecutionHostId, FailureKind, InstanceRevision,
+    InstanceTargetRef, InterfaceVersionAxis, ModelId, ModelRouteId, ModelRouteRevision,
+    RuntimeReadiness, SessionAccessPolicy, SupportAuthority,
+};
+use swallowtail_runtime::{
+    BoxFuture, CancellationAcknowledgement, CleanupOutcome, Deadline, DiscoveryCancellation,
+    EnvironmentRef, ExecutableRef, InstalledExecutableTarget, InteractiveSessionDriver,
+    MonotonicInstant, OpenSessionRequest, OperationContent, PreparedAccessEvidence, ProcessExit,
+    ProcessHandle, ProcessInputChunk, ProcessOutputChunk, ProcessOutputStream, ProcessRequest,
+    ProcessService, RequestId, ResumeSessionRequest, RuntimeEventKind, RuntimeFailure,
+    RuntimeTurnId, ScopeId, SessionOptions, TerminalStatus, TurnRequest, WorkingResourceRef,
+};
+
+const QUALIFIED_0_179_0: &str = "0.179.0";
+const DEFAULT_PLANNED_MODEL: &str = "gpt-5.4-mini";
+
+struct TurnScript {
+    turn_id: String,
+    notifications: Vec<Value>,
+    disconnect_after: bool,
+    hold_open: bool,
+}
+
+impl TurnScript {
+    fn new(turn_id: &str, notifications: Vec<Value>) -> Self {
+        Self {
+            turn_id: turn_id.to_owned(),
+            notifications,
+            disconnect_after: false,
+            hold_open: false,
+        }
+    }
+
+    fn disconnect_after(mut self) -> Self {
+        self.disconnect_after = true;
+        self
+    }
+
+    fn hold_open(mut self) -> Self {
+        self.hold_open = true;
+        self
+    }
+}
+
+struct ScriptedStrictState {
+    thread_start_response: Value,
+    thread_resume_response: Option<Value>,
+    turns: Mutex<VecDeque<TurnScript>>,
+    messages: Mutex<Vec<Value>>,
+    output: Mutex<VecDeque<ProcessOutputChunk>>,
+    input: Mutex<Vec<u8>>,
+    closed: AtomicBool,
+    forced: AtomicBool,
+    waited: AtomicBool,
+    started: AtomicBool,
+}
+
+impl ScriptedStrictState {
+    fn new(thread_model: &str, turns: Vec<TurnScript>) -> Self {
+        Self {
+            thread_start_response: json!({
+                "thread": {"id": "thread-strict-1"},
+                "model": thread_model,
+                "modelProvider": "openai"
+            }),
+            thread_resume_response: None,
+            turns: Mutex::new(turns.into()),
+            messages: Mutex::new(Vec::new()),
+            output: Mutex::new(VecDeque::new()),
+            input: Mutex::new(Vec::new()),
+            closed: AtomicBool::new(false),
+            forced: AtomicBool::new(false),
+            waited: AtomicBool::new(false),
+            started: AtomicBool::new(false),
+        }
+    }
+
+    fn with_thread_start_response(mut self, response: Value) -> Self {
+        self.thread_start_response = response;
+        self
+    }
+
+    fn with_thread_resume_response(mut self, response: Value) -> Self {
+        self.thread_resume_response = Some(response);
+        self
+    }
+
+    fn push(&self, message: Value) {
+        let mut bytes = serde_json::to_vec(&message).expect("fixture JSON serializes");
+        bytes.push(b'\n');
+        self.output
+            .lock()
+            .expect("output lock")
+            .push_back(ProcessOutputChunk::new(ProcessOutputStream::Stdout, bytes));
+    }
+
+    fn started(&self) -> bool {
+        self.started.load(Ordering::SeqCst)
+    }
+
+    fn methods(&self) -> Vec<String> {
+        self.messages
+            .lock()
+            .expect("messages lock")
+            .iter()
+            .filter_map(|msg| msg.get("method")?.as_str().map(str::to_owned))
+            .collect()
+    }
+
+    fn turn_start_count(&self) -> usize {
+        self.methods()
+            .iter()
+            .filter(|method| method.as_str() == "turn/start")
+            .count()
+    }
+}
+
+struct ScriptedStrictServer {
+    state: Arc<ScriptedStrictState>,
+}
+
+impl ScriptedStrictServer {
+    fn new(state: ScriptedStrictState) -> (Arc<Self>, Arc<ScriptedStrictState>) {
+        let state = Arc::new(state);
+        (
+            Arc::new(Self {
+                state: Arc::clone(&state),
+            }),
+            state,
+        )
+    }
+}
+
+impl ProcessService for ScriptedStrictServer {
+    fn start(
+        &self,
+        _scope: ScopeId,
+        _request: ProcessRequest,
+    ) -> BoxFuture<'static, Result<Box<dyn ProcessHandle>, RuntimeFailure>> {
+        self.state.started.store(true, Ordering::SeqCst);
+        let handle = ScriptedStrictHandle {
+            state: Arc::clone(&self.state),
+        };
+        Box::pin(async move { Ok(Box::new(handle) as Box<dyn ProcessHandle>) })
+    }
+}
+
+struct ScriptedStrictHandle {
+    state: Arc<ScriptedStrictState>,
+}
+
+impl ScriptedStrictHandle {
+    fn respond(&self, message: &Value) {
+        let Some(method) = message.get("method").and_then(Value::as_str) else {
+            return;
+        };
+        let Some(id) = message.get("id").and_then(Value::as_u64) else {
+            return;
+        };
+        match method {
+            "initialize" => self.state.push(json!({
+                "id": id,
+                "result": {
+                    "codexHome": "/private/codex-home",
+                    "platformFamily": "unix",
+                    "platformOs": "macos",
+                    "userAgent": "fixture"
+                }
+            })),
+            "thread/start" => self.state.push(json!({
+                "id": id,
+                "result": self.state.thread_start_response.clone()
+            })),
+            "thread/resume" => {
+                let result = self
+                    .state
+                    .thread_resume_response
+                    .clone()
+                    .unwrap_or_else(|| self.state.thread_start_response.clone());
+                self.state.push(json!({
+                    "id": id,
+                    "result": result
+                }));
+            }
+            "turn/start" => {
+                let script = self
+                    .state
+                    .turns
+                    .lock()
+                    .expect("turns lock")
+                    .pop_front()
+                    .expect("scripted turn available");
+                self.state.push(json!({
+                    "id": id,
+                    "result": {"turn": {"id": script.turn_id}}
+                }));
+                for notification in script.notifications {
+                    self.state.push(notification);
+                }
+                if script.disconnect_after {
+                    self.state.closed.store(true, Ordering::SeqCst);
+                }
+                let _ = script.hold_open;
+            }
+            "turn/interrupt" => {
+                let thread_id = message["params"]["threadId"]
+                    .as_str()
+                    .unwrap_or("thread-strict-1");
+                let turn_id = message["params"]["turnId"].as_str().unwrap_or("turn-1");
+                self.state.push(json!({"id": id, "result": {}}));
+                self.state.push(json!({
+                    "method": "turn/completed",
+                    "params": {
+                        "threadId": thread_id,
+                        "turn": {"id": turn_id, "items": [], "status": "interrupted"}
+                    }
+                }));
+            }
+            _ => {}
+        }
+    }
+}
+
+impl ProcessHandle for ScriptedStrictHandle {
+    fn write_stdin(&self, chunk: ProcessInputChunk) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
+        let mut input = self.state.input.lock().expect("input lock");
+        input.extend_from_slice(chunk.bytes());
+        let mut lines = Vec::new();
+        while let Some(newline) = input.iter().position(|byte| *byte == b'\n') {
+            lines.push(input.drain(..=newline).collect::<Vec<_>>());
+        }
+        drop(input);
+        for line in lines {
+            let message: Value = serde_json::from_slice(&line).expect("driver sends valid JSONL");
+            self.state
+                .messages
+                .lock()
+                .expect("messages lock")
+                .push(message.clone());
+            self.respond(&message);
+        }
+        Box::pin(async { Ok(()) })
+    }
+
+    fn close_stdin(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
+        self.state.closed.store(true, Ordering::SeqCst);
+        Box::pin(async { Ok(()) })
+    }
+
+    fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
+        Box::pin(async move {
+            loop {
+                if let Some(chunk) = self.state.output.lock().expect("output lock").pop_front() {
+                    return Ok(Some(chunk));
+                }
+                if self.state.closed.load(Ordering::SeqCst)
+                    || self.state.forced.load(Ordering::SeqCst)
+                {
+                    return Ok(None);
+                }
+                thread::sleep(std::time::Duration::from_millis(5));
+            }
+        })
+    }
+
+    fn request_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
+        self.state.closed.store(true, Ordering::SeqCst);
+        Box::pin(async { Ok(()) })
+    }
+
+    fn force_stop(&self) -> BoxFuture<'_, Result<(), RuntimeFailure>> {
+        self.state.forced.store(true, Ordering::SeqCst);
+        Box::pin(async { Ok(()) })
+    }
+
+    fn wait(&self) -> BoxFuture<'_, Result<ProcessExit, RuntimeFailure>> {
+        self.state.waited.store(true, Ordering::SeqCst);
+        Box::pin(async { Ok(ProcessExit::new(true, Some(0))) })
+    }
+}
+
+fn plan_for(version: &str) -> swallowtail_core::PreflightPlan {
+    app_server_plan_for_version(
+        DriverRole::InteractiveSession,
+        ExecutionHostId::new("host.local").expect("host id"),
+        ConfiguredInstanceId::new("codex.app-server.local").expect("instance id"),
+        InstanceTargetRef::new("codex-app-server-executable").expect("target"),
+        version,
+        [],
+        [],
+    )
+}
+
+fn strict_driver() -> CodexAppServerDriver {
+    CodexAppServerDriver::new(EnvironmentRef::new("codex-saved-login").expect("env"))
+        .with_strict_turn_observation()
+}
+
+fn standard_driver() -> CodexAppServerDriver {
+    CodexAppServerDriver::new(EnvironmentRef::new("codex-saved-login").expect("env"))
+}
+
+fn open_request(id: &str) -> OpenSessionRequest {
+    OpenSessionRequest::new(
+        RequestId::new(id).expect("request id"),
+        working_resource(),
+        None,
+        app_server_session_agreement(SessionAccessPolicy::read_only()),
+    )
+}
+
+fn turn_request(id: &str, prompt: &str) -> TurnRequest {
+    TurnRequest::new(
+        RuntimeTurnId::new(id).expect("turn id"),
+        OperationContent::new(prompt).expect("prompt"),
+    )
+}
+
+#[test]
+fn strict_turn_observation_rejects_non_0_179_0_before_process_start() {
+    let (process, state) =
+        ScriptedStrictServer::new(ScriptedStrictState::new(DEFAULT_PLANNED_MODEL, Vec::new()));
+    let err = block_on(strict_driver().open_session(
+        plan_for("0.174.0"),
+        open_request("strict-old-version"),
+        host_services(process),
+    ))
+    .err()
+    .expect("0.174.0 must be rejected before spawn");
+    assert_eq!(
+        err.diagnostic().code(),
+        "swallowtail.codex.app_server.turn_observation_version_unsupported"
+    );
+    assert!(!state.started(), "rejected version must not spawn process");
+}
+
+#[test]
+fn prepared_session_strict_turn_observation_gates_exact_0_179_0_and_forwards_driver() {
+    let probe_services = |version_line: &str| {
+        let (process, _state) = FakeProcessService::completed(version_line);
+        host_services(process)
+            .with_time(Arc::new(swallowtail_testkit::FakeClock::at(0)))
+            .with_working_resource(
+                swallowtail_testkit::RecordingHostServices::default()
+                    .services()
+                    .working_resource()
+                    .expect("working resource")
+                    .clone(),
+            )
+    };
+    let prepare_for = |version_line: &str| {
+        let services = probe_services(version_line);
+        let profile = codex_chatgpt_subscription_access_profile(
+            AccessProfileId::new("codex.chatgpt.subscription").expect("profile"),
+        );
+        let status = AccessStatus::new(
+            profile.id().clone(),
+            CredentialState::Ready,
+            EntitlementState::Available,
+            EndpointAuthorization::Allowed,
+            RuntimeReadiness::Ready,
+            SupportAuthority::ProviderSupported,
+        );
+        let input = CodexPreparationInput::new(
+            CodexPreparedDriver::AppServer,
+            ConfiguredInstanceId::new("codex.app-server.strict").expect("instance"),
+            InstanceRevision::new("rev-1").expect("rev"),
+            ExecutionHostId::new("host.local").expect("host id"),
+            InstalledExecutableTarget::new(
+                ExecutableRef::new("/usr/local/bin/codex").expect("exe"),
+                InterfaceVersionAxis::new(CODEX_CLI_AXIS).expect("axis"),
+            ),
+            EnvironmentRef::new("codex-saved-login").expect("env"),
+            profile,
+            PreparedAccessEvidence::caller_asserted(status),
+        );
+        let probe = CodexPreparationProbe::new(
+            RequestId::new("probe-strict").expect("req"),
+            ScopeId::new("probe-strict-scope").expect("scope"),
+            Deadline::at(MonotonicInstant::from_ticks(1_000)),
+            DiscoveryCancellation::new(),
+        );
+        block_on(prepare_codex(input, probe, services)).expect("preparation succeeds")
+    };
+
+    let make_profile = |req: &str| {
+        CodexSessionProfileInput::new(
+            RequestId::new(req).expect("req"),
+            CodexModelSelection::new(
+                ModelRouteId::new("route.gpt-5.4").expect("route"),
+                ModelRouteRevision::new("rev-1").expect("rev"),
+                ModelId::new(DEFAULT_PLANNED_MODEL).expect("model"),
+            ),
+            WorkingResourceRef::new("workspace.main").expect("workspace"),
+            None,
+            SessionOptions::default(),
+        )
+        .with_strict_turn_observation()
+    };
+
+    // 0.174.0 fails preparation before any spawn.
+    let prepared_old = prepare_for("codex-cli 0.174.0\n");
+    let err = prepared_old
+        .prepare_read_only_session(make_profile("prep-old"))
+        .expect_err("0.174.0 must fail strict turn observation preparation");
+    assert_eq!(
+        err.diagnostic().safe().code(),
+        "swallowtail.codex.preparation.turn_observation_version_unsupported"
+    );
+
+    // Unverified newer 0.179.1 also fails preparation.
+    let prepared_newer = prepare_for("codex-cli 0.179.1\n");
+    let err = prepared_newer
+        .prepare_read_only_session(make_profile("prep-newer"))
+        .expect_err("unverified 0.179.1 must fail strict turn observation preparation");
+    assert_eq!(
+        err.diagnostic().safe().code(),
+        "swallowtail.codex.preparation.turn_observation_version_unsupported"
+    );
+
+    // Exact 0.179.0 succeeds and marks strict_turn_observation() == true.
+    let prepared_exact = prepare_for("codex-cli 0.179.0\n");
+    let session = prepared_exact
+        .prepare_read_only_session(make_profile("prep-exact"))
+        .expect("exact 0.179.0 prepares strict turn observation");
+    assert!(session.strict_turn_observation());
+}
+
+#[test]
+fn strict_effective_model_drift_fails_closed_on_open_and_resume_with_clean_teardown() {
+    // 1. thread/start returns substituted model.
+    let (process, state) =
+        ScriptedStrictServer::new(ScriptedStrictState::new("gpt-5.3-codex", Vec::new()));
+    let services = host_services(process);
+    let err = block_on(strict_driver().open_session(
+        plan_for(QUALIFIED_0_179_0),
+        open_request("strict-drift-open"),
+        services,
+    ))
+    .err()
+    .expect("drifted model on thread/start must fail closed");
+    assert_eq!(
+        err.diagnostic().code(),
+        "swallowtail.codex.app_server.effective_model_drift"
+    );
+    assert_eq!(
+        err.diagnostic().failure_classification().kind(),
+        FailureKind::ModelUnavailable
+    );
+    assert_eq!(state.turn_start_count(), 0);
+    assert!(state.forced.load(Ordering::SeqCst));
+    assert!(state.waited.load(Ordering::SeqCst));
+
+    // 2. thread/resume omits model field -> also fails closed.
+    let plan = plan_for(QUALIFIED_0_179_0);
+    let binding = session_resume_binding(&plan, "thread-strict-1");
+    let (process, state) = ScriptedStrictServer::new(
+        ScriptedStrictState::new(DEFAULT_PLANNED_MODEL, Vec::new())
+            .with_thread_resume_response(json!({"thread": {"id": "thread-strict-1"}})),
+    );
+    let err = block_on(strict_driver().resume_session(
+        plan,
+        ResumeSessionRequest::new(
+            RequestId::new("strict-drift-resume").expect("req"),
+            binding,
+            working_resource(),
+            None,
+            app_server_session_agreement(SessionAccessPolicy::read_only()),
+        ),
+        host_services(process),
+    ))
+    .err()
+    .expect("missing model on thread/resume must fail closed");
+    assert_eq!(
+        err.diagnostic().code(),
+        "swallowtail.codex.app_server.effective_model_drift"
+    );
+    assert_eq!(state.turn_start_count(), 0);
+}
+
+#[test]
+fn strict_mid_stream_reroute_fails_without_output_and_preserves_subsequent_reuse() {
+    let (process, state) = ScriptedStrictServer::new(ScriptedStrictState::new(
+        DEFAULT_PLANNED_MODEL,
+        vec![
+            TurnScript::new(
+                "turn-rerouted-1",
+                vec![
+                    json!({
+                        "method": "turn/started",
+                        "params": {
+                            "threadId": "thread-strict-1",
+                            "turn": {"id": "turn-rerouted-1", "items": [], "status": "inProgress"}
+                        }
+                    }),
+                    json!({
+                        "method": "item/agentMessage/delta",
+                        "params": {
+                            "threadId": "thread-strict-1",
+                            "turnId": "turn-rerouted-1",
+                            "itemId": "item-1",
+                            "delta": "early delta"
+                        }
+                    }),
+                    json!({
+                        "method": "model/rerouted",
+                        "params": {
+                            "threadId": "thread-strict-1",
+                            "turnId": "turn-rerouted-1",
+                            "fromModel": DEFAULT_PLANNED_MODEL,
+                            "toModel": "gpt-5.3-codex",
+                            "reason": "highRiskCyberActivity"
+                        }
+                    }),
+                    json!({
+                        "method": "item/completed",
+                        "params": {
+                            "threadId": "thread-strict-1",
+                            "turnId": "turn-rerouted-1",
+                            "completedAtMs": 1,
+                            "item": {
+                                "id": "item-1",
+                                "type": "agentMessage",
+                                "text": "rerouted fallback text"
+                            }
+                        }
+                    }),
+                    json!({
+                        "method": "turn/completed",
+                        "params": {
+                            "threadId": "thread-strict-1",
+                            "turn": {"id": "turn-rerouted-1", "items": [], "status": "completed"}
+                        }
+                    }),
+                ],
+            ),
+            TurnScript::new(
+                "turn-clean-2",
+                vec![
+                    json!({
+                        "method": "turn/started",
+                        "params": {
+                            "threadId": "thread-strict-1",
+                            "turn": {"id": "turn-clean-2", "items": [], "status": "inProgress"}
+                        }
+                    }),
+                    json!({
+                        "method": "item/completed",
+                        "params": {
+                            "threadId": "thread-strict-1",
+                            "turnId": "turn-clean-2",
+                            "completedAtMs": 2,
+                            "item": {
+                                "id": "item-2",
+                                "type": "agentMessage",
+                                "text": "verified clean output"
+                            }
+                        }
+                    }),
+                    json!({
+                        "method": "turn/completed",
+                        "params": {
+                            "threadId": "thread-strict-1",
+                            "turn": {"id": "turn-clean-2", "items": [], "status": "completed"}
+                        }
+                    }),
+                ],
+            ),
+        ],
+    ));
+    let services = host_services(process);
+    let mut session = block_on(strict_driver().open_session(
+        plan_for(QUALIFIED_0_179_0),
+        open_request("strict-mid-reroute"),
+        services.clone(),
+    ))
+    .expect("session opens");
+
+    // Turn 1: mid-stream reroute fails closed with no output and no fallback retry.
+    let mut turn1 = block_on(session.start_turn(turn_request("t1", "first"), services.clone()))
+        .expect("turn 1 starts");
+    let mut events1 = turn1.take_events().expect("events");
+    let terminal1 = block_on(turn1.take_terminal_outcome().expect("terminal"));
+    let TerminalStatus::ProviderFailed(diagnostic) = terminal1.status() else {
+        panic!("expected ProviderFailed, got {:?}", terminal1.status());
+    };
+    assert_eq!(
+        diagnostic.code(),
+        "swallowtail.codex.app_server.model_rerouted"
+    );
+    assert!(terminal1.output().is_none());
+    let saw_output_available = block_on(async move {
+        let mut found = false;
+        while let Some(event) = events1.next().await {
+            if event.expect("valid").kind() == &RuntimeEventKind::OutputAvailable {
+                found = true;
+            }
+        }
+        found
+    });
+    assert!(!saw_output_available);
+    assert_eq!(state.turn_start_count(), 1, "no automatic fallback retry");
+    assert_eq!(block_on(turn1.close()), CleanupOutcome::NotApplicable);
+
+    // Turn 2: subsequent clean turn reuses the session normally.
+    let mut turn2 = block_on(session.start_turn(turn_request("t2", "second"), services.clone()))
+        .expect("turn 2 starts");
+    let terminal2 = block_on(turn2.take_terminal_outcome().expect("terminal"));
+    assert_eq!(terminal2.status(), &TerminalStatus::Completed);
+    assert_eq!(
+        terminal2.output().map(|content| content.as_str()),
+        Some("verified clean output")
+    );
+    assert_eq!(block_on(turn2.close()), CleanupOutcome::NotApplicable);
+    assert_eq!(
+        block_on(close_session(session, services)),
+        CleanupOutcome::Clean
+    );
+}
+
+#[test]
+fn strict_unrelated_ids_and_duplicate_or_out_of_order_terminal_fail_closed() {
+    // 1. Unrelated turnId on turn/completed fails closed.
+    let (process, _state) = ScriptedStrictServer::new(ScriptedStrictState::new(
+        DEFAULT_PLANNED_MODEL,
+        vec![TurnScript::new(
+            "turn-active-1",
+            vec![
+                json!({
+                    "method": "turn/started",
+                    "params": {
+                        "threadId": "thread-strict-1",
+                        "turn": {"id": "turn-active-1", "items": [], "status": "inProgress"}
+                    }
+                }),
+                json!({
+                    "method": "item/completed",
+                    "params": {
+                        "threadId": "thread-strict-1",
+                        "turnId": "turn-active-1",
+                        "completedAtMs": 1,
+                        "item": {"id": "item-1", "type": "agentMessage", "text": "unconfirmed"}
+                    }
+                }),
+                json!({
+                    "method": "turn/completed",
+                    "params": {
+                        "threadId": "thread-strict-1",
+                        "turn": {"id": "turn-other", "items": [], "status": "completed"}
+                    }
+                }),
+            ],
+        )],
+    ));
+    let services = host_services(process);
+    let mut session = block_on(strict_driver().open_session(
+        plan_for(QUALIFIED_0_179_0),
+        open_request("strict-unrelated-turn"),
+        services.clone(),
+    ))
+    .expect("session opens");
+    let mut turn = block_on(session.start_turn(turn_request("t1", "prompt"), services.clone()))
+        .expect("turn starts");
+    let terminal = block_on(turn.take_terminal_outcome().expect("terminal"));
+    let TerminalStatus::RuntimeFailed(diagnostic) = terminal.status() else {
+        panic!(
+            "unrelated turn/completed must fail as RuntimeFailed, got {:?}",
+            terminal.status()
+        );
+    };
+    assert_eq!(
+        diagnostic.code(),
+        "swallowtail.codex.app_server.turn_id_mismatch"
+    );
+    assert!(terminal.output().is_none());
+    assert_eq!(block_on(turn.close()), CleanupOutcome::NotApplicable);
+    assert_eq!(
+        block_on(close_session(session, services)),
+        CleanupOutcome::Clean
+    );
+
+    // 2. Duplicate turn/completed after completion poisons the connection so
+    //    subsequent turns cannot run on a desynchronized stream.
+    let (process, state) = ScriptedStrictServer::new(ScriptedStrictState::new(
+        DEFAULT_PLANNED_MODEL,
+        vec![TurnScript::new(
+            "turn-dup-1",
+            vec![
+                json!({
+                    "method": "turn/started",
+                    "params": {
+                        "threadId": "thread-strict-1",
+                        "turn": {"id": "turn-dup-1", "items": [], "status": "inProgress"}
+                    }
+                }),
+                json!({
+                    "method": "item/completed",
+                    "params": {
+                        "threadId": "thread-strict-1",
+                        "turnId": "turn-dup-1",
+                        "completedAtMs": 1,
+                        "item": {"id": "item-1", "type": "agentMessage", "text": "first answer"}
+                    }
+                }),
+                json!({
+                    "method": "turn/completed",
+                    "params": {
+                        "threadId": "thread-strict-1",
+                        "turn": {"id": "turn-dup-1", "items": [], "status": "completed"}
+                    }
+                }),
+                json!({
+                    "method": "turn/completed",
+                    "params": {
+                        "threadId": "thread-strict-1",
+                        "turn": {"id": "turn-dup-1", "items": [], "status": "completed"}
+                    }
+                }),
+            ],
+        )],
+    ));
+    let services = host_services(process);
+    let mut session = block_on(strict_driver().open_session(
+        plan_for(QUALIFIED_0_179_0),
+        open_request("strict-dup-terminal"),
+        services.clone(),
+    ))
+    .expect("session opens");
+    let mut turn1 = block_on(session.start_turn(turn_request("t1", "first"), services.clone()))
+        .expect("turn 1 starts");
+    let terminal1 = block_on(turn1.take_terminal_outcome().expect("terminal"));
+    assert_eq!(terminal1.status(), &TerminalStatus::Completed);
+    assert_eq!(block_on(turn1.close()), CleanupOutcome::NotApplicable);
+
+    // Wait briefly for the pump to consume the duplicate turn/completed frame.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    while !state.waited.load(Ordering::SeqCst) && std::time::Instant::now() < deadline {
+        thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let next_err = block_on(session.start_turn(turn_request("t2", "second"), services.clone()))
+        .err()
+        .expect("desynchronized connection must refuse subsequent turn");
+    assert_eq!(
+        next_err.diagnostic().code(),
+        "swallowtail.codex.app_server.connection_closed"
+    );
+    assert_eq!(
+        block_on(close_session(session, services)),
+        CleanupOutcome::Clean
+    );
+}
+
+#[test]
+fn strict_quota_entitlement_retryable_and_missing_terminal_over_transport() {
+    // 1. Quota (gatewaySpendLimitExceeded) + retryable notification + entitlement.
+    let (process, _state) = ScriptedStrictServer::new(ScriptedStrictState::new(
+        DEFAULT_PLANNED_MODEL,
+        vec![
+            TurnScript::new(
+                "turn-quota",
+                vec![
+                    json!({
+                        "method": "error",
+                        "params": {
+                            "threadId": "thread-strict-1",
+                            "turnId": "turn-quota",
+                            "willRetry": false,
+                            "error": {
+                                "message": "private gateway budget detail",
+                                "codexErrorInfo": "gatewaySpendLimitExceeded"
+                            }
+                        }
+                    }),
+                    json!({
+                        "method": "turn/completed",
+                        "params": {
+                            "threadId": "thread-strict-1",
+                            "turn": {"id": "turn-quota", "items": [], "status": "failed"}
+                        }
+                    }),
+                ],
+            ),
+            TurnScript::new(
+                "turn-retryable",
+                vec![
+                    json!({
+                        "method": "error",
+                        "params": {
+                            "threadId": "thread-strict-1",
+                            "turnId": "turn-retryable",
+                            "willRetry": true,
+                            "error": {
+                                "message": "transient rate limit",
+                                "codexErrorInfo": "rateLimitExceeded"
+                            }
+                        }
+                    }),
+                    json!({
+                        "method": "item/completed",
+                        "params": {
+                            "threadId": "thread-strict-1",
+                            "turnId": "turn-retryable",
+                            "completedAtMs": 2,
+                            "item": {"id": "item-2", "type": "agentMessage", "text": "after retry"}
+                        }
+                    }),
+                    json!({
+                        "method": "turn/completed",
+                        "params": {
+                            "threadId": "thread-strict-1",
+                            "turn": {"id": "turn-retryable", "items": [], "status": "completed"}
+                        }
+                    }),
+                ],
+            ),
+            TurnScript::new(
+                "turn-entitlement",
+                vec![json!({
+                    "method": "turn/completed",
+                    "params": {
+                        "threadId": "thread-strict-1",
+                        "turn": {
+                            "id": "turn-entitlement",
+                            "items": [],
+                            "status": "failed",
+                            "error": {
+                                "message": "private entitlement detail",
+                                "codexErrorInfo": "policyCapacityUnavailable"
+                            }
+                        }
+                    }
+                })],
+            ),
+            TurnScript::new(
+                "turn-missing-terminal",
+                vec![json!({
+                    "method": "item/completed",
+                    "params": {
+                        "threadId": "thread-strict-1",
+                        "turnId": "turn-missing-terminal",
+                        "completedAtMs": 4,
+                        "item": {"id": "item-4", "type": "agentMessage", "text": "unconfirmed"}
+                    }
+                })],
+            )
+            .disconnect_after(),
+        ],
+    ));
+    let services = host_services(process);
+    let mut session = block_on(strict_driver().open_session(
+        plan_for(QUALIFIED_0_179_0),
+        open_request("strict-classifications"),
+        services.clone(),
+    ))
+    .expect("session opens");
+
+    // Quota turn
+    let mut t1 = block_on(session.start_turn(turn_request("t1", "q"), services.clone())).unwrap();
+    let out1 = block_on(t1.take_terminal_outcome().unwrap());
+    let TerminalStatus::ProviderFailed(diag1) = out1.status() else {
+        panic!("expected quota ProviderFailed");
+    };
+    assert_eq!(diag1.code(), "swallowtail.codex.app_server.quota_exceeded");
+    assert_eq!(
+        diag1.failure_classification().kind(),
+        FailureKind::QuotaExhausted
+    );
+    assert!(!diag1.message().contains("private gateway budget detail"));
+    assert!(out1.output().is_none());
+    assert_eq!(block_on(t1.close()), CleanupOutcome::NotApplicable);
+
+    // Retryable turn succeeds
+    let mut t2 = block_on(session.start_turn(turn_request("t2", "r"), services.clone())).unwrap();
+    let out2 = block_on(t2.take_terminal_outcome().unwrap());
+    assert_eq!(out2.status(), &TerminalStatus::Completed);
+    assert_eq!(out2.output().map(|c| c.as_str()), Some("after retry"));
+    assert_eq!(block_on(t2.close()), CleanupOutcome::NotApplicable);
+
+    // Entitlement turn
+    let mut t3 = block_on(session.start_turn(turn_request("t3", "e"), services.clone())).unwrap();
+    let out3 = block_on(t3.take_terminal_outcome().unwrap());
+    let TerminalStatus::ProviderFailed(diag3) = out3.status() else {
+        panic!("expected entitlement ProviderFailed");
+    };
+    assert_eq!(
+        diag3.code(),
+        "swallowtail.codex.app_server.entitlement_denied"
+    );
+    assert_eq!(
+        diag3.failure_classification().kind(),
+        FailureKind::EntitlementUnavailable
+    );
+    assert!(!diag3.message().contains("private entitlement detail"));
+    assert!(out3.output().is_none());
+    assert_eq!(block_on(t3.close()), CleanupOutcome::NotApplicable);
+
+    // Missing terminal turn
+    let mut t4 = block_on(session.start_turn(turn_request("t4", "m"), services.clone())).unwrap();
+    let out4 = block_on(t4.take_terminal_outcome().unwrap());
+    let TerminalStatus::HostFailed(diag4) = out4.status() else {
+        panic!("expected missing terminal HostFailed");
+    };
+    assert_eq!(
+        diag4.code(),
+        "swallowtail.codex.app_server.missing_terminal_evidence"
+    );
+    assert!(out4.output().is_none());
+    assert_eq!(block_on(t4.close()), CleanupOutcome::NotApplicable);
+    assert_eq!(
+        block_on(close_session(session, services)),
+        CleanupOutcome::Clean
+    );
+}
+
+#[test]
+fn strict_account_invalidation_while_active_fails_turn_and_blocks_next_turn_without_identifiers() {
+    let (process, state) = ScriptedStrictServer::new(ScriptedStrictState::new(
+        DEFAULT_PLANNED_MODEL,
+        vec![TurnScript::new(
+            "turn-account-invalid",
+            vec![
+                json!({
+                    "method": "item/completed",
+                    "params": {
+                        "threadId": "thread-strict-1",
+                        "turnId": "turn-account-invalid",
+                        "completedAtMs": 1,
+                        "item": {"id": "item-1", "type": "agentMessage", "text": "stale output"}
+                    }
+                }),
+                json!({
+                    "method": "account/updated",
+                    "params": {
+                        "authMode": "apikey",
+                        "planType": "team",
+                        "email": "sensitive.user@example.com",
+                        "userId": "user_01J_PRIVATE"
+                    }
+                }),
+                json!({
+                    "method": "turn/completed",
+                    "params": {
+                        "threadId": "thread-strict-1",
+                        "turn": {"id": "turn-account-invalid", "items": [], "status": "completed"}
+                    }
+                }),
+            ],
+        )],
+    ));
+    let services = host_services(process);
+    let mut session = block_on(strict_driver().open_session(
+        plan_for(QUALIFIED_0_179_0),
+        open_request("strict-account-invalidation"),
+        services.clone(),
+    ))
+    .expect("session opens");
+
+    let mut turn1 = block_on(session.start_turn(turn_request("t1", "first"), services.clone()))
+        .expect("turn 1 starts");
+    let terminal1 = block_on(turn1.take_terminal_outcome().expect("terminal"));
+    let TerminalStatus::ProviderFailed(diag1) = terminal1.status() else {
+        panic!("expected ProviderFailed on account invalidation");
+    };
+    assert_eq!(
+        diag1.code(),
+        "swallowtail.codex.app_server.account_invalidated"
+    );
+    assert!(!diag1.message().contains("sensitive.user@example.com"));
+    assert!(!diag1.message().contains("user_01J_PRIVATE"));
+    assert!(terminal1.output().is_none());
+    assert_eq!(block_on(turn1.close()), CleanupOutcome::NotApplicable);
+
+    // Subsequent start_turn must fail closed BEFORE sending turn/start.
+    let err2 = block_on(session.start_turn(turn_request("t2", "second"), services.clone()))
+        .err()
+        .expect("next turn must be blocked after account invalidation");
+    assert_eq!(
+        err2.diagnostic().code(),
+        "swallowtail.codex.preflight.account_changed"
+    );
+    assert!(!err2.diagnostic().message().contains("sensitive.user"));
+    assert!(!err2.diagnostic().message().contains("user_01J_PRIVATE"));
+    assert_eq!(
+        state.turn_start_count(),
+        1,
+        "blocked second turn must not dispatch turn/start"
+    );
+    assert_eq!(
+        block_on(close_session(session, services)),
+        CleanupOutcome::Clean
+    );
+}
+
+#[test]
+fn strict_caller_cancellation_and_standard_default_behavior_remain_preserved() {
+    // 1. Caller cancellation in strict mode still yields TerminalStatus::Cancelled.
+    let (process, _state) = ScriptedStrictServer::new(ScriptedStrictState::new(
+        DEFAULT_PLANNED_MODEL,
+        vec![TurnScript::new("turn-cancel", vec![]).hold_open()],
+    ));
+    let services = host_services(process);
+    let mut session = block_on(strict_driver().open_session(
+        plan_for(QUALIFIED_0_179_0),
+        open_request("strict-cancel"),
+        services.clone(),
+    ))
+    .expect("session opens");
+    let mut turn = block_on(session.start_turn(turn_request("t1", "cancel me"), services.clone()))
+        .expect("turn starts");
+    assert_eq!(
+        block_on(turn.cancellation().request()).expect("cancel succeeds"),
+        CancellationAcknowledgement::Requested
+    );
+    let terminal = block_on(turn.take_terminal_outcome().expect("terminal"));
+    assert_eq!(terminal.status(), &TerminalStatus::Cancelled);
+    assert!(terminal.output().is_none());
+    assert_eq!(block_on(turn.close()), CleanupOutcome::NotApplicable);
+    assert_eq!(
+        block_on(close_session(session, services)),
+        CleanupOutcome::Clean
+    );
+
+    // 2. Default (standard) driver preserves existing behavior even on 0.179.0
+    //    when thread/start omits `model`.
+    let (process, _state) = ScriptedStrictServer::new(
+        ScriptedStrictState::new(DEFAULT_PLANNED_MODEL, vec![TurnScript::new(
+            "turn-default",
+            vec![
+                json!({
+                    "method": "item/completed",
+                    "params": {
+                        "threadId": "thread-strict-1",
+                        "turnId": "turn-default",
+                        "completedAtMs": 1,
+                        "item": {"id": "item-1", "type": "agentMessage", "text": "default answer"}
+                    }
+                }),
+                json!({
+                    "method": "turn/completed",
+                    "params": {
+                        "threadId": "thread-strict-1",
+                        "turn": {"id": "turn-default", "items": [], "status": "completed"}
+                    }
+                }),
+            ],
+        )])
+        .with_thread_start_response(json!({"thread": {"id": "thread-strict-1"}})),
+    );
+    let services = host_services(process);
+    let mut session = block_on(standard_driver().open_session(
+        plan_for(QUALIFIED_0_179_0),
+        open_request("standard-default"),
+        services.clone(),
+    ))
+    .expect("default driver does not require thread/start.model");
+    let mut turn = block_on(session.start_turn(turn_request("t1", "hello"), services.clone()))
+        .expect("turn starts");
+    let terminal = block_on(turn.take_terminal_outcome().expect("terminal"));
+    assert_eq!(terminal.status(), &TerminalStatus::Completed);
+    assert_eq!(
+        terminal.output().map(|content| content.as_str()),
+        Some("default answer")
+    );
+    assert_eq!(block_on(turn.close()), CleanupOutcome::NotApplicable);
+    assert_eq!(
+        block_on(close_session(session, services)),
+        CleanupOutcome::Clean
+    );
+}

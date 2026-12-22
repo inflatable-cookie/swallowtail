@@ -496,6 +496,7 @@ fn turn(name: &str, root_thread: &str) -> (Arc<ActiveTurn>, BoxEventStream) {
         ProviderRequestPolicy::reject_all(),
         root_thread.to_owned(),
         Weak::<RpcConnection>::new(),
+        super::TurnObservationMode::Standard,
     )
     .expect("turn state is valid");
     (turn, events)
@@ -541,5 +542,498 @@ fn assert_session_mismatch(error: swallowtail_runtime::RuntimeFailure) {
     assert_eq!(
         error.diagnostic().code(),
         "swallowtail.codex.app_server.session_id_mismatch"
+    );
+}
+
+fn strict_turn(
+    name: &str,
+    root_thread: &str,
+    expected_model: &str,
+) -> (
+    Arc<ActiveTurn>,
+    BoxEventStream,
+    swallowtail_runtime::TerminalOutcomeFuture,
+) {
+    let (turn, events, _callbacks, terminal) = ActiveTurn::new(
+        RuntimeTurnId::new(name).expect("runtime turn id is valid"),
+        None,
+        BTreeSet::new(),
+        None,
+        ProviderRequestPolicy::reject_all(),
+        root_thread.to_owned(),
+        Weak::<RpcConnection>::new(),
+        super::TurnObservationMode::Strict {
+            expected_model: expected_model.to_owned(),
+        },
+    )
+    .expect("strict turn state is valid");
+    (turn, events, terminal)
+}
+
+#[test]
+fn strict_mid_stream_reroute_suppresses_output_and_overrides_completed_status() {
+    let (turn, mut events, terminal) =
+        strict_turn("strict-reroute", "thread-fixture", "gpt-6.3-astra");
+    turn.set_provider_id("turn-1").unwrap();
+
+    turn.handle_notification(
+        "item/agentMessage/delta",
+        &serde_json::json!({
+            "threadId": "thread-fixture",
+            "turnId": "turn-1",
+            "itemId": "item-1",
+            "delta": "before reroute"
+        }),
+    )
+    .unwrap();
+    turn.handle_notification(
+        "model/rerouted",
+        &serde_json::json!({
+            "threadId": "thread-fixture",
+            "turnId": "turn-1",
+            "fromModel": "gpt-6.3-astra",
+            "toModel": "gpt-5.3-codex",
+            "reason": "highRiskCyberActivity"
+        }),
+    )
+    .unwrap();
+    turn.handle_notification(
+        "item/agentMessage/delta",
+        &serde_json::json!({
+            "threadId": "thread-fixture",
+            "turnId": "turn-1",
+            "itemId": "item-1",
+            "delta": "after reroute"
+        }),
+    )
+    .unwrap();
+    turn.handle_notification(
+        "item/completed",
+        &serde_json::json!({
+            "threadId": "thread-fixture",
+            "turnId": "turn-1",
+            "completedAtMs": 1,
+            "item": {"id": "item-1", "type": "agentMessage", "text": "substituted answer"}
+        }),
+    )
+    .unwrap();
+    turn.handle_notification(
+        "turn/completed",
+        &serde_json::json!({
+            "threadId": "thread-fixture",
+            "turn": {"id": "turn-1", "status": "completed"}
+        }),
+    )
+    .unwrap();
+
+    let outcome = block_on(terminal);
+    let TerminalStatus::ProviderFailed(diagnostic) = outcome.status() else {
+        panic!("rerouted turn must fail closed, got {:?}", outcome.status());
+    };
+    assert_eq!(
+        diagnostic.code(),
+        "swallowtail.codex.app_server.model_rerouted"
+    );
+    assert_eq!(
+        diagnostic.failure_classification().kind(),
+        swallowtail_core::FailureKind::ModelUnavailable
+    );
+    assert!(
+        outcome.output().is_none(),
+        "substituted output must never be attached to TerminalOutcome"
+    );
+
+    let emitted: Vec<_> = block_on(async move {
+        let mut out = Vec::new();
+        while let Some(event) = events.next().await {
+            out.push(event.expect("event is valid"));
+        }
+        out
+    });
+    assert!(
+        !emitted
+            .iter()
+            .any(|event| event.kind() == &RuntimeEventKind::OutputAvailable),
+        "post-reroute item/completed must not emit OutputAvailable"
+    );
+    assert!(
+        !emitted.iter().any(|event| {
+            event.kind() == &RuntimeEventKind::OutputDelta
+                && event
+                    .content()
+                    .is_some_and(|c| c.as_str().contains("after reroute"))
+        }),
+        "post-reroute delta must not emit OutputDelta"
+    );
+}
+
+#[test]
+fn strict_child_reroute_remains_isolated_while_unrelated_reroute_fails_closed() {
+    let messages = child_lifecycle_messages();
+    let (turn, _events, terminal) =
+        strict_turn("strict-child-reroute", "thread-fixture", "gpt-6.3-astra");
+    turn.handle_notification(method(&messages[0]), &messages[0]["params"])
+        .unwrap();
+    turn.handle_notification(method(&messages[1]), &messages[1]["params"])
+        .unwrap();
+
+    // Admitted child reroute is isolated to the child and does not fail root.
+    turn.handle_notification(
+        "model/rerouted",
+        &serde_json::json!({
+            "threadId": "thread-child",
+            "turnId": "turn-child",
+            "fromModel": "gpt-6.3-astra",
+            "toModel": "gpt-5.3-codex",
+            "reason": "highRiskCyberActivity"
+        }),
+    )
+    .expect("admitted child reroute stays isolated");
+
+    // Child reroute with wrong turnId fails closed.
+    assert_child_turn_mismatch(
+        turn.handle_notification(
+            "model/rerouted",
+            &serde_json::json!({
+                "threadId": "thread-child",
+                "turnId": "turn-wrong-child",
+                "fromModel": "gpt-6.3-astra",
+                "toModel": "gpt-5.3-codex",
+                "reason": "highRiskCyberActivity"
+            }),
+        )
+        .expect_err("child reroute with wrong turnId fails closed"),
+    );
+
+    // Unrelated threadId fails closed.
+    assert_session_mismatch(
+        turn.handle_notification(
+            "model/rerouted",
+            &serde_json::json!({
+                "threadId": "thread-unrelated",
+                "turnId": "turn-fixture",
+                "fromModel": "gpt-6.3-astra",
+                "toModel": "gpt-5.3-codex",
+                "reason": "highRiskCyberActivity"
+            }),
+        )
+        .expect_err("unrelated thread reroute fails closed"),
+    );
+
+    // Unrelated turnId on root thread fails closed.
+    let err = turn
+        .handle_notification(
+            "model/rerouted",
+            &serde_json::json!({
+                "threadId": "thread-fixture",
+                "turnId": "turn-unrelated",
+                "fromModel": "gpt-6.3-astra",
+                "toModel": "gpt-5.3-codex",
+                "reason": "highRiskCyberActivity"
+            }),
+        )
+        .expect_err("unrelated turnId reroute fails closed");
+    assert_eq!(
+        err.diagnostic().code(),
+        "swallowtail.codex.app_server.turn_id_mismatch"
+    );
+
+    // Root turn itself completes cleanly with its output.
+    turn.handle_notification(
+        "item/completed",
+        &serde_json::json!({
+            "threadId": "thread-fixture",
+            "turnId": "turn-fixture",
+            "completedAtMs": 1,
+            "item": {"id": "item-root", "type": "agentMessage", "text": "root answer"}
+        }),
+    )
+    .unwrap();
+    turn.handle_notification(
+        "turn/completed",
+        &serde_json::json!({
+            "threadId": "thread-fixture",
+            "turn": {"id": "turn-fixture", "status": "completed"}
+        }),
+    )
+    .unwrap();
+    let outcome = block_on(terminal);
+    assert_eq!(outcome.status(), &TerminalStatus::Completed);
+    assert_eq!(
+        outcome.output().map(|content| content.as_str()),
+        Some("root answer")
+    );
+}
+
+#[test]
+fn strict_retryable_error_stays_non_terminal_while_quota_and_entitlement_classify() {
+    let (turn, mut events, terminal) =
+        strict_turn("strict-retryable", "thread-fixture", "gpt-6.3-astra");
+    turn.set_provider_id("turn-1").unwrap();
+    turn.handle_notification(
+        "error",
+        &serde_json::json!({
+            "threadId": "thread-fixture",
+            "turnId": "turn-1",
+            "willRetry": true,
+            "error": {
+                "message": "temporary upstream hiccup for user_secret@example.com",
+                "codexErrorInfo": "rateLimitExceeded"
+            }
+        }),
+    )
+    .expect("retryable error is non-terminal");
+    assert!(!turn.is_finished());
+
+    turn.handle_notification(
+        "item/completed",
+        &serde_json::json!({
+            "threadId": "thread-fixture",
+            "turnId": "turn-1",
+            "completedAtMs": 1,
+            "item": {"id": "item-1", "type": "agentMessage", "text": "recovered output"}
+        }),
+    )
+    .unwrap();
+    turn.handle_notification(
+        "turn/completed",
+        &serde_json::json!({
+            "threadId": "thread-fixture",
+            "turn": {"id": "turn-1", "status": "completed"}
+        }),
+    )
+    .unwrap();
+    let outcome = block_on(terminal);
+    assert_eq!(outcome.status(), &TerminalStatus::Completed);
+    assert_eq!(
+        outcome.output().map(|content| content.as_str()),
+        Some("recovered output")
+    );
+    let saw_progress = block_on(async move {
+        let mut found = false;
+        while let Some(event) = events.next().await {
+            if event.expect("valid").kind() == &RuntimeEventKind::Progress {
+                found = true;
+            }
+        }
+        found
+    });
+    assert!(saw_progress, "retryable error emits semantic Progress");
+
+    // Quota, rate-limit, and entitlement classification without echoing raw prose.
+    let cases = [
+        (
+            "usageLimitExceeded",
+            "swallowtail.codex.app_server.quota_exceeded",
+            swallowtail_core::FailureKind::QuotaExhausted,
+        ),
+        (
+            "gatewaySpendLimitExceeded",
+            "swallowtail.codex.app_server.quota_exceeded",
+            swallowtail_core::FailureKind::QuotaExhausted,
+        ),
+        (
+            "rateLimitExceeded",
+            "swallowtail.codex.app_server.rate_limit_exceeded",
+            swallowtail_core::FailureKind::RateLimited,
+        ),
+        (
+            "modelNotFound",
+            "swallowtail.codex.app_server.entitlement_denied",
+            swallowtail_core::FailureKind::ModelUnavailable,
+        ),
+        (
+            "unauthorized",
+            "swallowtail.codex.app_server.entitlement_denied",
+            swallowtail_core::FailureKind::AuthorizationDenied,
+        ),
+        (
+            "policyCapacityUnavailable",
+            "swallowtail.codex.app_server.entitlement_denied",
+            swallowtail_core::FailureKind::EntitlementUnavailable,
+        ),
+    ];
+    for (wire_code, expected_code, expected_kind) in cases {
+        let (turn, _events, terminal) =
+            strict_turn("strict-classify", "thread-fixture", "gpt-6.3-astra");
+        turn.set_provider_id("turn-1").unwrap();
+        turn.handle_notification(
+            "error",
+            &serde_json::json!({
+                "threadId": "thread-fixture",
+                "turnId": "turn-1",
+                "willRetry": false,
+                "error": {
+                    "message": "SENSITIVE_PROVIDER_DETAIL_alice@example.com",
+                    "codexErrorInfo": wire_code,
+                    "additionalDetails": "org_secret_123"
+                }
+            }),
+        )
+        .unwrap();
+        turn.handle_notification(
+            "turn/completed",
+            &serde_json::json!({
+                "threadId": "thread-fixture",
+                "turn": {"id": "turn-1", "status": "failed"}
+            }),
+        )
+        .unwrap();
+        let outcome = block_on(terminal);
+        let TerminalStatus::ProviderFailed(diagnostic) = outcome.status() else {
+            panic!("expected ProviderFailed for {wire_code}");
+        };
+        assert_eq!(diagnostic.code(), expected_code, "wire_code={wire_code}");
+        assert_eq!(
+            diagnostic.failure_classification().kind(),
+            expected_kind,
+            "wire_code={wire_code}"
+        );
+        assert!(!diagnostic.message().contains("SENSITIVE_PROVIDER_DETAIL"));
+        assert!(!diagnostic.message().contains("alice@example.com"));
+        assert!(!diagnostic.message().contains("org_secret_123"));
+        assert!(outcome.output().is_none());
+    }
+}
+
+#[test]
+fn strict_interruption_missing_terminal_duplicate_terminal_and_account_invalidation() {
+    // 1. Unsolicited provider interruption vs caller cancellation.
+    let (turn, _events, terminal) =
+        strict_turn("strict-interrupted", "thread-fixture", "gpt-6.3-astra");
+    turn.set_provider_id("turn-1").unwrap();
+    turn.handle_notification(
+        "item/completed",
+        &serde_json::json!({
+            "threadId": "thread-fixture",
+            "turnId": "turn-1",
+            "completedAtMs": 1,
+            "item": {"id": "item-1", "type": "agentMessage", "text": "partial"}
+        }),
+    )
+    .unwrap();
+    turn.handle_notification(
+        "turn/completed",
+        &serde_json::json!({
+            "threadId": "thread-fixture",
+            "turn": {"id": "turn-1", "status": "interrupted"}
+        }),
+    )
+    .unwrap();
+    let outcome = block_on(terminal);
+    let TerminalStatus::ProviderFailed(diagnostic) = outcome.status() else {
+        panic!("unsolicited interruption must be ProviderFailed");
+    };
+    assert_eq!(
+        diagnostic.code(),
+        "swallowtail.codex.app_server.turn_interrupted"
+    );
+    assert!(outcome.output().is_none());
+
+    // Duplicate terminal notification on finished turn fails closed.
+    let dup = turn
+        .handle_notification(
+            "turn/completed",
+            &serde_json::json!({
+                "threadId": "thread-fixture",
+                "turn": {"id": "turn-1", "status": "completed"}
+            }),
+        )
+        .expect_err("duplicate turn/completed fails closed");
+    assert_eq!(
+        dup.diagnostic().code(),
+        "swallowtail.codex.app_server.duplicate_terminal_notification"
+    );
+
+    // 2. Missing terminal evidence on pump disconnect drops buffered output.
+    let (turn, _events, terminal) =
+        strict_turn("strict-missing-terminal", "thread-fixture", "gpt-6.3-astra");
+    turn.set_provider_id("turn-1").unwrap();
+    turn.handle_notification(
+        "item/completed",
+        &serde_json::json!({
+            "threadId": "thread-fixture",
+            "turnId": "turn-1",
+            "completedAtMs": 1,
+            "item": {"id": "item-1", "type": "agentMessage", "text": "unconfirmed"}
+        }),
+    )
+    .unwrap();
+    turn.finish_on_pump_end(
+        TerminalStatus::HostFailed(swallowtail_core::SafeDiagnostic::new(
+            "swallowtail.codex.app_server.connection_ended",
+            "ended",
+        )),
+        CleanupOutcome::Clean,
+    );
+    let outcome = block_on(terminal);
+    let TerminalStatus::HostFailed(diagnostic) = outcome.status() else {
+        panic!("missing terminal must fail as HostFailed");
+    };
+    assert_eq!(
+        diagnostic.code(),
+        "swallowtail.codex.app_server.missing_terminal_evidence"
+    );
+    assert!(outcome.output().is_none());
+
+    // 3. Account invalidation while active fails closed without exposing identifiers.
+    let (turn, _events, terminal) =
+        strict_turn("strict-account-invalid", "thread-fixture", "gpt-6.3-astra");
+    turn.set_provider_id("turn-1").unwrap();
+    turn.handle_notification(
+        "account/updated",
+        &serde_json::json!({
+            "authMode": "apikey",
+            "planType": "team",
+            "email": "alice.private@example.com",
+            "userId": "user_secret_01J"
+        }),
+    )
+    .unwrap();
+    turn.handle_notification(
+        "turn/completed",
+        &serde_json::json!({
+            "threadId": "thread-fixture",
+            "turn": {"id": "turn-1", "status": "completed"}
+        }),
+    )
+    .unwrap();
+    let outcome = block_on(terminal);
+    let TerminalStatus::ProviderFailed(diagnostic) = outcome.status() else {
+        panic!("active account invalidation must fail closed");
+    };
+    assert_eq!(
+        diagnostic.code(),
+        "swallowtail.codex.app_server.account_invalidated"
+    );
+    assert!(!diagnostic.message().contains("alice.private@example.com"));
+    assert!(!diagnostic.message().contains("user_secret_01J"));
+    assert!(outcome.output().is_none());
+
+    // 4. Malformed account/updated while active fails immediately without identifiers.
+    let (turn, _events, _terminal) = strict_turn(
+        "strict-account-malformed",
+        "thread-fixture",
+        "gpt-6.3-astra",
+    );
+    turn.set_provider_id("turn-1").unwrap();
+    let decode_err = turn
+        .handle_notification(
+            "account/updated",
+            &serde_json::json!({
+                "authMode": "unknownFutureMode",
+                "email": "bob.private@example.com"
+            }),
+        )
+        .expect_err("malformed account/updated fails immediately");
+    assert_eq!(
+        decode_err.diagnostic().code(),
+        "swallowtail.codex.app_server.account_invalidation_decode_failed"
+    );
+    assert!(
+        !decode_err
+            .diagnostic()
+            .message()
+            .contains("bob.private@example.com")
     );
 }

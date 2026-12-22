@@ -94,6 +94,7 @@ impl swallowtail_adapter_codex::CodexAppServerDriver
 pub const fn swallowtail_adapter_codex::CodexAppServerDriver::new(swallowtail_runtime::host_reference::EnvironmentRef) -> Self
 pub fn swallowtail_adapter_codex::CodexAppServerDriver::with_registered_tools(self, swallowtail_adapter_codex::CodexRegisteredToolBinding) -> Self
 pub fn swallowtail_adapter_codex::CodexAppServerDriver::with_selected_skill_bundle(self, swallowtail_runtime::registered_tool::selected_skill_resolution::ResolvedSkillBundle) -> Self
+pub const fn swallowtail_adapter_codex::CodexAppServerDriver::with_strict_turn_observation(self) -> Self
 impl swallowtail_runtime::roles::drivers::catalogue::ModelCatalogDriver for swallowtail_adapter_codex::CodexAppServerDriver
 pub fn swallowtail_adapter_codex::CodexAppServerDriver::list_models(&self, swallowtail_core::preflight::PreflightPlan, swallowtail_runtime::roles::basic::ModelCatalogRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<alloc::vec::Vec<swallowtail_core::model::ModelCatalogEntry>, swallowtail_runtime::failure::RuntimeFailure>>
 impl swallowtail_runtime::roles::drivers::discovery::DiscoveryDriver for swallowtail_adapter_codex::CodexAppServerDriver
@@ -284,6 +285,7 @@ pub const fn swallowtail_adapter_codex::CodexPreparedSession::registered_tools(&
 pub const fn swallowtail_adapter_codex::CodexPreparedSession::request(&self) -> &swallowtail_runtime::roles::sessions::OpenSessionRequest
 pub fn swallowtail_adapter_codex::CodexPreparedSession::resume_request(&self, swallowtail_runtime::identity::RequestId, swallowtail_runtime::session_binding::SessionResumeBinding) -> core::result::Result<swallowtail_runtime::roles::sessions::ResumeSessionRequest, swallowtail_runtime::preparation::PreparationFailure>
 pub fn swallowtail_adapter_codex::CodexPreparedSession::resume_session(&self, swallowtail_runtime::identity::RequestId, swallowtail_runtime::session_binding::SessionResumeBinding, swallowtail_runtime::host_registry::HostServices) -> core::result::Result<swallowtail_adapter_codex::CodexPreparedSessionFuture, swallowtail_runtime::preparation::PreparationFailure>
+pub const fn swallowtail_adapter_codex::CodexPreparedSession::strict_turn_observation(&self) -> bool
 pub struct swallowtail_adapter_codex::CodexPreparedSessionCatalogue
 impl swallowtail_adapter_codex::CodexPreparedSessionCatalogue
 pub const fn swallowtail_adapter_codex::CodexPreparedSessionCatalogue::codex_evidence(&self) -> &swallowtail_adapter_codex::CodexPreparedEvidence
@@ -358,6 +360,7 @@ impl swallowtail_adapter_codex::CodexSessionProfileInput
 pub const fn swallowtail_adapter_codex::CodexSessionProfileInput::new(swallowtail_runtime::identity::RequestId, swallowtail_adapter_codex::CodexModelSelection, swallowtail_runtime::host_reference::WorkingResourceRef, core::option::Option<swallowtail_runtime::time::Deadline>, swallowtail_runtime::session_options::SessionOptions) -> Self
 pub fn swallowtail_adapter_codex::CodexSessionProfileInput::with_registered_tools(self, swallowtail_runtime::registered_tool::preparation::RegisteredToolPreparation) -> Self
 pub fn swallowtail_adapter_codex::CodexSessionProfileInput::with_selected_skill_bundle(self, swallowtail_runtime::registered_tool::selected_skill_resolution::ResolvedSkillBundle) -> Self
+pub const fn swallowtail_adapter_codex::CodexSessionProfileInput::with_strict_turn_observation(self) -> Self
 pub const fn swallowtail_adapter_codex::CodexSessionProfileInput::with_user_input_exchange(self) -> Self
 pub struct swallowtail_adapter_codex::CodexSessionReconciliationInput
 impl swallowtail_adapter_codex::CodexSessionReconciliationInput

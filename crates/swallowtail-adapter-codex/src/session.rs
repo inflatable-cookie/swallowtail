@@ -240,7 +240,6 @@ impl CodexSessionHandle {
         }
     }
 
-    #[cfg(test)]
     pub(crate) fn with_account_guard(mut self, baseline: AccountUpdateSnapshot) -> Self {
         self.account_guard = Some(baseline);
         self

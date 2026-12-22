@@ -1,6 +1,6 @@
 use super::{
     ActiveTurn, MAX_ADMITTED_CHILD_THREADS, activity_notification, child_lifecycle_after_terminal,
-    child_turn_mismatch, malformed_notification, required_text,
+    child_turn_mismatch, malformed_notification, observation, required_text,
 };
 use crate::limits::MAX_TURN_OUTPUT_BYTES;
 use crate::rpc::failure;
@@ -8,6 +8,7 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 use std::sync::atomic::Ordering;
 use swallowtail_core::sync::MutexExt as _;
+use swallowtail_core::{FailureClassification, FailureKind, FailureOrigin, FailureRecovery};
 use swallowtail_runtime::{
     ActivityActor, ActivityLifecyclePhase, ActivityObservation, ActivityStatus, CleanupOutcome,
     OperationContent, RuntimeEventKind, RuntimeFailure, SubagentId, TerminalStatus,
@@ -23,6 +24,13 @@ impl ActiveTurn {
             && let Some(child) = self.verify_child_lifecycle_owner(params)?
         {
             return self.handle_child_lifecycle(method, params, child);
+        }
+        if self.observation.is_strict() && self.is_finished() {
+            return if method == "turn/completed" {
+                Err(observation::duplicate_terminal_notification())
+            } else {
+                Err(observation::post_terminal_notification())
+            };
         }
         let mut activity_owner = None;
         let activities = if activity_notification(method) {
@@ -72,6 +80,11 @@ impl ActiveTurn {
                 }
                 self.verify_turn(params)?;
                 let delta = required_text(params, "delta")?;
+                if self.observation.is_strict()
+                    && self.strict_evidence.lock_unpoisoned().suppresses_output()
+                {
+                    return Ok(());
+                }
                 {
                     let mut buffered = self.delta_output.lock_unpoisoned();
                     if buffered.len().saturating_add(delta.len()) > MAX_TURN_OUTPUT_BYTES {
@@ -100,6 +113,15 @@ impl ActiveTurn {
                 let item = params.get("item").ok_or_else(malformed_notification)?;
                 if item.get("type").and_then(Value::as_str) == Some("agentMessage") {
                     let text = required_text(item, "text")?;
+                    if self.observation.is_strict()
+                        && self.strict_evidence.lock_unpoisoned().suppresses_output()
+                    {
+                        return if emitted_activity {
+                            Ok(())
+                        } else {
+                            self.emit(RuntimeEventKind::ProgressSnapshot, None)
+                        };
+                    }
                     match OperationContent::new(text) {
                         Ok(content) => {
                             *self.final_output.lock_unpoisoned() = Some(content.clone());
@@ -115,6 +137,15 @@ impl ActiveTurn {
                 } else {
                     self.emit(RuntimeEventKind::Progress, None)
                 }
+            }
+            "model/rerouted" if self.observation.is_strict() => {
+                self.handle_strict_model_rerouted(params)
+            }
+            "account/updated" if self.observation.is_strict() => {
+                self.handle_strict_account_updated(params)
+            }
+            "turn/completed" if self.observation.is_strict() => {
+                self.handle_strict_turn_completed(params)
             }
             "turn/completed" => {
                 self.verify_turn(params)?;
@@ -140,6 +171,7 @@ impl ActiveTurn {
                 self.finish(terminal, CleanupOutcome::NotApplicable);
                 Ok(())
             }
+            "error" if self.observation.is_strict() => self.handle_strict_error(params),
             "error" => {
                 if let Some(child) = self.verify_child_lifecycle_owner(params)? {
                     self.verify_child_turn(&child, required_text(params, "turnId")?)?;
@@ -158,6 +190,147 @@ impl ActiveTurn {
             _ if emitted_activity => Ok(()),
             _ => self.emit(RuntimeEventKind::ProgressSnapshot, None),
         }
+    }
+
+    fn handle_strict_model_rerouted(&self, params: &Value) -> Result<(), RuntimeFailure> {
+        let reroute = observation::WireModelRerouted::parse(params)?;
+        if reroute.thread_id != self.provider_thread_id {
+            if self
+                .admitted_child_threads
+                .lock_unpoisoned()
+                .contains(reroute.thread_id)
+            {
+                let child =
+                    SubagentId::new(reroute.thread_id).map_err(|_| malformed_notification())?;
+                self.verify_child_turn(&child, reroute.turn_id)?;
+                return self.emit(RuntimeEventKind::ProgressSnapshot, None);
+            }
+            return Err(failure(
+                "swallowtail.codex.app_server.session_id_mismatch",
+                "Codex app-server event belongs to a different provider session",
+            ));
+        }
+        self.set_provider_id(reroute.turn_id)?;
+        if let Some(expected_model) = self.observation.expected_model()
+            && reroute.indicates_substitution(expected_model)
+        {
+            self.strict_evidence
+                .lock_unpoisoned()
+                .record_reroute(observation::model_rerouted_diagnostic());
+            self.clear_buffered_output();
+        }
+        self.emit(RuntimeEventKind::ProgressSnapshot, None)
+    }
+
+    fn handle_strict_account_updated(&self, params: &Value) -> Result<(), RuntimeFailure> {
+        match observation::classify_active_account_update(params) {
+            Ok(observation::ActiveAccountUpdate::ReverifyBeforeNextTurn) => {
+                self.emit(RuntimeEventKind::ProgressSnapshot, None)
+            }
+            Ok(observation::ActiveAccountUpdate::Invalidated(diagnostic)) => {
+                self.strict_evidence
+                    .lock_unpoisoned()
+                    .record_account_invalidation(diagnostic);
+                self.clear_buffered_output();
+                self.emit(RuntimeEventKind::ProgressSnapshot, None)
+            }
+            Err(decode_error) => {
+                self.clear_buffered_output();
+                Err(decode_error)
+            }
+        }
+    }
+
+    fn handle_strict_error(&self, params: &Value) -> Result<(), RuntimeFailure> {
+        if let Some(child) = self.verify_child_lifecycle_owner(params)? {
+            self.verify_child_turn(&child, required_text(params, "turnId")?)?;
+            return self.emit(RuntimeEventKind::ProgressSnapshot, None);
+        }
+        let thread_id = required_text(params, "threadId")?;
+        if thread_id != self.provider_thread_id {
+            return Err(failure(
+                "swallowtail.codex.app_server.session_id_mismatch",
+                "Codex app-server event belongs to a different provider session",
+            ));
+        }
+        let turn_id = required_text(params, "turnId")?;
+        self.set_provider_id(turn_id)?;
+        let will_retry = params
+            .get("willRetry")
+            .and_then(Value::as_bool)
+            .ok_or_else(malformed_notification)?;
+        let error_payload = params.get("error").ok_or_else(malformed_notification)?;
+        let parsed = observation::parse_and_classify_turn_error(
+            error_payload,
+            "swallowtail.codex.app_server.provider_error",
+            "Codex app-server reported a provider error",
+        )?;
+        if will_retry {
+            return self.emit(RuntimeEventKind::Progress, None);
+        }
+        self.strict_evidence
+            .lock_unpoisoned()
+            .record_terminal_error(parsed.diagnostic, parsed.typed);
+        self.clear_buffered_output();
+        self.emit(RuntimeEventKind::ProgressSnapshot, None)
+    }
+
+    fn handle_strict_turn_completed(&self, params: &Value) -> Result<(), RuntimeFailure> {
+        let thread_id = required_text(params, "threadId")?;
+        if thread_id != self.provider_thread_id {
+            return Err(failure(
+                "swallowtail.codex.app_server.session_id_mismatch",
+                "Codex app-server event belongs to a different provider session",
+            ));
+        }
+        let turn = params.get("turn").ok_or_else(malformed_notification)?;
+        let turn_id = required_text(turn, "id")?;
+        self.set_provider_id(turn_id)?;
+        let status = required_text(turn, "status")?;
+        if let Some(error_payload) = turn.get("error").filter(|value| !value.is_null()) {
+            let parsed = observation::parse_and_classify_turn_error(
+                error_payload,
+                "swallowtail.codex.app_server.turn_failed",
+                "Codex app-server turn failed",
+            )?;
+            self.strict_evidence
+                .lock_unpoisoned()
+                .record_terminal_error(parsed.diagnostic, parsed.typed);
+            self.clear_buffered_output();
+        }
+        let latched = self
+            .strict_evidence
+            .lock_unpoisoned()
+            .highest_priority_failure();
+        let terminal = if let Some(diagnostic) = latched {
+            TerminalStatus::ProviderFailed(diagnostic)
+        } else {
+            match status {
+                "completed" => TerminalStatus::Completed,
+                "interrupted" if self.timed_out.load(Ordering::SeqCst) => TerminalStatus::TimedOut,
+                "interrupted" if self.cancelled.load(Ordering::SeqCst) => TerminalStatus::Cancelled,
+                "interrupted" => {
+                    TerminalStatus::ProviderFailed(observation::turn_interrupted_diagnostic())
+                }
+                "failed" => TerminalStatus::ProviderFailed(
+                    swallowtail_core::SafeDiagnostic::new(
+                        "swallowtail.codex.app_server.turn_failed",
+                        "Codex app-server turn failed",
+                    )
+                    .with_failure_classification(FailureClassification::new(
+                        FailureOrigin::Provider,
+                        FailureKind::Unknown,
+                        FailureRecovery::Unknown,
+                    )),
+                ),
+                _ => TerminalStatus::RuntimeFailed(swallowtail_core::SafeDiagnostic::new(
+                    "swallowtail.codex.app_server.unknown_turn_status",
+                    "Codex app-server returned an unknown turn status",
+                )),
+            }
+        };
+        self.finish(terminal, CleanupOutcome::NotApplicable);
+        Ok(())
     }
 
     fn verify_activity_owner(&self, params: &Value) -> Result<Option<SubagentId>, RuntimeFailure> {

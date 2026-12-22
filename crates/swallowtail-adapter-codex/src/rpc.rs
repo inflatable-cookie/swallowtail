@@ -103,6 +103,7 @@ pub(crate) struct RpcConnection {
     account_updates: Mutex<AccountUpdateTracker>,
     #[cfg(unix)]
     skills_generation: AtomicU64,
+    strict_turn_observation: AtomicBool,
     closing: AtomicBool,
     session_cancelled: AtomicBool,
     closed: AtomicBool,
@@ -125,6 +126,7 @@ impl RpcConnection {
             account_updates: Mutex::new(AccountUpdateTracker::default()),
             #[cfg(unix)]
             skills_generation: AtomicU64::new(0),
+            strict_turn_observation: AtomicBool::new(false),
             closing: AtomicBool::new(false),
             session_cancelled: AtomicBool::new(false),
             closed: AtomicBool::new(false),
@@ -359,6 +361,14 @@ impl RpcConnection {
         (!self.closing.load(Ordering::SeqCst) && !self.closed.load(Ordering::SeqCst))
             .then_some(generation)
     }
+
+    pub(crate) fn enable_strict_turn_observation(&self) {
+        self.strict_turn_observation.store(true, Ordering::SeqCst);
+    }
+
+    pub(super) fn strict_turn_observation(&self) -> bool {
+        self.strict_turn_observation.load(Ordering::SeqCst)
+    }
 }
 
 mod pump;
@@ -497,6 +507,7 @@ mod tests {
             ProviderRequestPolicy::reject_all(),
             "thread-1".to_owned(),
             Arc::downgrade(&connection),
+            crate::turn_state::TurnObservationMode::Standard,
         )
         .expect("active turn constructs");
         turn.set_provider_id("provider-turn-1")

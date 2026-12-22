@@ -440,6 +440,81 @@ and RPC listings cannot enforce either boundary. Trusted session enablement
 still requires executor containment evidence. Existing selected bundles and
 session paths retain their existing authority.
 
+### Codex opt-in strict turn observation
+
+On the exact qualified `0.179.0` local `codex.app-server` route, callers may
+explicitly opt into strict turn observation via
+`CodexSessionProfileInput::with_strict_turn_observation()` or
+`CodexAppServerDriver::with_strict_turn_observation()`. Omission preserves all
+default behavior on every version and route. Non-`0.179.0` versions fail closed
+before process start. Opting in grants no new authority, opens no trusted
+ChatGPT session mode, and does not relax MP-06.
+
+When opted in:
+
+- **Effective model drift at open, resume, and load.** `thread/start` and
+  `thread/resume` responses must carry an effective `model` matching the
+  preflight-bound `model_id` (and matching any explicitly requested
+  `reasoningEffort`). Missing or drifted effective model evidence fails closed
+  (`swallowtail.codex.app_server.effective_model_drift`) before returning a
+  session handle, releasing the process and working-resource lease cleanly.
+- **Exact active conversation correlation and child isolation.**
+  `model/rerouted`, `item/completed`, `error`, and `turn/completed` must match
+  the active `(threadId, turnId)`. Unrelated `threadId` or `turnId` values fail
+  closed (`session_id_mismatch`, `lifecycle_owner_mismatch`, or
+  `turn_id_mismatch`). Notifications for admitted child threads stay isolated
+  to their active child turn and never fail, reroute, or complete the root turn.
+- **No silent model substitution or fallback.** A matching `model/rerouted`
+  whose `fromModel != toModel` or `toModel != requested_model` latches a
+  provider failure (`swallowtail.codex.app_server.model_rerouted`), discards
+  buffered output, suppresses any further `OutputDelta` or `OutputAvailable`
+  events on that turn, and forces `TerminalOutcome::output()` to `None` even if
+  `turn/completed(status="completed")` arrives later. The adapter never retries
+  with a fallback model.
+- **Typed failure distinction.** Using only supported `0.179.0` typed wire
+  evidence (`willRetry`, `codexErrorInfo`, `turn.status`) without echoing raw
+  provider prose or identifiers:
+  - `error(willRetry=true)` is non-terminal progress (`RuntimeEventKind::Progress`).
+  - `error(willRetry=false)` and `turn/completed(status="failed")` classify
+    quota/spend limits (`usageLimitExceeded`, `sessionBudgetExceeded`,
+    `apiKeySpendLimitExceeded`, `projectSpendLimitExceeded`,
+    `organizationSpendLimitExceeded`, `gatewaySpendLimitExceeded`) as
+    `swallowtail.codex.app_server.quota_exceeded` (`FailureKind::QuotaExhausted`),
+    rate limits (`rateLimitExceeded`) as
+    `swallowtail.codex.app_server.rate_limit_exceeded` (`FailureKind::RateLimited`),
+    and entitlement/access denials (`modelNotFound`, `unauthorized`,
+    `policyCapacityUnavailable`, `cyberPolicy`, `inferenceHookDenied`) as
+    `swallowtail.codex.app_server.entitlement_denied` with their exact
+    `FailureKind`.
+  - Unsolicited `turn/completed(status="interrupted")` (neither caller
+    cancellation nor turn deadline) fails as
+    `swallowtail.codex.app_server.turn_interrupted` with `output == None`;
+    caller-requested cancellation remains `TerminalStatus::Cancelled` and
+    elapsed deadlines remain `TerminalStatus::TimedOut`, both with
+    `output == None`.
+  - Missing terminal evidence (connection EOF without matching `turn/completed`)
+    fails as `swallowtail.codex.app_server.missing_terminal_evidence` with
+    `output == None`, never releasing unconfirmed output.
+  - Duplicate or out-of-order terminal notifications (`turn/completed` with no
+    active turn or after turn termination) fail closed
+    (`swallowtail.codex.app_server.unexpected_terminal_notification` /
+    `duplicate_terminal_notification`).
+- **Account invalidation while active.** An `account/updated` notification that
+  logs out, switches auth mode, carries a missing/unknown reason, or fails wire
+  decoding invalidates the active turn without exposing account identifiers,
+  discards buffered output, suppresses post-invalidation output, and causes
+  subsequent `start_turn` calls on that session to fail closed before
+  `turn/start`. Same-owner `account/updated(authMode=chatgpt,
+  reason=workspaceRoutingReady)` allows the active turn to finish and requires
+  re-verification before any subsequent `start_turn`.
+- **Exact limits.** Strict turn observation observes only the wire frames
+  emitted by `codex app-server` on the active stdio connection. It does not
+  prove upstream account entitlement ahead of execution, does not close MP-06,
+  cannot prevent already-emitted `OutputDelta` events sent before a mid-stream
+  `model/rerouted` or `account/updated` arrived, and does not alter ordinary
+  streaming, cleanup, cancellation, or subsequent turn reuse when no failure
+  or invalidation occurs.
+
 ### Other provider mappings
 
 For attached OpenCode HTTP on the v2 server:

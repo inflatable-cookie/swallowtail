@@ -119,6 +119,7 @@ impl InteractiveSessionHandle for CodexSessionHandle {
                 self.runtime.provider_requests.clone(),
                 provider_thread_id.clone(),
                 Arc::downgrade(&self.connection),
+                self.runtime.turn_observation.clone(),
             ) {
                 Ok(parts) => parts,
                 Err(error) => {

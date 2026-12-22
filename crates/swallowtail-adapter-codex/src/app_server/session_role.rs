@@ -10,6 +10,7 @@ use crate::rpc::failure;
 use crate::session_access::CodexSessionAccess;
 use crate::session_input::CodexSessionInput;
 use crate::session_open::PendingSessionOpen;
+use crate::turn_state::validate_exact_turn_observation_version;
 use serde_json::Value;
 use swallowtail_core::{Capability, HostServiceKind, PreflightPlan};
 use swallowtail_runtime::{
@@ -31,6 +32,9 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
             validate_workspace_behavior(&behavior, request.access_policy())?;
             if self.trusted_chatgpt_gate.is_some() {
                 validate_exact_preflight_version(&plan)?;
+            }
+            if self.strict_turn_observation {
+                validate_exact_turn_observation_version(&plan)?;
             }
             let session_input = CodexSessionInput::for_open(&plan, request.options(), &services)?;
             let session_input = match self.registered.as_ref() {
@@ -133,6 +137,7 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
                 session_input,
                 deadline_planned,
                 access,
+                self.strict_turn_observation,
             )
             .finish(&plan, response, None)
             .await
@@ -155,6 +160,9 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
             validate_workspace_behavior(&behavior, request.access_policy())?;
             if self.trusted_chatgpt_gate.is_some() {
                 validate_exact_preflight_version(&plan)?;
+            }
+            if self.strict_turn_observation {
+                validate_exact_turn_observation_version(&plan)?;
             }
             let session_input = CodexSessionInput::for_resume(&plan, request.options(), &services)?;
             let working_resource = request.working_resource().ok_or_else(|| {
@@ -260,6 +268,7 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
                 session_input,
                 deadline_planned,
                 access,
+                self.strict_turn_observation,
             )
             .finish_loaded(
                 &plan,
@@ -283,6 +292,9 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
             validate_workspace_behavior(&behavior, request.access_policy())?;
             if self.trusted_chatgpt_gate.is_some() {
                 validate_exact_preflight_version(&plan)?;
+            }
+            if self.strict_turn_observation {
+                validate_exact_turn_observation_version(&plan)?;
             }
             self.refuse_registered_continuation()?;
             self.refuse_selected_skill_continuation()?;
@@ -390,6 +402,7 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
                 session_input,
                 deadline_planned,
                 access,
+                self.strict_turn_observation,
             )
             .finish(
                 &plan,

@@ -185,6 +185,7 @@ pub struct CodexSessionProfileInput {
     deadline: Option<Deadline>,
     options: SessionOptions,
     user_input_exchange: bool,
+    strict_turn_observation: bool,
     registered_tools: Option<RegisteredToolPreparation>,
     selected_skill: Option<ResolvedSkillBundle>,
 }
@@ -312,6 +313,7 @@ impl CodexSessionProfileInput {
             deadline,
             options,
             user_input_exchange: false,
+            strict_turn_observation: false,
             registered_tools: None,
             selected_skill: None,
         }
@@ -321,6 +323,21 @@ impl CodexSessionProfileInput {
     #[must_use]
     pub const fn with_user_input_exchange(mut self) -> Self {
         self.user_input_exchange = true;
+        self
+    }
+
+    /// Opts this session into strict `0.179.0` turn observation.
+    ///
+    /// Absence preserves every previous session behavior across all versions.
+    /// When enabled, preparation requires exact qualified Codex `0.179.0`,
+    /// `thread/start` and `thread/resume` verify effective model binding, and
+    /// active turns correlate `model/rerouted`, `item/completed`, `error`,
+    /// `turn/completed`, and `account/updated` with the active conversation
+    /// without exposing identifiers or releasing substituted or unconfirmed
+    /// output.
+    #[must_use]
+    pub const fn with_strict_turn_observation(mut self) -> Self {
+        self.strict_turn_observation = true;
         self
     }
 
@@ -356,6 +373,7 @@ impl CodexSessionProfileInput {
             deadline: self.deadline,
             options: self.options,
             user_input_exchange: self.user_input_exchange,
+            strict_turn_observation: self.strict_turn_observation,
             registered_tools: self.registered_tools,
             selected_skill: self.selected_skill,
         }
@@ -369,6 +387,7 @@ pub(crate) struct CodexSessionProfileParts {
     pub deadline: Option<Deadline>,
     pub options: SessionOptions,
     pub user_input_exchange: bool,
+    pub strict_turn_observation: bool,
     pub registered_tools: Option<RegisteredToolPreparation>,
     pub selected_skill: Option<ResolvedSkillBundle>,
 }

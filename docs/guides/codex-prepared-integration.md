@@ -476,6 +476,24 @@ or management. See
   is exposed. Swallowtail requests no token refresh, but cannot guarantee Codex
   `0.179.0` performs zero background token refresh or routing network traffic.
   See [Contract 013](../knowledge/contracts/013-interactive-session-access-policy.md#codex-credential-free-account-and-model-preflight).
+- `CodexSessionProfileInput::with_strict_turn_observation()` (and low-level
+  `CodexAppServerDriver::with_strict_turn_observation()`) opts an exact
+  qualified `0.179.0` app-server session into strict turn observation without
+  changing default sessions, relaxing MP-06, or opening a trusted ChatGPT
+  session mode. Non-`0.179.0` versions fail before spawn. When opted in,
+  `thread/start` and `thread/resume` verify the effective model against the
+  planned model, active turns correlate `model/rerouted`, `item/completed`,
+  `error`, `turn/completed`, and `account/updated` with the active `(threadId,
+  turnId)` while keeping admitted child threads isolated, substituted or
+  unconfirmed output is never attached to `TerminalOutcome`, retryable
+  `error(willRetry=true)` stays non-terminal, quota/rate-limit/entitlement/
+  interruption/missing-terminal/duplicate-terminal failures carry exact typed
+  diagnostics without raw identifiers, and mid-turn account invalidation fails
+  the active turn and blocks subsequent `start_turn` calls. Already-emitted
+  deltas prior to a mid-stream reroute or invalidation cannot be unsent from
+  the event stream; consumers relying on strict observation must await
+  `TerminalOutcome` before treating output as confirmed. See
+  [Contract 013](../knowledge/contracts/013-interactive-session-access-policy.md#codex-opt-in-strict-turn-observation).
 
 Codex exposes no portable output-token limit. Exec has no interactive tools or
 callbacks; app-server has no image attachment, JSON Schema result, or external

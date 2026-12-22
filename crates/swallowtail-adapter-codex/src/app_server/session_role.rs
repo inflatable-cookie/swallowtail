@@ -3,6 +3,7 @@ use super::continuity::{
     supports_exclude_turns, unsupported, validate_attachment_binding,
 };
 use super::{CodexAppServerDriver, validate_session_deadline, validate_workspace_behavior};
+use crate::chatgpt_preflight::{enforce_session_preflight_gate, validate_exact_preflight_version};
 use crate::rpc::failure;
 use crate::session_access::CodexSessionAccess;
 use crate::session_input::CodexSessionInput;
@@ -26,6 +27,9 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
             validate_session_plan_agreement(&plan, request.plan_agreement())?;
             let behavior = self.validate_plan(&plan)?;
             validate_workspace_behavior(&behavior, request.access_policy())?;
+            if self.trusted_chatgpt_gate.is_some() {
+                validate_exact_preflight_version(&plan)?;
+            }
             let session_input = CodexSessionInput::for_open(&plan, request.options(), &services)?;
             let session_input = match self.registered.as_ref() {
                 Some(binding) => {
@@ -58,8 +62,9 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
                 &services,
             )
             .await?;
-            let experimental_api =
-                session_input.requires_experimental_api() || access.requires_experimental_api();
+            let experimental_api = session_input.requires_experimental_api()
+                || access.requires_experimental_api()
+                || self.trusted_chatgpt_gate.is_some();
             let connection = self
                 .start_connection(
                     &plan,
@@ -82,6 +87,30 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
                 Err(error) => {
                     return Err(error.with_cleanup(access.release().await));
                 }
+            };
+            let (connection, task) = if let Some(gate) = self.trusted_chatgpt_gate.as_deref() {
+                match enforce_session_preflight_gate(
+                    gate,
+                    request.request_id(),
+                    model,
+                    &connection,
+                    task,
+                    &services,
+                )
+                .await
+                {
+                    Ok(pair) => pair,
+                    Err(error) => {
+                        let release = access.release().await;
+                        let cleanup = match error.cleanup() {
+                            Some(existing) => existing.clone().merge(release),
+                            None => release,
+                        };
+                        return Err(error.with_cleanup(cleanup));
+                    }
+                }
+            } else {
+                (connection, task)
             };
             let mut params = serde_json::json!({"model": model.as_str()});
             access.apply_thread(&mut params);
@@ -114,6 +143,9 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
             require_continuity_capabilities(&plan, Capability::LoadSession)?;
             let behavior = self.validate_plan(&plan)?;
             validate_workspace_behavior(&behavior, request.access_policy())?;
+            if self.trusted_chatgpt_gate.is_some() {
+                validate_exact_preflight_version(&plan)?;
+            }
             let session_input = CodexSessionInput::for_resume(&plan, request.options(), &services)?;
             let working_resource = request.working_resource().ok_or_else(|| {
                 failure(
@@ -146,8 +178,9 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
                 &services,
             )
             .await?;
-            let experimental_api =
-                session_input.requires_experimental_api() || access.requires_experimental_api();
+            let experimental_api = session_input.requires_experimental_api()
+                || access.requires_experimental_api()
+                || self.trusted_chatgpt_gate.is_some();
             let connection = self
                 .start_connection(
                     &plan,
@@ -170,6 +203,30 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
                 Err(error) => {
                     return Err(error.with_cleanup(access.release().await));
                 }
+            };
+            let (connection, task) = if let Some(gate) = self.trusted_chatgpt_gate.as_deref() {
+                match enforce_session_preflight_gate(
+                    gate,
+                    request.request_id(),
+                    model,
+                    &connection,
+                    task,
+                    &services,
+                )
+                .await
+                {
+                    Ok(pair) => pair,
+                    Err(error) => {
+                        let release = access.release().await;
+                        let cleanup = match error.cleanup() {
+                            Some(existing) => existing.clone().merge(release),
+                            None => release,
+                        };
+                        return Err(error.with_cleanup(cleanup));
+                    }
+                }
+            } else {
+                (connection, task)
             };
             let mut params = serde_json::json!({
                 "threadId": request.provider_session_ref().as_provider_value(),
@@ -206,6 +263,9 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
             validate_session_plan_agreement(&plan, request.plan_agreement())?;
             let behavior = self.validate_plan(&plan)?;
             validate_workspace_behavior(&behavior, request.access_policy())?;
+            if self.trusted_chatgpt_gate.is_some() {
+                validate_exact_preflight_version(&plan)?;
+            }
             self.refuse_registered_continuation()?;
             self.refuse_selected_skill_continuation()?;
             let session_input = CodexSessionInput::for_resume(&plan, request.options(), &services)?;
@@ -238,7 +298,8 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
             let exclude_turns = supports_exclude_turns(&plan)?;
             let experimental_api = session_input.requires_experimental_api()
                 || access.requires_experimental_api()
-                || exclude_turns;
+                || exclude_turns
+                || self.trusted_chatgpt_gate.is_some();
             let connection = self
                 .start_connection(
                     &plan,
@@ -261,6 +322,30 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
                 Err(error) => {
                     return Err(error.with_cleanup(access.release().await));
                 }
+            };
+            let (connection, task) = if let Some(gate) = self.trusted_chatgpt_gate.as_deref() {
+                match enforce_session_preflight_gate(
+                    gate,
+                    request.request_id(),
+                    model,
+                    &connection,
+                    task,
+                    &services,
+                )
+                .await
+                {
+                    Ok(pair) => pair,
+                    Err(error) => {
+                        let release = access.release().await;
+                        let cleanup = match error.cleanup() {
+                            Some(existing) => existing.clone().merge(release),
+                            None => release,
+                        };
+                        return Err(error.with_cleanup(cleanup));
+                    }
+                }
+            } else {
+                (connection, task)
             };
             let mut params = serde_json::json!({
                 "threadId": request.provider_session_ref().as_provider_value(),

@@ -1,3 +1,4 @@
+use crate::chatgpt_preflight::TrustedChatgptGate;
 use crate::process_close::close_budget;
 use crate::registered_tools::CodexRegisteredToolBinding;
 use crate::rpc::failure;
@@ -18,6 +19,7 @@ pub struct CodexAppServerDriver {
     environment: EnvironmentRef,
     registered: Option<Box<CodexRegisteredToolBinding>>,
     selected_skill: Option<Box<ResolvedSkillBundle>>,
+    trusted_chatgpt_gate: Option<Box<TrustedChatgptGate>>,
 }
 
 impl CodexAppServerDriver {
@@ -28,7 +30,14 @@ impl CodexAppServerDriver {
             environment,
             registered: None,
             selected_skill: None,
+            trusted_chatgpt_gate: None,
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_trusted_chatgpt_gate(mut self, gate: TrustedChatgptGate) -> Self {
+        self.trusted_chatgpt_gate = Some(Box::new(gate));
+        self
     }
 
     /// Binds one qualified registered selection to new app-server threads.
@@ -296,8 +305,8 @@ mod continuity;
 
 use continuity::unsupported;
 pub(crate) use continuity::{
-    INITIALIZE_TIMED_OUT, InitBound, InitControl, cancel_connection, close_connection,
-    initialize_control, scope,
+    INITIALIZE_TIMED_OUT, InitBound, InitControl, MAXIMUM_MODEL_CATALOG_PAGES, cancel_connection,
+    close_connection, initialize_control, scope,
 };
 
 #[cfg(test)]

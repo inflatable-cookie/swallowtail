@@ -91,11 +91,14 @@ impl RpcConnection {
         ));
     }
 
-    pub(super) async fn dispatch(&self, line: &[u8]) -> Result<(), RuntimeFailure> {
+    pub(crate) async fn dispatch(&self, line: &[u8]) -> Result<(), RuntimeFailure> {
         if line.iter().all(u8::is_ascii_whitespace) {
             return Ok(());
         }
-        let message: Value = serde_json::from_slice(line).map_err(|_| malformed_inbound())?;
+        let message: Value = serde_json::from_slice(line).map_err(|_| {
+            self.record_inbound_decode_failure();
+            malformed_inbound()
+        })?;
         if let Some(id_value) = message.get("id") {
             if message.get("method").is_some() {
                 return self.dispatch_server_request(&message).await;
@@ -126,6 +129,9 @@ impl RpcConnection {
             .and_then(Value::as_str)
             .ok_or_else(malformed_inbound)?;
         let params = message.get("params").cloned().unwrap_or(Value::Null);
+        if method == "account/updated" {
+            self.record_account_updated(&params);
+        }
         let active_turn = { self.active_turn.lock_unpoisoned().clone() };
         if let Some(turn) = active_turn {
             turn.handle_notification(method, &params)?;

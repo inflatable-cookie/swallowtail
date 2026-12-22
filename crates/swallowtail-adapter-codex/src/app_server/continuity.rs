@@ -18,7 +18,7 @@ use swallowtail_runtime::{
 
 /// Upper bound on `model/list` pages, so a server that keeps issuing cursors
 /// cannot keep one discovery call running indefinitely.
-pub(super) const MAXIMUM_MODEL_CATALOG_PAGES: usize = 64;
+pub(crate) const MAXIMUM_MODEL_CATALOG_PAGES: usize = 64;
 
 /// Caller bounds for the `initialize` handshake run while a connection starts.
 pub(crate) struct InitBound<'a> {

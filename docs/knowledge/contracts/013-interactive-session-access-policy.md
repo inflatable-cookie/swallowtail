@@ -233,6 +233,78 @@ The pinned Darwin offline context observations and ordinary command and patch
 executor traces are recorded in
 [Research 515](../../research/515-codex-native-workspace-context.md).
 
+### Codex credential-free account and model preflight
+
+Before any trusted ChatGPT-backed `thread/start`, `thread/resume`, or
+`turn/start` on the exact qualified `0.179.0` local `codex.app-server` route,
+the adapter runs an explicit, credential-free RPC preflight on the real
+prepared/RPC connection without altering existing default read-only or
+bounded-workspace session request shapes:
+
+1. `config/read` (`includeLayers: false`, optional working-directory scope) to
+   verify the effective `model_provider` is first-party OpenAI (`"openai"` or
+   omitted default).
+2. `getAuthStatus` with `includeToken: false` and `refreshToken: false` to
+   observe `authMethod` and `requiresOpenaiAuth` without requesting or
+   retaining `authToken`.
+3. `account/read` with `refreshToken: false` to observe account type,
+   `requiresOpenaiAuth`, `userId`, `planType`, and experimental
+   `workspaceRouting.chatgptAccountId`.
+4. `model/list` (`includeHidden: false`, bounded pagination with repeated-cursor
+   and page-limit rejection) to observe whether the requested model and
+   optional reasoning effort are listed.
+
+Rules and boundaries:
+
+- **No secrets or raw identifiers.** The preflight never requests tokens or
+  token refresh, discards `authToken`, and never persists or emits
+  `account.email`, `account.workspaceName`, raw `userId`, or raw
+  `chatgptAccountId` in public records or default diagnostics. Stable account
+  identity is represented solely as a domain-separated SHA-256 fingerprint
+  whose diagnostic form is a truncated redacted token (`sha256:...`).
+- **Bounded typed outcomes.** Preflight distinguishes unauthenticated state,
+  API-key auth, externally supplied token modes (`chatgptAuthTokens`,
+  `agentIdentity`, `personalAccessToken`, `headers`), non-OpenAI providers
+  (third-party `model_provider`, `requiresOpenaiAuth: false`, `amazonBedrock`,
+  `gcp`, `bedrock*`), missing `userId`, workspace or unknown plans lacking
+  `workspaceRouting.chatgptAccountId`, conflicting `getAuthStatus` and
+  `account/read` evidence, pinned-account mismatch, interleaved or mid-session
+  `account/updated` invalidation, `account/updated` or inbound decode
+  failures, unlisted model, unsupported reasoning effort, and malformed wire
+  payloads.
+- **Listing is not entitlement.** A `model/list` hit records catalog visibility
+  and declared reasoning effort options only; it never proves account
+  entitlement, quota, or effective execution.
+- **Pump-level invalidation.** The app-server RPC pump tracks `account/updated`
+  notifications and decode failures continuously (during preflight, between
+  turns, and during active turns) rather than dropping them. Interleaved
+  updates, non-same-owner switches, or decode failures invalidate account
+  certainty immediately and fail closed before any prompt effect.
+- **MP-06 continuity blocker on `0.179.0`.** In pinned `openai/codex`
+  `rust-v0.179.0` (`def35dcf1e9d26e96d542cbe87d9db15d088cb6b`),
+  `v2/account.rs` `GetAccountResponse` carries no `authMode` or auth
+  generation, `model-provider/src/provider.rs` projects managed ChatGPT,
+  `chatgptAuthTokens`, `agentIdentity`, and `personalAccessToken` into the
+  same `Account::Chatgpt` variant, and `v1.rs` `GetAuthStatusResponse` carries
+  no `userId`, workspace ID, or auth generation; `account_processor.rs` serves
+  the two RPCs independently. Swallowtail must not infer atomic same-account
+  continuity from RPC ordering, repeated reads, or absence of
+  `account/updated` notifications.
+  [0.179.0 account types](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server-protocol/src/protocol/v2/account.rs#L659-L667),
+  [0.179.0 auth status](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server-protocol/src/protocol/v1.rs#L194-L214),
+  [0.179.0 account processor](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server/src/request_processors/account_processor.rs#L1141-L1213),
+  [0.179.0 provider projection](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/model-provider/src/provider.rs#L725-L742).
+- **No public always-failing session mode.** While MP-06 remains unprovable,
+  Swallowtail exposes no public trusted ChatGPT session-open mode. The public
+  prepared preflight returns a bounded typed `Unverified` outcome carrying
+  only truthful non-PII observed evidence and naming the MP-06 blocker, closes
+  and joins the connection, and produces zero `thread/start`, `thread/resume`,
+  or `turn/start` effects. Refusal, cancellation, and deadline paths likewise
+  close and join the connection with zero prompt effects. Internal driver
+  wiring enforces the same preflight gate, pump invalidation, and client-side
+  resume drift checks (thread ID, fingerprint, provider, model, and effort)
+  without fallback or silent success.
+
 ### Other provider mappings
 
 For attached OpenCode HTTP on the v2 server:

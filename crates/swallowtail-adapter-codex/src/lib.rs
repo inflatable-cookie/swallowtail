@@ -22,6 +22,7 @@ mod addable;
 mod app_server;
 mod app_server_activity;
 mod callback_exchange;
+mod chatgpt_preflight;
 mod cli_version;
 mod consumer_route_projection;
 mod discovery;
@@ -58,6 +59,11 @@ pub use addable::{
     CODEX_APP_SERVER_ENVIRONMENT_FIELD_ID, codex_app_server_addable_route_descriptor,
 };
 pub use app_server::{CodexAppServerDriver, codex_app_server_descriptor};
+pub use chatgpt_preflight::{
+    CodexAccountFingerprint, CodexAccountPlan, CodexChatgptPreflightEvidence,
+    CodexChatgptPreflightOutcome, CodexChatgptPreflightRequest, CodexModelCatalogEvidence,
+    CodexPreflightBlocker, CodexPreflightCancellation, CodexPreflightRefusal,
+};
 pub use exec::{CodexExecDriver, codex_exec_descriptor};
 pub use model_verbosity::CodexModelVerbosity;
 pub use prepared::{

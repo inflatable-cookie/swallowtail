@@ -1,3 +1,4 @@
+use crate::chatgpt_preflight::{AccountUpdateSnapshot, AccountUpdateTracker};
 use crate::turn_state::ActiveTurn;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -99,6 +100,7 @@ pub(crate) struct RpcConnection {
     ignored_responses: Mutex<BoundedIgnoredResponses>,
     active_turn: Mutex<Option<Arc<ActiveTurn>>>,
     lifecycle_notifications: Mutex<VecDeque<LifecycleNotification>>,
+    account_updates: Mutex<AccountUpdateTracker>,
     closing: AtomicBool,
     session_cancelled: AtomicBool,
     closed: AtomicBool,
@@ -118,6 +120,7 @@ impl RpcConnection {
             ignored_responses: Mutex::new(BoundedIgnoredResponses::new(MAX_IGNORED_RESPONSES)),
             active_turn: Mutex::new(None),
             lifecycle_notifications: Mutex::new(VecDeque::new()),
+            account_updates: Mutex::new(AccountUpdateTracker::default()),
             closing: AtomicBool::new(false),
             session_cancelled: AtomicBool::new(false),
             closed: AtomicBool::new(false),
@@ -328,6 +331,22 @@ impl RpcConnection {
             .iter()
             .cloned()
             .collect()
+    }
+
+    pub(crate) fn account_update_snapshot(&self) -> AccountUpdateSnapshot {
+        self.account_updates.lock_unpoisoned().snapshot()
+    }
+
+    pub(super) fn record_account_updated(&self, params: &Value) {
+        self.account_updates
+            .lock_unpoisoned()
+            .record_account_updated(params);
+    }
+
+    pub(super) fn record_inbound_decode_failure(&self) {
+        self.account_updates
+            .lock_unpoisoned()
+            .record_decode_failure();
     }
 }
 

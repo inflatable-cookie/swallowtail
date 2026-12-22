@@ -1,5 +1,10 @@
-use crate::chatgpt_preflight::{AccountUpdateSnapshot, AccountUpdateTracker};
-use crate::turn_state::ActiveTurn;
+use crate::chatgpt_preflight::{
+    AccountGuardOutcome, AccountUpdateSnapshot, AccountUpdateTracker, check_account_guard,
+};
+use crate::turn_state::{
+    ActiveTurn, duplicate_terminal_notification, malformed_notification,
+    unexpected_terminal_notification,
+};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::future::Future;
@@ -18,6 +23,53 @@ use swallowtail_runtime::{
 const MAX_RETAINED_LIFECYCLE_NOTIFICATIONS: usize = 256;
 /// Maximum number of fire-and-forget request ids retained to ignore late replies.
 const MAX_IGNORED_RESPONSES: usize = 256;
+/// Maximum number of completed/interrupted turn wire-terminal entries retained.
+const MAX_RETAINED_TURN_TERMINALS: usize = 64;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum TurnWireDisposition {
+    AwaitingCleanupReceipt,
+    WireTerminalObserved,
+}
+
+struct BoundedTurnTerminalHistory {
+    entries: BTreeMap<(String, String), TurnWireDisposition>,
+    order: VecDeque<(String, String)>,
+    capacity: usize,
+}
+
+impl BoundedTurnTerminalHistory {
+    fn new(capacity: usize) -> Self {
+        Self {
+            entries: BTreeMap::new(),
+            order: VecDeque::new(),
+            capacity,
+        }
+    }
+
+    fn set(&mut self, thread_id: &str, turn_id: &str, disposition: TurnWireDisposition) {
+        let key = (thread_id.to_owned(), turn_id.to_owned());
+        if let Some(existing) = self.entries.get_mut(&key) {
+            *existing = disposition;
+            return;
+        }
+        while self.entries.len() >= self.capacity {
+            if let Some(oldest) = self.order.pop_front() {
+                self.entries.remove(&oldest);
+            } else {
+                break;
+            }
+        }
+        self.entries.insert(key.clone(), disposition);
+        self.order.push_back(key);
+    }
+
+    fn get(&self, thread_id: &str, turn_id: &str) -> Option<TurnWireDisposition> {
+        self.entries
+            .get(&(thread_id.to_owned(), turn_id.to_owned()))
+            .copied()
+    }
+}
 
 struct BoundedIgnoredResponses {
     ids: BTreeSet<u64>,
@@ -104,6 +156,8 @@ pub(crate) struct RpcConnection {
     #[cfg(unix)]
     skills_generation: AtomicU64,
     strict_turn_observation: AtomicBool,
+    turn_terminals: Mutex<BoundedTurnTerminalHistory>,
+    idle_protocol_failure: Mutex<Option<RuntimeFailure>>,
     closing: AtomicBool,
     session_cancelled: AtomicBool,
     closed: AtomicBool,
@@ -127,6 +181,10 @@ impl RpcConnection {
             #[cfg(unix)]
             skills_generation: AtomicU64::new(0),
             strict_turn_observation: AtomicBool::new(false),
+            turn_terminals: Mutex::new(BoundedTurnTerminalHistory::new(
+                MAX_RETAINED_TURN_TERMINALS,
+            )),
+            idle_protocol_failure: Mutex::new(None),
             closing: AtomicBool::new(false),
             session_cancelled: AtomicBool::new(false),
             closed: AtomicBool::new(false),
@@ -272,8 +330,41 @@ impl RpcConnection {
             .await
     }
 
+    #[cfg(test)]
     pub(crate) fn set_active_turn(&self, turn: Arc<ActiveTurn>) -> Result<(), RuntimeFailure> {
+        self.install_active_turn_guarded(turn, None)
+    }
+
+    /// Atomically checks the account guard (when present) and installs the
+    /// active turn under a consistent lock order (`active_turn` -> `account_updates`),
+    /// closing any race between pump-observed `account/updated` notifications and
+    /// `turn/start` dispatch.
+    pub(crate) fn install_active_turn_guarded(
+        &self,
+        turn: Arc<ActiveTurn>,
+        account_guard: Option<AccountUpdateSnapshot>,
+    ) -> Result<(), RuntimeFailure> {
+        if self.strict_turn_observation()
+            && let Some(error) = self.idle_protocol_failure.lock_unpoisoned().clone()
+        {
+            return Err(error);
+        }
         let mut active = self.active_turn.lock_unpoisoned();
+        if let Some(baseline) = account_guard {
+            let current = self.account_updates.lock_unpoisoned().snapshot();
+            match check_account_guard(baseline, current) {
+                AccountGuardOutcome::Clear => {}
+                AccountGuardOutcome::ReverifyRequired => {
+                    return Err(failure(
+                        "swallowtail.codex.preflight.reverify_required",
+                        "Codex account/updated workspaceRoutingReady requires re-verification before turn/start",
+                    ));
+                }
+                AccountGuardOutcome::Invalidated(refusal) => {
+                    return Err(failure(refusal.diagnostic_code(), refusal.summary()));
+                }
+            }
+        }
         if active.as_ref().is_some_and(|turn| !turn.is_finished()) {
             return Err(failure(
                 "swallowtail.codex.app_server.turn_already_active",
@@ -343,10 +434,73 @@ impl RpcConnection {
         self.account_updates.lock_unpoisoned().snapshot()
     }
 
-    pub(super) fn record_account_updated(&self, params: &Value) {
+    pub(super) fn record_account_updated_and_active_turn(
+        &self,
+        params: &Value,
+    ) -> Option<Arc<ActiveTurn>> {
+        let active = self.active_turn.lock_unpoisoned();
         self.account_updates
             .lock_unpoisoned()
             .record_account_updated(params);
+        active.clone()
+    }
+
+    pub(crate) fn mark_turn_awaiting_cleanup_receipt(&self, thread_id: &str, turn_id: &str) {
+        let mut history = self.turn_terminals.lock_unpoisoned();
+        if history.get(thread_id, turn_id) != Some(TurnWireDisposition::WireTerminalObserved) {
+            history.set(
+                thread_id,
+                turn_id,
+                TurnWireDisposition::AwaitingCleanupReceipt,
+            );
+        }
+    }
+
+    pub(super) fn record_wire_terminal_observed(&self, thread_id: &str, turn_id: &str) {
+        self.turn_terminals.lock_unpoisoned().set(
+            thread_id,
+            turn_id,
+            TurnWireDisposition::WireTerminalObserved,
+        );
+    }
+
+    pub(super) fn classify_idle_or_finished_turn_completed(
+        &self,
+        params: &Value,
+    ) -> Result<(), RuntimeFailure> {
+        let thread_id = params
+            .get("threadId")
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty())
+            .ok_or_else(malformed_notification)?;
+        let turn_id = params
+            .get("turn")
+            .and_then(|turn| turn.get("id"))
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty())
+            .ok_or_else(malformed_notification)?;
+        let mut history = self.turn_terminals.lock_unpoisoned();
+        match history.get(thread_id, turn_id) {
+            Some(TurnWireDisposition::AwaitingCleanupReceipt) => {
+                history.set(
+                    thread_id,
+                    turn_id,
+                    TurnWireDisposition::WireTerminalObserved,
+                );
+                Ok(())
+            }
+            Some(TurnWireDisposition::WireTerminalObserved) => {
+                Err(duplicate_terminal_notification())
+            }
+            None => Err(unexpected_terminal_notification()),
+        }
+    }
+
+    pub(super) fn record_idle_protocol_failure(&self, error: RuntimeFailure) {
+        let mut slot = self.idle_protocol_failure.lock_unpoisoned();
+        if slot.is_none() {
+            *slot = Some(error);
+        }
     }
 
     pub(super) fn record_inbound_decode_failure(&self) {

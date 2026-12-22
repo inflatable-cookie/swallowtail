@@ -167,5 +167,5 @@ pub(super) fn supports_strict_turn_observation(prepared: &CodexPreparedIntegrati
         prepared.observation().compatibility(),
         InstalledExecutableCompatibility::Qualified(_)
     ) && prepared.observation().version().version().as_str()
-        == crate::selection::CODEX_APP_SERVER_LATEST_QUALIFIED_VERSION
+        == crate::turn_state::CODEX_STRICT_TURN_OBSERVATION_VERSION
 }

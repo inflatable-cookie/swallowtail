@@ -10,8 +10,9 @@ use std::sync::atomic::Ordering;
 use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{FailureClassification, FailureKind, FailureOrigin, FailureRecovery};
 use swallowtail_runtime::{
-    ActivityActor, ActivityLifecyclePhase, ActivityObservation, ActivityStatus, CleanupOutcome,
-    OperationContent, RuntimeEventKind, RuntimeFailure, SubagentId, TerminalStatus,
+    ActivityActor, ActivityContentStream, ActivityKind, ActivityLifecyclePhase,
+    ActivityObservation, ActivityStatus, CleanupOutcome, OperationContent, RuntimeEventKind,
+    RuntimeFailure, SubagentId, TerminalStatus,
 };
 
 impl ActiveTurn {
@@ -26,7 +27,7 @@ impl ActiveTurn {
             return self.handle_child_lifecycle(method, params, child);
         }
         if self.observation.is_strict() && self.is_finished() {
-            return if method == "turn/completed" {
+            return if method == "turn/completed" && self.wire_terminal_observed() {
                 Err(observation::duplicate_terminal_notification())
             } else {
                 Err(observation::post_terminal_notification())
@@ -61,8 +62,14 @@ impl ActiveTurn {
         } else {
             Vec::new()
         };
+        let suppress_root_assistant_activity = self.observation.is_strict()
+            && activity_owner.is_none()
+            && self.strict_evidence.lock_unpoisoned().suppresses_output();
         let emitted_activity = !activities.is_empty();
         for observation in activities {
+            if suppress_root_assistant_activity && is_assistant_text_activity(&observation) {
+                continue;
+            }
             self.emit(RuntimeEventKind::Activity(observation), None)?;
         }
         match method {
@@ -284,9 +291,8 @@ impl ActiveTurn {
             ));
         }
         let turn = params.get("turn").ok_or_else(malformed_notification)?;
-        let turn_id = required_text(turn, "id")?;
+        let (turn_id, status) = observation::validate_strict_turn_completed_fields(turn)?;
         self.set_provider_id(turn_id)?;
-        let status = required_text(turn, "status")?;
         if let Some(error_payload) = turn.get("error").filter(|value| !value.is_null()) {
             let parsed = observation::parse_and_classify_turn_error(
                 error_payload,
@@ -302,13 +308,15 @@ impl ActiveTurn {
             .strict_evidence
             .lock_unpoisoned()
             .highest_priority_failure();
-        let terminal = if let Some(diagnostic) = latched {
+        let terminal = if status == "interrupted" && self.timed_out.load(Ordering::SeqCst) {
+            TerminalStatus::TimedOut
+        } else if status == "interrupted" && self.cancelled.load(Ordering::SeqCst) {
+            TerminalStatus::Cancelled
+        } else if let Some(diagnostic) = latched {
             TerminalStatus::ProviderFailed(diagnostic)
         } else {
             match status {
                 "completed" => TerminalStatus::Completed,
-                "interrupted" if self.timed_out.load(Ordering::SeqCst) => TerminalStatus::TimedOut,
-                "interrupted" if self.cancelled.load(Ordering::SeqCst) => TerminalStatus::Cancelled,
                 "interrupted" => {
                     TerminalStatus::ProviderFailed(observation::turn_interrupted_diagnostic())
                 }
@@ -329,6 +337,7 @@ impl ActiveTurn {
                 )),
             }
         };
+        self.wire_terminal_observed.store(true, Ordering::SeqCst);
         self.finish(terminal, CleanupOutcome::NotApplicable);
         Ok(())
     }
@@ -532,4 +541,15 @@ impl ActiveTurn {
             .map(|id| Some(id.as_str().to_owned()))
             .map_err(|_| malformed_notification())
     }
+}
+
+fn is_assistant_text_activity(observation: &ActivityObservation) -> bool {
+    observation.kind() == &ActivityKind::AssistantMessage
+        || observation.content().is_some_and(|content| {
+            matches!(
+                content.stream(),
+                ActivityContentStream::FinalAnswerText
+                    | ActivityContentStream::IntermediateAssistantText
+            )
+        })
 }

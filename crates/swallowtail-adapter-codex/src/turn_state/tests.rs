@@ -218,7 +218,7 @@ fn spawn_confirmation_admission_is_cleared_at_operation_terminal() {
         "turn/completed",
         &serde_json::json!({
             "threadId": "thread-fixture",
-            "turn": {"id": "turn-fixture", "status": "completed"}
+            "turn": {"id": "turn-fixture", "items": [], "status": "completed"}
         }),
     )
     .expect("root completion retains root authority");
@@ -285,7 +285,7 @@ fn admitted_child_lifecycle_is_observed_without_mutating_the_root_turn() {
         "turn/completed",
         &serde_json::json!({
             "threadId": "thread-fixture",
-            "turn": {"id": "turn-fixture", "status": "completed"}
+            "turn": {"id": "turn-fixture", "items": [], "status": "completed"}
         }),
     )
     .expect("root completion retains root authority");
@@ -621,7 +621,7 @@ fn strict_mid_stream_reroute_suppresses_output_and_overrides_completed_status() 
         "turn/completed",
         &serde_json::json!({
             "threadId": "thread-fixture",
-            "turn": {"id": "turn-1", "status": "completed"}
+            "turn": {"id": "turn-1", "items": [], "status": "completed"}
         }),
     )
     .unwrap();
@@ -753,7 +753,7 @@ fn strict_child_reroute_remains_isolated_while_unrelated_reroute_fails_closed() 
         "turn/completed",
         &serde_json::json!({
             "threadId": "thread-fixture",
-            "turn": {"id": "turn-fixture", "status": "completed"}
+            "turn": {"id": "turn-fixture", "items": [], "status": "completed"}
         }),
     )
     .unwrap();
@@ -799,7 +799,7 @@ fn strict_retryable_error_stays_non_terminal_while_quota_and_entitlement_classif
         "turn/completed",
         &serde_json::json!({
             "threadId": "thread-fixture",
-            "turn": {"id": "turn-1", "status": "completed"}
+            "turn": {"id": "turn-1", "items": [], "status": "completed"}
         }),
     )
     .unwrap();
@@ -875,7 +875,7 @@ fn strict_retryable_error_stays_non_terminal_while_quota_and_entitlement_classif
             "turn/completed",
             &serde_json::json!({
                 "threadId": "thread-fixture",
-                "turn": {"id": "turn-1", "status": "failed"}
+                "turn": {"id": "turn-1", "items": [], "status": "failed"}
             }),
         )
         .unwrap();
@@ -916,7 +916,7 @@ fn strict_interruption_missing_terminal_duplicate_terminal_and_account_invalidat
         "turn/completed",
         &serde_json::json!({
             "threadId": "thread-fixture",
-            "turn": {"id": "turn-1", "status": "interrupted"}
+            "turn": {"id": "turn-1", "items": [], "status": "interrupted"}
         }),
     )
     .unwrap();
@@ -936,7 +936,7 @@ fn strict_interruption_missing_terminal_duplicate_terminal_and_account_invalidat
             "turn/completed",
             &serde_json::json!({
                 "threadId": "thread-fixture",
-                "turn": {"id": "turn-1", "status": "completed"}
+                "turn": {"id": "turn-1", "items": [], "status": "completed"}
             }),
         )
         .expect_err("duplicate turn/completed fails closed");
@@ -994,7 +994,7 @@ fn strict_interruption_missing_terminal_duplicate_terminal_and_account_invalidat
         "turn/completed",
         &serde_json::json!({
             "threadId": "thread-fixture",
-            "turn": {"id": "turn-1", "status": "completed"}
+            "turn": {"id": "turn-1", "items": [], "status": "completed"}
         }),
     )
     .unwrap();
@@ -1036,4 +1036,213 @@ fn strict_interruption_missing_terminal_duplicate_terminal_and_account_invalidat
             .message()
             .contains("bob.private@example.com")
     );
+}
+
+#[test]
+fn strict_rejects_malformed_turn_completed_missing_items_and_preserves_caller_stop_precedence() {
+    // 1. Missing turn.items fails closed instead of releasing buffered output.
+    let (turn, _events, _terminal) =
+        strict_turn("strict-missing-items", "thread-fixture", "gpt-6.3-astra");
+    turn.set_provider_id("turn-1").unwrap();
+    turn.handle_notification(
+        "item/completed",
+        &serde_json::json!({
+            "threadId": "thread-fixture",
+            "turnId": "turn-1",
+            "completedAtMs": 1,
+            "item": {"id": "item-1", "type": "agentMessage", "text": "unconfirmed"}
+        }),
+    )
+    .unwrap();
+    let err = turn
+        .handle_notification(
+            "turn/completed",
+            &serde_json::json!({
+                "threadId": "thread-fixture",
+                "turn": {"id": "turn-1", "status": "completed"}
+            }),
+        )
+        .expect_err("turn/completed without items array must fail closed");
+    assert_eq!(
+        err.diagnostic().code(),
+        "swallowtail.codex.app_server.malformed_notification"
+    );
+    assert!(!turn.is_finished());
+
+    // 2. Non-array turn.items also fails closed.
+    let err = turn
+        .handle_notification(
+            "turn/completed",
+            &serde_json::json!({
+                "threadId": "thread-fixture",
+                "turn": {"id": "turn-1", "items": "not-an-array", "status": "completed"}
+            }),
+        )
+        .expect_err("turn/completed with non-array items must fail closed");
+    assert_eq!(
+        err.diagnostic().code(),
+        "swallowtail.codex.app_server.malformed_notification"
+    );
+
+    // 3. Caller cancellation with latched reroute resolves to Cancelled with output == None.
+    let (turn, _events, terminal) =
+        strict_turn("strict-cancel-latched", "thread-fixture", "gpt-6.3-astra");
+    turn.set_provider_id("turn-1").unwrap();
+    turn.handle_notification(
+        "model/rerouted",
+        &serde_json::json!({
+            "threadId": "thread-fixture",
+            "turnId": "turn-1",
+            "fromModel": "gpt-6.3-astra",
+            "toModel": "gpt-5.3-codex",
+            "reason": "highRiskCyberActivity"
+        }),
+    )
+    .unwrap();
+    turn.mark_cancelled();
+    turn.handle_notification(
+        "turn/completed",
+        &serde_json::json!({
+            "threadId": "thread-fixture",
+            "turn": {"id": "turn-1", "items": [], "status": "interrupted"}
+        }),
+    )
+    .unwrap();
+    let outcome = block_on(terminal);
+    assert_eq!(outcome.status(), &TerminalStatus::Cancelled);
+    assert!(outcome.output().is_none());
+
+    // 4. Caller deadline with latched error resolves to TimedOut with output == None.
+    let (turn, _events, terminal) =
+        strict_turn("strict-timeout-latched", "thread-fixture", "gpt-6.3-astra");
+    turn.set_provider_id("turn-1").unwrap();
+    turn.handle_notification(
+        "error",
+        &serde_json::json!({
+            "threadId": "thread-fixture",
+            "turnId": "turn-1",
+            "willRetry": false,
+            "error": {"message": "limit", "codexErrorInfo": "usageLimitExceeded"}
+        }),
+    )
+    .unwrap();
+    turn.mark_timed_out();
+    turn.handle_notification(
+        "turn/completed",
+        &serde_json::json!({
+            "threadId": "thread-fixture",
+            "turn": {"id": "turn-1", "items": [], "status": "interrupted"}
+        }),
+    )
+    .unwrap();
+    let outcome = block_on(terminal);
+    assert_eq!(outcome.status(), &TerminalStatus::TimedOut);
+    assert!(outcome.output().is_none());
+}
+
+#[test]
+fn strict_suppresses_phased_assistant_activity_after_reroute_and_account_invalidation() {
+    for trigger in ["reroute", "account_invalidation"] {
+        let (turn, mut events, terminal) = strict_turn(
+            &format!("strict-activity-{trigger}"),
+            "thread-fixture",
+            "gpt-6.3-astra",
+        );
+        turn.set_provider_id("turn-1").unwrap();
+        turn.handle_notification(
+            "item/started",
+            &serde_json::json!({
+                "threadId": "thread-fixture",
+                "turnId": "turn-1",
+                "item": {
+                    "id": "item-phased",
+                    "type": "agentMessage",
+                    "phase": "final_answer",
+                    "text": ""
+                }
+            }),
+        )
+        .unwrap();
+        if trigger == "reroute" {
+            turn.handle_notification(
+                "model/rerouted",
+                &serde_json::json!({
+                    "threadId": "thread-fixture",
+                    "turnId": "turn-1",
+                    "fromModel": "gpt-6.3-astra",
+                    "toModel": "gpt-5.3-codex",
+                    "reason": "highRiskCyberActivity"
+                }),
+            )
+            .unwrap();
+        } else {
+            turn.handle_notification(
+                "account/updated",
+                &serde_json::json!({
+                    "authMode": "apikey",
+                    "planType": "team"
+                }),
+            )
+            .unwrap();
+        }
+        turn.handle_notification(
+            "item/agentMessage/delta",
+            &serde_json::json!({
+                "threadId": "thread-fixture",
+                "turnId": "turn-1",
+                "itemId": "item-phased",
+                "delta": "leaked-delta-text"
+            }),
+        )
+        .unwrap();
+        turn.handle_notification(
+            "item/completed",
+            &serde_json::json!({
+                "threadId": "thread-fixture",
+                "turnId": "turn-1",
+                "completedAtMs": 1,
+                "item": {
+                    "id": "item-phased",
+                    "type": "agentMessage",
+                    "phase": "final_answer",
+                    "text": "leaked-final-text"
+                }
+            }),
+        )
+        .unwrap();
+        turn.handle_notification(
+            "turn/completed",
+            &serde_json::json!({
+                "threadId": "thread-fixture",
+                "turn": {"id": "turn-1", "items": [], "status": "completed"}
+            }),
+        )
+        .unwrap();
+
+        let outcome = block_on(terminal);
+        assert!(matches!(
+            outcome.status(),
+            TerminalStatus::ProviderFailed(_)
+        ));
+        assert!(outcome.output().is_none());
+
+        let emitted: Vec<_> = block_on(async move {
+            let mut out = Vec::new();
+            while let Some(event) = events.next().await {
+                out.push(event.expect("valid event"));
+            }
+            out
+        });
+        for event in emitted {
+            if let RuntimeEventKind::Activity(activity) = event.kind()
+                && let Some(content) = activity.content()
+            {
+                let text = content.content().as_str();
+                assert!(
+                    !text.contains("leaked-delta-text") && !text.contains("leaked-final-text"),
+                    "activity event leaked assistant text after {trigger}: {text}"
+                );
+            }
+        }
+    }
 }

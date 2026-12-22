@@ -23,9 +23,10 @@ use swallowtail_adapter_codex::{
     codex_chatgpt_subscription_access_profile, prepare_codex,
 };
 use swallowtail_core::{
-    AccessProfileId, AccessStatus, ConfiguredInstanceId, CredentialState, DriverRole,
-    EndpointAuthorization, EntitlementState, ExecutionHostId, FailureKind, InstanceRevision,
-    InstanceTargetRef, InterfaceVersionAxis, ModelId, ModelRouteId, ModelRouteRevision,
+    AccessProfileId, AccessStatus, Capability, CapabilityConstraint, CapabilityRequirement,
+    ConfiguredInstanceId, CredentialState, DriverRole, EndpointAuthorization, EntitlementState,
+    ExecutionHostId, FailureKind, HostServiceKind, InstanceRevision, InstanceTargetRef,
+    InterfaceVersionAxis, ModelId, ModelRouteId, ModelRouteRevision, ReasoningMode,
     RuntimeReadiness, SessionAccessPolicy, SupportAuthority,
 };
 use swallowtail_runtime::{
@@ -34,7 +35,8 @@ use swallowtail_runtime::{
     MonotonicInstant, OpenSessionRequest, OperationContent, PreparedAccessEvidence, ProcessExit,
     ProcessHandle, ProcessInputChunk, ProcessOutputChunk, ProcessOutputStream, ProcessRequest,
     ProcessService, RequestId, ResumeSessionRequest, RuntimeEventKind, RuntimeFailure,
-    RuntimeTurnId, ScopeId, SessionOptions, TerminalStatus, TurnRequest, WorkingResourceRef,
+    RuntimeTurnId, ScopeId, SessionOptions, TerminalStatus, TimeService, TurnRequest,
+    WorkingResourceRef,
 };
 
 const QUALIFIED_0_179_0: &str = "0.179.0";
@@ -72,6 +74,7 @@ struct ScriptedStrictState {
     thread_start_response: Value,
     thread_resume_response: Option<Value>,
     turns: Mutex<VecDeque<TurnScript>>,
+    delay_interrupt_completion: AtomicBool,
     messages: Mutex<Vec<Value>>,
     output: Mutex<VecDeque<ProcessOutputChunk>>,
     input: Mutex<Vec<u8>>,
@@ -91,6 +94,7 @@ impl ScriptedStrictState {
             }),
             thread_resume_response: None,
             turns: Mutex::new(turns.into()),
+            delay_interrupt_completion: AtomicBool::new(false),
             messages: Mutex::new(Vec::new()),
             output: Mutex::new(VecDeque::new()),
             input: Mutex::new(Vec::new()),
@@ -99,6 +103,16 @@ impl ScriptedStrictState {
             waited: AtomicBool::new(false),
             started: AtomicBool::new(false),
         }
+    }
+
+    fn with_delayed_interrupt_completion(self) -> Self {
+        self.delay_interrupt_completion
+            .store(true, Ordering::SeqCst);
+        self
+    }
+
+    fn messages(&self) -> Vec<Value> {
+        self.messages.lock().expect("messages lock").clone()
     }
 
     fn with_thread_start_response(mut self, response: Value) -> Self {
@@ -234,13 +248,15 @@ impl ScriptedStrictHandle {
                     .unwrap_or("thread-strict-1");
                 let turn_id = message["params"]["turnId"].as_str().unwrap_or("turn-1");
                 self.state.push(json!({"id": id, "result": {}}));
-                self.state.push(json!({
-                    "method": "turn/completed",
-                    "params": {
-                        "threadId": thread_id,
-                        "turn": {"id": turn_id, "items": [], "status": "interrupted"}
-                    }
-                }));
+                if !self.state.delay_interrupt_completion.load(Ordering::SeqCst) {
+                    self.state.push(json!({
+                        "method": "turn/completed",
+                        "params": {
+                            "threadId": thread_id,
+                            "turn": {"id": turn_id, "items": [], "status": "interrupted"}
+                        }
+                    }));
+                }
             }
             _ => {}
         }
@@ -520,6 +536,19 @@ fn strict_mid_stream_reroute_fails_without_output_and_preserves_subsequent_reuse
                         }
                     }),
                     json!({
+                        "method": "item/started",
+                        "params": {
+                            "threadId": "thread-strict-1",
+                            "turnId": "turn-rerouted-1",
+                            "item": {
+                                "id": "item-1",
+                                "type": "agentMessage",
+                                "phase": "final_answer",
+                                "text": ""
+                            }
+                        }
+                    }),
+                    json!({
                         "method": "item/agentMessage/delta",
                         "params": {
                             "threadId": "thread-strict-1",
@@ -539,6 +568,15 @@ fn strict_mid_stream_reroute_fails_without_output_and_preserves_subsequent_reuse
                         }
                     }),
                     json!({
+                        "method": "item/agentMessage/delta",
+                        "params": {
+                            "threadId": "thread-strict-1",
+                            "turnId": "turn-rerouted-1",
+                            "itemId": "item-1",
+                            "delta": "post-reroute substituted delta"
+                        }
+                    }),
+                    json!({
                         "method": "item/completed",
                         "params": {
                             "threadId": "thread-strict-1",
@@ -547,6 +585,7 @@ fn strict_mid_stream_reroute_fails_without_output_and_preserves_subsequent_reuse
                             "item": {
                                 "id": "item-1",
                                 "type": "agentMessage",
+                                "phase": "final_answer",
                                 "text": "rerouted fallback text"
                             }
                         }
@@ -615,16 +654,38 @@ fn strict_mid_stream_reroute_fails_without_output_and_preserves_subsequent_reuse
         "swallowtail.codex.app_server.model_rerouted"
     );
     assert!(terminal1.output().is_none());
-    let saw_output_available = block_on(async move {
-        let mut found = false;
+    let events1_collected = block_on(async move {
+        let mut collected = Vec::new();
         while let Some(event) = events1.next().await {
-            if event.expect("valid").kind() == &RuntimeEventKind::OutputAvailable {
-                found = true;
-            }
+            collected.push(event.expect("valid"));
         }
-        found
+        collected
     });
-    assert!(!saw_output_available);
+    assert!(
+        !events1_collected
+            .iter()
+            .any(|event| event.kind() == &RuntimeEventKind::OutputAvailable)
+    );
+    for event in &events1_collected {
+        if let Some(content) = event.content() {
+            assert!(
+                !content.as_str().contains("post-reroute substituted delta")
+                    && !content.as_str().contains("rerouted fallback text"),
+                "event content leaked rerouted text: {}",
+                content.as_str()
+            );
+        }
+        if let RuntimeEventKind::Activity(activity) = event.kind()
+            && let Some(content) = activity.content()
+        {
+            let text = content.content().as_str();
+            assert!(
+                !text.contains("post-reroute substituted delta")
+                    && !text.contains("rerouted fallback text"),
+                "activity event leaked rerouted text: {text}"
+            );
+        }
+    }
     assert_eq!(state.turn_start_count(), 1, "no automatic fallback retry");
     assert_eq!(block_on(turn1.close()), CleanupOutcome::NotApplicable);
 
@@ -768,7 +829,7 @@ fn strict_unrelated_ids_and_duplicate_or_out_of_order_terminal_fail_closed() {
         .expect("desynchronized connection must refuse subsequent turn");
     assert_eq!(
         next_err.diagnostic().code(),
-        "swallowtail.codex.app_server.connection_closed"
+        "swallowtail.codex.app_server.duplicate_terminal_notification"
     );
     assert_eq!(
         block_on(close_session(session, services)),
@@ -1088,6 +1149,304 @@ fn strict_caller_cancellation_and_standard_default_behavior_remain_preserved() {
         Some("default answer")
     );
     assert_eq!(block_on(turn.close()), CleanupOutcome::NotApplicable);
+    assert_eq!(
+        block_on(close_session(session, services)),
+        CleanupOutcome::Clean
+    );
+}
+
+#[test]
+fn strict_malformed_turn_completed_without_items_fails_closed_over_stdio() {
+    let (process, _state) = ScriptedStrictServer::new(ScriptedStrictState::new(
+        DEFAULT_PLANNED_MODEL,
+        vec![TurnScript::new(
+            "turn-malformed-terminal",
+            vec![
+                json!({
+                    "method": "item/completed",
+                    "params": {
+                        "threadId": "thread-strict-1",
+                        "turnId": "turn-malformed-terminal",
+                        "completedAtMs": 1,
+                        "item": {"id": "item-1", "type": "agentMessage", "text": "unconfirmed"}
+                    }
+                }),
+                json!({
+                    "method": "turn/completed",
+                    "params": {
+                        "threadId": "thread-strict-1",
+                        "turn": {"id": "turn-malformed-terminal", "status": "completed"}
+                    }
+                }),
+            ],
+        )],
+    ));
+    let services = host_services(process);
+    let mut session = block_on(strict_driver().open_session(
+        plan_for(QUALIFIED_0_179_0),
+        open_request("strict-malformed-terminal"),
+        services.clone(),
+    ))
+    .expect("session opens");
+    let mut turn = block_on(session.start_turn(turn_request("t1", "prompt"), services.clone()))
+        .expect("turn starts");
+    let terminal = block_on(turn.take_terminal_outcome().expect("terminal"));
+    let TerminalStatus::RuntimeFailed(diagnostic) = terminal.status() else {
+        panic!(
+            "malformed turn/completed must fail as RuntimeFailed, got {:?}",
+            terminal.status()
+        );
+    };
+    assert_eq!(
+        diagnostic.code(),
+        "swallowtail.codex.app_server.malformed_notification"
+    );
+    assert!(terminal.output().is_none());
+    assert_eq!(block_on(turn.close()), CleanupOutcome::NotApplicable);
+    assert_eq!(
+        block_on(close_session(session, services)),
+        CleanupOutcome::Clean
+    );
+}
+
+#[test]
+fn strict_non_default_reasoning_effort_opens_and_applies_on_turn_start() {
+    let (process, state) = ScriptedStrictServer::new(
+        ScriptedStrictState::new(
+            DEFAULT_PLANNED_MODEL,
+            vec![TurnScript::new(
+                "turn-effort-high",
+                vec![
+                    json!({
+                        "method": "item/completed",
+                        "params": {
+                            "threadId": "thread-strict-1",
+                            "turnId": "turn-effort-high",
+                            "completedAtMs": 1,
+                            "item": {"id": "item-1", "type": "agentMessage", "text": "high effort answer"}
+                        }
+                    }),
+                    json!({
+                        "method": "turn/completed",
+                        "params": {
+                            "threadId": "thread-strict-1",
+                            "turn": {"id": "turn-effort-high", "items": [], "status": "completed"}
+                        }
+                    }),
+                ],
+            )],
+        )
+        .with_thread_start_response(json!({
+            "thread": {"id": "thread-strict-1"},
+            "model": DEFAULT_PLANNED_MODEL,
+            "modelProvider": "openai",
+            "reasoningEffort": "medium"
+        })),
+    );
+    let plan = app_server_plan_for_version(
+        DriverRole::InteractiveSession,
+        ExecutionHostId::new("host.local").expect("host id"),
+        ConfiguredInstanceId::new("codex.app-server.local").expect("instance id"),
+        InstanceTargetRef::new("codex-app-server-executable").expect("target"),
+        QUALIFIED_0_179_0,
+        [CapabilityRequirement::new(
+            Capability::ReasoningSelection,
+            [CapabilityConstraint::reasoning_mode(
+                ReasoningMode::new("high").expect("high"),
+            )],
+        )],
+        [],
+    );
+    let services = host_services(process);
+    let mut session = block_on(
+        strict_driver().open_session(
+            plan,
+            open_request("strict-effort-high").with_options(
+                SessionOptions::default()
+                    .with_reasoning_mode(ReasoningMode::new("high").expect("high")),
+            ),
+            services.clone(),
+        ),
+    )
+    .expect("strict session opens when thread default effort differs from per-turn effort");
+
+    let mut turn = block_on(session.start_turn(turn_request("t1", "deep work"), services.clone()))
+        .expect("turn starts");
+    let terminal = block_on(turn.take_terminal_outcome().expect("terminal"));
+    assert_eq!(terminal.status(), &TerminalStatus::Completed);
+    assert_eq!(
+        terminal.output().map(|content| content.as_str()),
+        Some("high effort answer")
+    );
+
+    let messages = state.messages();
+    let thread_start = messages
+        .iter()
+        .find(|msg| msg.get("method").and_then(Value::as_str) == Some("thread/start"))
+        .expect("thread/start recorded");
+    assert!(
+        thread_start["params"].get("effort").is_none()
+            && thread_start["params"].get("reasoningEffort").is_none(),
+        "thread/start does not send per-turn effort"
+    );
+    let turn_start = messages
+        .iter()
+        .find(|msg| msg.get("method").and_then(Value::as_str) == Some("turn/start"))
+        .expect("turn/start recorded");
+    assert_eq!(turn_start["params"]["effort"], json!("high"));
+
+    assert_eq!(block_on(turn.close()), CleanupOutcome::NotApplicable);
+    assert_eq!(
+        block_on(close_session(session, services)),
+        CleanupOutcome::Clean
+    );
+}
+
+#[test]
+fn strict_idle_account_invalidation_before_turn_dispatch_blocks_turn_start() {
+    let (process, state) = ScriptedStrictServer::new(ScriptedStrictState::new(
+        DEFAULT_PLANNED_MODEL,
+        vec![TurnScript::new("turn-should-never-run", vec![])],
+    ));
+    let services = host_services(process);
+    let mut session = block_on(strict_driver().open_session(
+        plan_for(QUALIFIED_0_179_0),
+        open_request("strict-idle-account-invalid"),
+        services.clone(),
+    ))
+    .expect("session opens");
+
+    // Push account/updated while idle before start_turn runs.
+    state.push(json!({
+        "method": "account/updated",
+        "params": {
+            "authMode": "apikey",
+            "planType": "team",
+            "email": "idle.leak@example.com"
+        }
+    }));
+    // Wait briefly so the pump processes the idle notification before start_turn.
+    thread::sleep(std::time::Duration::from_millis(30));
+
+    let err = block_on(session.start_turn(turn_request("t1", "prompt"), services.clone()))
+        .err()
+        .expect("account invalidation observed before dispatch must block turn/start");
+    assert_eq!(
+        err.diagnostic().code(),
+        "swallowtail.codex.preflight.account_changed"
+    );
+    assert!(!err.diagnostic().message().contains("idle.leak@example.com"));
+    assert_eq!(state.turn_start_count(), 0);
+    assert_eq!(
+        block_on(close_session(session, services)),
+        CleanupOutcome::Clean
+    );
+}
+
+#[test]
+fn strict_delayed_terminal_after_deadline_keeps_session_reusable_and_unowned_terminal_fails() {
+    // 1. Delayed turn/completed arriving AFTER deadline local resolution is
+    //    accepted as the expected cleanup receipt, leaving the session reusable.
+    let (process, state) = ScriptedStrictServer::new(
+        ScriptedStrictState::new(
+            DEFAULT_PLANNED_MODEL,
+            vec![
+                TurnScript::new("turn-deadline-1", vec![]).hold_open(),
+                TurnScript::new(
+                    "turn-after-deadline-2",
+                    vec![
+                        json!({
+                            "method": "item/completed",
+                            "params": {
+                                "threadId": "thread-strict-1",
+                                "turnId": "turn-after-deadline-2",
+                                "completedAtMs": 2,
+                                "item": {"id": "item-2", "type": "agentMessage", "text": "reused ok"}
+                            }
+                        }),
+                        json!({
+                            "method": "turn/completed",
+                            "params": {
+                                "threadId": "thread-strict-1",
+                                "turn": {"id": "turn-after-deadline-2", "items": [], "status": "completed"}
+                            }
+                        }),
+                    ],
+                ),
+            ],
+        )
+        .with_delayed_interrupt_completion(),
+    );
+    let clock = Arc::new(swallowtail_testkit::FakeClock::at(0));
+    let plan = app_server_plan_for_version(
+        DriverRole::InteractiveSession,
+        ExecutionHostId::new("host.local").expect("host id"),
+        ConfiguredInstanceId::new("codex.app-server.local").expect("instance id"),
+        InstanceTargetRef::new("codex-app-server-executable").expect("target"),
+        QUALIFIED_0_179_0,
+        [],
+        [HostServiceKind::Time],
+    );
+    let services = host_services(process).with_time(Arc::clone(&clock) as Arc<dyn TimeService>);
+    let mut session = block_on(strict_driver().open_session(
+        plan,
+        open_request("strict-delayed-deadline"),
+        services.clone(),
+    ))
+    .expect("session opens");
+
+    let mut turn1 = block_on(session.start_turn(
+        turn_request("t1", "slow").with_deadline(Deadline::at(MonotonicInstant::from_ticks(50))),
+        services.clone(),
+    ))
+    .expect("turn 1 starts");
+    clock.advance_to(50);
+    let terminal1 = block_on(turn1.take_terminal_outcome().expect("terminal 1"));
+    assert_eq!(terminal1.status(), &TerminalStatus::TimedOut);
+    assert!(terminal1.output().is_none());
+    assert_eq!(block_on(turn1.close()), CleanupOutcome::NotApplicable);
+
+    // Deliver the delayed provider turn/completed(interrupted) after local cleanup.
+    state.push(json!({
+        "method": "turn/completed",
+        "params": {
+            "threadId": "thread-strict-1",
+            "turn": {"id": "turn-deadline-1", "items": [], "status": "interrupted"}
+        }
+    }));
+    thread::sleep(std::time::Duration::from_millis(30));
+
+    // Turn 2 succeeds on the same session!
+    let mut turn2 = block_on(session.start_turn(turn_request("t2", "next"), services.clone()))
+        .expect("session remains reusable after delayed cleanup receipt");
+    let terminal2 = block_on(turn2.take_terminal_outcome().expect("terminal 2"));
+    assert_eq!(terminal2.status(), &TerminalStatus::Completed);
+    assert_eq!(
+        terminal2.output().map(|content| content.as_str()),
+        Some("reused ok")
+    );
+    assert_eq!(block_on(turn2.close()), CleanupOutcome::NotApplicable);
+
+    // 2. Now deliver an unowned turn/completed while idle -> fails closed with
+    //    unexpected_terminal_notification on the next start_turn.
+    state.push(json!({
+        "method": "turn/completed",
+        "params": {
+            "threadId": "thread-strict-1",
+            "turn": {"id": "turn-never-owned", "items": [], "status": "completed"}
+        }
+    }));
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    while !state.waited.load(Ordering::SeqCst) && std::time::Instant::now() < deadline {
+        thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let err3 = block_on(session.start_turn(turn_request("t3", "after unowned"), services.clone()))
+        .err()
+        .expect("unowned idle turn/completed must poison strict session");
+    assert_eq!(
+        err3.diagnostic().code(),
+        "swallowtail.codex.app_server.unexpected_terminal_notification"
+    );
     assert_eq!(
         block_on(close_session(session, services)),
         CleanupOutcome::Clean

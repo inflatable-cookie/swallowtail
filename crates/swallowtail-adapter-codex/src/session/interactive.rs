@@ -134,7 +134,10 @@ impl InteractiveSessionHandle for CodexSessionHandle {
                 || self.runtime.provider_requests.observed_extensions().len() != 0
                 || self.runtime.provider_requests.exchanged_extensions().len() != 0;
             let callbacks = exposes_callbacks.then_some(callbacks);
-            if let Err(error) = self.connection.set_active_turn(Arc::clone(&turn)) {
+            if let Err(error) = self
+                .connection
+                .install_active_turn_guarded(Arc::clone(&turn), self.account_guard)
+            {
                 close_registered(registered.as_ref()).await;
                 return Err(error);
             }
@@ -388,6 +391,7 @@ fn start_deadline_task(
                             }),
                         )
                         .await;
+                    connection.mark_turn_awaiting_cleanup_receipt(&thread_id, &provider_turn_id);
                     turn.finish(TerminalStatus::TimedOut, CleanupOutcome::NotApplicable);
                     connection.clear_active_turn(&turn);
                 }

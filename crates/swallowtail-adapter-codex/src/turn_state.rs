@@ -71,6 +71,7 @@ pub(crate) struct ActiveTurn {
     delta_output: Mutex<String>,
     cancelled: AtomicBool,
     timed_out: AtomicBool,
+    wire_terminal_observed: AtomicBool,
     finished: AtomicBool,
     finish_signal: Arc<Mutex<TurnFinishedState>>,
 }
@@ -127,6 +128,7 @@ impl ActiveTurn {
                 delta_output: Mutex::new(String::new()),
                 cancelled: AtomicBool::new(false),
                 timed_out: AtomicBool::new(false),
+                wire_terminal_observed: AtomicBool::new(false),
                 finished: AtomicBool::new(false),
                 finish_signal: Arc::new(Mutex::new(TurnFinishedState::default())),
             }),
@@ -169,6 +171,10 @@ impl ActiveTurn {
         self.finished.load(Ordering::SeqCst)
     }
 
+    pub(crate) fn wire_terminal_observed(&self) -> bool {
+        self.wire_terminal_observed.load(Ordering::SeqCst)
+    }
+
     pub(crate) fn is_stopping(&self) -> bool {
         self.is_finished()
             || self.cancelled.load(Ordering::SeqCst)
@@ -198,7 +204,8 @@ mod provider_requests;
 mod tests;
 
 pub(crate) use observation::{
-    TurnObservationMode, unexpected_terminal_notification, unexpected_turn_notification,
+    CODEX_STRICT_TURN_OBSERVATION_VERSION, TurnObservationMode, duplicate_terminal_notification,
+    unexpected_terminal_notification, unexpected_turn_notification,
     validate_exact_turn_observation_version, verify_effective_thread_model,
 };
 

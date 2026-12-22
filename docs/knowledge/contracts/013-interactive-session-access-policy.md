@@ -454,10 +454,12 @@ When opted in:
 
 - **Effective model drift at open, resume, and load.** `thread/start` and
   `thread/resume` responses must carry an effective `model` matching the
-  preflight-bound `model_id` (and matching any explicitly requested
-  `reasoningEffort`). Missing or drifted effective model evidence fails closed
-  (`swallowtail.codex.app_server.effective_model_drift`) before returning a
-  session handle, releasing the process and working-resource lease cleanly.
+  preflight-bound `model_id`. Missing or drifted effective model evidence fails
+  closed (`swallowtail.codex.app_server.effective_model_drift`) before
+  returning a session handle, releasing the process and working-resource lease
+  cleanly. Per-turn `effort` is sent on `turn/start` rather than on
+  `thread/start` or `thread/resume`, so open/resume does not reject a thread
+  whose default `reasoningEffort` differs from the session's per-turn option.
 - **Exact active conversation correlation and child isolation.**
   `model/rerouted`, `item/completed`, `error`, and `turn/completed` must match
   the active `(threadId, turnId)`. Unrelated `threadId` or `turnId` values fail
@@ -467,13 +469,15 @@ When opted in:
 - **No silent model substitution or fallback.** A matching `model/rerouted`
   whose `fromModel != toModel` or `toModel != requested_model` latches a
   provider failure (`swallowtail.codex.app_server.model_rerouted`), discards
-  buffered output, suppresses any further `OutputDelta` or `OutputAvailable`
-  events on that turn, and forces `TerminalOutcome::output()` to `None` even if
+  buffered output, suppresses any further `OutputDelta`, `OutputAvailable`, and
+  root assistant-message `Activity` events on that turn, and forces
+  `TerminalOutcome::output()` to `None` even if
   `turn/completed(status="completed")` arrives later. The adapter never retries
   with a fallback model.
 - **Typed failure distinction.** Using only supported `0.179.0` typed wire
-  evidence (`willRetry`, `codexErrorInfo`, `turn.status`) without echoing raw
-  provider prose or identifiers:
+  evidence (`willRetry`, `codexErrorInfo`, and schema-valid `turn/completed`
+  carrying `turn.id`, `turn.items` array, and `turn.status`) without echoing
+  raw provider prose or identifiers:
   - `error(willRetry=true)` is non-terminal progress (`RuntimeEventKind::Progress`).
   - `error(willRetry=false)` and `turn/completed(status="failed")` classify
     quota/spend limits (`usageLimitExceeded`, `sessionBudgetExceeded`,

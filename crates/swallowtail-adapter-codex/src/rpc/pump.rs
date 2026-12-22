@@ -72,8 +72,8 @@ impl RpcConnection {
 
         let terminal = if self.session_cancelled.load(Ordering::SeqCst) {
             TerminalStatus::Cancelled
-        } else if let Some(error) = protocol_failure {
-            TerminalStatus::RuntimeFailed(self.protocol_terminal(&error))
+        } else if let Some(error) = &protocol_failure {
+            TerminalStatus::RuntimeFailed(self.protocol_terminal(error))
         } else if !self.closing.load(Ordering::SeqCst) {
             TerminalStatus::HostFailed(SafeDiagnostic::new(
                 "swallowtail.codex.app_server.connection_ended",
@@ -84,6 +84,10 @@ impl RpcConnection {
         };
         if let Some(turn) = self.active_turn.lock_unpoisoned().take() {
             turn.finish_on_pump_end(terminal, cleanup);
+        } else if self.strict_turn_observation()
+            && let Some(error) = protocol_failure
+        {
+            self.record_idle_protocol_failure(error);
         }
         self.fail_pending(failure(
             "swallowtail.codex.app_server.connection_ended",
@@ -134,13 +138,32 @@ impl RpcConnection {
             self.skills_generation.fetch_add(1, Ordering::SeqCst);
         }
         let params = message.get("params").cloned().unwrap_or(Value::Null);
-        if method == "account/updated" {
-            self.record_account_updated(&params);
-        }
-        let active_turn = { self.active_turn.lock_unpoisoned().clone() };
+        let active_turn = if method == "account/updated" {
+            self.record_account_updated_and_active_turn(&params)
+        } else {
+            self.active_turn.lock_unpoisoned().clone()
+        };
         if let Some(turn) = active_turn {
+            if self.strict_turn_observation() && method == "turn/completed" && turn.is_finished() {
+                self.classify_idle_or_finished_turn_completed(&params)?;
+                self.clear_active_turn(&turn);
+                return Ok(());
+            }
             turn.handle_notification(method, &params)?;
             if turn.is_finished() {
+                if self.strict_turn_observation()
+                    && method == "turn/completed"
+                    && turn.wire_terminal_observed()
+                    && let (Some(thread_id), Some(turn_id)) = (
+                        params.get("threadId").and_then(Value::as_str),
+                        params
+                            .get("turn")
+                            .and_then(|turn_obj| turn_obj.get("id"))
+                            .and_then(Value::as_str),
+                    )
+                {
+                    self.record_wire_terminal_observed(thread_id, turn_id);
+                }
                 self.reject_abandoned_callbacks(turn.take_abandoned_provider_requests())
                     .await?;
                 self.clear_active_turn(&turn);
@@ -153,9 +176,10 @@ impl RpcConnection {
             retained.push_back(notification);
         } else if self.strict_turn_observation() {
             if method == "turn/completed" {
-                return Err(crate::turn_state::unexpected_terminal_notification());
-            }
-            if method == "model/rerouted" || (method == "error" && params.get("turnId").is_some()) {
+                self.classify_idle_or_finished_turn_completed(&params)?;
+            } else if method == "model/rerouted"
+                || (method == "error" && params.get("turnId").is_some())
+            {
                 return Err(crate::turn_state::unexpected_turn_notification());
             }
         }

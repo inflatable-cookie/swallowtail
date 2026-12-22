@@ -105,11 +105,7 @@ impl PendingSessionOpen {
                     .with_cleanup(self.abort().await));
                 }
             };
-            if let Err(error) = verify_effective_thread_model(
-                &response,
-                expected_model,
-                self.session_input.reasoning_effort(),
-            ) {
+            if let Err(error) = verify_effective_thread_model(&response, expected_model) {
                 return Err(error.with_cleanup(self.abort().await));
             }
             self.connection.enable_strict_turn_observation();

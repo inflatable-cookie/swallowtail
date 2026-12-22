@@ -9,13 +9,18 @@ use super::{malformed_notification, required_text};
 use crate::chatgpt_preflight::evaluate::{AccountUpdatedDisposition, classify_account_updated};
 use crate::chatgpt_preflight::wire::WireAccountUpdatedNotification;
 use crate::rpc::failure;
-use crate::selection::CODEX_APP_SERVER_LATEST_QUALIFIED_VERSION;
 use serde_json::Value;
 use swallowtail_core::{
     FailureClassification, FailureKind, FailureOrigin, FailureRecovery, PreflightPlan,
     SafeDiagnostic,
 };
 use swallowtail_runtime::RuntimeFailure;
+
+/// Exact qualified Codex app-server version pinned for strict turn observation.
+///
+/// Maintained independently from the general app-server qualification ceiling
+/// so a future route qualification cannot silently widen strict observation.
+pub(crate) const CODEX_STRICT_TURN_OBSERVATION_VERSION: &str = "0.179.0";
 
 /// Controls whether a Codex app-server turn uses standard or opt-in strict
 /// `0.179.0` observation.
@@ -107,7 +112,7 @@ pub(crate) fn validate_exact_turn_observation_version(
             "Codex plan is missing its exact executable version",
         )
     })?;
-    if binding.version().as_str() != CODEX_APP_SERVER_LATEST_QUALIFIED_VERSION {
+    if binding.version().as_str() != CODEX_STRICT_TURN_OBSERVATION_VERSION {
         return Err(failure(
             "swallowtail.codex.app_server.turn_observation_version_unsupported",
             "Codex strict turn observation requires exact qualified app-server version 0.179.0",
@@ -117,11 +122,13 @@ pub(crate) fn validate_exact_turn_observation_version(
 }
 
 /// Verifies that `thread/start` or `thread/resume` bound the planned model
-/// (and any explicitly requested reasoning effort) without silent substitution.
+/// without silent substitution.
+///
+/// Only `model` is checked here because `thread/start` and `thread/resume`
+/// send `model` while per-turn `effort` is sent later on `turn/start`.
 pub(crate) fn verify_effective_thread_model(
     response: &Value,
     expected_model: &str,
-    expected_effort: Option<&str>,
 ) -> Result<(), RuntimeFailure> {
     let observed_model = response.get("model").and_then(Value::as_str);
     if observed_model != Some(expected_model) {
@@ -129,15 +136,29 @@ pub(crate) fn verify_effective_thread_model(
             "Codex app-server thread response drifted from the requested model",
         )));
     }
-    if let Some(expected_effort) = expected_effort {
-        let observed_effort = response.get("reasoningEffort").and_then(Value::as_str);
-        if observed_effort != Some(expected_effort) {
-            return Err(RuntimeFailure::new(effective_model_drift_diagnostic(
-                "Codex app-server thread response drifted from the requested reasoning effort",
-            )));
-        }
-    }
     Ok(())
+}
+
+/// Validates the schema-required `Turn` fields on a `0.179.0` `turn/completed`
+/// notification (`id`, `items` array, `status`).
+pub(crate) fn validate_strict_turn_completed_fields(
+    turn: &Value,
+) -> Result<(&str, &str), RuntimeFailure> {
+    if !turn.is_object() {
+        return Err(malformed_notification());
+    }
+    let turn_id = required_text(turn, "id")?;
+    if turn_id.is_empty() {
+        return Err(malformed_notification());
+    }
+    if !turn.get("items").is_some_and(Value::is_array) {
+        return Err(malformed_notification());
+    }
+    let status = required_text(turn, "status")?;
+    if status.is_empty() {
+        return Err(malformed_notification());
+    }
+    Ok((turn_id, status))
 }
 
 /// Decoded `model/rerouted` notification fields (`v2/ModelReroutedNotification`).

@@ -254,10 +254,6 @@ impl CodexSessionInput {
         !self.dynamic_tools.is_empty() || self.collaboration_mode.is_some()
     }
 
-    pub(crate) fn reasoning_effort(&self) -> Option<&str> {
-        self.reasoning_effort.as_deref()
-    }
-
     pub(crate) fn into_runtime(
         self,
         deadline_planned: bool,

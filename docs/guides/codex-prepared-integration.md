@@ -482,10 +482,12 @@ or management. See
   changing default sessions, relaxing MP-06, or opening a trusted ChatGPT
   session mode. Non-`0.179.0` versions fail before spawn. When opted in,
   `thread/start` and `thread/resume` verify the effective model against the
-  planned model, active turns correlate `model/rerouted`, `item/completed`,
-  `error`, `turn/completed`, and `account/updated` with the active `(threadId,
-  turnId)` while keeping admitted child threads isolated, substituted or
-  unconfirmed output is never attached to `TerminalOutcome`, retryable
+  planned model (per-turn `effort` is sent on `turn/start` and not asserted on
+  thread open or resume), active turns correlate `model/rerouted`,
+  `item/completed`, `error`, schema-valid `turn/completed`, and
+  `account/updated` with the active `(threadId, turnId)` while keeping admitted
+  child threads isolated, substituted or unconfirmed output is suppressed from
+  both `TerminalOutcome` and root assistant `Activity` events, retryable
   `error(willRetry=true)` stays non-terminal, quota/rate-limit/entitlement/
   interruption/missing-terminal/duplicate-terminal failures carry exact typed
   diagnostics without raw identifiers, and mid-turn account invalidation fails

@@ -135,9 +135,16 @@ impl CodexPreparedIntegration {
             deadline,
             options,
             user_input_exchange,
+            strict_turn_observation,
             registered_tools,
             selected_skill,
         } = parts;
+        if strict_turn_observation {
+            return Err(failure(
+                "swallowtail.codex.preparation.import_turn_observation_unsupported",
+                "Codex imported sessions cannot enable strict turn observation during import",
+            ));
+        }
         if options.tools().len() != 0 || registered_tools.is_some() || selected_skill.is_some() {
             return Err(failure(
                 "swallowtail.codex.preparation.import_tools_unsupported",

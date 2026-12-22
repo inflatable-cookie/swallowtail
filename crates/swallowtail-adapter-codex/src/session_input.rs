@@ -1,5 +1,6 @@
 use crate::registered_tools::{CodexRegisteredToolBinding, CodexRegisteredToolRuntime};
 use crate::rpc::failure;
+use crate::turn_state::TurnObservationMode;
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -32,6 +33,14 @@ pub(crate) struct CodexSessionRuntime {
     pub(crate) deadline_planned: bool,
     pub(crate) turn_sandbox_policy: Option<Value>,
     pub(crate) provider_requests: ProviderRequestPolicy,
+    pub(crate) turn_observation: TurnObservationMode,
+}
+
+impl CodexSessionRuntime {
+    pub(crate) fn with_turn_observation(mut self, turn_observation: TurnObservationMode) -> Self {
+        self.turn_observation = turn_observation;
+        self
+    }
 }
 
 impl CodexSessionInput {
@@ -259,6 +268,7 @@ impl CodexSessionInput {
             deadline_planned,
             turn_sandbox_policy,
             provider_requests,
+            turn_observation: TurnObservationMode::Standard,
         }
     }
 }

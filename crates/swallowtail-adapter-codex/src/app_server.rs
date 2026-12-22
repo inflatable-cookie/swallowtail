@@ -20,6 +20,7 @@ pub struct CodexAppServerDriver {
     registered: Option<Box<CodexRegisteredToolBinding>>,
     selected_skill: Option<Box<ResolvedSkillBundle>>,
     trusted_chatgpt_gate: Option<Box<TrustedChatgptGate>>,
+    strict_turn_observation: bool,
 }
 
 impl CodexAppServerDriver {
@@ -31,7 +32,24 @@ impl CodexAppServerDriver {
             registered: None,
             selected_skill: None,
             trusted_chatgpt_gate: None,
+            strict_turn_observation: false,
         }
+    }
+
+    /// Enables opt-in strict `0.179.0` turn observation on opened, loaded, and
+    /// resumed sessions.
+    ///
+    /// Absence preserves every previous behavior across all versions. When
+    /// enabled, non-`0.179.0` plans fail closed before process start,
+    /// `thread/start` and `thread/resume` verify the effective model against
+    /// the planned model, active turns bind `model/rerouted`, `item/completed`,
+    /// `error`, `turn/completed`, and `account/updated` to the active
+    /// conversation without exposing identifiers or releasing substituted or
+    /// unconfirmed output, and no fallback retry is performed.
+    #[must_use]
+    pub const fn with_strict_turn_observation(mut self) -> Self {
+        self.strict_turn_observation = true;
+        self
     }
 
     #[cfg(test)]

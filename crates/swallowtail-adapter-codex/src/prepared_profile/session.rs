@@ -20,6 +20,7 @@ mod preparation;
 /// Prepared interactive Codex app-server session.
 pub struct CodexPreparedSession {
     kind: CodexPreparedSessionKind,
+    strict_turn_observation: bool,
     registered: Option<CodexRegisteredToolBinding>,
     selected_skill: Option<ResolvedSkillBundle>,
     evidence: CodexPreparedEvidence,
@@ -32,6 +33,12 @@ impl CodexPreparedSession {
     #[must_use]
     pub const fn kind(&self) -> CodexPreparedSessionKind {
         self.kind
+    }
+
+    /// Reports whether strict `0.179.0` turn observation was opted into.
+    #[must_use]
+    pub const fn strict_turn_observation(&self) -> bool {
+        self.strict_turn_observation
     }
 
     /// Returns portable evidence for the prepared session.
@@ -56,6 +63,11 @@ impl CodexPreparedSession {
     #[must_use]
     pub fn low_level_driver(&self) -> CodexAppServerDriver {
         let driver = CodexAppServerDriver::new(self.evidence.environment().clone());
+        let driver = if self.strict_turn_observation {
+            driver.with_strict_turn_observation()
+        } else {
+            driver
+        };
         let driver = match self.registered.clone() {
             Some(binding) => driver.with_registered_tools(binding),
             None => driver,

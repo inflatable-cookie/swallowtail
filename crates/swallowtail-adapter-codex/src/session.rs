@@ -152,6 +152,12 @@ impl TurnHandle for CodexTurnHandle {
                         // so the deadline watcher exits promptly.
                         if !self.cancellation.turn.is_finished() {
                             self.cancellation
+                                .connection
+                                .mark_turn_awaiting_cleanup_receipt(
+                                    &self.cancellation.thread_id,
+                                    &self.cancellation.turn_id,
+                                );
+                            self.cancellation
                                 .turn
                                 .finish(TerminalStatus::Cancelled, CleanupOutcome::NotApplicable);
                         }
@@ -163,6 +169,12 @@ impl TurnHandle for CodexTurnHandle {
                         // otherwise wait out the whole turn deadline. Finish the
                         // turn so the watcher exits, and report the failure.
                         if !self.cancellation.turn.is_finished() {
+                            self.cancellation
+                                .connection
+                                .mark_turn_awaiting_cleanup_receipt(
+                                    &self.cancellation.thread_id,
+                                    &self.cancellation.turn_id,
+                                );
                             self.cancellation.turn.finish(
                                 TerminalStatus::Cancelled,
                                 CleanupOutcome::Failed(error.diagnostic().clone()),
@@ -240,7 +252,6 @@ impl CodexSessionHandle {
         }
     }
 
-    #[cfg(test)]
     pub(crate) fn with_account_guard(mut self, baseline: AccountUpdateSnapshot) -> Self {
         self.account_guard = Some(baseline);
         self

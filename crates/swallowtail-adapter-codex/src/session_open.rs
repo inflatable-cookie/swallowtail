@@ -5,6 +5,7 @@ use crate::session::CodexSessionHandle;
 use crate::session_access::CodexSessionAccess;
 use crate::session_input::CodexSessionInput;
 use crate::session_replay::{project_thread_history, validate_thread_history_bounds};
+use crate::turn_state::{TurnObservationMode, verify_effective_thread_model};
 use serde_json::Value;
 use std::sync::Arc;
 use swallowtail_core::{PreflightPlan, SessionRef};
@@ -20,6 +21,7 @@ pub(crate) struct PendingSessionOpen {
     session_input: CodexSessionInput,
     deadline_planned: bool,
     access: CodexSessionAccess,
+    strict_turn_observation: bool,
 }
 
 impl PendingSessionOpen {
@@ -30,6 +32,7 @@ impl PendingSessionOpen {
         session_input: CodexSessionInput,
         deadline_planned: bool,
         access: CodexSessionAccess,
+        strict_turn_observation: bool,
     ) -> Self {
         Self {
             request_id,
@@ -38,6 +41,7 @@ impl PendingSessionOpen {
             session_input,
             deadline_planned,
             access,
+            strict_turn_observation,
         }
     }
 
@@ -90,12 +94,39 @@ impl PendingSessionOpen {
             Ok(binding) => binding,
             Err(error) => return Err(error.with_cleanup(self.abort().await)),
         };
-        let runtime = self.session_input.into_runtime(
-            self.deadline_planned,
-            self.access.turn_sandbox_policy(),
-            self.access.provider_requests(),
-        );
-        Ok(Box::new(CodexSessionHandle::new(
+        let turn_observation = if self.strict_turn_observation {
+            let expected_model = match plan.model_id() {
+                Some(model) => model.as_str(),
+                None => {
+                    return Err(failure(
+                        "swallowtail.codex.app_server.model_missing",
+                        "Codex app-server session requires a preflight-bound model",
+                    )
+                    .with_cleanup(self.abort().await));
+                }
+            };
+            if let Err(error) = verify_effective_thread_model(&response, expected_model) {
+                return Err(error.with_cleanup(self.abort().await));
+            }
+            self.connection.enable_strict_turn_observation();
+            TurnObservationMode::Strict {
+                expected_model: expected_model.to_owned(),
+            }
+        } else {
+            TurnObservationMode::Standard
+        };
+        let account_guard = self
+            .strict_turn_observation
+            .then(|| self.connection.account_update_snapshot());
+        let runtime = self
+            .session_input
+            .into_runtime(
+                self.deadline_planned,
+                self.access.turn_sandbox_policy(),
+                self.access.provider_requests(),
+            )
+            .with_turn_observation(turn_observation);
+        let mut handle = CodexSessionHandle::new(
             self.request_id,
             runtime_id,
             resume_binding,
@@ -103,7 +134,11 @@ impl PendingSessionOpen {
             self.task,
             runtime,
             self.access,
-        )))
+        );
+        if let Some(baseline) = account_guard {
+            handle = handle.with_account_guard(baseline);
+        }
+        Ok(Box::new(handle))
     }
 
     pub(crate) async fn finish_loaded(
@@ -231,6 +266,7 @@ mod tests {
                 input,
                 false,
                 access,
+                false,
             );
             let result = pending
                 .finish(
@@ -316,6 +352,7 @@ mod tests {
                 input,
                 false,
                 access,
+                false,
             );
             let err = pending
                 .finish(&plan, Err(failure("test.open_failed", "open failed")), None)

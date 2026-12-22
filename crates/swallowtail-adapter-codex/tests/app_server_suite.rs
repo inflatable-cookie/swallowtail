@@ -16,6 +16,8 @@ mod app_server_chatgpt_preflight;
 mod app_server_lifecycle;
 #[path = "app_server_topology.rs"]
 mod app_server_topology;
+#[path = "app_server_turn_observation.rs"]
+mod app_server_turn_observation;
 #[path = "app_server_workspace.rs"]
 mod app_server_workspace;
 #[cfg(unix)]

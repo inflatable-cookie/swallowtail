@@ -54,6 +54,8 @@ pub(crate) struct ActiveTurn {
     runtime_id: RuntimeTurnId,
     provider_thread_id: String,
     provider_id: Mutex<Option<String>>,
+    observation: TurnObservationMode,
+    strict_evidence: Mutex<observation::StrictTurnEvidence>,
     deadline: Option<Deadline>,
     declared_tools: BTreeSet<String>,
     registered: Option<Arc<CodexRegisteredTurn>>,
@@ -69,11 +71,16 @@ pub(crate) struct ActiveTurn {
     delta_output: Mutex<String>,
     cancelled: AtomicBool,
     timed_out: AtomicBool,
+    wire_terminal_observed: AtomicBool,
     finished: AtomicBool,
     finish_signal: Arc<Mutex<TurnFinishedState>>,
 }
 
 impl ActiveTurn {
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "internal turn constructor binds explicit runtime, tool, observation, and transport state"
+    )]
     pub(crate) fn new(
         runtime_id: RuntimeTurnId,
         deadline: Option<Deadline>,
@@ -82,6 +89,7 @@ impl ActiveTurn {
         provider_requests: swallowtail_core::ProviderRequestPolicy,
         provider_thread_id: String,
         connection: Weak<RpcConnection>,
+        observation: TurnObservationMode,
     ) -> Result<
         (
             Arc<Self>,
@@ -106,6 +114,8 @@ impl ActiveTurn {
                 admitted_child_threads: Mutex::new(BTreeSet::new()),
                 active_child_turns: Mutex::new(BTreeMap::new()),
                 provider_id: Mutex::new(None),
+                observation,
+                strict_evidence: Mutex::new(observation::StrictTurnEvidence::default()),
                 deadline,
                 declared_tools,
                 registered,
@@ -118,6 +128,7 @@ impl ActiveTurn {
                 delta_output: Mutex::new(String::new()),
                 cancelled: AtomicBool::new(false),
                 timed_out: AtomicBool::new(false),
+                wire_terminal_observed: AtomicBool::new(false),
                 finished: AtomicBool::new(false),
                 finish_signal: Arc::new(Mutex::new(TurnFinishedState::default())),
             }),
@@ -160,6 +171,10 @@ impl ActiveTurn {
         self.finished.load(Ordering::SeqCst)
     }
 
+    pub(crate) fn wire_terminal_observed(&self) -> bool {
+        self.wire_terminal_observed.load(Ordering::SeqCst)
+    }
+
     pub(crate) fn is_stopping(&self) -> bool {
         self.is_finished()
             || self.cancelled.load(Ordering::SeqCst)
@@ -183,9 +198,17 @@ impl ActiveTurn {
 }
 
 mod notifications;
+mod observation;
 mod provider_requests;
 #[cfg(test)]
 mod tests;
+
+pub(crate) use observation::{
+    CODEX_STRICT_TURN_OBSERVATION_VERSION, TurnObservationMode, duplicate_terminal_notification,
+    unexpected_terminal_notification, unexpected_turn_notification,
+    validate_exact_turn_observation_version, validate_strict_turn_completed_fields,
+    verify_effective_thread_model,
+};
 
 impl ActiveTurn {
     fn verify_turn(&self, params: &Value) -> Result<(), RuntimeFailure> {
@@ -231,6 +254,33 @@ impl ActiveTurn {
         self.events.send(event)
     }
 
+    pub(super) fn clear_buffered_output(&self) {
+        *self.final_output.lock_unpoisoned() = None;
+        self.delta_output.lock_unpoisoned().clear();
+    }
+
+    pub(crate) fn finish_on_pump_end(&self, terminal: TerminalStatus, cleanup: CleanupOutcome) {
+        if !self.observation.is_strict() {
+            self.finish(terminal, cleanup);
+            return;
+        }
+        let resolved = if matches!(terminal, TerminalStatus::HostFailed(_)) {
+            match self
+                .strict_evidence
+                .lock_unpoisoned()
+                .highest_priority_failure()
+            {
+                Some(latched) => TerminalStatus::ProviderFailed(latched),
+                None => {
+                    TerminalStatus::HostFailed(observation::missing_terminal_evidence_diagnostic())
+                }
+            }
+        } else {
+            terminal
+        };
+        self.finish(resolved, cleanup);
+    }
+
     pub(crate) fn finish(&self, status: TerminalStatus, cleanup: CleanupOutcome) {
         if self.finished.swap(true, Ordering::SeqCst) {
             return;
@@ -244,10 +294,18 @@ impl ActiveTurn {
             _ => CallbackAbandonment::TurnTerminated,
         };
         self.callbacks.abandon(abandonment);
-        let output = self.final_output.lock_unpoisoned().clone().or_else(|| {
-            let delta = self.delta_output.lock_unpoisoned().clone();
-            OperationContent::new(delta).ok()
-        });
+        let retain_output = !self.observation.is_strict()
+            || (status == TerminalStatus::Completed
+                && !self.strict_evidence.lock_unpoisoned().suppresses_output());
+        let output = if retain_output {
+            self.final_output.lock_unpoisoned().clone().or_else(|| {
+                let delta = self.delta_output.lock_unpoisoned().clone();
+                OperationContent::new(delta).ok()
+            })
+        } else {
+            self.clear_buffered_output();
+            None
+        };
         let outcome = TerminalOutcome::new(status, cleanup);
         let outcome = match output {
             Some(output) => outcome.with_output(output),

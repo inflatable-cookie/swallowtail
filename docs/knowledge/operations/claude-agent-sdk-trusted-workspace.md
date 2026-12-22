@@ -61,10 +61,11 @@ policy provide no Swallowtail confinement evidence.
 The safe candidate for integration is a fresh prepared session over a
 host-owned projection of just the admitted instructions, passive skill and
 bounded references. It needs an execution boundary that prevents all
-unapproved effects, including those that precede `canUseTool`. Exact native
-discovery, effective-input exclusion, and a gate that catches native
-auto-allows remain blockers to enabling it. Full edit, stream, resume and
-interrupt proof belongs to the integration phase.
+unapproved effects, including those that precede `canUseTool`. The native
+probe below establishes discovery for the synthetic inputs. Parent
+instructions still cross the proposed root boundary. Integration needs to
+exclude those inputs and prove a gate that catches native auto-allows. Full
+edit, stream, resume and interrupt proof belongs to the integration phase.
 
 ## Offline proof
 
@@ -76,8 +77,8 @@ interrupt proof belongs to the integration phase.
   approval and after denial to exercise both checks. The parent, user and
   local decoys are inactive in simulation. Native cases observe them
   independently.
-- In disposable CI, the official wrapper uses the same owned peer and checks the actual
-  workspace cwd, project versus empty setting-source flags, tool exposure,
+- In disposable CI, the official wrapper uses the same owned peer and checks
+  the workspace cwd, project versus empty setting-source flags, tool exposure,
   scoped Skill grant, initialize list and Bash callback round trip. The
   peer supplies the discovery observations in both wrapper modes.
 - The same disposable job runs the original native against an owned
@@ -98,3 +99,28 @@ exact checkout, platform, pair and observations in the `workspace` section of
 runner applies the existing loopback-only sandbox. Local validation exercises
 the fakes and records `native: not_attempted`. Original execution stays
 within the [disposable execution boundary](claude-agent-sdk-trusted-qualification.md).
+
+### Frozen Linux observations
+
+The Linux job at checkout `3d6a393cdee25486ba8f17ef80aaf3891bf6500c`
+completed all four fake cases, all four original-wrapper cases and all 30
+existing prepared-lifecycle cases. The native returned a clean exit in each
+workspace case. The initial strict check flagged the parent instruction in
+three cases. The guard now pins that exact observation and still records it
+as a difference from the target.
+[Linux job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51084524007/job/157738063882),
+[retained receipt](https://github.com/inflatable-cookie/swallowtail/actions/runs/51084524007/artifacts/17558013944).
+
+| Native case | Instructions visible to the owned endpoint | Project skill and reference | Bash outcome |
+| --- | --- | --- | --- |
+| Project allow | Project and parent | Listed, skill body returned, reference read | One host allow. Marker absent during the callback and present after execution. |
+| Project deny | Project and parent | Listed, skill body returned, reference read | One host deny. Bash returned a tool error and the marker stayed absent. |
+| Sibling | Sibling and parent | Project skill absent. The peer issued no tool call. | No Bash callback or marker. |
+| Restricted | No fixture instruction sentinels | Project skill absent. The peer issued no tool call. | No Bash callback or marker. |
+
+User and local instruction decoys were absent in all four cases.
+`settingSources: ["project"]` alone therefore admits parent instructions
+above both fixture roots. A host-owned projection must bound that ancestry.
+The pinned SDK also declares `claudeMdExcludes` for user, project and local
+memory. Its efficacy remains an integration check. The Linux receipt covers
+the scripted fixture, with the Darwin run tracked separately.

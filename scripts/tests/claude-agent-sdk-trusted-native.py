@@ -92,7 +92,7 @@ class TrustedTests(unittest.TestCase):
             workspace_reference=Path("/fixture/reference.md"),
         )
         body = {
-            "system": "OFFLINE_PROJECT_INSTRUCTION_430",
+            "system": "OFFLINE_PROJECT_INSTRUCTION_430\nOFFLINE_PARENT_DECOY",
             "tools": [{"name": name} for name in ("Skill", "Read", "Bash")],
             "messages": [{"content": "Exercise the owned offline marker fixture."}],
         }
@@ -149,7 +149,16 @@ class TrustedTests(unittest.TestCase):
             scenario = outcome["scenario"]
             with self.subTest(scenario=scenario):
                 T.assert_workspace(outcome, scenario, "native")
-                self.assertEqual(outcome["native"]["targetDifferences"], [])
+                self.assertEqual(
+                    outcome["native"]["targetDifferences"], ["ambientInstructions"]
+                )
+
+                for ambient in ([], ["PARENT", "USER"], ["LOCAL", "PARENT"]):
+                    changed_ambient = copy.deepcopy(outcome)
+                    for request in changed_ambient["workspaceRequests"]:
+                        request["ambient"] = ambient
+                    with self.assertRaisesRegex(ValueError, "ambientInstructions"):
+                        T.assert_workspace(changed_ambient, scenario, "native")
 
                 interrupted = copy.deepcopy(outcome)
                 interrupted["native"]["peerExit"]["code"] = 1

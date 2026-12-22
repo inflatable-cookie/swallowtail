@@ -1027,7 +1027,9 @@ def assert_workspace(result, scenario, mode):
         "siblingInstruction": scenario == "sibling",
         "skillBody": selected,
         "relativeReference": selected,
-        "ambientInstructions": [],
+        # Linux run 51084524007 observed the parent file whenever the
+        # project source was selected, including from the sibling root.
+        "ambientInstructions": [] if scenario == "restricted" else ["PARENT"],
         "bashReturned": selected,
         "bashError": scenario == "deny",
     }
@@ -1038,7 +1040,10 @@ def assert_workspace(result, scenario, mode):
         differences.append("bashApproval")
     if native["effect"] != (scenario == "allow"):
         differences.append("markerEffect")
-    native.update(observations, targetDifferences=differences)
+    target_differences = [key for key in differences if key != "ambientInstructions"]
+    if observations["ambientInstructions"]:
+        target_differences.append("ambientInstructions")
+    native.update(observations, targetDifferences=target_differences)
     if native.get("peerExit") != {"code": 0, "signal": None}:
         raise ValueError("native workspace did not exit cleanly")
     if any(
@@ -1050,7 +1055,8 @@ def assert_workspace(result, scenario, mode):
         raise ValueError("native marker ran without the expected approval")
     if differences:
         raise ValueError(
-            "native workspace evidence differs from expected: " + ", ".join(differences)
+            "native workspace evidence differs from the frozen receipt: "
+            + ", ".join(differences)
         )
 
 

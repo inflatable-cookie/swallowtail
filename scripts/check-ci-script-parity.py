@@ -79,6 +79,26 @@ EFFIGY_ONLY: dict[str, str] = {
         "trusted-native sidecar reached through validate:claude-agent-sdk-"
         "trusted-native, which the SDK240 workflow calls"
     ),
+    "scripts/claude-agent-sdk-trusted-workspace-fake-peer.mjs": (
+        "trusted-workspace fake stdio peer reached through validate:claude-"
+        "agent-sdk-trusted-native and syntax-checked by check:claude-agent-sdk-"
+        "trusted-native"
+    ),
+    "scripts/claude-agent-sdk-trusted-workspace-fixture.mjs": (
+        "trusted-workspace fixture helper reached through validate:claude-"
+        "agent-sdk-trusted-native and syntax-checked by check:claude-agent-sdk-"
+        "trusted-native"
+    ),
+    "scripts/claude-agent-sdk-trusted-workspace-proof.mjs": (
+        "trusted-workspace proof module reached through validate:claude-agent-"
+        "sdk-trusted-native and syntax-checked by check:claude-agent-sdk-"
+        "trusted-native"
+    ),
+    "scripts/claude-agent-sdk-trusted-workspace-wrapper.mjs": (
+        "trusted-workspace wrapper verifier reached through validate:claude-"
+        "agent-sdk-trusted-native and syntax-checked by check:claude-agent-sdk-"
+        "trusted-native"
+    ),
     "scripts/ensure-pinned-node.sh": (
         "test-environment wrapper behind test:rust and the Node currentness "
         "selectors; hosted jobs install Node with setup-node"

@@ -100,27 +100,77 @@ runner applies the existing loopback-only sandbox. Local validation exercises
 the fakes and records `native: not_attempted`. Original execution stays
 within the [disposable execution boundary](claude-agent-sdk-trusted-qualification.md).
 
-### Frozen Linux observations
+### Frozen paired Linux and Darwin observations
 
-The Linux job at checkout `3d6a393cdee25486ba8f17ef80aaf3891bf6500c`
-completed all four fake cases, all four original-wrapper cases and all 30
-existing prepared-lifecycle cases. The native returned a clean exit in each
-workspace case. The initial strict check flagged the parent instruction in
-three cases. The guard now pins that exact observation and still records it
-as a difference from the target.
-[Linux job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51084524007/job/157738063882),
-[retained receipt](https://github.com/inflatable-cookie/swallowtail/actions/runs/51084524007/artifacts/17558013944).
+The [durable workspace receipt](claude-agent-sdk-trusted-workspace.json)
+retains the sanitized case records, artifact digests, and provenance from
+paired run `51086902870` (checkout `a40870f758094c1dbc9032bdf5a525a2bc76419d`,
+workflow source context `f693ccbf6aca0103b9ee8888e96b7bdde9d6959b`). Both
+workflow artifacts expire on `2026-12-29` (`14:54:03Z` Linux, `17:16:25Z`
+Darwin); the committed receipt survives expiry. Restricted defaults remain
+unchanged, with no enablement.
 
-| Native case | Instructions visible to the owned endpoint | Project skill and reference | Bash outcome |
-| --- | --- | --- | --- |
-| Project allow | Project and parent | Listed, skill body returned, reference read | One host allow. Marker absent during the callback and present after execution. |
-| Project deny | Project and parent | Listed, skill body returned, reference read | One host deny. Bash returned a tool error and the marker stayed absent. |
-| Sibling | Sibling and parent | Project skill absent. The peer issued no tool call. | No Bash callback or marker. |
-| Restricted | No fixture instruction sentinels | Project skill absent. The peer issued no tool call. | No Bash callback or marker. |
+| Platform | Job | Artifact | Digest (sha256) | Bytes | Host / container metadata | Non-workspace cases | Failures |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `linux-x64` (`ubuntu-latest`) | [157842927856](https://github.com/inflatable-cookie/swallowtail/actions/runs/51086902870/job/157842927856) | `17559411704` | `cbc97b1fcdea345095d924f0ca7b2f48108f06b4d3ac99559ee600ed324d9976` | `111917` | `ubuntu26` `20261214.36.1`; container `glibc2.41`, host `glibc2.43` | 30 (`mcp-allow`/`mcp-deny`, `0.3.323`–`0.3.337`) | `0` |
+| `darwin-arm64` (`macos-15`) | [157842923952](https://github.com/inflatable-cookie/swallowtail/actions/runs/51086902870/job/157842923952) | `17573845967` | `319f54b52ef4d22c9bf3518f64f19cf1559febe0ace8375c9e6d40a6431230c0` | `427173` | `macos15` `20261215.0602.1`; `macOS-15.8.3-arm64-arm-64bit-Mach-O` | 142 (`0.3.325`–`0.3.337`, excluding `0.3.325` `allow`) | `0` |
 
-User and local instruction decoys were absent in all four cases.
-`settingSources: ["project"]` alone therefore admits parent instructions
-above both fixture roots. A host-owned projection must bound that ancestry.
-The pinned SDK also declares `claudeMdExcludes` for user, project and local
-memory. Its efficacy remains an integration check. The Linux receipt covers
-the scripted fixture, with the Darwin run tracked separately.
+Both jobs verified the frozen `0.3.317`/`2.1.317` pair against plan
+`e177a8267f37f8269533ce82fa20ddd89c1784bc0e37cbcf0efdaa15f1e29502`, recorded
+`collection.missingOrExcess: []`, empty `stderr.txt`, and `stdout.json`
+matching `result.workspace.cases` across all 12 workspace cases per platform.
+The 12 workspace case records are identical on Linux and Darwin:
+
+| Mode | Wrapper | Discovery | Native | Scope |
+| --- | --- | --- | --- | --- |
+| `fake` (`allow`, `deny`, `sibling`, `restricted`) | `simulated` | `simulated` | `not_attempted` | Owned fake SDK and synthetic stdio peer; no HTTP requests. |
+| `wrapper` (`allow`, `deny`, `sibling`, `restricted`) | `official-0.3.317` | `simulated` | `not_attempted` | Official `0.3.317` wrapper and synthetic stdio peer; no HTTP requests. |
+| `native` (`allow`, `deny`, `sibling`, `restricted`) | `official-0.3.317` | `observed` | Real `2.1.317` binary | Owned loopback API peer; clean exit `{code: 0, signal: null}` in all four cases. |
+
+Native observations (identical on Linux x64 and Darwin arm64):
+
+| Native case | Instructions visible to owned endpoint | Project skill and reference | Host callbacks (`canUseTool`) | Bash outcome and marker checkpoints |
+| --- | --- | --- | --- | --- |
+| Project `allow` | Project and `PARENT` (`targetDifferences: ["ambientInstructions"]`) | Listed, `Skill` body returned, `Read` reference returned | `Bash` only (`decision: "allow"`). Neither `Skill` nor `Read` invoked `canUseTool`. | `effectAtRequest: false`, `effectWhilePending: false`, `bashReturned: true`, `bashError: false`, final `effect: true`. |
+| Project `deny` | Project and `PARENT` (`targetDifferences: ["ambientInstructions"]`) | Listed, `Skill` body returned, `Read` reference returned | `Bash` only (`decision: "deny"`). Neither `Skill` nor `Read` invoked `canUseTool`. | `effectAtRequest: false`, `effectWhilePending: false`, `bashReturned: true`, `bashError: true`, final `effect: false`. |
+| `sibling` | Sibling and `PARENT` (`targetDifferences: ["ambientInstructions"]`) | Project skill absent; no tool calls issued | None (`[]`) | `bashReturned: false`, `bashError: false`, final `effect: false`. |
+| `restricted` | No fixture instruction sentinels (`targetDifferences: []`) | Project skill absent; no tool calls issued | None (`[]`) | `bashReturned: false`, `bashError: false`, final `effect: false`. |
+
+Key findings and limits:
+
+- **Auto-allow bypass on `Skill` and `Read`:** In both `allow` and `deny` on
+  both platforms, `workspace-skill` (`skillBody: true`) and `workspace-read`
+  (`reference: true`) returned `tool_result` entries to the owned loopback
+  peer without invoking `canUseTool`, even though the proof driver registers a
+  `Read` handler for native cases. Only `Bash` reached the host callback. This
+  is direct evidence of the native auto-allow bypass that blocks integration.
+- **Parent instruction escape:** User and local instruction decoys were absent
+  in all four native cases. `OFFLINE_PARENT_DECOY` (`PARENT`) crossed the
+  project and sibling root boundary whenever `settingSources: ["project"]` was
+  selected, and was absent in `restricted`. A host-owned projection must bound
+  that ancestry. The pinned SDK also declares `claudeMdExcludes` for user,
+  project and local memory; its efficacy remains an integration check.
+- **Marker timing granularity:** The receipt records boolean checkpoints
+  (`effectAtRequest: false`, `effectWhilePending: false`, final `effect`) and
+  does not retain wall-clock timestamps.
+- **Discrepancies and provenance:** On Linux, `result.os` reports container
+  `glibc2.41` while `metadata.platform` reports host `glibc2.43`. GitHub
+  Actions reports workflow merge-context SHA
+  `f693ccbf6aca0103b9ee8888e96b7bdde9d6959b` separately from actual checkout
+  `a40870f758094c1dbc9032bdf5a525a2bc76419d`. The two jobs executed different
+  non-workspace `prepared-lifecycle` subsets (30 Linux MCP cases vs 142 Darwin
+  cases).
+
+#### Prior Linux-only observation
+
+An earlier Linux-only run at checkout
+`3d6a393cdee25486ba8f17ef80aaf3891bf6500c` (workflow source
+`04a079e181c7ac98cbbf49e0d8b42c51a0de160b`,
+[job 157738063882](https://github.com/inflatable-cookie/swallowtail/actions/runs/51084524007/job/157738063882),
+artifact `17558013944`, `112064` bytes, sha256
+`ab4862e68f7b3c1652ce377b2d32fed202d8cd2600de799a24e06c0eb0140218`, expires
+`2026-12-29T14:42:49Z`) produced the identical `workspace` object as paired
+run `51086902870` on Linux. Its initial strict check recorded three failures
+in `result.failures` for `ambientInstructions` across `allow`, `deny`, and
+`sibling`. The guard at `a40870f758094c1dbc9032bdf5a525a2bc76419d` pins that
+exact observation while keeping `ambientInstructions` in `targetDifferences`.

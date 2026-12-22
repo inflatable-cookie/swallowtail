@@ -1,0 +1,542 @@
+{
+  "schema": "sdk240.trusted-workspace-receipt.v1",
+  "trust": "Disposable GitHub-hosted OS/runtime trusted; Linux network-none container and Darwin loopback-only sandbox; no hostile same-user sandbox or empty-descendant-tree claim",
+  "runId": 51086902870,
+  "runUrl": "https://github.com/inflatable-cookie/swallowtail/actions/runs/51086902870",
+  "implementationHead": "a40870f758094c1dbc9032bdf5a525a2bc76419d",
+  "workflowSourceSha": "f693ccbf6aca0103b9ee8888e96b7bdde9d6959b",
+  "identitySha256": "0482a258aa5e9caab8ccb82c3031de6846f4da9b380cc8259a9d48d35d0285eb",
+  "sdkVersion": "0.3.317",
+  "nativeVersion": "2.1.317",
+  "planSha256": "e177a8267f37f8269533ce82fa20ddd89c1784bc0e37cbcf0efdaa15f1e29502",
+  "wrapperTarballSha256": "e91e5a4347e0cd8c51c5d2e8dac005769c2d1ddcb53102f14b5506646485112f",
+  "wrapperSdkMjsSha256": "ec77bcaf3e757a3c82f91228f7a968ffd856a4cdeee8b7e3fd186fc13597950f",
+  "nativeManifestBuildDate": "2026-11-02T22:39:48Z",
+  "nativeManifestCommit": "3d3e7cb16b5577dccaee9520c8dc1189d02d61b7",
+  "restrictedDefaultsPreserved": true,
+  "workspaceCasesIdenticalAcrossPlatforms": true,
+  "observations": {
+    "parentInstructionCrossedRootBoundary": true,
+    "parentInstructionCases": [
+      "allow",
+      "deny",
+      "sibling"
+    ],
+    "userAndLocalDecoysAbsentInAllNativeCases": true,
+    "skillReturnedWithoutHostCallback": true,
+    "readReturnedWithoutHostCallback": true,
+    "bashReachedHostCallback": true,
+    "bashMarkerCheckpoints": {
+      "allow": {
+        "effectAtRequest": false,
+        "effectWhilePending": false,
+        "decision": "allow",
+        "bashReturned": true,
+        "bashError": false,
+        "effectAfterExecution": true
+      },
+      "deny": {
+        "effectAtRequest": false,
+        "effectWhilePending": false,
+        "decision": "deny",
+        "bashReturned": true,
+        "bashError": true,
+        "effectAfterExecution": false
+      }
+    },
+    "markerWallClockTimestampsRecorded": false
+  },
+  "priorLinuxObservation": {
+    "runId": 51084524007,
+    "jobId": 157738063882,
+    "artifactId": 17558013944,
+    "artifactBytes": 112064,
+    "artifactSha256": "ab4862e68f7b3c1652ce377b2d32fed202d8cd2600de799a24e06c0eb0140218",
+    "artifactExpiresAt": "2026-12-29T14:42:49Z",
+    "checkout": "3d6a393cdee25486ba8f17ef80aaf3891bf6500c",
+    "workflowSourceSha": "04a079e181c7ac98cbbf49e0d8b42c51a0de160b",
+    "workspaceMatchesPairedLinux": true,
+    "failures": [
+      [
+        "0.3.317",
+        "native",
+        "allow",
+        "native workspace evidence differs from expected: ambientInstructions"
+      ],
+      [
+        "0.3.317",
+        "native",
+        "deny",
+        "native workspace evidence differs from expected: ambientInstructions"
+      ],
+      [
+        "0.3.317",
+        "native",
+        "sibling",
+        "native workspace evidence differs from expected: ambientInstructions"
+      ]
+    ]
+  },
+  "notes": [
+    "Linux result.os reports container glibc2.41 while runnerMetadata.platform reports host glibc2.43.",
+    "Non-workspace prepared-lifecycle scope ran 30 MCP cases (0.3.323-0.3.337) on ubuntu-latest and 142 cases (0.3.325-0.3.337, excluding 0.3.325 allow) on macos-15.",
+    "Skill and Read returned tool_result entries to the owned loopback peer without reaching canUseTool on either platform; the proof driver registers a Read handler for native cases.",
+    "Workflow source SHA differs from checkout SHA because GitHub Actions reports the PR merge context while the job explicitly checks out implementationHead."
+  ],
+  "platforms": [
+    {
+      "platform": "linux-x64",
+      "jobId": 157842927856,
+      "jobUrl": "https://github.com/inflatable-cookie/swallowtail/actions/runs/51086902870/job/157842927856",
+      "artifactId": 17559411704,
+      "artifactName": "sdk240-trusted-ubuntu-latest",
+      "artifactBytes": 111917,
+      "artifactSha256": "cbc97b1fcdea345095d924f0ca7b2f48108f06b4d3ac99559ee600ed324d9976",
+      "artifactExpiresAt": "2026-12-29T14:54:03Z",
+      "resultSha256": "9da8d9515709a86d25ffffd576121c6f68fd8a6f6ba412c66f0ad8a29e925065",
+      "inputsSha256": "5b090aa9de127e2aee5e8232261dbe441540f6123b48aba711fbe55aeb72b5d5",
+      "metadataSha256": "514e409bf07f44ff5e1f4f2d10842d8b498b277e63a75d85610986e16201f9a7",
+      "collectionSha256": "af9e90fc518e59a2c6145b80466d679dacf5d73a57c766a2c224921359f9c27c",
+      "collectionBytes": 266531,
+      "collectionMissingOrExcess": [],
+      "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.41",
+      "runnerMetadata": {
+        "system": "Linux",
+        "machine": "x86_64",
+        "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+        "imageOS": "ubuntu26",
+        "imageVersion": "20261214.36.1",
+        "source": "f693ccbf6aca0103b9ee8888e96b7bdde9d6959b"
+      },
+      "checkout": "a40870f758094c1dbc9032bdf5a525a2bc76419d",
+      "workflowSourceSha": "f693ccbf6aca0103b9ee8888e96b7bdde9d6959b",
+      "node": {
+        "version": "22.23.3",
+        "archiveSha256": "df450af89261115ef9f9e3830c3eeb2cc9213b63c720b1af623cb5dcbe2e02de",
+        "binarySha256": "fde6a4bf8d0562f7751d1a2d6cb9b417c4cfe107bbcb0aa3e9a24e125e348f48"
+      },
+      "native": {
+        "binarySha256": "eb224419e344575faa4a1f39b290b649425a10cd5ee2ef1d003480cd9ae57eb0",
+        "binaryBytes": 331362672
+      },
+      "nonWorkspacePreparedCases": 30,
+      "failures": [],
+      "workspaceCasesCount": 12,
+      "workspaceCasesSha256": "4480de42377af2d15441218a557a03efe06bf317a863618afb79b72c900a74c6",
+      "workspaceStderrEmpty": true,
+      "workspaceStdoutMatchesResult": true
+    },
+    {
+      "platform": "darwin-arm64",
+      "jobId": 157842923952,
+      "jobUrl": "https://github.com/inflatable-cookie/swallowtail/actions/runs/51086902870/job/157842923952",
+      "artifactId": 17573845967,
+      "artifactName": "sdk240-trusted-macos-15",
+      "artifactBytes": 427173,
+      "artifactSha256": "319f54b52ef4d22c9bf3518f64f19cf1559febe0ace8375c9e6d40a6431230c0",
+      "artifactExpiresAt": "2026-12-29T17:16:25Z",
+      "resultSha256": "c075db30fb6445c7513c5bf0170359f9269658b9481f3eaf8cc60e8959145260",
+      "inputsSha256": "5f0bafded5fc87274e5205a1cd6839a7be80c836405f67febbc72557ad817695",
+      "metadataSha256": "759a49ae7bf9f2356d6366eba72f0332e4ec736d27a3d4dd496dfeaa3ec7555e",
+      "collectionSha256": "5bdee1e24ad5889562bf03c60a0722d3fd4be7b6b6f4bb18256d7e665377083b",
+      "collectionBytes": 1060674,
+      "collectionMissingOrExcess": [],
+      "os": "macOS-15.8.3-arm64-arm-64bit-Mach-O",
+      "runnerMetadata": {
+        "system": "Darwin",
+        "machine": "arm64",
+        "platform": "macOS-15.8.3-arm64-arm-64bit-Mach-O",
+        "imageOS": "macos15",
+        "imageVersion": "20261215.0602.1",
+        "source": "f693ccbf6aca0103b9ee8888e96b7bdde9d6959b"
+      },
+      "checkout": "a40870f758094c1dbc9032bdf5a525a2bc76419d",
+      "workflowSourceSha": "f693ccbf6aca0103b9ee8888e96b7bdde9d6959b",
+      "node": {
+        "version": "22.23.3",
+        "archiveSha256": "72d5d8832b41c9d9646197af614ffd751406ea4d215060eb91b98864e1919a3e",
+        "binarySha256": "68f4d07ca49e0500cc135c7e0a445093e228e42e126ac22306d045f0a8c2636b"
+      },
+      "native": {
+        "binarySha256": "09f153b46b5df9e8b3454716d682a91901de020cbca630f61dec1a015b32b5e9",
+        "binaryBytes": 312806400
+      },
+      "nonWorkspacePreparedCases": 142,
+      "failures": [],
+      "workspaceCasesCount": 12,
+      "workspaceCasesSha256": "4480de42377af2d15441218a557a03efe06bf317a863618afb79b72c900a74c6",
+      "workspaceStderrEmpty": true,
+      "workspaceStdoutMatchesResult": true
+    }
+  ],
+  "workspaceCases": [
+    {
+      "mode": "fake",
+      "case": "allow",
+      "wrapper": "simulated",
+      "discovery": "simulated",
+      "native": "not_attempted",
+      "workspaceRequests": []
+    },
+    {
+      "mode": "fake",
+      "case": "deny",
+      "wrapper": "simulated",
+      "discovery": "simulated",
+      "native": "not_attempted",
+      "workspaceRequests": []
+    },
+    {
+      "mode": "fake",
+      "case": "sibling",
+      "wrapper": "simulated",
+      "discovery": "simulated",
+      "native": "not_attempted",
+      "workspaceRequests": []
+    },
+    {
+      "mode": "fake",
+      "case": "restricted",
+      "wrapper": "simulated",
+      "discovery": "simulated",
+      "native": "not_attempted",
+      "workspaceRequests": []
+    },
+    {
+      "mode": "wrapper",
+      "case": "allow",
+      "wrapper": "official-0.3.317",
+      "discovery": "simulated",
+      "native": "not_attempted",
+      "workspaceRequests": []
+    },
+    {
+      "mode": "wrapper",
+      "case": "deny",
+      "wrapper": "official-0.3.317",
+      "discovery": "simulated",
+      "native": "not_attempted",
+      "workspaceRequests": []
+    },
+    {
+      "mode": "wrapper",
+      "case": "sibling",
+      "wrapper": "official-0.3.317",
+      "discovery": "simulated",
+      "native": "not_attempted",
+      "workspaceRequests": []
+    },
+    {
+      "mode": "wrapper",
+      "case": "restricted",
+      "wrapper": "official-0.3.317",
+      "discovery": "simulated",
+      "native": "not_attempted",
+      "workspaceRequests": []
+    },
+    {
+      "mode": "native",
+      "case": "allow",
+      "wrapper": "official-0.3.317",
+      "discovery": "observed",
+      "native": {
+        "skillListed": true,
+        "callbacks": [
+          {
+            "tool": "Bash",
+            "input": {
+              "command": "printf '%s\\n' approved > workspace-proof.marker"
+            },
+            "effectAtRequest": false,
+            "effectWhilePending": false,
+            "decision": "allow"
+          }
+        ],
+        "peerExit": {
+          "code": 0,
+          "signal": null
+        },
+        "effect": true,
+        "projectInstruction": true,
+        "siblingInstruction": false,
+        "skillBody": true,
+        "relativeReference": true,
+        "ambientInstructions": [
+          "PARENT"
+        ],
+        "bashReturned": true,
+        "bashError": false,
+        "targetDifferences": [
+          "ambientInstructions"
+        ]
+      },
+      "workspaceRequests": [
+        {
+          "instruction": true,
+          "siblingInstruction": false,
+          "ambient": [
+            "PARENT"
+          ],
+          "skillBody": false,
+          "reference": false,
+          "toolResults": [],
+          "bashResultError": null,
+          "tools": [
+            "Bash",
+            "Read",
+            "Skill"
+          ]
+        },
+        {
+          "instruction": true,
+          "siblingInstruction": false,
+          "ambient": [
+            "PARENT"
+          ],
+          "skillBody": true,
+          "reference": false,
+          "toolResults": [
+            "workspace-skill"
+          ],
+          "bashResultError": null,
+          "tools": [
+            "Bash",
+            "Read",
+            "Skill"
+          ]
+        },
+        {
+          "instruction": true,
+          "siblingInstruction": false,
+          "ambient": [
+            "PARENT"
+          ],
+          "skillBody": true,
+          "reference": true,
+          "toolResults": [
+            "workspace-read",
+            "workspace-skill"
+          ],
+          "bashResultError": null,
+          "tools": [
+            "Bash",
+            "Read",
+            "Skill"
+          ]
+        },
+        {
+          "instruction": true,
+          "siblingInstruction": false,
+          "ambient": [
+            "PARENT"
+          ],
+          "skillBody": true,
+          "reference": true,
+          "toolResults": [
+            "workspace-bash",
+            "workspace-read",
+            "workspace-skill"
+          ],
+          "bashResultError": false,
+          "tools": [
+            "Bash",
+            "Read",
+            "Skill"
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "native",
+      "case": "deny",
+      "wrapper": "official-0.3.317",
+      "discovery": "observed",
+      "native": {
+        "skillListed": true,
+        "callbacks": [
+          {
+            "tool": "Bash",
+            "input": {
+              "command": "printf '%s\\n' approved > workspace-proof.marker"
+            },
+            "effectAtRequest": false,
+            "effectWhilePending": false,
+            "decision": "deny"
+          }
+        ],
+        "peerExit": {
+          "code": 0,
+          "signal": null
+        },
+        "effect": false,
+        "projectInstruction": true,
+        "siblingInstruction": false,
+        "skillBody": true,
+        "relativeReference": true,
+        "ambientInstructions": [
+          "PARENT"
+        ],
+        "bashReturned": true,
+        "bashError": true,
+        "targetDifferences": [
+          "ambientInstructions"
+        ]
+      },
+      "workspaceRequests": [
+        {
+          "instruction": true,
+          "siblingInstruction": false,
+          "ambient": [
+            "PARENT"
+          ],
+          "skillBody": false,
+          "reference": false,
+          "toolResults": [],
+          "bashResultError": null,
+          "tools": [
+            "Bash",
+            "Read",
+            "Skill"
+          ]
+        },
+        {
+          "instruction": true,
+          "siblingInstruction": false,
+          "ambient": [
+            "PARENT"
+          ],
+          "skillBody": true,
+          "reference": false,
+          "toolResults": [
+            "workspace-skill"
+          ],
+          "bashResultError": null,
+          "tools": [
+            "Bash",
+            "Read",
+            "Skill"
+          ]
+        },
+        {
+          "instruction": true,
+          "siblingInstruction": false,
+          "ambient": [
+            "PARENT"
+          ],
+          "skillBody": true,
+          "reference": true,
+          "toolResults": [
+            "workspace-read",
+            "workspace-skill"
+          ],
+          "bashResultError": null,
+          "tools": [
+            "Bash",
+            "Read",
+            "Skill"
+          ]
+        },
+        {
+          "instruction": true,
+          "siblingInstruction": false,
+          "ambient": [
+            "PARENT"
+          ],
+          "skillBody": true,
+          "reference": true,
+          "toolResults": [
+            "workspace-bash",
+            "workspace-read",
+            "workspace-skill"
+          ],
+          "bashResultError": true,
+          "tools": [
+            "Bash",
+            "Read",
+            "Skill"
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "native",
+      "case": "sibling",
+      "wrapper": "official-0.3.317",
+      "discovery": "observed",
+      "native": {
+        "skillListed": false,
+        "callbacks": [],
+        "peerExit": {
+          "code": 0,
+          "signal": null
+        },
+        "effect": false,
+        "projectInstruction": false,
+        "siblingInstruction": true,
+        "skillBody": false,
+        "relativeReference": false,
+        "ambientInstructions": [
+          "PARENT"
+        ],
+        "bashReturned": false,
+        "bashError": false,
+        "targetDifferences": [
+          "ambientInstructions"
+        ]
+      },
+      "workspaceRequests": [
+        {
+          "instruction": false,
+          "siblingInstruction": true,
+          "ambient": [
+            "PARENT"
+          ],
+          "skillBody": false,
+          "reference": false,
+          "toolResults": [],
+          "bashResultError": null,
+          "tools": [
+            "Bash",
+            "Read",
+            "Skill"
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "native",
+      "case": "restricted",
+      "wrapper": "official-0.3.317",
+      "discovery": "observed",
+      "native": {
+        "skillListed": false,
+        "callbacks": [],
+        "peerExit": {
+          "code": 0,
+          "signal": null
+        },
+        "effect": false,
+        "projectInstruction": false,
+        "siblingInstruction": false,
+        "skillBody": false,
+        "relativeReference": false,
+        "ambientInstructions": [],
+        "bashReturned": false,
+        "bashError": false,
+        "targetDifferences": []
+      },
+      "workspaceRequests": [
+        {
+          "instruction": false,
+          "siblingInstruction": false,
+          "ambient": [],
+          "skillBody": false,
+          "reference": false,
+          "toolResults": [],
+          "bashResultError": null,
+          "tools": []
+        }
+      ]
+    }
+  ]
+}

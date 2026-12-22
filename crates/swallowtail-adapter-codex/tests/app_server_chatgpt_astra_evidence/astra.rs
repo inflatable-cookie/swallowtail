@@ -143,6 +143,8 @@ pub(super) enum AstraTurnFailure {
     EntitlementOrAccessDenied {
         code: WireCodexErrorInfo,
     },
+    TurnInterrupted,
+    TurnMissingCompletion,
     OtherProviderFailure {
         code: Option<WireCodexErrorInfo>,
     },

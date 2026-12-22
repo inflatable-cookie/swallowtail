@@ -7,8 +7,8 @@
 
 use super::protocol::{
     DEFAULT_OPENAI_PROVIDER, WireAccount, WireAccountUpdateReason, WireAccountUpdatedNotification,
-    WireAuthMode, WireConfigReadResponse, WireGetAccountResponse, WirePlanType,
-    WireThreadEffectiveResponse,
+    WireAuthMode, WireConfigReadResponse, WireGetAccountResponse, WireGetAuthStatusResponse,
+    WirePlanType, WireThreadEffectiveResponse,
 };
 use sha2::{Digest, Sha256};
 
@@ -89,6 +89,13 @@ pub(super) enum AccountGateError {
     NonChatgptAuthMode {
         observed_kind: &'static str,
     },
+    /// `account/read` projects managed cached ChatGPT AND external token modes
+    /// (`chatgptAuthTokens`, `agentIdentity`, `personalAccessToken`) into the
+    /// same `Account::Chatgpt` variant. Without independent `authMode == chatgpt`
+    /// proof, cached-only auth is unproven and must fail closed.
+    UnprovenOrExternalAuthMode {
+        observed_mode: Option<WireAuthMode>,
+    },
     ThirdPartyOrNonOpenAiProvider {
         effective_provider: String,
         requires_openai_auth: bool,
@@ -110,12 +117,15 @@ pub(super) enum AccountGateError {
 }
 
 impl AccountGateError {
-    /// Safe diagnostic message guaranteed to contain no email, workspace name,
+    /// Safe diagnostic code guaranteed to contain no email, workspace name,
     /// raw user ID, or credential material.
     pub(super) fn safe_diagnostic_code(&self) -> &'static str {
         match self {
             Self::Unauthenticated => "sim.codex.account.unauthenticated",
             Self::NonChatgptAuthMode { .. } => "sim.codex.account.non_chatgpt_auth_mode",
+            Self::UnprovenOrExternalAuthMode { .. } => {
+                "sim.codex.account.unproven_or_external_auth_mode"
+            }
             Self::ThirdPartyOrNonOpenAiProvider { .. } => "sim.codex.account.non_openai_provider",
             Self::InsufficientAccountIdentity => "sim.codex.account.identity_insufficient",
             Self::AmbiguousWorkspaceIdentity { .. } => "sim.codex.account.workspace_ambiguous",
@@ -133,6 +143,9 @@ impl AccountGateError {
             Self::NonChatgptAuthMode { observed_kind } => {
                 format!("Cached ChatGPT login required; observed auth mode {observed_kind}")
             }
+            Self::UnprovenOrExternalAuthMode { observed_mode } => format!(
+                "Managed cached ChatGPT auth mode unproven (observed authMethod={observed_mode:?}); account/read alone cannot distinguish cached ChatGPT from external token auth"
+            ),
             Self::ThirdPartyOrNonOpenAiProvider {
                 effective_provider,
                 requires_openai_auth,
@@ -144,7 +157,7 @@ impl AccountGateError {
                     .to_owned()
             }
             Self::AmbiguousWorkspaceIdentity { plan_type } => format!(
-                "Workspace plan {} lacks workspaceRouting.chatgptAccountId; workspace identity is ambiguous",
+                "Workspace or unknown plan {} lacks workspaceRouting.chatgptAccountId; workspace identity is ambiguous",
                 plan_type.as_wire()
             ),
             Self::WrongAccountIdentity { expected, observed } => {
@@ -160,13 +173,16 @@ impl AccountGateError {
     }
 }
 
-/// Evaluates `config/read` + `account/read` before any thread or turn effect.
+/// Evaluates `config/read` + `getAuthStatus` (non-credential auth-mode proof) +
+/// `account/read` before any thread or turn effect.
 ///
-/// Fails closed whenever evidence is missing, non-ChatGPT, third-party,
-/// ambiguous, or mismatched. Never collects credentials or retains PII.
+/// Fails closed whenever evidence is missing, external/unproven auth mode,
+/// non-ChatGPT, third-party, ambiguous, or mismatched. Never collects
+/// credentials or retains PII.
 pub(super) fn verify_account_preflight(
     policy: &TrustedChatgptPolicy,
     config: &WireConfigReadResponse,
+    auth_status: Option<&WireGetAuthStatusResponse>,
     account_read: &WireGetAccountResponse,
 ) -> Result<VerifiedChatgptIdentity, AccountGateError> {
     let effective_provider = config
@@ -202,6 +218,25 @@ pub(super) fn verify_account_preflight(
         Some(WireAccount::Chatgpt { plan_type, .. }) => *plan_type,
     };
 
+    // Independent non-credential proof of managed cached ChatGPT auth:
+    // upstream provider.rs projects Chatgpt, ChatgptAuthTokens, AgentIdentity,
+    // and PersonalAccessToken into the same Account::Chatgpt variant.
+    match auth_status {
+        Some(status)
+            if status.auth_method == Some(WireAuthMode::Chatgpt)
+                && status.requires_openai_auth != Some(false) => {}
+        Some(status) => {
+            return Err(AccountGateError::UnprovenOrExternalAuthMode {
+                observed_mode: status.auth_method,
+            });
+        }
+        None => {
+            return Err(AccountGateError::UnprovenOrExternalAuthMode {
+                observed_mode: None,
+            });
+        }
+    }
+
     let Some(user_id) = account_read
         .user_id
         .as_deref()
@@ -217,7 +252,7 @@ pub(super) fn verify_account_preflight(
         .filter(|id| !id.trim().is_empty());
 
     if policy.require_workspace_id_for_workspace_plans
-        && plan_type.is_workspace_account()
+        && plan_type.requires_workspace_binding()
         && workspace_account_id.is_none()
     {
         return Err(AccountGateError::AmbiguousWorkspaceIdentity { plan_type });
@@ -246,7 +281,8 @@ pub(super) fn verify_account_preflight(
 pub(super) enum AccountUpdatedDisposition {
     /// `reason == Some(WorkspaceRoutingReady)` with `authMode == Some(Chatgpt)`:
     /// routing completed for the same owner generation, but the caller must
-    /// still re-read `account/read` to verify the stable fingerprint.
+    /// still re-read `config/read` + `getAuthStatus` + `account/read` to verify
+    /// the stable fingerprint.
     ReverifyViaAccountRead,
     /// Auth mode changed, logged out, or switched without a same-owner routing
     /// reason; fail closed before the next prompt.

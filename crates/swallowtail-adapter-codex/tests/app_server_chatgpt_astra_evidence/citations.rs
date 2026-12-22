@@ -48,7 +48,25 @@ pub(super) const PROTOCOL_CITATIONS: &[ProtocolSurfaceCitation] = &[
         rpc_or_type: "account/read (GetAccountParams, GetAccountResponse, Account, WorkspaceRouting)",
         source_path: "codex-rs/app-server-protocol/src/protocol/v2/account.rs",
         delta: ProtocolDeltaStatus::AdditiveIn0179,
-        summary: "GetAccountResponse exposes account (apiKey|chatgpt|amazonBedrock|gcp), optional userId, requiresOpenaiAuth, and experimental workspaceRouting.chatgptAccountId; 0.179.0 adds SpendControlUnit, supportsChatgptAccountSwitching, and GetAccountRateLimitsParams.threadId without altering GetAccountResponse wire fields.",
+        summary: "GetAccountResponse exposes account (apiKey|chatgpt|amazonBedrock|gcp), optional userId, requiresOpenaiAuth, and experimental workspaceRouting.chatgptAccountId, with NO authMode field. 0.179.0 adds SpendControlUnit, supportsChatgptAccountSwitching, and GetAccountRateLimitsParams.threadId without altering GetAccountResponse wire fields.",
+    },
+    ProtocolSurfaceCitation {
+        rpc_or_type: "ProviderAccount projection (managed ChatGPT vs ChatgptAuthTokens indistinguishability)",
+        source_path: "codex-rs/model-provider/src/provider.rs",
+        delta: ProtocolDeltaStatus::AdditiveIn0179,
+        summary: "In both 0.174.0 (L686-L702) and 0.179.0 (L725-L742), CodexAuth::Chatgpt, ChatgptAuthTokens, AgentIdentity, and PersonalAccessToken all project into ProviderAccount::Chatgpt -> Account::Chatgpt. Therefore account/read alone cannot prove managed cached ChatGPT login without independent authMode evidence.",
+    },
+    ProtocolSurfaceCitation {
+        rpc_or_type: "getAuthStatus (GetAuthStatusParams, GetAuthStatusResponse)",
+        source_path: "codex-rs/app-server-protocol/src/protocol/v1.rs",
+        delta: ProtocolDeltaStatus::IdenticalBetween0174And0179,
+        summary: "Returns authMethod: Option<AuthMode> (distinguishing chatgpt from chatgptAuthTokens, apikey, agentIdentity, personalAccessToken, headers, bedrock*) when called with includeToken=false and refreshToken=false, without collecting credentials.",
+    },
+    ProtocolSurfaceCitation {
+        rpc_or_type: "PlanType workspace classification (including sci and sci_plus)",
+        source_path: "codex-rs/protocol/src/account.rs",
+        delta: ProtocolDeltaStatus::AdditiveIn0179,
+        summary: "Both 0.174.0 (L88-L93) and 0.179.0 (L111-L116) classify Team, Business, Enterprise, Edu, Sci, and SciPlus as workspace accounts (is_workspace_account() == true). Unknown plans must also fail closed when workspaceRouting.chatgptAccountId is absent.",
     },
     ProtocolSurfaceCitation {
         rpc_or_type: "account/read server assembly and AccountUpdatedNotification emission",
@@ -75,10 +93,10 @@ pub(super) const PROTOCOL_CITATIONS: &[ProtocolSurfaceCitation] = &[
         summary: "Byte-identical between 0.174.0 and 0.179.0. model/list reports catalog membership, hidden flag, supportedReasoningEfforts, availabilityNux, and upgrade metadata; model/rerouted reports threadId, turnId, fromModel, toModel, and reason (highRiskCyberActivity).",
     },
     ProtocolSurfaceCitation {
-        rpc_or_type: "thread/start and thread/resume effective model/provider/effort",
-        source_path: "codex-rs/app-server-protocol/src/protocol/v2/thread.rs",
+        rpc_or_type: "thread/start and thread/resume effective model/provider/effort + Thread schema",
+        source_path: "codex-rs/app-server-protocol/schema/json/v2/ThreadStartResponse.json",
         delta: ProtocolDeltaStatus::AdditiveIn0179,
-        summary: "ThreadStartResponse and ThreadResumeResponse both return effective model, modelProvider, and reasoningEffort alongside thread.id.",
+        summary: "ThreadStartResponse and ThreadResumeResponse return effective model, modelProvider, reasoningEffort, and a full Thread object requiring id, sessionId, projectId, preview, ephemeral, modelProvider, createdAt, updatedAt, status, cliVersion, source, cwd, and turns.",
     },
     ProtocolSurfaceCitation {
         rpc_or_type: "Server-side thread resume account check exemption",
@@ -93,10 +111,10 @@ pub(super) const PROTOCOL_CITATIONS: &[ProtocolSurfaceCitation] = &[
         summary: "CodexErrorInfo distinguishes usageLimitExceeded, rateLimitExceeded, sessionBudgetExceeded, apiKeySpendLimitExceeded, projectSpendLimitExceeded, organizationSpendLimitExceeded, modelNotFound, unauthorized, policyCapacityUnavailable, cyberPolicy, inferenceHookDenied; 0.179.0 adds gatewaySpendLimitExceeded.",
     },
     ProtocolSurfaceCitation {
-        rpc_or_type: "ErrorNotification and TurnCompletedNotification",
-        source_path: "codex-rs/app-server-protocol/src/protocol/v2/notification.rs",
+        rpc_or_type: "TurnStartResponse, TurnCompletedNotification, ItemCompletedNotification, ErrorNotification",
+        source_path: "codex-rs/app-server-protocol/schema/json/v2/TurnCompletedNotification.json",
         delta: ProtocolDeltaStatus::IdenticalBetween0174And0179,
-        summary: "Byte-identical between 0.174.0 and 0.179.0. error notification carries error (TurnError), willRetry, threadId, and turnId; turn/completed carries threadId and turn (id, status, error).",
+        summary: "Turn requires id, items, status; item/completed requires completedAtMs, item, threadId, turnId; error requires error, willRetry, threadId, turnId.",
     },
 ];
 
@@ -118,8 +136,8 @@ pub(super) const PRODUCTION_INTEGRATION_POINTS: &[ProductionIntegrationPoint] = 
     },
     ProductionIntegrationPoint {
         file_path: "crates/swallowtail-adapter-codex/src/app_server/session_role.rs",
-        current_gap: "open_session, load_session, and resume_session jump straight from initialize to thread/start or thread/resume without reading config/read, account/read, or model/list.",
-        required_opt_in_behavior: "When the trusted opt-in is enabled, run config/read -> account/read -> model/list preflight before thread/start or thread/resume and fail closed before any prompt effect.",
+        current_gap: "open_session, load_session, and resume_session jump straight from initialize to thread/start or thread/resume without reading config/read, getAuthStatus, account/read, or model/list.",
+        required_opt_in_behavior: "When the trusted opt-in is enabled, run config/read -> getAuthStatus(includeToken=false, refreshToken=false) -> account/read(refreshToken=false) -> model/list preflight before thread/start or thread/resume and fail closed before any prompt effect.",
     },
     ProductionIntegrationPoint {
         file_path: "crates/swallowtail-adapter-codex/src/session_open.rs",
@@ -129,17 +147,17 @@ pub(super) const PRODUCTION_INTEGRATION_POINTS: &[ProductionIntegrationPoint] = 
     ProductionIntegrationPoint {
         file_path: "crates/swallowtail-adapter-codex/src/rpc/pump.rs",
         current_gap: "Between turns, non-lifecycle notifications (including account/updated) are silently dropped.",
-        required_opt_in_behavior: "Retain account/updated observations on RpcConnection so inter-turn account switches invalidate the session before the next turn/start.",
+        required_opt_in_behavior: "Retain account/updated observations on RpcConnection and invalidate account certainty on any decode error so inter-turn switches block the next turn/start.",
     },
     ProductionIntegrationPoint {
         file_path: "crates/swallowtail-adapter-codex/src/turn_state/notifications.rs",
         current_gap: "ActiveTurn::handle_notification falls through to ProgressSnapshot for model/rerouted and account/updated, and collapses all TurnError.codexErrorInfo variants into generic turn_failed/provider_error.",
-        required_opt_in_behavior: "Record model/rerouted as a terminal failure (never presenting rerouted output as requested and never retrying with a fallback), track mid-turn account/updated switches, and surface typed quota/entitlement diagnostics.",
+        required_opt_in_behavior: "Bind model/rerouted, item/completed, error, and turn/completed strictly to the active (threadId, turnId); fail closed on matching reroute or missing/interrupted completion without fallback retry; track mid-turn account/updated switches and decode failures.",
     },
     ProductionIntegrationPoint {
         file_path: "crates/swallowtail-adapter-codex/src/session/interactive.rs",
         current_gap: "CodexSessionHandle::start_turn does not re-verify account stability after an inter-turn account/updated notification.",
-        required_opt_in_behavior: "Re-check account/read or fail closed before dispatching turn/start whenever an account/updated notification invalidated the pinned identity.",
+        required_opt_in_behavior: "Re-check config/read + getAuthStatus + account/read or fail closed before dispatching turn/start whenever an account/updated notification invalidated or perturbed the pinned identity.",
     },
 ];
 
@@ -164,11 +182,16 @@ pub(super) const MISSING_PROOF_ITEMS: &[MissingProofItem] = &[
     },
     MissingProofItem {
         id: "MP-03",
+        gap: "Whether live Codex 0.174.0/0.179.0 binaries consistently support v1 getAuthStatus alongside v2 account/read to distinguish cached ChatGPT from chatgptAuthTokens",
+        why_offline_fixture_cannot_prove_it: "v2 GetAccountResponse projects both managed ChatGPT and external chatgptAuthTokens into Account::Chatgpt with no authMode field; live binary observation is required to confirm getAuthStatus availability and stability.",
+    },
+    MissingProofItem {
+        id: "MP-04",
         gap: "Whether real Codex 0.174.0/0.179.0 emits model/rerouted for capacity/entitlement fallback beyond ModelRerouteReason::HighRiskCyberActivity",
         why_offline_fixture_cannot_prove_it: "Official v2/model.rs currently defines only HighRiskCyberActivity; any future server-side reroute reason or silent substitution outside model/rerouted requires live observation.",
     },
     MissingProofItem {
-        id: "MP-04",
+        id: "MP-05",
         gap: "Production CodexAppServerDriver wiring of the trusted prepared opt-in",
         why_offline_fixture_cannot_prove_it: "This task is scoped to an isolated test-only fixture suite with no public API or default changes; production wiring belongs to a follow-up implementation task.",
     },

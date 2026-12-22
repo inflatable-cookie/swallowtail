@@ -31,14 +31,16 @@ use harness::{ScriptedEvidenceServer, SimulatedTrustedSession, SimulationError};
 use identity::{AccountGateError, StableAccountFingerprint, TrustedChatgptPolicy};
 use protocol::{
     ASTRA_MODEL_ID, DEFAULT_OPENAI_PROVIDER, METHOD_ACCOUNT_READ, METHOD_CONFIG_READ,
-    METHOD_MODEL_LIST, METHOD_THREAD_RESUME, METHOD_THREAD_START, METHOD_TURN_START,
-    WireCodexErrorInfo, WirePlanType, account_read_api_key_envelope, account_read_bedrock_envelope,
-    account_read_chatgpt_envelope, account_read_unauthenticated_envelope,
-    account_updated_notification, config_read_envelope, error_notification,
-    item_completed_agent_message, model_entry_json, model_list_envelope,
-    model_rerouted_notification, thread_effective_envelope, turn_completed_notification,
-    turn_failed_notification,
+    METHOD_GET_AUTH_STATUS, METHOD_MODEL_LIST, METHOD_THREAD_RESUME, METHOD_THREAD_START,
+    METHOD_TURN_START, WireAuthMode, WireCodexErrorInfo, WirePlanType,
+    account_read_api_key_envelope, account_read_bedrock_envelope, account_read_chatgpt_envelope,
+    account_read_unauthenticated_envelope, account_updated_notification, config_read_envelope,
+    error_notification, get_auth_status_envelope, item_completed_agent_message, model_entry_json,
+    model_list_envelope, model_rerouted_notification, thread_effective_envelope,
+    turn_completed_notification, turn_failed_notification, turn_interrupted_notification,
+    turn_start_response_envelope,
 };
+use serde_json::json;
 
 fn astra_catalog() -> serde_json::Value {
     model_list_envelope(vec![
@@ -63,6 +65,13 @@ fn astra_selection_high() -> AstraSelectionRequest {
     AstraSelectionRequest::new(ASTRA_MODEL_ID, Some("high"))
 }
 
+fn managed_chatgpt_auth_status() -> Option<serde_json::Value> {
+    Some(get_auth_status_envelope(
+        Some(WireAuthMode::Chatgpt),
+        Some(true),
+    ))
+}
+
 // ---------------------------------------------------------------------------
 // 1. Official protocol 0.174.0 & 0.179.0 citations, missing proof, and
 //    production integration points
@@ -84,6 +93,17 @@ fn official_protocol_citations_missing_proof_and_integration_points_are_pinned()
         "def35dcf1e9d26e96d542cbe87d9db15d088cb6b"
     );
 
+    assert!(PROTOCOL_CITATIONS.iter().any(|c| {
+        c.source_path == "codex-rs/model-provider/src/provider.rs"
+            && c.summary.contains("ChatgptAuthTokens")
+    }));
+    assert!(PROTOCOL_CITATIONS.iter().any(|c| {
+        c.source_path == "codex-rs/app-server-protocol/src/protocol/v1.rs"
+            && c.rpc_or_type.contains("getAuthStatus")
+    }));
+    assert!(PROTOCOL_CITATIONS.iter().any(|c| {
+        c.source_path == "codex-rs/protocol/src/account.rs" && c.summary.contains("SciPlus")
+    }));
     assert!(PROTOCOL_CITATIONS.iter().any(|c| {
         c.source_path == "codex-rs/app-server-protocol/src/protocol/v2/account.rs"
             && c.rpc_or_type.contains("account/read")
@@ -117,7 +137,7 @@ fn official_protocol_citations_missing_proof_and_integration_points_are_pinned()
             .any(|p| p.file_path.ends_with("src/rpc/pump.rs"))
     );
 
-    assert!(MISSING_PROOF_ITEMS.len() >= 4);
+    assert!(MISSING_PROOF_ITEMS.len() >= 5);
     assert!(MISSING_PROOF_ITEMS.iter().all(|item| {
         !item.id.is_empty()
             && !item.gap.is_empty()
@@ -126,11 +146,12 @@ fn official_protocol_citations_missing_proof_and_integration_points_are_pinned()
 }
 
 // ---------------------------------------------------------------------------
-// 2. Cached ChatGPT account identity, PII redaction, and fail-closed preflight
+// 2. Cached ChatGPT account identity, auth-mode proof, PII redaction, and
+//    outbound request assertions
 // ---------------------------------------------------------------------------
 
 #[test]
-fn cached_chatgpt_account_proves_stable_non_pii_identity_without_credentials() {
+fn cached_chatgpt_account_proves_stable_non_pii_identity_and_outbound_request_policy() {
     let sensitive_email = "alice.sensitive@example.com";
     let sensitive_workspace = "Confidential Corp Workspace";
     let user_id = "user_01J_STABLE_ID";
@@ -142,6 +163,7 @@ fn cached_chatgpt_account_proves_stable_non_pii_identity_without_credentials() {
             Some(ASTRA_MODEL_ID),
             Some("high"),
         ),
+        managed_chatgpt_auth_status(),
         account_read_chatgpt_envelope(
             Some(user_id),
             Some(sensitive_email),
@@ -158,17 +180,20 @@ fn cached_chatgpt_account_proves_stable_non_pii_identity_without_credentials() {
             Some("high"),
         ),
     );
-    server.push_turn_notifications(vec![
-        item_completed_agent_message("thr-chatgpt-ok", "turn-1", "Verified Astra output"),
-        turn_completed_notification("thr-chatgpt-ok", "turn-1"),
-    ]);
+    server.push_turn(
+        turn_start_response_envelope("turn-1"),
+        vec![
+            item_completed_agent_message("thr-chatgpt-ok", "turn-1", "Verified Astra output"),
+            turn_completed_notification("thr-chatgpt-ok", "turn-1"),
+        ],
+    );
 
     let mut session = SimulatedTrustedSession::open(
         &mut server,
         &TrustedChatgptPolicy::cached_chatgpt_only(),
         &astra_selection_high(),
     )
-    .expect("verified cached ChatGPT account with workspaceRouting opens cleanly");
+    .expect("verified cached ChatGPT account with authMethod=chatgpt opens cleanly");
 
     assert!(session.identity.fingerprint.has_workspace_binding());
     assert!(!session.catalog_evidence.proves_entitlement_or_execution);
@@ -193,25 +218,136 @@ fn cached_chatgpt_account_proves_stable_non_pii_identity_without_credentials() {
     let output = session
         .run_turn(&mut server, "Check repository")
         .expect("verified session executes turn");
+    assert_eq!(output.turn_id, "turn-1");
     assert_eq!(output.effective_model, ASTRA_MODEL_ID);
     assert_eq!(output.text, "Verified Astra output");
+
     assert_eq!(
         server.dispatched_methods(),
-        &[
+        vec![
             METHOD_CONFIG_READ,
+            METHOD_GET_AUTH_STATUS,
             METHOD_ACCOUNT_READ,
             METHOD_MODEL_LIST,
             METHOD_THREAD_START,
             METHOD_TURN_START,
         ]
     );
+
+    // Verify outbound request payloads enforce no token collection, no refresh,
+    // no fallback flag, and exact turn-level model/effort binding.
+    let requests = server.dispatched_requests();
+    assert_eq!(requests[1].params["includeToken"], json!(false));
+    assert_eq!(requests[1].params["refreshToken"], json!(false));
+    assert_eq!(requests[2].params["refreshToken"], json!(false));
+    assert_eq!(requests[4].params["model"], json!(ASTRA_MODEL_ID));
+    assert_eq!(
+        requests[4].params["modelProvider"],
+        json!(DEFAULT_OPENAI_PROVIDER)
+    );
+    assert!(
+        requests[4]
+            .params
+            .get("allowProviderModelFallback")
+            .is_none()
+    );
+    assert_eq!(requests[5].params["threadId"], json!("thr-chatgpt-ok"));
+    assert_eq!(requests[5].params["model"], json!(ASTRA_MODEL_ID));
+    assert_eq!(requests[5].params["effort"], json!("high"));
+}
+
+#[test]
+fn external_chatgpt_auth_tokens_or_unproven_auth_mode_fails_closed_before_prompt() {
+    // Both 0.174.0 and 0.179.0 project ChatgptAuthTokens, AgentIdentity, and
+    // PersonalAccessToken into Account::Chatgpt on account/read. Without
+    // independent authMethod == "chatgpt", the gate MUST fail closed.
+    for (label, auth_status, expected_mode) in [
+        (
+            "external_chatgptAuthTokens",
+            Some(get_auth_status_envelope(
+                Some(WireAuthMode::ChatgptAuthTokens),
+                Some(true),
+            )),
+            Some(WireAuthMode::ChatgptAuthTokens),
+        ),
+        (
+            "programmatic_agentIdentity",
+            Some(get_auth_status_envelope(
+                Some(WireAuthMode::AgentIdentity),
+                Some(true),
+            )),
+            Some(WireAuthMode::AgentIdentity),
+        ),
+        (
+            "unproven_null_auth_method",
+            Some(get_auth_status_envelope(None, Some(true))),
+            None,
+        ),
+        ("unproven_no_auth_status_response", None, None),
+    ] {
+        let mut server = ScriptedEvidenceServer::new(
+            config_read_envelope(
+                Some(DEFAULT_OPENAI_PROVIDER),
+                Some(ASTRA_MODEL_ID),
+                Some("high"),
+            ),
+            auth_status,
+            account_read_chatgpt_envelope(
+                Some("user_01J_INDISTINGUISHABLE"),
+                Some("user@example.com"),
+                WirePlanType::Pro,
+                None,
+                None,
+                true,
+            ),
+            astra_catalog(),
+            thread_effective_envelope(
+                "thr-never",
+                ASTRA_MODEL_ID,
+                DEFAULT_OPENAI_PROVIDER,
+                Some("high"),
+            ),
+        );
+
+        let err = SimulatedTrustedSession::open(
+            &mut server,
+            &TrustedChatgptPolicy::cached_chatgpt_only(),
+            &astra_selection_high(),
+        )
+        .expect_err("external or unproven auth mode must fail closed");
+
+        assert_eq!(
+            err,
+            SimulationError::Account(AccountGateError::UnprovenOrExternalAuthMode {
+                observed_mode: expected_mode,
+            }),
+            "case {label}"
+        );
+        assert!(
+            !server.has_prompt_effect(),
+            "zero prompt dispatch on {label}"
+        );
+        assert_eq!(
+            server.dispatched_methods(),
+            vec![
+                METHOD_CONFIG_READ,
+                METHOD_GET_AUTH_STATUS,
+                METHOD_ACCOUNT_READ,
+            ],
+            "must stop before model/list, thread/start, and turn/start on {label}"
+        );
+    }
 }
 
 #[test]
 fn api_key_and_unauthenticated_accounts_fail_closed_before_prompt() {
-    for (label, account_envelope, expected_error) in [
+    for (label, auth_status, account_envelope, expected_error) in [
         (
             "apiKey",
+            Some(get_auth_status_envelope(
+                Some(WireAuthMode::ApiKey),
+                Some(true),
+            )),
             account_read_api_key_envelope(true),
             AccountGateError::NonChatgptAuthMode {
                 observed_kind: "apiKey",
@@ -219,12 +355,14 @@ fn api_key_and_unauthenticated_accounts_fail_closed_before_prompt() {
         ),
         (
             "unauthenticated",
+            Some(get_auth_status_envelope(None, Some(true))),
             account_read_unauthenticated_envelope(true),
             AccountGateError::Unauthenticated,
         ),
     ] {
         let mut server = ScriptedEvidenceServer::new(
             config_read_envelope(None, Some(ASTRA_MODEL_ID), Some("high")),
+            auth_status,
             account_envelope,
             astra_catalog(),
             thread_effective_envelope(
@@ -250,7 +388,11 @@ fn api_key_and_unauthenticated_accounts_fail_closed_before_prompt() {
         assert!(!server.has_prompt_effect(), "no prompt effect on {label}");
         assert_eq!(
             server.dispatched_methods(),
-            &[METHOD_CONFIG_READ, METHOD_ACCOUNT_READ],
+            vec![
+                METHOD_CONFIG_READ,
+                METHOD_GET_AUTH_STATUS,
+                METHOD_ACCOUNT_READ,
+            ],
             "must stop before model/list, thread/start, and turn/start on {label}"
         );
     }
@@ -265,6 +407,7 @@ fn third_party_provider_and_bedrock_fail_closed_before_prompt() {
             Some(ASTRA_MODEL_ID),
             Some("high"),
         ),
+        managed_chatgpt_auth_status(),
         account_read_chatgpt_envelope(
             Some("user_01J_A"),
             Some("user@example.com"),
@@ -297,12 +440,20 @@ fn third_party_provider_and_bedrock_fail_closed_before_prompt() {
     assert!(!custom_provider_server.has_prompt_effect());
     assert_eq!(
         custom_provider_server.dispatched_methods(),
-        &[METHOD_CONFIG_READ, METHOD_ACCOUNT_READ]
+        vec![
+            METHOD_CONFIG_READ,
+            METHOD_GET_AUTH_STATUS,
+            METHOD_ACCOUNT_READ,
+        ]
     );
 
     // Case B: Amazon Bedrock account with requiresOpenaiAuth=false.
     let mut bedrock_server = ScriptedEvidenceServer::new(
         config_read_envelope(Some("amazon-bedrock"), Some(ASTRA_MODEL_ID), Some("high")),
+        Some(get_auth_status_envelope(
+            Some(WireAuthMode::BedrockApiKey),
+            Some(false),
+        )),
         account_read_bedrock_envelope(true),
         astra_catalog(),
         thread_effective_envelope("thr-never", ASTRA_MODEL_ID, "amazon-bedrock", Some("high")),
@@ -324,10 +475,11 @@ fn third_party_provider_and_bedrock_fail_closed_before_prompt() {
 }
 
 #[test]
-fn ambiguous_missing_user_id_or_missing_workspace_id_fails_closed_before_prompt() {
+fn ambiguous_missing_user_id_or_workspace_and_unknown_plans_fail_closed_before_prompt() {
     // Missing userId even though email + planType are present: email is mutable PII, not stable identity.
     let mut missing_uid_server = ScriptedEvidenceServer::new(
         config_read_envelope(None, Some(ASTRA_MODEL_ID), Some("high")),
+        managed_chatgpt_auth_status(),
         account_read_chatgpt_envelope(
             None,
             Some("alice@example.com"),
@@ -356,39 +508,55 @@ fn ambiguous_missing_user_id_or_missing_workspace_id_fails_closed_before_prompt(
     );
     assert!(!missing_uid_server.has_prompt_effect());
 
-    // Workspace-scoped plan (Business/Enterprise/Team) without workspaceRouting.chatgptAccountId
-    // is ambiguous across workspaces -> fail closed before prompt.
-    let mut ambiguous_workspace_server = ScriptedEvidenceServer::new(
-        config_read_envelope(None, Some(ASTRA_MODEL_ID), Some("high")),
-        account_read_chatgpt_envelope(
-            Some("user_01J_MULTI_WS"),
-            Some("alice@example.com"),
-            WirePlanType::Business,
-            Some("Workspace Display Label"),
-            None,
-            true,
-        ),
-        astra_catalog(),
-        thread_effective_envelope(
-            "thr-never",
-            ASTRA_MODEL_ID,
-            DEFAULT_OPENAI_PROVIDER,
-            Some("high"),
-        ),
-    );
-    let err = SimulatedTrustedSession::open(
-        &mut ambiguous_workspace_server,
-        &TrustedChatgptPolicy::cached_chatgpt_only(),
-        &astra_selection_high(),
-    )
-    .expect_err("workspace plan without chatgptAccountId must fail closed");
-    assert_eq!(
-        err,
-        SimulationError::Account(AccountGateError::AmbiguousWorkspaceIdentity {
-            plan_type: WirePlanType::Business,
-        })
-    );
-    assert!(!ambiguous_workspace_server.has_prompt_effect());
+    // Official workspace plans (including Business, Sci, SciPlus) AND Unknown
+    // plans MUST require workspaceRouting.chatgptAccountId and fail closed
+    // with zero prompt dispatch when absent.
+    for (raw_plan, expected_plan) in [
+        ("business", WirePlanType::Business),
+        ("sci", WirePlanType::Sci),
+        ("sci_plus", WirePlanType::SciPlus),
+        ("future_tier_v9", WirePlanType::Unknown),
+    ] {
+        let mut ambiguous_workspace_server = ScriptedEvidenceServer::new(
+            config_read_envelope(None, Some(ASTRA_MODEL_ID), Some("high")),
+            managed_chatgpt_auth_status(),
+            json!({
+                "account": {
+                    "type": "chatgpt",
+                    "email": "alice@example.com",
+                    "planType": raw_plan,
+                    "workspaceName": "Workspace Display Label",
+                },
+                "userId": "user_01J_MULTI_WS",
+                "requiresOpenaiAuth": true,
+                "workspaceRouting": serde_json::Value::Null,
+            }),
+            astra_catalog(),
+            thread_effective_envelope(
+                "thr-never",
+                ASTRA_MODEL_ID,
+                DEFAULT_OPENAI_PROVIDER,
+                Some("high"),
+            ),
+        );
+        let err = SimulatedTrustedSession::open(
+            &mut ambiguous_workspace_server,
+            &TrustedChatgptPolicy::cached_chatgpt_only(),
+            &astra_selection_high(),
+        )
+        .expect_err("workspace or unknown plan without chatgptAccountId must fail closed");
+        assert_eq!(
+            err,
+            SimulationError::Account(AccountGateError::AmbiguousWorkspaceIdentity {
+                plan_type: expected_plan,
+            }),
+            "raw_plan={raw_plan}"
+        );
+        assert!(
+            !ambiguous_workspace_server.has_prompt_effect(),
+            "zero prompt dispatch for raw_plan={raw_plan}"
+        );
+    }
 }
 
 #[test]
@@ -401,6 +569,7 @@ fn wrong_pinned_account_fails_closed_without_leaking_pii() {
             Some(ASTRA_MODEL_ID),
             Some("high"),
         ),
+        managed_chatgpt_auth_status(),
         account_read_chatgpt_envelope(
             Some("user_01J_OTHER"),
             Some(observed_email),
@@ -441,7 +610,7 @@ fn wrong_pinned_account_fails_closed_without_leaking_pii() {
 }
 
 // ---------------------------------------------------------------------------
-// 3. Switched account via account/updated and client-side resume drift
+// 3. Switched/malformed account/updated and client-side resume drift
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -452,6 +621,7 @@ fn account_updated_switch_invalidates_session_before_next_prompt() {
             Some(ASTRA_MODEL_ID),
             Some("high"),
         ),
+        managed_chatgpt_auth_status(),
         account_read_chatgpt_envelope(
             Some("user_01J_ORIG"),
             Some("orig@example.com"),
@@ -476,7 +646,7 @@ fn account_updated_switch_invalidates_session_before_next_prompt() {
     )
     .expect("initial open succeeds");
 
-    // Server broadcasts account/updated switching to API key (or logout / another account).
+    // Server broadcasts account/updated switching to API key.
     session
         .on_account_updated(&account_updated_notification(Some("apikey"), None, None))
         .expect("notification decodes");
@@ -494,6 +664,72 @@ fn account_updated_switch_invalidates_session_before_next_prompt() {
 }
 
 #[test]
+fn malformed_account_updated_invalidates_session_for_subsequent_prompts() {
+    let mut server = ScriptedEvidenceServer::new(
+        config_read_envelope(
+            Some(DEFAULT_OPENAI_PROVIDER),
+            Some(ASTRA_MODEL_ID),
+            Some("high"),
+        ),
+        managed_chatgpt_auth_status(),
+        account_read_chatgpt_envelope(
+            Some("user_01J_ORIG"),
+            Some("orig@example.com"),
+            WirePlanType::Pro,
+            None,
+            None,
+            true,
+        ),
+        astra_catalog(),
+        thread_effective_envelope(
+            "thr-malformed-update",
+            ASTRA_MODEL_ID,
+            DEFAULT_OPENAI_PROVIDER,
+            Some("high"),
+        ),
+    );
+    // Turn 1 receives a malformed/unsupported account/updated notification mid-turn.
+    server.push_turn(
+        turn_start_response_envelope("turn-1"),
+        vec![
+            account_updated_notification(Some("unsupportedFutureAuthMode"), None, None),
+            item_completed_agent_message("thr-malformed-update", "turn-1", "Should not be trusted"),
+            turn_completed_notification("thr-malformed-update", "turn-1"),
+        ],
+    );
+
+    let mut session = SimulatedTrustedSession::open(
+        &mut server,
+        &TrustedChatgptPolicy::cached_chatgpt_only(),
+        &astra_selection_high(),
+    )
+    .expect("initial open succeeds");
+
+    let turn1_err = session
+        .run_turn(&mut server, "Turn 1")
+        .expect_err("malformed account/updated must fail active turn");
+    assert!(matches!(turn1_err, SimulationError::WireDecode(_)));
+    assert_eq!(server.turn_start_count(), 1);
+
+    // Subsequent prompt MUST fail closed BEFORE dispatching turn/start because
+    // account certainty was invalidated before propagating the decode error.
+    let turn2_err = session
+        .run_turn(&mut server, "Turn 2 must never dispatch")
+        .expect_err("next turn must fail closed after malformed account/updated");
+    assert_eq!(
+        turn2_err,
+        SimulationError::Account(AccountGateError::AccountSwitched {
+            detail: "malformed or unsupported account/updated notification invalidated account certainty",
+        })
+    );
+    assert_eq!(
+        server.turn_start_count(),
+        1,
+        "zero additional turn/start calls after invalidation"
+    );
+}
+
+#[test]
 fn workspace_routing_ready_notification_requires_account_read_reverification() {
     let mut server = ScriptedEvidenceServer::new(
         config_read_envelope(
@@ -501,6 +737,7 @@ fn workspace_routing_ready_notification_requires_account_read_reverification() {
             Some(ASTRA_MODEL_ID),
             Some("high"),
         ),
+        managed_chatgpt_auth_status(),
         account_read_chatgpt_envelope(
             Some("user_01J_SAME"),
             Some("same@example.com"),
@@ -526,7 +763,7 @@ fn workspace_routing_ready_notification_requires_account_read_reverification() {
     .expect("initial open succeeds");
 
     // WorkspaceRoutingReady notifies same-owner routing completion, but our gate
-    // still re-verifies via config/read + account/read before allowing turn/start.
+    // still re-verifies via config/read + getAuthStatus + account/read before turn/start.
     session
         .on_account_updated(&account_updated_notification(
             Some("chatgpt"),
@@ -541,6 +778,7 @@ fn workspace_routing_ready_notification_requires_account_read_reverification() {
         Some(ASTRA_MODEL_ID),
         Some("high"),
     ));
+    server.push_auth_status(managed_chatgpt_auth_status());
     server.push_account_read(account_read_chatgpt_envelope(
         Some("user_01J_DRIFTED"),
         Some("other@example.com"),
@@ -564,13 +802,13 @@ fn workspace_routing_ready_notification_requires_account_read_reverification() {
 
 #[test]
 fn resume_drift_fails_closed_on_account_or_model_or_effort_change() {
-    // Open under user_A + gpt-6.3-astra + high.
     let mut server = ScriptedEvidenceServer::new(
         config_read_envelope(
             Some(DEFAULT_OPENAI_PROVIDER),
             Some(ASTRA_MODEL_ID),
             Some("high"),
         ),
+        managed_chatgpt_auth_status(),
         account_read_chatgpt_envelope(
             Some("user_01J_A"),
             Some("a@example.com"),
@@ -601,6 +839,7 @@ fn resume_drift_fails_closed_on_account_or_model_or_effort_change() {
         Some(ASTRA_MODEL_ID),
         Some("high"),
     ));
+    server.push_auth_status(managed_chatgpt_auth_status());
     server.push_account_read(account_read_chatgpt_envelope(
         Some("user_01J_B"),
         Some("b@example.com"),
@@ -625,6 +864,13 @@ fn resume_drift_fails_closed_on_account_or_model_or_effort_change() {
         })
     );
     assert!(!server.has_prompt_effect());
+    // Assert outbound thread/resume targeted the exact threadId.
+    let resume_req = server
+        .dispatched_requests()
+        .iter()
+        .rfind(|req| req.method == METHOD_THREAD_RESUME)
+        .expect("thread/resume was dispatched");
+    assert_eq!(resume_req.params["threadId"], json!("thr-resume"));
 
     // Drift 2: Same account, but resumed thread silently drifted to gpt-5.3-codex.
     server.push_config_read(config_read_envelope(
@@ -632,6 +878,7 @@ fn resume_drift_fails_closed_on_account_or_model_or_effort_change() {
         Some(ASTRA_MODEL_ID),
         Some("high"),
     ));
+    server.push_auth_status(managed_chatgpt_auth_status());
     server.push_account_read(account_read_chatgpt_envelope(
         Some("user_01J_A"),
         Some("a@example.com"),
@@ -663,6 +910,7 @@ fn resume_drift_fails_closed_on_account_or_model_or_effort_change() {
         Some(ASTRA_MODEL_ID),
         Some("high"),
     ));
+    server.push_auth_status(managed_chatgpt_auth_status());
     server.push_account_read(account_read_chatgpt_envelope(
         Some("user_01J_A"),
         Some("a@example.com"),
@@ -687,28 +935,22 @@ fn resume_drift_fails_closed_on_account_or_model_or_effort_change() {
         })
     );
     assert!(!server.has_prompt_effect());
-    assert!(
-        server
-            .dispatched_methods()
-            .contains(&METHOD_THREAD_RESUME.to_owned())
-    );
 }
 
 // ---------------------------------------------------------------------------
-// 4. gpt-6.3-astra catalog membership vs effective model/effort, reroute,
-//    and quota/entitlement failures (never retry with fallback)
+// 4. gpt-6.3-astra catalog membership vs effective model/effort, active-turn
+//    binding, reroute, and quota/entitlement failures (never retry fallback)
 // ---------------------------------------------------------------------------
 
 #[test]
 fn astra_catalog_membership_does_not_mask_effective_model_or_effort_substitution() {
-    // Catalog lists gpt-6.3-astra with high effort, but thread/start silently
-    // substitutes gpt-5.3-codex -> must fail closed BEFORE turn/start.
     let mut sub_model_server = ScriptedEvidenceServer::new(
         config_read_envelope(
             Some(DEFAULT_OPENAI_PROVIDER),
             Some(ASTRA_MODEL_ID),
             Some("high"),
         ),
+        managed_chatgpt_auth_status(),
         account_read_chatgpt_envelope(
             Some("user_01J_A"),
             Some("a@example.com"),
@@ -740,13 +982,13 @@ fn astra_catalog_membership_does_not_mask_effective_model_or_effort_substitution
     );
     assert!(!sub_model_server.has_prompt_effect());
 
-    // Catalog lists gpt-6.3-astra with high effort, but thread/start binds medium.
     let mut sub_effort_server = ScriptedEvidenceServer::new(
         config_read_envelope(
             Some(DEFAULT_OPENAI_PROVIDER),
             Some(ASTRA_MODEL_ID),
             Some("high"),
         ),
+        managed_chatgpt_auth_status(),
         account_read_chatgpt_envelope(
             Some("user_01J_A"),
             Some("a@example.com"),
@@ -787,6 +1029,7 @@ fn model_rerouted_never_presents_rerouted_output_as_requested_or_retries_fallbac
             Some(ASTRA_MODEL_ID),
             Some("high"),
         ),
+        managed_chatgpt_auth_status(),
         account_read_chatgpt_envelope(
             Some("user_01J_A"),
             Some("a@example.com"),
@@ -803,21 +1046,24 @@ fn model_rerouted_never_presents_rerouted_output_as_requested_or_retries_fallbac
             Some("high"),
         ),
     );
-    server.push_turn_notifications(vec![
-        model_rerouted_notification(
-            "thr-reroute",
-            "turn-1",
-            ASTRA_MODEL_ID,
-            "gpt-5.3-codex",
-            "highRiskCyberActivity",
-        ),
-        item_completed_agent_message(
-            "thr-reroute",
-            "turn-1",
-            "Output generated by fallback model",
-        ),
-        turn_completed_notification("thr-reroute", "turn-1"),
-    ]);
+    server.push_turn(
+        turn_start_response_envelope("turn-1"),
+        vec![
+            model_rerouted_notification(
+                "thr-reroute",
+                "turn-1",
+                ASTRA_MODEL_ID,
+                "gpt-5.3-codex",
+                "highRiskCyberActivity",
+            ),
+            item_completed_agent_message(
+                "thr-reroute",
+                "turn-1",
+                "Output generated by fallback model",
+            ),
+            turn_completed_notification("thr-reroute", "turn-1"),
+        ],
+    );
 
     let mut session = SimulatedTrustedSession::open(
         &mut server,
@@ -837,8 +1083,101 @@ fn model_rerouted_never_presents_rerouted_output_as_requested_or_retries_fallbac
             reason: "highRiskCyberActivity".to_owned(),
         })
     );
-    // Exactly one turn/start attempt: never retry with a fallback model.
     assert_eq!(server.turn_start_count(), 1);
+}
+
+#[test]
+fn active_turn_binding_isolates_mixed_turns_and_rejects_interrupted_or_missing_completion() {
+    let mut server = ScriptedEvidenceServer::new(
+        config_read_envelope(
+            Some(DEFAULT_OPENAI_PROVIDER),
+            Some(ASTRA_MODEL_ID),
+            Some("high"),
+        ),
+        managed_chatgpt_auth_status(),
+        account_read_chatgpt_envelope(
+            Some("user_01J_A"),
+            Some("a@example.com"),
+            WirePlanType::Pro,
+            None,
+            None,
+            true,
+        ),
+        astra_catalog(),
+        thread_effective_envelope(
+            "thr-bind",
+            ASTRA_MODEL_ID,
+            DEFAULT_OPENAI_PROVIDER,
+            Some("high"),
+        ),
+    );
+
+    // Turn 1: Mixed-turn notifications — unrelated turn text and unrelated reroute
+    // must NOT contaminate or fail the active turn ("turn-active").
+    server.push_turn(
+        turn_start_response_envelope("turn-active"),
+        vec![
+            model_rerouted_notification(
+                "thr-bind",
+                "turn-other",
+                ASTRA_MODEL_ID,
+                "gpt-5.3-codex",
+                "highRiskCyberActivity",
+            ),
+            item_completed_agent_message("thr-bind", "turn-other", "UNRELATED TURN TEXT"),
+            item_completed_agent_message("thr-other", "turn-active", "UNRELATED THREAD TEXT"),
+            item_completed_agent_message("thr-bind", "turn-active", "Exact active turn output"),
+            turn_completed_notification("thr-bind", "turn-active"),
+        ],
+    );
+
+    // Turn 2: Active turn finishes with status="interrupted" -> must fail closed.
+    server.push_turn(
+        turn_start_response_envelope("turn-interrupted"),
+        vec![
+            item_completed_agent_message("thr-bind", "turn-interrupted", "Partial output"),
+            turn_interrupted_notification("thr-bind", "turn-interrupted"),
+        ],
+    );
+
+    // Turn 3: Active turn never receives matching turn/completed (only an
+    // unrelated turn completes) -> must fail closed, never releasing output.
+    server.push_turn(
+        turn_start_response_envelope("turn-missing-complete"),
+        vec![
+            item_completed_agent_message("thr-bind", "turn-missing-complete", "Unconfirmed output"),
+            turn_completed_notification("thr-bind", "turn-other"),
+        ],
+    );
+
+    let mut session = SimulatedTrustedSession::open(
+        &mut server,
+        &TrustedChatgptPolicy::cached_chatgpt_only(),
+        &astra_selection_high(),
+    )
+    .expect("open succeeds");
+
+    let out1 = session
+        .run_turn(&mut server, "Turn 1")
+        .expect("matching completed turn succeeds cleanly");
+    assert_eq!(out1.turn_id, "turn-active");
+    assert_eq!(out1.text, "Exact active turn output");
+
+    let err2 = session
+        .run_turn(&mut server, "Turn 2")
+        .expect_err("interrupted turn must fail closed");
+    assert_eq!(
+        err2,
+        SimulationError::AstraTurn(AstraTurnFailure::TurnInterrupted)
+    );
+
+    let err3 = session
+        .run_turn(&mut server, "Turn 3")
+        .expect_err("missing matching turn/completed must fail closed");
+    assert_eq!(
+        err3,
+        SimulationError::AstraTurn(AstraTurnFailure::TurnMissingCompletion)
+    );
 }
 
 #[test]
@@ -896,6 +1235,7 @@ fn quota_and_entitlement_failures_classify_distinctly_without_fallback_retry() {
                 Some(ASTRA_MODEL_ID),
                 Some("high"),
             ),
+            managed_chatgpt_auth_status(),
             account_read_chatgpt_envelope(
                 Some("user_01J_A"),
                 Some("a@example.com"),
@@ -928,7 +1268,7 @@ fn quota_and_entitlement_failures_classify_distinctly_without_fallback_retry() {
                 "Synthetic provider failure",
             )]
         };
-        server.push_turn_notifications(notifications);
+        server.push_turn(turn_start_response_envelope("turn-1"), notifications);
 
         let mut session = SimulatedTrustedSession::open(
             &mut server,
@@ -956,13 +1296,13 @@ fn quota_and_entitlement_failures_classify_distinctly_without_fallback_retry() {
 
 #[test]
 fn missing_astra_or_unsupported_effort_in_catalog_fails_closed_before_thread_or_prompt() {
-    // Catalog omits gpt-6.3-astra entirely.
     let mut missing_model_server = ScriptedEvidenceServer::new(
         config_read_envelope(
             Some(DEFAULT_OPENAI_PROVIDER),
             Some(ASTRA_MODEL_ID),
             Some("high"),
         ),
+        managed_chatgpt_auth_status(),
         account_read_chatgpt_envelope(
             Some("user_01J_A"),
             Some("a@example.com"),
@@ -1000,16 +1340,21 @@ fn missing_astra_or_unsupported_effort_in_catalog_fails_closed_before_thread_or_
     assert!(!missing_model_server.has_prompt_effect());
     assert_eq!(
         missing_model_server.dispatched_methods(),
-        &[METHOD_CONFIG_READ, METHOD_ACCOUNT_READ, METHOD_MODEL_LIST]
+        vec![
+            METHOD_CONFIG_READ,
+            METHOD_GET_AUTH_STATUS,
+            METHOD_ACCOUNT_READ,
+            METHOD_MODEL_LIST,
+        ]
     );
 
-    // Catalog lists gpt-6.3-astra, but without requested reasoning effort "high".
     let mut unsupported_effort_server = ScriptedEvidenceServer::new(
         config_read_envelope(
             Some(DEFAULT_OPENAI_PROVIDER),
             Some(ASTRA_MODEL_ID),
             Some("high"),
         ),
+        managed_chatgpt_auth_status(),
         account_read_chatgpt_envelope(
             Some("user_01J_A"),
             Some("a@example.com"),
@@ -1048,7 +1393,12 @@ fn missing_astra_or_unsupported_effort_in_catalog_fails_closed_before_thread_or_
     assert!(!unsupported_effort_server.has_prompt_effect());
     assert_eq!(
         unsupported_effort_server.dispatched_methods(),
-        &[METHOD_CONFIG_READ, METHOD_ACCOUNT_READ, METHOD_MODEL_LIST]
+        vec![
+            METHOD_CONFIG_READ,
+            METHOD_GET_AUTH_STATUS,
+            METHOD_ACCOUNT_READ,
+            METHOD_MODEL_LIST,
+        ]
     );
 }
 

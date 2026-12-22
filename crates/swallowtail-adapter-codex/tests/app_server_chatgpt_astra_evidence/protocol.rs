@@ -1,13 +1,15 @@
-//! Typed test-only wire contract and synthetic JSON-RPC envelope builders
-//! derived directly from official Codex app-server protocol 0.174.0 and 0.179.0.
+//! Typed test-only wire contract and schema-valid synthetic JSON-RPC envelope
+//! builders derived directly from official Codex app-server protocol 0.174.0
+//! and 0.179.0 schemas.
 //!
-//! TEST-ONLY SIMULATION CONTRACT: parses and constructs exact JSON-RPC wire
-//! shapes using `serde_json::Value` with zero changes to crate dependencies or
-//! public API.
+//! TEST-ONLY SIMULATION CONTRACT: parses and validates schema-required fields
+//! using `serde_json::Value` with zero changes to crate dependencies or public
+//! API.
 
 use serde_json::{Value, json};
 
 pub(super) const METHOD_CONFIG_READ: &str = "config/read";
+pub(super) const METHOD_GET_AUTH_STATUS: &str = "getAuthStatus";
 pub(super) const METHOD_ACCOUNT_READ: &str = "account/read";
 pub(super) const METHOD_ACCOUNT_UPDATED: &str = "account/updated";
 pub(super) const METHOD_MODEL_LIST: &str = "model/list";
@@ -21,6 +23,7 @@ pub(super) const METHOD_ERROR: &str = "error";
 
 pub(super) const ASTRA_MODEL_ID: &str = "gpt-6.3-astra";
 pub(super) const DEFAULT_OPENAI_PROVIDER: &str = "openai";
+pub(super) const FIXTURE_WORKSPACE_CWD: &str = "/private/fixture/workspace";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct WireDecodeError {
@@ -37,7 +40,7 @@ impl WireDecodeError {
     }
 }
 
-/// Official `v2/account.rs` `PlanType` (from `codex-rs/protocol/src/account.rs`).
+/// Official `codex-rs/protocol/src/account.rs` `PlanType` (0.174.0 & 0.179.0).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum WirePlanType {
     Free,
@@ -50,6 +53,8 @@ pub(super) enum WirePlanType {
     Business,
     Enterprise,
     Edu,
+    Sci,
+    SciPlus,
     Unknown,
 }
 
@@ -74,16 +79,26 @@ impl WirePlanType {
             | "enterprise_cbp_usage_based" => Self::Business,
             "enterprise" => Self::Enterprise,
             "edu" | "edu_plus" | "edu_pro" => Self::Edu,
+            "sci" => Self::Sci,
+            "sci_plus" => Self::SciPlus,
             _ => Self::Unknown,
         }
     }
 
-    /// Mirrors `codex_protocol::account::PlanType::is_workspace_account`.
+    /// Mirrors `codex_protocol::account::PlanType::is_workspace_account` in
+    /// both 0.174.0 (`account.rs:88-93`) and 0.179.0 (`account.rs:111-116`).
     pub(super) const fn is_workspace_account(self) -> bool {
         matches!(
             self,
-            Self::Team | Self::Business | Self::Enterprise | Self::Edu
+            Self::Team | Self::Business | Self::Enterprise | Self::Edu | Self::Sci | Self::SciPlus
         )
+    }
+
+    /// Fail-closed rule: every official workspace plan AND any `Unknown` plan
+    /// requires explicit `workspaceRouting.chatgptAccountId` because an unknown
+    /// plan cannot be proven single-workspace.
+    pub(super) const fn requires_workspace_binding(self) -> bool {
+        self.is_workspace_account() || matches!(self, Self::Unknown)
     }
 
     pub(super) const fn as_wire(self) -> &'static str {
@@ -98,6 +113,8 @@ impl WirePlanType {
             Self::Business => "business",
             Self::Enterprise => "enterprise",
             Self::Edu => "edu",
+            Self::Sci => "sci",
+            Self::SciPlus => "sci_plus",
             Self::Unknown => "unknown",
         }
     }
@@ -222,6 +239,44 @@ impl WireGetAccountResponse {
     }
 }
 
+/// Official `v1.rs` `GetAuthStatusResponse` returned by `getAuthStatus`.
+///
+/// Explicitly discards `authToken` so credentials are never retained or logged.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct WireGetAuthStatusResponse {
+    pub(super) auth_method: Option<WireAuthMode>,
+    pub(super) requires_openai_auth: Option<bool>,
+}
+
+impl WireGetAuthStatusResponse {
+    pub(super) fn from_value(value: &Value) -> Result<Self, WireDecodeError> {
+        let auth_method = match value.get("authMethod") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(raw)) => Some(WireAuthMode::from_wire(raw)?),
+            Some(_) => {
+                return Err(WireDecodeError::new(
+                    "authMethod",
+                    "authMethod must be string or null",
+                ));
+            }
+        };
+        let requires_openai_auth = match value.get("requiresOpenaiAuth") {
+            None | Some(Value::Null) => None,
+            Some(Value::Bool(flag)) => Some(*flag),
+            Some(_) => {
+                return Err(WireDecodeError::new(
+                    "requiresOpenaiAuth",
+                    "requiresOpenaiAuth must be boolean or null",
+                ));
+            }
+        };
+        Ok(Self {
+            auth_method,
+            requires_openai_auth,
+        })
+    }
+}
+
 /// Official `common.rs` `AuthMode`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum WireAuthMode {
@@ -250,6 +305,19 @@ impl WireAuthMode {
                 "authMode",
                 format!("unknown authMode {other}"),
             )),
+        }
+    }
+
+    pub(super) const fn as_wire(self) -> &'static str {
+        match self {
+            Self::ApiKey => "apikey",
+            Self::Chatgpt => "chatgpt",
+            Self::ChatgptAuthTokens => "chatgptAuthTokens",
+            Self::Headers => "headers",
+            Self::AgentIdentity => "agentIdentity",
+            Self::PersonalAccessToken => "personalAccessToken",
+            Self::BedrockApiKey => "bedrockApiKey",
+            Self::BedrockAccessKeys => "bedrockAccessKeys",
         }
     }
 }
@@ -311,6 +379,9 @@ impl WireConfigReadResponse {
             .get("config")
             .and_then(Value::as_object)
             .ok_or_else(|| WireDecodeError::new("config", "missing config object"))?;
+        if !value.get("origins").is_some_and(Value::is_object) {
+            return Err(WireDecodeError::new("origins", "missing origins object"));
+        }
         let config_val = Value::Object(config.clone());
         Ok(Self {
             model: optional_string(&config_val, "model", "config.model")?,
@@ -435,7 +506,8 @@ impl WireModelReroutedNotification {
 }
 
 /// Shared effective fields of `ThreadStartResponse` and `ThreadResumeResponse`
-/// (`v2/thread.rs`).
+/// (`v2/ThreadStartResponse.json`), validating all schema-required `Thread`
+/// fields.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct WireThreadEffectiveResponse {
     pub(super) thread_id: String,
@@ -446,14 +518,162 @@ pub(super) struct WireThreadEffectiveResponse {
 
 impl WireThreadEffectiveResponse {
     pub(super) fn from_value(value: &Value) -> Result<Self, WireDecodeError> {
+        // Validate top-level required fields from ThreadStartResponse.json.
+        let _ = required_string(value, "cwd", "cwd")?;
+        if value.get("approvalPolicy").is_none_or(Value::is_null) {
+            return Err(WireDecodeError::new(
+                "approvalPolicy",
+                "missing required approvalPolicy",
+            ));
+        }
+        let _ = required_string(value, "approvalsReviewer", "approvalsReviewer")?;
+        if !value.get("sandbox").is_some_and(Value::is_object) {
+            return Err(WireDecodeError::new(
+                "sandbox",
+                "missing required sandbox object",
+            ));
+        }
+
+        // Validate nested Thread required fields from ThreadStartResponse.json:
+        // cliVersion, createdAt, cwd, ephemeral, id, modelProvider, preview,
+        // projectId, sessionId, source, status, turns, updatedAt.
         let thread = value
             .get("thread")
             .ok_or_else(|| WireDecodeError::new("thread", "missing thread object"))?;
+        let thread_id = required_string(thread, "id", "thread.id")?;
+        let _ = required_string(thread, "sessionId", "thread.sessionId")?;
+        if thread.get("projectId").is_none() {
+            return Err(WireDecodeError::new(
+                "thread.projectId",
+                "missing required thread.projectId (nullable string)",
+            ));
+        }
+        let _ = required_string(thread, "preview", "thread.preview")?;
+        if !thread.get("ephemeral").is_some_and(Value::is_boolean) {
+            return Err(WireDecodeError::new(
+                "thread.ephemeral",
+                "missing required boolean thread.ephemeral",
+            ));
+        }
+        let _ = required_string(thread, "modelProvider", "thread.modelProvider")?;
+        let _ = required_i64(thread, "createdAt", "thread.createdAt")?;
+        let _ = required_i64(thread, "updatedAt", "thread.updatedAt")?;
+        if !thread
+            .get("status")
+            .and_then(|s| s.get("type"))
+            .is_some_and(Value::is_string)
+        {
+            return Err(WireDecodeError::new(
+                "thread.status",
+                "missing required tagged thread.status",
+            ));
+        }
+        let _ = required_string(thread, "cliVersion", "thread.cliVersion")?;
+        if thread.get("source").is_none_or(Value::is_null) {
+            return Err(WireDecodeError::new(
+                "thread.source",
+                "missing required thread.source",
+            ));
+        }
+        let _ = required_string(thread, "cwd", "thread.cwd")?;
+        if !thread.get("turns").is_some_and(Value::is_array) {
+            return Err(WireDecodeError::new(
+                "thread.turns",
+                "missing required thread.turns array",
+            ));
+        }
+
         Ok(Self {
-            thread_id: required_string(thread, "id", "thread.id")?,
+            thread_id,
             model: required_string(value, "model", "model")?,
             model_provider: required_string(value, "modelProvider", "modelProvider")?,
             reasoning_effort: optional_string(value, "reasoningEffort", "reasoningEffort")?,
+        })
+    }
+}
+
+/// Official `v2/TurnStartResponse.json` (`{ "turn": Turn }`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct WireTurnStartResponse {
+    pub(super) turn_id: String,
+    pub(super) status: String,
+}
+
+impl WireTurnStartResponse {
+    pub(super) fn from_value(value: &Value) -> Result<Self, WireDecodeError> {
+        let turn = value
+            .get("turn")
+            .ok_or_else(|| WireDecodeError::new("turn", "missing turn object"))?;
+        validate_turn_required_fields(turn)?;
+        Ok(Self {
+            turn_id: required_string(turn, "id", "turn.id")?,
+            status: required_string(turn, "status", "turn.status")?,
+        })
+    }
+}
+
+/// Official `v2/ItemCompletedNotification.json`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct WireItemCompletedNotification {
+    pub(super) thread_id: String,
+    pub(super) turn_id: String,
+    pub(super) completed_at_ms: i64,
+    pub(super) item_type: String,
+    pub(super) agent_message_text: Option<String>,
+}
+
+impl WireItemCompletedNotification {
+    pub(super) fn from_value(value: &Value) -> Result<Self, WireDecodeError> {
+        let thread_id = required_string(value, "threadId", "item/completed.threadId")?;
+        let turn_id = required_string(value, "turnId", "item/completed.turnId")?;
+        let completed_at_ms = required_i64(value, "completedAtMs", "item/completed.completedAtMs")?;
+        let item = value
+            .get("item")
+            .ok_or_else(|| WireDecodeError::new("item/completed.item", "missing item object"))?;
+        let item_type = required_string(item, "type", "item/completed.item.type")?;
+        let _ = required_string(item, "id", "item/completed.item.id")?;
+        let agent_message_text = if item_type == "agentMessage" {
+            Some(required_string(item, "text", "item/completed.item.text")?)
+        } else {
+            None
+        };
+        Ok(Self {
+            thread_id,
+            turn_id,
+            completed_at_ms,
+            item_type,
+            agent_message_text,
+        })
+    }
+}
+
+/// Official `v2/TurnCompletedNotification.json`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct WireTurnCompletedNotification {
+    pub(super) thread_id: String,
+    pub(super) turn_id: String,
+    pub(super) status: String,
+    pub(super) error: Option<WireTurnError>,
+}
+
+impl WireTurnCompletedNotification {
+    pub(super) fn from_value(value: &Value) -> Result<Self, WireDecodeError> {
+        let thread_id = required_string(value, "threadId", "turn/completed.threadId")?;
+        let turn = value
+            .get("turn")
+            .ok_or_else(|| WireDecodeError::new("turn/completed.turn", "missing turn object"))?;
+        validate_turn_required_fields(turn)?;
+        let turn_id = required_string(turn, "id", "turn/completed.turn.id")?;
+        let status = required_string(turn, "status", "turn/completed.turn.status")?;
+        let error = match turn.get("error") {
+            None | Some(Value::Null) => None,
+            Some(raw) => Some(WireTurnError::from_value(raw)?),
+        };
+        Ok(Self {
+            thread_id,
+            turn_id,
+            status,
+            error,
         })
     }
 }
@@ -525,7 +745,7 @@ impl WireTurnError {
 }
 
 // ---------------------------------------------------------------------------
-// Synthetic JSON-RPC envelope builders (offline fixtures only; no live calls)
+// Schema-valid synthetic JSON-RPC envelope builders (offline fixtures only)
 // ---------------------------------------------------------------------------
 
 pub(super) fn config_read_envelope(
@@ -541,6 +761,17 @@ pub(super) fn config_read_envelope(
             "forced_login_method": Value::Null,
         },
         "origins": {},
+    })
+}
+
+pub(super) fn get_auth_status_envelope(
+    auth_method: Option<WireAuthMode>,
+    requires_openai_auth: Option<bool>,
+) -> Value {
+    json!({
+        "authMethod": auth_method.map(WireAuthMode::as_wire),
+        "authToken": Value::Null,
+        "requiresOpenaiAuth": requires_openai_auth,
     })
 }
 
@@ -663,6 +894,8 @@ pub(super) fn model_list_envelope(entries: Vec<Value>) -> Value {
     })
 }
 
+/// Minimal schema-valid `ThreadStartResponse` / `ThreadResumeResponse` matching
+/// `codex-rs/app-server-protocol/schema/json/v2/ThreadStartResponse.json`.
 pub(super) fn thread_effective_envelope(
     thread_id: &str,
     model: &str,
@@ -670,15 +903,41 @@ pub(super) fn thread_effective_envelope(
     reasoning_effort: Option<&str>,
 ) -> Value {
     json!({
-        "thread": { "id": thread_id },
+        "thread": {
+            "id": thread_id,
+            "sessionId": thread_id,
+            "projectId": Value::Null,
+            "preview": "",
+            "ephemeral": false,
+            "modelProvider": model_provider,
+            "createdAt": 1_796_344_798_i64,
+            "updatedAt": 1_796_344_798_i64,
+            "status": { "type": "idle" },
+            "cliVersion": "0.179.0",
+            "source": "appServer",
+            "cwd": FIXTURE_WORKSPACE_CWD,
+            "turns": [],
+        },
         "model": model,
         "modelProvider": model_provider,
         "serviceTier": Value::Null,
-        "cwd": "/private/fixture/workspace",
+        "cwd": FIXTURE_WORKSPACE_CWD,
         "approvalPolicy": "on-request",
         "approvalsReviewer": "user",
         "sandbox": { "type": "readOnly" },
         "reasoningEffort": reasoning_effort,
+    })
+}
+
+/// Minimal schema-valid `TurnStartResponse` matching `TurnStartResponse.json`.
+pub(super) fn turn_start_response_envelope(turn_id: &str) -> Value {
+    json!({
+        "turn": {
+            "id": turn_id,
+            "items": [],
+            "status": "inProgress",
+            "error": Value::Null,
+        }
     })
 }
 
@@ -702,6 +961,8 @@ pub(super) fn model_rerouted_notification(
     })
 }
 
+/// Minimal schema-valid failed `TurnCompletedNotification` matching
+/// `TurnCompletedNotification.json` (including required `turn.items`).
 pub(super) fn turn_failed_notification(
     thread_id: &str,
     turn_id: &str,
@@ -715,6 +976,7 @@ pub(super) fn turn_failed_notification(
             "threadId": thread_id,
             "turn": {
                 "id": turn_id,
+                "items": [],
                 "status": "failed",
                 "error": {
                     "message": message,
@@ -726,6 +988,7 @@ pub(super) fn turn_failed_notification(
     })
 }
 
+/// Minimal schema-valid completed `TurnCompletedNotification`.
 pub(super) fn turn_completed_notification(thread_id: &str, turn_id: &str) -> Value {
     json!({
         "jsonrpc": "2.0",
@@ -734,6 +997,7 @@ pub(super) fn turn_completed_notification(thread_id: &str, turn_id: &str) -> Val
             "threadId": thread_id,
             "turn": {
                 "id": turn_id,
+                "items": [],
                 "status": "completed",
                 "error": Value::Null,
             }
@@ -741,6 +1005,25 @@ pub(super) fn turn_completed_notification(thread_id: &str, turn_id: &str) -> Val
     })
 }
 
+/// Minimal schema-valid interrupted `TurnCompletedNotification`.
+pub(super) fn turn_interrupted_notification(thread_id: &str, turn_id: &str) -> Value {
+    json!({
+        "jsonrpc": "2.0",
+        "method": METHOD_TURN_COMPLETED,
+        "params": {
+            "threadId": thread_id,
+            "turn": {
+                "id": turn_id,
+                "items": [],
+                "status": "interrupted",
+                "error": Value::Null,
+            }
+        }
+    })
+}
+
+/// Minimal schema-valid `ItemCompletedNotification` matching
+/// `ItemCompletedNotification.json` (including required `completedAtMs`).
 pub(super) fn item_completed_agent_message(thread_id: &str, turn_id: &str, text: &str) -> Value {
     json!({
         "jsonrpc": "2.0",
@@ -748,6 +1031,7 @@ pub(super) fn item_completed_agent_message(thread_id: &str, turn_id: &str, text:
         "params": {
             "threadId": thread_id,
             "turnId": turn_id,
+            "completedAtMs": 1_796_344_800_123_i64,
             "item": {
                 "type": "agentMessage",
                 "id": "item-1",
@@ -780,6 +1064,18 @@ pub(super) fn error_notification(
     })
 }
 
+fn validate_turn_required_fields(turn: &Value) -> Result<(), WireDecodeError> {
+    let _ = required_string(turn, "id", "turn.id")?;
+    if !turn.get("items").is_some_and(Value::is_array) {
+        return Err(WireDecodeError::new(
+            "turn.items",
+            "missing required turn.items array",
+        ));
+    }
+    let _ = required_string(turn, "status", "turn.status")?;
+    Ok(())
+}
+
 fn required_string(
     value: &Value,
     key: &str,
@@ -790,6 +1086,13 @@ fn required_string(
         .and_then(Value::as_str)
         .map(str::to_owned)
         .ok_or_else(|| WireDecodeError::new(field, format!("missing string field {key}")))
+}
+
+fn required_i64(value: &Value, key: &str, field: &'static str) -> Result<i64, WireDecodeError> {
+    value
+        .get(key)
+        .and_then(Value::as_i64)
+        .ok_or_else(|| WireDecodeError::new(field, format!("missing integer field {key}")))
 }
 
 fn optional_string(

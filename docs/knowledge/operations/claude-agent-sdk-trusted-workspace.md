@@ -24,6 +24,15 @@ The offline fixture tests the following contract:
 
 ## Evidence and limits
 
+On the current qualified SDK `0.3.337` / native `2.1.337` pair, included-only
+enforcement throughout a turn remains unsupported: no SDK or native control
+prevents the same Claude plan login from drawing usage credits during automatic
+steps, retries, resume or a settings change, and the app cannot require
+server-side refusal before a billable action. The
+[Research 514 addendum](../../research/514-claude-agent-sdk-trusted-subscription-preflight-classifier.md#addendum-2026-12-22-included-only-turn-enforcement)
+records the controls, scope gaps and missing guarantee; the pre-prompt
+classifier refusals, including `billing_mode_unverifiable`, stand.
+
 The proof pins SDK `0.3.317` / native `2.1.317`, the retained control in
 [trusted-original qualification](claude-agent-sdk-trusted-qualification.md).
 The [wrapper file ledger](../../../crates/swallowtail-adapter-claude-agent/tests/fixtures/claude-agent-sdk-0.3.317/dist-inventory.json)

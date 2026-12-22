@@ -4,7 +4,7 @@ use std::process::{Command, Output};
 use serde_json::{Value, json};
 use swallowtail_testkit::ScratchDir;
 
-fn proof(scenario: &str, official_sdk: Option<&Path>) -> Output {
+fn proof(scenario: &str) -> Output {
     let scratch = ScratchDir::new("swallowtail-workspace-proof");
     let root = scratch
         .path()
@@ -16,7 +16,7 @@ fn proof(scenario: &str, official_sdk: Option<&Path>) -> Output {
     let node =
         std::env::var_os("SWALLOWTAIL_CLAUDE_AGENT_SDK_NODE").unwrap_or_else(|| "node".into());
     let runner = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/native_proof_support/workspace-proof.mjs");
+        .join("../../scripts/claude-agent-sdk-trusted-workspace-proof.mjs");
     let mut command = Command::new(node);
     command
         .arg(runner)
@@ -33,16 +33,13 @@ fn proof(scenario: &str, official_sdk: Option<&Path>) -> Output {
         .env("TMPDIR", root.join("tmp"))
         .env("TMP", root.join("tmp"))
         .env("TEMP", root.join("tmp"));
-    if let Some(path) = official_sdk {
-        command.arg(path.canonicalize().expect("wrapper file resolves"));
-    }
     command.output().expect("workspace proof launches Node")
 }
 
-fn assert_receipt(scenario: &str, wrapper: &str, result: Output) {
+fn assert_receipt(scenario: &str, result: Output) {
     assert!(
         result.status.success(),
-        "{scenario} ({wrapper}) failed: {}",
+        "{scenario} failed: {}",
         String::from_utf8_lossy(&result.stderr)
     );
     let receipt: Value = serde_json::from_slice(&result.stdout).expect("workspace proof receipt");
@@ -50,9 +47,9 @@ fn assert_receipt(scenario: &str, wrapper: &str, result: Output) {
         receipt,
         json!({
             "scenario": scenario,
-            "wrapper": wrapper,
+            "wrapper": "simulated",
             "discovery": "simulated",
-            "native": "unsupported: requires a confined disposable native runner",
+            "native": "not_attempted",
         })
     );
 }
@@ -61,25 +58,25 @@ fn assert_receipt(scenario: &str, wrapper: &str, result: Output) {
 fn trusted_workspace_proof() {
     let scenarios = ["allow", "deny", "sibling", "restricted"];
     for scenario in scenarios {
-        assert_receipt(scenario, "simulated", proof(scenario, None));
+        assert_receipt(scenario, proof(scenario));
     }
 
-    let early = proof("early-effect", None);
-    assert!(!early.status.success(), "unapproved effect was accepted");
-    assert!(
-        String::from_utf8_lossy(&early.stderr)
-            .contains("Bash must be approved before any marker effect"),
-        "wrong refusal: {}",
-        String::from_utf8_lossy(&early.stderr)
-    );
-
-    if let Some(path) = std::env::var_os("SWALLOWTAIL_WORKSPACE_PROOF_SDK") {
-        for scenario in scenarios {
-            assert_receipt(
-                scenario,
-                "official-0.3.317",
-                proof(scenario, Some(Path::new(&path))),
-            );
-        }
+    for (scenario, expected) in [
+        (
+            "early-effect",
+            "Bash must be approved before any marker effect",
+        ),
+        (
+            "effect-after-deny",
+            "marker effect must match host decision",
+        ),
+    ] {
+        let mutation = proof(scenario);
+        assert!(!mutation.status.success(), "{scenario} was accepted");
+        assert!(
+            String::from_utf8_lossy(&mutation.stderr).contains(expected),
+            "{scenario} failed for the wrong reason: {}",
+            String::from_utf8_lossy(&mutation.stderr)
+        );
     }
 }

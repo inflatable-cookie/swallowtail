@@ -21,10 +21,10 @@ These data and cooperative fakes alone grant no qualification.
   [provenance](../../../../../docs/knowledge/operations/claude-agent-sdk-prototype-retirement.md).
 - The same integration suite includes `trusted_workspace_proof`. It exercises
   fresh synthetic project and sibling repositories with fake SDK/native peers.
-  Set `SWALLOWTAIL_WORKSPACE_PROOF_SDK` to an extracted official 0.3.317
-  `sdk.mjs` to repeat its four cases with the original wrapper after the
-  fake cases pass. The proof checks the file hash against the frozen inventory
-  and substitutes the owned stdio peer for every native spawn. See the
+  The disposable workflow repeats those controls, then runs the verified
+  0.3.317 wrapper over the owned stdio peer and the paired 2.1.317 native
+  against an owned loopback API peer. Its artifact holds the separate
+  receipts. See the
   [workspace contract and evidence](../../../../../docs/knowledge/operations/claude-agent-sdk-trusted-workspace.md).
 
 Focused checks:

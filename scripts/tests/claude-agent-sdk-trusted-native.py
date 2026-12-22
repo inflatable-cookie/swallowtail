@@ -13,6 +13,7 @@ import threading
 import unittest
 import urllib.request
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location(
@@ -23,6 +24,96 @@ SPEC.loader.exec_module(T)
 
 
 class TrustedTests(unittest.TestCase):
+    def test_workspace_fakes_and_original_refusal(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            for scenario in T.WORKSPACE_CASES:
+                result = T.case(
+                    root,
+                    root / "absent-sdk.mjs",
+                    root / "absent-native",
+                    Path(shutil.which("node")),
+                    scenario,
+                    workspace_mode="fake",
+                )
+                T.assert_workspace(result, scenario, "fake")
+            result = subprocess.run(
+                [
+                    "node",
+                    str(ROOT / "scripts/claude-agent-sdk-trusted-workspace-proof.mjs"),
+                    str(root / "original"),
+                    "allow",
+                    str(root / "absent-sdk.mjs"),
+                ],
+                env={"PATH": os.environ["PATH"]},
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("requires the disposable GitHub workflow", result.stderr)
+            self.assertFalse((root / "original").exists())
+
+    def test_workspace_peer_observes_reference_and_denial_guard(self):
+        peer = SimpleNamespace(
+            case="deny",
+            workspace_requests=[],
+            workspace_reference=Path("/fixture/reference.md"),
+        )
+        body = {
+            "system": "OFFLINE_PROJECT_INSTRUCTION_430",
+            "tools": [{"name": name} for name in ("Skill", "Read", "Bash")],
+            "messages": [{"content": "Exercise the owned offline marker fixture."}],
+        }
+        for tool, content in (
+            (
+                "Skill",
+                "[the marker reference](references/marker.md) before requesting Bash",
+            ),
+            ("Read", "OFFLINE_RELATIVE_REFERENCE_430"),
+            ("Bash", "owned denial"),
+        ):
+            request = T.workspace_reply(peer, body)
+            self.assertEqual(request["name"], tool)
+            body["messages"].append(
+                {
+                    "content": [
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": request["id"],
+                            "content": content,
+                            "is_error": tool == "Bash",
+                        }
+                    ],
+                }
+            )
+        self.assertIsNone(T.workspace_reply(peer, body))
+        result = {
+            "returncode": 0,
+            "scenario": "deny",
+            "wrapper": "official-0.3.317",
+            "workspaceRequests": peer.workspace_requests,
+            "native": {
+                "peerExit": {"code": 0, "signal": None},
+                "effect": False,
+                "skillListed": True,
+                "callbacks": [
+                    {
+                        "tool": "Bash",
+                        "input": {"command": T.WORKSPACE_COMMAND},
+                        "decision": "deny",
+                        "effectAtRequest": False,
+                        "effectWhilePending": False,
+                    }
+                ],
+            },
+        }
+        T.assert_workspace(result, "deny", "native")
+        self.assertEqual(result["native"]["targetDifferences"], [])
+        result["native"]["effect"] = True
+        with self.assertRaisesRegex(ValueError, "marker ran without"):
+            T.assert_workspace(result, "deny", "native")
+
     def test_frozen_plan_and_platforms(self):
         plan = json.loads(T.checked(T.PLAN.read_bytes(), T.PLAN_SHA))
         self.assertEqual(

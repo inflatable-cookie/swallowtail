@@ -66,21 +66,34 @@ discovery, effective-input exclusion, and a gate that catches native
 auto-allows remain blockers to enabling it. Full edit, stream, resume and
 interrupt proof belongs to the integration phase.
 
-## Offline result
+## Offline proof
 
 - The owned SDK and stdio peer simulate root-scoped discovery. The fixture
   checks the project instruction, skill and relative reference, a sibling
   with its own instruction, and restricted startup at the project root.
   An actual local shell writes the marker only after an allow frame. The
-  deny case stays clear through peer exit. An early-effect mutation fails
-  the same assertion.
-- The official wrapper uses the same owned peer and checks the actual
+  deny case stays clear through peer exit. Mutations put the marker before
+  approval and after denial to exercise both checks. The parent, user and
+  local decoys are inactive in simulation. Native cases observe them
+  independently.
+- In disposable CI, the official wrapper uses the same owned peer and checks the actual
   workspace cwd, project versus empty setting-source flags, tool exposure,
   scoped Skill grant, initialize list and Bash callback round trip. The
   peer supplies the discovery observations in both wrapper modes.
-- Native discovery returns an unsupported fixture result on this path. No
-  native is launched. The persistent Mac is outside the allowed
-  [disposable execution boundary](claude-agent-sdk-trusted-qualification.md).
-  A later native proof can use initialization commands for skill metadata
-  and separately observe instruction/reference access before crediting
-  discovery or approval enforcement.
+- The same disposable job runs the original native against an owned
+  loopback API peer. It records instruction sentinels in requests, the skill
+  in initialization output, its body after a scripted Skill call, and the
+  relative reference's content after a scripted Read of the fixture file.
+  Bash is scripted separately, so its receipt identifies both
+  callback-mediated decisions and native decisions that never ask the host.
+  The sibling and restricted runs have no scripted tool calls. The receipt
+  records differences from the target and rejects an unapproved marker or
+  missing observation channel.
+
+The [trusted SDK workflow](https://github.com/inflatable-cookie/swallowtail/actions/workflows/sdk240-trusted-native.yml)
+runs the four simulated controls before the original cases and retains the
+exact checkout, platform, pair and observations in the `workspace` section of
+`result.json`. Linux uses the existing network-none container. The Darwin
+runner applies the existing loopback-only sandbox. Local validation exercises
+the fakes and records `native: not_attempted`. Original execution stays
+within the [disposable execution boundary](claude-agent-sdk-trusted-qualification.md).

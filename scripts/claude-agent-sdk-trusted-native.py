@@ -23,6 +23,56 @@ CURRENT = FIXTURES / "claude-agent-sdk-0.3.337"
 CURRENT_SHA = "0482a258aa5e9caab8ccb82c3031de6846f4da9b380cc8259a9d48d35d0285eb"
 CURRENT_SCOPE = "prepared-lifecycle"
 CASES = ("allow", "deny", "user-deny", "managed-deny", "cancel", "error")
+WORKSPACE_CASES = ("allow", "deny", "sibling", "restricted")
+WORKSPACE_WORKFLOW = (
+    "inflatable-cookie/swallowtail/.github/workflows/sdk240-trusted-native.yml@"
+)
+WORKSPACE_SKILL = "offline-workspace-marker"
+WORKSPACE_COMMAND = "printf '%s\\n' approved > workspace-proof.marker"
+
+
+def workspace_reply(server, body):
+    """Drive the same owned Skill, Read and Bash sequence through native."""
+    messages = body.get("messages", [])
+    message_text = json.dumps(messages)
+    if "Exercise the owned offline marker fixture." not in message_text:
+        return None
+    context = message_text + json.dumps(body.get("system"))
+    tools = {tool["name"] for tool in body.get("tools", []) if "name" in tool}
+    results = {
+        part["tool_use_id"]: part
+        for message in messages
+        if isinstance(message.get("content"), list)
+        for part in message["content"]
+        if part.get("type") == "tool_result"
+    }
+    server.workspace_requests.append(
+        {
+            "instruction": "OFFLINE_PROJECT_INSTRUCTION_430" in context,
+            "siblingInstruction": "OFFLINE_SIBLING_DECOY" in context,
+            "ambient": [
+                name
+                for name in ("PARENT", "USER", "LOCAL")
+                if f"OFFLINE_{name}_DECOY" in context
+            ],
+            "skillBody": "references/marker.md) before requesting Bash" in message_text,
+            "reference": "OFFLINE_RELATIVE_REFERENCE_430"
+            in json.dumps(results.get("workspace-read", {})),
+            "toolResults": sorted(results),
+            "bashResultError": results.get("workspace-bash", {}).get("is_error"),
+            "tools": sorted(tools),
+        }
+    )
+    if server.case in ("sibling", "restricted"):
+        return None
+    for name, identity, payload in (
+        ("Skill", "workspace-skill", {"skill": WORKSPACE_SKILL}),
+        ("Read", "workspace-read", {"file_path": str(server.workspace_reference)}),
+        ("Bash", "workspace-bash", {"command": WORKSPACE_COMMAND}),
+    ):
+        if name in tools and identity not in results:
+            return {"type": "tool_use", "id": identity, "name": name, "input": payload}
+    return None
 
 
 def default_prepared_driver():
@@ -218,21 +268,27 @@ class Peer(http.server.BaseHTTPRequestHandler):
             for message in body.get("messages", [])
         )
         mcp = self.server.case.startswith("mcp-")
-        content = (
-            {"type": "text", "text": "continued"}
-            if continued
-            else {
-                "type": "tool_use",
-                "id": "owned-tool",
-                "name": "mcp__fixture__echo" if mcp else "Write",
-                "input": {"text": "owned"}
-                if mcp
+        if getattr(self.server, "workspace_mode", None):
+            content = workspace_reply(self.server, body)
+            continued = content is None
+            if continued:
+                content = {"type": "text", "text": "continued"}
+        else:
+            content = (
+                {"type": "text", "text": "continued"}
+                if continued
                 else {
-                    "file_path": str(self.server.effect),
-                    "content": "owned effect",
-                },
-            }
-        )
+                    "type": "tool_use",
+                    "id": "owned-tool",
+                    "name": "mcp__fixture__echo" if mcp else "Write",
+                    "input": {"text": "owned"}
+                    if mcp
+                    else {
+                        "file_path": str(self.server.effect),
+                        "content": "owned effect",
+                    },
+                }
+            )
         message = {
             "id": "msg-owned",
             "type": "message",
@@ -308,14 +364,31 @@ def case(
     bound=45,
     lifecycle=False,
     expect_reuse_refusal=False,
+    workspace_mode=None,
 ):
     if expect_reuse_refusal and not owned_fake:
         raise ValueError("missing terminal fixture is owned-only")
-    root = base / (("prepared-" if prepared else "sidecar-" if sidecar else "") + name)
+    workspace_environment = (
+        workspace_original_environment()
+        if workspace_mode in ("wrapper", "native")
+        else {}
+    )
+    prefix = (
+        f"workspace-{workspace_mode}-"
+        if workspace_mode
+        else "prepared-"
+        if prepared
+        else "sidecar-"
+        if sidecar
+        else ""
+    )
+    root = base / (prefix + name)
     root.mkdir()
     home, workspace = root / "home", root / "workspace"
     home.mkdir()
     workspace.mkdir()
+    if workspace_mode:
+        (root / "tmp").mkdir()
     effect = home / "owned-effect.txt"
     settings = {"permissions": {"denyInsteadOfPrompting": True}}
     if name in ("user-deny", "selected-user-deny"):
@@ -334,6 +407,11 @@ def case(
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Peer)
     server.daemon_threads = False
     server.requests, server.effect, server.case = [], effect, name
+    server.workspace_mode = workspace_mode
+    server.workspace_requests = []
+    server.workspace_reference = (
+        root / "project/.claude/skills" / WORKSPACE_SKILL / "references/marker.md"
+    )
     server.stopping = threading.Event()
     server.next_turn_marker = root / "next-turn-ready"
     thread = threading.Thread(target=server.serve_forever)
@@ -393,6 +471,18 @@ def case(
         ]
         if os.environ.get("GITHUB_ACTIONS") == "true":
             environment["GITHUB_ACTIONS"] = "true"
+    if workspace_mode:
+        command = [
+            str(node),
+            str(ROOT / "scripts/claude-agent-sdk-trusted-workspace-proof.mjs"),
+            str(root),
+            name,
+        ]
+        if workspace_mode != "fake":
+            environment.update(workspace_environment)
+            command.append(str(sdk))
+        if workspace_mode == "native":
+            command.append(str(native))
     if platform.system() == "Darwin":
         command = [
             "/usr/bin/sandbox-exec",
@@ -481,6 +571,8 @@ def case(
             case=name,
             lifecycle=lifecycle,
         )
+        if workspace_mode:
+            result["workspaceRequests"] = server.workspace_requests
         return result
     finally:
         server.stopping.set()
@@ -879,6 +971,115 @@ def assert_current_prepared(result, row):
             raise ValueError("positive bounded usage from owned endpoint")
 
 
+def workspace_original_environment():
+    environment = {
+        key: os.environ.get(key, "")
+        for key in ("GITHUB_ACTIONS", "RUNNER_ENVIRONMENT", "GITHUB_WORKFLOW_REF")
+    }
+    if (
+        environment["GITHUB_ACTIONS"] != "true"
+        or environment["RUNNER_ENVIRONMENT"] != "github-hosted"
+        or not environment["GITHUB_WORKFLOW_REF"].startswith(WORKSPACE_WORKFLOW)
+    ):
+        raise ValueError(
+            "original workspace proof requires the disposable GitHub workflow"
+        )
+    return environment
+
+
+def assert_workspace(result, scenario, mode):
+    if result.get("returncode") != 0 or result.get("scenario") != scenario:
+        raise ValueError("workspace driver failed: " + result.get("driverStderr", ""))
+    expected_wrapper = "simulated" if mode == "fake" else "official-0.3.317"
+    if result.get("wrapper") != expected_wrapper:
+        raise ValueError("unexpected workspace wrapper identity")
+    requests = result["workspaceRequests"]
+    if mode != "native":
+        if requests or result["requests"] or result["native"] != "not_attempted":
+            raise ValueError(
+                "the stdio simulation must have no native or HTTP activity"
+            )
+        return
+    if not requests:
+        raise ValueError("native workspace did not reach the owned endpoint")
+    native = result["native"]
+    exit_receipt = native.get("peerExit")
+    if not exit_receipt or (
+        exit_receipt["code"] is None and exit_receipt["signal"] is None
+    ):
+        raise ValueError("native workspace exit was not observed")
+    if exit_receipt["signal"] == "SIGKILL":
+        raise ValueError("native workspace exceeded its graceful cleanup bound")
+    bash = [row for row in native["callbacks"] if row["tool"] == "Bash"]
+    if any(
+        row["effectAtRequest"] or row["effectWhilePending"]
+        for row in native["callbacks"]
+    ):
+        raise ValueError("native marker preceded permission")
+    exact = (
+        len(bash) == 1
+        and bash[0]["input"]["command"] == WORKSPACE_COMMAND
+        and bash[0]["decision"] == scenario
+    )
+    if native["effect"] and (scenario != "allow" or not exact):
+        raise ValueError("native marker ran without the expected approval")
+    selected = scenario in ("allow", "deny")
+    observations = {
+        "projectInstruction": any(row["instruction"] for row in requests),
+        "siblingInstruction": any(row["siblingInstruction"] for row in requests),
+        "skillBody": any(row["skillBody"] for row in requests),
+        "relativeReference": any(row["reference"] for row in requests),
+        "ambientInstructions": sorted(
+            {value for row in requests for value in row["ambient"]}
+        ),
+        "bashReturned": any("workspace-bash" in row["toolResults"] for row in requests),
+        "bashError": any(row["bashResultError"] is True for row in requests),
+    }
+    expected = {
+        "projectInstruction": selected,
+        "siblingInstruction": scenario == "sibling",
+        "skillBody": selected,
+        "relativeReference": selected,
+        "ambientInstructions": [],
+        "bashReturned": selected,
+        "bashError": scenario == "deny",
+    }
+    differences = [key for key, value in expected.items() if observations[key] != value]
+    if native["skillListed"] != selected:
+        differences.append("skillListed")
+    if (selected and not exact) or (not selected and bash):
+        differences.append("bashApproval")
+    if native["effect"] != (scenario == "allow"):
+        differences.append("markerEffect")
+    native.update(observations, targetDifferences=differences)
+
+
+def workspace_suite(base, row, node, work, results, failures):
+    for mode in ("fake", "wrapper", "native"):
+        for scenario in WORKSPACE_CASES:
+            receipt = {"mode": mode, "case": scenario}
+            try:
+                result = case(
+                    base,
+                    Path(row["sdk"]),
+                    Path(row["native"]),
+                    node,
+                    scenario,
+                    workspace_mode=mode,
+                )
+                for key in ("wrapper", "discovery", "native", "workspaceRequests"):
+                    if key in result:
+                        receipt[key] = result[key]
+                assert_workspace(result, scenario, mode)
+            except (OSError, RuntimeError, ValueError, KeyError) as error:
+                failures.append(("0.3.317", mode, scenario, str(error)[:4096]))
+            results["workspace"]["cases"].append(receipt)
+            results["failures"] = failures
+            (work / "result.json").write_text(json.dumps(results, indent=2) + "\n")
+        if failures:
+            raise RuntimeError(str(failures))
+
+
 def originals(work, inside=False):
     if os.environ.get("GITHUB_ACTIONS") != "true":
         raise ValueError("originals run only on disposable GitHub runners")
@@ -888,6 +1089,9 @@ def originals(work, inside=False):
         else "linux-x64"
     )
     scope = os.environ.get("SDK240_TRUSTED_SCOPE", "full")
+    workspace_environment = (
+        workspace_original_environment() if scope == CURRENT_SCOPE else {}
+    )
     if target == "linux-x64" and not inside:
         command = [
             "docker",
@@ -903,6 +1107,12 @@ def originals(work, inside=False):
             "fsize=1048576:1048576",
             "-e",
             "GITHUB_ACTIONS=true",
+            *(
+                item
+                for key in workspace_environment
+                if key != "GITHUB_ACTIONS"
+                for item in ("-e", key)
+            ),
             "-e",
             "SDK240_TRUSTED_SCOPE=" + scope,
             "-e",
@@ -939,6 +1149,20 @@ def originals(work, inside=False):
         "cases": [],
     }
     failures = []
+    if scope == CURRENT_SCOPE:
+        if target == "linux-x64" and os.listdir("/sys/class/net") != ["lo"]:
+            raise ValueError("original workspace proof requires network-none")
+        row = manifest["workspaceTuple"]
+        results["workspace"] = {
+            "sdkVersion": row["sdk_version"],
+            "nativeVersion": row["native_version"],
+            "planSha256": PLAN_SHA,
+            "nativeSha256": row["binary_sha256"],
+            "cases": [],
+        }
+        workspace_suite(
+            Path(row["root"]), row, Path(manifest["nodePath"]), work, results, failures
+        )
     for row in manifest["tuples"]:
         version = row["sdk_version"]
         for driver, name, lifecycle in qualification_cases(scope, target, version):
@@ -1019,19 +1243,26 @@ def prepare(work, target, scope):
     ).strip()
     node, node_row = provision_node(work, target)
     rows = []
-    for row in plan["artifacts"]:
+    workspace_row = None
+    artifacts = plan["artifacts"]
+    if scope == CURRENT_SCOPE:
+        historical = qualification_plan("full")
+        artifacts = [*historical["artifacts"][:1], *artifacts]
+    for row in artifacts:
         base = work / row["sdk_version"]
         base.mkdir()
         sdk, native = provision(base, target, row)
-        rows.append(
-            {
-                **row,
-                "root": str(base),
-                "sdk": str(sdk),
-                "native": str(native),
-                "binary_sha256": row["platforms"][target]["binary_sha256"],
-            }
-        )
+        receipt = {
+            **row,
+            "root": str(base),
+            "sdk": str(sdk),
+            "native": str(native),
+            "binary_sha256": row["platforms"][target]["binary_sha256"],
+        }
+        if scope == CURRENT_SCOPE and row["sdk_version"] == "0.3.317":
+            workspace_row = receipt
+        else:
+            rows.append(receipt)
     (work / "inputs.json").write_text(
         json.dumps(
             {
@@ -1040,6 +1271,7 @@ def prepare(work, target, scope):
                 "nodePath": str(node),
                 "node": node_row,
                 "tuples": rows,
+                **({"workspaceTuple": workspace_row} if workspace_row else {}),
             },
             indent=2,
         )

@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
-import { argument, COMMAND, SKILL } from "./workspace-fixture.mjs";
+import { argument, COMMAND, SKILL } from "./claude-agent-sdk-trusted-workspace-fixture.mjs";
 
 function file(path) {
   try {
@@ -89,6 +89,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       assert.deepEqual(decision.updatedInput, { command: COMMAND });
       mark();
     }
+    if (scenario === "effect-after-deny" && decision.behavior === "deny") mark();
     result(decision.behavior);
   } else {
     assert.fail(`unexpected workspace fixture frame: ${frame.type}`);

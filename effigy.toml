@@ -224,6 +224,10 @@ run = [
   "node --check scripts/claude-agent-sdk-trusted-case.mjs",
   "node --check scripts/claude-agent-sdk-trusted-sidecar.mjs",
   "node --check scripts/claude-agent-sdk-trusted-mcp.mjs",
+  "node --check scripts/claude-agent-sdk-trusted-workspace-fake-peer.mjs",
+  "node --check scripts/claude-agent-sdk-trusted-workspace-fixture.mjs",
+  "node --check scripts/claude-agent-sdk-trusted-workspace-proof.mjs",
+  "node --check scripts/claude-agent-sdk-trusted-workspace-wrapper.mjs",
 ]
 group = "Check"
 description = "Compile the Claude Agent SDK trusted-native scripts and syntax-check the Node sidecars."

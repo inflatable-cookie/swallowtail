@@ -117,7 +117,7 @@ fn prepared_catalogue_and_read_only_session_execute_through_bound_operations() {
     assert!(state.waited());
 }
 
-fn prepared(
+pub(crate) fn prepared(
     driver: CodexPreparedDriver,
     version: &str,
     recording: &RecordingHostServices,
@@ -173,7 +173,7 @@ fn prepared_on_host(
     block_on(prepare_codex(input, probe, services)).expect("installed Codex prepares")
 }
 
-fn model() -> CodexModelSelection {
+pub(crate) fn model() -> CodexModelSelection {
     CodexModelSelection::new(
         ModelRouteId::new("codex-model").unwrap(),
         ModelRouteRevision::new("1").unwrap(),

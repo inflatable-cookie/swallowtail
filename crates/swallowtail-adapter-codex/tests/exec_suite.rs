@@ -19,7 +19,7 @@ mod installed_discovery;
 #[path = "prepared.rs"]
 mod prepared;
 #[path = "prepared_profiles.rs"]
-mod prepared_profiles;
+pub(crate) mod prepared_profiles;
 #[path = "structured_run_parity.rs"]
 mod structured_run_parity;
 #[path = "version_range.rs"]

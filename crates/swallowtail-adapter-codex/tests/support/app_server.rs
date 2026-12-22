@@ -8,6 +8,9 @@ use swallowtail_runtime::{
     ProcessOutputStream, ProcessRequest, ProcessService, RuntimeFailure, ScopeId,
 };
 
+mod approval;
+pub(crate) use approval::{ApprovalKind, ApprovalScenario, ApprovalTiming};
+
 #[derive(Clone, Copy)]
 pub(crate) enum AppServerMode {
     CompleteTurn,
@@ -59,6 +62,7 @@ pub(crate) enum ThreadCatalogueMode {
 
 #[derive(Default)]
 pub(crate) struct AppServerState {
+    approval_fixture: Option<approval::ApprovalFixture>,
     request: Mutex<Option<ObservedProcessRequest>>,
     messages: Mutex<Vec<serde_json::Value>>,
     messages_changed: Condvar,
@@ -164,18 +168,19 @@ pub(crate) struct ScriptedAppServer {
 
 impl ScriptedAppServer {
     pub(crate) fn new(mode: AppServerMode) -> (Arc<Self>, Arc<AppServerState>) {
-        Self::with_experimental_gate(mode, false)
+        Self::with_state(mode, false, AppServerState::default())
     }
 
     pub(crate) fn gate_enforcing(mode: AppServerMode) -> (Arc<Self>, Arc<AppServerState>) {
-        Self::with_experimental_gate(mode, true)
+        Self::with_state(mode, true, AppServerState::default())
     }
 
-    fn with_experimental_gate(
+    fn with_state(
         mode: AppServerMode,
         enforce_experimental_gate: bool,
+        state: AppServerState,
     ) -> (Arc<Self>, Arc<AppServerState>) {
-        let state = Arc::new(AppServerState::default());
+        let state = Arc::new(state);
         (
             Arc::new(Self {
                 state: Arc::clone(&state),

@@ -376,6 +376,70 @@ Rules and boundaries:
   MP-06 closure and are not connected to production session open, resume, or
   turn dispatch.
 
+### Codex native workspace discovery
+
+The internal discovery component targets the exact `codex.app-server` 0.179.0
+wire contract. Its caller owns an already initialized, independently isolated
+connection and a live, host-issued read-write filesystem lease for the
+operation. The lease, host-approved canonical repository root and explicit
+canonical cwd must agree. Cwd may be a descendant of the root through ordinary
+directories. A nested repository marker, alias or unrelated path is refused.
+The caller owns process cleanup and lease release, including closing the
+connection after an interrupted RPC.
+
+Read effective configuration for that cwd before forcing one `skills/list`
+reload. The effective configuration must match the host's reviewed startup
+configuration, including an explicit model from session flags, `never`
+approval, workspace-write with no extra roots or temp exceptions, denied
+network, disabled search, hooks, apps and plugins, and explicitly disabled MCP
+entries. Unknown or unreviewed settings and inherited model selection block
+admission. This inspection assumes the host has already controlled startup
+inputs and config layers. It cannot undo effects of starting a process with
+ambient settings.
+
+The list must contain one error-free entry for the bound cwd and exactly the
+approved enabled repository descriptors. The initial scope covers root
+`.agents/skills/<name>/SKILL.md` and a single direct directory link from
+`.agents/skills/<name>` to in-root `system/skills/<name>`. The provider must
+report the canonical descriptor. Relative references are explicit host-selected
+inputs, resolved beneath that canonical skill directory. Reject duplicate,
+escaped, retargeted, dangling or unverifiable entries. Bound path depth and
+length, descriptor and reference counts, text size, and RPC waits.
+
+This profile accepts descriptor-only skills. Verify the absence of
+`agents/openai.yaml` under the canonical skill directory before and after
+discovery and again before use or resume. Refuse a present file or an
+unverifiable path, including a linked `agents` directory. Codex can load tool
+dependencies and invocation policy from that file. Independently refuse list
+rows with tool dependencies, interface or plugin metadata, or unknown fields.
+An omitted or null dependency field and an explicit empty tools list carry
+no dependency authority. [Pinned skill loader](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/ext/skills/src/loader/discovery.rs#L182-L206),
+[pinned list projection](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server/src/request_processors/catalog_processor.rs#L20-L64).
+
+Capture local file identity and bounded text fingerprints through the lease
+before and after discovery. Before any use or resume, repeat the check against
+the original snapshot, including a fresh config read and list. The
+`skills/changed` notification invalidates that snapshot even during discovery.
+An absent notification supplies no freshness evidence. A fresh snapshot after
+invalidation is a new discovery result and does not repair the old one.
+
+Project instruction provenance follows root-to-cwd order, with
+`AGENTS.override.md` taking precedence over `AGENTS.md` in each directory.
+An empty selected file shadows its sibling and contributes no source.
+Discovery refuses paths or totals outside its bounded instruction profile.
+Existing thread evidence can be checked for the exact cwd, one runtime root
+and ordered `instructionSources`. These sources report provenance. They supply
+no evidence of prompt delivery, invocation, native relative-resource use or
+model compliance. Session admission must check the effective thread approval
+and sandbox policy separately.
+
+The component creates no provider trust and grants no capability. The host
+must independently confine native filesystem and process access and keep the
+leased discovery inputs stable across checks and use. Filesystem snapshots
+and RPC listings cannot enforce either boundary. Trusted session enablement
+still requires executor containment evidence. Existing selected bundles and
+session paths retain their existing authority.
+
 ### Other provider mappings
 
 For attached OpenCode HTTP on the v2 server:

@@ -128,6 +128,11 @@ impl RpcConnection {
             .get("method")
             .and_then(Value::as_str)
             .ok_or_else(malformed_inbound)?;
+        #[cfg(unix)]
+        if method == "skills/changed" {
+            // Even a malformed notification can only invalidate evidence.
+            self.skills_generation.fetch_add(1, Ordering::SeqCst);
+        }
         let params = message.get("params").cloned().unwrap_or(Value::Null);
         if method == "account/updated" {
             self.record_account_updated(&params);

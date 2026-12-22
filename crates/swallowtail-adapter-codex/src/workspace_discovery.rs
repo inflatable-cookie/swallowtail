@@ -13,6 +13,10 @@ use swallowtail_runtime::{
 mod files;
 mod protocol;
 
+#[cfg(test)]
+#[path = "../tests/workspace_discovery/approved_references.rs"]
+pub(crate) mod approved_references;
+
 use files::WorkspaceFiles;
 
 const VERSION: &str = "0.179.0";

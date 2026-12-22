@@ -30,7 +30,7 @@ pub(super) struct WorkspaceFiles {
 }
 
 #[derive(PartialEq, Eq)]
-struct FileStamp {
+pub(super) struct FileStamp {
     identity: (u64, u64),
     changed: (i64, i64),
     modified: (i64, i64),
@@ -101,6 +101,11 @@ pub(super) async fn capture(
 }
 
 impl WorkspaceFiles {
+    #[cfg(test)]
+    pub(super) fn root_identity(&self) -> (u64, u64) {
+        self.directories[0]
+    }
+
     async fn capture_instructions(
         &mut self,
         binding: &WorkspaceBinding<'_>,
@@ -303,7 +308,7 @@ fn optional_metadata(path: &Path) -> Result<Option<Metadata>, RuntimeFailure> {
     }
 }
 
-fn identity(metadata: &Metadata) -> (u64, u64) {
+pub(super) fn identity(metadata: &Metadata) -> (u64, u64) {
     (metadata.dev(), metadata.ino())
 }
 

@@ -31,6 +31,9 @@ swallowtail-host-local.workspace = true
 swallowtail-idioms.workspace = true
 swallowtail-testkit.workspace = true
 
+[target.'cfg(unix)'.dev-dependencies]
+rustix = { workspace = true, features = ["fs"] }
+
 [lints]
 workspace = true
 

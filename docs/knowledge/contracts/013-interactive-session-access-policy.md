@@ -410,6 +410,12 @@ Reject duplicate, escaped, retargeted, dangling or unverifiable entries.
 Bound path depth and length, descriptor and reference counts, text size,
 and RPC waits.
 
+An offline fixture demonstrates a separate exact-file host manifest bound to
+the lease and discovery snapshot. It returns approved repository text to the
+host and leaves descriptor-local discovery authority intact. The integration
+boundary and remaining host requirements are recorded in
+[Research 515](../../research/515-codex-native-workspace-context.md#individually-approved-host-reads).
+
 This profile accepts descriptor-only skills. Verify the absence of
 `agents/openai.yaml` under the canonical skill directory before and after
 discovery and again before use or resume. Refuse a present file or an

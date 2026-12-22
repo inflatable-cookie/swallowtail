@@ -107,6 +107,51 @@ reference use remain unverified.
 [macOS managed preferences](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/config/src/loader/macos.rs#L150-L170),
 [legacy sandbox projection](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/protocol/src/permissions.rs#L2291-L2326).
 
+### Individually approved host reads
+
+The fixture binds a separate host manifest to the exact discovery snapshot
+and its live repository lease. Each entry pairs one literal link with one
+approved repository-relative destination. Resolution starts at the captured
+`system/skills/<name>/SKILL.md` directory. The `.agents/tool-config.json`
+decoy would win under lexical link-location resolution. The manifest admits
+`system/tool-config.json` and refuses the decoy.
+
+| Approved literal | Host receipt |
+| --- | --- |
+| `../other-skill/SKILL.md` | `system/skills/other-skill/SKILL.md` as text. Fresh native discovery still lists only the original skill. |
+| `../../../docs/guide.md#section` | Bounded UTF-8 from the whole `docs/guide.md`, with `section` as separate metadata. |
+| `../../tool-config.json` | JSON text from `system/tool-config.json`. The config remains inert. |
+
+The host consumes a grant once. It revalidates the original discovery
+snapshot before opening the approved file. It walks directory handles from
+the verified root without following links, checks parent and file identity,
+limits the read to 1 KiB of UTF-8, and checks the open file and its path again
+before returning text. The scripted controls cover missing approval, anchor
+changes, root escape, a foreign lease, another snapshot, revocation, expiry,
+invalidation, linked paths, hardlinks, oversize, same-content replacement and
+an edit during the fresh list RPC. Simulated resume checks thread provenance
+again. An unused grant can succeed on that same snapshot. A consumed or
+revoked grant stays refused.
+
+The receipts stay with the host. The fixture sends discovery and thread
+startup RPCs only. There are zero model turns, tool-config activations or
+commands from reference text. This is a proof on an owned synthetic checkout
+with a held lease. A deployed host still needs evidence for lease revocation
+and stable filesystem views under concurrent hostile mutation.
+
+For #453, the scripted selector passed first with both artifact variables
+unset. The second run executed the SHA-256-matched 0.179.0 Darwin arm64 CLI
+under the isolated Seatbelt guard. The leased probe returned all three host
+receipts, confirmed the sole native discovery row and reaped the process
+successfully before lease release.
+
+Keep the Contract 013 descriptor-local refusal. If an integration needs these
+files, use a separate host-owned exact-file read operation with approvals
+bound to the live lease and the original selection. Qualify lease liveness and
+revocation at use and a stable leased view across validation and read before
+exposing that operation. Skill text supplies no approval, registration or
+invocation authority.
+
 ## Ordinary tool executors
 
 **Command.** The 0.179.0 built-in command handler prepares `exec_command` for

@@ -69,7 +69,8 @@ export function fakeQuery(mutation) {
     const projectSelected = options.settingSources.includes("project");
     const skillRoot = join(configRoot, ".claude", "skills");
     // The original pair lists every discovered project skill here, whatever
-    // the skills option names, and never delivered InstructionsLoaded.
+    // the skills option names. InstructionsLoaded delivery varied, so this
+    // stand-in leaves it out.
     const listed = projectSelected && existsSync(skillRoot)
       ? readdirSync(skillRoot) : [];
     const settings = projectSelected

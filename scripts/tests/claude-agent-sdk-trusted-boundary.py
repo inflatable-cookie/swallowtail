@@ -90,6 +90,10 @@ class BoundaryTests(unittest.TestCase):
             "ambient executable",
             lambda r: r["boundary"].update(effects=["project-hook"]),
         )
+        refused(
+            "loaded instructions outside",
+            lambda r: r["boundary"].update(instructionsLoaded=["../CLAUDE.md"]),
+        )
         refused("callbacks=", lambda r: r["boundary"]["callbacks"].pop())
 
         original = copy.deepcopy(result)

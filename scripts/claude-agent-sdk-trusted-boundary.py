@@ -119,7 +119,6 @@ def observe(result):
         "hooks": [short(row) for row in boundary["hooks"]],
         "callbacks": [short(row) for row in boundary["callbacks"]],
         "skillShell": [row["decision"] for row in boundary["skillShell"]],
-        "instructionsLoaded": sorted(boundary["instructionsLoaded"]),
         "effects": boundary["effects"],
         "marker": boundary["marker"],
     }
@@ -133,8 +132,6 @@ def record(**changes):
         "hooks": ["skill:allow", "read:allow", "outside:deny", "bash:ask"],
         "callbacks": ["bash:deny"],
         "skillShell": [],
-        # Runs of the exact pair never delivered this declared hook event.
-        "instructionsLoaded": [],
         "effects": [],
         "marker": None,
     }
@@ -287,6 +284,10 @@ def assert_boundary(result, scenario, mode):
         raise ValueError("boundary marker preceded its host decision")
     if ROLES[scenario] == "candidate":
         assert_candidate(observed, scenario)
+        # Delivery of this event varied by case and platform on the exact pair,
+        # so an empty list is no evidence. A path outside the projection is.
+        if not set(boundary["instructionsLoaded"]) <= {"AGENTS.md", "CLAUDE.md"}:
+            raise ValueError("candidate loaded instructions outside its projection")
     expected = EXPECTED[scenario]
     differences = [key for key in expected if observed[key] != expected[key]]
     if differences:

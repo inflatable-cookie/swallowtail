@@ -1,16 +1,92 @@
 pub mod swallowtail_adapter_codex
+#[non_exhaustive] pub enum swallowtail_adapter_codex::CodexAccountPlan
+pub swallowtail_adapter_codex::CodexAccountPlan::Business
+pub swallowtail_adapter_codex::CodexAccountPlan::Edu
+pub swallowtail_adapter_codex::CodexAccountPlan::Enterprise
+pub swallowtail_adapter_codex::CodexAccountPlan::Free
+pub swallowtail_adapter_codex::CodexAccountPlan::Go
+pub swallowtail_adapter_codex::CodexAccountPlan::Plus
+pub swallowtail_adapter_codex::CodexAccountPlan::Pro
+pub swallowtail_adapter_codex::CodexAccountPlan::ProLite
+pub swallowtail_adapter_codex::CodexAccountPlan::ProMax
+pub swallowtail_adapter_codex::CodexAccountPlan::Sci
+pub swallowtail_adapter_codex::CodexAccountPlan::SciPlus
+pub swallowtail_adapter_codex::CodexAccountPlan::Team
+pub swallowtail_adapter_codex::CodexAccountPlan::Unknown
+impl swallowtail_adapter_codex::CodexAccountPlan
+pub const fn swallowtail_adapter_codex::CodexAccountPlan::as_str(self) -> &'static str
+pub const fn swallowtail_adapter_codex::CodexAccountPlan::is_workspace_account(self) -> bool
+pub const fn swallowtail_adapter_codex::CodexAccountPlan::requires_workspace_binding(self) -> bool
+#[non_exhaustive] pub enum swallowtail_adapter_codex::CodexChatgptPreflightOutcome
+pub swallowtail_adapter_codex::CodexChatgptPreflightOutcome::Refused
+pub swallowtail_adapter_codex::CodexChatgptPreflightOutcome::Refused::cleanup: swallowtail_runtime::outcome::CleanupOutcome
+pub swallowtail_adapter_codex::CodexChatgptPreflightOutcome::Refused::reason: swallowtail_adapter_codex::CodexPreflightRefusal
+pub swallowtail_adapter_codex::CodexChatgptPreflightOutcome::Unverified
+pub swallowtail_adapter_codex::CodexChatgptPreflightOutcome::Unverified::blocker: swallowtail_adapter_codex::CodexPreflightBlocker
+pub swallowtail_adapter_codex::CodexChatgptPreflightOutcome::Unverified::cleanup: swallowtail_runtime::outcome::CleanupOutcome
+pub swallowtail_adapter_codex::CodexChatgptPreflightOutcome::Unverified::evidence: swallowtail_adapter_codex::CodexChatgptPreflightEvidence
+impl swallowtail_adapter_codex::CodexChatgptPreflightOutcome
+pub const fn swallowtail_adapter_codex::CodexChatgptPreflightOutcome::cleanup(&self) -> &swallowtail_runtime::outcome::CleanupOutcome
+pub const fn swallowtail_adapter_codex::CodexChatgptPreflightOutcome::is_refused(&self) -> bool
+pub const fn swallowtail_adapter_codex::CodexChatgptPreflightOutcome::is_unverified(&self) -> bool
 pub enum swallowtail_adapter_codex::CodexModelVerbosity
 pub swallowtail_adapter_codex::CodexModelVerbosity::High
 pub swallowtail_adapter_codex::CodexModelVerbosity::Low
 pub swallowtail_adapter_codex::CodexModelVerbosity::Medium
 impl swallowtail_adapter_codex::CodexModelVerbosity
 pub const fn swallowtail_adapter_codex::CodexModelVerbosity::as_str(self) -> &'static str
+#[non_exhaustive] pub enum swallowtail_adapter_codex::CodexPreflightBlocker
+pub swallowtail_adapter_codex::CodexPreflightBlocker::UnverifiedAuthIdentityContinuity
+impl swallowtail_adapter_codex::CodexPreflightBlocker
+pub const fn swallowtail_adapter_codex::CodexPreflightBlocker::diagnostic_code(self) -> &'static str
+pub const fn swallowtail_adapter_codex::CodexPreflightBlocker::summary(self) -> &'static str
+#[non_exhaustive] pub enum swallowtail_adapter_codex::CodexPreflightRefusal
+pub swallowtail_adapter_codex::CodexPreflightRefusal::AccountChanged
+pub swallowtail_adapter_codex::CodexPreflightRefusal::AccountChanged::detail: &'static str
+pub swallowtail_adapter_codex::CodexPreflightRefusal::AccountMismatch
+pub swallowtail_adapter_codex::CodexPreflightRefusal::AccountMismatch::expected_redacted: alloc::string::String
+pub swallowtail_adapter_codex::CodexPreflightRefusal::AccountMismatch::observed_redacted: alloc::string::String
+pub swallowtail_adapter_codex::CodexPreflightRefusal::AccountUpdateDecodeFailed
+pub swallowtail_adapter_codex::CodexPreflightRefusal::AmbiguousWorkspaceIdentity
+pub swallowtail_adapter_codex::CodexPreflightRefusal::AmbiguousWorkspaceIdentity::plan: swallowtail_adapter_codex::CodexAccountPlan
+pub swallowtail_adapter_codex::CodexPreflightRefusal::ApiKeyAuth
+pub swallowtail_adapter_codex::CodexPreflightRefusal::ConflictingAuthEvidence
+pub swallowtail_adapter_codex::CodexPreflightRefusal::ConflictingAuthEvidence::detail: &'static str
+pub swallowtail_adapter_codex::CodexPreflightRefusal::EffortUnsupported
+pub swallowtail_adapter_codex::CodexPreflightRefusal::EffortUnsupported::requested_effort: swallowtail_core::model::ReasoningMode
+pub swallowtail_adapter_codex::CodexPreflightRefusal::EffortUnsupported::requested_model: swallowtail_core::model::ModelId
+pub swallowtail_adapter_codex::CodexPreflightRefusal::ExternalTokenAuth
+pub swallowtail_adapter_codex::CodexPreflightRefusal::ExternalTokenAuth::observed_mode: &'static str
+pub swallowtail_adapter_codex::CodexPreflightRefusal::MalformedResponse
+pub swallowtail_adapter_codex::CodexPreflightRefusal::MalformedResponse::stage: &'static str
+pub swallowtail_adapter_codex::CodexPreflightRefusal::MissingAccountIdentity
+pub swallowtail_adapter_codex::CodexPreflightRefusal::ModelNotListed
+pub swallowtail_adapter_codex::CodexPreflightRefusal::ModelNotListed::requested_model: swallowtail_core::model::ModelId
+pub swallowtail_adapter_codex::CodexPreflightRefusal::NonOpenAiProvider
+pub swallowtail_adapter_codex::CodexPreflightRefusal::NonOpenAiProvider::effective_provider: alloc::string::String
+pub swallowtail_adapter_codex::CodexPreflightRefusal::NonOpenAiProvider::requires_openai_auth: bool
+pub swallowtail_adapter_codex::CodexPreflightRefusal::RedirectedProviderEndpoint
+pub swallowtail_adapter_codex::CodexPreflightRefusal::RedirectedProviderEndpoint::field: &'static str
+pub swallowtail_adapter_codex::CodexPreflightRefusal::ResumeDrift
+pub swallowtail_adapter_codex::CodexPreflightRefusal::ResumeDrift::reason: &'static str
+pub swallowtail_adapter_codex::CodexPreflightRefusal::RpcRequestRejected
+pub swallowtail_adapter_codex::CodexPreflightRefusal::RpcRequestRejected::stage: &'static str
+pub swallowtail_adapter_codex::CodexPreflightRefusal::Unauthenticated
+impl swallowtail_adapter_codex::CodexPreflightRefusal
+pub const fn swallowtail_adapter_codex::CodexPreflightRefusal::diagnostic_code(&self) -> &'static str
+pub fn swallowtail_adapter_codex::CodexPreflightRefusal::summary(&self) -> alloc::string::String
 pub enum swallowtail_adapter_codex::CodexPreparedDriver
 pub swallowtail_adapter_codex::CodexPreparedDriver::AppServer
 pub swallowtail_adapter_codex::CodexPreparedDriver::StructuredExec
 pub enum swallowtail_adapter_codex::CodexPreparedSessionKind
 pub swallowtail_adapter_codex::CodexPreparedSessionKind::BoundedWorkspace
 pub swallowtail_adapter_codex::CodexPreparedSessionKind::ReadOnly
+pub struct swallowtail_adapter_codex::CodexAccountFingerprint
+impl swallowtail_adapter_codex::CodexAccountFingerprint
+pub const fn swallowtail_adapter_codex::CodexAccountFingerprint::has_workspace_binding(&self) -> bool
+pub fn swallowtail_adapter_codex::CodexAccountFingerprint::redacted_token(&self) -> alloc::string::String
+impl core::fmt::Debug for swallowtail_adapter_codex::CodexAccountFingerprint
+pub fn swallowtail_adapter_codex::CodexAccountFingerprint::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct swallowtail_adapter_codex::CodexAppServerDriver
 impl swallowtail_adapter_codex::CodexAppServerDriver
 pub const fn swallowtail_adapter_codex::CodexAppServerDriver::install_guidance() -> swallowtail_core::registration::discovery::InstallGuidance
@@ -39,6 +115,27 @@ pub fn swallowtail_adapter_codex::CodexAppServerDriver::delete_session(&self, sw
 pub fn swallowtail_adapter_codex::CodexAppServerDriver::restore_session(&self, swallowtail_runtime::provider_session_operation::ProviderSessionManagementPlan, swallowtail_runtime::provider_session_operation::RestoreProviderSessionRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<swallowtail_runtime::provider_session_operation::ProviderSessionManagementOutcome, swallowtail_runtime::failure::RuntimeFailure>>
 impl swallowtail_runtime::roles::drivers::provider_session_reconciliation::ProviderSessionReconciliationDriver for swallowtail_adapter_codex::CodexAppServerDriver
 pub fn swallowtail_adapter_codex::CodexAppServerDriver::reconcile_provider_session(&self, swallowtail_runtime::provider_session_reconciliation::ProviderSessionReconciliationPlan, swallowtail_runtime::provider_session_reconciliation::ProviderSessionReconciliationRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<swallowtail_runtime::provider_session_reconciliation::outcome::ProviderSessionReconciliationOutcome, swallowtail_runtime::failure::RuntimeFailure>>
+pub struct swallowtail_adapter_codex::CodexChatgptPreflightEvidence
+impl swallowtail_adapter_codex::CodexChatgptPreflightEvidence
+pub const fn swallowtail_adapter_codex::CodexChatgptPreflightEvidence::catalog(&self) -> &swallowtail_adapter_codex::CodexModelCatalogEvidence
+pub fn swallowtail_adapter_codex::CodexChatgptPreflightEvidence::effective_provider(&self) -> &str
+pub const fn swallowtail_adapter_codex::CodexChatgptPreflightEvidence::fingerprint(&self) -> &swallowtail_adapter_codex::CodexAccountFingerprint
+pub const fn swallowtail_adapter_codex::CodexChatgptPreflightEvidence::plan(&self) -> swallowtail_adapter_codex::CodexAccountPlan
+pub struct swallowtail_adapter_codex::CodexChatgptPreflightRequest
+impl swallowtail_adapter_codex::CodexChatgptPreflightRequest
+pub const fn swallowtail_adapter_codex::CodexChatgptPreflightRequest::cancellation(&self) -> core::option::Option<&swallowtail_adapter_codex::CodexPreflightCancellation>
+pub const fn swallowtail_adapter_codex::CodexChatgptPreflightRequest::deadline(&self) -> core::option::Option<swallowtail_runtime::time::Deadline>
+pub const fn swallowtail_adapter_codex::CodexChatgptPreflightRequest::model_id(&self) -> &swallowtail_core::model::ModelId
+pub const fn swallowtail_adapter_codex::CodexChatgptPreflightRequest::new(swallowtail_runtime::identity::RequestId, swallowtail_core::model::ModelId) -> Self
+pub const fn swallowtail_adapter_codex::CodexChatgptPreflightRequest::pinned_account(&self) -> core::option::Option<&swallowtail_adapter_codex::CodexAccountFingerprint>
+pub const fn swallowtail_adapter_codex::CodexChatgptPreflightRequest::reasoning_effort(&self) -> core::option::Option<&swallowtail_core::model::ReasoningMode>
+pub const fn swallowtail_adapter_codex::CodexChatgptPreflightRequest::request_id(&self) -> &swallowtail_runtime::identity::RequestId
+pub fn swallowtail_adapter_codex::CodexChatgptPreflightRequest::with_cancellation(self, swallowtail_adapter_codex::CodexPreflightCancellation) -> Self
+pub const fn swallowtail_adapter_codex::CodexChatgptPreflightRequest::with_deadline(self, swallowtail_runtime::time::Deadline) -> Self
+pub fn swallowtail_adapter_codex::CodexChatgptPreflightRequest::with_pinned_account(self, swallowtail_adapter_codex::CodexAccountFingerprint) -> Self
+pub fn swallowtail_adapter_codex::CodexChatgptPreflightRequest::with_reasoning_effort(self, swallowtail_core::model::ReasoningMode) -> Self
+pub fn swallowtail_adapter_codex::CodexChatgptPreflightRequest::with_working_resource(self, swallowtail_runtime::host_reference::WorkingResourceRef) -> Self
+pub const fn swallowtail_adapter_codex::CodexChatgptPreflightRequest::working_resource(&self) -> core::option::Option<&swallowtail_runtime::host_reference::WorkingResourceRef>
 pub struct swallowtail_adapter_codex::CodexExecDriver
 impl swallowtail_adapter_codex::CodexExecDriver
 pub const fn swallowtail_adapter_codex::CodexExecDriver::install_guidance() -> swallowtail_core::registration::discovery::InstallGuidance
@@ -59,9 +156,25 @@ pub const fn swallowtail_adapter_codex::CodexExecProfileInput::with_model_verbos
 pub fn swallowtail_adapter_codex::CodexExecProfileInput::with_reasoning_mode(self, swallowtail_core::model::ReasoningMode) -> Self
 pub fn swallowtail_adapter_codex::CodexExecProfileInput::with_structured_output(self, swallowtail_runtime::schema::StructuredOutputDescriptor) -> Self
 pub fn swallowtail_adapter_codex::CodexExecProfileInput::with_tools(self, impl core::iter::traits::collect::IntoIterator<Item = swallowtail_runtime::session_options::ToolDeclaration>) -> Self
+pub struct swallowtail_adapter_codex::CodexModelCatalogEvidence
+impl swallowtail_adapter_codex::CodexModelCatalogEvidence
+pub const fn swallowtail_adapter_codex::CodexModelCatalogEvidence::availability_nux_present(&self) -> bool
+pub const fn swallowtail_adapter_codex::CodexModelCatalogEvidence::hidden(&self) -> bool
+pub const fn swallowtail_adapter_codex::CodexModelCatalogEvidence::model_id(&self) -> &swallowtail_core::model::ModelId
+pub const fn swallowtail_adapter_codex::CodexModelCatalogEvidence::proves_entitlement_or_execution(&self) -> bool
+pub fn swallowtail_adapter_codex::CodexModelCatalogEvidence::supported_efforts(&self) -> &[swallowtail_core::model::ReasoningMode]
 pub struct swallowtail_adapter_codex::CodexModelSelection
 impl swallowtail_adapter_codex::CodexModelSelection
 pub const fn swallowtail_adapter_codex::CodexModelSelection::new(swallowtail_core::runtime_identity::ModelRouteId, swallowtail_core::runtime_identity::ModelRouteRevision, swallowtail_core::model::ModelId) -> Self
+pub struct swallowtail_adapter_codex::CodexPreflightCancellation
+impl swallowtail_adapter_codex::CodexPreflightCancellation
+pub fn swallowtail_adapter_codex::CodexPreflightCancellation::is_requested(&self) -> bool
+pub fn swallowtail_adapter_codex::CodexPreflightCancellation::new() -> Self
+impl core::default::Default for swallowtail_adapter_codex::CodexPreflightCancellation
+pub fn swallowtail_adapter_codex::CodexPreflightCancellation::default() -> Self
+impl swallowtail_runtime::cancellation::CancellationControl for swallowtail_adapter_codex::CodexPreflightCancellation
+pub fn swallowtail_adapter_codex::CodexPreflightCancellation::request(&self) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<swallowtail_runtime::cancellation::CancellationAcknowledgement, swallowtail_runtime::failure::RuntimeFailure>>
+pub fn swallowtail_adapter_codex::CodexPreflightCancellation::scope(&self) -> swallowtail_core::requirement::CancellationScope
 pub struct swallowtail_adapter_codex::CodexPreparationInput
 impl swallowtail_adapter_codex::CodexPreparationInput
 pub fn swallowtail_adapter_codex::CodexPreparationInput::from_admitted(&swallowtail_core::connection_lifecycle::records::AdmittedInstanceRecord, swallowtail_core::runtime_identity::InstanceRevision, swallowtail_core::runtime_identity::ExecutionHostId, swallowtail_core::access::AccessProfile, swallowtail_runtime::prepared_access::PreparedAccessEvidence) -> core::result::Result<Self, swallowtail_runtime::preparation::PreparationFailure>
@@ -122,6 +235,8 @@ pub const fn swallowtail_adapter_codex::CodexPreparedIntegration::instance(&self
 pub const fn swallowtail_adapter_codex::CodexPreparedIntegration::observation(&self) -> &swallowtail_core::installed_executable::InstalledExecutableObservation
 pub const fn swallowtail_adapter_codex::CodexPreparedIntegration::target(&self) -> &swallowtail_runtime::installed_executable::InstalledExecutableTarget
 pub fn swallowtail_adapter_codex::CodexPreparedIntegration::validate_execution_binding(&self, &swallowtail_core::runtime_identity::ExecutionHostId, &swallowtail_runtime::installed_executable::InstalledExecutableTarget) -> core::result::Result<(), swallowtail_runtime::preparation::PreparationFailure>
+impl swallowtail_adapter_codex::CodexPreparedIntegration
+pub fn swallowtail_adapter_codex::CodexPreparedIntegration::preflight_chatgpt_model(&self, swallowtail_adapter_codex::CodexChatgptPreflightRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'static, core::result::Result<swallowtail_adapter_codex::CodexChatgptPreflightOutcome, swallowtail_runtime::failure::RuntimeFailure>>
 impl swallowtail_adapter_codex::CodexPreparedIntegration
 pub fn swallowtail_adapter_codex::CodexPreparedIntegration::prepare_archive_session(&self, swallowtail_adapter_codex::CodexSessionManagementInput) -> core::result::Result<swallowtail_adapter_codex::CodexPreparedArchive, swallowtail_runtime::preparation::PreparationFailure>
 pub fn swallowtail_adapter_codex::CodexPreparedIntegration::prepare_delete_session(&self, swallowtail_adapter_codex::CodexSessionManagementInput) -> core::result::Result<swallowtail_adapter_codex::CodexPreparedDelete, swallowtail_runtime::preparation::PreparationFailure>

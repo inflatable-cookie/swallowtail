@@ -3,7 +3,7 @@ mod catalogue;
 mod exec;
 mod input;
 mod management;
-mod plan;
+pub(crate) mod plan;
 mod provider_session_import;
 mod session;
 mod session_capabilities;

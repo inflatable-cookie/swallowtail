@@ -248,7 +248,7 @@ class TrustedTests(unittest.TestCase):
             "events": [
                 {
                     "event": "spawn",
-                    "args": [*stream, "--resume", "owned"],
+                    "args": [*stream, "--resume=owned"],
                     "envKeys": [],
                 },
                 *seed_events[1:],

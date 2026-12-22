@@ -1019,15 +1019,22 @@ def assert_resume_control(result):
             and event.get("ownedApiKeySource") is True
         ]
         args = spawns[0]["args"] if len(spawns) == 1 else []
+        flags = {arg.partition("=")[0] for arg in args}
+        stream_flags = set(zip(args, args[1:]))
+        resumes = [
+            arg
+            for arg in args
+            if arg.startswith("--resume=") and len(arg) > len("--resume=")
+        ]
         if (
             not args
-            or ("--resume" in args) != (index == 1)
-            or not all(
-                [flag, "stream-json"] in [args[i : i + 2] for i in range(len(args) - 1)]
-                for flag in ("--input-format", "--output-format")
-            )
-            or "--allow-account-switch" in args
-            or "--fork-session" in args
+            or len(resumes) != index
+            or not {
+                ("--input-format", "stream-json"),
+                ("--output-format", "stream-json"),
+            }
+            <= stream_flags
+            or flags & {"--allow-account-switch", "--fork-session"}
             or "CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG" in spawns[0]["envKeys"]
             or len(opens) != 1
             or len(frames) != 1
@@ -1354,6 +1361,8 @@ def originals(work, inside=False):
                     lifecycle=lifecycle,
                 )
                 if name == "resume-control":
+                    # Retain peer observations even when the control fails.
+                    result["resumeControl"] = {"requests": result["requests"]}
                     result["resumeControl"] = assert_resume_control(result)
                 else:
                     assert_case(result, version, driver)

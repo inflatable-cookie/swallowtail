@@ -67,6 +67,7 @@ const caller = {
 const toolNames = ["read_file", "replace_file", "check_draft"].map((name) => "mcp__lease__" + name);
 const gate = createActionGate({ projection });
 const builtin = gate.hooks.PreToolUse[0].hooks[0];
+const reference = `.claude/skills/${SKILL}/references/marker.md`;
 const hooks = [];
 gate.hooks.PreToolUse[0].hooks[0] = async (event, id) => {
   const tool = event.tool_name;
@@ -78,7 +79,12 @@ gate.hooks.PreToolUse[0].hooks[0] = async (event, id) => {
     const normalized = relativeRead ? { ...input, file_path: resolve(projection.root, path) } : input;
     const output = await builtin({ ...event, tool_input: normalized }, id);
     const detail = output.hookSpecificOutput;
-    hooks.push({ id, tool, decision: detail.permissionDecision, ...(tool === "Read" ? { relative: relativeRead } : {}) });
+    const observed = { id, tool, decision: detail.permissionDecision };
+    if (tool === "Read") {
+      observed.pathForm = path === reference ? "relative"
+        : path === join(projection.root, reference) ? "resolved" : "other";
+    }
+    hooks.push(observed);
     if (relativeRead && detail.permissionDecision === "allow") detail.updatedInput = normalized;
     return output;
   }

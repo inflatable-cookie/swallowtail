@@ -191,9 +191,13 @@ def assert_lease(result, mode):
     ]
     need(
         [(h["id"], h["tool"], h["decision"]) for h in result["hooks"]] == expected_hooks
-        and result["hooks"][1]["relative"]
         and not result["callbacks"],
         "fail-closed hook coverage",
+    )
+    need(
+        result["hooks"][1]["pathForm"] == ("relative" if mode == "fake" else "resolved")
+        and result["hooks"][2]["pathForm"] == "other",
+        "native resolves the requested relative Read to the exact projected reference",
     )
     need(
         result["draft"] == REVISION and result["checkoutChanges"] == "M draft.txt",

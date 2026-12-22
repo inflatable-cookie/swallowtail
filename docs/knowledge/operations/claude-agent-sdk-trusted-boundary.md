@@ -89,7 +89,7 @@ The #449 fixture uses one session from the isolated projection. It requires
 the instruction, passive skill and a Read of the skill's relative reference
 before the scripted endpoint requests host work. The blocking hook admits
 only projected Skill and Read requests and the three tools on the explicit
-stdio server. It resolves the admitted relative Read against the projection.
+stdio server. It checks the reference against the projection’s admitted files.
 Native process, edit and shell tools are absent from the advertised inventory.
 The synthetic project's hooks, settings and MCP decoy are present in the
 lease. The projection admits only instructions and passive skill files.
@@ -109,8 +109,18 @@ hook delivery. The hosted workflow runs the same sequence with the frozen
 original pair against an owned, scripted loopback endpoint. Host approval,
 cancellation and invalidation are injected controls in both modes. This
 exercise covers the captured late host decision and the precommit retarget
-check. Its filesystem assumption is exclusive host control of the checkout
-during each synchronous commit, and an immutable projection during native
-reads. It covers neither hostile concurrent replacement in that interval
-nor SDK turn cancellation. The CLI path, arguments and cwd are fixed by the
-host. No production runtime integration or route support is established here.
+check. The host holds exclusive control of the checkout during each
+synchronous commit and keeps the projection immutable during native reads.
+Host action cancellation in this experiment is distinct from the SDK turn
+cancellation exercised by the prepared lifecycle fixture. The host fixes
+the CLI path, arguments and cwd. The conclusions apply to the fixture and
+pinned artifacts.
+
+In the first [Linux original job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51181982795/job/158078562181),
+the endpoint sent a relative file path and native presented an absolute path
+to the hook. The session completed the host sequence and exited cleanly.
+The receipt check failed because it expected the fake's relative hook input.
+Artifact `17600980069` matched archive SHA-256
+`bb803c4f0e319f589a5398ff0ffa41fd59a33c19ce31c2e82947e0d547675ad0`.
+The revised assertion requires the exact projected file in either form
+and pins the input form per execution mode.

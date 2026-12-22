@@ -19,6 +19,13 @@ These data and cooperative fakes alone grant no qualification.
   projection, identity refusal and joined cleanup. The trusted runner supplies
   original credit. Obsolete custom-host machinery is preserved by exact Git
   [provenance](../../../../../docs/knowledge/operations/claude-agent-sdk-prototype-retirement.md).
+- The same integration suite includes `trusted_workspace_proof`. It exercises
+  fresh synthetic project and sibling repositories with fake SDK/native peers.
+  The disposable workflow repeats those controls, then runs the verified
+  0.3.317 wrapper over the owned stdio peer and the paired 2.1.317 native
+  against an owned loopback API peer. Its artifact holds the separate
+  receipts. See the
+  [workspace contract and evidence](../../../../../docs/knowledge/operations/claude-agent-sdk-trusted-workspace.md).
 
 Focused checks:
 

@@ -65,56 +65,94 @@ jobs:
       - name: Test
         run: cargo nextest run --workspace --all-features --locked --profile ci --partition count:${{ matrix.shard }}/2
 
+  platform-changes:
+    name: Classify platform-sensitive changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      macos-required: ${{ steps.detect.outputs.macos-required }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The PR merge ref supplies both histories, including fork heads.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Classify the PR diff
+        id: detect
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          result=$(python3 scripts/ci-platform-sensitive.py "$BASE_SHA" "$HEAD_SHA")
+          printf 'macos-required=%s\n' "$result" >> "$GITHUB_OUTPUT"
+
   stable-process-nextest:
-    name: Stable process-spawning nextest (${{ matrix.os }} shard ${{ matrix.shard }}/2)
-    # Both platforms run on pull requests, so the process-spawning test
-    # binaries are not macOS-only. macos-15 is standard arm64; latest repeatedly
-    # failed hosted acquisition before checkout.
-    runs-on: ${{ matrix.os }}
+    name: Stable process-spawning nextest (ubuntu-latest shard ${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15]
         shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: ./.github/actions/process-nextest
         with:
-          shared-key: nextest
-          cache-on-failure: true
-      - uses: taiki-e/install-action@25f51f6b1bf4e18876107cece836f4f77ac17c8c # v2 (v2.90.7)
+          shard: ${{ matrix.shard }}
+
+  macos-process-nextest:
+    name: Stable process-spawning nextest (macos-15 full suite)
+    needs: platform-changes
+    if: >-
+      ${{ !cancelled() &&
+          (github.event_name != 'pull_request' ||
+           needs.platform-changes.result != 'success' ||
+           needs.platform-changes.outputs.macos-required != 'false') }}
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          tool: cargo-nextest@0.9.145
-      - name: Load repo pins
-        shell: bash
-        run: grep -E '^[A-Z0-9_]+=' config/pins.env >> "$GITHUB_ENV"
-      - name: Node runtime for the Claude Agent SDK sidecar asset proof
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: ${{ env.SWALLOWTAIL_NODE_VERSION }}
-      - name: Build process-spawning test archive
-        # The test binaries build in the workspace target that Swatinem/rust-cache
-        # restores and saves. The archive lets the run step use them without a
-        # second outer build in a different target directory.
+          persist-credentials: false
+      - uses: ./.github/actions/process-nextest
+
+  process-coverage:
+    name: Process coverage
+    needs: [platform-changes, stable-process-nextest, macos-process-nextest]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require the process test results
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DETECTION_RESULT: ${{ needs.platform-changes.result }}
+          MACOS_REQUIRED: ${{ needs.platform-changes.outputs.macos-required }}
+          LINUX_RESULT: ${{ needs.stable-process-nextest.result }}
+          MACOS_RESULT: ${{ needs.macos-process-nextest.result }}
         run: |
-          cargo nextest archive \
-            -p swallowtail-adapter-claude-agent \
-            -p swallowtail-adapter-pi \
-            -p swallowtail-host-local \
-            --all-features --locked \
-            --archive-file "$RUNNER_TEMP/process-tests.tar.zst"
-      - name: Process-spawning tests
-        # The archived nextest bundle already carries the matching courier
-        # binary; keeping the wrapper preserves the run-owned fallback if an
-        # unarchived path is ever exercised.
-        run: |
-          bash scripts/run-with-owned-cargo-target.sh cargo nextest run \
-            --archive-file "$RUNNER_TEMP/process-tests.tar.zst" \
-            --profile ci-process \
-            --partition count:${{ matrix.shard }}/2
+          if [[ "$LINUX_RESULT" != success ]]; then
+            echo "::error::Both Linux process shards must succeed"
+            exit 1
+          fi
+          expected_macos=success
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            case "$DETECTION_RESULT:$MACOS_REQUIRED" in
+              success:false) expected_macos=skipped ;;
+              success:true) ;;
+              *)
+                echo "::error::Platform change detection did not produce a valid result"
+                exit 1
+                ;;
+            esac
+          fi
+          if [[ "$MACOS_RESULT" != "$expected_macos" ]]; then
+            echo "::error::macOS process job was $MACOS_RESULT, expected $expected_macos"
+            exit 1
+          fi
 
   stable-contracts:
     name: Stable examples, metadata, and route contracts
@@ -217,6 +255,7 @@ jobs:
           bash scripts/tests/release-version-identity.sh
           python3 scripts/tests/release-removals.py
           bash scripts/tests/validation-selectors.sh
+          python3 -B scripts/tests/ci-platform-sensitive.py
           bash scripts/tests/format-selectors.sh
           python3 scripts/tests/editorconfig-format.py
 

@@ -1,0 +1,49 @@
+name: Process-spawning nextest
+description: Build and run the ci-process test archive, optionally partitioned.
+inputs:
+  shard:
+    description: Linux shard number (1 or 2). Omit to run the full suite.
+    required: false
+runs:
+  using: composite
+  steps:
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      with:
+        shared-key: nextest
+        cache-on-failure: true
+    - uses: taiki-e/install-action@25f51f6b1bf4e18876107cece836f4f77ac17c8c # v2 (v2.90.7)
+      with:
+        tool: cargo-nextest@0.9.145
+    - name: Load repo pins
+      shell: bash
+      run: grep -E '^[A-Z0-9_]+=' config/pins.env >> "$GITHUB_ENV"
+    - name: Node runtime for the Claude Agent SDK sidecar asset proof
+      uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: ${{ env.SWALLOWTAIL_NODE_VERSION }}
+    - name: Build process-spawning test archive
+      shell: bash
+      # The test binaries build in the workspace target that Swatinem/rust-cache
+      # restores and saves. The archive lets the run step use them without a
+      # second outer build in a different target directory.
+      run: |
+        cargo nextest archive \
+          -p swallowtail-adapter-claude-agent \
+          -p swallowtail-adapter-pi \
+          -p swallowtail-host-local \
+          --all-features --locked \
+          --archive-file "$RUNNER_TEMP/process-tests.tar.zst"
+    - name: Process-spawning tests
+      shell: bash
+      env:
+        PROCESS_SHARD: ${{ inputs.shard }}
+      # The archive carries the matching courier. The wrapper retains the
+      # run-owned fallback if an unarchived path is ever exercised.
+      run: |
+        set --
+        if [[ -n "$PROCESS_SHARD" ]]; then
+          set -- --partition "count:$PROCESS_SHARD/2"
+        fi
+        bash scripts/run-with-owned-cargo-target.sh cargo nextest run \
+          --archive-file "$RUNNER_TEMP/process-tests.tar.zst" \
+          --profile ci-process "$@"

@@ -8,6 +8,8 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { sha256 } from "./claude-agent-sdk-trusted-boundary-projection.mjs";
+import { readReference, referenceSnapshot, selectReference } from "./claude-agent-sdk-trusted-lease-reference.mjs";
 
 const [root, project] = process.argv.slice(2);
 const filename = "draft.txt";
@@ -22,10 +24,14 @@ const reply = (payload, isError = false) => ({
   content: [{ type: "text", text: JSON.stringify(payload) }], isError,
 });
 
-function snapshot() {
+function assertRoot() {
   if (realpathSync(project) !== project || identity(lstatSync(project)) !== rootId) {
     throw new Error("root changed");
   }
+}
+
+function snapshot() {
+  assertRoot();
   const fd = openSync(target, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const stat = fstatSync(fd);
@@ -36,14 +42,14 @@ function snapshot() {
   }
 }
 
-const names = ["read_file", "replace_file", "check_draft"];
 const fields = {
   read_file: ["lease", "file"],
+  read_reference: ["lease", "file", "request"],
   replace_file: ["lease", "file", "request", "text"],
   check_draft: ["lease", "file", "request"],
 };
-const tools = names.map((name) => ({
-  name, description: `Fixture host operation ${name} on the leased draft`,
+const tools = Object.keys(fields).map((name) => ({
+  name, description: `Fixture host operation ${name} in the synthetic checkout lease`,
   inputSchema: {
     type: "object",
     properties: Object.fromEntries(fields[name].map((field) => [field, { type: "string" }])),
@@ -57,50 +63,106 @@ let generation = 0;
 
 // This policy stands in for a host UI. The original SDK does not decide
 // whether to approve. The switch only drives the fixed experimental cases.
-async function decide(action, controller) {
-  await setImmediate();
-  const current = snapshot();
-  const unchanged = current.inode === action.before.inode && current.text === action.before.text;
-  report("pending", { request: action.request, unchanged });
-  if (!unchanged || action.request === "denied") return false;
-  if (action.request === "cancelled") controller.abort();
-  if (action.request === "stale") generation += 1;
-  return ["draft", "revision", "retarget", "stale", "cancelled", "check"].includes(action.request);
+function decide(action, controller) {
+  const { request, name } = action;
+  if (request === "cancelled" || request === "ref-cancelled") controller.abort();
+  if (request === "stale" || request === "ref-stale") generation += 1;
+  return name === "read_reference" ? request !== "ref-denied"
+    : ["draft", "revision", "retarget", "stale", "cancelled", "check"].includes(request);
+}
+
+async function approve(details, controller, observe, record, refuse, perform) {
+  const { request } = details;
+  if (seen.has(request)) return refuse("replay");
+  if (pending) return refuse("approval already pending");
+  seen.add(request);
+  const action = Object.freeze({ generation: ++generation, ...details });
+  pending = action;
+  record("proposed", action);
+  try {
+    await setImmediate();
+    const unchanged = observe();
+    record("pending", { request, unchanged });
+    const granted = unchanged && decide(action, controller);
+    if (controller.signal.aborted) return refuse("cancelled");
+    if (pending !== action || action.generation !== generation) return refuse("stale callback");
+    // Burn the exact pending action before any effect, even on refusal.
+    pending = undefined;
+    record("decision", { request, approved: granted });
+    return granted ? perform() : refuse("denied");
+  } finally {
+    if (pending === action) pending = undefined;
+  }
+}
+
+function referenceCall(input, controller, record, refuse) {
+  const { request, file } = input;
+  const selection = selectReference(project, file, request);
+  if (selection.reason) return refuse(selection.reason);
+  const inspect = () => referenceSnapshot(project, selection, assertRoot);
+  let before;
+  try {
+    before = inspect();
+  } catch (error) {
+    const reason = error.message;
+    return refuse(["linked or irregular target", "oversized target", "root changed"].includes(reason)
+      ? reason : "unavailable target");
+  }
+  const details = { request, name: "read_reference", lease, literal: file,
+    file: selection.name, anchor: selection.anchor };
+  return approve(details, controller, () => {
+    try {
+      return inspect().stamp === before.stamp;
+    } catch {
+      return false;
+    }
+  }, record, refuse, () => {
+    let text;
+    try {
+      text = readReference(project, selection, before, assertRoot, request === "ref-retarget" ? outside : null);
+    } catch {
+      return refuse("target changed");
+    }
+    record("delivered", { request, bytes: Buffer.byteLength(text), sha256: sha256(text) });
+    return reply({ text });
+  });
 }
 
 async function call(name, input, controller) {
-  const request = input?.request ?? "read";
+  const request = typeof input?.request === "string" && /^[a-z-]{1,24}$/.test(input.request)
+    ? input.request : "read";
+  const record = name === "read_reference"
+    ? (stage, details) => report(stage, { operation: name, ...details }) : report;
   const refuse = (reason) => {
-    report("refused", { request, reason });
+    record("refused", { request, reason });
     return reply({ reason }, true);
   };
-  const keys = fields[name];
+  const keys = Object.hasOwn(fields, name) ? fields[name] : undefined;
   if (!keys || !input || Object.keys(input).length !== keys.length
       || !keys.every((key) => typeof input[key] === "string")
-      || input.file !== filename || input.lease !== lease) return refuse("wrong target");
+      || input.lease !== lease) return refuse("wrong target");
+  if (Object.hasOwn(input, "request") && input.request !== request) return refuse("invalid input");
+  if (name === "read_reference") return referenceCall(input, controller, record, refuse);
+  if (input.file !== filename) return refuse("wrong target");
   const before = Object.freeze(snapshot());
   if (name === "read_file") {
     report("read", { text: before.text });
     return reply({ text: before.text });
   }
-  if (!/^[a-z-]{1,24}$/.test(request) || (input.text?.length ?? 0) > 256) return refuse("invalid input");
-  if (seen.has(request)) return refuse("replay");
-  if (pending) return refuse("approval already pending");
-  seen.add(request);
-  const action = Object.freeze({ generation: ++generation, request, name, lease, file: filename, before,
-    ...(name === "replace_file" ? { text: input.text } : {}) });
-  pending = action;
-  report("proposed", action);
+  if ((input.text?.length ?? 0) > 256) return refuse("invalid input");
+  const action = { request, name, lease, file: filename, before,
+    ...(name === "replace_file" ? { text: input.text } : {}) };
+  const unchanged = () => {
+    const current = snapshot();
+    return current.inode === before.inode && current.text === before.text;
+  };
+  return approve(action, controller, unchanged, record, refuse, () => performDraft(action, refuse));
+}
+
+function performDraft(action, refuse) {
+  const { request, name, before } = action;
   let retargeted = false;
   try {
-    const granted = await decide(action, controller);
-    if (controller.signal.aborted) return refuse("cancelled");
-    if (pending !== action || action.generation !== generation) return refuse("stale callback");
-    // Burn the exact pending action before any effect, even on refusal.
-    pending = undefined;
-    report("decision", { request, approved: granted });
-    if (!granted) return refuse("denied");
-
     if (request === "retarget") {
       renameSync(target, target + ".saved");
       retargeted = true;
@@ -136,7 +198,6 @@ async function call(name, input, controller) {
     report("committed", { request, text: snapshot().text });
     return reply({ text: action.text });
   } finally {
-    if (pending === action) pending = undefined;
     if (retargeted) {
       unlinkSync(target);
       renameSync(target + ".saved", target);

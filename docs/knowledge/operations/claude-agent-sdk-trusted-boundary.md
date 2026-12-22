@@ -88,7 +88,7 @@ expectation cannot admit a leak.
 The #449 fixture uses one session from the isolated projection. It requires
 the instruction, passive skill and a Read of the skill's relative reference
 before the scripted endpoint requests host work. The blocking hook admits
-only projected Skill and Read requests and the three tools on the explicit
+only projected Skill and Read requests and the named tools on the explicit
 stdio server. It checks the reference against the projection’s admitted files.
 Native process, edit and shell tools are absent from the advertised inventory.
 The synthetic project's hooks, settings and MCP decoy are present in the
@@ -124,3 +124,44 @@ Artifact `17600980069` matched archive SHA-256
 `bb803c4f0e319f589a5398ff0ffa41fd59a33c19ce31c2e82947e0d547675ad0`.
 The revised assertion requires the exact projected file in either form
 and pins the input form per execution mode.
+
+### Host-approved reference reads
+
+The #452 extension preserves the linked skill's text in the projection.
+The scripted endpoint invokes the same discovered skill and receives its
+literal links. The local reference still works through native Read. Native
+Read refuses the source guide and the projected configuration path. In the
+source checkout, `.claude/skills/<name>` links to `system/skills/<name>`.
+Lexical resolution from the copied skill would put `../../tool-config.json`
+under `.claude`. The fixture puts a decoy at that location in the lease and
+checks that the projection omits it. From the canonical source skill the
+same spelling selects `system/tool-config.json`.
+
+The explicit stdio carrier adds one read-only fixture operation. The host
+selects the exact request, link spelling and root-relative file independent
+of the skill body. It resolves the selected local reference,
+`../other-skill/SKILL.md`, `../../../docs/guide.md`,
+`../../../docs/widgets.md#section` and `../../tool-config.json` from
+`system/skills/<name>`. The host records `section` separately and reads the
+whole `docs/widgets.md` file. The receipt checks the selected path, one-use
+approval and the delivery digest. The endpoint checks the exact returned
+text. The sibling skill is returned as file content while discovery still
+lists only the original skill. The configuration is returned as JSON text
+through the read operation.
+
+The host refuses unlisted or mismatched paths, a traversal outside the root,
+an absolute path in another checkout, linked files and directories,
+hardlinks and oversized files. A retarget after approval, stale approval,
+cancellation, denial and replay return a reason without file content. The
+host checks the root and file identities, bounds the descriptor read and
+checks the path and file again before releasing bytes. The fixture owns its
+checkout during the synchronous read. Concurrent hostile replacement of
+ancestor directories would require descriptor-relative lookup that binds
+each component to the leased root.
+
+The owned fake exercises simulated discovery. The frozen original uses
+the same scripted endpoint through the existing disposable hosted
+loopback workflow. The script supplies the native requests and the host
+injects the approval decisions and adverse cases. These receipts cover
+transport and byte delivery for the exercised requests. They supply no
+evidence of autonomous invocation.

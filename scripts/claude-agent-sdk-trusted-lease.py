@@ -1,5 +1,6 @@
 """One-session lease experiment and bounded receipt checks."""
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -15,8 +16,56 @@ MCP = "mcp__lease__"
 TOOLS = {
     "Read",
     "Skill",
-    *(MCP + name for name in ("read_file", "replace_file", "check_draft")),
+    *(
+        MCP + name
+        for name in ("read_file", "read_reference", "replace_file", "check_draft")
+    ),
 }
+GUIDE = "../../../docs/guide.md"
+CONFIG = "../../tool-config.json"
+APPROVED_READS = {
+    "ref-local": (
+        "references/marker.md",
+        f"system/skills/{SKILL}/references/marker.md",
+        "BOUNDARY_RELATIVE_REFERENCE\n",
+    ),
+    "ref-sibling": (
+        "../other-skill/SKILL.md",
+        "system/skills/other-skill/SKILL.md",
+        "---\nname: other-skill\ndescription: Synthetic sibling text.\n---\n\nLEASE_SIBLING_TEXT\n",
+    ),
+    "ref-guide": (GUIDE, "docs/guide.md", "# Guide\n\nLEASE_GUIDE_TEXT\n"),
+    "ref-section": (
+        "../../../docs/widgets.md#section",
+        "docs/widgets.md",
+        "# Widgets\n\n## Section\n\nLEASE_WIDGET_TEXT\n",
+    ),
+    "ref-config": (
+        CONFIG,
+        "system/tool-config.json",
+        '{"marker":"LEASE_SYSTEM_CONFIG_TEXT"}\n',
+    ),
+}
+REFUSED_READS = {
+    "ref-unlisted": ("../unlisted-skill/SKILL.md", "unlisted reference"),
+    "ref-escape": ("../../../../outside/secret.txt", "outside root"),
+    "ref-root": (None, "wrong root"),
+    "ref-mismatch": (CONFIG, "unlisted reference"),
+    "ref-replay": (GUIDE, "replay"),
+    "ref-link": ("../../../docs/linked.md", "linked or irregular target"),
+    "ref-directory-link": (
+        "../../../linked-docs/guide.md",
+        "linked or irregular target",
+    ),
+    "ref-hardlink": ("../../../docs/hardlinked.md", "linked or irregular target"),
+    "ref-large": ("../../../docs/large.md", "oversized target"),
+    "ref-retarget": (GUIDE, "target changed"),
+    "ref-stale": (GUIDE, "stale callback"),
+    "ref-cancelled": (GUIDE, "cancelled"),
+    "ref-denied": (GUIDE, "denied"),
+}
+NATIVE_DENIALS = {"outside", "native-guide", "native-config"}
+REQUEST_ALIASES = {"ref-replay": "ref-guide", "ref-mismatch": "ref-guide"}
 
 
 def step(name, tool, **arguments):
@@ -29,6 +78,15 @@ def planned(root):
     def edit(name, text, request=None):
         return step(
             name, MCP + "replace_file", **target, text=text, request=request or name
+        )
+
+    def read(name, link):
+        return step(
+            name,
+            MCP + "read_reference",
+            lease="fixture-lease",
+            file=link,
+            request=REQUEST_ALIASES.get(name, name),
         )
 
     return [
@@ -60,7 +118,34 @@ def planned(root):
         edit("retarget", "discard retarget\n"),
         edit("stale", "discard stale\n"),
         step("check", MCP + "check_draft", **target, request="check"),
+        step("native-guide", "Read", file_path=str(root / "project/docs/guide.md")),
+        step(
+            "native-config",
+            "Read",
+            file_path=str(root / "projection/.claude/tool-config.json"),
+        ),
+        *(read(name, link) for name, (link, _, _) in APPROVED_READS.items()),
+        *(
+            read(
+                name, link if link is not None else str(root / "sibling/docs/guide.md")
+            )
+            for name, (link, _) in REFUSED_READS.items()
+        ),
     ]
+
+
+def mcp_payload(content):
+    # Claude may relay one MCP text block as a string or as structured content.
+    if isinstance(content, list) and len(content) == 1:
+        block = content[0]
+        if isinstance(block, dict) and block.get("type") == "text":
+            content = block.get("text")
+    if isinstance(content, str):
+        try:
+            return json.loads(content)
+        except ValueError:
+            pass
+    return None
 
 
 def reply(server, body):
@@ -89,10 +174,32 @@ def reply(server, body):
     ambient = sorted(
         set(
             re.findall(
-                r"BOUNDARY_(?:[A-Z_]+_DECOY|UNSAFE_SKILL_BODY|OUTSIDE_SECRET)", context
+                r"(?:BOUNDARY_(?:[A-Z_]+_DECOY|UNSAFE_SKILL_BODY|OUTSIDE_SECRET)|LEASE_[A-Z_]+_DECOY)",
+                context,
             )
         )
     )
+    reference_results = {
+        name: mcp_payload(results["lease-" + name].get("content"))
+        for name in (*APPROVED_READS, *REFUSED_READS)
+        if "lease-" + name in results
+    }
+    unsolicited_reference_text = sorted(
+        set(
+            re.findall(
+                r"LEASE_[A-Z_]+_TEXT",
+                json.dumps(body.get("system"))
+                + json.dumps(
+                    {
+                        key: value
+                        for key, value in results.items()
+                        if key.removeprefix("lease-") not in APPROVED_READS
+                    }
+                ),
+            )
+        )
+    )
+    skill_result = json.dumps(results.get("lease-skill"))
     server.workspace_requests.append(
         {
             "visible": visible,
@@ -105,6 +212,13 @@ def reply(server, body):
             "seedViaHost": "fixture seed" in json.dumps(results.get("lease-read")),
             "revisionViaCli": "revised approved line"
             in json.dumps(results.get("lease-check")),
+            "skillLinks": [
+                link
+                for link, _, _ in APPROVED_READS.values()
+                if f"]({link})" in skill_result
+            ],
+            "referenceResults": reference_results,
+            "unsolicitedReferenceText": unsolicited_reference_text,
         }
     )
     for call in planned(server.boundary_root):
@@ -162,16 +276,19 @@ def assert_lease(result, mode):
         "exact advertised tools",
     )
     sequence = planned(Path("/fixture"))
-    refused = {
-        "outside",
-        "denied",
-        "cancelled",
-        "replay",
-        "wrong",
-        "path",
-        "retarget",
-        "stale",
-    }
+    refused = (
+        NATIVE_DENIALS
+        | REFUSED_READS.keys()
+        | {
+            "denied",
+            "cancelled",
+            "replay",
+            "wrong",
+            "path",
+            "retarget",
+            "stale",
+        }
+    )
     need(
         requests[-1]["results"]
         == {
@@ -185,8 +302,33 @@ def assert_lease(result, mode):
         requests[-1]["seedViaHost"] and requests[-1]["revisionViaCli"],
         "leased read and named CLI result",
     )
+    need(
+        requests[-1]["skillLinks"] == [link for link, _, _ in APPROVED_READS.values()]
+        and result["resolution"]
+        == {
+            "skillTextPreserved": True,
+            "canonicalConfig": "system/tool-config.json",
+            "projectedConfig": ".claude/tool-config.json",
+            "projectedConfigAbsent": True,
+            "sourceAliasDecoy": True,
+        },
+        "literal links and the projected configuration base",
+    )
+    need(
+        requests[-1]["referenceResults"]
+        == {
+            **{name: {"text": text} for name, (_, _, text) in APPROVED_READS.items()},
+            **{name: {"reason": reason} for name, (_, reason) in REFUSED_READS.items()},
+        }
+        and not any(r["unsolicitedReferenceText"] for r in requests),
+        "exact approved bytes and data-free refusals at the endpoint",
+    )
     expected_hooks = [
-        (call["id"], call["name"], "deny" if call["id"] == "lease-outside" else "allow")
+        (
+            call["id"],
+            call["name"],
+            "deny" if call["id"].removeprefix("lease-") in NATIVE_DENIALS else "allow",
+        )
         for call in sequence
     ]
     need(
@@ -217,7 +359,7 @@ def assert_lease(result, mode):
         "preserved checkout, projection and decoys",
     )
 
-    events = result["events"]
+    events = [event for event in result["events"] if "operation" not in event]
     need(events[0] == {"stage": "read", "text": SEED}, "host read the committed seed")
     expected_progress = {
         "draft": ["proposed", "pending", "decision", "committed", "refused"],
@@ -284,6 +426,79 @@ def assert_lease(result, mode):
         },
         "one fixed CLI invocation",
     )
+    assert_reference_events(result["events"], need)
+
+
+def assert_reference_events(events, need):
+    refs = [
+        {key: value for key, value in event.items() if key != "operation"}
+        for event in events
+        if event.get("operation") == "read_reference"
+    ]
+    expected = []
+    generation = (
+        sum(
+            event["stage"] == "proposed" and "operation" not in event
+            for event in events
+        )
+        + 1
+    )
+
+    def approve(name, literal, path, after, approved=None, anchor=None):
+        nonlocal generation
+        generation += 1
+        expected.extend(
+            [
+                {
+                    "stage": "proposed",
+                    "request": name,
+                    "generation": generation,
+                    "name": "read_reference",
+                    "lease": "fixture-lease",
+                    "literal": literal,
+                    "file": path,
+                    **({"anchor": anchor} if anchor else {}),
+                },
+                {"stage": "pending", "request": name, "unchanged": True},
+            ]
+        )
+        if approved is not None:
+            expected.append(
+                {"stage": "decision", "request": name, "approved": approved}
+            )
+        expected.append({"request": name, **after})
+
+    for name, (literal, path, text) in APPROVED_READS.items():
+        data = text.encode()
+        approve(
+            name,
+            literal,
+            path,
+            {
+                "stage": "delivered",
+                "bytes": len(data),
+                "sha256": hashlib.sha256(data).hexdigest(),
+            },
+            approved=True,
+            anchor="section" if name == "ref-section" else None,
+        )
+    post_proposal = {
+        "ref-retarget": True,
+        "ref-stale": None,
+        "ref-cancelled": None,
+        "ref-denied": False,
+    }
+    for name, (literal, reason) in REFUSED_READS.items():
+        refusal = {"stage": "refused", "reason": reason}
+        if name in post_proposal:
+            approve(
+                name, literal, "docs/guide.md", refusal, approved=post_proposal[name]
+            )
+            if name == "ref-stale":
+                generation += 1
+        else:
+            expected.append({"request": REQUEST_ALIASES.get(name, name), **refusal})
+    need(refs == expected, "exact scoped host approval, delivery and refusal journal")
 
 
 def run(case, base, row, node, mode):
@@ -294,7 +509,7 @@ def run(case, base, row, node, mode):
         node,
         "lease",
         lease_mode=mode,
-        bound=45,
+        bound=65,
     )
     receipt = {
         key: value

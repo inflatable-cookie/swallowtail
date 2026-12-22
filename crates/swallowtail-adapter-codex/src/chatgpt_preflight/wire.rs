@@ -8,6 +8,7 @@ use super::CodexAccountPlan;
 use serde_json::Value;
 
 pub(crate) const DEFAULT_OPENAI_PROVIDER: &str = "openai";
+const DEFAULT_CHATGPT_BASE_URL: &str = "https://chatgpt.com/backend-api";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct WireDecodeError {
@@ -253,7 +254,7 @@ impl WireConfigReadResponse {
                 .is_some_and(|url| !url.trim().is_empty());
         let chatgpt_base_url_override =
             optional_string(config, "chatgpt_base_url", "config.chatgpt_base_url")?
-                .is_some_and(|url| !url.trim().is_empty());
+                .is_some_and(|url| is_non_default_chatgpt_base_url(&url));
         let openai_provider_base_url_override = match config.get("model_providers") {
             None | Some(Value::Null) => false,
             Some(Value::Object(providers)) => match providers.get(DEFAULT_OPENAI_PROVIDER) {
@@ -393,6 +394,14 @@ fn optional_string(
         Some(Value::String(text)) => Ok(Some(text.clone())),
         Some(_) => Err(WireDecodeError::new(field)),
     }
+}
+
+fn is_non_default_chatgpt_base_url(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    trimmed.strip_suffix('/').unwrap_or(trimmed) != DEFAULT_CHATGPT_BASE_URL
 }
 
 fn validate_optional_string(

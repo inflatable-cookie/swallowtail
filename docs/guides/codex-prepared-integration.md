@@ -464,8 +464,10 @@ or management. See
   `includeToken=false` and `refreshToken=false`, `account/read` with
   `refreshToken=false`, and `model/list` with `includeHidden=false`). It never
   starts a thread or turn, discards raw tokens and PII, refuses redirected
-  endpoint overrides (`openai_base_url`, `chatgpt_base_url`,
-  `model_providers.openai.base_url`) without echoing URLs, and re-verifies up
+  endpoint overrides (`openai_base_url`, `model_providers.openai.base_url`, or
+  any `chatgpt_base_url` other than Codex's packaged
+  `https://chatgpt.com/backend-api/` default, with or without trailing slash)
+  without echoing URLs, and re-verifies up
   to a fixed bound on `account/updated(reason=workspaceRoutingReady)`. Because
   Codex `0.179.0` carries no shared auth generation between `getAuthStatus` and
   `account/read` (MP-06), passing checks return

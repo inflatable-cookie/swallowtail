@@ -361,6 +361,7 @@ fn config_read_ok(provider: &str) -> Value {
             "model": ASTRA_MODEL_ID,
             "model_provider": provider,
             "model_reasoning_effort": "high",
+            "chatgpt_base_url": "https://chatgpt.com/backend-api/",
         },
         "origins": {},
     })
@@ -899,6 +900,36 @@ fn preflight_distinguishes_unauthenticated_api_key_external_tokens_and_other_pro
         assert!(!state_ref.has_prompt_or_thread_effect());
         assert!(!state_ref.methods().iter().any(|m| m == "model/list"));
     }
+
+    // First-party default chatgpt_base_url without trailing slash is also accepted.
+    {
+        let state = ScriptedPreflightState::new_valid_chatgpt_astra();
+        state.config_read.lock().expect("lock").clear();
+        state
+            .config_read
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(json!({
+                "config": {
+                    "model_provider": "openai",
+                    "chatgpt_base_url": "https://chatgpt.com/backend-api",
+                },
+                "origins": {},
+            })));
+        let (server, state_ref) = ScriptedPreflightServer::new(state);
+        let services = services_with_server(server, Arc::new(FakeClock::at(10)), None);
+        let outcome = block_on(prepared.preflight_chatgpt_model(
+            CodexChatgptPreflightRequest::new(
+                RequestId::new("default-chatgpt-url-no-slash").expect("id"),
+                ModelId::new(ASTRA_MODEL_ID).expect("model"),
+            ),
+            services,
+        ))
+        .expect("default first-party chatgpt_base_url without trailing slash is accepted");
+        assert!(outcome.is_unverified());
+        assert_eq!(outcome.cleanup(), &CleanupOutcome::Clean);
+        assert!(!state_ref.has_prompt_or_thread_effect());
+    }
 }
 
 #[test]
@@ -1328,6 +1359,110 @@ fn preflight_tracks_interleaved_account_updated_and_decode_failures_through_pump
         } = outcome
         else {
             panic!("expected Unverified after same-owner re-read, got {outcome:?}");
+        };
+        assert_eq!(
+            blocker,
+            CodexPreflightBlocker::UnverifiedAuthIdentityContinuity
+        );
+        assert_eq!(cleanup, CleanupOutcome::Clean);
+        assert!(evidence.fingerprint().has_workspace_binding());
+        assert!(!state_ref.has_prompt_or_thread_effect());
+    }
+
+    // Normal startup workspaceRoutingReady arriving during model/list exercises
+    // the post-catalog restart branch and returns Unverified when the same owner
+    // re-reads cleanly.
+    {
+        let state = ScriptedPreflightState::default();
+        // Pass 1: clean account/read, then workspaceRoutingReady interleaved during model/list.
+        state
+            .config_read
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(config_read_ok("openai")));
+        state
+            .get_auth_status
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(auth_status_ok(
+                Some("chatgpt"),
+                Some(true),
+            )));
+        state
+            .account_read
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(account_read_chatgpt(
+                Some("user_01J_STABLE"),
+                None,
+                "team",
+                None,
+                Some("org_01J_WS"),
+                true,
+            )));
+        state
+            .model_list
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::InterleaveThenReply {
+                notifications: vec![json!({
+                    "method": "account/updated",
+                    "params": {
+                        "authMode": "chatgpt",
+                        "planType": "team",
+                        "reason": "workspaceRoutingReady"
+                    }
+                })],
+                reply: astra_catalog_page(None),
+            });
+        // Pass 2: clean re-read for the same user and workspace.
+        state
+            .config_read
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(config_read_ok("openai")));
+        state
+            .get_auth_status
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(auth_status_ok(
+                Some("chatgpt"),
+                Some(true),
+            )));
+        state
+            .account_read
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(account_read_chatgpt(
+                Some("user_01J_STABLE"),
+                None,
+                "team",
+                None,
+                Some("org_01J_WS"),
+                true,
+            )));
+        state
+            .model_list
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(astra_catalog_page(None)));
+        let (server, state_ref) = ScriptedPreflightServer::new(state);
+        let services = services_with_server(server, Arc::new(FakeClock::at(10)), None);
+        let outcome = block_on(prepared.preflight_chatgpt_model(
+            CodexChatgptPreflightRequest::new(
+                RequestId::new("interleaved-routing-during-model-list").expect("id"),
+                ModelId::new(ASTRA_MODEL_ID).expect("model"),
+            ),
+            services,
+        ))
+        .expect("workspaceRoutingReady during model/list re-verifies cleanly");
+        let CodexChatgptPreflightOutcome::Unverified {
+            evidence,
+            blocker,
+            cleanup,
+        } = outcome
+        else {
+            panic!("expected Unverified after model/list routing re-read, got {outcome:?}");
         };
         assert_eq!(
             blocker,

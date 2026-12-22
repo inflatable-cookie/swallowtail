@@ -502,9 +502,12 @@ pub enum CodexPreflightRefusal {
         /// Value of `requiresOpenaiAuth` observed on the wire.
         requires_openai_auth: bool,
     },
-    /// Effective Codex config overrides a first-party OpenAI or ChatGPT endpoint URL.
+    /// Effective Codex config overrides a first-party OpenAI or ChatGPT endpoint URL
+    /// (any non-empty `openai_base_url` or `model_providers.openai.base_url`, or a
+    /// `chatgpt_base_url` other than Codex's first-party `https://chatgpt.com/backend-api/`
+    /// default, with or without trailing slash).
     RedirectedProviderEndpoint {
-        /// Static config key carrying the non-empty URL override (URL is never echoed).
+        /// Static config key carrying the redirected URL override (URL is never echoed).
         field: &'static str,
     },
     /// `account/read` omitted a non-empty stable `userId`.

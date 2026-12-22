@@ -91,27 +91,27 @@ pub(crate) async fn enforce_session_preflight_gate(
     if let Some(pinned) = &gate.pinned_account {
         preflight_request = preflight_request.with_pinned_account(pinned.clone());
     }
-    let deadline_future = ctx
-        .deadline
-        .map(|deadline| {
-            services
-                .time()
-                .ok_or_else(|| {
-                    failure(
-                        "swallowtail.codex.app_server.time_service_missing",
-                        "Codex preflight deadline requires a time service",
-                    )
-                })
-                .map(|time| time.wait_until(deadline))
-        })
-        .transpose()?;
+    let budget = close_budget(services, ctx.deadline);
+    let deadline_future = match ctx.deadline {
+        Some(deadline) => match services.time() {
+            Some(time) => Some(time.wait_until(deadline)),
+            None => {
+                let cleanup = close_connection(connection, task, budget).await;
+                return Err(failure(
+                    "swallowtail.codex.app_server.time_service_missing",
+                    "Codex preflight deadline requires a time service",
+                )
+                .with_cleanup(cleanup));
+            }
+        },
+        None => None,
+    };
     let mut controls = PreflightControl {
         cancelled: ctx.cancellation.map(|c| c.inner().wait_requested()),
         deadline: deadline_future,
     };
     let result =
         run_preflight_on_connection(connection, &preflight_request, ctx.cwd, &mut controls).await;
-    let budget = close_budget(services, ctx.deadline);
     match result {
         Ok(Ok(_evidence)) => {
             let cleanup = close_connection(connection, task, budget).await;

@@ -243,8 +243,10 @@ session request shapes:
 
 1. `config/read` (`includeLayers: false`, optional working-directory scope) to
    verify the effective `model_provider` is first-party OpenAI (`"openai"` or
-   omitted default) and that no endpoint URL override (`openai_base_url`,
-   `chatgpt_base_url`, or `model_providers.openai.base_url`) redirects it.
+   omitted default) and that no endpoint URL override redirects it
+   (`openai_base_url` or `model_providers.openai.base_url` non-empty, or
+   `chatgpt_base_url` set to anything other than Codex's packaged first-party
+   `https://chatgpt.com/backend-api/` default, with or without trailing slash).
 2. `getAuthStatus` with `includeToken: false` and `refreshToken: false` to
    observe `authMethod` and `requiresOpenaiAuth` without requesting or
    retaining `authToken`.
@@ -275,8 +277,8 @@ Rules and boundaries:
   `model_provider`, `requiresOpenaiAuth: false`, `amazonBedrock`, `gcp`, and
   `bedrock*` including when `account/read` returns an RPC error under an
   OpenAI-auth provider), redirected endpoint overrides (`openai_base_url`,
-  `chatgpt_base_url`, `model_providers.openai.base_url`, without echoing the
-  URL), missing `userId`, workspace or unknown plans lacking
+  `model_providers.openai.base_url`, or non-default `chatgpt_base_url`, without
+  echoing the URL), missing `userId`, workspace or unknown plans lacking
   `workspaceRouting.chatgptAccountId`, conflicting `getAuthStatus` and
   `account/read` evidence, pinned-account mismatch, `account/updated`
   invalidation, `account/updated` or inbound decode failures, unlisted model,

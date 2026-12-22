@@ -229,6 +229,10 @@ unknown scope, unsandboxed execution, additional permissions, root widening,
 network approval, policy amendments and session grants. The approval envelopes
 in these releases do not establish the required authority for either method.
 
+The pinned Darwin offline context observations and ordinary command and patch
+executor traces are recorded in
+[Research 515](../../research/515-codex-native-workspace-context.md).
+
 ### Other provider mappings
 
 For attached OpenCode HTTP on the v2 server:

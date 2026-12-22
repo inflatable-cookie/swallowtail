@@ -16,5 +16,8 @@ mod app_server_lifecycle;
 mod app_server_topology;
 #[path = "app_server_workspace.rs"]
 mod app_server_workspace;
+#[cfg(unix)]
+#[path = "app_server_workspace_context.rs"]
+mod app_server_workspace_context;
 #[path = "legacy_version_dispatch.rs"]
 mod legacy_version_dispatch;

@@ -26,6 +26,7 @@ alongside the original links; they do not change the recorded findings.
 
 ## Research Records
 
+- [515 Codex native workspace context and approval evidence](./515-codex-native-workspace-context.md) — records exact offline Darwin skill discovery, invalidation and instruction provenance, and traces the local command and patch executors behind Contract 013.
 - [513 Codex App-Server 0.179.0 Currentness Qualification](./513-codex-app-server-0-179-0-identity.md) — freezes nine published app-server hops, offline lifecycle evidence and the tag-only 0.177.2 exclusion.
 - [512 Kimi Code ACP 2.10.0 Minimal Surface](./512-kimi-code-acp-2-10-0-minimal-surface.md) — report-only static reachability for `kimi-code.acp` on the generic `KIMI` descriptor; freezes npm `2.10.0` integrity and tarball SHA-256 plus GitHub tag and commit; verdict blocked on the terminal-false, no-consumer-MCP, no-client-fs surface because hooks, user MCP, read-only Bash, `rg`, `FetchURL` and `WebSearch` spawn or connect without a negotiated capability; changes no claim
 - [511 Claude Agent ACP minimal surface through 0.117.0](./511-claude-agent-acp-0-117-0-minimal-surface.md) — record behind the 2026-12-11 `0.10.0` cut of `claude-agent.acp`; freezes 26 published points and traces the startup and prompt paths that block generic qualification.

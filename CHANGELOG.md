@@ -5,6 +5,10 @@ annotated Git tags from the canonical repository.
 
 ## [Unreleased]
 
+### Changed
+
+- Qualify Codex app-server and its lifecycle through `0.179.0`, excluding tag-only `0.177.2` (Research 513).
+
 ## [0.10.0] - 2026-12-12
 
 See the [0.10.0 release notes](docs/releases/0.10.0.md) for compatibility, migration, and rollback.

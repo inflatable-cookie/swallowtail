@@ -45,6 +45,9 @@ mod codex_exec_0_174_0_identity;
 #[path = "../codex_app_server_0_174_0_identity.rs"]
 mod codex_app_server_0_174_0_identity;
 
+#[path = "../codex_app_server_0_179_0_identity.rs"]
+mod codex_app_server_0_179_0_identity;
+
 #[path = "../exec_currentness_suite.rs"]
 mod exec_currentness_suite;
 

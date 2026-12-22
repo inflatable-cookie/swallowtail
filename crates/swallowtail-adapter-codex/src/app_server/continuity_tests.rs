@@ -37,6 +37,25 @@ fn model_pages_are_collected_until_the_cursor_ends() {
 }
 
 #[test]
+fn model_catalogue_preserves_advertised_persistent_effort() {
+    let mut page = model_page("gpt-6.3-astra", None);
+    page["data"][0]["defaultReasoningEffort"] = json!("low");
+    page["data"][0]["supportedReasoningEfforts"] = json!([
+        {"reasoningEffort": "low"},
+        {"reasoningEffort": "persistent"}
+    ]);
+    let models = futures_executor::block_on(collect_model_pages(|_| {
+        std::future::ready(Ok(page.clone()))
+    }))
+    .expect("the fixture reports two effort choices");
+
+    assert_eq!(models[0].id().as_str(), "gpt-6.3-astra");
+    let reasoning = models[0].metadata().reasoning().unwrap();
+    assert_eq!(reasoning.default_mode().unwrap().as_str(), "low");
+    assert!(reasoning.supports(&swallowtail_core::ReasoningMode::new("persistent").unwrap()));
+}
+
+#[test]
 fn a_repeated_model_cursor_is_rejected_instead_of_looping() {
     let calls = Cell::new(0usize);
     let error = futures_executor::block_on(collect_model_pages(|_cursor| {

@@ -24,10 +24,10 @@ pub const CODEX_APP_SERVER_THREAD_CATALOGUE_BASELINE_VERSION: &str = "0.105.0";
 /// Most recent qualified Codex CLI version for the exec route.
 pub const CODEX_LATEST_QUALIFIED_VERSION: &str = "0.174.0";
 /// Most recent qualified Codex CLI version for the app-server route.
-pub(crate) const CODEX_APP_SERVER_LATEST_QUALIFIED_VERSION: &str = "0.174.0";
+pub(crate) const CODEX_APP_SERVER_LATEST_QUALIFIED_VERSION: &str = "0.179.0";
 /// Unpublished Codex stables inside the selected route windows.
-const CODEX_APP_SERVER_UNPUBLISHED_GAPS: &[&str] = &[
-    "0.149.2", "0.150.2", "0.151.1", "0.152.2", "0.154.1", "0.155.2",
+const CODEX_APP_SERVER_UNPUBLISHED_GAPS: [&str; 7] = [
+    "0.149.2", "0.150.2", "0.151.1", "0.152.2", "0.154.1", "0.155.2", "0.177.2",
 ];
 pub(crate) const CODEX_APP_SERVER_WORKSPACE_ROOTS_VERSION: &str = "0.131.0";
 const CODEX_EXEC_RETAINED_BOOLEAN_SEARCH_BEHAVIOR: &str =
@@ -251,14 +251,8 @@ pub fn codex_app_server_claim() -> InterfaceCompatibilityClaim {
                 InterfaceSupportStatus::Maintained,
             ),
         ],
-        [
-            version("0.149.2").expect("static Codex unpublished gap is valid"),
-            version("0.150.2").expect("static Codex unpublished gap is valid"),
-            version("0.151.1").expect("static Codex unpublished gap is valid"),
-            version("0.152.2").expect("static Codex unpublished gap is valid"),
-            version("0.154.1").expect("static Codex unpublished gap is valid"),
-            version("0.155.2").expect("static Codex unpublished gap is valid"),
-        ],
+        CODEX_APP_SERVER_UNPUBLISHED_GAPS
+            .map(|gap| version(gap).expect("static Codex unpublished gap is valid")),
     )
     .expect("static Codex app-server claim is valid")
 }

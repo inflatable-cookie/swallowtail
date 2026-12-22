@@ -40,13 +40,33 @@ this route and this route's qualification never transfers back.
 
 ## Subscription Authority
 
-Usage draws from the user's own Claude subscription limits. Anthropic's
+Claude plan usage draws from the user's own subscription limits and may
+continue on credits managed by that same account. Anthropic's
 Help Center article explicitly includes third-party applications and still
 pauses its earlier proposal. [Research 505](../research/505-claude-agent-sdk-0-3-337-identity.md#subscription-authority)
 records the `2026-12-07` check. Re-read and freeze the statement before
 publishing a support claim, before a release that first ships this route,
 and before any Agent SDK Contract 029 checkpoint. Stop qualification if
 Anthropic changes the current subscription terms.
+
+### Trusted workspace opt-in policy
+
+For the planned trusted workspace opt-in, the host explicitly selects the
+Claude plan policy and verifies the native first-party plan login for the
+prepared launch. At open and resume the policy admits the same verified
+account with credits enabled, disabled, absent or unknown. Claude can continue
+on account-managed credits or stop when allowance runs out during a turn,
+retry or resume. Swallowtail does not query balances, add a consent prompt,
+purchase or enable credits, change settings, or substitute the account,
+model or route.
+
+The host must correlate fresh source and account verification with the
+delegated lease and the exact launch before the first prompt. On resume it
+must re-establish the original account binding. Direct API-key or Console
+auth, cloud or gateway auth, unverified or conflicting provenance, and account
+drift fail admission. The private classifier defines the offline proof for
+this opt-in. The prepared facade still uses the readiness checks below.
+[Trusted workspace contract](../knowledge/operations/claude-agent-sdk-trusted-workspace.md#host-selected-claude-plan-policy)
 
 ## Credential Non-Custody
 
@@ -64,13 +84,10 @@ Swallowtail never holds the subscription credential.
    binary rather than to Swallowtail.
 3. Swallowtail leases a delegated credential reference that exposes no secret,
    and passes no credential over the sidecar wire.
-4. Open observes typed readiness only: `apiProvider` must be `firstParty`.
-   Subscription fields are observations, not gates: the sidecar projects
-   labelled `subscriptionTypePresent`, `tokenSourcePresent`, and
-   `apiKeySourcePresent` booleans, with no raw values. These subscription
-   evidence fields are observations, not gates. A delegated-cloud provider label fails closed under its own
-   check rather than silently running on a different profile; account identity
-   fields are refused, not redacted after the fact.
+4. The current prepared open requires `apiProvider: "firstParty"`. The
+   sidecar projects `subscriptionTypePresent`, `tokenSourcePresent`, and
+   `apiKeySourcePresent` as observational booleans. A delegated-cloud label
+   fails its provider check. The wire refuses account identity fields.
 
 Two mechanical rules make this checkable rather than reviewable. The sidecar
 imports the `.` SDK entry point only — the `/bridge` and `/browser` subpaths

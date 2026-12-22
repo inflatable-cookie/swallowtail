@@ -86,6 +86,10 @@ process.stdout.write(JSON.stringify(results));
         .clone()
 }
 
+fn verified_plan(phase: &str) -> Value {
+    json!({ "phase": phase, "source": "native_claude_plan", "binding": "matched" })
+}
+
 #[test]
 fn classifier_source_is_self_contained_nonsecret_and_single_asset_ready() {
     let protocol: Value = serde_json::from_str(PROTOCOL_V1).expect("protocol.json is valid JSON");
@@ -119,11 +123,7 @@ fn classifier_source_is_self_contained_nonsecret_and_single_asset_ready() {
 
 #[test]
 fn unverified_first_party_subscription_labels_refuse_closed_at_open_and_resume() {
-    // Frozen SDK 0.3.284..=0.3.337 exposes no affirmative pre-prompt billing-mode
-    // proof on AccountInfo: subscriptionType and tokenSource are open strings,
-    // apiKeySource: "none" marks only absence of an API key, overageEnabled
-    // belongs to SDKRateLimitInfo, and subscription sign-in can still fall
-    // through to pay-as-you-go usage credits. Never invent a success case.
+    // Plausible SDK labels cannot stand in for the host verification.
     let mut cases = Vec::new();
     for phase in ["open", "resume"] {
         for plan in ["pro", "max", "team", "enterprise", "free", "custom_tier"] {
@@ -174,7 +174,7 @@ fn unverified_first_party_subscription_labels_refuse_closed_at_open_and_resume()
         );
         let res = &entry["result"];
         assert_eq!(
-            res["contract"], "swallowtail-claude-subscription-preflight-v1",
+            res["contract"], "swallowtail-claude-subscription-preflight-v2",
             "case={case}"
         );
         assert_eq!(res["phase"], case["options"]["phase"], "case={case}");
@@ -182,19 +182,111 @@ fn unverified_first_party_subscription_labels_refuse_closed_at_open_and_resume()
             res["decision"], "refuse",
             "must never invent allow for {case}: {res}"
         );
-        assert_eq!(
-            res["code"], "billing_mode_unverifiable",
-            "case={case}: {res}"
-        );
-        assert_eq!(res["category"], "uncertain", "case={case}: {res}");
-        assert_eq!(
-            res["evidence"]["apiProviderClass"], "firstParty",
-            "case={case}"
-        );
-        assert_eq!(
-            res["evidence"]["subscriptionClass"], "present_unverified",
-            "case={case}"
-        );
+        assert_eq!(res["code"], "delegated_auth_missing", "case={case}: {res}");
+        assert_eq!(res["category"], "missing", "case={case}: {res}");
+    }
+}
+
+#[test]
+fn verified_plan_admission_is_independent_of_credit_state() {
+    for phase in ["open", "resume"] {
+        // Model successive turn-stream observations. These are not AccountInfo
+        // fields, and neither exhaustion nor credit state is a preflight input.
+        let mut cases = Vec::new();
+        for rate_limit_info in [
+            json!({ "status": "allowed" }),
+            json!({ "status": "allowed", "overageEnabled": true, "isUsingOverage": true }),
+            json!({ "status": "rejected", "overageEnabled": false }),
+            json!({ "status": "rejected" }),
+        ] {
+            cases.push(json!({
+                "account": { "apiProvider": "firstParty" },
+                "options": {
+                    "phase": phase,
+                    "delegatedAuth": verified_plan(phase),
+                    "rate_limit_event": { "type": "rate_limit_event", "rate_limit_info": rate_limit_info }
+                }
+            }));
+        }
+        cases.push(json!({
+            "account": { "apiProvider": "firstParty", "subscriptionType": "arbitrary_plan_label" },
+            "options": { "phase": phase, "delegatedAuth": verified_plan(phase) }
+        }));
+        let results = classify_batch(&cases);
+        for entry in &results {
+            assert_eq!(entry, &results[0]);
+            assert_eq!(entry["frozen"], true);
+            assert_eq!(entry["result"]["decision"], "allow");
+            assert_eq!(entry["result"]["code"], "verified_claude_plan_auth");
+            assert_eq!(entry["result"]["phase"], phase);
+        }
+    }
+}
+
+#[test]
+fn source_and_current_account_binding_must_both_be_verified() {
+    for phase in ["open", "resume"] {
+        let other_phase = if phase == "open" { "resume" } else { "open" };
+        let variants = [
+            (json!(true), "delegated_auth_unverified", "uncertain"),
+            (
+                verified_plan(other_phase),
+                "delegated_auth_unverified",
+                "uncertain",
+            ),
+            (
+                json!({ "phase": phase, "source": "unverified", "binding": "matched" }),
+                "delegated_auth_unverified",
+                "uncertain",
+            ),
+            (
+                json!({ "phase": phase, "source": "native_claude_plan", "binding": "unverified" }),
+                "delegated_auth_unverified",
+                "uncertain",
+            ),
+            (
+                json!({ "phase": phase, "source": "oauth", "binding": "matched" }),
+                "delegated_auth_unverified",
+                "uncertain",
+            ),
+            (
+                json!({ "phase": phase, "source": "native_claude_plan" }),
+                "delegated_auth_unverified",
+                "uncertain",
+            ),
+            (
+                json!({ "phase": phase, "source": "console_api", "binding": "matched" }),
+                "metered_console_auth_source",
+                "metered",
+            ),
+            (
+                json!({ "phase": phase, "source": "conflicting", "binding": "matched" }),
+                "auth_source_conflict",
+                "conflicting",
+            ),
+            (
+                json!({ "phase": phase, "source": "native_claude_plan", "binding": "account_drift" }),
+                "account_drift",
+                "conflicting",
+            ),
+        ];
+        let cases: Vec<_> = variants
+            .iter()
+            .map(|(verification, _, _)| {
+                json!({
+                    "account": {
+                        "apiProvider": "firstParty", "subscriptionType": "max",
+                        "tokenSource": "oauth", "apiKeySource": "none"
+                    },
+                    "options": { "phase": phase, "delegatedAuth": verification }
+                })
+            })
+            .collect();
+        for ((_, code, category), entry) in variants.into_iter().zip(classify_batch(&cases)) {
+            assert_eq!(entry["result"]["decision"], "refuse");
+            assert_eq!(entry["result"]["code"], code);
+            assert_eq!(entry["result"]["category"], category);
+        }
     }
 }
 
@@ -224,7 +316,7 @@ fn established_metered_sources_refuse_as_metered_and_beat_unrelated_missing_or_m
                     "subscriptionType": "max",
                     "tokenSource": "oauth"
                 },
-                "options": { "phase": phase }
+                "options": { "phase": phase, "delegatedAuth": verified_plan(phase) }
             }));
             expected_codes.push("metered_non_first_party_provider");
 
@@ -235,6 +327,7 @@ fn established_metered_sources_refuse_as_metered_and_beat_unrelated_missing_or_m
                 },
                 "options": {
                     "phase": phase,
+                    "delegatedAuth": verified_plan(phase),
                     "systemInit": []
                 }
             }));
@@ -250,7 +343,7 @@ fn established_metered_sources_refuse_as_metered_and_beat_unrelated_missing_or_m
                     "tokenSource": "oauth",
                     "apiKeySource": source
                 },
-                "options": { "phase": phase }
+                "options": { "phase": phase, "delegatedAuth": verified_plan(phase) }
             }));
             expected_codes.push("metered_api_key_source");
 
@@ -259,7 +352,7 @@ fn established_metered_sources_refuse_as_metered_and_beat_unrelated_missing_or_m
                 "account": {
                     "apiKeySource": source
                 },
-                "options": { "phase": phase }
+                "options": { "phase": phase, "delegatedAuth": verified_plan(phase) }
             }));
             expected_codes.push("metered_api_key_source");
 
@@ -269,7 +362,7 @@ fn established_metered_sources_refuse_as_metered_and_beat_unrelated_missing_or_m
                     "apiProvider": "custom-unknown",
                     "apiKeySource": source
                 },
-                "options": { "phase": phase }
+                "options": { "phase": phase, "delegatedAuth": verified_plan(phase) }
             }));
             expected_codes.push("metered_api_key_source");
 
@@ -282,6 +375,7 @@ fn established_metered_sources_refuse_as_metered_and_beat_unrelated_missing_or_m
                 },
                 "options": {
                     "phase": phase,
+                    "delegatedAuth": verified_plan(phase),
                     "systemInit": { "apiKeySource": source }
                 }
             }));
@@ -291,6 +385,7 @@ fn established_metered_sources_refuse_as_metered_and_beat_unrelated_missing_or_m
                 "account": null,
                 "options": {
                     "phase": phase,
+                    "delegatedAuth": verified_plan(phase),
                     "systemInit": { "apiKeySource": source }
                 }
             }));
@@ -345,7 +440,7 @@ fn legacy_api_key_sources_and_open_token_sources_refuse_as_uncertain_not_metered
                     "subscriptionType": "max",
                     "apiKeySource": source
                 },
-                "options": { "phase": phase }
+                "options": { "phase": phase, "delegatedAuth": verified_plan(phase) }
             }));
             expected_codes.push("legacy_api_key_source");
 
@@ -357,6 +452,7 @@ fn legacy_api_key_sources_and_open_token_sources_refuse_as_uncertain_not_metered
                 },
                 "options": {
                     "phase": phase,
+                    "delegatedAuth": verified_plan(phase),
                     "systemInit": { "apiKeySource": source }
                 }
             }));
@@ -371,7 +467,7 @@ fn legacy_api_key_sources_and_open_token_sources_refuse_as_uncertain_not_metered
                     "tokenSource": source,
                     "apiKeySource": "none"
                 },
-                "options": { "phase": phase }
+                "options": { "phase": phase, "delegatedAuth": verified_plan(phase) }
             }));
             expected_codes.push("token_source_unverified");
         }
@@ -391,7 +487,7 @@ fn legacy_api_key_sources_and_open_token_sources_refuse_as_uncertain_not_metered
 }
 
 #[test]
-fn missing_conflicting_malformed_and_prototype_inputs_fail_closed() {
+fn missing_malformed_inherited_and_legacy_no_key_inputs_fail_closed() {
     let cases_with_expected: Vec<(Value, &str, &str)> = vec![
         // Missing or non-object account.
         (
@@ -431,25 +527,25 @@ fn missing_conflicting_malformed_and_prototype_inputs_fail_closed() {
             "api_provider_unrecognized",
             "uncertain",
         ),
-        // firstParty alone, none alone, or oauth alone without subscriptionType -> missing (never metered).
+        // The backend and ambiguous source labels cannot stand in for host verification.
         (
             json!({ "account": { "apiProvider": "firstParty" } }),
-            "subscription_evidence_missing",
+            "delegated_auth_missing",
             "missing",
         ),
         (
             json!({ "account": { "apiProvider": "firstParty", "apiKeySource": "none" } }),
-            "subscription_evidence_missing",
+            "delegated_auth_missing",
             "missing",
         ),
         (
             json!({ "account": { "apiProvider": "firstParty", "tokenSource": "none" } }),
-            "subscription_evidence_missing",
+            "delegated_auth_missing",
             "missing",
         ),
         (
             json!({ "account": { "apiProvider": "firstParty", "tokenSource": "oauth" } }),
-            "subscription_evidence_missing",
+            "delegated_auth_missing",
             "missing",
         ),
         // Unrecognized apiKeySource / systemInit.apiKeySource.
@@ -557,40 +653,7 @@ fn missing_conflicting_malformed_and_prototype_inputs_fail_closed() {
             "legacy_api_key_source",
             "uncertain",
         ),
-        // Malformed field types, empty subscriptionType, and invalid options.
-        (
-            json!({
-                "account": {
-                    "apiProvider": "firstParty",
-                    "subscriptionType": "",
-                    "tokenSource": "oauth"
-                }
-            }),
-            "account_evidence_malformed",
-            "uncertain",
-        ),
-        (
-            json!({
-                "account": {
-                    "apiProvider": "firstParty",
-                    "subscriptionType": "   ",
-                    "tokenSource": "oauth"
-                }
-            }),
-            "account_evidence_malformed",
-            "uncertain",
-        ),
-        (
-            json!({
-                "account": {
-                    "apiProvider": "firstParty",
-                    "subscriptionType": true,
-                    "tokenSource": "oauth"
-                }
-            }),
-            "account_evidence_malformed",
-            "uncertain",
-        ),
+        // Malformed source fields and invalid options.
         (
             json!({
                 "account": {
@@ -676,12 +739,25 @@ const spoofed = Object.create({
   tokenSource: "oauth",
   apiKeySource: "none",
 });
-process.stdout.write(JSON.stringify(mod.classifySubscriptionPreflight(spoofed)));
+const verified = { phase: "open", source: "native_claude_plan", binding: "matched" };
+const inherited = mod.classifySubscriptionPreflight(spoofed, { delegatedAuth: verified });
+const account = { apiProvider: "firstParty", delegatedAuth: verified };
+const accountSupplied = mod.classifySubscriptionPreflight(account);
+const inheritedVerification = mod.classifySubscriptionPreflight(account, {
+  delegatedAuth: Object.create(verified),
+});
+process.stdout.write(JSON.stringify({ inherited, accountSupplied, inheritedVerification }));
 "#;
     let proto_res = run_classifier_script(proto_script, &json!({}));
-    assert_eq!(proto_res["decision"], "refuse");
-    assert_eq!(proto_res["code"], "api_provider_missing");
-    assert_eq!(proto_res["category"], "missing");
+    assert_eq!(proto_res["inherited"]["code"], "api_provider_missing");
+    assert_eq!(
+        proto_res["accountSupplied"]["code"],
+        "delegated_auth_missing"
+    );
+    assert_eq!(
+        proto_res["inheritedVerification"]["code"],
+        "delegated_auth_unverified"
+    );
 }
 
 #[test]
@@ -727,6 +803,18 @@ const refusedUnknownSecrets = mod.classifySubscriptionPreflight(
   { phase: "resume", systemInit: { apiKeySource: "fixture-init-SENTINEL" } },
 );
 
+const verified = mod.classifySubscriptionPreflight(
+  trapIdentifiers({ apiProvider: "firstParty", subscriptionType: "fixture-plan-SENTINEL" }),
+  {
+    delegatedAuth: {
+      phase: "open", source: "native_claude_plan", binding: "matched",
+      get credentials() { throw new Error("forbidden access to credentials"); },
+      get accountId() { throw new Error("forbidden access to identity"); },
+    },
+    get rate_limit_event() { throw new Error("forbidden access to credit state"); },
+  },
+);
+
 const refusedMetered = mod.classifySubscriptionPreflight(
   trapIdentifiers({
     apiProvider: "firstParty",
@@ -737,12 +825,13 @@ const refusedMetered = mod.classifySubscriptionPreflight(
   { phase: "resume" },
 );
 
-process.stdout.write(JSON.stringify({ unverifiable, refusedUnknownSecrets, refusedMetered }));
+process.stdout.write(JSON.stringify({ verified, unverifiable, refusedUnknownSecrets, refusedMetered }));
 "#;
 
     let output = run_classifier_script(script, &json!({}));
+    assert_eq!(output["verified"]["decision"], "allow");
     assert_eq!(output["unverifiable"]["decision"], "refuse");
-    assert_eq!(output["unverifiable"]["code"], "billing_mode_unverifiable");
+    assert_eq!(output["unverifiable"]["code"], "delegated_auth_missing");
     assert_eq!(output["refusedUnknownSecrets"]["decision"], "refuse");
     assert_eq!(
         output["refusedUnknownSecrets"]["code"],

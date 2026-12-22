@@ -233,33 +233,50 @@ class TrustedTests(unittest.TestCase):
                 ("prepared", "resume-control", False),
             )
         stream = ["--input-format", "stream-json", "--output-format", "stream-json"]
-        turn = {"terminalStatus": "Completed", "driverWaitObserved": True}
-        seed = {
-            "events": [{"event": "spawn", "args": stream}],
-            "allWaited": True,
-            "children": 1,
-        }
+        seed_events = [
+            {"event": "spawn", "args": stream, "envKeys": []},
+            {"event": "wire", "command": "open", "success": True},
+            {"event": "native_user_frame"},
+            {"event": "native_init", "ownedApiKeySource": True},
+        ]
+        seed = {"events": seed_events, "allWaited": True, "children": 1}
         result = {
             **seed,
-            **turn,
+            "terminalStatus": "Completed",
+            "driverWaitObserved": True,
             "driverWaitCode": 0,
-            "events": [{"event": "spawn", "args": [*stream, "--resume", "owned"]}],
-            "resumedTurn": turn,
-            "seedObservation": seed,
-            "requests": [
-                {"phase": "seed", "hasSeed": True, "hasPrompt": False},
-                {"phase": "turn", "hasSeed": True, "hasPrompt": True},
+            "events": [
+                {
+                    "event": "spawn",
+                    "args": [*stream, "--resume", "owned"],
+                    "envKeys": [],
+                },
+                *seed_events[1:],
             ],
+            "resumedTurn": {
+                "refusal": "swallowtail.claude-agent.sdk.resume_account_mismatch",
+                "driverWaitObserved": True,
+            },
+            "seedObservation": seed,
+            "requests": [{"phase": "seed", "hasSeed": True, "hasPrompt": False}],
         }
-        T.assert_resume_control(result)
+        receipt = T.assert_resume_control(result)
+        self.assertEqual(receipt["requests"], result["requests"])
 
         for change, message in (
-            (lambda row: row["requests"][1].update(phase="open"), "dispatch ordering"),
-            (lambda row: row["requests"][1].update(hasSeed=False), "dispatch ordering"),
+            (
+                lambda row: row["requests"].append({"phase": "open"}),
+                "dispatch ordering",
+            ),
+            (lambda row: row["events"].pop(2), "seed/resume lifecycle"),
             (lambda row: row["events"][0].update(args=stream), "seed/resume lifecycle"),
             (
                 lambda row: row["seedObservation"].update(allWaited=False),
                 "seed/resume lifecycle",
+            ),
+            (
+                lambda row: row["resumedTurn"].update(refusal="other"),
+                "first-turn check",
             ),
         ):
             with (

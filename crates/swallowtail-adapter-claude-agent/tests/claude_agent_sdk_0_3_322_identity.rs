@@ -231,18 +231,18 @@ fn frozen_hops_still_qualify_and_the_unpublished_320_pair_does_not() {
 
 #[test]
 fn maintained_pair_map_retains_the_frozen_published_hops() {
-    let last = ClaudeAgentSdkPackageNativePair::MAINTAINED
+    let last = ClaudeAgentSdkPackageNativePair::maintained()
         .last()
         .copied()
         .unwrap();
     assert_eq!(last.package_version(), CLAUDE_AGENT_SDK_VERSION);
     assert_eq!(last.native_version(), CLAUDE_AGENT_SDK_NATIVE_VERSION);
-    for pair in ClaudeAgentSdkPackageNativePair::MAINTAINED {
+    for pair in ClaudeAgentSdkPackageNativePair::maintained() {
         assert_ne!(pair.package_version(), "0.3.320");
     }
     for hop in HOP_VERSIONS {
         assert!(
-            ClaudeAgentSdkPackageNativePair::MAINTAINED
+            ClaudeAgentSdkPackageNativePair::maintained()
                 .iter()
                 .any(|pair| pair.package_version() == hop)
         );

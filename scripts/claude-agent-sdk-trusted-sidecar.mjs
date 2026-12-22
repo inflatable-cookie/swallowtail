@@ -12,7 +12,7 @@ function saveObservation(value) {
   writeFileSync(next, JSON.stringify(value));
   renameSync(next, config.observation);
 }
-function observeMcpStatus(stream) {
+function observeNativeOutput(stream, observe) {
   let pending = "";
   const push = stream.push;
   stream.push = function (chunk, encoding) {
@@ -24,22 +24,42 @@ function observeMcpStatus(stream) {
       pending = pending.slice(end + 1);
       let record;
       try { record = JSON.parse(line); } catch { continue; }
-      const rows = record?.response?.response?.mcpServers;
-      if (!Array.isArray(rows)) continue;
-      const shape = rows.map((row) => ({
-        selected: row?.name === "fixture",
-        keys: Object.keys(row ?? {}).sort(),
-        status: ["connected", "pending", "failed", "disabled", "needs-auth"].includes(row?.status)
-          ? row.status : "other",
-      }));
-      events.push({event:"native_mcp_status", rows:shape});
-      // A rejected open can stop the sidecar before its exit observer runs.
-      saveObservation({events});
+      observe(record);
     }
     if (pending.length > 1048576) pending = "";
     return push.call(this, chunk, encoding);
   };
 }
+function observeMcpStatus(record) {
+  const rows = record?.response?.response?.mcpServers;
+  if (!Array.isArray(rows)) return;
+  const shape = rows.map((row) => ({
+    selected: row?.name === "fixture",
+    keys: Object.keys(row ?? {}).sort(),
+    status: ["connected", "pending", "failed", "disabled", "needs-auth"].includes(row?.status)
+      ? row.status : "other",
+  }));
+  events.push({event:"native_mcp_status", rows:shape});
+  // A rejected open can stop the sidecar before its exit observer runs.
+  saveObservation({events});
+}
+
+function observeResumeInput(stream) {
+  let pending = "";
+  const write = stream.write;
+  stream.write = function (chunk, ...args) {
+    pending += chunk.toString();
+    let end;
+    while ((end = pending.indexOf("\n")) !== -1) {
+      const line = pending.slice(0, end);
+      pending = pending.slice(end + 1);
+      if (JSON.parse(line).type === "user") events.push({event:"native_user_frame"});
+    }
+    if (pending.length > 1048576) pending = "";
+    return write.call(this, chunk, ...args);
+  };
+}
+
 const originalSpawn = cp.spawn;
 cp.spawn = (command, args, options) => {
   if (command !== config.native) throw new Error("unexpected sidecar child");
@@ -48,7 +68,15 @@ cp.spawn = (command, args, options) => {
     ANTHROPIC_API_KEY: "owned-fixture-key",
     ANTHROPIC_BASE_URL: config.environment.ANTHROPIC_BASE_URL,
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1" } });
-  if (config.case.startsWith("mcp-")) observeMcpStatus(child.stdout);
+  if (config.case.startsWith("mcp-")) observeNativeOutput(child.stdout, observeMcpStatus);
+  if (config.case === "resume-control") {
+    observeResumeInput(child.stdin);
+    observeNativeOutput(child.stdout, (record) => {
+      if (record.type === "system" && record.subtype === "init") {
+        events.push({event:"native_init", ownedApiKeySource: record.apiKeySource === "ANTHROPIC_API_KEY"});
+      }
+    });
+  }
   const observed = { child, closed: false, exited: false, stderr: "" };
   child.once("exit", (code, signal) => {
     observed.exited = true;

@@ -177,3 +177,19 @@ The authenticated Bovine registered-tool tuple remains scoped to the
 accepted [Research 301](../../research/301-claude-sdk-registered-tool-live-acceptance.md)
 observation. Requalifying it on 0.3.337 requires a separately authorized
 live run.
+
+## SDK 0.3.356 candidate originals
+
+[Research 516](../../research/516-claude-agent-sdk-0-3-356-identity.md) binds
+the 15 candidates after `0.3.337`. The runner retains the separate `.317`
+workspace and `.337` boundary controls on their frozen identities.
+
+The first [Linux x64 job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51185623377/job/158091237805)
+ran checkout `0c3dc70260e4c88e3c92373394012a22f314feec` against Node
+`22.23.3` in the Trixie network-none container. All 165 restricted
+lifecycle cases passed. The job failed its three supplemental resume cases
+(`.341`, `.348`, `.356`) because the fixture expected completion after
+the prepared adapter's first-turn check returned `resume_account_mismatch`.
+The peer uses a dummy API key and provides no plan-account continuity evidence.
+Artifact `17599669606` has SHA-256
+`600f50a31b02aee62ef043c7f9cd10871c292e664345b540756112a74f647eaa`.

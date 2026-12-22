@@ -245,17 +245,21 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
                 .with_deadline(deadline),
                 services.clone(),
             )
-            .await
-            .expect("actual resumed prompt");
-        let mut resumed_turn = observe_turn(
-            turn,
-            config,
-            case,
-            deadline,
-            local.deadline_after(Duration::from_secs(1)),
-            &services,
-        )
-        .await;
+            .await;
+        let mut resumed_turn = match turn {
+            Ok(turn) => {
+                observe_turn(
+                    turn,
+                    config,
+                    case,
+                    deadline,
+                    local.deadline_after(Duration::from_secs(1)),
+                    &services,
+                )
+                .await
+            }
+            Err(error) => json!({"refusal":error.diagnostic().code()}),
+        };
         let cleanup = Box::new(resumed)
             .close(
                 SessionCleanupRequest::new(local.deadline_after(Duration::from_secs(5))),

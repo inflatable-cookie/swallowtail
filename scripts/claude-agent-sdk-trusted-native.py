@@ -988,40 +988,70 @@ def qualification_cases(scope, version=None):
 def assert_resume_control(result):
     if result.get("driverWaitCode") != 0:
         raise ValueError("resume control driver failed: " + result["driverStderr"])
-    resumed = result.get("resumedTurn", {})
+    resumed = result["resumedTurn"]
+    if (
+        result.get("terminalStatus") != "Completed"
+        or resumed.get("refusal")
+        != "swallowtail.claude-agent.sdk.resume_account_mismatch"
+    ):
+        raise ValueError(
+            "owned-key resume must refuse at the prepared first-turn check"
+        )
     checkpoints = (result["seedObservation"], result)
+    init_before_user = []
     for index, (checkpoint, turn) in enumerate(zip(checkpoints, (result, resumed))):
-        args = [
-            event["args"] for event in checkpoint["events"] if event["event"] == "spawn"
+        events = checkpoint["events"]
+        spawns = [event for event in events if event["event"] == "spawn"]
+        opens = [
+            i
+            for i, event in enumerate(events)
+            if event.get("command") == "open" and event.get("success") is True
         ]
+        frames = [
+            i for i, event in enumerate(events) if event["event"] == "native_user_frame"
+        ]
+        inits = [
+            i
+            for i, event in enumerate(events)
+            if event["event"] == "native_init"
+            and event.get("ownedApiKeySource") is True
+        ]
+        args = spawns[0]["args"] if len(spawns) == 1 else []
         if (
-            len(args) != 1
-            or ("--resume" in args[0]) != (index == 1)
+            not args
+            or ("--resume" in args) != (index == 1)
             or not all(
-                flag in args[0] and args[0][args[0].index(flag) + 1] == "stream-json"
+                [flag, "stream-json"] in [args[i : i + 2] for i in range(len(args) - 1)]
                 for flag in ("--input-format", "--output-format")
             )
-            or "--allow-account-switch" in args[0]
-            or "--fork-session" in args[0]
+            or "--allow-account-switch" in args
+            or "--fork-session" in args
+            or "CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG" in spawns[0]["envKeys"]
+            or len(opens) != 1
+            or len(frames) != 1
+            or len(inits) != 1
+            or opens[0] >= frames[0]
             or checkpoint.get("allWaited") is not True
             or checkpoint.get("children") != 1
-            or turn.get("terminalStatus") != "Completed"
             or turn.get("driverWaitObserved") is not True
         ):
             raise ValueError("prepared stream-json seed/resume lifecycle")
+        init_before_user.append(inits[0] < frames[0])
     requests = result["requests"]
-    if (
-        any(row["phase"] == "open" for row in requests)
-        or not any(
-            row["phase"] == "seed" and row["hasSeed"] and not row["hasPrompt"]
-            for row in requests
-        )
-        or not any(
-            row["phase"] == "turn" and row["hasSeed"] and row["hasPrompt"]
-            for row in requests
-        )
+    if any(row["phase"] == "open" for row in requests) or not any(
+        row["phase"] == "seed" and row["hasSeed"] and not row["hasPrompt"]
+        for row in requests
     ):
         raise ValueError("seed/resume dispatch ordering at owned peer")
+    return {
+        "classification": "adapter-refused-owned-api-key-on-first-turn",
+        "refusal": resumed["refusal"],
+        "requests": requests,
+        "seedInitBeforeUserFrame": init_before_user[0],
+        "resumeInitBeforeUserFrame": init_before_user[1],
+        "nativeWaitObserved": True,
+        "driverWaitObserved": True,
+    }
 
 
 def assert_current_prepared(result, row):
@@ -1319,12 +1349,7 @@ def originals(work, inside=False):
                     lifecycle=lifecycle,
                 )
                 if name == "resume-control":
-                    assert_resume_control(result)
-                    result["resumeControl"] = {
-                        "classification": "owned-loopback-routing-only",
-                        "requests": result["requests"],
-                        "terminalStatus": result["resumedTurn"]["terminalStatus"],
-                    }
+                    result["resumeControl"] = assert_resume_control(result)
                 else:
                     assert_case(result, version, driver)
                     if scope == CURRENT_SCOPE and driver == "prepared":

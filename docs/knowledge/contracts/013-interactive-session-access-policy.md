@@ -392,7 +392,9 @@ reload. The effective configuration must match the host's reviewed startup
 configuration, including an explicit model from session flags, `never`
 approval, workspace-write with no extra roots or temp exceptions, denied
 network, disabled search, hooks, apps and plugins, and explicitly disabled MCP
-entries. Unknown or unreviewed settings and inherited model selection block
+entries. Repository recognition accepts the implicit marker or the pinned
+release's explicit singleton `[".git"]` default. Other marker lists are
+refused. Unknown or unreviewed settings and inherited model selection block
 admission. This inspection assumes the host has already controlled startup
 inputs and config layers. It cannot undo effects of starting a process with
 ambient settings.
@@ -402,9 +404,11 @@ approved enabled repository descriptors. The initial scope covers root
 `.agents/skills/<name>/SKILL.md` and a single direct directory link from
 `.agents/skills/<name>` to in-root `system/skills/<name>`. The provider must
 report the canonical descriptor. Relative references are explicit host-selected
-inputs, resolved beneath that canonical skill directory. Reject duplicate,
-escaped, retargeted, dangling or unverifiable entries. Bound path depth and
-length, descriptor and reference counts, text size, and RPC waits.
+inputs, resolved beneath that canonical skill directory. Parent traversal
+is refused even when its destination stays within the leased repository.
+Reject duplicate, escaped, retargeted, dangling or unverifiable entries.
+Bound path depth and length, descriptor and reference counts, text size,
+and RPC waits.
 
 This profile accepts descriptor-only skills. Verify the absence of
 `agents/openai.yaml` under the canonical skill directory before and after

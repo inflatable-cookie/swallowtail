@@ -3,11 +3,8 @@ use super::{
     skill_row, skills_changed, write, write_skill,
 };
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
-use std::env;
-use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::thread::{self, JoinHandle};
@@ -16,29 +13,16 @@ use std::time::{Duration, Instant};
 const RPC_TIMEOUT: Duration = Duration::from_secs(45);
 const MAX_FRAME_BYTES: u64 = 256 * 1024;
 
-// Independent guard for this test process. Keep the fixture, pinned executable
-// and system runtime available. The app-server must succeed inside the guard.
-const GUARD: &str = r#"(version 1)
-(allow default)
-(deny network*)
-(deny mach-lookup (global-name "com.apple.securityd") (global-name "com.apple.secd"))
-(deny file-read-data
-    (subpath (param "HOST_HOME"))
-    (subpath "/Users") (subpath "/Library") (subpath "/private/var/root")
-    (subpath "/opt") (subpath "/usr/local") (subpath "/Volumes")
-    (subpath "/private/etc/codex"))
-(allow file-read-data (subpath (param "ROOT")) (literal (param "ARTIFACT")))
-(deny file-write*)
-(allow file-write* (subpath (param "ROOT")) (literal "/dev/null"))
-"#;
+#[path = "offline.rs"]
+mod offline;
+use offline::{
+    ARTIFACT_0179, DIGEST_0179, SANDBOX_EXEC, VERSION_0179, guarded_arguments,
+    isolated_environment, pinned_artifact,
+};
 
 #[test]
 fn native_workspace_context_on_codex_0_179_0() {
-    run_pinned_probe(
-        "0.179.0",
-        "SWALLOWTAIL_CODEX_WORKSPACE_0179",
-        "dff4bebb18d09865a49a8175b4872cbeebeef752e60cdce0d061fa94ad5ab7bf",
-    );
+    run_pinned_probe(VERSION_0179, ARTIFACT_0179, DIGEST_0179);
 }
 
 #[test]
@@ -51,29 +35,9 @@ fn native_workspace_context_on_codex_0_174_0() {
 }
 
 fn run_pinned_probe(version: &str, variable: &str, digest: &str) {
-    let Some(artifact) = env::var_os(variable) else {
-        eprintln!("{variable} is unset. No native {version} probe ran.");
+    let Some(artifact) = pinned_artifact(version, variable, digest) else {
         return;
     };
-    let artifact = PathBuf::from(artifact)
-        .canonicalize()
-        .expect("pinned binary path");
-    let mut hasher = Sha256::new();
-    let mut executable = BufReader::new(File::open(&artifact).expect("open pinned artifact"));
-    loop {
-        let bytes = executable.fill_buf().expect("read pinned artifact");
-        if bytes.is_empty() {
-            break;
-        }
-        hasher.update(bytes);
-        let length = bytes.len();
-        executable.consume(length);
-    }
-    assert_eq!(
-        hex::encode(hasher.finalize()),
-        digest,
-        "pinned {version} bytes"
-    );
     prove_workspace_context(version, &artifact);
     eprintln!("Pinned Codex {version} workspace context observed offline.");
 }
@@ -254,33 +218,16 @@ struct NativeServer {
 
 impl NativeServer {
     fn start(fixture: &Workspace, artifact: &Path) -> Self {
-        let guard_path = fixture.root.join("guard.sb");
-        write(&guard_path, GUARD);
-        let host_home = PathBuf::from(env::var_os("HOME").expect("resolve host home for guard"))
-            .canonicalize()
-            .expect("canonical host home");
-
-        let mut child = Command::new("/usr/bin/sandbox-exec")
-            .arg("-D")
-            .arg(format!("ROOT={}", fixture.root.display()))
-            .arg("-D")
-            .arg(format!("ARTIFACT={}", artifact.display()))
-            .arg("-D")
-            .arg(format!("HOST_HOME={}", host_home.display()))
-            .arg("-f")
-            .arg(guard_path)
-            .arg(artifact)
+        let mut child = Command::new(SANDBOX_EXEC)
+            .args(guarded_arguments(&fixture.root, artifact))
             .args(["app-server", "--listen", "stdio://"])
             .current_dir(&fixture.repo)
             .env_clear()
-            .env("HOME", &fixture.home)
-            .env("CODEX_HOME", &fixture.codex_home)
-            .env("TMPDIR", &fixture.tmp)
-            .env("PATH", "/usr/bin:/bin")
-            .env("SHELL", "/bin/sh")
-            .env("USER", "offline-fixture")
-            .env("LOGNAME", "offline-fixture")
-            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .envs(isolated_environment(
+                &fixture.home,
+                &fixture.codex_home,
+                &fixture.tmp,
+            ))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())

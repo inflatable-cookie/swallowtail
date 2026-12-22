@@ -354,6 +354,16 @@ inputs, resolved beneath that canonical skill directory. Reject duplicate,
 escaped, retargeted, dangling or unverifiable entries. Bound path depth and
 length, descriptor and reference counts, text size, and RPC waits.
 
+This profile accepts descriptor-only skills. Verify the absence of
+`agents/openai.yaml` under the canonical skill directory before and after
+discovery and again before use or resume. Refuse a present file or an
+unverifiable path, including a linked `agents` directory. Codex can load tool
+dependencies and invocation policy from that file. Independently refuse list
+rows with tool dependencies, interface or plugin metadata, or unknown fields.
+An omitted or null dependency field and an explicit empty tools list carry
+no dependency authority. [Pinned skill loader](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/ext/skills/src/loader/discovery.rs#L182-L206),
+[pinned list projection](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server/src/request_processors/catalog_processor.rs#L20-L64).
+
 Capture local file identity and bounded text fingerprints through the lease
 before and after discovery. Before any use or resume, repeat the check against
 the original snapshot, including a fresh config read and list. The
@@ -368,7 +378,8 @@ Discovery refuses paths or totals outside its bounded instruction profile.
 Existing thread evidence can be checked for the exact cwd, one runtime root
 and ordered `instructionSources`. These sources report provenance. They supply
 no evidence of prompt delivery, invocation, native relative-resource use or
-model compliance.
+model compliance. Session admission must check the effective thread approval
+and sandbox policy separately.
 
 The component creates no provider trust and grants no capability. The host
 must independently confine native filesystem and process access and keep the

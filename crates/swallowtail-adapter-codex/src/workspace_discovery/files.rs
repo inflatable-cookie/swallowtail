@@ -1,4 +1,7 @@
-use super::{MAX_REFERENCES, MAX_SKILLS, SkillLocation, WorkspaceBinding, path_refused};
+use super::{
+    MAX_REFERENCES, MAX_SKILLS, SkillLocation, WorkspaceBinding, path_refused,
+    skill_metadata_refused,
+};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs::{self, Metadata};
@@ -190,6 +193,7 @@ impl WorkspaceFiles {
                 .map_err(|_| path_refused())?;
             self.directories
                 .extend(check_directories(binding.root, relative)?);
+            require_no_skill_metadata(&directory)?;
             let descriptor = directory.join("SKILL.md");
             if !self.capture_file(binding, io, &descriptor).await?.1 {
                 return Err(path_refused());
@@ -241,6 +245,17 @@ impl WorkspaceFiles {
         );
         Ok((bytes, !value.trim().is_empty()))
     }
+}
+
+fn require_no_skill_metadata(directory: &Path) -> Result<(), RuntimeFailure> {
+    let agents = directory.join("agents");
+    let Some(metadata) = optional_metadata(&agents)? else {
+        return Ok(());
+    };
+    if !metadata.is_dir() || optional_metadata(&agents.join("openai.yaml"))?.is_some() {
+        return Err(skill_metadata_refused());
+    }
+    Ok(())
 }
 
 fn check_directories(root: &Path, relative: &Path) -> Result<Vec<(u64, u64)>, RuntimeFailure> {

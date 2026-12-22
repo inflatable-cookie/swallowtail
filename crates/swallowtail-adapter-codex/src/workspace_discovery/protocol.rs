@@ -7,6 +7,23 @@ use swallowtail_runtime::RuntimeFailure;
 
 const MAX_TEXT_BYTES: usize = 1024;
 const MAX_INSTRUCTION_BYTES: u64 = 64 * 1024;
+const SKILL_ROW_FIELDS: &[&str] = &[
+    "name",
+    "description",
+    "shortDescription",
+    "path",
+    "scope",
+    "enabled",
+    "dependencies",
+    "interface",
+    "pluginId",
+];
+
+#[derive(PartialEq, Eq)]
+pub(super) struct SkillDescription {
+    full: String,
+    short: Option<String>,
+}
 
 pub(super) fn check_config(
     reviewed: &Value,
@@ -58,7 +75,7 @@ pub(super) fn check_list(
     cwd: &Path,
     descriptors: &BTreeMap<String, PathBuf>,
     result: &Value,
-) -> Result<BTreeMap<String, String>, RuntimeFailure> {
+) -> Result<BTreeMap<String, SkillDescription>, RuntimeFailure> {
     let Some([entry]) = result["data"].as_array().map(Vec::as_slice) else {
         return Err(list_refused());
     };
@@ -71,23 +88,54 @@ pub(super) fn check_list(
     }
     let mut descriptions = BTreeMap::new();
     for row in rows {
+        check_row_metadata(row)?;
         let name = row["name"].as_str().ok_or_else(list_refused)?;
         let path = descriptors.get(name).ok_or_else(list_refused)?;
         let description = row["description"]
             .as_str()
             .filter(|value| bounded_text(value))
             .ok_or_else(list_refused)?;
+        let short = match &row["shortDescription"] {
+            Value::Null => None,
+            Value::String(text) if bounded_text(text) => Some(text.clone()),
+            _ => return Err(list_refused()),
+        };
         if row["scope"] != "repo"
             || row["enabled"] != true
             || !path_matches(&row["path"], path)
             || descriptions
-                .insert(name.to_owned(), description.to_owned())
+                .insert(
+                    name.to_owned(),
+                    SkillDescription {
+                        full: description.to_owned(),
+                        short,
+                    },
+                )
                 .is_some()
         {
             return Err(list_refused());
         }
     }
     Ok(descriptions)
+}
+
+fn check_row_metadata(row: &Value) -> Result<(), RuntimeFailure> {
+    let fields = row.as_object().ok_or_else(list_refused)?;
+    let dependencies = &row["dependencies"];
+    let no_dependencies = dependencies.is_null()
+        || dependencies.as_object().is_some_and(|object| {
+            object.len() == 1 && object.get("tools").is_some_and(empty_array)
+        });
+    if !no_dependencies
+        || !row["interface"].is_null()
+        || !row["pluginId"].is_null()
+        || fields
+            .keys()
+            .any(|key| !SKILL_ROW_FIELDS.contains(&key.as_str()))
+    {
+        return Err(super::skill_metadata_refused());
+    }
+    Ok(())
 }
 
 pub(super) fn check_instruction_sources(

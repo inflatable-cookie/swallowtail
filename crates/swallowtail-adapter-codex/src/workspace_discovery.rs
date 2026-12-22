@@ -56,7 +56,7 @@ pub(crate) struct WorkspaceDiscovery<'a> {
 struct Snapshot {
     generation: u64,
     files: WorkspaceFiles,
-    descriptions: BTreeMap<String, String>,
+    descriptions: BTreeMap<String, protocol::SkillDescription>,
 }
 
 impl<'a> WorkspaceDiscovery<'a> {
@@ -196,6 +196,13 @@ fn path_refused() -> RuntimeFailure {
     failure(
         "swallowtail.codex.workspace_discovery.path",
         "Codex workspace path or leased file could not be verified",
+    )
+}
+
+fn skill_metadata_refused() -> RuntimeFailure {
+    failure(
+        "swallowtail.codex.workspace_discovery.skill_metadata",
+        "Codex workspace discovery requires descriptor-only skills without tool dependencies",
     )
 }
 

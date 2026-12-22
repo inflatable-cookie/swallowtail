@@ -142,9 +142,13 @@ impl Fixture {
             "skills": [{
                 "name": SKILL,
                 "description": "Synthetic descriptor.",
+                "shortDescription": null,
                 "scope": "repo",
                 "enabled": true,
-                "path": self.target.join("SKILL.md")
+                "path": self.target.join("SKILL.md"),
+                "dependencies": null,
+                "interface": null,
+                "pluginId": null
             }]
         }]})
     }
@@ -161,6 +165,15 @@ impl Fixture {
         &self,
         config: Value,
         list: Value,
+        invalidate_on_list: Option<usize>,
+    ) -> ScriptedProcess {
+        self.peer_with_lists(config, vec![list], invalidate_on_list)
+    }
+
+    fn peer_with_lists(
+        &self,
+        config: Value,
+        replies: Vec<Value>,
         invalidate_on_list: Option<usize>,
     ) -> ScriptedProcess {
         let cwd = self.cwd.clone();
@@ -182,7 +195,9 @@ impl Fixture {
                                 b"{\"method\":\"skills/changed\",\"params\":{}}\n".to_vec(),
                             );
                         }
-                        &list
+                        replies
+                            .get(count - 1)
+                            .unwrap_or_else(|| replies.last().unwrap())
                     }
                     other => panic!("unexpected RPC {other}"),
                 };
@@ -335,6 +350,7 @@ fn empty_override_shadows_nested_instructions_for_a_plain_repo_skill() {
     fs::write(fixture.cwd.join("AGENTS.override.md"), " \n").unwrap();
     let mut list = fixture.list_reply();
     list["data"][0]["skills"][0]["path"] = json!(fixture.entry.join("SKILL.md"));
+    list["data"][0]["skills"][0]["dependencies"] = json!({"tools": []});
     let mut instructions = fixture.instructions();
     instructions["instructionSources"] = json!([fixture.root.join("AGENTS.md")]);
     let process = Arc::new(fixture.peer(fixture.config_reply(), list, None));
@@ -434,6 +450,93 @@ fn refuses_list_errors_wrong_cwd_unrelated_path_and_invalid_scope() {
 }
 
 #[test]
+fn refuses_authority_bearing_skill_rows_during_discovery_and_revalidation() {
+    let cases = [
+        (
+            "dependencies",
+            json!({"tools": [{
+                "type": "mcp",
+                "value": "fixture",
+                "transport": "streamable_http",
+                "url": "https://fixture.invalid/mcp"
+            }]}),
+        ),
+        ("dependencies", json!({"tools": [], "unknown": true})),
+        ("dependencies", json!({"tools": null})),
+        ("interface", json!({"defaultPrompt": "Synthetic prompt."})),
+        ("pluginId", json!("fixture-plugin")),
+        ("policy", json!({"allowImplicitInvocation": true})),
+    ];
+    for (field, value) in cases {
+        for revalidate in [false, true] {
+            let fixture = Fixture::new();
+            let mut rejected = fixture.list_reply();
+            rejected["data"][0]["skills"][0][field] = value.clone();
+            let replies = if revalidate {
+                vec![fixture.list_reply(), rejected]
+            } else {
+                vec![rejected]
+            };
+            let process = Arc::new(fixture.peer_with_lists(fixture.config_reply(), replies, None));
+            let connection = RpcConnection::new(process.clone(), fixture.services.clone());
+            let refs = [Path::new(REFERENCE)];
+            let skills = selection(&refs);
+            block_on(async {
+                let work = async {
+                    let discovered = WorkspaceDiscovery::discover(
+                        &connection,
+                        fixture.binding(&skills),
+                        deadline(),
+                    )
+                    .await;
+                    if revalidate {
+                        refused(
+                            discovered.unwrap().revalidate(deadline(), None).await,
+                            "skill_metadata",
+                        );
+                    } else {
+                        refused(discovered, "skill_metadata");
+                    }
+                    process.close_output();
+                };
+                futures_util::join!(work, connection.clone().pump());
+            });
+            assert_eq!(
+                process.written_stdin().len(),
+                if revalidate { 4 } else { 2 }
+            );
+            fixture.release();
+        }
+    }
+}
+
+#[test]
+fn refuses_existing_skill_metadata_before_rpc() {
+    let fixture = Fixture::new();
+    let agents = fixture.target.join("agents");
+    fs::create_dir(&agents).unwrap();
+    fs::write(
+        agents.join("openai.yaml"),
+        "policy:\n  allow_implicit_invocation: false\n",
+    )
+    .unwrap();
+    let process = Arc::new(ScriptedProcess::new());
+    let connection = RpcConnection::new(process.clone(), fixture.services.clone());
+    let refs = [Path::new(REFERENCE)];
+    let skills = selection(&refs);
+    refused(
+        block_on(WorkspaceDiscovery::discover(
+            &connection,
+            fixture.binding(&skills),
+            deadline(),
+        )),
+        "skill_metadata",
+    );
+    assert!(process.written_stdin().is_empty());
+    fixture.release();
+}
+
+#[test]
 fn refuses_unsafe_or_unreviewed_effective_settings_before_skills_list() {
     for case in [
         "model",
@@ -522,6 +625,10 @@ fn refuses_stale_references_and_link_drift_without_watcher_notification() {
         ("retarget", "path"),
         ("replace", "stale"),
         ("instruction", "stale"),
+        ("metadata", "skill_metadata"),
+        ("metadata_directory_link", "skill_metadata"),
+        ("nested_repository", "path"),
+        ("hard_linked_descriptor", "path"),
     ] {
         let fixture = Fixture::new();
         let process = Arc::new(fixture.peer(fixture.config_reply(), fixture.list_reply(), None));
@@ -557,6 +664,30 @@ fn refuses_stale_references_and_link_drift_without_watcher_notification() {
                     "instruction" => {
                         fs::remove_file(fixture.cwd.join("AGENTS.override.md")).unwrap()
                     }
+                    "metadata" => {
+                        let agents = fixture.target.join("agents");
+                        fs::create_dir(&agents).unwrap();
+                        fs::write(
+                            agents.join("openai.yaml"),
+                            "policy:\n  allow_implicit_invocation: false\n",
+                        )
+                        .unwrap();
+                    }
+                    "metadata_directory_link" => {
+                        symlink(
+                            fixture.target.join("missing"),
+                            fixture.target.join("agents"),
+                        )
+                        .unwrap();
+                    }
+                    "nested_repository" => fs::create_dir(fixture.cwd.join(".git")).unwrap(),
+                    "hard_linked_descriptor" => {
+                        fs::hard_link(
+                            fixture.target.join("SKILL.md"),
+                            fixture.root.join("linked.md"),
+                        )
+                        .unwrap();
+                    }
                     _ => unreachable!(),
                 }
                 refused(
@@ -572,4 +703,27 @@ fn refuses_stale_references_and_link_drift_without_watcher_notification() {
         assert_eq!(process.written_stdin().len(), 2);
         fixture.release();
     }
+}
+
+#[test]
+fn refuses_revalidation_after_connection_closes() {
+    let fixture = Fixture::new();
+    let process = Arc::new(fixture.peer(fixture.config_reply(), fixture.list_reply(), None));
+    let connection = RpcConnection::new(process.clone(), fixture.services.clone());
+    let refs = [Path::new(REFERENCE)];
+    let skills = selection(&refs);
+    let discovery = block_on(async {
+        let work = async {
+            let discovery =
+                WorkspaceDiscovery::discover(&connection, fixture.binding(&skills), deadline())
+                    .await
+                    .unwrap();
+            process.close_output();
+            discovery
+        };
+        futures_util::join!(work, connection.clone().pump()).0
+    });
+    refused(block_on(discovery.revalidate(deadline(), None)), "stale");
+    assert_eq!(process.written_stdin().len(), 2);
+    fixture.release();
 }

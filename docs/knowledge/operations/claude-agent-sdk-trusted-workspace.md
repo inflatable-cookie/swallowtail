@@ -33,27 +33,32 @@ including continuation on credits or a stop during a turn, retry or resume.
 Swallowtail adds no balance query, consent prompt, credit purchase or
 activation, settings mutation, or account, model or route fallback.
 
-Before the first prompt on each open or resume, require both a first-party
-SDK backend and positive host verification of the native login actually used
-by the exact prepared launch. Under [Contract 017's delegated authentication
-boundary](../contracts/017-provider-owned-session-load-replay-and-host-containment.md#delegated-authentication-and-sign-in),
-bind the host verification to the current delegated lease's scope, reference
-and endpoint audience and to the selected account binding. On resume compare
-against the account bound at open. Refuse missing, stale or conflicting
-verification, direct API-key or Console auth, cloud or gateway auth, and
-account drift. Unknown usage or credit state does not make auth uncertain.
+The host supplies the workspace root, action policy and current scoped
+delegated lease under [Contract 017's delegated authentication boundary](../contracts/017-provider-owned-session-load-replay-and-host-containment.md#delegated-authentication-and-sign-in).
+The lease's scope, reference and audience authorize use of harness-owned
+auth for that configured instance. Swallowtail must derive source and
+continuity from provider evidence on the exact prepared launch and correlate
+it with that lease. The host selects the policy without selecting or asserting
+a native account.
 
-A matching delegated lease alone establishes scoped authority. The host must
-also verify native Claude plan provenance and account continuity for that
-launch. The private classifier consumes the host's bounded source and binding
-verdicts for the current phase. It has no access to account identifiers,
-credentials or the provider store. If the host cannot verify the binding,
-preflight refuses. The frozen SDK fields cannot supply this verdict:
-`firstParty` identifies the backend, `none` reports API-key absence on the
-documented key-source surface, and open-string labels cannot authenticate the
-login. An optional `system/init` observation can identify a disallowed source
-when available. On the qualified streaming path it follows the first prompt
-and cannot authorize that prompt.
+| Operation | Minimum provider evidence |
+| --- | --- |
+| Open | A positive native Claude plan source for the auth that will serve this first-party query at the leased endpoint, before any prompt is sent. Bind the account used at open for a session that will support resume. |
+| Resume | Fresh source evidence for the new query plus a provider-backed match to the original account for the resumed session. A provider-enforced same-account resume check can supply the match without exposing an identifier. |
+| Running query | Native enforcement that keeps requests on the bound source and account or fails before using a different one, including during automatic steps and retries. A change signal suffices only if it invalidates the binding before further use. |
+
+Refuse missing, stale or conflicting evidence, direct API-key or Console auth,
+cloud or gateway auth, and account drift before admitting the operation.
+Unknown credit state leaves the auth decision unchanged.
+
+SDK `0.3.337` / native `2.1.337` provides negative evidence for known API-key
+or non-first-party sources. `accountInfo()` reads a cached initialization
+record. Its backend and open-string labels establish neither a positive plan
+source nor account continuity. The first-turn `system/init` can reveal a
+disallowed key source only after the prompt has been queued. Separate CLI
+status, retained login, a filtered environment and an opaque delegated lease
+cannot fill these gaps. The supported interface leaves trusted admission
+unavailable on this pair. [Exact launch proof and native controls](../../research/514-claude-agent-sdk-trusted-subscription-preflight-classifier.md#prepared-launch-evidence-task-445)
 
 ## Evidence and limits
 

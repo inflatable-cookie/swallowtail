@@ -14,6 +14,82 @@ official Anthropic public documentation cited in §5.
 No live provider turn, account, credential, user data, paid call, release,
 waiver, public API change, or shared entry-asset edit occurred in this work.
 
+## Prepared launch evidence (task 445)
+
+The Desktop audit at `c1bee79cd0` found separate CLI status, retained login,
+environment filtering and a static delegated lease. None report the auth used
+by the SDK child. Under [Contract 017](../knowledge/contracts/017-provider-owned-session-load-replay-and-host-containment.md#delegated-authentication-and-sign-in)
+the lease authorizes the configured instance and endpoint. The
+[trusted workspace contract](../knowledge/operations/claude-agent-sdk-trusted-workspace.md#host-selected-claude-plan-policy)
+requires Swallowtail to derive provenance from the launched query. The host
+owns root, policy and lease.
+
+### Exact pair and supported controls
+
+The official [SDK 0.3.337 release](https://github.com/anthropics/claude-agent-sdk-typescript/releases/tag/v0.3.337)
+pairs with native `2.1.337`. The npm wrapper tarball matched
+`1f83c81579465d1a641ae76cc6d34b1a0cc3c1a87f73eeb61e5265d4f2e704b2`
+(SHA-256). The [frozen inventory](../../crates/swallowtail-adapter-claude-agent/tests/fixtures/claude-agent-sdk-0.3.337/dist-inventory.json)
+also binds the executed `sdk.mjs`. The native version and declarations were
+reviewed through [Research 505](./505-claude-agent-sdk-0-3-337-identity.md)
+and the frozen artifacts. Only the wrapper was executed, against a synthetic
+stdio peer.
+
+| Surface | Evidentiary limit |
+| --- | --- |
+| `query.accountInfo()` and `initializationResult()` | The wrapper resolves `(await this.initialization).account` on each account call. `AccountInfo` has six optional fields and no stable account reference, account comparison, or freshness marker. A second call reads the same launch snapshot. Known cloud/gateway and key sources remain reasons to refuse. |
+| `system/init` and `credential_expires_at` | The first init is consumed after the sidecar queues a prompt. The closed `ApiKeySource` values can expose a disallowed key then. An expiry on a result arrives even later and describes the login's known end, with early revocation undetected on this pair. Neither surface binds pre-prompt auth to the launch. |
+| `forceLoginMethod` and `forceLoginOrgUUID` | The method constrains login selection on supported paths. Managed organization pins check claude.ai organization membership at startup, within which different accounts can sign in. Saved Console credentials and Anthropic profiles have different coverage. The prepared sidecar sends no auth pin and receives no effective-policy receipt. [Authentication](https://code.claude.com/docs/en/authentication#restrict-login-to-your-organization) |
+| `Options.settings` and `managedSettings` | The frozen SDK puts `settings` in the flag tier. Parent `managedSettings` is filtered and subordinate to admin policy. Passing a value is not evidence that the native process enforced it against its effective auth. [Parent settings precedence](https://code.claude.com/docs/en/settings-reference#parentsettingsbehavior) |
+| `allowedProviders` and `enforceAnthropicSignIn` | Machine-managed provider policy can refuse a disallowed backend on its next request. The `anthropic` choice spans plan and Console auth. The separate managed sign-in requirement can also accept Enterprise Admin Console sign-in. Neither control pins an individual plan account. [Provider restrictions](https://code.claude.com/docs/en/authentication#restrict-which-api-providers-a-machine-may-use), [managed sign-in](https://code.claude.com/docs/en/settings-reference#enforceanthropicsignin) |
+| `resume` and `auth_status` | The resume ID selects a transcript. The auth event reports authentication progress, output and an optional error. The documented account-switch stop is scoped to Remote Control. These surfaces provide no documented same-account check or pre-request invalidation for the local SDK query. [SDK resume](https://code.claude.com/docs/en/agent-sdk/sessions#resume-by-id), [Claude Code changelog](https://code.claude.com/docs/en/changelog#2-1-234) |
+
+Open needs a positive effective native plan source for this launch and
+endpoint before sending a prompt. A resumable session also needs a binding
+to the account used at open. Resume needs a fresh source check plus a
+provider-backed match to that account. A native same-account refusal is
+sufficient for the match. An opaque reference is sufficient only when it
+comes from the provider and carries documented account equality semantics.
+A running query needs an immutable binding or native refusal before any
+request can use changed auth, including within a turn. A separate status
+sample, identity labels, a hash of those labels or a prompt-time observation
+cannot supply these guarantees. Credit state stays with Claude.
+
+### Executable limitation
+
+The [account-source regression](../../crates/swallowtail-adapter-claude-agent/tests/native_proof_support/account_source.rs)
+launches the shipped sidecar. A test-only SDK entry runs the private classifier
+on that query's actual account record and returns the record to the existing
+readiness check. The proof caller withholds input after refusal and checks
+that the joined peer saw zero user frames. A restricted control sends one
+synthetic prompt and establishes the fixture session ID used by both resumes.
+The proof entry has no identity or lease-verification callback.
+
+- Direct API-key and saved Console-key evidence refuse as metered. Cloud
+  provenance refuses as non-first-party. An unrecognized token source
+  refuses as uncertain.
+- A plausible plan and a synthetic keyless Console counterexample share the
+  same bounded observations and both refuse. The fixture demonstrates the
+  limits of the declared record. It makes no claim about the labels a real
+  Console run emits. [Keyless Console sign-in](https://code.claude.com/docs/en/authentication#sign-in-without-an-api-key)
+- The peer changes from no key to an API key after initialization and
+  acknowledges an unrelated control. A second `accountInfo()` classification
+  still sees the original snapshot. A separate resume with simulated account
+  drift produces the same evidence as a same-account resume. Both refuse
+  before a prompt with the original session ID available.
+- With credits absent, enabled or disabled, the plan snapshot has the same
+  decision. The existing classifier's positive controls independently show
+  that credit state does not affect admission when the required evidence
+  is supplied synthetically.
+
+Ordinary integration runs this proof with the owned wire SDK. To repeat
+against the official wrapper, set `SWALLOWTAIL_CLAUDE_ACCOUNT_PROOF_SDK` to
+the extracted pinned `sdk.mjs` before running
+`effigy validate:claude-agent-sdk-native-proof-harness`. The fixture checks
+the file digest before importing it, clears the launched environment, and
+supplies only the owned peer as the native executable. The proof adds no
+prepared route or public switch.
+
 ## Claude plan source admission (task 443, 2026-12-22)
 
 The [host-selected Claude plan policy](../knowledge/operations/claude-agent-sdk-trusted-workspace.md#host-selected-claude-plan-policy)
@@ -24,30 +100,28 @@ establish included-only billing. Usage credits managed by the selected
 account are compatible with verified Claude plan auth.
 
 The private v2 classifier accepts the existing `AccountInfo` input and a
-separate host result in `options.delegatedAuth`. Its closed fields describe
+bounded verification result in `options.delegatedAuth`. Its closed fields describe
 the check's `phase`, verified auth `source`, and launch/account `binding`.
 Admission requires the current open or resume phase,
 `source: "native_claude_plan"`, `binding: "matched"`, and SDK backend
-`firstParty` with no disqualifying source evidence. The host verifies the
-actual native login against the exact launch and delegated credential scope,
-reference and audience, and against the selected account (the original
-account on resume). The delegated lease represents scoped authority, which
-alone cannot establish login provenance. Prepared integration must supply
-the verification from the host boundary and fail closed when it cannot.
-The classifier takes no identity or credential bytes and cannot verify the
-login itself.
+`firstParty` with no disqualifying source evidence. Task 443 anticipated a
+host-supplied verdict. The [prepared launch review above](#prepared-launch-evidence-task-445)
+found no supported way for the host to make that assertion. The verification
+must come from the provider on the launched query, correlated with the
+lease. The qualified pair provides no such producer. The classifier takes
+no identity or credential bytes.
 
 Definite SDK API-key, cloud and gateway evidence still disqualifies first.
 Legacy key sources and unverified token-source values remain uncertain.
 The optional init observation can disqualify a known source but cannot supply
-advance authority for streamed prompts. Host evidence for direct Console
+advance authority for streamed prompts. Verified evidence for direct Console
 API auth, conflicting source or account drift gives a bounded refusal.
 Absent, malformed, wrong-phase or inconclusive host verification also
 refuses. Open-string subscription labels and credit state are outside the
 decision. `billing_mode_unverifiable` is retired for this policy.
 
 Offline fixtures cover both phases, including identical admission through
-changes in credits or allowance, verified host evidence that cannot override
+changes in credits or allowance, synthetic verified evidence that cannot override
 disallowed SDK sources, legacy/no-key uncertainty and non-custody. Sidecar
 stream fixtures exercise provider continuation and stop after mid-turn
 exhaustion. The source classifier remains private pending prepared integration.

@@ -60,12 +60,14 @@ retry or resume. Swallowtail does not query balances, add a consent prompt,
 purchase or enable credits, change settings, or substitute the account,
 model or route.
 
-The host must correlate fresh source and account verification with the
-delegated lease and the exact launch before the first prompt. On resume it
-must re-establish the original account binding. Direct API-key or Console
-auth, cloud or gateway auth, unverified or conflicting provenance, and account
-drift fail admission. The private classifier defines the offline proof for
-this opt-in. The prepared facade still uses the readiness checks below.
+The host supplies the workspace root, action policy and scoped delegated
+lease. Trusted admission requires Swallowtail to verify the effective native
+Claude plan source on the actual prepared query before its first prompt. A
+resume also requires a provider-backed match to the original account. Native
+enforcement must prevent a running query from sending requests after its
+source or account changes. The qualified SDK pair lacks these guarantees,
+so the trusted-workspace policy remains a target. The prepared facade uses
+the first-party readiness checks below.
 [Trusted workspace contract](../knowledge/operations/claude-agent-sdk-trusted-workspace.md#host-selected-claude-plan-policy)
 
 ## Credential Non-Custody
@@ -647,12 +649,15 @@ messages, or `resume_session_at` to add one bounded provider message boundary.
 Neither operation falls back to opening a fresh session. A boundary is an
 additive input, not a request to load or replay history.
 
-Resume derives `cwd` only from the current host-resolved working-resource lease.
-The sidecar verifies the provider account through `accountInfo()` at open and
-the first-turn `system/init` evidence before it accepts a turn; the Rust route
-also requires the bound session id, leased cwd, and first-party account proof
-to match. Cwd, account, boundary, and unknown-session failures are typed
-`resume_*` diagnostics. A mismatch means no turn runs.
+Resume derives `cwd` only from the current host-resolved working-resource
+lease. The sidecar checks the first-party backend through `accountInfo()`.
+After it queues the first prompt, it checks the first-turn `system/init`
+for the session ID, leased cwd and admitted key-source label before reporting
+confirmed readiness. The Rust route also checks the bound session ID, cwd
+and first-party projection. Cwd, source, boundary and unknown-session
+failures use typed `resume_*` diagnostics. These are readiness and
+transcript-binding checks. The qualified SDK provides no original-account
+match, and the first-turn check occurs after prompt submission.
 
 `ClaudeAgentSdkPreparedSession::list_sessions` performs a separate bounded
 route-local query. It calls the pinned SDK's `listSessions` with the leased cwd,

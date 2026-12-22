@@ -33,11 +33,12 @@ owned endpoint, host callbacks and effect files. The
 stores both in the `boundary` section of `result.json`.
 
 All 11 original cases passed on Linux x64 and Darwin arm64 at checkout
-`6c156c1a976544214288252a5cea63cb59d990b2`, with clean native exits.
-[Run](https://github.com/inflatable-cookie/swallowtail/actions/runs/51146748534),
-[Linux receipt](https://github.com/inflatable-cookie/swallowtail/actions/runs/51146748534/artifacts/17584973099),
-[Darwin receipt](https://github.com/inflatable-cookie/swallowtail/actions/runs/51146748534/artifacts/17587220093).
-Artifacts expire after seven days.
+`6c156c1a976544214288252a5cea63cb59d990b2`, with clean native exits
+([run](https://github.com/inflatable-cookie/swallowtail/actions/runs/51146748534)).
+Its restricted case started from the projection. That case now starts from the
+raw project and requires an empty tool list.
+[PR 763](https://github.com/inflatable-cookie/swallowtail/pull/763) links the
+receipts for the current fixture. Artifacts expire after seven days.
 
 | Case | Original pair result |
 | --- | --- |

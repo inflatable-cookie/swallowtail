@@ -34,9 +34,9 @@ if [[ ${SWALLOWTAIL_OXIDE_EXEC_CHILD:-} != 1 ]]; then
 fi
 
 # Package archives and cold extracted-workspace builds can exceed small test
-# temp volumes. Keep the run-owned root beside the sibling checkouts, outside
-# TMPDIR; SWALLOWTAIL_VALIDATION_SCRATCH_ROOT can select another writable root.
-validation_scratch_root=${SWALLOWTAIL_VALIDATION_SCRATCH_ROOT:-}
+# temp volumes. Prefer explicit or Nucleus run scratch, then the sibling
+# checkouts; never default to TMPDIR.
+validation_scratch_root=${SWALLOWTAIL_VALIDATION_SCRATCH_ROOT:-${NUCLEUS_RUN_SCRATCH:-}}
 if [[ -z "$validation_scratch_root" ]]; then
   if ! validation_common_dir=$(cd "$validation_repo_root" && git rev-parse --git-common-dir 2>/dev/null); then
     printf 'affected package proof scratch root is unavailable; set SWALLOWTAIL_VALIDATION_SCRATCH_ROOT to a writable directory\n' >&2

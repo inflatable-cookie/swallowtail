@@ -63,6 +63,13 @@ the SDK launch shape. The [2.1.341 rollout](https://github.com/anthropics/claude
 and [2.1.348 plan-to-key refusal](https://github.com/anthropics/claude-code/releases/tag/v2.1.348)
 describe `claude -p` and do not specify effective enforcement on the SDK path.
 
+Byte inspection found Anthropic's documented history-refusal and sign-in
+refusal text in all six matching native payloads. Each archive integrity and
+payload size and digest matched the frozen platform row. The presence of
+messages establishes that the binaries carry those messages. Activation,
+request ordering on refusal, and account equality remain unobserved.
+[Claude Code error reference](https://code.claude.com/docs/en/errors)
+
 | Required observation | What the SDK provides |
 | --- | --- |
 | Positive effective plan source before prompt | `accountInfo()` still returns the account in the initialization promise. `AccountInfo` has the same six optional fields as .337. The .352 text change can help explain a label, but the declaration does not bind it to the serving authentication path. Experimental `get_usage` projects usage and plan metadata without that request binding. |

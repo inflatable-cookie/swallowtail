@@ -83,11 +83,9 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
     )
     .build_services(host.clone());
     let services = local.services().clone();
-    let pair = ClaudeAgentSdkPackageNativePair::MAINTAINED
-        .iter()
-        .copied()
-        .find(|p| p.package_version() == text("sdkVersion"))
-        .expect("exact maintained pair");
+    let pair =
+        ClaudeAgentSdkPackageNativePair::from_versions(text("sdkVersion"), text("nativeVersion"))
+            .expect("exact maintained pair");
     let case = text("case");
     let resume_control = case == "resume-control";
     let profile = ClaudeAgentSdkSessionProfile::new(

@@ -282,9 +282,9 @@ path. Preparation selects an exact coupled package/native point with
 `ClaudeAgentSdkSessionPreparation::with_package_native_pair`; the finite
 `ClaudeAgentSdkPackageNativePair` table covers `0.3.284`/`2.1.284` through
 `0.3.356`/`2.1.356` over every published SDK point. The pair is an opaque struct
-over one static row: `MAINTAINED` lists every row in publication order, and
-`from_package_version` or `from_versions` names one row from the exact
-versions a consumer already holds. Existing callers retain the `.293` pair by default. The
+over one static row. `maintained()` lists the current rows in publication
+order. `from_package_version` or `from_versions` selects an exact tuple.
+The released `MAINTAINED` array contains the fifty pairs through `.337`. Existing callers retain the `.293` pair by default. The
 driver takes both expected versions from the prepared plan and passes them in
 its private launch messages. Before constructing the SDK query, the sidecar
 checks that the selected pair is maintained, the loaded package metadata has
@@ -307,7 +307,7 @@ table. To migrate a variant reference from tagged `v0.6.0`, replace
 `V0_3_284Native2_1_284` with
 `ClaudeAgentSdkPackageNativePair::from_package_version("0.3.284")` and handle
 the optional result. `with_package_native_pair` retains its selection
-semantics. `DEFAULT` still selects `.293`, and `MAINTAINED` preserves the
+semantics. `DEFAULT` still selects `.293`, and `maintained()` preserves the
 tagged pairs and their order.
 
 The point moved three times already: `0.3.258` was qualified first, Research 280

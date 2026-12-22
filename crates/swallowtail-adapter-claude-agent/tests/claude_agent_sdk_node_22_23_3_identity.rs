@@ -9,9 +9,9 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use swallowtail_adapter_claude_agent::sdk::{
-    CLAUDE_AGENT_SDK_BEHAVIOR, CLAUDE_AGENT_SDK_NATIVE_VERSION, CLAUDE_AGENT_SDK_NODE_RUNTIME,
-    CLAUDE_AGENT_SDK_VERSION, CLAUDE_AGENT_SDK_WIRE, claude_agent_sdk_node_binding,
-    claude_agent_sdk_node_claim,
+    CLAUDE_AGENT_SDK_BEHAVIOR, CLAUDE_AGENT_SDK_NODE_RUNTIME, CLAUDE_AGENT_SDK_WIRE,
+    claude_agent_sdk_native_claim, claude_agent_sdk_node_binding, claude_agent_sdk_node_claim,
+    claude_agent_sdk_package_claim,
 };
 use swallowtail_core::InterfaceVersion;
 
@@ -308,8 +308,8 @@ fn node_window_extends_the_existing_claim_without_transferring_other_axes() {
             "{version}"
         );
     }
-    assert_eq!(CLAUDE_AGENT_SDK_VERSION, "0.3.337");
-    assert_eq!(CLAUDE_AGENT_SDK_NATIVE_VERSION, "2.1.337");
+    assert!(claude_agent_sdk_package_claim().permits(&InterfaceVersion::new("0.3.337").unwrap()));
+    assert!(claude_agent_sdk_native_claim().permits(&InterfaceVersion::new("2.1.337").unwrap()));
     assert_eq!(
         CLAUDE_AGENT_SDK_WIRE,
         "swallowtail-claude-agent-sdk-jsonl-v1"

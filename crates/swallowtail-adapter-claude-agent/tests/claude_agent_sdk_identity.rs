@@ -296,11 +296,11 @@ fn package_native_segments_preserve_baselines_claim_ids_and_qualified_only() {
         );
     }
 
-    for pair in ClaudeAgentSdkPackageNativePair::MAINTAINED {
+    for &pair in ClaudeAgentSdkPackageNativePair::maintained() {
         assert!(package.permits(&version(pair.package_version())));
         assert!(native.permits(&version(pair.native_version())));
     }
-    assert_eq!(ClaudeAgentSdkPackageNativePair::MAINTAINED.len(), 65);
+    assert_eq!(ClaudeAgentSdkPackageNativePair::maintained().len(), 65);
     assert!(!package.permits(&version("0.3.283")));
     assert!(!package.permits(&version("0.3.338")));
     assert!(!native.permits(&version("2.1.283")));
@@ -319,7 +319,7 @@ fn both_version_axes_admit_the_exact_frozen_currentness_pairs() {
     .expect("frozen original plan");
     let package = claude_agent_sdk_package_claim();
     let native = claude_agent_sdk_native_claim();
-    let maintained = ClaudeAgentSdkPackageNativePair::MAINTAINED;
+    let maintained = ClaudeAgentSdkPackageNativePair::maintained();
     let base = maintained
         .iter()
         .position(|pair| pair.package_version() == identity["accepted_base"])
@@ -1263,10 +1263,10 @@ fn extension_ledger_binds_every_published_hop_from_0_3_295_to_0_3_317() {
     }
     // The finite maintained pair map carries exactly the published points,
     // keeps the unpublished gaps out, and the claims exclude them too.
-    assert_eq!(ClaudeAgentSdkPackageNativePair::MAINTAINED.len(), 65);
+    assert_eq!(ClaudeAgentSdkPackageNativePair::maintained().len(), 65);
     for patch in [297, 298, 313] {
         assert!(
-            !ClaudeAgentSdkPackageNativePair::MAINTAINED
+            !ClaudeAgentSdkPackageNativePair::maintained()
                 .iter()
                 .any(|pair| pair.package_version() == format!("0.3.{patch}"))
         );

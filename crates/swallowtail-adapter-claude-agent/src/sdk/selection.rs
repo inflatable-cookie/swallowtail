@@ -41,7 +41,7 @@ pub const CLAUDE_AGENT_SDK_SIDECAR_AXIS: &str = "claude-agent.sdk.sidecar";
 /// The package and native axes are independently bound in the preflight plan,
 /// while this closed set ensures that only an artifact-backed coupled pair can
 /// be selected for preparation. A pair is one row of the static
-/// [`MAINTAINED_PAIRS`](ClaudeAgentSdkPackageNativePair::MAINTAINED) table, so
+/// [maintained table](ClaudeAgentSdkPackageNativePair::maintained), so
 /// extending the window is one table row rather than one variant plus two
 /// parallel `match` blocks.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -324,14 +324,24 @@ impl ClaudeAgentSdkPackageNativePair {
     /// The unchanged default selected by [`ClaudeAgentSdkSessionPreparation`](crate::sdk::ClaudeAgentSdkSessionPreparation).
     pub const DEFAULT: Self = Self(9);
 
-    /// Every maintained coupled pair, ordered by publication. The
-    /// points without published SDK pairs are excluded.
-    pub const MAINTAINED: [Self; MAINTAINED_PAIRS.len()] = {
-        // Every index must fit the `u8` ordinal.
-        assert!(MAINTAINED_PAIRS.len() <= 256);
-        let mut pairs = [Self(0); MAINTAINED_PAIRS.len()];
+    /// Released array of the 50 coupled pairs through SDK `0.3.337`.
+    ///
+    /// Use [`Self::maintained`] to enumerate the current window.
+    pub const MAINTAINED: [Self; 50] = Self::pair_ids();
+
+    /// Every maintained coupled pair, ordered by publication.
+    #[must_use]
+    pub const fn maintained() -> &'static [Self] {
+        const PAIRS: [ClaudeAgentSdkPackageNativePair; MAINTAINED_PAIRS.len()] =
+            ClaudeAgentSdkPackageNativePair::pair_ids();
+        &PAIRS
+    }
+
+    const fn pair_ids<const COUNT: usize>() -> [Self; COUNT] {
+        assert!(COUNT <= MAINTAINED_PAIRS.len() && COUNT <= 256);
+        let mut pairs = [Self(0); COUNT];
         let mut index = 0;
-        while index < MAINTAINED_PAIRS.len() {
+        while index < COUNT {
             #[expect(
                 clippy::cast_possible_truncation,
                 reason = "the assertion above bounds the index below 256"
@@ -341,13 +351,14 @@ impl ClaudeAgentSdkPackageNativePair {
             index += 1;
         }
         pairs
-    };
+    }
 
     /// Returns the maintained pair that carries `package`, when one exists.
     #[must_use]
     pub fn from_package_version(package: &str) -> Option<Self> {
-        Self::MAINTAINED
-            .into_iter()
+        Self::maintained()
+            .iter()
+            .copied()
             .find(|pair| pair.package_version() == package)
     }
 
@@ -618,7 +629,7 @@ fn package_native_pair_matches(package: &str, native: &str) -> bool {
 }
 
 pub(crate) fn preparation_pair_is_qualified(pair: ClaudeAgentSdkPackageNativePair) -> bool {
-    if !ClaudeAgentSdkPackageNativePair::MAINTAINED.contains(&pair) {
+    if !ClaudeAgentSdkPackageNativePair::maintained().contains(&pair) {
         return false;
     }
     let Some(package) = InterfaceVersion::new(pair.package_version()).ok() else {

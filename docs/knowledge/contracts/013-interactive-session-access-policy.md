@@ -310,6 +310,58 @@ Rules and boundaries:
   [0.179.0 getAuthStatus](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server/src/request_processors/account_processor.rs#L1141-L1213),
   [0.179.0 account/read](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server/src/request_processors/account_processor/workspace_routing.rs#L270-L315),
   [0.179.0 provider projection](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/model-provider/src/provider.rs#L725-L742).
+- **Login constraints leave MP-06 open.** Stdio startup validates auth
+  configuration and constructs an auth manager. Managed loads and external
+  auth validation apply the allowed methods and the intersection of forced
+  and managed workspace allow-lists. `forced_login_method = "chatgpt"`
+  selects the Codex-backend family, which includes external ChatGPT tokens,
+  headers, Agent Identity and personal access tokens. A singleton
+  `forced_chatgpt_workspace_id` limits the eligible workspace, which can
+  contain multiple people. `config/read` reports merged configuration
+  without binding it to a current owner or later turn.
+  [0.179.0 stdio startup](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server/src/lib.rs#L607-L612),
+  [0.179.0 policy intersection](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/config/src/auth_policy.rs#L10-L60),
+  [0.179.0 auth checks](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/login/src/auth/manager.rs#L1450-L1504),
+  [0.179.0 auth family](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/protocol/src/auth.rs#L53-L63),
+  [0.179.0 config read](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server/src/config_manager_service.rs#L157-L172).
+- **Plan, dispatch and resume.** A fresh `account/read` provides plan metadata
+  from the effective provider's cached account for that observation.
+  `turn/start` checks the retained provider against current managed
+  requirements. Inference resolves auth and workspace routing per request,
+  with separate runtime auth and provider bearer paths. First-party managed
+  preparation retries credential rotation and refuses an owner change within
+  preparation. Its starting owner comes from Codex's current auth state.
+  Stored and running resume use a creator check restricted to
+  `cli_resume_account_check`, `codex-tui` or `codex_exec`, a local rollout,
+  creator tags and comparable cached ChatGPT auth. Swallowtail's client is
+  outside that check. The check compares cached auth at resume time.
+  [0.179.0 turn admission](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server/src/request_processors/turn_processor.rs#L658-L677),
+  [0.179.0 request auth](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/model-provider/src/request_setup.rs#L29-L79),
+  [0.179.0 request routing](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/model-provider/src/request_setup.rs#L139-L192),
+  [0.179.0 request preparation](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/model-provider/src/request_preparation.rs#L12-L51),
+  [0.179.0 native resume check](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server/src/request_processors/thread_resume_account.rs#L12-L45).
+- **Enforcement and recovery can change state.** TUI and exec startup
+  enforcement can sign out on a forced-method or forced-workspace mismatch,
+  clearing ephemeral and configured credential stores. Stdio startup uses the
+  auth manager path above. Managed refresh can reload by workspace account ID,
+  publish changed auth or persist a rotation. External refresh validates
+  method and workspace before committing new auth. Native workspace switching
+  checks the active managed session and eligible target, pauses admission and
+  unloads threads before a change, and can persist, reload or roll back
+  credentials. Swallowtail leaves these controls unused for the gate.
+  [0.179.0 CLI sign-out](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/login/src/auth/manager.rs#L1544-L1683),
+  [0.179.0 guarded reload](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/login/src/auth/manager.rs#L3131-L3167),
+  [0.179.0 refresh and persistence](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/login/src/auth/manager.rs#L3930-L4054),
+  [0.179.0 switch eligibility](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/login/src/auth/manager/workspace_switching.rs#L113-L152),
+  [0.179.0 switch handling](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server/src/request_processors/account_processor/workspace_switching.rs#L305-L360).
+- **Required continuity capability.** The provider needs to expose a
+  credential-free binding from one auth snapshot covering managed ChatGPT
+  mode, stable person, selected workspace and effective provider route. It
+  must reject stale or mismatched bindings before open, resume or prompt
+  dispatch, including after refresh, relogin or switch. An execution-host
+  equivalent would need to attest and enforce those same properties for the
+  actual process and request lifetime. Matching login constraints, pinned
+  identity, observed plan and model listing still leave the gate unverified.
 - **No public always-failing session mode.** While MP-06 remains unprovable,
   Swallowtail exposes no public trusted ChatGPT session-open mode. The
   production behavior in this slice is the public read-only preflight

@@ -245,7 +245,7 @@ fn package_native_segments_preserve_baselines_claim_ids_and_qualified_only() {
         let expected_exclusions = if id == "claude-agent.sdk.package-window-1"
             || id == "claude-agent.sdk.native-window-1"
         {
-            4
+            8
         } else {
             0
         };
@@ -259,13 +259,17 @@ fn package_native_segments_preserve_baselines_claim_ids_and_qualified_only() {
         |value: &str| swallowtail_core::InterfaceVersion::new(value).expect("valid version");
     let package = claude_agent_sdk_package_claim();
     let native = claude_agent_sdk_native_claim();
-    for gap in ["0.3.297", "0.3.298", "0.3.313", "0.3.320"] {
+    for gap in [
+        "0.3.297", "0.3.298", "0.3.313", "0.3.320", "0.3.338", "0.3.342", "0.3.343", "0.3.344",
+    ] {
         assert!(
             !package.permits(&version(gap)),
             "unpublished {gap} must be an exclusion"
         );
     }
-    for gap in ["2.1.297", "2.1.298", "2.1.313", "2.1.320"] {
+    for gap in [
+        "2.1.297", "2.1.298", "2.1.313", "2.1.320", "2.1.338", "2.1.342", "2.1.343", "2.1.344",
+    ] {
         assert!(
             !native.permits(&version(gap)),
             "unpublished {gap} must be an exclusion"

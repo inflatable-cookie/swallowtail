@@ -946,6 +946,13 @@ def qualification_plan(scope):
     raise ValueError("unknown trusted proof scope")
 
 
+def boundary_artifact():
+    plan = json.loads(checked(BOUNDARY_IDENTITY.read_bytes(), BOUNDARY_IDENTITY_SHA))
+    return next(
+        row for row in plan["artifacts"] if row["sdk_version"] == BOUNDARY.SDK_VERSION
+    )
+
+
 def qualification_cases(scope, version=None):
     if scope == CURRENT_SCOPE:
         return (
@@ -1389,15 +1396,7 @@ def prepare(work, target, scope):
     artifacts = plan["artifacts"]
     if scope == CURRENT_SCOPE:
         historical = qualification_plan("full")
-        boundary_plan = json.loads(
-            checked(BOUNDARY_IDENTITY.read_bytes(), BOUNDARY_IDENTITY_SHA)
-        )
-        boundary_pair = next(
-            row
-            for row in boundary_plan["artifacts"]
-            if row["sdk_version"] == BOUNDARY.SDK_VERSION
-        )
-        artifacts = [historical["artifacts"][0], boundary_pair, *artifacts]
+        artifacts = [historical["artifacts"][0], boundary_artifact(), *artifacts]
     for row in artifacts:
         base = work / row["sdk_version"]
         base.mkdir()

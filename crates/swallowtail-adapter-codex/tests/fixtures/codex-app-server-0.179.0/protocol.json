@@ -1,0 +1,1316 @@
+{
+  "authority": {
+    "invocation": [
+      "app-server",
+      "--listen",
+      "stdio://"
+    ],
+    "approvalPolicy": "never",
+    "toolSandboxNetworkAccess": false,
+    "restoreGuarantee": "TargetOnly",
+    "deleteStrength": "ProviderHardDeleted",
+    "deleteScope": "ProviderDefinedDescendants"
+  },
+  "schemas": {
+    "0.174.0": {
+      "CommandExecutionRequestApprovalParams.json": "1cda401b5e148cabdcb0314178631e37ff6ed59a32e2fb9b2641a0699019c27f",
+      "CommandExecutionRequestApprovalResponse.json": "43e2ba18e9608cf0ae8ed81c09d6d6bc8b7aeac2fcac07c010f834be02b78f49",
+      "DynamicToolCallParams.json": "7b4b0caa5a624df7f6eab236d80ffdce68b1fcdf032082b57e233329f9bb66bf",
+      "DynamicToolCallResponse.json": "35ae3b45fd650ae22197d8a6bf083d04ea82ecda48e8defe5c81efc6d7993dfd",
+      "FileChangeRequestApprovalParams.json": "07acbeeadc844b62991e61718927c1e863449fdaada8d144b1111b5916686c30",
+      "FileChangeRequestApprovalResponse.json": "85e8aae50d6b84e44bd7548b9ebec413aae86474da431ae3503820e8d014fc3d",
+      "PermissionsRequestApprovalParams.json": "d20e4f383dcbb7ac49ac3288389a0b2073c14881687339d872cba0d8ea6e7e74",
+      "PermissionsRequestApprovalResponse.json": "b96c6d15822307a5ec53264cd6ee3adad7f70afec0d666a8c5026ca7ae9105ce",
+      "ToolRequestUserInputParams.json": "8b54acec124815508e8b045bb0b1caa77c2b3cc26fa3ead1b2026ec87e176013",
+      "ToolRequestUserInputResponse.json": "684235450b7145dd0aa7f7e47f91064aeaa6b04ff8f24ef4079a15d285d934ff",
+      "v2/AccountRateLimitsUpdatedNotification.json": "27a6daddc8642f4a546e7c53d886007b645346af37ba69a6d93f28bb1362d602",
+      "v2/AccountSessionsResponse.json": "e4d5530cec938e4444b5790b5ff6e87520af8d6fbf80b5fccaa9611022f4c24f",
+      "v2/AccountUpdatedNotification.json": "b717efcdd5af072165f1ef56f4e80643c45e78b5070718b5238c8f01e32433b5",
+      "v2/GetAccountParams.json": "1b33c17b98cc09abec4d63dbeb9f1087fe8a2f0d5edd905e84ade37482b7f6fa",
+      "v2/GetAccountRateLimitsResponse.json": "234fafa2fc1908552ae5f015b9f7d456c92647d09e40b1b364029e24abb2ddd6",
+      "v2/GetAccountResponse.json": "154d291c7d94b66e4e2d61337be2abd106987ee901f0bb435711e4c414578131",
+      "v2/GetAccountTokenUsageResponse.json": "1136a7318ab41a72d8f043255280a72694372e32151b85bd31a451bcc1fecab6",
+      "v2/HookCompletedNotification.json": "477c29e0dcb19d2e03c719a1bc47515ea67baddc9756e11e3674897c66cb8748",
+      "v2/HookStartedNotification.json": "477c29e0dcb19d2e03c719a1bc47515ea67baddc9756e11e3674897c66cb8748",
+      "v2/ItemCompletedNotification.json": "2062e6d3e220e70694ae9d08508081723de95197bd8cef2d309f1e011f66e7cf",
+      "v2/ItemStartedNotification.json": "6e7ef1d89cf97eb9458b6c4f6665e4aece9b1529daeb94877d353c65d1fc0ad4",
+      "v2/ModelListParams.json": "1c24c06f131af72e3c7b6522d4a37b8913f878719804a004eb57dd1c16abff60",
+      "v2/ModelListResponse.json": "2852a344278d6719e93b5997c465be4229e36cfeab583193a98730ea06c24c04",
+      "v2/ModelProviderCapabilitiesReadResponse.json": "8b57e3c4a7e94a4079830c7be947e13bfa1b98de77043477ced1c0db7ccfbcb5",
+      "v2/ModelReroutedNotification.json": "07fc1be6f7aa7a822f2339bf33691f76089cad60005aae324bac363d72c87ec2",
+      "v2/NullableGetAccountRateLimitsParams.json": "8d64b8c83998cc9dc78846637a821841a73b336333d41ea655427140edfa6c2a",
+      "v2/SkillsChangedNotification.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/SkillsListParams.json": "0465e4595373ec0bce7654bb82cd922bf6b59e993424aa72a2c7ffe76f5f7ae9",
+      "v2/SkillsListResponse.json": "cfca4c0611c10b4ec120d0ca9439964325f0774035a5e15f5f1bfc34c5f99149",
+      "v2/ThreadArchiveParams.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadArchiveResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/ThreadArchivedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadDeleteParams.json": "071b596db191cf0a8069ae78e4776a9f0297511635138a3bc46435291b231f62",
+      "v2/ThreadDeleteResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/ThreadDeletedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadListParams.json": "18682b399a0f0b83be4ee929e1b827f4c29b38c0d761a80703748be1196de85c",
+      "v2/ThreadListResponse.json": "202c75d9954146e5f4c18d378a8881d3c6db846751d714d95bee09ba5f46f24a",
+      "v2/ThreadReadParams.json": "fe6bb52b098d24f8926bb374998d75ad1f35535cc102d2bf4f30dd86e27a7aca",
+      "v2/ThreadReadResponse.json": "f8e709a53a768b619ab4b384b902368ab8ac94ad8c17e7088ec57377416e1b6b",
+      "v2/ThreadResumeParams.json": "669acdedc30f00b06b3cb0b482742e803782109029daaa3a95638598ea750abe",
+      "v2/ThreadResumeResponse.json": "218feef01dc2cc59233fb4ec3865add27114face2fe1da8609027463d97c80cd",
+      "v2/ThreadStartParams.json": "ad34f021142253d5bbb8c0ae4baa9271ef778b550dd15915e0d0ae5008e251a9",
+      "v2/ThreadStartResponse.json": "f0f5d86d9e3811655e7a716355d25fdeb46ab8f2e92a68874ca0cc71d905dbf7",
+      "v2/ThreadTokenUsageUpdatedNotification.json": "50496eaea18040f150ba490eb0cb8a0ccb77f0ef7ba41f53b527255e2ebe0092",
+      "v2/ThreadUnarchiveParams.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadUnarchiveResponse.json": "bd576fecb816c07add1922adfd0f8d9a93b25354ef7711ec6ad9e82ea5b450fa",
+      "v2/ThreadUnarchivedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/TurnCompletedNotification.json": "df07e1bcb18a316c5fe52c154bfaa1d4948d8c452b5153881550c42b5c2eef45",
+      "v2/TurnInterruptParams.json": "b5df015fe3b43c8490113d294d4038cd6393539968e458a7f8c9f75a54e16750",
+      "v2/TurnInterruptResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/TurnPlanUpdatedNotification.json": "be2a702fd5e52b4b7a625c0e530fe83691da1d3cb522769cb03a744a1e48eed4",
+      "v2/TurnStartParams.json": "cf731e6df68ef7a7936193f57bb54a852a75f795a8e18a3fb6870696148892a0",
+      "v2/TurnStartResponse.json": "2b2313e8322581c269b8ce45730b2beef245633be90c43bdf21c49de776a98d0",
+      "v2/TurnStartedNotification.json": "df07e1bcb18a316c5fe52c154bfaa1d4948d8c452b5153881550c42b5c2eef45"
+    },
+    "0.175.0": {
+      "CommandExecutionRequestApprovalParams.json": "1cda401b5e148cabdcb0314178631e37ff6ed59a32e2fb9b2641a0699019c27f",
+      "CommandExecutionRequestApprovalResponse.json": "43e2ba18e9608cf0ae8ed81c09d6d6bc8b7aeac2fcac07c010f834be02b78f49",
+      "DynamicToolCallParams.json": "7b4b0caa5a624df7f6eab236d80ffdce68b1fcdf032082b57e233329f9bb66bf",
+      "DynamicToolCallResponse.json": "35ae3b45fd650ae22197d8a6bf083d04ea82ecda48e8defe5c81efc6d7993dfd",
+      "FileChangeRequestApprovalParams.json": "07acbeeadc844b62991e61718927c1e863449fdaada8d144b1111b5916686c30",
+      "FileChangeRequestApprovalResponse.json": "85e8aae50d6b84e44bd7548b9ebec413aae86474da431ae3503820e8d014fc3d",
+      "PermissionsRequestApprovalParams.json": "d20e4f383dcbb7ac49ac3288389a0b2073c14881687339d872cba0d8ea6e7e74",
+      "PermissionsRequestApprovalResponse.json": "b96c6d15822307a5ec53264cd6ee3adad7f70afec0d666a8c5026ca7ae9105ce",
+      "ToolRequestUserInputParams.json": "8b54acec124815508e8b045bb0b1caa77c2b3cc26fa3ead1b2026ec87e176013",
+      "ToolRequestUserInputResponse.json": "684235450b7145dd0aa7f7e47f91064aeaa6b04ff8f24ef4079a15d285d934ff",
+      "v2/AccountRateLimitsUpdatedNotification.json": "bbc083d7905f0c64789a780d1773d315f63b17c465c38051ae31aa2c68354ea9",
+      "v2/AccountSessionsResponse.json": "e4d5530cec938e4444b5790b5ff6e87520af8d6fbf80b5fccaa9611022f4c24f",
+      "v2/AccountUpdatedNotification.json": "b717efcdd5af072165f1ef56f4e80643c45e78b5070718b5238c8f01e32433b5",
+      "v2/GetAccountParams.json": "1b33c17b98cc09abec4d63dbeb9f1087fe8a2f0d5edd905e84ade37482b7f6fa",
+      "v2/GetAccountRateLimitsResponse.json": "421cc321e80b05c5d363ee3d2329d0124b510c223abe2d2f5c1e3f1e75c15de9",
+      "v2/GetAccountResponse.json": "154d291c7d94b66e4e2d61337be2abd106987ee901f0bb435711e4c414578131",
+      "v2/GetAccountTokenUsageResponse.json": "1136a7318ab41a72d8f043255280a72694372e32151b85bd31a451bcc1fecab6",
+      "v2/HookCompletedNotification.json": "477c29e0dcb19d2e03c719a1bc47515ea67baddc9756e11e3674897c66cb8748",
+      "v2/HookStartedNotification.json": "477c29e0dcb19d2e03c719a1bc47515ea67baddc9756e11e3674897c66cb8748",
+      "v2/ItemCompletedNotification.json": "2062e6d3e220e70694ae9d08508081723de95197bd8cef2d309f1e011f66e7cf",
+      "v2/ItemStartedNotification.json": "6e7ef1d89cf97eb9458b6c4f6665e4aece9b1529daeb94877d353c65d1fc0ad4",
+      "v2/ModelListParams.json": "1c24c06f131af72e3c7b6522d4a37b8913f878719804a004eb57dd1c16abff60",
+      "v2/ModelListResponse.json": "2852a344278d6719e93b5997c465be4229e36cfeab583193a98730ea06c24c04",
+      "v2/ModelProviderCapabilitiesReadResponse.json": "8b57e3c4a7e94a4079830c7be947e13bfa1b98de77043477ced1c0db7ccfbcb5",
+      "v2/ModelReroutedNotification.json": "07fc1be6f7aa7a822f2339bf33691f76089cad60005aae324bac363d72c87ec2",
+      "v2/NullableGetAccountRateLimitsParams.json": "9bd683affd3c89a50d7e527ec133d536213b9dcc2842fcd963b21ff089914c0c",
+      "v2/SkillsChangedNotification.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/SkillsListParams.json": "0465e4595373ec0bce7654bb82cd922bf6b59e993424aa72a2c7ffe76f5f7ae9",
+      "v2/SkillsListResponse.json": "cfca4c0611c10b4ec120d0ca9439964325f0774035a5e15f5f1bfc34c5f99149",
+      "v2/ThreadArchiveParams.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadArchiveResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/ThreadArchivedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadDeleteParams.json": "071b596db191cf0a8069ae78e4776a9f0297511635138a3bc46435291b231f62",
+      "v2/ThreadDeleteResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/ThreadDeletedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadListParams.json": "18682b399a0f0b83be4ee929e1b827f4c29b38c0d761a80703748be1196de85c",
+      "v2/ThreadListResponse.json": "202c75d9954146e5f4c18d378a8881d3c6db846751d714d95bee09ba5f46f24a",
+      "v2/ThreadReadParams.json": "fe6bb52b098d24f8926bb374998d75ad1f35535cc102d2bf4f30dd86e27a7aca",
+      "v2/ThreadReadResponse.json": "f8e709a53a768b619ab4b384b902368ab8ac94ad8c17e7088ec57377416e1b6b",
+      "v2/ThreadResumeParams.json": "669acdedc30f00b06b3cb0b482742e803782109029daaa3a95638598ea750abe",
+      "v2/ThreadResumeResponse.json": "218feef01dc2cc59233fb4ec3865add27114face2fe1da8609027463d97c80cd",
+      "v2/ThreadStartParams.json": "ad34f021142253d5bbb8c0ae4baa9271ef778b550dd15915e0d0ae5008e251a9",
+      "v2/ThreadStartResponse.json": "f0f5d86d9e3811655e7a716355d25fdeb46ab8f2e92a68874ca0cc71d905dbf7",
+      "v2/ThreadTokenUsageUpdatedNotification.json": "50496eaea18040f150ba490eb0cb8a0ccb77f0ef7ba41f53b527255e2ebe0092",
+      "v2/ThreadUnarchiveParams.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadUnarchiveResponse.json": "bd576fecb816c07add1922adfd0f8d9a93b25354ef7711ec6ad9e82ea5b450fa",
+      "v2/ThreadUnarchivedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/TurnCompletedNotification.json": "df07e1bcb18a316c5fe52c154bfaa1d4948d8c452b5153881550c42b5c2eef45",
+      "v2/TurnInterruptParams.json": "b5df015fe3b43c8490113d294d4038cd6393539968e458a7f8c9f75a54e16750",
+      "v2/TurnInterruptResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/TurnPlanUpdatedNotification.json": "be2a702fd5e52b4b7a625c0e530fe83691da1d3cb522769cb03a744a1e48eed4",
+      "v2/TurnStartParams.json": "cf731e6df68ef7a7936193f57bb54a852a75f795a8e18a3fb6870696148892a0",
+      "v2/TurnStartResponse.json": "2b2313e8322581c269b8ce45730b2beef245633be90c43bdf21c49de776a98d0",
+      "v2/TurnStartedNotification.json": "df07e1bcb18a316c5fe52c154bfaa1d4948d8c452b5153881550c42b5c2eef45"
+    },
+    "0.176.0": {
+      "CommandExecutionRequestApprovalParams.json": "1cda401b5e148cabdcb0314178631e37ff6ed59a32e2fb9b2641a0699019c27f",
+      "CommandExecutionRequestApprovalResponse.json": "43e2ba18e9608cf0ae8ed81c09d6d6bc8b7aeac2fcac07c010f834be02b78f49",
+      "DynamicToolCallParams.json": "7b4b0caa5a624df7f6eab236d80ffdce68b1fcdf032082b57e233329f9bb66bf",
+      "DynamicToolCallResponse.json": "35ae3b45fd650ae22197d8a6bf083d04ea82ecda48e8defe5c81efc6d7993dfd",
+      "FileChangeRequestApprovalParams.json": "07acbeeadc844b62991e61718927c1e863449fdaada8d144b1111b5916686c30",
+      "FileChangeRequestApprovalResponse.json": "85e8aae50d6b84e44bd7548b9ebec413aae86474da431ae3503820e8d014fc3d",
+      "PermissionsRequestApprovalParams.json": "d20e4f383dcbb7ac49ac3288389a0b2073c14881687339d872cba0d8ea6e7e74",
+      "PermissionsRequestApprovalResponse.json": "b96c6d15822307a5ec53264cd6ee3adad7f70afec0d666a8c5026ca7ae9105ce",
+      "ToolRequestUserInputParams.json": "8b54acec124815508e8b045bb0b1caa77c2b3cc26fa3ead1b2026ec87e176013",
+      "ToolRequestUserInputResponse.json": "684235450b7145dd0aa7f7e47f91064aeaa6b04ff8f24ef4079a15d285d934ff",
+      "v2/AccountRateLimitsUpdatedNotification.json": "b12c331b6337565d054ff21d24be7eb3ad22bf3f79c616ff8316cf3dae82e606",
+      "v2/AccountSessionsResponse.json": "e4d5530cec938e4444b5790b5ff6e87520af8d6fbf80b5fccaa9611022f4c24f",
+      "v2/AccountUpdatedNotification.json": "0fa687426a65cdb2a1540dc36216d347e7877b963179caa3c1dfef10fbe0247e",
+      "v2/GetAccountParams.json": "1b33c17b98cc09abec4d63dbeb9f1087fe8a2f0d5edd905e84ade37482b7f6fa",
+      "v2/GetAccountRateLimitsResponse.json": "16c40baa86ad7d93b23fad5c76e0723c5826df42f9defb747b48e54b4a392e36",
+      "v2/GetAccountResponse.json": "c95faa2e6abbfd121e31095aa4347d99b57df584f02af496441c1352bd996e23",
+      "v2/GetAccountTokenUsageResponse.json": "1136a7318ab41a72d8f043255280a72694372e32151b85bd31a451bcc1fecab6",
+      "v2/HookCompletedNotification.json": "477c29e0dcb19d2e03c719a1bc47515ea67baddc9756e11e3674897c66cb8748",
+      "v2/HookStartedNotification.json": "477c29e0dcb19d2e03c719a1bc47515ea67baddc9756e11e3674897c66cb8748",
+      "v2/ItemCompletedNotification.json": "c3186174b7291a217857340f329967af70cc21d8ca0fc475646df301cd0f6212",
+      "v2/ItemStartedNotification.json": "e4c4640837e14a5239fd3c94dd8a461528bd2a1c748ca6780426926ed8f2cdd4",
+      "v2/ModelListParams.json": "1c24c06f131af72e3c7b6522d4a37b8913f878719804a004eb57dd1c16abff60",
+      "v2/ModelListResponse.json": "2852a344278d6719e93b5997c465be4229e36cfeab583193a98730ea06c24c04",
+      "v2/ModelProviderCapabilitiesReadResponse.json": "8b57e3c4a7e94a4079830c7be947e13bfa1b98de77043477ced1c0db7ccfbcb5",
+      "v2/ModelReroutedNotification.json": "07fc1be6f7aa7a822f2339bf33691f76089cad60005aae324bac363d72c87ec2",
+      "v2/NullableGetAccountRateLimitsParams.json": "9bd683affd3c89a50d7e527ec133d536213b9dcc2842fcd963b21ff089914c0c",
+      "v2/SkillsChangedNotification.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/SkillsListParams.json": "0465e4595373ec0bce7654bb82cd922bf6b59e993424aa72a2c7ffe76f5f7ae9",
+      "v2/SkillsListResponse.json": "cfca4c0611c10b4ec120d0ca9439964325f0774035a5e15f5f1bfc34c5f99149",
+      "v2/ThreadArchiveParams.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadArchiveResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/ThreadArchivedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadDeleteParams.json": "071b596db191cf0a8069ae78e4776a9f0297511635138a3bc46435291b231f62",
+      "v2/ThreadDeleteResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/ThreadDeletedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadListParams.json": "18682b399a0f0b83be4ee929e1b827f4c29b38c0d761a80703748be1196de85c",
+      "v2/ThreadListResponse.json": "f16c56a551fbe5e99edb54b6d7c7b2a276791017c31d7ed4e1fedeef0ca3c47a",
+      "v2/ThreadReadParams.json": "fe6bb52b098d24f8926bb374998d75ad1f35535cc102d2bf4f30dd86e27a7aca",
+      "v2/ThreadReadResponse.json": "91cf4b4601725062891d470b06693219a2a5f38d8b0bb7b7d382ef78b03913d6",
+      "v2/ThreadResumeParams.json": "933e04e91a350010b5603c91d975ccca7669664a92bcfae7b977e140a3eb8d8e",
+      "v2/ThreadResumeResponse.json": "054a587e32318691f40f15c03df731a443a83705419e38249e693d63603b5918",
+      "v2/ThreadStartParams.json": "dc52edfdabd65ac18fc8cff33289dec02db34408ccb1c2086563b3f4422d3e71",
+      "v2/ThreadStartResponse.json": "a69ae2bc90793510275afa12e1193fd79c7efafe0e8f5018a2f15224f876b315",
+      "v2/ThreadTokenUsageUpdatedNotification.json": "50496eaea18040f150ba490eb0cb8a0ccb77f0ef7ba41f53b527255e2ebe0092",
+      "v2/ThreadUnarchiveParams.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadUnarchiveResponse.json": "e0e513fa3d8af7090ddab49617a4dc691d8a1159227c6aac1d7f38ac29e98ee4",
+      "v2/ThreadUnarchivedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/TurnCompletedNotification.json": "4976ea16a51101bc44da5a46b4de98f5e77bc7695cfd56ead80390e0b9aaa4a4",
+      "v2/TurnInterruptParams.json": "b5df015fe3b43c8490113d294d4038cd6393539968e458a7f8c9f75a54e16750",
+      "v2/TurnInterruptResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/TurnPlanUpdatedNotification.json": "be2a702fd5e52b4b7a625c0e530fe83691da1d3cb522769cb03a744a1e48eed4",
+      "v2/TurnStartParams.json": "cf731e6df68ef7a7936193f57bb54a852a75f795a8e18a3fb6870696148892a0",
+      "v2/TurnStartResponse.json": "67bb076a912b422c05b8bd9a1b49d78006a95a2b42c8f33f5adf50ae4b749511",
+      "v2/TurnStartedNotification.json": "4976ea16a51101bc44da5a46b4de98f5e77bc7695cfd56ead80390e0b9aaa4a4"
+    },
+    "0.176.1": {
+      "CommandExecutionRequestApprovalParams.json": "1cda401b5e148cabdcb0314178631e37ff6ed59a32e2fb9b2641a0699019c27f",
+      "CommandExecutionRequestApprovalResponse.json": "43e2ba18e9608cf0ae8ed81c09d6d6bc8b7aeac2fcac07c010f834be02b78f49",
+      "DynamicToolCallParams.json": "7b4b0caa5a624df7f6eab236d80ffdce68b1fcdf032082b57e233329f9bb66bf",
+      "DynamicToolCallResponse.json": "35ae3b45fd650ae22197d8a6bf083d04ea82ecda48e8defe5c81efc6d7993dfd",
+      "FileChangeRequestApprovalParams.json": "07acbeeadc844b62991e61718927c1e863449fdaada8d144b1111b5916686c30",
+      "FileChangeRequestApprovalResponse.json": "85e8aae50d6b84e44bd7548b9ebec413aae86474da431ae3503820e8d014fc3d",
+      "PermissionsRequestApprovalParams.json": "d20e4f383dcbb7ac49ac3288389a0b2073c14881687339d872cba0d8ea6e7e74",
+      "PermissionsRequestApprovalResponse.json": "b96c6d15822307a5ec53264cd6ee3adad7f70afec0d666a8c5026ca7ae9105ce",
+      "ToolRequestUserInputParams.json": "8b54acec124815508e8b045bb0b1caa77c2b3cc26fa3ead1b2026ec87e176013",
+      "ToolRequestUserInputResponse.json": "684235450b7145dd0aa7f7e47f91064aeaa6b04ff8f24ef4079a15d285d934ff",
+      "v2/AccountRateLimitsUpdatedNotification.json": "b12c331b6337565d054ff21d24be7eb3ad22bf3f79c616ff8316cf3dae82e606",
+      "v2/AccountSessionsResponse.json": "e4d5530cec938e4444b5790b5ff6e87520af8d6fbf80b5fccaa9611022f4c24f",
+      "v2/AccountUpdatedNotification.json": "0fa687426a65cdb2a1540dc36216d347e7877b963179caa3c1dfef10fbe0247e",
+      "v2/GetAccountParams.json": "1b33c17b98cc09abec4d63dbeb9f1087fe8a2f0d5edd905e84ade37482b7f6fa",
+      "v2/GetAccountRateLimitsResponse.json": "16c40baa86ad7d93b23fad5c76e0723c5826df42f9defb747b48e54b4a392e36",
+      "v2/GetAccountResponse.json": "c95faa2e6abbfd121e31095aa4347d99b57df584f02af496441c1352bd996e23",
+      "v2/GetAccountTokenUsageResponse.json": "1136a7318ab41a72d8f043255280a72694372e32151b85bd31a451bcc1fecab6",
+      "v2/HookCompletedNotification.json": "477c29e0dcb19d2e03c719a1bc47515ea67baddc9756e11e3674897c66cb8748",
+      "v2/HookStartedNotification.json": "477c29e0dcb19d2e03c719a1bc47515ea67baddc9756e11e3674897c66cb8748",
+      "v2/ItemCompletedNotification.json": "c3186174b7291a217857340f329967af70cc21d8ca0fc475646df301cd0f6212",
+      "v2/ItemStartedNotification.json": "e4c4640837e14a5239fd3c94dd8a461528bd2a1c748ca6780426926ed8f2cdd4",
+      "v2/ModelListParams.json": "1c24c06f131af72e3c7b6522d4a37b8913f878719804a004eb57dd1c16abff60",
+      "v2/ModelListResponse.json": "2852a344278d6719e93b5997c465be4229e36cfeab583193a98730ea06c24c04",
+      "v2/ModelProviderCapabilitiesReadResponse.json": "8b57e3c4a7e94a4079830c7be947e13bfa1b98de77043477ced1c0db7ccfbcb5",
+      "v2/ModelReroutedNotification.json": "07fc1be6f7aa7a822f2339bf33691f76089cad60005aae324bac363d72c87ec2",
+      "v2/NullableGetAccountRateLimitsParams.json": "9bd683affd3c89a50d7e527ec133d536213b9dcc2842fcd963b21ff089914c0c",
+      "v2/SkillsChangedNotification.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/SkillsListParams.json": "0465e4595373ec0bce7654bb82cd922bf6b59e993424aa72a2c7ffe76f5f7ae9",
+      "v2/SkillsListResponse.json": "cfca4c0611c10b4ec120d0ca9439964325f0774035a5e15f5f1bfc34c5f99149",
+      "v2/ThreadArchiveParams.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadArchiveResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/ThreadArchivedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadDeleteParams.json": "071b596db191cf0a8069ae78e4776a9f0297511635138a3bc46435291b231f62",
+      "v2/ThreadDeleteResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/ThreadDeletedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadListParams.json": "18682b399a0f0b83be4ee929e1b827f4c29b38c0d761a80703748be1196de85c",
+      "v2/ThreadListResponse.json": "f16c56a551fbe5e99edb54b6d7c7b2a276791017c31d7ed4e1fedeef0ca3c47a",
+      "v2/ThreadReadParams.json": "fe6bb52b098d24f8926bb374998d75ad1f35535cc102d2bf4f30dd86e27a7aca",
+      "v2/ThreadReadResponse.json": "91cf4b4601725062891d470b06693219a2a5f38d8b0bb7b7d382ef78b03913d6",
+      "v2/ThreadResumeParams.json": "933e04e91a350010b5603c91d975ccca7669664a92bcfae7b977e140a3eb8d8e",
+      "v2/ThreadResumeResponse.json": "054a587e32318691f40f15c03df731a443a83705419e38249e693d63603b5918",
+      "v2/ThreadStartParams.json": "dc52edfdabd65ac18fc8cff33289dec02db34408ccb1c2086563b3f4422d3e71",
+      "v2/ThreadStartResponse.json": "a69ae2bc90793510275afa12e1193fd79c7efafe0e8f5018a2f15224f876b315",
+      "v2/ThreadTokenUsageUpdatedNotification.json": "50496eaea18040f150ba490eb0cb8a0ccb77f0ef7ba41f53b527255e2ebe0092",
+      "v2/ThreadUnarchiveParams.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadUnarchiveResponse.json": "e0e513fa3d8af7090ddab49617a4dc691d8a1159227c6aac1d7f38ac29e98ee4",
+      "v2/ThreadUnarchivedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/TurnCompletedNotification.json": "4976ea16a51101bc44da5a46b4de98f5e77bc7695cfd56ead80390e0b9aaa4a4",
+      "v2/TurnInterruptParams.json": "b5df015fe3b43c8490113d294d4038cd6393539968e458a7f8c9f75a54e16750",
+      "v2/TurnInterruptResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/TurnPlanUpdatedNotification.json": "be2a702fd5e52b4b7a625c0e530fe83691da1d3cb522769cb03a744a1e48eed4",
+      "v2/TurnStartParams.json": "cf731e6df68ef7a7936193f57bb54a852a75f795a8e18a3fb6870696148892a0",
+      "v2/TurnStartResponse.json": "67bb076a912b422c05b8bd9a1b49d78006a95a2b42c8f33f5adf50ae4b749511",
+      "v2/TurnStartedNotification.json": "4976ea16a51101bc44da5a46b4de98f5e77bc7695cfd56ead80390e0b9aaa4a4"
+    },
+    "0.177.0": {
+      "CommandExecutionRequestApprovalParams.json": "1cda401b5e148cabdcb0314178631e37ff6ed59a32e2fb9b2641a0699019c27f",
+      "CommandExecutionRequestApprovalResponse.json": "43e2ba18e9608cf0ae8ed81c09d6d6bc8b7aeac2fcac07c010f834be02b78f49",
+      "DynamicToolCallParams.json": "7b4b0caa5a624df7f6eab236d80ffdce68b1fcdf032082b57e233329f9bb66bf",
+      "DynamicToolCallResponse.json": "35ae3b45fd650ae22197d8a6bf083d04ea82ecda48e8defe5c81efc6d7993dfd",
+      "FileChangeRequestApprovalParams.json": "07acbeeadc844b62991e61718927c1e863449fdaada8d144b1111b5916686c30",
+      "FileChangeRequestApprovalResponse.json": "85e8aae50d6b84e44bd7548b9ebec413aae86474da431ae3503820e8d014fc3d",
+      "PermissionsRequestApprovalParams.json": "d20e4f383dcbb7ac49ac3288389a0b2073c14881687339d872cba0d8ea6e7e74",
+      "PermissionsRequestApprovalResponse.json": "b96c6d15822307a5ec53264cd6ee3adad7f70afec0d666a8c5026ca7ae9105ce",
+      "ToolRequestUserInputParams.json": "8b54acec124815508e8b045bb0b1caa77c2b3cc26fa3ead1b2026ec87e176013",
+      "ToolRequestUserInputResponse.json": "684235450b7145dd0aa7f7e47f91064aeaa6b04ff8f24ef4079a15d285d934ff",
+      "v2/AccountRateLimitsUpdatedNotification.json": "b12c331b6337565d054ff21d24be7eb3ad22bf3f79c616ff8316cf3dae82e606",
+      "v2/AccountSessionsResponse.json": "e4d5530cec938e4444b5790b5ff6e87520af8d6fbf80b5fccaa9611022f4c24f",
+      "v2/AccountUpdatedNotification.json": "0fa687426a65cdb2a1540dc36216d347e7877b963179caa3c1dfef10fbe0247e",
+      "v2/GetAccountParams.json": "1b33c17b98cc09abec4d63dbeb9f1087fe8a2f0d5edd905e84ade37482b7f6fa",
+      "v2/GetAccountRateLimitsResponse.json": "16c40baa86ad7d93b23fad5c76e0723c5826df42f9defb747b48e54b4a392e36",
+      "v2/GetAccountResponse.json": "c95faa2e6abbfd121e31095aa4347d99b57df584f02af496441c1352bd996e23",
+      "v2/GetAccountTokenUsageResponse.json": "1136a7318ab41a72d8f043255280a72694372e32151b85bd31a451bcc1fecab6",
+      "v2/HookCompletedNotification.json": "477c29e0dcb19d2e03c719a1bc47515ea67baddc9756e11e3674897c66cb8748",
+      "v2/HookStartedNotification.json": "477c29e0dcb19d2e03c719a1bc47515ea67baddc9756e11e3674897c66cb8748",
+      "v2/ItemCompletedNotification.json": "c3186174b7291a217857340f329967af70cc21d8ca0fc475646df301cd0f6212",
+      "v2/ItemStartedNotification.json": "e4c4640837e14a5239fd3c94dd8a461528bd2a1c748ca6780426926ed8f2cdd4",
+      "v2/ModelListParams.json": "1c24c06f131af72e3c7b6522d4a37b8913f878719804a004eb57dd1c16abff60",
+      "v2/ModelListResponse.json": "2852a344278d6719e93b5997c465be4229e36cfeab583193a98730ea06c24c04",
+      "v2/ModelProviderCapabilitiesReadResponse.json": "8b57e3c4a7e94a4079830c7be947e13bfa1b98de77043477ced1c0db7ccfbcb5",
+      "v2/ModelReroutedNotification.json": "07fc1be6f7aa7a822f2339bf33691f76089cad60005aae324bac363d72c87ec2",
+      "v2/NullableGetAccountRateLimitsParams.json": "9bd683affd3c89a50d7e527ec133d536213b9dcc2842fcd963b21ff089914c0c",
+      "v2/SkillsChangedNotification.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/SkillsListParams.json": "0465e4595373ec0bce7654bb82cd922bf6b59e993424aa72a2c7ffe76f5f7ae9",
+      "v2/SkillsListResponse.json": "cfca4c0611c10b4ec120d0ca9439964325f0774035a5e15f5f1bfc34c5f99149",
+      "v2/ThreadArchiveParams.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadArchiveResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/ThreadArchivedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadDeleteParams.json": "071b596db191cf0a8069ae78e4776a9f0297511635138a3bc46435291b231f62",
+      "v2/ThreadDeleteResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/ThreadDeletedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadListParams.json": "18682b399a0f0b83be4ee929e1b827f4c29b38c0d761a80703748be1196de85c",
+      "v2/ThreadListResponse.json": "f16c56a551fbe5e99edb54b6d7c7b2a276791017c31d7ed4e1fedeef0ca3c47a",
+      "v2/ThreadReadParams.json": "fe6bb52b098d24f8926bb374998d75ad1f35535cc102d2bf4f30dd86e27a7aca",
+      "v2/ThreadReadResponse.json": "91cf4b4601725062891d470b06693219a2a5f38d8b0bb7b7d382ef78b03913d6",
+      "v2/ThreadResumeParams.json": "933e04e91a350010b5603c91d975ccca7669664a92bcfae7b977e140a3eb8d8e",
+      "v2/ThreadResumeResponse.json": "054a587e32318691f40f15c03df731a443a83705419e38249e693d63603b5918",
+      "v2/ThreadStartParams.json": "dc52edfdabd65ac18fc8cff33289dec02db34408ccb1c2086563b3f4422d3e71",
+      "v2/ThreadStartResponse.json": "a69ae2bc90793510275afa12e1193fd79c7efafe0e8f5018a2f15224f876b315",
+      "v2/ThreadTokenUsageUpdatedNotification.json": "50496eaea18040f150ba490eb0cb8a0ccb77f0ef7ba41f53b527255e2ebe0092",
+      "v2/ThreadUnarchiveParams.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadUnarchiveResponse.json": "e0e513fa3d8af7090ddab49617a4dc691d8a1159227c6aac1d7f38ac29e98ee4",
+      "v2/ThreadUnarchivedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/TurnCompletedNotification.json": "4976ea16a51101bc44da5a46b4de98f5e77bc7695cfd56ead80390e0b9aaa4a4",
+      "v2/TurnInterruptParams.json": "b5df015fe3b43c8490113d294d4038cd6393539968e458a7f8c9f75a54e16750",
+      "v2/TurnInterruptResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/TurnPlanUpdatedNotification.json": "be2a702fd5e52b4b7a625c0e530fe83691da1d3cb522769cb03a744a1e48eed4",
+      "v2/TurnStartParams.json": "cf731e6df68ef7a7936193f57bb54a852a75f795a8e18a3fb6870696148892a0",
+      "v2/TurnStartResponse.json": "67bb076a912b422c05b8bd9a1b49d78006a95a2b42c8f33f5adf50ae4b749511",
+      "v2/TurnStartedNotification.json": "4976ea16a51101bc44da5a46b4de98f5e77bc7695cfd56ead80390e0b9aaa4a4"
+    },
+    "0.177.1": {
+      "CommandExecutionRequestApprovalParams.json": "1cda401b5e148cabdcb0314178631e37ff6ed59a32e2fb9b2641a0699019c27f",
+      "CommandExecutionRequestApprovalResponse.json": "43e2ba18e9608cf0ae8ed81c09d6d6bc8b7aeac2fcac07c010f834be02b78f49",
+      "DynamicToolCallParams.json": "7b4b0caa5a624df7f6eab236d80ffdce68b1fcdf032082b57e233329f9bb66bf",
+      "DynamicToolCallResponse.json": "35ae3b45fd650ae22197d8a6bf083d04ea82ecda48e8defe5c81efc6d7993dfd",
+      "FileChangeRequestApprovalParams.json": "07acbeeadc844b62991e61718927c1e863449fdaada8d144b1111b5916686c30",
+      "FileChangeRequestApprovalResponse.json": "85e8aae50d6b84e44bd7548b9ebec413aae86474da431ae3503820e8d014fc3d",
+      "PermissionsRequestApprovalParams.json": "d20e4f383dcbb7ac49ac3288389a0b2073c14881687339d872cba0d8ea6e7e74",
+      "PermissionsRequestApprovalResponse.json": "b96c6d15822307a5ec53264cd6ee3adad7f70afec0d666a8c5026ca7ae9105ce",
+      "ToolRequestUserInputParams.json": "8b54acec124815508e8b045bb0b1caa77c2b3cc26fa3ead1b2026ec87e176013",
+      "ToolRequestUserInputResponse.json": "684235450b7145dd0aa7f7e47f91064aeaa6b04ff8f24ef4079a15d285d934ff",
+      "v2/AccountRateLimitsUpdatedNotification.json": "b12c331b6337565d054ff21d24be7eb3ad22bf3f79c616ff8316cf3dae82e606",
+      "v2/AccountSessionsResponse.json": "e4d5530cec938e4444b5790b5ff6e87520af8d6fbf80b5fccaa9611022f4c24f",
+      "v2/AccountUpdatedNotification.json": "0fa687426a65cdb2a1540dc36216d347e7877b963179caa3c1dfef10fbe0247e",
+      "v2/GetAccountParams.json": "1b33c17b98cc09abec4d63dbeb9f1087fe8a2f0d5edd905e84ade37482b7f6fa",
+      "v2/GetAccountRateLimitsResponse.json": "16c40baa86ad7d93b23fad5c76e0723c5826df42f9defb747b48e54b4a392e36",
+      "v2/GetAccountResponse.json": "c95faa2e6abbfd121e31095aa4347d99b57df584f02af496441c1352bd996e23",
+      "v2/GetAccountTokenUsageResponse.json": "1136a7318ab41a72d8f043255280a72694372e32151b85bd31a451bcc1fecab6",
+      "v2/HookCompletedNotification.json": "477c29e0dcb19d2e03c719a1bc47515ea67baddc9756e11e3674897c66cb8748",
+      "v2/HookStartedNotification.json": "477c29e0dcb19d2e03c719a1bc47515ea67baddc9756e11e3674897c66cb8748",
+      "v2/ItemCompletedNotification.json": "c3186174b7291a217857340f329967af70cc21d8ca0fc475646df301cd0f6212",
+      "v2/ItemStartedNotification.json": "e4c4640837e14a5239fd3c94dd8a461528bd2a1c748ca6780426926ed8f2cdd4",
+      "v2/ModelListParams.json": "1c24c06f131af72e3c7b6522d4a37b8913f878719804a004eb57dd1c16abff60",
+      "v2/ModelListResponse.json": "2852a344278d6719e93b5997c465be4229e36cfeab583193a98730ea06c24c04",
+      "v2/ModelProviderCapabilitiesReadResponse.json": "8b57e3c4a7e94a4079830c7be947e13bfa1b98de77043477ced1c0db7ccfbcb5",
+      "v2/ModelReroutedNotification.json": "07fc1be6f7aa7a822f2339bf33691f76089cad60005aae324bac363d72c87ec2",
+      "v2/NullableGetAccountRateLimitsParams.json": "9bd683affd3c89a50d7e527ec133d536213b9dcc2842fcd963b21ff089914c0c",
+      "v2/SkillsChangedNotification.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/SkillsListParams.json": "0465e4595373ec0bce7654bb82cd922bf6b59e993424aa72a2c7ffe76f5f7ae9",
+      "v2/SkillsListResponse.json": "cfca4c0611c10b4ec120d0ca9439964325f0774035a5e15f5f1bfc34c5f99149",
+      "v2/ThreadArchiveParams.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadArchiveResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/ThreadArchivedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadDeleteParams.json": "071b596db191cf0a8069ae78e4776a9f0297511635138a3bc46435291b231f62",
+      "v2/ThreadDeleteResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/ThreadDeletedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadListParams.json": "18682b399a0f0b83be4ee929e1b827f4c29b38c0d761a80703748be1196de85c",
+      "v2/ThreadListResponse.json": "f16c56a551fbe5e99edb54b6d7c7b2a276791017c31d7ed4e1fedeef0ca3c47a",
+      "v2/ThreadReadParams.json": "fe6bb52b098d24f8926bb374998d75ad1f35535cc102d2bf4f30dd86e27a7aca",
+      "v2/ThreadReadResponse.json": "91cf4b4601725062891d470b06693219a2a5f38d8b0bb7b7d382ef78b03913d6",
+      "v2/ThreadResumeParams.json": "933e04e91a350010b5603c91d975ccca7669664a92bcfae7b977e140a3eb8d8e",
+      "v2/ThreadResumeResponse.json": "054a587e32318691f40f15c03df731a443a83705419e38249e693d63603b5918",
+      "v2/ThreadStartParams.json": "dc52edfdabd65ac18fc8cff33289dec02db34408ccb1c2086563b3f4422d3e71",
+      "v2/ThreadStartResponse.json": "a69ae2bc90793510275afa12e1193fd79c7efafe0e8f5018a2f15224f876b315",
+      "v2/ThreadTokenUsageUpdatedNotification.json": "50496eaea18040f150ba490eb0cb8a0ccb77f0ef7ba41f53b527255e2ebe0092",
+      "v2/ThreadUnarchiveParams.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadUnarchiveResponse.json": "e0e513fa3d8af7090ddab49617a4dc691d8a1159227c6aac1d7f38ac29e98ee4",
+      "v2/ThreadUnarchivedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/TurnCompletedNotification.json": "4976ea16a51101bc44da5a46b4de98f5e77bc7695cfd56ead80390e0b9aaa4a4",
+      "v2/TurnInterruptParams.json": "b5df015fe3b43c8490113d294d4038cd6393539968e458a7f8c9f75a54e16750",
+      "v2/TurnInterruptResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/TurnPlanUpdatedNotification.json": "be2a702fd5e52b4b7a625c0e530fe83691da1d3cb522769cb03a744a1e48eed4",
+      "v2/TurnStartParams.json": "cf731e6df68ef7a7936193f57bb54a852a75f795a8e18a3fb6870696148892a0",
+      "v2/TurnStartResponse.json": "67bb076a912b422c05b8bd9a1b49d78006a95a2b42c8f33f5adf50ae4b749511",
+      "v2/TurnStartedNotification.json": "4976ea16a51101bc44da5a46b4de98f5e77bc7695cfd56ead80390e0b9aaa4a4"
+    },
+    "0.177.3": {
+      "CommandExecutionRequestApprovalParams.json": "1cda401b5e148cabdcb0314178631e37ff6ed59a32e2fb9b2641a0699019c27f",
+      "CommandExecutionRequestApprovalResponse.json": "43e2ba18e9608cf0ae8ed81c09d6d6bc8b7aeac2fcac07c010f834be02b78f49",
+      "DynamicToolCallParams.json": "7b4b0caa5a624df7f6eab236d80ffdce68b1fcdf032082b57e233329f9bb66bf",
+      "DynamicToolCallResponse.json": "35ae3b45fd650ae22197d8a6bf083d04ea82ecda48e8defe5c81efc6d7993dfd",
+      "FileChangeRequestApprovalParams.json": "07acbeeadc844b62991e61718927c1e863449fdaada8d144b1111b5916686c30",
+      "FileChangeRequestApprovalResponse.json": "85e8aae50d6b84e44bd7548b9ebec413aae86474da431ae3503820e8d014fc3d",
+      "PermissionsRequestApprovalParams.json": "d20e4f383dcbb7ac49ac3288389a0b2073c14881687339d872cba0d8ea6e7e74",
+      "PermissionsRequestApprovalResponse.json": "b96c6d15822307a5ec53264cd6ee3adad7f70afec0d666a8c5026ca7ae9105ce",
+      "ToolRequestUserInputParams.json": "8b54acec124815508e8b045bb0b1caa77c2b3cc26fa3ead1b2026ec87e176013",
+      "ToolRequestUserInputResponse.json": "684235450b7145dd0aa7f7e47f91064aeaa6b04ff8f24ef4079a15d285d934ff",
+      "v2/AccountRateLimitsUpdatedNotification.json": "b12c331b6337565d054ff21d24be7eb3ad22bf3f79c616ff8316cf3dae82e606",
+      "v2/AccountSessionsResponse.json": "e4d5530cec938e4444b5790b5ff6e87520af8d6fbf80b5fccaa9611022f4c24f",
+      "v2/AccountUpdatedNotification.json": "0fa687426a65cdb2a1540dc36216d347e7877b963179caa3c1dfef10fbe0247e",
+      "v2/GetAccountParams.json": "1b33c17b98cc09abec4d63dbeb9f1087fe8a2f0d5edd905e84ade37482b7f6fa",
+      "v2/GetAccountRateLimitsResponse.json": "16c40baa86ad7d93b23fad5c76e0723c5826df42f9defb747b48e54b4a392e36",
+      "v2/GetAccountResponse.json": "c95faa2e6abbfd121e31095aa4347d99b57df584f02af496441c1352bd996e23",
+      "v2/GetAccountTokenUsageResponse.json": "1136a7318ab41a72d8f043255280a72694372e32151b85bd31a451bcc1fecab6",
+      "v2/HookCompletedNotification.json": "477c29e0dcb19d2e03c719a1bc47515ea67baddc9756e11e3674897c66cb8748",
+      "v2/HookStartedNotification.json": "477c29e0dcb19d2e03c719a1bc47515ea67baddc9756e11e3674897c66cb8748",
+      "v2/ItemCompletedNotification.json": "c3186174b7291a217857340f329967af70cc21d8ca0fc475646df301cd0f6212",
+      "v2/ItemStartedNotification.json": "e4c4640837e14a5239fd3c94dd8a461528bd2a1c748ca6780426926ed8f2cdd4",
+      "v2/ModelListParams.json": "1c24c06f131af72e3c7b6522d4a37b8913f878719804a004eb57dd1c16abff60",
+      "v2/ModelListResponse.json": "2852a344278d6719e93b5997c465be4229e36cfeab583193a98730ea06c24c04",
+      "v2/ModelProviderCapabilitiesReadResponse.json": "8b57e3c4a7e94a4079830c7be947e13bfa1b98de77043477ced1c0db7ccfbcb5",
+      "v2/ModelReroutedNotification.json": "07fc1be6f7aa7a822f2339bf33691f76089cad60005aae324bac363d72c87ec2",
+      "v2/NullableGetAccountRateLimitsParams.json": "9bd683affd3c89a50d7e527ec133d536213b9dcc2842fcd963b21ff089914c0c",
+      "v2/SkillsChangedNotification.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/SkillsListParams.json": "0465e4595373ec0bce7654bb82cd922bf6b59e993424aa72a2c7ffe76f5f7ae9",
+      "v2/SkillsListResponse.json": "cfca4c0611c10b4ec120d0ca9439964325f0774035a5e15f5f1bfc34c5f99149",
+      "v2/ThreadArchiveParams.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadArchiveResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/ThreadArchivedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadDeleteParams.json": "071b596db191cf0a8069ae78e4776a9f0297511635138a3bc46435291b231f62",
+      "v2/ThreadDeleteResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/ThreadDeletedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadListParams.json": "18682b399a0f0b83be4ee929e1b827f4c29b38c0d761a80703748be1196de85c",
+      "v2/ThreadListResponse.json": "f16c56a551fbe5e99edb54b6d7c7b2a276791017c31d7ed4e1fedeef0ca3c47a",
+      "v2/ThreadReadParams.json": "fe6bb52b098d24f8926bb374998d75ad1f35535cc102d2bf4f30dd86e27a7aca",
+      "v2/ThreadReadResponse.json": "91cf4b4601725062891d470b06693219a2a5f38d8b0bb7b7d382ef78b03913d6",
+      "v2/ThreadResumeParams.json": "933e04e91a350010b5603c91d975ccca7669664a92bcfae7b977e140a3eb8d8e",
+      "v2/ThreadResumeResponse.json": "054a587e32318691f40f15c03df731a443a83705419e38249e693d63603b5918",
+      "v2/ThreadStartParams.json": "dc52edfdabd65ac18fc8cff33289dec02db34408ccb1c2086563b3f4422d3e71",
+      "v2/ThreadStartResponse.json": "a69ae2bc90793510275afa12e1193fd79c7efafe0e8f5018a2f15224f876b315",
+      "v2/ThreadTokenUsageUpdatedNotification.json": "50496eaea18040f150ba490eb0cb8a0ccb77f0ef7ba41f53b527255e2ebe0092",
+      "v2/ThreadUnarchiveParams.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadUnarchiveResponse.json": "e0e513fa3d8af7090ddab49617a4dc691d8a1159227c6aac1d7f38ac29e98ee4",
+      "v2/ThreadUnarchivedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/TurnCompletedNotification.json": "4976ea16a51101bc44da5a46b4de98f5e77bc7695cfd56ead80390e0b9aaa4a4",
+      "v2/TurnInterruptParams.json": "b5df015fe3b43c8490113d294d4038cd6393539968e458a7f8c9f75a54e16750",
+      "v2/TurnInterruptResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/TurnPlanUpdatedNotification.json": "be2a702fd5e52b4b7a625c0e530fe83691da1d3cb522769cb03a744a1e48eed4",
+      "v2/TurnStartParams.json": "cf731e6df68ef7a7936193f57bb54a852a75f795a8e18a3fb6870696148892a0",
+      "v2/TurnStartResponse.json": "67bb076a912b422c05b8bd9a1b49d78006a95a2b42c8f33f5adf50ae4b749511",
+      "v2/TurnStartedNotification.json": "4976ea16a51101bc44da5a46b4de98f5e77bc7695cfd56ead80390e0b9aaa4a4"
+    },
+    "0.177.4": {
+      "CommandExecutionRequestApprovalParams.json": "1cda401b5e148cabdcb0314178631e37ff6ed59a32e2fb9b2641a0699019c27f",
+      "CommandExecutionRequestApprovalResponse.json": "43e2ba18e9608cf0ae8ed81c09d6d6bc8b7aeac2fcac07c010f834be02b78f49",
+      "DynamicToolCallParams.json": "7b4b0caa5a624df7f6eab236d80ffdce68b1fcdf032082b57e233329f9bb66bf",
+      "DynamicToolCallResponse.json": "35ae3b45fd650ae22197d8a6bf083d04ea82ecda48e8defe5c81efc6d7993dfd",
+      "FileChangeRequestApprovalParams.json": "07acbeeadc844b62991e61718927c1e863449fdaada8d144b1111b5916686c30",
+      "FileChangeRequestApprovalResponse.json": "85e8aae50d6b84e44bd7548b9ebec413aae86474da431ae3503820e8d014fc3d",
+      "PermissionsRequestApprovalParams.json": "d20e4f383dcbb7ac49ac3288389a0b2073c14881687339d872cba0d8ea6e7e74",
+      "PermissionsRequestApprovalResponse.json": "b96c6d15822307a5ec53264cd6ee3adad7f70afec0d666a8c5026ca7ae9105ce",
+      "ToolRequestUserInputParams.json": "8b54acec124815508e8b045bb0b1caa77c2b3cc26fa3ead1b2026ec87e176013",
+      "ToolRequestUserInputResponse.json": "684235450b7145dd0aa7f7e47f91064aeaa6b04ff8f24ef4079a15d285d934ff",
+      "v2/AccountRateLimitsUpdatedNotification.json": "b12c331b6337565d054ff21d24be7eb3ad22bf3f79c616ff8316cf3dae82e606",
+      "v2/AccountSessionsResponse.json": "e4d5530cec938e4444b5790b5ff6e87520af8d6fbf80b5fccaa9611022f4c24f",
+      "v2/AccountUpdatedNotification.json": "0fa687426a65cdb2a1540dc36216d347e7877b963179caa3c1dfef10fbe0247e",
+      "v2/GetAccountParams.json": "1b33c17b98cc09abec4d63dbeb9f1087fe8a2f0d5edd905e84ade37482b7f6fa",
+      "v2/GetAccountRateLimitsResponse.json": "16c40baa86ad7d93b23fad5c76e0723c5826df42f9defb747b48e54b4a392e36",
+      "v2/GetAccountResponse.json": "c95faa2e6abbfd121e31095aa4347d99b57df584f02af496441c1352bd996e23",
+      "v2/GetAccountTokenUsageResponse.json": "1136a7318ab41a72d8f043255280a72694372e32151b85bd31a451bcc1fecab6",
+      "v2/HookCompletedNotification.json": "477c29e0dcb19d2e03c719a1bc47515ea67baddc9756e11e3674897c66cb8748",
+      "v2/HookStartedNotification.json": "477c29e0dcb19d2e03c719a1bc47515ea67baddc9756e11e3674897c66cb8748",
+      "v2/ItemCompletedNotification.json": "c3186174b7291a217857340f329967af70cc21d8ca0fc475646df301cd0f6212",
+      "v2/ItemStartedNotification.json": "e4c4640837e14a5239fd3c94dd8a461528bd2a1c748ca6780426926ed8f2cdd4",
+      "v2/ModelListParams.json": "1c24c06f131af72e3c7b6522d4a37b8913f878719804a004eb57dd1c16abff60",
+      "v2/ModelListResponse.json": "2852a344278d6719e93b5997c465be4229e36cfeab583193a98730ea06c24c04",
+      "v2/ModelProviderCapabilitiesReadResponse.json": "8b57e3c4a7e94a4079830c7be947e13bfa1b98de77043477ced1c0db7ccfbcb5",
+      "v2/ModelReroutedNotification.json": "07fc1be6f7aa7a822f2339bf33691f76089cad60005aae324bac363d72c87ec2",
+      "v2/NullableGetAccountRateLimitsParams.json": "9bd683affd3c89a50d7e527ec133d536213b9dcc2842fcd963b21ff089914c0c",
+      "v2/SkillsChangedNotification.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/SkillsListParams.json": "0465e4595373ec0bce7654bb82cd922bf6b59e993424aa72a2c7ffe76f5f7ae9",
+      "v2/SkillsListResponse.json": "cfca4c0611c10b4ec120d0ca9439964325f0774035a5e15f5f1bfc34c5f99149",
+      "v2/ThreadArchiveParams.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadArchiveResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/ThreadArchivedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadDeleteParams.json": "071b596db191cf0a8069ae78e4776a9f0297511635138a3bc46435291b231f62",
+      "v2/ThreadDeleteResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/ThreadDeletedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadListParams.json": "18682b399a0f0b83be4ee929e1b827f4c29b38c0d761a80703748be1196de85c",
+      "v2/ThreadListResponse.json": "f16c56a551fbe5e99edb54b6d7c7b2a276791017c31d7ed4e1fedeef0ca3c47a",
+      "v2/ThreadReadParams.json": "fe6bb52b098d24f8926bb374998d75ad1f35535cc102d2bf4f30dd86e27a7aca",
+      "v2/ThreadReadResponse.json": "91cf4b4601725062891d470b06693219a2a5f38d8b0bb7b7d382ef78b03913d6",
+      "v2/ThreadResumeParams.json": "933e04e91a350010b5603c91d975ccca7669664a92bcfae7b977e140a3eb8d8e",
+      "v2/ThreadResumeResponse.json": "054a587e32318691f40f15c03df731a443a83705419e38249e693d63603b5918",
+      "v2/ThreadStartParams.json": "dc52edfdabd65ac18fc8cff33289dec02db34408ccb1c2086563b3f4422d3e71",
+      "v2/ThreadStartResponse.json": "a69ae2bc90793510275afa12e1193fd79c7efafe0e8f5018a2f15224f876b315",
+      "v2/ThreadTokenUsageUpdatedNotification.json": "50496eaea18040f150ba490eb0cb8a0ccb77f0ef7ba41f53b527255e2ebe0092",
+      "v2/ThreadUnarchiveParams.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadUnarchiveResponse.json": "e0e513fa3d8af7090ddab49617a4dc691d8a1159227c6aac1d7f38ac29e98ee4",
+      "v2/ThreadUnarchivedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/TurnCompletedNotification.json": "4976ea16a51101bc44da5a46b4de98f5e77bc7695cfd56ead80390e0b9aaa4a4",
+      "v2/TurnInterruptParams.json": "b5df015fe3b43c8490113d294d4038cd6393539968e458a7f8c9f75a54e16750",
+      "v2/TurnInterruptResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/TurnPlanUpdatedNotification.json": "be2a702fd5e52b4b7a625c0e530fe83691da1d3cb522769cb03a744a1e48eed4",
+      "v2/TurnStartParams.json": "cf731e6df68ef7a7936193f57bb54a852a75f795a8e18a3fb6870696148892a0",
+      "v2/TurnStartResponse.json": "67bb076a912b422c05b8bd9a1b49d78006a95a2b42c8f33f5adf50ae4b749511",
+      "v2/TurnStartedNotification.json": "4976ea16a51101bc44da5a46b4de98f5e77bc7695cfd56ead80390e0b9aaa4a4"
+    },
+    "0.178.0": {
+      "CommandExecutionRequestApprovalParams.json": "1cda401b5e148cabdcb0314178631e37ff6ed59a32e2fb9b2641a0699019c27f",
+      "CommandExecutionRequestApprovalResponse.json": "43e2ba18e9608cf0ae8ed81c09d6d6bc8b7aeac2fcac07c010f834be02b78f49",
+      "DynamicToolCallParams.json": "7b4b0caa5a624df7f6eab236d80ffdce68b1fcdf032082b57e233329f9bb66bf",
+      "DynamicToolCallResponse.json": "35ae3b45fd650ae22197d8a6bf083d04ea82ecda48e8defe5c81efc6d7993dfd",
+      "FileChangeRequestApprovalParams.json": "07acbeeadc844b62991e61718927c1e863449fdaada8d144b1111b5916686c30",
+      "FileChangeRequestApprovalResponse.json": "85e8aae50d6b84e44bd7548b9ebec413aae86474da431ae3503820e8d014fc3d",
+      "PermissionsRequestApprovalParams.json": "d20e4f383dcbb7ac49ac3288389a0b2073c14881687339d872cba0d8ea6e7e74",
+      "PermissionsRequestApprovalResponse.json": "b96c6d15822307a5ec53264cd6ee3adad7f70afec0d666a8c5026ca7ae9105ce",
+      "ToolRequestUserInputParams.json": "8b54acec124815508e8b045bb0b1caa77c2b3cc26fa3ead1b2026ec87e176013",
+      "ToolRequestUserInputResponse.json": "684235450b7145dd0aa7f7e47f91064aeaa6b04ff8f24ef4079a15d285d934ff",
+      "v2/AccountRateLimitsUpdatedNotification.json": "b12c331b6337565d054ff21d24be7eb3ad22bf3f79c616ff8316cf3dae82e606",
+      "v2/AccountSessionsResponse.json": "3aaa7c3aa7e31a039a3a939aaf2daf90148b37d200d1c1f04d3c592f6e06bc85",
+      "v2/AccountUpdatedNotification.json": "0fa687426a65cdb2a1540dc36216d347e7877b963179caa3c1dfef10fbe0247e",
+      "v2/GetAccountParams.json": "1b33c17b98cc09abec4d63dbeb9f1087fe8a2f0d5edd905e84ade37482b7f6fa",
+      "v2/GetAccountRateLimitsResponse.json": "16c40baa86ad7d93b23fad5c76e0723c5826df42f9defb747b48e54b4a392e36",
+      "v2/GetAccountResponse.json": "c95faa2e6abbfd121e31095aa4347d99b57df584f02af496441c1352bd996e23",
+      "v2/GetAccountTokenUsageResponse.json": "1136a7318ab41a72d8f043255280a72694372e32151b85bd31a451bcc1fecab6",
+      "v2/HookCompletedNotification.json": "477c29e0dcb19d2e03c719a1bc47515ea67baddc9756e11e3674897c66cb8748",
+      "v2/HookStartedNotification.json": "477c29e0dcb19d2e03c719a1bc47515ea67baddc9756e11e3674897c66cb8748",
+      "v2/ItemCompletedNotification.json": "c3186174b7291a217857340f329967af70cc21d8ca0fc475646df301cd0f6212",
+      "v2/ItemStartedNotification.json": "e4c4640837e14a5239fd3c94dd8a461528bd2a1c748ca6780426926ed8f2cdd4",
+      "v2/ModelListParams.json": "1c24c06f131af72e3c7b6522d4a37b8913f878719804a004eb57dd1c16abff60",
+      "v2/ModelListResponse.json": "2852a344278d6719e93b5997c465be4229e36cfeab583193a98730ea06c24c04",
+      "v2/ModelProviderCapabilitiesReadResponse.json": "8b57e3c4a7e94a4079830c7be947e13bfa1b98de77043477ced1c0db7ccfbcb5",
+      "v2/ModelReroutedNotification.json": "07fc1be6f7aa7a822f2339bf33691f76089cad60005aae324bac363d72c87ec2",
+      "v2/NullableGetAccountRateLimitsParams.json": "9bd683affd3c89a50d7e527ec133d536213b9dcc2842fcd963b21ff089914c0c",
+      "v2/SkillsChangedNotification.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/SkillsListParams.json": "0465e4595373ec0bce7654bb82cd922bf6b59e993424aa72a2c7ffe76f5f7ae9",
+      "v2/SkillsListResponse.json": "cfca4c0611c10b4ec120d0ca9439964325f0774035a5e15f5f1bfc34c5f99149",
+      "v2/ThreadArchiveParams.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadArchiveResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/ThreadArchivedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadDeleteParams.json": "071b596db191cf0a8069ae78e4776a9f0297511635138a3bc46435291b231f62",
+      "v2/ThreadDeleteResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/ThreadDeletedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadListParams.json": "18682b399a0f0b83be4ee929e1b827f4c29b38c0d761a80703748be1196de85c",
+      "v2/ThreadListResponse.json": "04005de2349f53eeabf8515adfcc8cb953c6eefd99b4a6921b3cb8213a3a6f99",
+      "v2/ThreadReadParams.json": "fe6bb52b098d24f8926bb374998d75ad1f35535cc102d2bf4f30dd86e27a7aca",
+      "v2/ThreadReadResponse.json": "b7b82529b07b6c4a7a0b6c4f0fea1c55b78bfb5618352aa850efcd4040f4a59f",
+      "v2/ThreadResumeParams.json": "933e04e91a350010b5603c91d975ccca7669664a92bcfae7b977e140a3eb8d8e",
+      "v2/ThreadResumeResponse.json": "94d20513c3a9ee9b929b8da104bba6583486c894f4fe52e299973c8ded16c281",
+      "v2/ThreadStartParams.json": "dc52edfdabd65ac18fc8cff33289dec02db34408ccb1c2086563b3f4422d3e71",
+      "v2/ThreadStartResponse.json": "ff94ee1e7073c647e037cfb9128e9540fe98895a183bbb8b11f0205a90fc4918",
+      "v2/ThreadTokenUsageUpdatedNotification.json": "50496eaea18040f150ba490eb0cb8a0ccb77f0ef7ba41f53b527255e2ebe0092",
+      "v2/ThreadUnarchiveParams.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadUnarchiveResponse.json": "275702e1d763959fac461ce8af5358833b53d20ccb239975a21419516ae1d143",
+      "v2/ThreadUnarchivedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/TurnCompletedNotification.json": "54771e19cfee76ae4094bb045b708b8a654373bc514f10f6f6b0760109d11e37",
+      "v2/TurnInterruptParams.json": "b5df015fe3b43c8490113d294d4038cd6393539968e458a7f8c9f75a54e16750",
+      "v2/TurnInterruptResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/TurnPlanUpdatedNotification.json": "be2a702fd5e52b4b7a625c0e530fe83691da1d3cb522769cb03a744a1e48eed4",
+      "v2/TurnStartParams.json": "cf731e6df68ef7a7936193f57bb54a852a75f795a8e18a3fb6870696148892a0",
+      "v2/TurnStartResponse.json": "ad8c968716d5f064ffd6de7cf4ef3c07c9805dad49ec7418f837f0c8441f292d",
+      "v2/TurnStartedNotification.json": "54771e19cfee76ae4094bb045b708b8a654373bc514f10f6f6b0760109d11e37"
+    },
+    "0.179.0": {
+      "CommandExecutionRequestApprovalParams.json": "1cda401b5e148cabdcb0314178631e37ff6ed59a32e2fb9b2641a0699019c27f",
+      "CommandExecutionRequestApprovalResponse.json": "43e2ba18e9608cf0ae8ed81c09d6d6bc8b7aeac2fcac07c010f834be02b78f49",
+      "DynamicToolCallParams.json": "7b4b0caa5a624df7f6eab236d80ffdce68b1fcdf032082b57e233329f9bb66bf",
+      "DynamicToolCallResponse.json": "35ae3b45fd650ae22197d8a6bf083d04ea82ecda48e8defe5c81efc6d7993dfd",
+      "FileChangeRequestApprovalParams.json": "07acbeeadc844b62991e61718927c1e863449fdaada8d144b1111b5916686c30",
+      "FileChangeRequestApprovalResponse.json": "85e8aae50d6b84e44bd7548b9ebec413aae86474da431ae3503820e8d014fc3d",
+      "PermissionsRequestApprovalParams.json": "d20e4f383dcbb7ac49ac3288389a0b2073c14881687339d872cba0d8ea6e7e74",
+      "PermissionsRequestApprovalResponse.json": "b96c6d15822307a5ec53264cd6ee3adad7f70afec0d666a8c5026ca7ae9105ce",
+      "ToolRequestUserInputParams.json": "8b54acec124815508e8b045bb0b1caa77c2b3cc26fa3ead1b2026ec87e176013",
+      "ToolRequestUserInputResponse.json": "684235450b7145dd0aa7f7e47f91064aeaa6b04ff8f24ef4079a15d285d934ff",
+      "v2/AccountRateLimitsUpdatedNotification.json": "b12c331b6337565d054ff21d24be7eb3ad22bf3f79c616ff8316cf3dae82e606",
+      "v2/AccountSessionsResponse.json": "3aaa7c3aa7e31a039a3a939aaf2daf90148b37d200d1c1f04d3c592f6e06bc85",
+      "v2/AccountUpdatedNotification.json": "0fa687426a65cdb2a1540dc36216d347e7877b963179caa3c1dfef10fbe0247e",
+      "v2/GetAccountParams.json": "1b33c17b98cc09abec4d63dbeb9f1087fe8a2f0d5edd905e84ade37482b7f6fa",
+      "v2/GetAccountRateLimitsResponse.json": "16c40baa86ad7d93b23fad5c76e0723c5826df42f9defb747b48e54b4a392e36",
+      "v2/GetAccountResponse.json": "c95faa2e6abbfd121e31095aa4347d99b57df584f02af496441c1352bd996e23",
+      "v2/GetAccountTokenUsageResponse.json": "1136a7318ab41a72d8f043255280a72694372e32151b85bd31a451bcc1fecab6",
+      "v2/HookCompletedNotification.json": "477c29e0dcb19d2e03c719a1bc47515ea67baddc9756e11e3674897c66cb8748",
+      "v2/HookStartedNotification.json": "477c29e0dcb19d2e03c719a1bc47515ea67baddc9756e11e3674897c66cb8748",
+      "v2/ItemCompletedNotification.json": "c3186174b7291a217857340f329967af70cc21d8ca0fc475646df301cd0f6212",
+      "v2/ItemStartedNotification.json": "e4c4640837e14a5239fd3c94dd8a461528bd2a1c748ca6780426926ed8f2cdd4",
+      "v2/ModelListParams.json": "1c24c06f131af72e3c7b6522d4a37b8913f878719804a004eb57dd1c16abff60",
+      "v2/ModelListResponse.json": "2852a344278d6719e93b5997c465be4229e36cfeab583193a98730ea06c24c04",
+      "v2/ModelProviderCapabilitiesReadResponse.json": "8b57e3c4a7e94a4079830c7be947e13bfa1b98de77043477ced1c0db7ccfbcb5",
+      "v2/ModelReroutedNotification.json": "07fc1be6f7aa7a822f2339bf33691f76089cad60005aae324bac363d72c87ec2",
+      "v2/NullableGetAccountRateLimitsParams.json": "9bd683affd3c89a50d7e527ec133d536213b9dcc2842fcd963b21ff089914c0c",
+      "v2/SkillsChangedNotification.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/SkillsListParams.json": "0465e4595373ec0bce7654bb82cd922bf6b59e993424aa72a2c7ffe76f5f7ae9",
+      "v2/SkillsListResponse.json": "cfca4c0611c10b4ec120d0ca9439964325f0774035a5e15f5f1bfc34c5f99149",
+      "v2/ThreadArchiveParams.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadArchiveResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/ThreadArchivedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadDeleteParams.json": "071b596db191cf0a8069ae78e4776a9f0297511635138a3bc46435291b231f62",
+      "v2/ThreadDeleteResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/ThreadDeletedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadListParams.json": "18682b399a0f0b83be4ee929e1b827f4c29b38c0d761a80703748be1196de85c",
+      "v2/ThreadListResponse.json": "04005de2349f53eeabf8515adfcc8cb953c6eefd99b4a6921b3cb8213a3a6f99",
+      "v2/ThreadReadParams.json": "fe6bb52b098d24f8926bb374998d75ad1f35535cc102d2bf4f30dd86e27a7aca",
+      "v2/ThreadReadResponse.json": "b7b82529b07b6c4a7a0b6c4f0fea1c55b78bfb5618352aa850efcd4040f4a59f",
+      "v2/ThreadResumeParams.json": "933e04e91a350010b5603c91d975ccca7669664a92bcfae7b977e140a3eb8d8e",
+      "v2/ThreadResumeResponse.json": "94d20513c3a9ee9b929b8da104bba6583486c894f4fe52e299973c8ded16c281",
+      "v2/ThreadStartParams.json": "f915971d9d32adaa875238e051626c9e12494b1bbc70d749d0349b5ac32da321",
+      "v2/ThreadStartResponse.json": "55be2dacbdb71be56dd3a715daee62af29edd75b75f4607423f64f6346ea3825",
+      "v2/ThreadTokenUsageUpdatedNotification.json": "50496eaea18040f150ba490eb0cb8a0ccb77f0ef7ba41f53b527255e2ebe0092",
+      "v2/ThreadUnarchiveParams.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/ThreadUnarchiveResponse.json": "275702e1d763959fac461ce8af5358833b53d20ccb239975a21419516ae1d143",
+      "v2/ThreadUnarchivedNotification.json": "b6c9901e136c91637870674215f86620ea1990e7c0fac98d0f50a239b627ed4d",
+      "v2/TurnCompletedNotification.json": "54771e19cfee76ae4094bb045b708b8a654373bc514f10f6f6b0760109d11e37",
+      "v2/TurnInterruptParams.json": "b5df015fe3b43c8490113d294d4038cd6393539968e458a7f8c9f75a54e16750",
+      "v2/TurnInterruptResponse.json": "a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
+      "v2/TurnPlanUpdatedNotification.json": "be2a702fd5e52b4b7a625c0e530fe83691da1d3cb522769cb03a744a1e48eed4",
+      "v2/TurnStartParams.json": "cf731e6df68ef7a7936193f57bb54a852a75f795a8e18a3fb6870696148892a0",
+      "v2/TurnStartResponse.json": "ad8c968716d5f064ffd6de7cf4ef3c07c9805dad49ec7418f837f0c8441f292d",
+      "v2/TurnStartedNotification.json": "54771e19cfee76ae4094bb045b708b8a654373bc514f10f6f6b0760109d11e37"
+    }
+  },
+  "schemaHops": {
+    "0.174.0->0.175.0": {
+      "v2/AccountRateLimitsUpdatedNotification.json": {
+        "SpendControlLimitSnapshot": {
+          "added": [
+            "unit"
+          ],
+          "removed": [],
+          "changed": []
+        }
+      },
+      "v2/GetAccountRateLimitsResponse.json": {
+        "SpendControlLimitSnapshot": {
+          "added": [
+            "unit"
+          ],
+          "removed": [],
+          "changed": []
+        }
+      },
+      "v2/NullableGetAccountRateLimitsParams.json": {
+        "GetAccountRateLimitsParams": {
+          "added": [
+            "threadId"
+          ],
+          "removed": [],
+          "changed": []
+        }
+      }
+    },
+    "0.175.0->0.176.0": {
+      "v2/AccountRateLimitsUpdatedNotification.json": {},
+      "v2/AccountUpdatedNotification.json": {},
+      "v2/GetAccountRateLimitsResponse.json": {},
+      "v2/GetAccountResponse.json": {},
+      "v2/ItemCompletedNotification.json": {},
+      "v2/ItemStartedNotification.json": {},
+      "v2/ThreadListResponse.json": {
+        "Turn": {
+          "added": [
+            "clientTurnId"
+          ],
+          "removed": [],
+          "changed": []
+        }
+      },
+      "v2/ThreadReadResponse.json": {
+        "Turn": {
+          "added": [
+            "clientTurnId"
+          ],
+          "removed": [],
+          "changed": []
+        }
+      },
+      "v2/ThreadResumeParams.json": {
+        ".": {
+          "added": [
+            "useSearchMcp"
+          ],
+          "removed": [],
+          "changed": []
+        }
+      },
+      "v2/ThreadResumeResponse.json": {
+        "Turn": {
+          "added": [
+            "clientTurnId"
+          ],
+          "removed": [],
+          "changed": []
+        }
+      },
+      "v2/ThreadStartParams.json": {
+        ".": {
+          "added": [
+            "useSearchMcp"
+          ],
+          "removed": [],
+          "changed": []
+        }
+      },
+      "v2/ThreadStartResponse.json": {
+        "Turn": {
+          "added": [
+            "clientTurnId"
+          ],
+          "removed": [],
+          "changed": []
+        }
+      },
+      "v2/ThreadUnarchiveResponse.json": {
+        "Turn": {
+          "added": [
+            "clientTurnId"
+          ],
+          "removed": [],
+          "changed": []
+        }
+      },
+      "v2/TurnCompletedNotification.json": {
+        "Turn": {
+          "added": [
+            "clientTurnId"
+          ],
+          "removed": [],
+          "changed": []
+        }
+      },
+      "v2/TurnStartResponse.json": {
+        "Turn": {
+          "added": [
+            "clientTurnId"
+          ],
+          "removed": [],
+          "changed": []
+        }
+      },
+      "v2/TurnStartedNotification.json": {
+        "Turn": {
+          "added": [
+            "clientTurnId"
+          ],
+          "removed": [],
+          "changed": []
+        }
+      }
+    },
+    "0.176.0->0.176.1": {},
+    "0.176.1->0.177.0": {},
+    "0.177.0->0.177.1": {},
+    "0.177.1->0.177.3": {},
+    "0.177.3->0.177.4": {},
+    "0.177.4->0.178.0": {
+      "v2/AccountSessionsResponse.json": {
+        ".": {
+          "added": [
+            "supportsChatgptAccountSwitching"
+          ],
+          "removed": [],
+          "changed": []
+        },
+        "AccountSessionWorkspace": {
+          "added": [
+            "canAccessWithSession",
+            "isDeactivated",
+            "isFedrampCompliantWorkspace"
+          ],
+          "removed": [],
+          "changed": []
+        }
+      },
+      "v2/ThreadListResponse.json": {},
+      "v2/ThreadReadResponse.json": {},
+      "v2/ThreadResumeResponse.json": {
+        ".": {
+          "added": [
+            "itemsRevision"
+          ],
+          "removed": [],
+          "changed": []
+        }
+      },
+      "v2/ThreadStartResponse.json": {},
+      "v2/ThreadUnarchiveResponse.json": {},
+      "v2/TurnCompletedNotification.json": {},
+      "v2/TurnStartResponse.json": {},
+      "v2/TurnStartedNotification.json": {}
+    },
+    "0.178.0->0.179.0": {
+      "v2/ThreadStartParams.json": {
+        ".": {
+          "added": [
+            "isolatedDynamicTools"
+          ],
+          "removed": [],
+          "changed": []
+        }
+      },
+      "v2/ThreadStartResponse.json": {
+        ".": {
+          "added": [
+            "isolatedDynamicTools"
+          ],
+          "removed": [],
+          "changed": []
+        }
+      }
+    }
+  },
+  "astraBundledModels": {
+    "0.174.0": [
+      {
+        "id": "gpt-6.2-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ]
+      },
+      {
+        "id": "gpt-6-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ]
+      }
+    ],
+    "0.175.0": [
+      {
+        "id": "gpt-6.2-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ]
+      },
+      {
+        "id": "gpt-6-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ]
+      }
+    ],
+    "0.176.0": [
+      {
+        "id": "gpt-6.2-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ]
+      },
+      {
+        "id": "gpt-6-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ]
+      }
+    ],
+    "0.176.1": [
+      {
+        "id": "gpt-6.2-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ]
+      },
+      {
+        "id": "gpt-6-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ]
+      }
+    ],
+    "0.177.0": [
+      {
+        "id": "gpt-6.2-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ]
+      },
+      {
+        "id": "gpt-6-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ]
+      }
+    ],
+    "0.177.1": [
+      {
+        "id": "gpt-6.2-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ]
+      },
+      {
+        "id": "gpt-6-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ]
+      }
+    ],
+    "0.177.3": [
+      {
+        "id": "gpt-6.3-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra",
+          "persistent"
+        ]
+      },
+      {
+        "id": "gpt-6.2-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ]
+      },
+      {
+        "id": "gpt-6-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ]
+      }
+    ],
+    "0.177.4": [
+      {
+        "id": "gpt-6.3-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra",
+          "persistent"
+        ]
+      },
+      {
+        "id": "gpt-6.2-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ]
+      },
+      {
+        "id": "gpt-6-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ]
+      }
+    ],
+    "0.178.0": [
+      {
+        "id": "gpt-6.3-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra",
+          "persistent"
+        ]
+      },
+      {
+        "id": "gpt-6.2-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ]
+      },
+      {
+        "id": "gpt-6-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ]
+      }
+    ],
+    "0.179.0": [
+      {
+        "id": "gpt-6.3-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra",
+          "persistent"
+        ]
+      },
+      {
+        "id": "gpt-6.2-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ]
+      },
+      {
+        "id": "gpt-6-astra",
+        "visibility": "list",
+        "defaultEffort": "low",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "ultra"
+        ]
+      }
+    ]
+  },
+  "offlineDarwin": {
+    "0.174.0": {
+      "initializeKeys": [
+        "codexHome",
+        "platformFamily",
+        "platformOs",
+        "userAgent"
+      ],
+      "signedOutAccountKeys": [
+        "account",
+        "requiresOpenaiAuth",
+        "userId",
+        "workspaceRouting"
+      ],
+      "configuredProvider": "openai",
+      "workspaceWrite": true,
+      "readOnlyResume": true,
+      "approvalPolicy": "never",
+      "threadListReadResume": true,
+      "archiveRestoreDelete": true,
+      "joinedEof": true
+    },
+    "0.175.0": {
+      "initializeKeys": [
+        "codexHome",
+        "platformFamily",
+        "platformOs",
+        "userAgent"
+      ],
+      "signedOutAccountKeys": [
+        "account",
+        "requiresOpenaiAuth",
+        "userId",
+        "workspaceRouting"
+      ],
+      "configuredProvider": "openai",
+      "workspaceWrite": true,
+      "readOnlyResume": true,
+      "approvalPolicy": "never",
+      "threadListReadResume": true,
+      "archiveRestoreDelete": true,
+      "joinedEof": true
+    },
+    "0.176.0": {
+      "initializeKeys": [
+        "codexHome",
+        "platformFamily",
+        "platformOs",
+        "userAgent"
+      ],
+      "signedOutAccountKeys": [
+        "account",
+        "requiresOpenaiAuth",
+        "userId",
+        "workspaceRouting"
+      ],
+      "configuredProvider": "openai",
+      "workspaceWrite": true,
+      "readOnlyResume": true,
+      "approvalPolicy": "never",
+      "threadListReadResume": true,
+      "archiveRestoreDelete": true,
+      "joinedEof": true
+    },
+    "0.176.1": {
+      "initializeKeys": [
+        "codexHome",
+        "platformFamily",
+        "platformOs",
+        "userAgent"
+      ],
+      "signedOutAccountKeys": [
+        "account",
+        "requiresOpenaiAuth",
+        "userId",
+        "workspaceRouting"
+      ],
+      "configuredProvider": "openai",
+      "workspaceWrite": true,
+      "readOnlyResume": true,
+      "approvalPolicy": "never",
+      "threadListReadResume": true,
+      "archiveRestoreDelete": true,
+      "joinedEof": true
+    },
+    "0.177.0": {
+      "initializeKeys": [
+        "codexHome",
+        "platformFamily",
+        "platformOs",
+        "userAgent"
+      ],
+      "signedOutAccountKeys": [
+        "account",
+        "requiresOpenaiAuth",
+        "userId",
+        "workspaceRouting"
+      ],
+      "configuredProvider": "openai",
+      "workspaceWrite": true,
+      "readOnlyResume": true,
+      "approvalPolicy": "never",
+      "threadListReadResume": true,
+      "archiveRestoreDelete": true,
+      "joinedEof": true
+    },
+    "0.177.1": {
+      "initializeKeys": [
+        "codexHome",
+        "platformFamily",
+        "platformOs",
+        "userAgent"
+      ],
+      "signedOutAccountKeys": [
+        "account",
+        "requiresOpenaiAuth",
+        "userId",
+        "workspaceRouting"
+      ],
+      "configuredProvider": "openai",
+      "workspaceWrite": true,
+      "readOnlyResume": true,
+      "approvalPolicy": "never",
+      "threadListReadResume": true,
+      "archiveRestoreDelete": true,
+      "joinedEof": true
+    },
+    "0.177.3": {
+      "initializeKeys": [
+        "codexHome",
+        "platformFamily",
+        "platformOs",
+        "userAgent"
+      ],
+      "signedOutAccountKeys": [
+        "account",
+        "requiresOpenaiAuth",
+        "userId",
+        "workspaceRouting"
+      ],
+      "configuredProvider": "openai",
+      "workspaceWrite": true,
+      "readOnlyResume": true,
+      "approvalPolicy": "never",
+      "threadListReadResume": true,
+      "archiveRestoreDelete": true,
+      "joinedEof": true
+    },
+    "0.177.4": {
+      "initializeKeys": [
+        "codexHome",
+        "platformFamily",
+        "platformOs",
+        "userAgent"
+      ],
+      "signedOutAccountKeys": [
+        "account",
+        "requiresOpenaiAuth",
+        "userId",
+        "workspaceRouting"
+      ],
+      "configuredProvider": "openai",
+      "workspaceWrite": true,
+      "readOnlyResume": true,
+      "approvalPolicy": "never",
+      "threadListReadResume": true,
+      "archiveRestoreDelete": true,
+      "joinedEof": true
+    },
+    "0.178.0": {
+      "initializeKeys": [
+        "codexHome",
+        "platformFamily",
+        "platformOs",
+        "userAgent"
+      ],
+      "signedOutAccountKeys": [
+        "account",
+        "requiresOpenaiAuth",
+        "userId",
+        "workspaceRouting"
+      ],
+      "configuredProvider": "openai",
+      "workspaceWrite": true,
+      "readOnlyResume": true,
+      "approvalPolicy": "never",
+      "threadListReadResume": true,
+      "archiveRestoreDelete": true,
+      "joinedEof": true
+    },
+    "0.179.0": {
+      "initializeKeys": [
+        "codexHome",
+        "platformFamily",
+        "platformOs",
+        "userAgent"
+      ],
+      "signedOutAccountKeys": [
+        "account",
+        "requiresOpenaiAuth",
+        "userId",
+        "workspaceRouting"
+      ],
+      "configuredProvider": "openai",
+      "workspaceWrite": true,
+      "readOnlyResume": true,
+      "approvalPolicy": "never",
+      "threadListReadResume": true,
+      "archiveRestoreDelete": true,
+      "joinedEof": true
+    }
+  }
+}

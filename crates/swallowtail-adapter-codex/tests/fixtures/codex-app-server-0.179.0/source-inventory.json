@@ -1,0 +1,810 @@
+{
+  "scopePrefixes": {
+    "wire": [
+      "app-server-protocol/src/"
+    ],
+    "stdio-startup-and-routing": [
+      "cli/src/main.rs",
+      "app-server-transport/src/",
+      "app-server/src/main.rs",
+      "app-server/src/lib.rs",
+      "app-server/src/transport.rs",
+      "app-server/src/startup_config",
+      "app-server/src/in_process",
+      "app-server/src/outgoing_message.rs",
+      "app-server/src/message_processor",
+      "app-server/src/request_processors/initialize_processor.rs",
+      "app-server/src/config_manager",
+      "app-server/src/application_network"
+    ],
+    "catalogue-account-skills": [
+      "app-server/src/model_catalog.rs",
+      "app-server/src/models_refresh_worker",
+      "app-server/src/request_processors/account_processor",
+      "app-server/src/request_processors/catalog_processor.rs",
+      "app-server/src/skills_watcher.rs",
+      "model-provider/src/",
+      "models-manager/",
+      "skills/src/",
+      "login/src/auth/"
+    ],
+    "thread-and-turn": [
+      "app-server/src/request_processors/thread_",
+      "app-server/src/request_processors/turn_",
+      "app-server/src/thread_state.rs",
+      "app-server/src/bespoke_event_handling.rs",
+      "thread-store/src/",
+      "rollout/src/",
+      "state/src/runtime/threads",
+      "state/migrations/"
+    ],
+    "approval-and-restricted-workspace": [
+      "core/src/config/",
+      "core/src/tools/approvals",
+      "core/src/tools/sandboxing",
+      "core/src/tools/network_approval",
+      "core/src/session/step_settings",
+      "core/src/exec_policy",
+      "protocol/src/permissions",
+      "sandboxing/src/",
+      "linux-sandbox/src/",
+      "bwrap/",
+      "vendor/bubblewrap/"
+    ]
+  },
+  "trees": {
+    "0.174.0": {
+      "entries": 10656,
+      "sha256": "0724455bf5f644ee9cc29726fb4e2db46e51a3c2cf5e64d1fd3a64e2921282da"
+    },
+    "0.175.0": {
+      "entries": 10729,
+      "sha256": "29a4255fba764161a98ef8c3348b083eccd14e4a02d0d9e63bc8c51762b161cd"
+    },
+    "0.176.0": {
+      "entries": 10897,
+      "sha256": "62179d4d9dbffc3a0e861bcda013a5ad96a3a9b2e295baf89be87417d7c83069"
+    },
+    "0.176.1": {
+      "entries": 10897,
+      "sha256": "3ac58ce3e7122f8518bced16b8427da022ec69c18c0fa3eaf7a0b33884d1d992"
+    },
+    "0.177.0": {
+      "entries": 11005,
+      "sha256": "8584df8426c1cd5b861ee0b775292e54374456a0f7e2d3e450f5d934197d17f9"
+    },
+    "0.177.1": {
+      "entries": 11005,
+      "sha256": "8cc1af5a9980b8b4315dbb0130d40d9a61514b928bcbee7c097b6e0ba0f3437c"
+    },
+    "0.177.3": {
+      "entries": 11006,
+      "sha256": "b97e72c3d3bd82807c36572b82f42ec9957d3cbcb8630cf0b00e801a2fdd7d16"
+    },
+    "0.177.4": {
+      "entries": 11006,
+      "sha256": "2dce7af0a28450b9579ab97f4f9c9b5e35bf4df5c018316a2c443b10ad30b8de"
+    },
+    "0.178.0": {
+      "entries": 11175,
+      "sha256": "a5d02f64ac80f34002e5056fe701a227a475d36c847c699684bf6f1d90b1b6a0"
+    },
+    "0.179.0": {
+      "entries": 11274,
+      "sha256": "8b52cd51a61daff0f764c6f24de7f80a564721c62e92d79909d52d05a63fccb6"
+    }
+  },
+  "hops": {
+    "0.174.0->0.175.0": {
+      "allCounts": {
+        "added": 115,
+        "removed": 42,
+        "changed": 1058
+      },
+      "allDeltaSha256": "bef830ebfb70d55b55e848aa99c295bfbe5b3b304aa8e063e71a142f2fd453dc",
+      "selected": {
+        "wire": {
+          "added": [
+            "codex-rs/app-server-protocol/src/protocol/v2/turn_metadata.rs"
+          ],
+          "removed": [],
+          "changed": [
+            "codex-rs/app-server-protocol/src/protocol/common.rs",
+            "codex-rs/app-server-protocol/src/protocol/thread_history.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/account.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/mod.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/shared.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/tests.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/thread.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/thread_data.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/thread_sample.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/turn.rs"
+          ]
+        },
+        "stdio-startup-and-routing": {
+          "added": [],
+          "removed": [],
+          "changed": [
+            "codex-rs/app-server-transport/src/transport/remote_control/clients.rs",
+            "codex-rs/app-server-transport/src/transport/remote_control/enroll.rs",
+            "codex-rs/app-server-transport/src/transport/remote_control/server_api.rs",
+            "codex-rs/app-server-transport/src/transport/remote_control/websocket.rs",
+            "codex-rs/app-server/src/in_process.rs",
+            "codex-rs/app-server/src/in_process_bootstrap.rs",
+            "codex-rs/app-server/src/lib.rs",
+            "codex-rs/app-server/src/message_processor.rs",
+            "codex-rs/cli/src/main.rs"
+          ]
+        },
+        "catalogue-account-skills": {
+          "added": [
+            "codex-rs/app-server/src/request_processors/account_processor/usage.rs",
+            "codex-rs/model-provider/src/usage_endpoint.rs",
+            "codex-rs/models-manager/src/lookup.rs"
+          ],
+          "removed": [],
+          "changed": [
+            "codex-rs/app-server/src/models_refresh_worker.rs",
+            "codex-rs/app-server/src/request_processors/account_processor.rs",
+            "codex-rs/app-server/src/request_processors/account_processor/backend_client.rs",
+            "codex-rs/app-server/src/skills_watcher.rs",
+            "codex-rs/login/src/auth/manager.rs",
+            "codex-rs/model-provider/src/amazon_bedrock/catalog.rs",
+            "codex-rs/model-provider/src/amazon_bedrock/mod.rs",
+            "codex-rs/model-provider/src/amazon_bedrock/runtime_catalog.rs",
+            "codex-rs/model-provider/src/lib.rs",
+            "codex-rs/model-provider/src/models_endpoint.rs",
+            "codex-rs/model-provider/src/provider.rs",
+            "codex-rs/models-manager/Cargo.toml",
+            "codex-rs/models-manager/src/cache.rs",
+            "codex-rs/models-manager/src/catalog.rs",
+            "codex-rs/models-manager/src/lib.rs",
+            "codex-rs/models-manager/src/manager.rs",
+            "codex-rs/models-manager/src/model_info.rs",
+            "codex-rs/skills/src/assets/samples/create-statusline/SKILL.md"
+          ]
+        },
+        "thread-and-turn": {
+          "added": [],
+          "removed": [],
+          "changed": [
+            "codex-rs/app-server/src/request_processors/thread_processor.rs",
+            "codex-rs/app-server/src/request_processors/thread_queue_processor.rs",
+            "codex-rs/app-server/src/request_processors/turn_processor.rs",
+            "codex-rs/rollout/src/policy.rs",
+            "codex-rs/thread-store/src/in_memory.rs",
+            "codex-rs/thread-store/src/lib.rs",
+            "codex-rs/thread-store/src/local/archive_thread.rs",
+            "codex-rs/thread-store/src/local/mod.rs",
+            "codex-rs/thread-store/src/local/read_thread.rs",
+            "codex-rs/thread-store/src/thread_metadata_sync.rs",
+            "codex-rs/thread-store/src/types.rs"
+          ]
+        },
+        "approval-and-restricted-workspace": {
+          "added": [
+            "codex-rs/core/src/config/config_fixture.rs",
+            "codex-rs/protocol/src/permissions/path_access.rs"
+          ],
+          "removed": [],
+          "changed": [
+            "codex-rs/core/src/config/edit.rs",
+            "codex-rs/core/src/config/mod.rs",
+            "codex-rs/core/src/config/network_proxy_spec.rs",
+            "codex-rs/core/src/session/step_settings.rs",
+            "codex-rs/core/src/tools/approvals.rs",
+            "codex-rs/core/src/tools/network_approval.rs",
+            "codex-rs/protocol/src/permissions.rs",
+            "codex-rs/protocol/src/permissions/local_aliases.rs"
+          ]
+        }
+      }
+    },
+    "0.175.0->0.176.0": {
+      "allCounts": {
+        "added": 177,
+        "removed": 9,
+        "changed": 1612
+      },
+      "allDeltaSha256": "5099adacf4258ff71d2b79da0c6247df14dd3808a675d5e03111eb76a9d20ffc",
+      "selected": {
+        "wire": {
+          "added": [
+            "codex-rs/app-server-protocol/src/turn_metadata_extractors/mod.rs",
+            "codex-rs/app-server-protocol/src/turn_metadata_extractors/web_search.rs"
+          ],
+          "removed": [],
+          "changed": [
+            "codex-rs/app-server-protocol/src/export.rs",
+            "codex-rs/app-server-protocol/src/lib.rs",
+            "codex-rs/app-server-protocol/src/protocol/common.rs",
+            "codex-rs/app-server-protocol/src/protocol/thread_history.rs",
+            "codex-rs/app-server-protocol/src/protocol/thread_history_projection.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/account.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/fs.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/mcp.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/tests.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/thread.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/thread_data.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/turn_metadata.rs"
+          ]
+        },
+        "stdio-startup-and-routing": {
+          "added": [],
+          "removed": [],
+          "changed": [
+            "codex-rs/app-server-transport/src/daemon_recovery.rs",
+            "codex-rs/app-server-transport/src/transport/mod.rs",
+            "codex-rs/app-server-transport/src/transport/stdio.rs",
+            "codex-rs/app-server-transport/src/transport/websocket.rs",
+            "codex-rs/app-server/src/config_manager.rs",
+            "codex-rs/app-server/src/config_manager_service.rs",
+            "codex-rs/app-server/src/config_manager_service_model_providers.rs",
+            "codex-rs/app-server/src/in_process.rs",
+            "codex-rs/app-server/src/lib.rs",
+            "codex-rs/app-server/src/message_processor.rs",
+            "codex-rs/app-server/src/outgoing_message.rs",
+            "codex-rs/app-server/src/request_processors/initialize_processor.rs",
+            "codex-rs/app-server/src/transport.rs",
+            "codex-rs/cli/src/main.rs"
+          ]
+        },
+        "catalogue-account-skills": {
+          "added": [
+            "codex-rs/skills/src/assets/samples/match-settings-to-the-task/SKILL.md",
+            "codex-rs/skills/src/assets/samples/match-settings-to-the-task/agents/openai.yaml"
+          ],
+          "removed": [],
+          "changed": [
+            "codex-rs/app-server/src/model_catalog.rs",
+            "codex-rs/app-server/src/request_processors/account_processor.rs",
+            "codex-rs/app-server/src/request_processors/account_processor/enterprise_login.rs",
+            "codex-rs/app-server/src/request_processors/account_processor/gateway_oauth.rs",
+            "codex-rs/app-server/src/request_processors/account_processor/voice_settings.rs",
+            "codex-rs/app-server/src/request_processors/catalog_processor.rs",
+            "codex-rs/login/src/auth/workload_identity.rs",
+            "codex-rs/model-provider/src/gcp/mod.rs",
+            "codex-rs/models-manager/src/model_info.rs",
+            "codex-rs/skills/src/assets/samples/create-statusline/SKILL.md",
+            "codex-rs/skills/src/assets/samples/create-statusline/assets/statusline.py",
+            "codex-rs/skills/src/assets/samples/create-statusline/references/statusline.d.ts",
+            "codex-rs/skills/src/lib.rs"
+          ]
+        },
+        "thread-and-turn": {
+          "added": [
+            "codex-rs/thread-store/src/local/thread_history/turn_sources.rs"
+          ],
+          "removed": [],
+          "changed": [
+            "codex-rs/app-server/src/bespoke_event_handling.rs",
+            "codex-rs/app-server/src/request_processors/thread_processor.rs",
+            "codex-rs/app-server/src/request_processors/thread_queue_processor.rs",
+            "codex-rs/app-server/src/request_processors/thread_resume_redaction.rs",
+            "codex-rs/app-server/src/request_processors/thread_summary.rs",
+            "codex-rs/app-server/src/request_processors/turn_processor.rs",
+            "codex-rs/app-server/src/thread_state.rs",
+            "codex-rs/rollout/src/compression.rs",
+            "codex-rs/rollout/src/policy.rs",
+            "codex-rs/rollout/src/recorder.rs",
+            "codex-rs/thread-store/src/lib.rs",
+            "codex-rs/thread-store/src/local/live_writer.rs",
+            "codex-rs/thread-store/src/local/mod.rs",
+            "codex-rs/thread-store/src/local/rollout_lineage.rs",
+            "codex-rs/thread-store/src/local/rollout_lineage/walk.rs",
+            "codex-rs/thread-store/src/local/rollout_migration.rs",
+            "codex-rs/thread-store/src/local/rollout_migration/canonicalizer.rs",
+            "codex-rs/thread-store/src/local/thread_history.rs",
+            "codex-rs/thread-store/src/local/thread_history/read.rs",
+            "codex-rs/thread-store/src/local/thread_history/search.rs",
+            "codex-rs/thread-store/src/local/thread_history/segment_paging.rs",
+            "codex-rs/thread-store/src/local/thread_history_materialization.rs",
+            "codex-rs/thread-store/src/thread_metadata_sync.rs",
+            "codex-rs/thread-store/src/types.rs"
+          ]
+        },
+        "approval-and-restricted-workspace": {
+          "added": [
+            "codex-rs/linux-sandbox/src/inner_exe.rs"
+          ],
+          "removed": [],
+          "changed": [
+            "codex-rs/core/src/config/edit.rs",
+            "codex-rs/core/src/config/guardian_policy.rs",
+            "codex-rs/core/src/config/managed_features.rs",
+            "codex-rs/core/src/config/mod.rs",
+            "codex-rs/core/src/config/network_proxy_spec.rs",
+            "codex-rs/core/src/config/requirements.rs",
+            "codex-rs/core/src/config/runtime_refresh.rs",
+            "codex-rs/core/src/session/step_settings.rs",
+            "codex-rs/core/src/tools/approvals.rs",
+            "codex-rs/core/src/tools/network_approval.rs",
+            "codex-rs/linux-sandbox/src/bwrap.rs",
+            "codex-rs/linux-sandbox/src/lib.rs",
+            "codex-rs/linux-sandbox/src/linux_run_main.rs",
+            "codex-rs/protocol/src/permissions.rs",
+            "codex-rs/sandboxing/src/bwrap.rs",
+            "codex-rs/sandboxing/src/launch.rs"
+          ]
+        }
+      }
+    },
+    "0.176.0->0.176.1": {
+      "allCounts": {
+        "added": 0,
+        "removed": 0,
+        "changed": 3
+      },
+      "allDeltaSha256": "8c3ffcf26a5af5c370ca166b008071668cd89f4ee5d694b99edb4370eeb4ef67",
+      "selected": {
+        "wire": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "stdio-startup-and-routing": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "catalogue-account-skills": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "thread-and-turn": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "approval-and-restricted-workspace": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        }
+      }
+    },
+    "0.176.1->0.177.0": {
+      "allCounts": {
+        "added": 112,
+        "removed": 4,
+        "changed": 328
+      },
+      "allDeltaSha256": "e8791593bd883b4c61221ec5196cbfb5218db345d42ad6e95a673fde071c4d29",
+      "selected": {
+        "wire": {
+          "added": [
+            "codex-rs/app-server-protocol/src/turn_metadata_extractors/attachments.rs"
+          ],
+          "removed": [],
+          "changed": [
+            "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/permissions.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/turn_metadata.rs",
+            "codex-rs/app-server-protocol/src/turn_metadata_extractors/mod.rs"
+          ]
+        },
+        "stdio-startup-and-routing": {
+          "added": [],
+          "removed": [],
+          "changed": [
+            "codex-rs/app-server/src/lib.rs"
+          ]
+        },
+        "catalogue-account-skills": {
+          "added": [],
+          "removed": [],
+          "changed": [
+            "codex-rs/login/src/auth/manager.rs",
+            "codex-rs/model-provider/src/combined_auth.rs",
+            "codex-rs/model-provider/src/gateway_auth.rs"
+          ]
+        },
+        "thread-and-turn": {
+          "added": [],
+          "removed": [],
+          "changed": [
+            "codex-rs/rollout/src/policy.rs"
+          ]
+        },
+        "approval-and-restricted-workspace": {
+          "added": [
+            "codex-rs/protocol/src/permissions/protected_targets.rs"
+          ],
+          "removed": [],
+          "changed": [
+            "codex-rs/core/src/config/mod.rs",
+            "codex-rs/core/src/config/permissions.rs",
+            "codex-rs/linux-sandbox/src/bwrap.rs",
+            "codex-rs/protocol/src/permissions.rs",
+            "codex-rs/protocol/src/permissions/enforcement.rs",
+            "codex-rs/protocol/src/permissions/local_aliases.rs",
+            "codex-rs/sandboxing/src/manager.rs",
+            "codex-rs/sandboxing/src/policy_transforms.rs",
+            "codex-rs/sandboxing/src/seatbelt.rs"
+          ]
+        }
+      }
+    },
+    "0.177.0->0.177.1": {
+      "allCounts": {
+        "added": 0,
+        "removed": 0,
+        "changed": 10
+      },
+      "allDeltaSha256": "aa45f7c2f658e4cb1a707e924f825510613ac72feca80454ab9c00c14fde6d83",
+      "selected": {
+        "wire": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "stdio-startup-and-routing": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "catalogue-account-skills": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "thread-and-turn": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "approval-and-restricted-workspace": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        }
+      }
+    },
+    "0.177.1->0.177.3": {
+      "allCounts": {
+        "added": 1,
+        "removed": 0,
+        "changed": 31
+      },
+      "allDeltaSha256": "ae3a448af8994f6156ec4e3c16bf0cfedceb472e4bea880c1bd6cf1dd7c3e9f2",
+      "selected": {
+        "wire": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "stdio-startup-and-routing": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "catalogue-account-skills": {
+          "added": [],
+          "removed": [],
+          "changed": [
+            "codex-rs/model-provider/src/amazon_bedrock/catalog.rs",
+            "codex-rs/model-provider/src/amazon_bedrock/runtime_catalog.rs",
+            "codex-rs/model-provider/src/capabilities.rs",
+            "codex-rs/model-provider/src/gcp/mod.rs",
+            "codex-rs/models-manager/models.json"
+          ]
+        },
+        "thread-and-turn": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "approval-and-restricted-workspace": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        }
+      }
+    },
+    "0.177.3->0.177.4": {
+      "allCounts": {
+        "added": 0,
+        "removed": 0,
+        "changed": 9
+      },
+      "allDeltaSha256": "07dfc0bdb4dff65e80ee2df6e878c2b979a80e395488ea35a96113b217f65bc3",
+      "selected": {
+        "wire": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "stdio-startup-and-routing": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "catalogue-account-skills": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "thread-and-turn": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "approval-and-restricted-workspace": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        }
+      }
+    },
+    "0.177.4->0.178.0": {
+      "allCounts": {
+        "added": 195,
+        "removed": 26,
+        "changed": 1413
+      },
+      "allDeltaSha256": "5b648765770cbce300937ee4cc4cfbec5e709f2d776735bc91c9585e461d1ee7",
+      "selected": {
+        "wire": {
+          "added": [
+            "codex-rs/app-server-protocol/src/protocol/live_thread_projection.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/thread_list.rs",
+            "codex-rs/app-server-protocol/src/turn_metadata_extractors/activity.rs",
+            "codex-rs/app-server-protocol/src/turn_metadata_extractors/agents.rs",
+            "codex-rs/app-server-protocol/src/turn_metadata_extractors/file_edits.rs",
+            "codex-rs/app-server-protocol/src/turn_metadata_extractors/images.rs",
+            "codex-rs/app-server-protocol/src/turn_metadata_extractors/mcp.rs",
+            "codex-rs/app-server-protocol/src/turn_metadata_extractors/native.rs",
+            "codex-rs/app-server-protocol/src/turn_metadata_extractors/pages.rs",
+            "codex-rs/app-server-protocol/src/turn_metadata_extractors/tool_cards.rs"
+          ],
+          "removed": [],
+          "changed": [
+            "codex-rs/app-server-protocol/src/export.rs",
+            "codex-rs/app-server-protocol/src/lib.rs",
+            "codex-rs/app-server-protocol/src/protocol/common.rs",
+            "codex-rs/app-server-protocol/src/protocol/mod.rs",
+            "codex-rs/app-server-protocol/src/protocol/thread_history.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/account.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/item.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/mod.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/shared.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/tests.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/thread.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/thread_data.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/turn.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/turn_metadata.rs",
+            "codex-rs/app-server-protocol/src/schema_fixtures.rs",
+            "codex-rs/app-server-protocol/src/turn_metadata_extractors/mod.rs",
+            "codex-rs/app-server-protocol/src/turn_metadata_extractors/web_search.rs"
+          ]
+        },
+        "stdio-startup-and-routing": {
+          "added": [],
+          "removed": [],
+          "changed": [
+            "codex-rs/app-server/src/config_manager.rs",
+            "codex-rs/app-server/src/in_process.rs",
+            "codex-rs/app-server/src/in_process_bootstrap.rs",
+            "codex-rs/app-server/src/lib.rs",
+            "codex-rs/app-server/src/main.rs",
+            "codex-rs/app-server/src/message_processor.rs",
+            "codex-rs/app-server/src/request_processors/initialize_processor.rs",
+            "codex-rs/app-server/src/startup_config.rs",
+            "codex-rs/app-server/src/startup_config/oauth.rs",
+            "codex-rs/cli/src/main.rs"
+          ]
+        },
+        "catalogue-account-skills": {
+          "added": [
+            "codex-rs/app-server/src/request_processors/account_processor/account_switching_policy.rs",
+            "codex-rs/login/src/auth/manager/saved_accounts.rs",
+            "codex-rs/login/src/auth/storage/saved_sessions.rs",
+            "codex-rs/skills/src/assets/samples/create-statusline/references/ui-extensions-versioning.json"
+          ],
+          "removed": [],
+          "changed": [
+            "codex-rs/app-server/src/request_processors/account_processor.rs",
+            "codex-rs/app-server/src/request_processors/account_processor/usage.rs",
+            "codex-rs/app-server/src/request_processors/account_processor/workspace_routing.rs",
+            "codex-rs/app-server/src/request_processors/account_processor/workspace_switching.rs",
+            "codex-rs/login/src/auth/manager.rs",
+            "codex-rs/login/src/auth/manager/workspace_switching.rs",
+            "codex-rs/login/src/auth/revoke.rs",
+            "codex-rs/login/src/auth/storage.rs",
+            "codex-rs/login/src/auth/storage_commit.rs",
+            "codex-rs/login/src/auth/storage_error.rs",
+            "codex-rs/login/src/auth/storage_telemetry.rs",
+            "codex-rs/model-provider/src/combined_auth.rs",
+            "codex-rs/model-provider/src/models_endpoint.rs",
+            "codex-rs/model-provider/src/provider.rs",
+            "codex-rs/model-provider/src/request_setup.rs",
+            "codex-rs/model-provider/src/usage_endpoint.rs",
+            "codex-rs/models-manager/src/model_info.rs",
+            "codex-rs/skills/src/assets/samples/create-statusline/SKILL.md",
+            "codex-rs/skills/src/assets/samples/create-statusline/references/statusline.d.ts"
+          ]
+        },
+        "thread-and-turn": {
+          "added": [],
+          "removed": [],
+          "changed": [
+            "codex-rs/app-server/src/bespoke_event_handling.rs",
+            "codex-rs/app-server/src/request_processors/thread_lifecycle.rs",
+            "codex-rs/app-server/src/request_processors/thread_processor.rs",
+            "codex-rs/app-server/src/request_processors/thread_resume_redaction.rs",
+            "codex-rs/app-server/src/request_processors/turn_processor.rs",
+            "codex-rs/app-server/src/thread_state.rs",
+            "codex-rs/rollout/src/lib.rs",
+            "codex-rs/rollout/src/list.rs",
+            "codex-rs/rollout/src/model_context.rs",
+            "codex-rs/rollout/src/persistence_metrics.rs",
+            "codex-rs/state/src/runtime/threads.rs",
+            "codex-rs/thread-store/src/lib.rs",
+            "codex-rs/thread-store/src/live_thread.rs",
+            "codex-rs/thread-store/src/local/mod.rs",
+            "codex-rs/thread-store/src/local/rollout_lineage/walk.rs",
+            "codex-rs/thread-store/src/local/thread_history.rs",
+            "codex-rs/thread-store/src/local/thread_history/read.rs",
+            "codex-rs/thread-store/src/local/thread_history/segment_paging.rs",
+            "codex-rs/thread-store/src/local/thread_history/turn_sources.rs",
+            "codex-rs/thread-store/src/store.rs",
+            "codex-rs/thread-store/src/types.rs"
+          ]
+        },
+        "approval-and-restricted-workspace": {
+          "added": [
+            "codex-rs/linux-sandbox/src/credential_file.rs",
+            "codex-rs/linux-sandbox/src/credential_file_env.rs",
+            "codex-rs/linux-sandbox/src/helper_mounts.rs",
+            "codex-rs/sandboxing/src/seatbelt_credential_files.rs"
+          ],
+          "removed": [],
+          "changed": [
+            "codex-rs/core/src/config/auth_keyring.rs",
+            "codex-rs/core/src/config/mod.rs",
+            "codex-rs/core/src/config/permissions.rs",
+            "codex-rs/core/src/config/resolved_permission_profile.rs",
+            "codex-rs/core/src/tools/network_approval.rs",
+            "codex-rs/core/src/tools/sandboxing.rs",
+            "codex-rs/linux-sandbox/src/bundled_bwrap.rs",
+            "codex-rs/linux-sandbox/src/bwrap.rs",
+            "codex-rs/linux-sandbox/src/daemon_mounts.rs",
+            "codex-rs/linux-sandbox/src/fd_mount.rs",
+            "codex-rs/linux-sandbox/src/launcher.rs",
+            "codex-rs/linux-sandbox/src/lib.rs",
+            "codex-rs/linux-sandbox/src/linux_run_main.rs",
+            "codex-rs/protocol/src/permissions.rs",
+            "codex-rs/protocol/src/permissions/enforcement.rs",
+            "codex-rs/protocol/src/permissions/protected_targets.rs",
+            "codex-rs/sandboxing/src/bwrap.rs",
+            "codex-rs/sandboxing/src/launch.rs",
+            "codex-rs/sandboxing/src/linux.rs",
+            "codex-rs/sandboxing/src/linux_policy.rs",
+            "codex-rs/sandboxing/src/manager.rs",
+            "codex-rs/sandboxing/src/sandbox_integrity/policy.rs",
+            "codex-rs/sandboxing/src/seatbelt.rs",
+            "codex-rs/sandboxing/src/seatbelt_scratch.rs"
+          ]
+        }
+      }
+    },
+    "0.178.0->0.179.0": {
+      "allCounts": {
+        "added": 101,
+        "removed": 2,
+        "changed": 990
+      },
+      "allDeltaSha256": "cc664318d3863faa79eab8f438041105f2cdc7a250ce3cb7fcaeb4ebae1661cf",
+      "selected": {
+        "wire": {
+          "added": [],
+          "removed": [],
+          "changed": [
+            "codex-rs/app-server-protocol/src/protocol/common.rs",
+            "codex-rs/app-server-protocol/src/protocol/item_builders.rs",
+            "codex-rs/app-server-protocol/src/protocol/turn_items_view.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/item.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/tests.rs",
+            "codex-rs/app-server-protocol/src/protocol/v2/thread.rs"
+          ]
+        },
+        "stdio-startup-and-routing": {
+          "added": [],
+          "removed": [],
+          "changed": [
+            "codex-rs/app-server/src/config_manager.rs",
+            "codex-rs/app-server/src/lib.rs",
+            "codex-rs/app-server/src/main.rs",
+            "codex-rs/cli/src/main.rs"
+          ]
+        },
+        "catalogue-account-skills": {
+          "added": [],
+          "removed": [],
+          "changed": [
+            "codex-rs/app-server/src/request_processors/account_processor/workspace_routing.rs",
+            "codex-rs/login/src/auth/default_client.rs",
+            "codex-rs/login/src/auth/manager/workspace_routing.rs",
+            "codex-rs/model-provider/src/gateway_auth.rs",
+            "codex-rs/model-provider/src/gcp/mod.rs",
+            "codex-rs/model-provider/src/models_endpoint.rs",
+            "codex-rs/model-provider/src/request_setup.rs",
+            "codex-rs/models-manager/src/manager.rs",
+            "codex-rs/models-manager/src/model_info.rs",
+            "codex-rs/skills/src/assets/samples/openai-docs/SKILL.md",
+            "codex-rs/skills/src/assets/samples/openai-docs/references/latest-model.md",
+            "codex-rs/skills/src/assets/samples/openai-docs/references/model-migration.md",
+            "codex-rs/skills/src/assets/samples/openai-docs/references/upgrade-guide.md"
+          ]
+        },
+        "thread-and-turn": {
+          "added": [],
+          "removed": [],
+          "changed": [
+            "codex-rs/app-server/src/bespoke_event_handling.rs",
+            "codex-rs/app-server/src/request_processors/thread_processor.rs",
+            "codex-rs/app-server/src/request_processors/thread_read_state.rs",
+            "codex-rs/app-server/src/request_processors/turn_processor.rs",
+            "codex-rs/rollout/src/compression.rs",
+            "codex-rs/rollout/src/compression/blocking_reader.rs",
+            "codex-rs/rollout/src/lib.rs",
+            "codex-rs/rollout/src/recorder.rs",
+            "codex-rs/rollout/src/state_db.rs",
+            "codex-rs/rollout/src/writer_lock.rs",
+            "codex-rs/state/src/runtime/threads.rs",
+            "codex-rs/thread-store/src/live_thread.rs",
+            "codex-rs/thread-store/src/local/create_thread.rs",
+            "codex-rs/thread-store/src/local/live_writer.rs",
+            "codex-rs/thread-store/src/local/mod.rs",
+            "codex-rs/thread-store/src/local/rollout_migration/legacy_event.rs",
+            "codex-rs/thread-store/src/local/thread_history.rs",
+            "codex-rs/thread-store/src/local/thread_history/turn_sources.rs",
+            "codex-rs/thread-store/src/store.rs",
+            "codex-rs/thread-store/src/thread_metadata_sync.rs"
+          ]
+        },
+        "approval-and-restricted-workspace": {
+          "added": [
+            "codex-rs/linux-sandbox/src/mounts.rs",
+            "codex-rs/sandboxing/src/linux/route_reports.rs"
+          ],
+          "removed": [
+            "codex-rs/sandboxing/src/denial.rs"
+          ],
+          "changed": [
+            "codex-rs/core/src/config/config_fixture.rs",
+            "codex-rs/core/src/config/managed_features.rs",
+            "codex-rs/core/src/config/mod.rs",
+            "codex-rs/core/src/config/runtime_refresh.rs",
+            "codex-rs/core/src/tools/approvals.rs",
+            "codex-rs/core/src/tools/sandboxing.rs",
+            "codex-rs/linux-sandbox/src/bundled_bwrap.rs",
+            "codex-rs/linux-sandbox/src/bwrap.rs",
+            "codex-rs/linux-sandbox/src/credential_file.rs",
+            "codex-rs/linux-sandbox/src/exec_util.rs",
+            "codex-rs/linux-sandbox/src/helper_mounts.rs",
+            "codex-rs/linux-sandbox/src/launcher.rs",
+            "codex-rs/linux-sandbox/src/lib.rs",
+            "codex-rs/linux-sandbox/src/linux_run_main.rs",
+            "codex-rs/linux-sandbox/src/seccomp.rs",
+            "codex-rs/linux-sandbox/src/tcp_net_setup.rs",
+            "codex-rs/protocol/src/permissions.rs",
+            "codex-rs/protocol/src/permissions/enforcement.rs",
+            "codex-rs/protocol/src/permissions/protected_targets.rs",
+            "codex-rs/sandboxing/src/bwrap.rs",
+            "codex-rs/sandboxing/src/lib.rs",
+            "codex-rs/sandboxing/src/linux.rs",
+            "codex-rs/sandboxing/src/seatbelt.rs",
+            "codex-rs/sandboxing/src/seatbelt_scratch.rs",
+            "codex-rs/sandboxing/src/violation.rs"
+          ]
+        }
+      }
+    }
+  }
+}

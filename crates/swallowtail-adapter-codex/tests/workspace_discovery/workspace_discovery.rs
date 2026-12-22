@@ -5,6 +5,7 @@
 )]
 
 use crate::rpc::RpcConnection;
+use crate::workspace_discovery::approved_references::{self, SELECTIONS};
 use crate::workspace_discovery::{
     SelectedSkill, SkillLocation, WorkspaceBinding, WorkspaceDiscovery,
 };
@@ -27,11 +28,8 @@ use swallowtail_testkit::{FakeClock, ScratchDir, ScriptedProcess};
 
 const SKILL: &str = "fixture-authoring";
 const REFERENCE: &str = "references/guide.md";
-pub(super) const OUTSIDE_SKILL_REFERENCES: [&str; 3] = [
-    "../other-skill/SKILL.md",
-    "../../../docs/guide.md#section",
-    "../../tool-config.json",
-];
+#[path = "reference_cases.rs"]
+mod reference_cases;
 
 struct Fixture {
     _scratch: ScratchDir,
@@ -181,6 +179,16 @@ impl Fixture {
         replies: Vec<Value>,
         invalidate_on_list: Option<usize>,
     ) -> ScriptedProcess {
+        self.peer_with_list_hook(config, replies, invalidate_on_list, |_| {})
+    }
+
+    fn peer_with_list_hook(
+        &self,
+        config: Value,
+        replies: Vec<Value>,
+        invalidate_on_list: Option<usize>,
+        on_list: impl Fn(usize) + Send + Sync + 'static,
+    ) -> ScriptedProcess {
         let cwd = self.cwd.clone();
         let lists = AtomicUsize::new(0);
         ScriptedProcess::new()
@@ -195,6 +203,7 @@ impl Fixture {
                     "skills/list" => {
                         assert_eq!(call["params"], json!({"cwds": [cwd], "forceReload": true}));
                         let count = lists.fetch_add(1, Ordering::Relaxed) + 1;
+                        on_list(count);
                         if invalidate_on_list == Some(count) {
                             process.push_stdout(
                                 b"{\"method\":\"skills/changed\",\"params\":{}}\n".to_vec(),
@@ -289,23 +298,11 @@ fn verifies_linked_descriptor_reference_and_ordered_instruction_provenance() {
 #[test]
 fn refuses_parent_relative_references_inside_the_leased_repository() {
     let fixture = Fixture::new();
-    fs::create_dir_all(fixture.target.join("../other-skill")).unwrap();
-    fs::write(
-        fixture.target.join("../other-skill/SKILL.md"),
-        "Sibling skill.",
-    )
-    .unwrap();
-    fs::create_dir_all(fixture.root.join("docs")).unwrap();
-    fs::write(
-        fixture.root.join("docs/guide.md"),
-        "# Section\nFixture guide.",
-    )
-    .unwrap();
-    fs::write(fixture.root.join("system/tool-config.json"), "{}").unwrap();
+    approved_references::seed(&fixture.root).unwrap();
     let process = Arc::new(ScriptedProcess::new());
     let connection = RpcConnection::new(process.clone(), fixture.services.clone());
-    for reference in OUTSIDE_SKILL_REFERENCES {
-        let refs = [Path::new(reference)];
+    for reference in SELECTIONS {
+        let refs = [Path::new(reference.literal)];
         let skills = selection(&refs);
         refused(
             block_on(WorkspaceDiscovery::discover(

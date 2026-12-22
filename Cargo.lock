@@ -2139,6 +2139,7 @@ dependencies = [
  "futures-executor",
  "futures-util",
  "hex",
+ "rustix",
  "semver",
  "serde_json",
  "sha2",

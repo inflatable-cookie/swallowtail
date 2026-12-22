@@ -4,10 +4,13 @@
     reason = "fixture assertions"
 )]
 
-use super::workspace_discovery::{OUTSIDE_SKILL_REFERENCES, refused};
+use super::workspace_discovery::refused;
 use crate::app_server::close_connection;
 use crate::process_close::{AppServerTask, close_budget, force_cleanup};
 use crate::rpc::RpcConnection;
+use crate::workspace_discovery::approved_references::{
+    self, LINK_TEXT, Manifest, SELECTIONS, expected_receipts,
+};
 use crate::workspace_discovery::{
     SelectedSkill, SkillLocation, WorkspaceBinding, WorkspaceDiscovery,
 };
@@ -104,23 +107,18 @@ impl Workspace {
             concat!(
                 "---\nname: fixture-authoring\ndescription: Synthetic passive skill.\n---\n",
                 "Read [the reference](references/guide.md).\n",
-                "[Sibling skill](../other-skill/SKILL.md)\n",
-                "[Guide](../../../docs/guide.md#section)\n",
-                "[Tool config](../../tool-config.json)\n",
             ),
         );
+        let descriptor = skill.join("SKILL.md");
+        let body = fs::read_to_string(&descriptor).unwrap();
+        write(&descriptor, &format!("{body}{LINK_TEXT}"));
         write(&skill.join(REFERENCE), "Synthetic reference.\n");
-        write(
-            &skill.join("../other-skill/SKILL.md"),
-            "Synthetic sibling skill.\n",
-        );
-        write(&repo.join("docs/guide.md"), "# Section\nSynthetic guide.\n");
-        write(&repo.join("system/tool-config.json"), "{}");
         write(
             &codex_home.join("skills/.system/fixture-bundled/SKILL.md"),
             "---\nname: fixture-bundled\ndescription: Synthetic bundled cache entry.\n---\n",
         );
         fs::create_dir_all(repo.join(".agents/skills")).unwrap();
+        approved_references::seed(&repo).unwrap();
         symlink(
             "../../system/skills/fixture-authoring",
             repo.join(".agents/skills").join(SKILL),
@@ -267,6 +265,7 @@ async fn run(workspace: &Workspace, artifact: &Path) {
     assert_eq!(release, CleanupOutcome::NotApplicable);
     assert!(!workspace.codex_home.join("auth.json").exists());
     assert!(!workspace.root.join("mcp.marker").exists());
+    assert!(!workspace.repo.join("reference.marker").exists());
     if let Err(panic) = result {
         resume_unwind(panic);
     }
@@ -312,8 +311,8 @@ async fn exercise(
         verify_cwd(workspace, connection, &bound, WorkspaceBinding { ..root }).await;
     let nested_snapshot = verify_cwd(workspace, connection, &bound, nested).await;
 
-    for reference in OUTSIDE_SKILL_REFERENCES {
-        let references = [Path::new(reference)];
+    for selection in SELECTIONS {
+        let references = [Path::new(selection.literal)];
         let skills = [selected_skill(&references)];
         refused(
             WorkspaceDiscovery::discover(
@@ -326,6 +325,19 @@ async fn exercise(
             )
             .await,
             "path",
+        );
+    }
+
+    // Read through the host fixture alongside the native discovery snapshot.
+    // Revalidation still requires the native list to contain only the selected row.
+    let mut manifest = Manifest::approve(&root_snapshot, SKILL, &SELECTIONS, limit).unwrap();
+    for (selection, expected) in SELECTIONS.iter().zip(expected_receipts()) {
+        assert_eq!(
+            manifest
+                .read(&root_snapshot, root.lease, selection.literal, None)
+                .await
+                .unwrap(),
+            expected,
         );
     }
 

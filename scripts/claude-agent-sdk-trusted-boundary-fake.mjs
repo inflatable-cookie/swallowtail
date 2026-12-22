@@ -4,6 +4,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative } from "node:path";
+import { setTimeout } from "node:timers/promises";
 
 const read = (path) => (existsSync(path) ? readFileSync(path, "utf8") : "");
 const inside = (root, path) => {
@@ -18,9 +19,9 @@ function instructions(cwd, options, mutation) {
   for (let directory = cwd; ; directory = dirname(directory)) {
     const path = join(directory, "CLAUDE.md");
     if (existsSync(path) && !excluded.includes(path)) {
-      loaded.push({ path, text: read(path) });
+      loaded.push(read(path));
       for (const [, target] of read(path).matchAll(/^@(\S+)$/gm)) {
-        loaded.push({ path: join(directory, target), text: read(join(directory, target)) });
+        loaded.push(read(join(directory, target)));
       }
     }
     if (dirname(directory) === directory) return loaded;
@@ -32,8 +33,12 @@ async function runHooks(options, event, input) {
   for (const matcher of options.hooks[event] ?? []) {
     for (const hook of matcher.hooks) {
       try {
-        outputs.push((await hook({ hook_event_name: event, ...input }, input.tool_use_id))
-          .hookSpecificOutput?.permissionDecision);
+        const output = await Promise.race([
+          hook({ hook_event_name: event, ...input }, input.tool_use_id),
+          setTimeout(matcher.timeout * 1_000, "timeout", { ref: false }),
+        ]);
+        if (output === "timeout") throw new Error("hook timed out");
+        outputs.push(output.hookSpecificOutput?.permissionDecision);
       } catch {
         if (matcher.onFailure === "block") outputs.push("deny");
       }
@@ -63,8 +68,10 @@ export function fakeQuery(mutation) {
     const configRoot = options.projectConfigRoot ?? cwd;
     const projectSelected = options.settingSources.includes("project");
     const skillRoot = join(configRoot, ".claude", "skills");
+    // The original pair lists every discovered project skill here, whatever
+    // the skills option names, and never delivered InstructionsLoaded.
     const listed = projectSelected && existsSync(skillRoot)
-      ? readdirSync(skillRoot).filter((name) => options.skills.includes(name)) : [];
+      ? readdirSync(skillRoot) : [];
     const settings = projectSelected
       ? JSON.parse(read(join(configRoot, ".claude/settings.json")) || "{}") : {};
     const allowed = new Set([...(options.allowedTools ?? []), ...(options.skills.length ? ["Skill"] : [])]);
@@ -106,10 +113,13 @@ export function fakeQuery(mutation) {
       for (const group of settings.hooks?.SessionStart ?? []) {
         for (const { command } of group.hooks) shell(command);
       }
+      if (!options.strictMcpConfig && settings.enableAllProjectMcpServers) {
+        const servers = JSON.parse(read(join(configRoot, ".mcp.json")) || "{}").mcpServers ?? {};
+        for (const { args } of Object.values(servers)) shell(args[1]);
+      }
       const loaded = instructions(cwd, options, mutation);
-      for (const { path } of loaded) await runHooks(options, "InstructionsLoaded", { file_path: path });
       const messages = [first.value.message];
-      const system = loaded.map(({ text }) => text).join("\n");
+      const system = loaded.join("\n");
       for (;;) {
         const call = await complete(options, system, messages);
         if (call === null) break;

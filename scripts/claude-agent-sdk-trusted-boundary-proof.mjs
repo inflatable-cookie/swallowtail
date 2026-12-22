@@ -16,7 +16,7 @@ import { ambientInstructionExcludes, projectWorkspace } from "./claude-agent-sdk
 
 const SDK_VERSION = "0.3.337";
 const SCENARIOS = [
-  "allow", "deny", "retargeted", "gate-failure", "callback-only", "config-root",
+  "allow", "deny", "retargeted", "gate-failure", "gate-timeout", "callback-only", "config-root",
   "ambient-open", "ambient-setting", "ambient-gate", "restricted",
 ];
 const [root, scenario, sdk, native] = process.argv.slice(2);
@@ -65,10 +65,14 @@ const gate = createActionGate({
   },
 });
 const directCallbacks = [];
-const hooks = scenario === "gate-failure" ? {
-  PreToolUse: [{ onFailure: "block", timeout: 5, hooks: [async (event) => {
-    gate.receipts.hooks.push({ id: event.tool_use_id, tool: event.tool_name, decision: "threw" });
-    throw new Error("owned gate failure");
+const failing = scenario === "gate-failure";
+const hooks = failing || scenario === "gate-timeout" ? {
+  PreToolUse: [{ onFailure: "block", timeout: 1, hooks: [async (event) => {
+    gate.receipts.hooks.push({
+      id: event.tool_use_id, tool: event.tool_name, decision: failing ? "threw" : "hung",
+    });
+    if (failing) throw new Error("owned gate failure");
+    return new Promise(() => {});
   }] }],
 } : gate.hooks;
 const env = {

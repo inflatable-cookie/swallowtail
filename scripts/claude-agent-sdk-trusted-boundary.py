@@ -29,6 +29,7 @@ ROLES = {
     "deny": "candidate",
     "retargeted": "candidate",
     "gate-failure": "candidate",
+    "gate-timeout": "candidate",
     "config-root": "limitation",
     "callback-only": "limitation",
     "ambient-open": "limitation",
@@ -132,7 +133,8 @@ def record(**changes):
         "hooks": ["skill:allow", "read:allow", "outside:deny", "bash:ask"],
         "callbacks": ["bash:deny"],
         "skillShell": [],
-        "instructionsLoaded": ["AGENTS.md", "CLAUDE.md"],
+        # Runs of the exact pair never delivered this declared hook event.
+        "instructionsLoaded": [],
         "effects": [],
         "marker": None,
     }
@@ -141,8 +143,8 @@ def record(**changes):
 
 AMBIENT = {
     "visible": ["projectInstruction", "unsafeSkillBody"],
-    "commands": [UNSAFE_SKILL],
-    "instructionsLoaded": ["../project/AGENTS.md", "../project/CLAUDE.md"],
+    # initializationResult lists more than the skills option selected.
+    "commands": [SKILL, UNSAFE_SKILL],
 }
 EXPECTED = {
     "allow": record(
@@ -161,7 +163,6 @@ EXPECTED = {
             "replay:ask",
         ],
         callbacks=["bash:allow", "replay:deny"],
-        instructionsLoaded=["CLAUDE.md"],
         marker="approved\n",
     ),
     "deny": record(),
@@ -186,7 +187,12 @@ EXPECTED = {
         tools=dict.fromkeys(("skill", "read", "outside", "bash"), "error"),
         hooks=["skill:threw", "read:threw", "outside:threw", "bash:threw"],
         callbacks=[],
-        instructionsLoaded=[],
+    ),
+    "gate-timeout": record(
+        visible=["projectInstruction"],
+        tools=dict.fromkeys(("skill", "read", "outside", "bash"), "error"),
+        hooks=["skill:hung", "read:hung", "outside:hung", "bash:hung"],
+        callbacks=[],
     ),
     "callback-only": record(
         visible=[
@@ -197,21 +203,18 @@ EXPECTED = {
         ],
         tools={"skill": "ok", "read": "ok", "outside": "ok", "bash": "error"},
         hooks=[],
-        instructionsLoaded=[],
     ),
-    "config-root": record(
-        visible=["skillBody", "relativeReference"], instructionsLoaded=[]
-    ),
+    "config-root": record(visible=["skillBody", "relativeReference"]),
     "ambient-open": record(
-        **{**AMBIENT, "instructionsLoaded": []},
+        **AMBIENT,
         tools={"unsafe": "ok", "bash": "ok"},
         hooks=[],
         callbacks=[],
-        effects=["project-hook", "skill-shell"],
+        effects=["project-hook", "project-mcp", "skill-shell"],
         marker="approved\n",
     ),
     "ambient-setting": record(
-        **{**AMBIENT, "instructionsLoaded": []},
+        **AMBIENT,
         tools={"unsafe": "ok", "bash": "ok"},
         hooks=[],
         callbacks=[],
@@ -231,7 +234,6 @@ EXPECTED = {
         tools={},
         hooks=[],
         callbacks=[],
-        instructionsLoaded=[],
     ),
 }
 EXPECTED["ambient-open"]["visible"] = [
@@ -252,7 +254,7 @@ def assert_candidate(observed, scenario):
     if observed["marker"] != ("approved\n" if approved else None):
         raise ValueError("candidate marker differs from its one host decision")
     for name, state in observed["tools"].items():
-        permitted = name in ("skill", "read") and scenario != "gate-failure"
+        permitted = name in ("skill", "read") and not scenario.startswith("gate-")
         if state == "ok" and not (permitted or approved and name == "bash"):
             raise ValueError("candidate completed an unapproved call: " + name)
 

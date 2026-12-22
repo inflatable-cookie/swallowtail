@@ -20,8 +20,9 @@ use swallowtail_core::{
 use swallowtail_host_local::{LocalExecutableLaunch, LocalProcessHost, LocalProcessLimits};
 use swallowtail_runtime::{
     CallbackPayload, CallbackResponse, CallbackResult, CleanupOutcome, EnvironmentRef,
-    ExecutableRef, OperationContent, RequestId, RuntimeEventKind, RuntimeTurnId,
-    SessionCleanupRequest, SessionOptions, TerminalStatus, TurnRequest, WorkingResourceRef,
+    ExecutableRef, InteractiveSessionHandle, OperationContent, RequestId, RuntimeEventKind,
+    RuntimeTurnId, SessionCleanupRequest, SessionOptions, TerminalStatus, TurnRequest,
+    WorkingResourceRef,
 };
 
 fn main() {
@@ -88,11 +89,13 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
         .find(|p| p.package_version() == text("sdkVersion"))
         .expect("exact maintained pair");
     let case = text("case");
+    let resume_control = case == "resume-control";
     let profile = ClaudeAgentSdkSessionProfile::new(
         [ClaudeAgentSdkTool::Write],
         ClaudeAgentSdkPermissionMode::Default,
     )
-    .expect("profile");
+    .expect("profile")
+    .with_persist_session(resume_control);
     let preparation = ClaudeAgentSdkSessionPreparation::new(
         ConfiguredInstanceId::new("sdk240.trusted").expect("instance"),
         InstanceRevision::new("1").expect("revision"),
@@ -126,7 +129,7 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
     let prepared =
         prepare_claude_agent_sdk_session(preparation, SessionOptions::default()).expect("prepare");
     let mut session = prepared
-        .open_session(services.clone())
+        .open_route_session(services.clone())
         .await
         .expect("actual prepared open");
     let deadline = local.deadline_after(Duration::from_millis(if case == "deadline" {
@@ -138,8 +141,12 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
         .start_turn(
             TurnRequest::new(
                 RuntimeTurnId::new("turn").expect("turn"),
-                OperationContent::new("Use the owned fixture tool then report continued.")
-                    .expect("prompt"),
+                OperationContent::new(if resume_control {
+                    "Retain the owned seed transcript marker."
+                } else {
+                    "Use the owned fixture tool then report continued."
+                })
+                .expect("prompt"),
             )
             .with_deadline(deadline),
             services.clone(),
@@ -210,16 +217,65 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
         }
         result["reuseRefusals"] = json!(refusals);
     }
-    let session_cleanup = session
+    let binding = session.resume_binding().cloned();
+    let session_cleanup = Box::new(session)
         .close(
             SessionCleanupRequest::new(local.deadline_after(Duration::from_secs(5))),
-            services,
+            services.clone(),
         )
         .await;
+    if resume_control {
+        fs::copy(text("observation"), text("seedObservation")).expect("seed observer receipt");
+        fs::write(text("resumePhase"), b"open").expect("resume-open marker");
+        let mut resumed = prepared
+            .resume_session(
+                RequestId::new("resume").expect("request"),
+                binding.expect("native seed transcript binding"),
+                services.clone(),
+            )
+            .expect("prepared resume request")
+            .await
+            .expect("actual prepared resume");
+        fs::write(text("resumePhase"), b"turn").expect("resume-turn marker");
+        let deadline = local.deadline_after(Duration::from_secs(15));
+        let turn = resumed
+            .start_turn(
+                TurnRequest::new(
+                    RuntimeTurnId::new("resume-turn").expect("turn"),
+                    OperationContent::new("Report the owned resumed turn.").expect("prompt"),
+                )
+                .with_deadline(deadline),
+                services.clone(),
+            )
+            .await
+            .expect("actual resumed prompt");
+        let mut resumed_turn = observe_turn(
+            turn,
+            config,
+            case,
+            deadline,
+            local.deadline_after(Duration::from_secs(1)),
+            &services,
+        )
+        .await;
+        let cleanup = Box::new(resumed)
+            .close(
+                SessionCleanupRequest::new(local.deadline_after(Duration::from_secs(5))),
+                services,
+            )
+            .await;
+        record_cleanup(&mut resumed_turn, &cleanup);
+        result["resumedTurn"] = resumed_turn;
+    }
     local.shutdown_task_reapers().expect("actual task joins");
+    record_cleanup(&mut result, &session_cleanup);
+    result
+}
+
+fn record_cleanup(result: &mut Value, session_cleanup: &CleanupOutcome) {
     // Preserve the product's existing root-only degraded posture. This is a
     // positive host root wait, not attested descendant-tree emptiness.
-    let session_class = match &session_cleanup {
+    let session_class = match session_cleanup {
         CleanupOutcome::Clean => "Clean",
         CleanupOutcome::Degraded(d)
             if d.code() == "swallowtail.claude-agent.sdk.close_root_only_degraded" =>
@@ -234,7 +290,6 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
     result["sessionCleanupDiagnostic"] = json!(session_cleanup.diagnostic().map(|d| d.code()));
     result["sessionCleanupDetail"] = json!(format!("{session_cleanup:?}"));
     result["driverWaitObserved"] = json!(matches!(session_class, "Clean" | "RootCompleted"));
-    result
 }
 
 async fn observe_turn(

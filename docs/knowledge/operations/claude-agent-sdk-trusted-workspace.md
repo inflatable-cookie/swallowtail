@@ -62,10 +62,17 @@ same-account check on SDK stream-json resume. The later documented headless
 guard is a candidate for separate qualification. Trusted admission remains
 unavailable on this pair. [Exact launch proof and native controls](../../research/514-claude-agent-sdk-trusted-subscription-preflight-classifier.md#prepared-launch-evidence-task-445)
 
+SDK `0.3.356` / native `2.1.356` still provides a cached launch snapshot.
+The 2.1.341 and 2.1.348 headless guard announcements do not establish that the
+prepared stream-json path refuses account drift before sending a request.
+The trusted workspace gate needs a positive pre-prompt source, pre-dispatch
+resume continuity, and enforcement during automatic steps and retries.
+[Current SDK account evidence](../../research/516-claude-agent-sdk-0-3-356-identity.md#account-evidence-on-the-prepared-path)
+
 ## Evidence and limits
 
-On the current qualified SDK `0.3.337` / native `2.1.337` pair, included-only
-enforcement throughout a turn remains unsupported: no SDK or native control
+On the studied SDK `0.3.337` / native `2.1.337` pair, included-only enforcement
+throughout a turn was unsupported: no SDK or native control
 prevents the same Claude plan login from drawing usage credits during automatic
 steps, retries, resume or a settings change, and the app cannot require
 server-side refusal before a billable action. The

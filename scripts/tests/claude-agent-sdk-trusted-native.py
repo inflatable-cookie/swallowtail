@@ -197,17 +197,17 @@ class TrustedTests(unittest.TestCase):
         artifacts = plan["artifacts"]
         self.assertEqual(
             [row["sdk_version"] for row in artifacts],
-            [f"0.3.{patch}" for patch in range(323, 338)],
+            [f"0.3.{patch}" for patch in (339, 340, 341, *range(345, 357))],
         )
         inventory = json.loads(
             T.checked(
                 (T.CURRENT / "dist-inventory.json").read_bytes(),
-                "798ee8f4a8a8d7eabeb908a0e763bd8386b2400983196ef60613f6b2716a7a4c",
+                "04a83157b2d90ef0ab927b9a7aed2b7ccdc34aac6b601d5ebde0a0fcd8eeaaa8",
             )
         )
         self.assertEqual(
             inventory["versions"],
-            ["0.3.322"] + [row["sdk_version"] for row in artifacts],
+            ["0.3.337"] + [row["sdk_version"] for row in artifacts],
         )
         remaining_cases = [
             ("prepared", "allow", False),
@@ -222,22 +222,53 @@ class TrustedTests(unittest.TestCase):
             ("prepared", "next-turn", True),
             ("sdk-options", "selected-user-deny", False),
         ]
-        for version in ("0.3.323", "0.3.324"):
+        self.assertEqual(T.qualification_cases(T.CURRENT_SCOPE), remaining_cases)
+
+    def test_resume_control_requires_native_resume_and_withholds_both_markers_until_turn(
+        self,
+    ):
+        for patch in ("0.3.341", "0.3.348", "0.3.356"):
             self.assertEqual(
-                T.qualification_cases(T.CURRENT_SCOPE, "darwin-arm64", version), []
+                T.qualification_cases(T.CURRENT_SCOPE, patch)[-1],
+                ("prepared", "resume-control", False),
             )
-        self.assertEqual(
-            T.qualification_cases(T.CURRENT_SCOPE, "darwin-arm64", "0.3.325"),
-            remaining_cases[1:],
-        )
-        self.assertEqual(
-            T.qualification_cases(T.CURRENT_SCOPE, "darwin-arm64", "0.3.326"),
-            remaining_cases,
-        )
-        self.assertEqual(
-            T.qualification_cases(T.CURRENT_SCOPE, "linux-x64", "0.3.323"),
-            [("prepared", "mcp-allow", False), ("prepared", "mcp-deny", False)],
-        )
+        stream = ["--input-format", "stream-json", "--output-format", "stream-json"]
+        turn = {"terminalStatus": "Completed", "driverWaitObserved": True}
+        seed = {
+            "events": [{"event": "spawn", "args": stream}],
+            "allWaited": True,
+            "children": 1,
+        }
+        result = {
+            **seed,
+            **turn,
+            "driverWaitCode": 0,
+            "events": [{"event": "spawn", "args": [*stream, "--resume", "owned"]}],
+            "resumedTurn": turn,
+            "seedObservation": seed,
+            "requests": [
+                {"phase": "seed", "hasSeed": True, "hasPrompt": False},
+                {"phase": "turn", "hasSeed": True, "hasPrompt": True},
+            ],
+        }
+        T.assert_resume_control(result)
+
+        for change, message in (
+            (lambda row: row["requests"][1].update(phase="open"), "dispatch ordering"),
+            (lambda row: row["requests"][1].update(hasSeed=False), "dispatch ordering"),
+            (lambda row: row["events"][0].update(args=stream), "seed/resume lifecycle"),
+            (
+                lambda row: row["seedObservation"].update(allWaited=False),
+                "seed/resume lifecycle",
+            ),
+        ):
+            with (
+                self.subTest(message=message),
+                self.assertRaisesRegex(ValueError, message),
+            ):
+                changed = copy.deepcopy(result)
+                change(changed)
+                T.assert_resume_control(changed)
 
     def test_prepared_observation_survives_sidecar_kill_after_close_receipt(self):
         with tempfile.TemporaryDirectory() as temporary:

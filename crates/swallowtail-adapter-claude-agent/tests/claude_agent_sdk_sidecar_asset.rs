@@ -58,7 +58,7 @@ fn for_each_parallel<T: Sync>(items: &[T], work: impl Fn(usize, &T) + Sync) {
 
 #[test]
 fn all_maintained_pairs_flow_from_prepared_plan_into_the_shipped_sidecar() {
-    assert_eq!(ClaudeAgentSdkPackageNativePair::MAINTAINED.len(), 50);
+    assert_eq!(ClaudeAgentSdkPackageNativePair::MAINTAINED.len(), 65);
     for_each_parallel(
         &ClaudeAgentSdkPackageNativePair::MAINTAINED[..12],
         |index, &pair| {
@@ -179,6 +179,7 @@ fn retained_v2_pairs_bind_through_the_prepared_facade_and_sidecar() {
 #[test]
 fn new_qualified_pairs_bind_through_the_prepared_facade_and_sidecar() {
     assert_pair_bindings("0.3.323", "0.3.337");
+    assert_pair_bindings("0.3.339", "0.3.356");
 }
 
 fn assert_pair_bindings(first: &str, last: &str) {

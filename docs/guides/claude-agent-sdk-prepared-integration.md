@@ -169,15 +169,16 @@ exact one-point claims. The open path has one narrow observation-only exception
 for a newer Node runtime that passes the sidecar floor:
 
 - `claude-agent.sdk.package`: `@anthropic-ai/claude-agent-sdk`
-  `0.3.284..=0.3.337`, excluding the unpublished `0.3.297`, `0.3.298`,
-  `0.3.313`, and `0.3.320` points.
+  `0.3.284..=0.3.356`, excluding `0.3.297`, `0.3.298`, `0.3.313`,
+  `0.3.320`, `0.3.338`, `0.3.342`, `0.3.343`, and `0.3.344`.
   [Research 472](../research/472-claude-agent-sdk-0-3-317-qualification.md#claims-and-preserved-boundaries)
   records the first three gaps and
   [Research 480](../research/480-claude-agent-sdk-0-3-322-identity.md#decision)
   records `0.3.320`.
-- `claude-agent.sdk.native`: `2.1.284..=2.1.337`, coupled point-for-point to
-  the package version by each shipped `manifest.json` and excluding the
-  unpublished `2.1.297`, `2.1.298`, `2.1.313`, and `2.1.320` points.
+- `claude-agent.sdk.native`: `2.1.284..=2.1.356`, coupled point-for-point to
+  the package version by each shipped `manifest.json`. Native points without
+  a published SDK pair are excluded, including `2.1.338`, `2.1.342`,
+  `2.1.343`, and `2.1.344`.
   [Research 472](../research/472-claude-agent-sdk-0-3-317-qualification.md#claims-and-preserved-boundaries)
   records the first three gaps and
   [Research 478](../research/478-claude-code-response-only-2-1-322-identity.md#official-identity)
@@ -210,6 +211,8 @@ executes every frozen pair and the0.3.317 control through the selected SDK optio
 and shipped sidecar. The maintained map includes those four exact pairs.
 [Research 505](../research/505-claude-agent-sdk-0-3-337-identity.md) binds
 the fifteen later pairs through `0.3.337`/`2.1.337` to their official artifacts.
+[Research 516](../research/516-claude-agent-sdk-0-3-356-identity.md)
+binds the next fifteen published pairs through `0.3.356`/`2.1.356`.
 Package/native v1 extends through `0.3.318`/`2.1.318`. The later published
 pairs use v2. The default pair is `0.3.293`/`2.1.293`.
 
@@ -278,9 +281,8 @@ module path and the shipped native manifest from the host-supplied manifest
 path. Preparation selects an exact coupled package/native point with
 `ClaudeAgentSdkSessionPreparation::with_package_native_pair`; the finite
 `ClaudeAgentSdkPackageNativePair` table covers `0.3.284`/`2.1.284` through
-`0.3.337`/`2.1.337` over every published point (the unpublished `0.3.297`,
-`0.3.298`, `0.3.313`, and `0.3.320` are absent). The pair is an opaque struct over one
-static row: `MAINTAINED` lists every row in publication order, and
+`0.3.356`/`2.1.356` over every published SDK point. The pair is an opaque struct
+over one static row: `MAINTAINED` lists every row in publication order, and
 `from_package_version` or `from_versions` names one row from the exact
 versions a consumer already holds. Existing callers retain the `.293` pair by default. The
 driver takes both expected versions from the prepared plan and passes them in
@@ -615,7 +617,7 @@ value is in that open-time list, so an unsupported model is rejected before
 `Query.setModel` is called.
 
 `set_model` reports the exact model returned by the sidecar only when the SDK
-supplies that value. The qualified SDK declaration through `0.3.337` exposes
+supplies that value. The qualified SDK declaration through `0.3.356` exposes
 `Query.setModel` without a returned model value, so its normal outcome is the
 typed `swallowtail.claude-agent.sdk.model_change_unconfirmed` failure. In that
 outcome the previously confirmed model remains effective. No requested value
@@ -632,7 +634,7 @@ scope.
 
 ## Resume And Session Listing
 
-The qualified SDK declaration through `0.3.337` exposes `persistSession`, `resume`, and
+The qualified SDK declaration through `0.3.356` exposes `persistSession`, `resume`, and
 `resumeSessionAt` on `Options`, plus the bounded `listSessions` function. The
 prepared profile keeps persistence disabled by default. Calling
 `with_persist_session(true)` opts into provider-owned retention, adds the
@@ -656,11 +658,10 @@ for the session ID, leased cwd and admitted key-source label before reporting
 confirmed readiness. The Rust route also checks the bound session ID, cwd
 and first-party projection. Cwd, source, boundary and unknown-session
 failures use typed `resume_*` diagnostics. These are readiness and
-transcript-binding checks. On SDK `0.3.337` / native `2.1.337`, the prepared
-stream-json path has no established pre-request original-account match, and
-the first-turn check occurs after prompt submission. Newer Claude Code
-versions document a headless resume guard that still needs qualification on
-the prepared SDK path. [Native account-switch protections](../research/514-claude-agent-sdk-trusted-subscription-preflight-classifier.md#native-account-switch-protections)
+transcript-binding checks. Through SDK `0.3.356` / native `2.1.356`, the
+prepared stream-json path has no established pre-request original-account
+match. The first-turn check occurs after prompt submission.
+[Account evidence on the prepared path](../research/516-claude-agent-sdk-0-3-356-identity.md#account-evidence-on-the-prepared-path)
 
 `ClaudeAgentSdkPreparedSession::list_sessions` performs a separate bounded
 route-local query. It calls the pinned SDK's `listSessions` with the leased cwd,
@@ -674,7 +675,7 @@ transcript content.
 
 ## Client MCP Servers
 
-The qualified SDK declaration through `0.3.337` exposes `Options.mcpServers`, `strictMcpConfig`, and
+The qualified SDK declaration through `0.3.356` exposes `Options.mcpServers`, `strictMcpConfig`, and
 `Query.mcpServerStatus()`. This route maps only consumer-declared **stdio**
 servers. SSE and HTTP configs carry URLs and optional headers; in-process
 `sdk` servers execute callbacks inside the sidecar. Neither shape is
@@ -818,7 +819,7 @@ carrier `swallowtail-claude-agent-sdk-registered-tool-mcp-v1`,
 Research 315 rebound the route's wrapper/native axes to `0.3.270`/`2.1.270`,
 and Research 367 rebound them to `0.3.284`/`2.1.284`. Research 416 extended
 the package/native segment through `0.3.293`/`2.1.293`. The maintained package/native segment now ends at
-`0.3.337`/`2.1.337`. The compiled tuple projects unqualified live evidence with the reason `live_tuple_not_compiled` until a separately
+`0.3.356`/`2.1.356`. The compiled tuple projects unqualified live evidence with the reason `live_tuple_not_compiled` until a separately
 authorized live requalification runs on the new tuple. The qualification
 additionally requires the compiled tuple to equal the frozen live tuple, so a
 rebind can never silently inherit it; off the Darwin arm64 target the

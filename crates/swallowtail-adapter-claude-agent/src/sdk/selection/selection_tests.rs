@@ -52,6 +52,10 @@ fn package_claim_qualifies_each_published_sdk_hop_in_the_maintained_segment() {
     for rejected in [
         "0.3.283",
         "0.3.338",
+        "0.3.342",
+        "0.3.343",
+        "0.3.344",
+        "0.3.357",
         "0.3.259-rc.1",
         "0.3.297",
         "0.3.298",
@@ -63,7 +67,7 @@ fn package_claim_qualifies_each_published_sdk_hop_in_the_maintained_segment() {
             "unqualified point {rejected} must be rejected"
         );
     }
-    assert_eq!(claim.exclusions().count(), 4);
+    assert_eq!(claim.exclusions().count(), 8);
     assert!(claude_agent_sdk_package_binding(CLAUDE_AGENT_SDK_VERSION).is_some());
     for value in ["", " 0.3.270", "latest", "0.3.270 "] {
         assert!(claude_agent_sdk_package_binding(value).is_none());
@@ -97,11 +101,12 @@ fn native_and_node_axes_stay_separate_from_the_wrapper_axis() {
     // The Claude Code routes sit on the same native version family. Their
     // qualification never transfers here and this one never transfers back.
     for rejected in [
-        "2.1.283", "2.1.338", "2.1.297", "2.1.298", "2.1.313", "2.1.320", "0.3.293",
+        "2.1.283", "2.1.338", "2.1.297", "2.1.298", "2.1.313", "2.1.320", "2.1.342", "2.1.343",
+        "2.1.344", "2.1.357", "0.3.293",
     ] {
         assert!(!native.permits(&version(rejected)));
     }
-    assert_eq!(native.exclusions().count(), 4);
+    assert_eq!(native.exclusions().count(), 8);
     assert!(claude_agent_sdk_native_binding(CLAUDE_AGENT_SDK_NATIVE_VERSION).is_some());
     assert!(claude_agent_sdk_native_binding("2.1").is_none());
 
@@ -270,7 +275,7 @@ fn the_maintained_table_names_every_pair_once_in_publication_order() {
         .iter()
         .map(|pair| pair.package_version())
         .collect();
-    assert_eq!(packages.len(), 50, "the maintained window has 50 pairs");
+    assert_eq!(packages.len(), 65, "the maintained window has 65 pairs");
     let mut sorted = packages.clone();
     sorted.sort_unstable();
     sorted.dedup();
@@ -280,8 +285,8 @@ fn the_maintained_table_names_every_pair_once_in_publication_order() {
         "0.3.284"
     );
     assert_eq!(
-        ClaudeAgentSdkPackageNativePair::MAINTAINED[49].package_version(),
-        "0.3.337"
+        ClaudeAgentSdkPackageNativePair::MAINTAINED[64].package_version(),
+        "0.3.356"
     );
 }
 

@@ -15,6 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS = ROOT / ".github" / "workflows"
+ACTIONS = ROOT / ".github" / "actions"
 MANIFEST = ROOT / "effigy.toml"
 SCRIPT_PATH = re.compile(r"scripts/[A-Za-z0-9_./-]+\.(?:sh|py|mjs)\b")
 TASK_METADATA = re.compile(r"^\s*(?:description|group|visibility|platform)\s*=")
@@ -167,7 +168,8 @@ def script_references(lines, skip):
 
 def workflow_references():
     found = set()
-    for path in sorted(WORKFLOWS.glob("*.yml")):
+    definitions = [*WORKFLOWS.glob("*.yml"), *ACTIONS.glob("*/action.yml")]
+    for path in sorted(definitions):
         found |= script_references(
             path.read_text(encoding="utf-8").splitlines(),
             lambda line: bool(PATH_FILTER_ITEM.match(line)),

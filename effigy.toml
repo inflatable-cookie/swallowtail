@@ -388,6 +388,8 @@ run = [
   "bash scripts/tests/validation-selectors.sh",
   "bash scripts/tests/pinned-ruff.sh",
   "python3 scripts/check-nextest-filters.py",
+  "python3 -c 'from pathlib import Path; paths = [Path(\"scripts/ci-platform-sensitive.py\"), Path(\"scripts/tests/ci-platform-sensitive.py\")]; [compile(path.read_bytes(), str(path), \"exec\") for path in paths]'",
+  "python3 -B scripts/tests/ci-platform-sensitive.py",
 ]
 group = "Routing"
 description = "Self-test the validation selector scripts."

@@ -603,12 +603,12 @@ fi
 rm -rf "$validation_debt_root"
 
 # Nextest profile.ci / profile.ci-process complement sync and archive package
-# ownership against .github/workflows/ci.yml.
+# ownership against the shared hosted process action.
 validation_nextest_sync_check() {
   local validation_nextest_toml=$1
-  local validation_ci_yml=$2
+  local validation_process_action=$2
   local validation_metadata_json=$3
-  python3 - "$validation_nextest_toml" "$validation_ci_yml" "$validation_metadata_json" <<'PY'
+  python3 - "$validation_nextest_toml" "$validation_process_action" "$validation_metadata_json" <<'PY'
 import json
 import re
 import shlex
@@ -621,7 +621,7 @@ except ModuleNotFoundError:
     tomllib = None
 
 nextest_path = Path(sys.argv[1])
-ci_path = Path(sys.argv[2])
+action_path = Path(sys.argv[2])
 metadata = json.loads(Path(sys.argv[3]).read_text(encoding="utf-8"))
 
 
@@ -695,27 +695,13 @@ if set(ci_bins) != set(ci_process_bins):
         f"ci_process_only={sorted(set(ci_process_bins) - set(ci_bins))}"
     )
 
-ci_lines = ci_path.read_text(encoding="utf-8").splitlines()
-in_job = False
-job_lines: list[str] = []
-for line in ci_lines:
-    if re.match(r"^  stable-process-nextest:\s*$", line):
-        in_job = True
-        continue
-    if in_job:
-        if re.match(r"^  [A-Za-z0-9_-]+:\s*$", line):
-            break
-        job_lines.append(line)
-if not job_lines:
-    fail("missing stable-process-nextest job in ci.yml")
-
-job_text = "\n".join(job_lines)
+action_text = action_path.read_text(encoding="utf-8")
 archive_match = re.search(
     r"cargo nextest archive\b((?:[^\n]*\\\n)*[^\n]*)",
-    job_text,
+    action_text,
 )
 if archive_match is None:
-    fail("missing cargo nextest archive invocation in stable-process-nextest")
+    fail("missing cargo nextest archive invocation in process action")
 
 archive_cmd = archive_match.group(0).replace("\\\n", " ")
 tokens = shlex.split(archive_cmd)
@@ -731,9 +717,9 @@ while idx < len(tokens):
         idx += 1
 
 if not archive_packages:
-    fail("stable-process-nextest archive step lists no -p packages")
+    fail("process action archive step lists no -p packages")
 if len(archive_packages) != len(set(archive_packages)):
-    fail(f"stable-process-nextest archive step lists duplicate -p packages: {archive_packages}")
+    fail(f"process action archive step lists duplicate -p packages: {archive_packages}")
 archive_pkg_set = set(archive_packages)
 
 test_owners: dict[str, set[str]] = {}
@@ -747,7 +733,7 @@ for pkg in metadata.get("packages", []):
 
 unknown_archive_pkgs = sorted(archive_pkg_set - workspace_packages)
 if unknown_archive_pkgs:
-    fail(f"stable-process-nextest lists unknown workspace packages: {unknown_archive_pkgs}")
+    fail(f"process action lists unknown workspace packages: {unknown_archive_pkgs}")
 
 owned_by_ci_process: set[str] = set()
 for binary in ci_process_bins:
@@ -758,14 +744,14 @@ for binary in ci_process_bins:
     if missing_pkgs:
         fail(
             f"ci-process binary {binary!r} belongs to package(s) {missing_pkgs} "
-            f"omitted from stable-process-nextest archive (-p {sorted(archive_pkg_set)})"
+            f"omitted from process action archive (-p {sorted(archive_pkg_set)})"
         )
     owned_by_ci_process |= owners
 
 unused_archive_pkgs = sorted(archive_pkg_set - owned_by_ci_process)
 if unused_archive_pkgs:
     fail(
-        f"stable-process-nextest archive lists package(s) with no ci-process binary: "
+        f"process action archive lists package(s) with no ci-process binary: "
         f"{unused_archive_pkgs}"
     )
 PY
@@ -776,7 +762,7 @@ validation_cleanup_paths+=("$validation_nextest_meta")
 bash scripts/oxide-rust.sh metadata --no-deps --format-version 1 > "$validation_nextest_meta"
 validation_nextest_sync_check \
   "$validation_repo_root/.config/nextest.toml" \
-  "$validation_repo_root/.github/workflows/ci.yml" \
+  "$validation_repo_root/.github/actions/process-nextest/action.yml" \
   "$validation_nextest_meta"
 rm -f "$validation_nextest_meta"
 
@@ -798,17 +784,17 @@ default-filter = "not (binary(bin_one) | binary(bin_two))"
 default-filter = "binary(bin_one) | binary(bin_two)"
 EOF
 printf '%s\n' \
-  'jobs:' \
-  '  stable-process-nextest:' \
-  '    steps:' \
-  '      - run: |' \
-  "          cargo nextest archive \\" \
-  "            -p pkg-a \\" \
-  "            -p pkg-b \\" \
-  '            --all-features' >"$validation_nextest_fixture/ci.yml"
+  'runs:' \
+  '  using: composite' \
+  '  steps:' \
+  '    - run: |' \
+  "        cargo nextest archive \\" \
+  "          -p pkg-a \\" \
+  "          -p pkg-b \\" \
+  '          --all-features' >"$validation_nextest_fixture/action.yml"
 validation_nextest_sync_check \
   "$validation_nextest_fixture/nextest.toml" \
-  "$validation_nextest_fixture/ci.yml" \
+  "$validation_nextest_fixture/action.yml" \
   "$validation_nextest_fixture/metadata.json"
 
 cat >"$validation_nextest_fixture/nextest-mismatch.toml" <<'EOF'
@@ -822,7 +808,7 @@ validation_expect_failure \
   "binary sets differ" \
   validation_nextest_sync_check \
     "$validation_nextest_fixture/nextest-mismatch.toml" \
-    "$validation_nextest_fixture/ci.yml" \
+    "$validation_nextest_fixture/action.yml" \
     "$validation_nextest_fixture/metadata.json"
 
 cat >"$validation_nextest_fixture/nextest-non-complement.toml" <<'EOF'
@@ -836,22 +822,22 @@ validation_expect_failure \
   "not an exact negated binary list" \
   validation_nextest_sync_check \
     "$validation_nextest_fixture/nextest-non-complement.toml" \
-    "$validation_nextest_fixture/ci.yml" \
+    "$validation_nextest_fixture/action.yml" \
     "$validation_nextest_fixture/metadata.json"
 
 printf '%s\n' \
-  'jobs:' \
-  '  stable-process-nextest:' \
-  '    steps:' \
-  '      - run: |' \
-  "          cargo nextest archive \\" \
-  "            -p pkg-a \\" \
-  '            --all-features' >"$validation_nextest_fixture/ci-missing-pkg.yml"
+  'runs:' \
+  '  using: composite' \
+  '  steps:' \
+  '    - run: |' \
+  "        cargo nextest archive \\" \
+  "          -p pkg-a \\" \
+  '          --all-features' >"$validation_nextest_fixture/action-missing-pkg.yml"
 validation_expect_failure \
-  "omitted from stable-process-nextest archive" \
+  "omitted from process action archive" \
   validation_nextest_sync_check \
     "$validation_nextest_fixture/nextest.toml" \
-    "$validation_nextest_fixture/ci-missing-pkg.yml" \
+    "$validation_nextest_fixture/action-missing-pkg.yml" \
     "$validation_nextest_fixture/metadata.json"
 rm -rf "$validation_nextest_fixture"
 

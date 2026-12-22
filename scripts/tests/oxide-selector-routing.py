@@ -56,6 +56,7 @@ RELEASE_INCLUDE = ROOT / "config" / "release.toml"
 GITIGNORE = ROOT / ".gitignore"
 AGENTS = ROOT / "AGENTS.md"
 WORKFLOWS = ROOT / ".github" / "workflows"
+ACTIONS = ROOT / ".github" / "actions"
 # The shell-syntax selector is one driver over these globs; they are the only
 # list of shell scripts, so the coverage check reads them from the driver.
 SHELL_LINT_DRIVER = ROOT / "scripts" / "check-script-lint.sh"
@@ -905,7 +906,7 @@ def check_workflows():
     workflows = sorted(WORKFLOWS.glob("*.yml"))
     if not workflows:
         fail("no hosted workflow is checked; .github/workflows owns the CI route")
-    for path in workflows:
+    for path in [*workflows, *sorted(ACTIONS.glob("*/action.yml"))]:
         workflow_bytes = path.read_bytes()
         text = workflow_bytes.decode()
         relative = str(path.relative_to(ROOT))

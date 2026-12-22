@@ -23,6 +23,34 @@ run the same checks and exercise the behaviour. Neither runs whole suites or
 repeat passes. Queue runs no separate per-task validation command; GitHub CI
 gates merges.
 
+## Hosted Process Coverage
+
+Tom approved this policy on 2026-12-22 after 15 hosted macOS jobs across five
+PRs were cancelled before checkout. Successful shards took under two minutes.
+
+CI runs both `ci-process` shards on Linux for every PR. A platform-sensitive
+PR also runs the complete `ci-process` profile, without partitioning, in one
+`macos-15` job. The same full macOS job runs on every `main` push, dispatch
+and `v*` tag push. Linux and macOS use the same archive, process-test
+selection and pinned Node setup. Stale PR runs are cancelled.
+
+[The classifier](../../scripts/ci-platform-sensitive.py) compares the PR head
+to its merge base using the event's base and head SHAs in the checked-out PR
+history, including for forks. It selects host and process code, platform and
+sandbox code, runtime launch and cleanup dependencies, native assets, the
+process tests and their fixtures, and changes to build inputs, toolchains, CI
+or test selection. Routine documentation and unrelated adapter tests use
+Linux coverage. The classifier checks both paths of a rename and the old path
+of a deletion. Missing or incomplete history selects macOS.
+
+`Process coverage` checks both Linux shards and the macOS result. On a PR,
+it requires a successful classification and accepts a skipped macOS job only
+when the classifier explicitly records that macOS is unnecessary. If forge
+rules require process coverage, use `Process coverage` as the stable context.
+The retired macOS shard names can no longer satisfy a rule that names them.
+SDK240 trusted-native qualification is a separate workflow with its own
+platform and path requirements.
+
 ## Whole-Package Proof
 
 Pass one to four exact workspace package names:

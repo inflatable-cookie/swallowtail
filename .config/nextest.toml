@@ -9,10 +9,11 @@ slow-timeout = { period = "60s", terminate-after = 3 }
 #
 # The `ci-process` binaries all live in swallowtail-adapter-claude-agent,
 # swallowtail-adapter-pi, and swallowtail-host-local. The process-spawning job
-# in .github/workflows/ci.yml runs on Linux and macOS and selects exactly those
-# three packages so it does not link the whole workspace. Adding a binary here
-# from another package means adding that package there too, or the binary runs
-# nowhere.
+# uses .github/actions/process-nextest/action.yml to select exactly those
+# three packages without linking the whole workspace. Update the action and
+# scripts/ci-platform-sensitive.py when adding another package or process
+# binary. Linux runs two shards; the macOS job runs the full profile when
+# selected by the hosted process coverage policy.
 #
 # Every other test in a package is a module of that package's single
 # `tests/integration` binary, declared in `tests/integration/main.rs`. A new

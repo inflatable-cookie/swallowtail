@@ -206,7 +206,8 @@ mod tests;
 pub(crate) use observation::{
     CODEX_STRICT_TURN_OBSERVATION_VERSION, TurnObservationMode, duplicate_terminal_notification,
     unexpected_terminal_notification, unexpected_turn_notification,
-    validate_exact_turn_observation_version, verify_effective_thread_model,
+    validate_exact_turn_observation_version, validate_strict_turn_completed_fields,
+    verify_effective_thread_model,
 };
 
 impl ActiveTurn {

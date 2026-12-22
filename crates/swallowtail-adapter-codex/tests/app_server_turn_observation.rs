@@ -115,6 +115,10 @@ impl ScriptedStrictState {
         self.messages.lock().expect("messages lock").clone()
     }
 
+    fn output_empty(&self) -> bool {
+        self.output.lock().expect("output lock").is_empty()
+    }
+
     fn with_thread_start_response(mut self, response: Value) -> Self {
         self.thread_start_response = response;
         self
@@ -1446,6 +1450,281 @@ fn strict_delayed_terminal_after_deadline_keeps_session_reusable_and_unowned_ter
     assert_eq!(
         err3.diagnostic().code(),
         "swallowtail.codex.app_server.unexpected_terminal_notification"
+    );
+    assert_eq!(
+        block_on(close_session(session, services)),
+        CleanupOutcome::Clean
+    );
+}
+
+#[test]
+fn strict_overlapping_delayed_interruption_receipt_stays_isolated_from_next_turn() {
+    // 1. Turn 1 times out locally; Turn 2 starts and receives turn/started;
+    //    THEN Turn 1's delayed turn/completed(interrupted) arrives while Turn 2
+    //    is active. Turn 2 must NOT fail with turn_id_mismatch and must finish
+    //    with its own verified output.
+    let (process, state) = ScriptedStrictServer::new(
+        ScriptedStrictState::new(
+            DEFAULT_PLANNED_MODEL,
+            vec![
+                TurnScript::new("turn-overlap-1", vec![]).hold_open(),
+                TurnScript::new(
+                    "turn-overlap-2",
+                    vec![
+                        json!({
+                            "method": "turn/started",
+                            "params": {
+                                "threadId": "thread-strict-1",
+                                "turn": {"id": "turn-overlap-2", "items": [], "status": "inProgress"}
+                            }
+                        }),
+                        // Delayed cleanup receipt for turn 1 arrives AFTER turn 2 started.
+                        json!({
+                            "method": "turn/completed",
+                            "params": {
+                                "threadId": "thread-strict-1",
+                                "turn": {"id": "turn-overlap-1", "items": [], "status": "interrupted"}
+                            }
+                        }),
+                        json!({
+                            "method": "item/completed",
+                            "params": {
+                                "threadId": "thread-strict-1",
+                                "turnId": "turn-overlap-2",
+                                "completedAtMs": 2,
+                                "item": {"id": "item-2", "type": "agentMessage", "text": "turn 2 verified"}
+                            }
+                        }),
+                        json!({
+                            "method": "turn/completed",
+                            "params": {
+                                "threadId": "thread-strict-1",
+                                "turn": {"id": "turn-overlap-2", "items": [], "status": "completed"}
+                            }
+                        }),
+                    ],
+                ),
+                TurnScript::new("turn-malformed-receipt-3", vec![]).hold_open(),
+            ],
+        )
+        .with_delayed_interrupt_completion(),
+    );
+    let clock = Arc::new(swallowtail_testkit::FakeClock::at(0));
+    let plan = app_server_plan_for_version(
+        DriverRole::InteractiveSession,
+        ExecutionHostId::new("host.local").expect("host id"),
+        ConfiguredInstanceId::new("codex.app-server.local").expect("instance id"),
+        InstanceTargetRef::new("codex-app-server-executable").expect("target"),
+        QUALIFIED_0_179_0,
+        [],
+        [HostServiceKind::Time],
+    );
+    let services = host_services(process).with_time(Arc::clone(&clock) as Arc<dyn TimeService>);
+    let mut session = block_on(strict_driver().open_session(
+        plan,
+        open_request("strict-overlapping-receipt"),
+        services.clone(),
+    ))
+    .expect("session opens");
+
+    let mut turn1 = block_on(session.start_turn(
+        turn_request("t1", "first").with_deadline(Deadline::at(MonotonicInstant::from_ticks(50))),
+        services.clone(),
+    ))
+    .expect("turn 1 starts");
+    clock.advance_to(50);
+    let terminal1 = block_on(turn1.take_terminal_outcome().expect("terminal 1"));
+    assert_eq!(terminal1.status(), &TerminalStatus::TimedOut);
+    assert!(terminal1.output().is_none());
+    assert_eq!(block_on(turn1.close()), CleanupOutcome::NotApplicable);
+
+    // Start Turn 2 BEFORE Turn 1's delayed receipt arrives on the wire.
+    let mut turn2 = block_on(session.start_turn(turn_request("t2", "second"), services.clone()))
+        .expect("turn 2 starts");
+    let terminal2 = block_on(turn2.take_terminal_outcome().expect("terminal 2"));
+    assert_eq!(terminal2.status(), &TerminalStatus::Completed);
+    assert_eq!(
+        terminal2.output().map(|content| content.as_str()),
+        Some("turn 2 verified")
+    );
+    assert_eq!(block_on(turn2.close()), CleanupOutcome::NotApplicable);
+
+    // 2. A malformed delayed cleanup receipt (missing required `items` array)
+    //    must fail closed rather than silently consuming the retained entry.
+    let mut turn3 = block_on(session.start_turn(
+        turn_request("t3", "third").with_deadline(Deadline::at(MonotonicInstant::from_ticks(100))),
+        services.clone(),
+    ))
+    .expect("turn 3 starts");
+    clock.advance_to(100);
+    let terminal3 = block_on(turn3.take_terminal_outcome().expect("terminal 3"));
+    assert_eq!(terminal3.status(), &TerminalStatus::TimedOut);
+    assert_eq!(block_on(turn3.close()), CleanupOutcome::NotApplicable);
+
+    state.push(json!({
+        "method": "turn/completed",
+        "params": {
+            "threadId": "thread-strict-1",
+            "turn": {"id": "turn-malformed-receipt-3", "status": "interrupted"}
+        }
+    }));
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    while !state.waited.load(Ordering::SeqCst) && std::time::Instant::now() < deadline {
+        thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let err4 = block_on(session.start_turn(turn_request("t4", "fourth"), services.clone()))
+        .err()
+        .expect("malformed delayed receipt must fail closed");
+    assert_eq!(
+        err4.diagnostic().code(),
+        "swallowtail.codex.app_server.malformed_notification"
+    );
+    assert_eq!(
+        block_on(close_session(session, services)),
+        CleanupOutcome::Clean
+    );
+}
+
+#[test]
+fn strict_account_invalidation_during_registered_tool_admission_blocks_turn_start() {
+    use crate::support::registered::{
+        RouteDispatcher, registered_binding, registered_options, registered_services, text_result,
+        wait_until,
+    };
+    use swallowtail_runtime::{
+        RegisteredToolBridgeHostService, RegisteredToolBridgeLease, RegisteredToolCleanupCause,
+        RegisteredToolCompletionState, RegisteredToolOpenRequest,
+    };
+    use swallowtail_testkit::ScriptedAdmissionPort;
+
+    struct PausingBridge {
+        inner: Arc<dyn RegisteredToolBridgeHostService>,
+        entered_open: Arc<AtomicBool>,
+        release_open: Arc<AtomicBool>,
+    }
+
+    impl RegisteredToolBridgeHostService for PausingBridge {
+        fn open(
+            &self,
+            request: RegisteredToolOpenRequest,
+        ) -> BoxFuture<'_, Result<RegisteredToolBridgeLease, RuntimeFailure>> {
+            Box::pin(async move {
+                self.entered_open.store(true, Ordering::SeqCst);
+                while !self.release_open.load(Ordering::SeqCst) {
+                    thread::sleep(std::time::Duration::from_millis(2));
+                }
+                self.inner.open(request).await
+            })
+        }
+
+        fn completion_gate(
+            &self,
+            lease: &RegisteredToolBridgeLease,
+        ) -> BoxFuture<'_, Result<RegisteredToolCompletionState, RuntimeFailure>> {
+            self.inner.completion_gate(lease)
+        }
+
+        fn close(
+            &self,
+            lease: RegisteredToolBridgeLease,
+            cause: RegisteredToolCleanupCause,
+        ) -> BoxFuture<'_, Result<CleanupOutcome, RuntimeFailure>> {
+            self.inner.close(lease, cause)
+        }
+    }
+
+    let admission = Arc::new(ScriptedAdmissionPort::current());
+    let binding = registered_binding(&admission);
+    let (process, state) = ScriptedStrictServer::new(ScriptedStrictState::new(
+        DEFAULT_PLANNED_MODEL,
+        vec![TurnScript::new("turn-should-never-start", vec![])],
+    ));
+    let dispatcher = RouteDispatcher::new(|call| Ok(text_result(call, "ok")));
+    let (base_services, _local) = registered_services(process, dispatcher);
+    let entered_open = Arc::new(AtomicBool::new(false));
+    let release_open = Arc::new(AtomicBool::new(false));
+    let pausing_bridge: Arc<dyn RegisteredToolBridgeHostService> = Arc::new(PausingBridge {
+        inner: base_services
+            .registered_tool_bridge()
+            .expect("registered tool bridge present")
+            .clone(),
+        entered_open: Arc::clone(&entered_open),
+        release_open: Arc::clone(&release_open),
+    });
+    let services = base_services.with_registered_tool_bridge(pausing_bridge);
+    let plan = app_server_plan_for_version(
+        DriverRole::InteractiveSession,
+        ExecutionHostId::new("host.local").expect("host id"),
+        ConfiguredInstanceId::new("codex.app-server.local").expect("instance id"),
+        InstanceTargetRef::new("codex-app-server-executable").expect("target"),
+        QUALIFIED_0_179_0,
+        [CapabilityRequirement::new(
+            Capability::ToolCalls,
+            [
+                CapabilityConstraint::ToolMaximumCount(4),
+                CapabilityConstraint::ToolMaximumSchemaBytes(4096),
+                CapabilityConstraint::tool_schema_dialect("json-schema-2020-12")
+                    .expect("dialect is valid"),
+            ],
+        )],
+        [],
+    );
+    let driver = strict_driver().with_registered_tools(binding.clone());
+    let mut session = block_on(
+        driver.open_session(
+            plan,
+            open_request("strict-mid-admission-invalidation")
+                .with_options(registered_options(&binding)),
+            services.clone(),
+        ),
+    )
+    .expect("registered strict session opens");
+
+    // Start the turn on a background thread so it passes the early account
+    // guard and pauses deterministically inside registered.open_turn().await
+    // BEFORE install_active_turn_guarded.
+    let start_services = services.clone();
+    let handle = thread::spawn(move || {
+        let result = block_on(session.start_turn(
+            turn_request("t1", "prompt during admission"),
+            start_services,
+        ));
+        (session, result)
+    });
+
+    wait_until(|| entered_open.load(Ordering::SeqCst));
+
+    // Deliver account/updated while start_turn is paused mid-admission.
+    state.push(json!({
+        "method": "account/updated",
+        "params": {
+            "authMode": "apikey",
+            "planType": "team",
+            "email": "mid.admission@example.com"
+        }
+    }));
+    wait_until(|| state.output_empty());
+    // Allow the pump thread to finish recording account_updated before releasing.
+    thread::sleep(std::time::Duration::from_millis(20));
+
+    release_open.store(true, Ordering::SeqCst);
+    let (session, result) = handle.join().expect("start_turn thread joins");
+    let err = result.err().expect(
+        "guarded active-turn installation must reject turn after mid-admission account/updated",
+    );
+    assert_eq!(
+        err.diagnostic().code(),
+        "swallowtail.codex.preflight.account_changed"
+    );
+    assert!(
+        !err.diagnostic()
+            .message()
+            .contains("mid.admission@example.com")
+    );
+    assert_eq!(
+        state.turn_start_count(),
+        0,
+        "mid-admission invalidation must prevent turn/start dispatch"
     );
     assert_eq!(
         block_on(close_session(session, services)),

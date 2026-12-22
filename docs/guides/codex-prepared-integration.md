@@ -486,14 +486,16 @@ or management. See
   thread open or resume), active turns correlate `model/rerouted`,
   `item/completed`, `error`, schema-valid `turn/completed`, and
   `account/updated` with the active `(threadId, turnId)` while keeping admitted
-  child threads isolated, substituted or unconfirmed output is suppressed from
-  both `TerminalOutcome` and root assistant `Activity` events, retryable
+  child threads isolated, substituted or unconfirmed output is never attached
+  to `TerminalOutcome`, post-latch `OutputDelta`, `OutputAvailable`, and root
+  assistant `Activity` events are suppressed, retryable
   `error(willRetry=true)` stays non-terminal, quota/rate-limit/entitlement/
   interruption/missing-terminal/duplicate-terminal failures carry exact typed
   diagnostics without raw identifiers, and mid-turn account invalidation fails
-  the active turn and blocks subsequent `start_turn` calls. Already-emitted
-  deltas prior to a mid-stream reroute or invalidation cannot be unsent from
-  the event stream; consumers relying on strict observation must await
+  the active turn and blocks subsequent `start_turn` calls. Prior `OutputDelta`,
+  `OutputAvailable`, or assistant `Activity` snapshots delivered before a
+  mid-stream reroute, error, or invalidation latch cannot be unsent from the
+  event stream; consumers relying on strict observation must await
   `TerminalOutcome` before treating output as confirmed. See
   [Contract 013](../knowledge/contracts/013-interactive-session-access-policy.md#codex-opt-in-strict-turn-observation).
 

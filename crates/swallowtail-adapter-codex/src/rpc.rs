@@ -3,7 +3,7 @@ use crate::chatgpt_preflight::{
 };
 use crate::turn_state::{
     ActiveTurn, duplicate_terminal_notification, malformed_notification,
-    unexpected_terminal_notification,
+    validate_strict_turn_completed_fields,
 };
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -336,9 +336,12 @@ impl RpcConnection {
     }
 
     /// Atomically checks the account guard (when present) and installs the
-    /// active turn under a consistent lock order (`active_turn` -> `account_updates`),
-    /// closing any race between pump-observed `account/updated` notifications and
-    /// `turn/start` dispatch.
+    /// active turn under a consistent lock order (`active_turn` -> `account_updates`).
+    ///
+    /// This orders pump-observed `account/updated` recording against active-turn
+    /// installation; `turn/start` request construction and the asynchronous stdin
+    /// write follow afterward, and any `account/updated` arriving after
+    /// installation is delivered to the installed active turn.
     pub(crate) fn install_active_turn_guarded(
         &self,
         turn: Arc<ActiveTurn>,
@@ -464,21 +467,25 @@ impl RpcConnection {
         );
     }
 
-    pub(super) fn classify_idle_or_finished_turn_completed(
+    /// Validates a strict `turn/completed` frame and checks whether it resolves
+    /// a retained terminal entry (`AwaitingCleanupReceipt` or
+    /// `WireTerminalObserved`) before dispatching to any active turn.
+    ///
+    /// Returns `Ok(true)` when the frame was consumed as the expected cleanup
+    /// receipt for a locally interrupted turn, `Ok(false)` when no retained
+    /// history entry matches this `(threadId, turn.id)`, or `Err(...)` when the
+    /// frame is malformed or duplicates a previously observed wire terminal.
+    pub(super) fn try_consume_retained_turn_completed(
         &self,
         params: &Value,
-    ) -> Result<(), RuntimeFailure> {
+    ) -> Result<bool, RuntimeFailure> {
         let thread_id = params
             .get("threadId")
             .and_then(Value::as_str)
             .filter(|id| !id.is_empty())
             .ok_or_else(malformed_notification)?;
-        let turn_id = params
-            .get("turn")
-            .and_then(|turn| turn.get("id"))
-            .and_then(Value::as_str)
-            .filter(|id| !id.is_empty())
-            .ok_or_else(malformed_notification)?;
+        let turn = params.get("turn").ok_or_else(malformed_notification)?;
+        let (turn_id, _status) = validate_strict_turn_completed_fields(turn)?;
         let mut history = self.turn_terminals.lock_unpoisoned();
         match history.get(thread_id, turn_id) {
             Some(TurnWireDisposition::AwaitingCleanupReceipt) => {
@@ -487,12 +494,12 @@ impl RpcConnection {
                     turn_id,
                     TurnWireDisposition::WireTerminalObserved,
                 );
-                Ok(())
+                Ok(true)
             }
             Some(TurnWireDisposition::WireTerminalObserved) => {
                 Err(duplicate_terminal_notification())
             }
-            None => Err(unexpected_terminal_notification()),
+            None => Ok(false),
         }
     }
 

@@ -143,11 +143,20 @@ impl RpcConnection {
         } else {
             self.active_turn.lock_unpoisoned().clone()
         };
+        if self.strict_turn_observation()
+            && method == "turn/completed"
+            && self.try_consume_retained_turn_completed(&params)?
+        {
+            if let Some(turn) = active_turn
+                && turn.is_finished()
+            {
+                self.clear_active_turn(&turn);
+            }
+            return Ok(());
+        }
         if let Some(turn) = active_turn {
             if self.strict_turn_observation() && method == "turn/completed" && turn.is_finished() {
-                self.classify_idle_or_finished_turn_completed(&params)?;
-                self.clear_active_turn(&turn);
-                return Ok(());
+                return Err(crate::turn_state::unexpected_terminal_notification());
             }
             turn.handle_notification(method, &params)?;
             if turn.is_finished() {
@@ -176,7 +185,7 @@ impl RpcConnection {
             retained.push_back(notification);
         } else if self.strict_turn_observation() {
             if method == "turn/completed" {
-                self.classify_idle_or_finished_turn_completed(&params)?;
+                return Err(crate::turn_state::unexpected_terminal_notification());
             } else if method == "model/rerouted"
                 || (method == "error" && params.get("turnId").is_some())
             {

@@ -499,10 +499,15 @@ When opted in:
   - Missing terminal evidence (connection EOF without matching `turn/completed`)
     fails as `swallowtail.codex.app_server.missing_terminal_evidence` with
     `output == None`, never releasing unconfirmed output.
-  - Duplicate or out-of-order terminal notifications (`turn/completed` with no
-    active turn or after turn termination) fail closed
-    (`swallowtail.codex.app_server.unexpected_terminal_notification` /
-    `duplicate_terminal_notification`).
+  - Duplicate or unowned terminal notifications fail closed
+    (`swallowtail.codex.app_server.duplicate_terminal_notification` /
+    `unexpected_terminal_notification`). A bounded history of locally
+    interrupted turns (caller cancellation or elapsed deadline resolved before
+    wire `turn/completed`) accepts one schema-valid delayed `turn/completed`
+    cleanup receipt for that exact `(threadId, turn.id)` — including while a
+    subsequent turn is active — without contaminating the next turn; any
+    malformed receipt, second receipt for that turn, or unowned terminal fails
+    closed.
 - **Account invalidation while active.** An `account/updated` notification that
   logs out, switches auth mode, carries a missing/unknown reason, or fails wire
   decoding invalidates the active turn without exposing account identifiers,
@@ -514,10 +519,14 @@ When opted in:
 - **Exact limits.** Strict turn observation observes only the wire frames
   emitted by `codex app-server` on the active stdio connection. It does not
   prove upstream account entitlement ahead of execution, does not close MP-06,
-  cannot prevent already-emitted `OutputDelta` events sent before a mid-stream
-  `model/rerouted` or `account/updated` arrived, and does not alter ordinary
-  streaming, cleanup, cancellation, or subsequent turn reuse when no failure
-  or invalidation occurs.
+  cannot unsend `OutputDelta`, `OutputAvailable`, or assistant `Activity`
+  snapshots already delivered before a mid-stream `model/rerouted`,
+  `account/updated`, or non-retryable error latch arrived (suppression applies
+  after the latch), orders pump-observed `account/updated` recording against
+  active-turn installation while `turn/start` request construction and async
+  stdin write follow afterward, and does not alter ordinary streaming, cleanup,
+  cancellation, or subsequent turn reuse when no failure or invalidation
+  occurs.
 
 ### Other provider mappings
 

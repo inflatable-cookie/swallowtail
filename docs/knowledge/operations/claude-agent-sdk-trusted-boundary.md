@@ -32,9 +32,12 @@ owned endpoint, host callbacks and effect files. The
 [SDK workflow](https://github.com/inflatable-cookie/swallowtail/actions/workflows/sdk240-trusted-native.yml)
 stores both in the `boundary` section of `result.json`.
 
-Linux x64 and Darwin arm64 gave the results below.
-[First run](https://github.com/inflatable-cookie/swallowtail/actions/runs/51143319693)
-collected them against provisional expectations.
+All 11 original cases passed on Linux x64 and Darwin arm64 at checkout
+`6c156c1a976544214288252a5cea63cb59d990b2`, with clean native exits.
+[Run](https://github.com/inflatable-cookie/swallowtail/actions/runs/51146748534),
+[Linux receipt](https://github.com/inflatable-cookie/swallowtail/actions/runs/51146748534/artifacts/17584973099),
+[Darwin receipt](https://github.com/inflatable-cookie/swallowtail/actions/runs/51146748534/artifacts/17587220093).
+Artifacts expire after seven days.
 
 | Case | Original pair result |
 | --- | --- |
@@ -63,9 +66,9 @@ Parent, user, local and sibling decoys were absent from every projected case.
   projection immutable between those steps.
 - Approval authorizes a Bash command; it does not confine it. A process
   sandbox is still required.
-- `InstructionsLoaded` cannot attest what loaded. It reached the host in two
-  Darwin import cases of the first run and in no Linux case, though the
-  instruction loaded in all of them. The receipt records it without requiring it.
+- `InstructionsLoaded` cannot attest what loaded. Delivery varied between
+  cases and runs on both platforms while the instruction loaded every time.
+  The receipt records it without requiring it.
 - `initializationResult` listed a skill outside the `skills` option.
 - Managed settings and hooks, resume, subagents, streaming edits and other
   tools were not exercised.

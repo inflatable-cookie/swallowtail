@@ -176,6 +176,7 @@ class BoundaryTests(unittest.TestCase):
             (row["sdk_version"], row["native_version"]), (B.SDK_VERSION, "2.1.337")
         )
         self.assertNotIn(row, T.qualification_plan(T.CURRENT_SCOPE)["artifacts"])
+        self.assertEqual(T.qualification_cases(T.CURRENT_SCOPE, B.SDK_VERSION), [])
 
 
 if __name__ == "__main__":

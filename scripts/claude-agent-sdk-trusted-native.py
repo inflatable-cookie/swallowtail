@@ -606,6 +606,10 @@ def case(
                 ),
                 {},
             )
+        if name == "resume-control":
+            seed_observation = root / "seed-observation.json"
+            if seed_observation.is_file():
+                result["seedObservation"] = json.loads(seed_observation.read_bytes())
         result["driverWaitCode"] = code
         result["driverStderr"] = (root / "stderr.txt").read_text(errors="replace")[
             :32768
@@ -620,10 +624,6 @@ def case(
             case=name,
             lifecycle=lifecycle,
         )
-        if name == "resume-control":
-            seed_observation = root / "seed-observation.json"
-            if seed_observation.is_file():
-                result["seedObservation"] = json.loads(seed_observation.read_bytes())
         if workspace_mode or boundary_mode:
             result["workspaceRequests"] = server.workspace_requests
         return result
@@ -955,6 +955,8 @@ def boundary_artifact():
 
 def qualification_cases(scope, version=None):
     if scope == CURRENT_SCOPE:
+        if version == BOUNDARY.SDK_VERSION:
+            return []
         return (
             [
                 ("prepared", name, False)
@@ -1221,9 +1223,12 @@ def workspace_suite(base, row, node, work, results, failures):
 
 def boundary_originals(manifest, results, failures, work):
     """The target pair stays separate from the 0.3.317 workspace control."""
-    row = manifest["boundaryTuple"]
-    if row["sdk_version"] != BOUNDARY.SDK_VERSION:
+    rows = [
+        row for row in manifest["tuples"] if row["sdk_version"] == BOUNDARY.SDK_VERSION
+    ]
+    if len(rows) != 1:
         raise ValueError("exact trusted boundary pair is missing")
+    row = rows[0]
     results["boundary"] = {
         "sdkVersion": row["sdk_version"],
         "nativeVersion": row["native_version"],
@@ -1417,7 +1422,6 @@ def prepare(work, target, scope):
     node, node_row = provision_node(work, target)
     rows = []
     workspace_row = None
-    boundary_row = None
     artifacts = plan["artifacts"]
     if scope == CURRENT_SCOPE:
         historical = qualification_plan("full")
@@ -1435,8 +1439,6 @@ def prepare(work, target, scope):
         }
         if scope == CURRENT_SCOPE and row["sdk_version"] == "0.3.317":
             workspace_row = receipt
-        elif scope == CURRENT_SCOPE and row["sdk_version"] == BOUNDARY.SDK_VERSION:
-            boundary_row = receipt
         else:
             rows.append(receipt)
     (work / "inputs.json").write_text(
@@ -1448,7 +1450,6 @@ def prepare(work, target, scope):
                 "node": node_row,
                 "tuples": rows,
                 **({"workspaceTuple": workspace_row} if workspace_row else {}),
-                **({"boundaryTuple": boundary_row} if boundary_row else {}),
             },
             indent=2,
         )

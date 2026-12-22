@@ -27,6 +27,11 @@ use swallowtail_testkit::{FakeClock, ScratchDir, ScriptedProcess};
 
 const SKILL: &str = "fixture-authoring";
 const REFERENCE: &str = "references/guide.md";
+pub(super) const OUTSIDE_SKILL_REFERENCES: [&str; 3] = [
+    "../other-skill/SKILL.md",
+    "../../../docs/guide.md#section",
+    "../../tool-config.json",
+];
 
 struct Fixture {
     _scratch: ScratchDir,
@@ -232,7 +237,7 @@ fn selection<'a>(references: &'a [&'a Path]) -> [SelectedSkill<'a>; 1] {
     }]
 }
 
-fn refused<T>(result: Result<T, RuntimeFailure>, reason: &str) {
+pub(super) fn refused<T>(result: Result<T, RuntimeFailure>, reason: &str) {
     let Err(failure) = result else {
         panic!("expected discovery refusal: {reason}")
     };
@@ -244,7 +249,8 @@ fn refused<T>(result: Result<T, RuntimeFailure>, reason: &str) {
 
 #[test]
 fn verifies_linked_descriptor_reference_and_ordered_instruction_provenance() {
-    let fixture = Fixture::new();
+    let mut fixture = Fixture::new();
+    fixture.config["project_root_markers"] = json!([".git"]);
     let process = Arc::new(fixture.peer(fixture.config_reply(), fixture.list_reply(), None));
     let connection = RpcConnection::new(process.clone(), fixture.services.clone());
     let refs = [Path::new(REFERENCE)];
@@ -277,6 +283,40 @@ fn verifies_linked_descriptor_reference_and_ordered_instruction_provenance() {
     });
     assert_eq!(connection.cleanup_outcome(), CleanupOutcome::Clean);
     assert_eq!(process.written_stdin().len(), 8);
+    fixture.release();
+}
+
+#[test]
+fn refuses_parent_relative_references_inside_the_leased_repository() {
+    let fixture = Fixture::new();
+    fs::create_dir_all(fixture.target.join("../other-skill")).unwrap();
+    fs::write(
+        fixture.target.join("../other-skill/SKILL.md"),
+        "Sibling skill.",
+    )
+    .unwrap();
+    fs::create_dir_all(fixture.root.join("docs")).unwrap();
+    fs::write(
+        fixture.root.join("docs/guide.md"),
+        "# Section\nFixture guide.",
+    )
+    .unwrap();
+    fs::write(fixture.root.join("system/tool-config.json"), "{}").unwrap();
+    let process = Arc::new(ScriptedProcess::new());
+    let connection = RpcConnection::new(process.clone(), fixture.services.clone());
+    for reference in OUTSIDE_SKILL_REFERENCES {
+        let refs = [Path::new(reference)];
+        let skills = selection(&refs);
+        refused(
+            block_on(WorkspaceDiscovery::discover(
+                &connection,
+                fixture.binding(&skills),
+                deadline(),
+            )),
+            "path",
+        );
+    }
+    assert!(process.written_stdin().is_empty());
     fixture.release();
 }
 
@@ -415,7 +455,9 @@ fn host_deadline_bounds_a_stalled_config_rpc() {
 
 #[test]
 fn refuses_list_errors_wrong_cwd_unrelated_path_and_invalid_scope() {
-    for case in ["errors", "cwd", "path", "scope", "enabled", "extra"] {
+    for case in [
+        "errors", "cwd", "path", "scope", "enabled", "extra", "bundled",
+    ] {
         let fixture = Fixture::new();
         let mut list = fixture.list_reply();
         match case {
@@ -428,6 +470,13 @@ fn refuses_list_errors_wrong_cwd_unrelated_path_and_invalid_scope() {
                 let rows = list["data"][0]["skills"].as_array_mut().unwrap();
                 rows.push(rows[0].clone());
             }
+            "bundled" => list["data"][0]["skills"].as_array_mut().unwrap().push(json!({
+                "name": "bundled-fixture",
+                "description": "Synthetic system skill.",
+                "scope": "system",
+                "enabled": true,
+                "path": fixture._scratch.path().join("home/.codex/skills/.system/bundled-fixture/SKILL.md"),
+            })),
             _ => unreachable!(),
         }
         let process = Arc::new(fixture.peer(fixture.config_reply(), list, None));
@@ -545,6 +594,9 @@ fn refuses_unsafe_or_unreviewed_effective_settings_before_skills_list() {
         "network",
         "extra_root",
         "unreviewed",
+        "unknown_feature",
+        "missing_markers",
+        "extra_marker",
     ] {
         let mut fixture = Fixture::new();
         match case {
@@ -554,6 +606,8 @@ fn refuses_unsafe_or_unreviewed_effective_settings_before_skills_list() {
             "extra_root" => {
                 fixture.config["sandbox_workspace_write"]["writable_roots"] = json!([fixture.cwd])
             }
+            "missing_markers" => fixture.config["project_root_markers"] = json!([]),
+            "extra_marker" => fixture.config["project_root_markers"] = json!([".git", ".codex"]),
             _ => {}
         }
         let mut reply = fixture.config_reply();
@@ -563,6 +617,9 @@ fn refuses_unsafe_or_unreviewed_effective_settings_before_skills_list() {
         }
         if case == "unreviewed" {
             reply["config"]["instructions"] = json!("unreviewed ambient instruction");
+        }
+        if case == "unknown_feature" {
+            reply["config"]["features"]["unreviewed_fixture_feature"] = json!(true);
         }
         let process = Arc::new(fixture.peer(reply, fixture.list_reply(), None));
         let connection = RpcConnection::new(process.clone(), fixture.services.clone());

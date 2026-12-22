@@ -41,6 +41,11 @@ pub(super) fn check_config(
     let sandbox = &config["sandbox_workspace_write"];
     let features = &config["features"];
     let doc_limit = config["project_doc_max_bytes"].as_u64();
+    let markers = &config["project_root_markers"];
+    // The pinned release projects its packaged default explicitly. Its
+    // loader also falls back to this same single marker when omitted.
+    let default_markers = markers.is_null()
+        || matches!(markers.as_array().map(Vec::as_slice), Some([marker]) if marker == ".git");
     if config["approval_policy"] != "never"
         || config["sandbox_mode"] != "workspace-write"
         || config["web_search"] != "disabled"
@@ -49,7 +54,7 @@ pub(super) fn check_config(
         || sandbox["exclude_slash_tmp"] != true
         || !empty_array(&sandbox["writable_roots"])
         || !config["default_permissions"].is_null()
-        || !config["project_root_markers"].is_null()
+        || !default_markers
         || !(config["project_doc_fallback_filenames"].is_null()
             || empty_array(&config["project_doc_fallback_filenames"]))
         || !doc_limit.is_some_and(|limit| {

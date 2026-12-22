@@ -27,6 +27,9 @@ Darwin arm64 set `SWALLOWTAIL_CODEX_WORKSPACE_0179` and
 `effigy validate:current-codex-app-server`. The test for each unset path skips
 the artifact run. Both variables are required to repeat the comparison. The
 default suite still runs the scripted discovery and reference fixture.
+The 0.179.0 variable also runs the internal leased discovery test in
+`app_server_suite`. With that variable unset, its early return records no
+native leased discovery evidence.
 
 The artifact probe creates a fresh home, Codex home, temp directory and
 synthetic checkouts for each run. Its child starts with a cleared environment
@@ -61,6 +64,48 @@ and model delivery and compliance all remain unproved.
 [watcher](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server/src/skills_watcher.rs#L89-L174),
 [project instruction loader](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/core/src/agents_md.rs#L68-L113),
 [turn-time skill handling](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/core/src/session/turn.rs#L1665-L1710).
+
+## Leased discovery on 0.179.0
+
+The leased test launches the pinned app-server through the same independent
+Seatbelt guard and the local process host. That host issues a real read-write
+filesystem lease for the canonical synthetic repository. A host-selected CLI
+override yields `origins.model.name.type = sessionFlags`. The test supplies
+`WorkspaceDiscovery` with an independently fixed expected config, including the
+release's serialized defaults and null fields. Only fixture-owned paths vary.
+Root and nested cwd return the same expected config. A changed value or an
+unreviewed field still fails the full comparison.
+
+| Evidence | Native and scripted comparison |
+| --- | --- |
+| Root recognition | `config/read` projects the packaged `project_root_markers = [".git"]`. The prior null-only check refused an unchanged default. Both shapes use `.git` as the sole marker. The empty list and additional markers still fail. |
+| List and metadata | With `[skills.bundled] enabled = false`, the sole row at both cwds is the selected enabled repo descriptor at its canonical in-root path. A synthetic entry under the bundled cache is excluded. The pinned loader excludes system roots in this mode. Native omits the short description, interface and dependencies and sends a null plugin ID. This fits the scripted descriptor-only contract. An extra system row remains a refusal. |
+| Provenance and reuse | An ephemeral root thread reports root `AGENTS.md`. The nested thread reports root `AGENTS.md` followed by nested `AGENTS.override.md`. Both bind to the same single workspace root. Revalidation rereads config, reloads the list and checks those native sources against leased files. |
+| References | `references/guide.md` resolves beneath the selected canonical skill directory. The fixture also contains the destinations of `../other-skill/SKILL.md`, `../../../docs/guide.md#section` and `../../tool-config.json`. Each is refused as a selected reference at the parent component before an RPC, including the guide link with a fragment. The lease covers the repository, while the reference check requires a path beneath the skill directory. |
+| Drift and cleanup | The nested project config change blocks reuse there. A reference edit makes the snapshot stale, and a link to a file outside the lease fails path verification. Adding a descriptor under the watched project skill root advances the real connection's invalidation generation. The old snapshot is stale and fresh discovery refuses the unselected row. Closing stdin joins the pump and reaps a successful process exit before lease release. |
+
+[Packaged defaults](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/config/defaults.toml#L15),
+[default marker](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/config/src/project_root_markers.rs#L5-L49),
+[effective config projection](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server/src/config_manager_service.rs#L157-L184),
+[bundled-root selection](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/ext/skills/src/host_service.rs#L282-L311).
+
+The test guard, isolated home, empty file credential stores and synthetic
+trust apply to this launch. Codex loads managed configuration during startup
+and queries forced macOS preferences through Core Foundation. A trusted host
+launch still needs independent control of those layers and side effects
+before the first RPC. `config/read` observes configuration after startup.
+
+Thread startup reports `never` approval and the legacy `workspaceWrite`
+policy with network and temporary-directory exceptions disabled. The nested
+thread's legacy `writableRoots` lists the one bound root explicitly. The
+root thread's list is empty because its cwd already names that root.
+The pinned projection adds explicit writable paths that differ from cwd.
+Effective command and patch sandbox enforcement still needs executor evidence.
+The reference reads are host lease checks. Native skill invocation and
+reference use remain unverified.
+[Managed startup](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server/src/lib.rs#L559-L585),
+[macOS managed preferences](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/config/src/loader/macos.rs#L150-L170),
+[legacy sandbox projection](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/protocol/src/permissions.rs#L2291-L2326).
 
 ## Ordinary tool executors
 

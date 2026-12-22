@@ -28,9 +28,12 @@ use swallowtail_runtime::{
 };
 
 pub(crate) use driver::{
-    TrustedChatgptGate, enforce_session_preflight_gate, validate_exact_preflight_version,
+    SessionPreflightContext, TrustedChatgptGate, enforce_session_preflight_gate,
+    validate_exact_preflight_version,
 };
-pub(crate) use evaluate::{AccountUpdateSnapshot, AccountUpdateTracker, check_account_guard};
+pub(crate) use evaluate::{
+    AccountGuardOutcome, AccountUpdateSnapshot, AccountUpdateTracker, check_account_guard,
+};
 
 const IDENTITY_DOMAIN_SEPARATOR: &[u8] = b"swallowtail.codex.chatgpt.identity.v1\0";
 
@@ -499,6 +502,11 @@ pub enum CodexPreflightRefusal {
         /// Value of `requiresOpenaiAuth` observed on the wire.
         requires_openai_auth: bool,
     },
+    /// Effective Codex config overrides a first-party OpenAI or ChatGPT endpoint URL.
+    RedirectedProviderEndpoint {
+        /// Static config key carrying the non-empty URL override (URL is never echoed).
+        field: &'static str,
+    },
     /// `account/read` omitted a non-empty stable `userId`.
     MissingAccountIdentity,
     /// Workspace or unknown plan lacked `workspaceRouting.chatgptAccountId`.
@@ -543,6 +551,11 @@ pub enum CodexPreflightRefusal {
         /// Static safe explanation of the drift.
         reason: &'static str,
     },
+    /// One of the preflight RPC requests was rejected by app-server.
+    RpcRequestRejected {
+        /// Static name of the preflight stage that was rejected.
+        stage: &'static str,
+    },
     /// One of the preflight RPC responses failed schema validation.
     MalformedResponse {
         /// Static name of the preflight stage that failed to decode.
@@ -559,6 +572,9 @@ impl CodexPreflightRefusal {
             Self::ApiKeyAuth => "swallowtail.codex.preflight.api_key_auth",
             Self::ExternalTokenAuth { .. } => "swallowtail.codex.preflight.external_token_auth",
             Self::NonOpenAiProvider { .. } => "swallowtail.codex.preflight.non_openai_provider",
+            Self::RedirectedProviderEndpoint { .. } => {
+                "swallowtail.codex.preflight.redirected_provider_endpoint"
+            }
             Self::MissingAccountIdentity => "swallowtail.codex.preflight.missing_account_identity",
             Self::AmbiguousWorkspaceIdentity { .. } => {
                 "swallowtail.codex.preflight.ambiguous_workspace_identity"
@@ -574,6 +590,7 @@ impl CodexPreflightRefusal {
             Self::ModelNotListed { .. } => "swallowtail.codex.preflight.model_not_listed",
             Self::EffortUnsupported { .. } => "swallowtail.codex.preflight.effort_unsupported",
             Self::ResumeDrift { .. } => "swallowtail.codex.preflight.resume_drift",
+            Self::RpcRequestRejected { .. } => "swallowtail.codex.preflight.rpc_request_rejected",
             Self::MalformedResponse { .. } => "swallowtail.codex.preflight.malformed_response",
         }
     }
@@ -597,6 +614,9 @@ impl CodexPreflightRefusal {
             } => format!(
                 "effective provider `{effective_provider}` (requiresOpenaiAuth={requires_openai_auth}) is not first-party OpenAI ChatGPT"
             ),
+            Self::RedirectedProviderEndpoint { field } => {
+                format!("effective Codex config overrides first-party endpoint via `{field}`")
+            }
             Self::MissingAccountIdentity => {
                 "account/read omitted stable userId; email and planType cannot establish stable identity"
                     .to_owned()
@@ -634,6 +654,9 @@ impl CodexPreflightRefusal {
             ),
             Self::ResumeDrift { reason } => {
                 format!("resumed thread drifted from pinned selection: {reason}")
+            }
+            Self::RpcRequestRejected { stage } => {
+                format!("Codex app-server rejected `{stage}` during preflight")
             }
             Self::MalformedResponse { stage } => {
                 format!("Codex app-server returned a malformed `{stage}` response")

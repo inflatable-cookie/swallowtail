@@ -458,6 +458,22 @@ or management. See
 - Destructive lifecycle preparation requires
   `CodexSessionManagementInput::allow_unverified_newer()` before an
   unverified-newer executable may run.
+- `CodexPreparedIntegration::preflight_chatgpt_model(request, services)` runs a
+  read-only, credential-free account and model preflight against exact qualified
+  `0.179.0` local `codex.app-server` (`config/read`, `getAuthStatus` with
+  `includeToken=false` and `refreshToken=false`, `account/read` with
+  `refreshToken=false`, and `model/list` with `includeHidden=false`). It never
+  starts a thread or turn, discards raw tokens and PII, refuses redirected
+  endpoint overrides (`openai_base_url`, `chatgpt_base_url`,
+  `model_providers.openai.base_url`) without echoing URLs, and re-verifies up
+  to a fixed bound on `account/updated(reason=workspaceRoutingReady)`. Because
+  Codex `0.179.0` carries no shared auth generation between `getAuthStatus` and
+  `account/read` (MP-06), passing checks return
+  `CodexChatgptPreflightOutcome::Unverified` with truthful redacted evidence and
+  `proves_entitlement_or_execution() == false`; no trusted ChatGPT session mode
+  is exposed. Swallowtail requests no token refresh, but cannot guarantee Codex
+  `0.179.0` performs zero background token refresh or routing network traffic.
+  See [Contract 013](../knowledge/contracts/013-interactive-session-access-policy.md#codex-credential-free-account-and-model-preflight).
 
 Codex exposes no portable output-token limit. Exec has no interactive tools or
 callbacks; app-server has no image attachment, JSON Schema result, or external

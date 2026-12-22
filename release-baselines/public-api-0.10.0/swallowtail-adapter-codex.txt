@@ -65,8 +65,12 @@ pub swallowtail_adapter_codex::CodexPreflightRefusal::ModelNotListed::requested_
 pub swallowtail_adapter_codex::CodexPreflightRefusal::NonOpenAiProvider
 pub swallowtail_adapter_codex::CodexPreflightRefusal::NonOpenAiProvider::effective_provider: alloc::string::String
 pub swallowtail_adapter_codex::CodexPreflightRefusal::NonOpenAiProvider::requires_openai_auth: bool
+pub swallowtail_adapter_codex::CodexPreflightRefusal::RedirectedProviderEndpoint
+pub swallowtail_adapter_codex::CodexPreflightRefusal::RedirectedProviderEndpoint::field: &'static str
 pub swallowtail_adapter_codex::CodexPreflightRefusal::ResumeDrift
 pub swallowtail_adapter_codex::CodexPreflightRefusal::ResumeDrift::reason: &'static str
+pub swallowtail_adapter_codex::CodexPreflightRefusal::RpcRequestRejected
+pub swallowtail_adapter_codex::CodexPreflightRefusal::RpcRequestRejected::stage: &'static str
 pub swallowtail_adapter_codex::CodexPreflightRefusal::Unauthenticated
 impl swallowtail_adapter_codex::CodexPreflightRefusal
 pub const fn swallowtail_adapter_codex::CodexPreflightRefusal::diagnostic_code(&self) -> &'static str

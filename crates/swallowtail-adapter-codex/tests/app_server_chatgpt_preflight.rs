@@ -695,10 +695,10 @@ fn preflight_distinguishes_unauthenticated_api_key_external_tokens_and_other_pro
             },
         ),
         (
-            "external_headers",
+            "external_headers_real_null_account",
             config_read_ok("openai"),
             auth_status_ok(Some("headers"), Some(true)),
-            account_read_chatgpt(Some("u1"), None, "pro", None, None, true),
+            json!({ "account": Value::Null, "userId": Value::Null, "requiresOpenaiAuth": true, "workspaceRouting": Value::Null }),
             CodexPreflightRefusal::ExternalTokenAuth {
                 observed_mode: "headers",
             },
@@ -714,13 +714,13 @@ fn preflight_distinguishes_unauthenticated_api_key_external_tokens_and_other_pro
             },
         ),
         (
-            "amazon_bedrock",
-            config_read_ok("openai"),
-            auth_status_ok(Some("bedrockApiKey"), Some(true)),
-            json!({ "account": { "type": "amazonBedrock", "usesCodexManagedCredentials": true }, "userId": Value::Null, "requiresOpenaiAuth": true, "workspaceRouting": Value::Null }),
+            "amazon_bedrock_non_openai",
+            config_read_ok("amazon-bedrock"),
+            auth_status_ok(None, Some(false)),
+            json!({ "account": { "type": "amazonBedrock", "usesCodexManagedCredentials": true }, "userId": Value::Null, "requiresOpenaiAuth": false, "workspaceRouting": Value::Null }),
             CodexPreflightRefusal::NonOpenAiProvider {
-                effective_provider: "amazonBedrock".to_owned(),
-                requires_openai_auth: true,
+                effective_provider: "amazon-bedrock".to_owned(),
+                requires_openai_auth: false,
             },
         ),
         (
@@ -775,6 +775,129 @@ fn preflight_distinguishes_unauthenticated_api_key_external_tokens_and_other_pro
             !state_ref.methods().iter().any(|m| m == "model/list"),
             "case {label} must stop before model/list"
         );
+    }
+
+    // Real 0.179.0 Bedrock under an OpenAI-auth provider: getAuthStatus reports
+    // bedrockApiKey and account/read returns an RPC error (UnsupportedBedrockApiKeyAuth).
+    {
+        let state = ScriptedPreflightState::default();
+        state
+            .config_read
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(config_read_ok("openai")));
+        state
+            .get_auth_status
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(auth_status_ok(
+                Some("bedrockApiKey"),
+                Some(true),
+            )));
+        state
+            .account_read
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Error(
+                -32600,
+                "Bedrock API key authentication is not supported for OpenAI auth",
+            ));
+        let (server, state_ref) = ScriptedPreflightServer::new(state);
+        let services = services_with_server(server, Arc::new(FakeClock::at(10)), None);
+        let outcome = block_on(prepared.preflight_chatgpt_model(
+            CodexChatgptPreflightRequest::new(
+                RequestId::new("preflight-bedrock-rpc-err").expect("id"),
+                ModelId::new(ASTRA_MODEL_ID).expect("model"),
+            ),
+            services,
+        ))
+        .expect("typed refusal");
+        assert_eq!(
+            outcome,
+            CodexChatgptPreflightOutcome::Refused {
+                reason: CodexPreflightRefusal::NonOpenAiProvider {
+                    effective_provider: "bedrockApiKey".to_owned(),
+                    requires_openai_auth: true,
+                },
+                cleanup: CleanupOutcome::Clean,
+            }
+        );
+        assert!(!state_ref.has_prompt_or_thread_effect());
+    }
+
+    // Redirected OpenAI / ChatGPT endpoint overrides must refuse without echoing the URL.
+    for (label, field, cfg) in [
+        (
+            "openai_base_url",
+            "openai_base_url",
+            json!({
+                "config": {
+                    "model_provider": "openai",
+                    "openai_base_url": "https://proxy.example/v1",
+                },
+                "origins": {},
+            }),
+        ),
+        (
+            "chatgpt_base_url",
+            "chatgpt_base_url",
+            json!({
+                "config": {
+                    "model_provider": "openai",
+                    "chatgpt_base_url": "https://proxy.example/backend-api/",
+                },
+                "origins": {},
+            }),
+        ),
+        (
+            "model_providers_openai_base_url",
+            "model_providers.openai.base_url",
+            json!({
+                "config": {
+                    "model_provider": "openai",
+                    "model_providers": {
+                        "openai": {
+                            "base_url": "https://proxy.example/openai"
+                        }
+                    }
+                },
+                "origins": {},
+            }),
+        ),
+    ] {
+        let state = ScriptedPreflightState::new_valid_chatgpt_astra();
+        state.config_read.lock().expect("lock").clear();
+        state
+            .config_read
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(cfg));
+        let (server, state_ref) = ScriptedPreflightServer::new(state);
+        let services = services_with_server(server, Arc::new(FakeClock::at(10)), None);
+        let outcome = block_on(prepared.preflight_chatgpt_model(
+            CodexChatgptPreflightRequest::new(
+                RequestId::new(format!("redirect-{label}")).expect("id"),
+                ModelId::new(ASTRA_MODEL_ID).expect("model"),
+            ),
+            services,
+        ))
+        .expect("typed refusal");
+        let CodexChatgptPreflightOutcome::Refused { reason, cleanup } = outcome else {
+            panic!("expected RedirectedProviderEndpoint for {label}, got {outcome:?}");
+        };
+        assert_eq!(cleanup, CleanupOutcome::Clean);
+        assert_eq!(
+            reason,
+            CodexPreflightRefusal::RedirectedProviderEndpoint { field },
+            "case {label}"
+        );
+        let summary = reason.summary();
+        assert!(
+            !summary.contains("proxy.example"),
+            "summary must not echo URL: {summary}"
+        );
+        assert!(!state_ref.has_prompt_or_thread_effect());
+        assert!(!state_ref.methods().iter().any(|m| m == "model/list"));
     }
 }
 
@@ -898,7 +1021,7 @@ fn preflight_distinguishes_missing_ambiguous_and_conflicting_evidence() {
         assert!(!state_ref.has_prompt_or_thread_effect());
     }
 
-    // getAuthStatus RPC error
+    // getAuthStatus RPC error is classified as RpcRequestRejected, not MalformedResponse.
     {
         let state = ScriptedPreflightState::new_valid_chatgpt_astra();
         state.get_auth_status.lock().expect("lock").clear();
@@ -917,13 +1040,46 @@ fn preflight_distinguishes_missing_ambiguous_and_conflicting_evidence() {
             services,
         ))
         .expect("typed refusal");
-        assert!(matches!(
+        assert_eq!(
             outcome,
             CodexChatgptPreflightOutcome::Refused {
-                reason: CodexPreflightRefusal::ConflictingAuthEvidence { .. },
+                reason: CodexPreflightRefusal::RpcRequestRejected {
+                    stage: "getAuthStatus",
+                },
                 cleanup: CleanupOutcome::Clean,
             }
-        ));
+        );
+        assert!(!state_ref.has_prompt_or_thread_effect());
+    }
+
+    // account/read RPC error under authMethod=chatgpt is RpcRequestRejected, not MalformedResponse.
+    {
+        let state = ScriptedPreflightState::new_valid_chatgpt_astra();
+        state.account_read.lock().expect("lock").clear();
+        state
+            .account_read
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Error(-32603, "internal error"));
+        let (server, state_ref) = ScriptedPreflightServer::new(state);
+        let services = services_with_server(server, Arc::new(FakeClock::at(10)), None);
+        let outcome = block_on(prepared.preflight_chatgpt_model(
+            CodexChatgptPreflightRequest::new(
+                RequestId::new("account-read-rpc-err").expect("id"),
+                ModelId::new(ASTRA_MODEL_ID).expect("model"),
+            ),
+            services,
+        ))
+        .expect("typed refusal");
+        assert_eq!(
+            outcome,
+            CodexChatgptPreflightOutcome::Refused {
+                reason: CodexPreflightRefusal::RpcRequestRejected {
+                    stage: "account/read",
+                },
+                cleanup: CleanupOutcome::Clean,
+            }
+        );
         assert!(!state_ref.has_prompt_or_thread_effect());
     }
 }
@@ -1084,10 +1240,24 @@ fn preflight_tracks_interleaved_account_updated_and_decode_failures_through_pump
         assert!(!state_ref.methods().iter().any(|m| m == "model/list"));
     }
 
-    // Interleaved workspaceRoutingReady notification during preflight also fails closed.
+    // Normal startup workspaceRoutingReady notification triggers bounded re-verification
+    // on the same connection and returns Unverified when the same owner resolves cleanly.
     {
-        let state = ScriptedPreflightState::new_valid_chatgpt_astra();
-        state.account_read.lock().expect("lock").clear();
+        let state = ScriptedPreflightState::default();
+        // Pass 1: workspaceRoutingReady arrives during account/read while routing is resolving.
+        state
+            .config_read
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(config_read_ok("openai")));
+        state
+            .get_auth_status
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(auth_status_ok(
+                Some("chatgpt"),
+                Some(true),
+            )));
         state
             .account_read
             .lock()
@@ -1106,20 +1276,201 @@ fn preflight_tracks_interleaved_account_updated_and_decode_failures_through_pump
                     None,
                     "team",
                     None,
-                    Some("org_01J_WS"),
+                    None,
                     true,
                 ),
             });
+        // Pass 2: clean re-read for the same user now exposes workspaceRouting.chatgptAccountId.
+        state
+            .config_read
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(config_read_ok("openai")));
+        state
+            .get_auth_status
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(auth_status_ok(
+                Some("chatgpt"),
+                Some(true),
+            )));
+        state
+            .account_read
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(account_read_chatgpt(
+                Some("user_01J_STABLE"),
+                None,
+                "team",
+                None,
+                Some("org_01J_WS"),
+                true,
+            )));
+        state
+            .model_list
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(astra_catalog_page(None)));
         let (server, state_ref) = ScriptedPreflightServer::new(state);
         let services = services_with_server(server, Arc::new(FakeClock::at(10)), None);
         let outcome = block_on(prepared.preflight_chatgpt_model(
             CodexChatgptPreflightRequest::new(
-                RequestId::new("interleaved-routing").expect("id"),
+                RequestId::new("interleaved-routing-same-owner").expect("id"),
                 ModelId::new(ASTRA_MODEL_ID).expect("model"),
             ),
             services,
         ))
-        .expect("typed refusal");
+        .expect("same-owner workspaceRoutingReady re-verifies cleanly");
+        let CodexChatgptPreflightOutcome::Unverified {
+            evidence,
+            blocker,
+            cleanup,
+        } = outcome
+        else {
+            panic!("expected Unverified after same-owner re-read, got {outcome:?}");
+        };
+        assert_eq!(
+            blocker,
+            CodexPreflightBlocker::UnverifiedAuthIdentityContinuity
+        );
+        assert_eq!(cleanup, CleanupOutcome::Clean);
+        assert!(evidence.fingerprint().has_workspace_binding());
+        assert!(!state_ref.has_prompt_or_thread_effect());
+    }
+
+    // Identity divergence after workspaceRoutingReady re-read fails closed as AccountChanged.
+    {
+        let state = ScriptedPreflightState::default();
+        state
+            .config_read
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(config_read_ok("openai")));
+        state
+            .get_auth_status
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(auth_status_ok(
+                Some("chatgpt"),
+                Some(true),
+            )));
+        state
+            .account_read
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::InterleaveThenReply {
+                notifications: vec![json!({
+                    "method": "account/updated",
+                    "params": {
+                        "authMode": "chatgpt",
+                        "planType": "team",
+                        "reason": "workspaceRoutingReady"
+                    }
+                })],
+                reply: account_read_chatgpt(
+                    Some("user_01J_FIRST"),
+                    None,
+                    "team",
+                    None,
+                    Some("org_01J_WS"),
+                    true,
+                ),
+            });
+        state
+            .config_read
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(config_read_ok("openai")));
+        state
+            .get_auth_status
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(auth_status_ok(
+                Some("chatgpt"),
+                Some(true),
+            )));
+        state
+            .account_read
+            .lock()
+            .expect("lock")
+            .push_back(ScriptAction::Reply(account_read_chatgpt(
+                Some("user_01J_SECOND"),
+                None,
+                "team",
+                None,
+                Some("org_01J_WS"),
+                true,
+            )));
+        let (server, state_ref) = ScriptedPreflightServer::new(state);
+        let services = services_with_server(server, Arc::new(FakeClock::at(10)), None);
+        let outcome = block_on(prepared.preflight_chatgpt_model(
+            CodexChatgptPreflightRequest::new(
+                RequestId::new("interleaved-routing-diverged").expect("id"),
+                ModelId::new(ASTRA_MODEL_ID).expect("model"),
+            ),
+            services,
+        ))
+        .expect("diverged re-read returns typed refusal");
+        assert!(matches!(
+            outcome,
+            CodexChatgptPreflightOutcome::Refused {
+                reason: CodexPreflightRefusal::AccountChanged { .. },
+                cleanup: CleanupOutcome::Clean,
+            }
+        ));
+        assert!(!state_ref.has_prompt_or_thread_effect());
+    }
+
+    // Exhausting the workspaceRoutingReady re-verification bound fails closed as AccountChanged.
+    {
+        let state = ScriptedPreflightState::default();
+        for _ in 0..3 {
+            state
+                .config_read
+                .lock()
+                .expect("lock")
+                .push_back(ScriptAction::Reply(config_read_ok("openai")));
+            state
+                .get_auth_status
+                .lock()
+                .expect("lock")
+                .push_back(ScriptAction::Reply(auth_status_ok(
+                    Some("chatgpt"),
+                    Some(true),
+                )));
+            state
+                .account_read
+                .lock()
+                .expect("lock")
+                .push_back(ScriptAction::InterleaveThenReply {
+                    notifications: vec![json!({
+                        "method": "account/updated",
+                        "params": {
+                            "authMode": "chatgpt",
+                            "planType": "team",
+                            "reason": "workspaceRoutingReady"
+                        }
+                    })],
+                    reply: account_read_chatgpt(
+                        Some("user_01J_STABLE"),
+                        None,
+                        "team",
+                        None,
+                        Some("org_01J_WS"),
+                        true,
+                    ),
+                });
+        }
+        let (server, state_ref) = ScriptedPreflightServer::new(state);
+        let services = services_with_server(server, Arc::new(FakeClock::at(10)), None);
+        let outcome = block_on(prepared.preflight_chatgpt_model(
+            CodexChatgptPreflightRequest::new(
+                RequestId::new("interleaved-routing-exhausted").expect("id"),
+                ModelId::new(ASTRA_MODEL_ID).expect("model"),
+            ),
+            services,
+        ))
+        .expect("exhausted bound returns typed refusal");
         assert!(matches!(
             outcome,
             CodexChatgptPreflightOutcome::Refused {

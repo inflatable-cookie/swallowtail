@@ -2,8 +2,9 @@
 //! preflight on `CodexPreparedIntegration` and `CodexAppServerDriver`.
 
 use super::evaluate::{
-    AccountUpdateInvalidation, AccountUpdateSnapshot, verify_account_preflight,
-    verify_catalog_membership,
+    AccountUpdateInvalidation, AccountUpdateSnapshot,
+    classify_decisive_auth_method_on_account_read_error, derive_user_digest,
+    verify_account_preflight, verify_catalog_membership,
 };
 use super::wire::{
     WireConfigReadResponse, WireGetAccountResponse, WireGetAuthStatusResponse, WireModelEntry,
@@ -62,6 +63,14 @@ impl TrustedChatgptGate {
     }
 }
 
+pub(crate) struct SessionPreflightContext<'a> {
+    pub(crate) request_id: &'a RequestId,
+    pub(crate) model: &'a ModelId,
+    pub(crate) cwd: Option<&'a str>,
+    pub(crate) cancellation: Option<&'a CodexPreflightCancellation>,
+    pub(crate) deadline: Option<swallowtail_runtime::Deadline>,
+}
+
 /// Runs the real RPC preflight gate before `thread/start` or `thread/resume`.
 ///
 /// Always fails closed (closing and joining the connection before returning) on
@@ -69,44 +78,85 @@ impl TrustedChatgptGate {
 /// prompt effects.
 pub(crate) async fn enforce_session_preflight_gate(
     gate: &TrustedChatgptGate,
-    request_id: &RequestId,
-    model: &ModelId,
+    ctx: SessionPreflightContext<'_>,
     connection: &Arc<RpcConnection>,
     task: AppServerTask,
     services: &HostServices,
 ) -> Result<(Arc<RpcConnection>, AppServerTask), RuntimeFailure> {
     let mut preflight_request =
-        CodexChatgptPreflightRequest::new(request_id.clone(), model.clone());
+        CodexChatgptPreflightRequest::new(ctx.request_id.clone(), ctx.model.clone());
     if let Some(effort) = &gate.expected_effort {
         preflight_request = preflight_request.with_reasoning_effort(effort.clone());
     }
     if let Some(pinned) = &gate.pinned_account {
         preflight_request = preflight_request.with_pinned_account(pinned.clone());
     }
+    let deadline_future = ctx
+        .deadline
+        .map(|deadline| {
+            services
+                .time()
+                .ok_or_else(|| {
+                    failure(
+                        "swallowtail.codex.app_server.time_service_missing",
+                        "Codex preflight deadline requires a time service",
+                    )
+                })
+                .map(|time| time.wait_until(deadline))
+        })
+        .transpose()?;
     let mut controls = PreflightControl {
-        cancelled: None,
-        deadline: None,
+        cancelled: ctx.cancellation.map(|c| c.inner().wait_requested()),
+        deadline: deadline_future,
     };
-    let outcome = run_preflight_on_connection(connection, &preflight_request, None, &mut controls)
-        .await
-        .unwrap_or(Err(CodexPreflightRefusal::MalformedResponse {
-            stage: "preflight",
-        }));
-    let budget = close_budget(services, None);
-    let cleanup = close_connection(connection, task, budget).await;
-    match outcome {
-        Ok(_evidence) => {
+    let result =
+        run_preflight_on_connection(connection, &preflight_request, ctx.cwd, &mut controls).await;
+    let budget = close_budget(services, ctx.deadline);
+    match result {
+        Ok(Ok(_evidence)) => {
+            let cleanup = close_connection(connection, task, budget).await;
             let blocker = CodexPreflightBlocker::UnverifiedAuthIdentityContinuity;
             Err(failure(blocker.diagnostic_code(), blocker.summary()).with_cleanup(cleanup))
         }
-        Err(refusal) => {
+        Ok(Err(refusal)) => {
+            let cleanup = close_connection(connection, task, budget).await;
             Err(failure(refusal.diagnostic_code(), refusal.summary()).with_cleanup(cleanup))
+        }
+        Err(ControlEnd::Cancelled) => {
+            let cleanup = cancel_connection(
+                connection,
+                task,
+                budget,
+                "swallowtail.codex.app_server.preflight_cancel_cleanup_failed",
+                "Codex app-server preflight cancellation cleanup failed",
+            )
+            .await;
+            Err(failure(
+                "swallowtail.codex.app_server.preflight_cancelled",
+                "Codex app-server account and model preflight was cancelled",
+            )
+            .with_cleanup(cleanup))
+        }
+        Err(ControlEnd::TimedOut) => {
+            let cleanup = cancel_connection(
+                connection,
+                task,
+                budget,
+                "swallowtail.codex.app_server.preflight_timeout_cleanup_failed",
+                "Codex app-server preflight timeout cleanup failed",
+            )
+            .await;
+            Err(failure(PREFLIGHT_TIMED_OUT.0, PREFLIGHT_TIMED_OUT.1).with_cleanup(cleanup))
         }
     }
 }
 
 /// Exact qualified Codex app-server version targeted by this preflight slice.
 pub(crate) const CODEX_CHATGPT_PREFLIGHT_VERSION: &str = "0.179.0";
+
+/// Maximum bounded re-verification restarts on same-owner
+/// `account/updated(authMode=chatgpt, reason=workspaceRoutingReady)`.
+const MAX_ROUTING_READY_REVERIFICATIONS: usize = 2;
 
 const PREFLIGHT_TIMED_OUT: (&str, &str) = (
     "swallowtail.codex.app_server.preflight_timed_out",
@@ -160,133 +210,215 @@ async fn run_preflight_on_connection(
     cwd: Option<&str>,
     controls: &mut PreflightControl<'_>,
 ) -> Result<Result<CodexChatgptPreflightEvidence, CodexPreflightRefusal>, ControlEnd> {
-    let before = connection.account_update_snapshot();
-    if let Some(refusal) = check_update_state(before, before) {
-        return Ok(Err(refusal));
-    }
+    let mut prior_user_digest: Option<[u8; 32]> = None;
+    let mut prior_workspace_fingerprint: Option<CodexAccountFingerprint> = None;
 
-    let mut config_params = json!({ "includeLayers": false });
-    if let Some(cwd) = cwd
-        && let Some(obj) = config_params.as_object_mut()
-    {
-        obj.insert("cwd".to_owned(), Value::String(cwd.to_owned()));
-    }
-    let config_raw = match controls
-        .run(connection.request("config/read", config_params))
-        .await?
-    {
-        Ok(value) => value,
-        Err(_) => {
-            if let Some(refusal) = check_update_state(before, connection.account_update_snapshot())
-            {
-                return Ok(Err(refusal));
+    for attempt in 0..=MAX_ROUTING_READY_REVERIFICATIONS {
+        let before = connection.account_update_snapshot();
+        if let Some(refusal) = check_invalidation(before) {
+            return Ok(Err(refusal));
+        }
+
+        let mut config_params = json!({ "includeLayers": false });
+        if let Some(cwd) = cwd
+            && let Some(obj) = config_params.as_object_mut()
+        {
+            obj.insert("cwd".to_owned(), Value::String(cwd.to_owned()));
+        }
+        let config_raw = match controls
+            .run(connection.request("config/read", config_params))
+            .await?
+        {
+            Ok(value) => value,
+            Err(_) => {
+                if let Some(refusal) = check_invalidation(connection.account_update_snapshot()) {
+                    return Ok(Err(refusal));
+                }
+                return Ok(Err(CodexPreflightRefusal::RpcRequestRejected {
+                    stage: "config/read",
+                }));
             }
-            return Ok(Err(CodexPreflightRefusal::MalformedResponse {
-                stage: "config/read",
-            }));
-        }
-    };
-    let config = match WireConfigReadResponse::from_value(&config_raw) {
-        Ok(config) => config,
-        Err(_) => {
-            return Ok(Err(CodexPreflightRefusal::MalformedResponse {
-                stage: "config/read",
-            }));
-        }
-    };
-
-    let auth_raw = match controls
-        .run(connection.request(
-            "getAuthStatus",
-            json!({ "includeToken": false, "refreshToken": false }),
-        ))
-        .await?
-    {
-        Ok(value) => value,
-        Err(_) => {
-            if let Some(refusal) = check_update_state(before, connection.account_update_snapshot())
-            {
-                return Ok(Err(refusal));
+        };
+        let config = match WireConfigReadResponse::from_value(&config_raw) {
+            Ok(config) => config,
+            Err(_) => {
+                return Ok(Err(CodexPreflightRefusal::MalformedResponse {
+                    stage: "config/read",
+                }));
             }
-            return Ok(Err(CodexPreflightRefusal::ConflictingAuthEvidence {
-                detail: "getAuthStatus failed or was rejected by app-server",
-            }));
-        }
-    };
-    let auth_status = match WireGetAuthStatusResponse::from_value(&auth_raw) {
-        Ok(status) => status,
-        Err(_) => {
-            return Ok(Err(CodexPreflightRefusal::MalformedResponse {
-                stage: "getAuthStatus",
-            }));
-        }
-    };
+        };
 
-    let account_raw = match controls
-        .run(connection.request("account/read", json!({ "refreshToken": false })))
-        .await?
-    {
-        Ok(value) => value,
-        Err(_) => {
-            if let Some(refusal) = check_update_state(before, connection.account_update_snapshot())
-            {
-                return Ok(Err(refusal));
+        let auth_raw = match controls
+            .run(connection.request(
+                "getAuthStatus",
+                json!({ "includeToken": false, "refreshToken": false }),
+            ))
+            .await?
+        {
+            Ok(value) => value,
+            Err(_) => {
+                if let Some(refusal) = check_invalidation(connection.account_update_snapshot()) {
+                    return Ok(Err(refusal));
+                }
+                return Ok(Err(CodexPreflightRefusal::RpcRequestRejected {
+                    stage: "getAuthStatus",
+                }));
             }
-            return Ok(Err(CodexPreflightRefusal::MalformedResponse {
-                stage: "account/read",
+        };
+        let auth_status = match WireGetAuthStatusResponse::from_value(&auth_raw) {
+            Ok(status) => status,
+            Err(_) => {
+                return Ok(Err(CodexPreflightRefusal::MalformedResponse {
+                    stage: "getAuthStatus",
+                }));
+            }
+        };
+
+        let account_raw = match controls
+            .run(connection.request("account/read", json!({ "refreshToken": false })))
+            .await?
+        {
+            Ok(value) => value,
+            Err(_) => {
+                if let Some(refusal) = check_invalidation(connection.account_update_snapshot()) {
+                    return Ok(Err(refusal));
+                }
+                if let Some(refusal) =
+                    classify_decisive_auth_method_on_account_read_error(&auth_status)
+                {
+                    return Ok(Err(refusal));
+                }
+                return Ok(Err(CodexPreflightRefusal::RpcRequestRejected {
+                    stage: "account/read",
+                }));
+            }
+        };
+        let account_read = match WireGetAccountResponse::from_value(&account_raw) {
+            Ok(account) => account,
+            Err(_) => {
+                return Ok(Err(CodexPreflightRefusal::MalformedResponse {
+                    stage: "account/read",
+                }));
+            }
+        };
+
+        let after_account = connection.account_update_snapshot();
+        if let Some(refusal) = check_invalidation(after_account) {
+            return Ok(Err(refusal));
+        }
+        if after_account.generation != before.generation {
+            // Only same-owner `workspaceRoutingReady` advances generation
+            // without setting `invalidated`. Record any non-PII identity from
+            // this pass and restart within the bound.
+            record_prior_identity(
+                &account_read,
+                &mut prior_user_digest,
+                &mut prior_workspace_fingerprint,
+            );
+            if attempt < MAX_ROUTING_READY_REVERIFICATIONS {
+                continue;
+            }
+            return Ok(Err(CodexPreflightRefusal::AccountChanged {
+                detail: "account/updated workspaceRoutingReady exceeded re-verification bound",
             }));
         }
-    };
-    let account_read = match WireGetAccountResponse::from_value(&account_raw) {
-        Ok(account) => account,
-        Err(_) => {
-            return Ok(Err(CodexPreflightRefusal::MalformedResponse {
-                stage: "account/read",
+
+        let account = match verify_account_preflight(
+            request.pinned_account(),
+            &config,
+            &auth_status,
+            &account_read,
+        ) {
+            Ok(account) => account,
+            Err(refusal) => return Ok(Err(refusal)),
+        };
+
+        if let Some(expected_user) = prior_user_digest
+            && expected_user != account.user_digest
+        {
+            return Ok(Err(CodexPreflightRefusal::AccountChanged {
+                detail: "post-routing account/read user identity diverged from prior read",
             }));
         }
-    };
+        if let Some(expected_fp) = &prior_workspace_fingerprint
+            && expected_fp != &account.fingerprint
+        {
+            return Ok(Err(CodexPreflightRefusal::AccountChanged {
+                detail: "post-routing account/read workspace fingerprint diverged from prior read",
+            }));
+        }
 
-    if let Some(refusal) = check_update_state(before, connection.account_update_snapshot()) {
-        return Ok(Err(refusal));
-    }
+        let entries = match read_catalog_entries(connection, controls).await? {
+            Ok(entries) => entries,
+            Err(refusal) => return Ok(Err(refusal)),
+        };
 
-    let account = match verify_account_preflight(
-        request.pinned_account(),
-        &config,
-        &auth_status,
-        &account_read,
-    ) {
-        Ok(account) => account,
-        Err(refusal) => return Ok(Err(refusal)),
-    };
+        let after_catalog = connection.account_update_snapshot();
+        if let Some(refusal) = check_invalidation(after_catalog) {
+            return Ok(Err(refusal));
+        }
+        if after_catalog.generation != before.generation {
+            prior_user_digest.get_or_insert(account.user_digest);
+            if account.fingerprint.has_workspace_binding() {
+                prior_workspace_fingerprint.get_or_insert(account.fingerprint);
+            }
+            if attempt < MAX_ROUTING_READY_REVERIFICATIONS {
+                continue;
+            }
+            return Ok(Err(CodexPreflightRefusal::AccountChanged {
+                detail: "account/updated workspaceRoutingReady exceeded re-verification bound",
+            }));
+        }
 
-    let entries = match read_catalog_entries(connection, controls, before).await? {
-        Ok(entries) => entries,
-        Err(refusal) => return Ok(Err(refusal)),
-    };
-
-    if let Some(refusal) = check_update_state(before, connection.account_update_snapshot()) {
-        return Ok(Err(refusal));
-    }
-
-    let catalog =
-        match verify_catalog_membership(request.model_id(), request.reasoning_effort(), &entries) {
+        let catalog = match verify_catalog_membership(
+            request.model_id(),
+            request.reasoning_effort(),
+            &entries,
+        ) {
             Ok(catalog) => catalog,
             Err(refusal) => return Ok(Err(refusal)),
         };
 
-    Ok(Ok(CodexChatgptPreflightEvidence::new(
-        account.fingerprint,
-        account.plan,
-        account.effective_provider,
-        catalog,
-    )))
+        return Ok(Ok(CodexChatgptPreflightEvidence::new(
+            account.fingerprint,
+            account.plan,
+            account.effective_provider,
+            catalog,
+        )));
+    }
+
+    Ok(Err(CodexPreflightRefusal::AccountChanged {
+        detail: "account/updated workspaceRoutingReady exceeded re-verification bound",
+    }))
+}
+
+fn record_prior_identity(
+    account_read: &WireGetAccountResponse,
+    prior_user_digest: &mut Option<[u8; 32]>,
+    prior_workspace_fingerprint: &mut Option<CodexAccountFingerprint>,
+) {
+    let Some(user_id) = account_read
+        .user_id
+        .as_deref()
+        .filter(|id| !id.trim().is_empty())
+    else {
+        return;
+    };
+    prior_user_digest.get_or_insert_with(|| derive_user_digest(user_id));
+    if let Some(ws_id) = account_read
+        .workspace_routing
+        .as_ref()
+        .map(|routing| routing.chatgpt_account_id.as_str())
+        .filter(|id| !id.trim().is_empty())
+    {
+        prior_workspace_fingerprint
+            .get_or_insert_with(|| CodexAccountFingerprint::derive(user_id, Some(ws_id)));
+    }
 }
 
 async fn read_catalog_entries(
     connection: &RpcConnection,
     controls: &mut PreflightControl<'_>,
-    before: AccountUpdateSnapshot,
 ) -> Result<Result<Vec<WireModelEntry>, CodexPreflightRefusal>, ControlEnd> {
     let mut entries = Vec::new();
     let mut cursor: Option<String> = None;
@@ -301,12 +433,10 @@ async fn read_catalog_entries(
         {
             Ok(value) => value,
             Err(_) => {
-                if let Some(refusal) =
-                    check_update_state(before, connection.account_update_snapshot())
-                {
+                if let Some(refusal) = check_invalidation(connection.account_update_snapshot()) {
                     return Ok(Err(refusal));
                 }
-                return Ok(Err(CodexPreflightRefusal::MalformedResponse {
+                return Ok(Err(CodexPreflightRefusal::RpcRequestRejected {
                     stage: "model/list",
                 }));
             }
@@ -335,25 +465,16 @@ async fn read_catalog_entries(
     }))
 }
 
-fn check_update_state(
-    before: AccountUpdateSnapshot,
-    after: AccountUpdateSnapshot,
-) -> Option<CodexPreflightRefusal> {
-    match after.invalidated {
+fn check_invalidation(snapshot: AccountUpdateSnapshot) -> Option<CodexPreflightRefusal> {
+    match snapshot.invalidated {
         Some(AccountUpdateInvalidation::DecodeFailed) => {
-            return Some(CodexPreflightRefusal::AccountUpdateDecodeFailed);
+            Some(CodexPreflightRefusal::AccountUpdateDecodeFailed)
         }
         Some(AccountUpdateInvalidation::Switched(detail)) => {
-            return Some(CodexPreflightRefusal::AccountChanged { detail });
+            Some(CodexPreflightRefusal::AccountChanged { detail })
         }
-        None => {}
+        None => None,
     }
-    if after.generation != before.generation {
-        return Some(CodexPreflightRefusal::AccountChanged {
-            detail: "interleaved account/updated arrived during preflight",
-        });
-    }
-    None
 }
 
 impl CodexAppServerDriver {

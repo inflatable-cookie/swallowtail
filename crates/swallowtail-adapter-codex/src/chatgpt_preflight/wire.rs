@@ -228,9 +228,15 @@ impl WireAccountUpdatedNotification {
 }
 
 /// Effective fields extracted from `v2/config.rs` `ConfigReadResponse`.
+///
+/// Endpoint URL override values are reduced to booleans at decode time so
+/// custom host URLs are never retained or echoed in diagnostics.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct WireConfigReadResponse {
     pub(crate) model_provider: Option<String>,
+    pub(crate) openai_base_url_override: bool,
+    pub(crate) chatgpt_base_url_override: bool,
+    pub(crate) openai_provider_base_url_override: bool,
 }
 
 impl WireConfigReadResponse {
@@ -242,8 +248,29 @@ impl WireConfigReadResponse {
         if !value.get("origins").is_some_and(Value::is_object) {
             return Err(WireDecodeError::new("origins"));
         }
+        let openai_base_url_override =
+            optional_string(config, "openai_base_url", "config.openai_base_url")?
+                .is_some_and(|url| !url.trim().is_empty());
+        let chatgpt_base_url_override =
+            optional_string(config, "chatgpt_base_url", "config.chatgpt_base_url")?
+                .is_some_and(|url| !url.trim().is_empty());
+        let openai_provider_base_url_override = match config.get("model_providers") {
+            None | Some(Value::Null) => false,
+            Some(Value::Object(providers)) => match providers.get(DEFAULT_OPENAI_PROVIDER) {
+                None | Some(Value::Null) => false,
+                Some(entry) if entry.is_object() => {
+                    optional_string(entry, "base_url", "config.model_providers.openai.base_url")?
+                        .is_some_and(|url| !url.trim().is_empty())
+                }
+                Some(_) => return Err(WireDecodeError::new("config.model_providers.openai")),
+            },
+            Some(_) => return Err(WireDecodeError::new("config.model_providers")),
+        };
         Ok(Self {
             model_provider: optional_string(config, "model_provider", "config.model_provider")?,
+            openai_base_url_override,
+            chatgpt_base_url_override,
+            openai_provider_base_url_override,
         })
     }
 }

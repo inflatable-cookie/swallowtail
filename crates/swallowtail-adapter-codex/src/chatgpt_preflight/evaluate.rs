@@ -10,7 +10,17 @@ use super::{
     CodexAccountFingerprint, CodexAccountPlan, CodexModelCatalogEvidence, CodexPreflightRefusal,
 };
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use swallowtail_core::{ModelId, ReasoningMode};
+
+const USER_IDENTITY_DOMAIN_SEPARATOR: &[u8] = b"swallowtail.codex.chatgpt.user.v1\0";
+
+pub(crate) fn derive_user_digest(user_id: &str) -> [u8; 32] {
+    let mut hasher = Sha256::new();
+    hasher.update(USER_IDENTITY_DOMAIN_SEPARATOR);
+    hasher.update(user_id.as_bytes());
+    hasher.finalize().into()
+}
 
 /// Non-PII account observation produced when `config/read`, `getAuthStatus`,
 /// and `account/read` each individually satisfy the cached-ChatGPT checks.
@@ -19,9 +29,72 @@ use swallowtail_core::{ModelId, ReasoningMode};
 /// (MP-06).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct VerifiedAccountObservation {
+    pub(crate) user_digest: [u8; 32],
     pub(crate) fingerprint: CodexAccountFingerprint,
     pub(crate) plan: CodexAccountPlan,
     pub(crate) effective_provider: String,
+}
+
+/// Checks `config/read` for first-party OpenAI provider and absence of
+/// redirected endpoint URL overrides.
+pub(crate) fn verify_config_provider(
+    config: &WireConfigReadResponse,
+) -> Result<&str, CodexPreflightRefusal> {
+    let effective_provider = config
+        .model_provider
+        .as_deref()
+        .filter(|provider| !provider.trim().is_empty())
+        .unwrap_or(DEFAULT_OPENAI_PROVIDER);
+
+    if effective_provider != DEFAULT_OPENAI_PROVIDER {
+        return Err(CodexPreflightRefusal::NonOpenAiProvider {
+            effective_provider: effective_provider.to_owned(),
+            requires_openai_auth: true,
+        });
+    }
+    if config.openai_base_url_override {
+        return Err(CodexPreflightRefusal::RedirectedProviderEndpoint {
+            field: "openai_base_url",
+        });
+    }
+    if config.chatgpt_base_url_override {
+        return Err(CodexPreflightRefusal::RedirectedProviderEndpoint {
+            field: "chatgpt_base_url",
+        });
+    }
+    if config.openai_provider_base_url_override {
+        return Err(CodexPreflightRefusal::RedirectedProviderEndpoint {
+            field: "model_providers.openai.base_url",
+        });
+    }
+    Ok(effective_provider)
+}
+
+/// Classifies a decisive non-ChatGPT `getAuthStatus.authMethod` when
+/// `account/read` returns an RPC error (for example Bedrock auth under an
+/// OpenAI-auth provider, where Codex `0.179.0` `account_state` returns
+/// `UnsupportedBedrockApiKeyAuth`).
+pub(crate) fn classify_decisive_auth_method_on_account_read_error(
+    auth_status: &WireGetAuthStatusResponse,
+) -> Option<CodexPreflightRefusal> {
+    match auth_status.auth_method {
+        Some(mode @ (WireAuthMode::BedrockApiKey | WireAuthMode::BedrockAccessKeys)) => {
+            Some(CodexPreflightRefusal::NonOpenAiProvider {
+                effective_provider: mode.as_wire().to_owned(),
+                requires_openai_auth: auth_status.requires_openai_auth.unwrap_or(true),
+            })
+        }
+        Some(
+            mode @ (WireAuthMode::ChatgptAuthTokens
+            | WireAuthMode::AgentIdentity
+            | WireAuthMode::PersonalAccessToken
+            | WireAuthMode::Headers),
+        ) => Some(CodexPreflightRefusal::ExternalTokenAuth {
+            observed_mode: mode.as_wire(),
+        }),
+        Some(WireAuthMode::ApiKey) => Some(CodexPreflightRefusal::ApiKeyAuth),
+        Some(WireAuthMode::Chatgpt) | None => None,
+    }
 }
 
 /// Evaluates `config/read` + `getAuthStatus` + `account/read` without
@@ -44,6 +117,7 @@ pub(crate) fn verify_account_preflight(
             requires_openai_auth: account_read.requires_openai_auth,
         });
     }
+    let _ = verify_config_provider(config)?;
 
     if auth_status.requires_openai_auth == Some(false) {
         return Err(CodexPreflightRefusal::ConflictingAuthEvidence {
@@ -53,12 +127,30 @@ pub(crate) fn verify_account_preflight(
 
     let plan = match account_read.account {
         None => {
-            if auth_status.auth_method.is_some() {
-                return Err(CodexPreflightRefusal::ConflictingAuthEvidence {
-                    detail: "getAuthStatus reported an active authMethod while account/read reported unauthenticated",
-                });
-            }
-            return Err(CodexPreflightRefusal::Unauthenticated);
+            // In Codex 0.179.0 (`model-provider/src/provider.rs`), `CodexAuth::Headers`
+            // projects to `account: None` while `getAuthStatus` reports `authMethod: "headers"`.
+            return match auth_status.auth_method {
+                None => Err(CodexPreflightRefusal::Unauthenticated),
+                Some(
+                    mode @ (WireAuthMode::Headers
+                    | WireAuthMode::ChatgptAuthTokens
+                    | WireAuthMode::AgentIdentity
+                    | WireAuthMode::PersonalAccessToken),
+                ) => Err(CodexPreflightRefusal::ExternalTokenAuth {
+                    observed_mode: mode.as_wire(),
+                }),
+                Some(mode @ (WireAuthMode::BedrockApiKey | WireAuthMode::BedrockAccessKeys)) => {
+                    Err(CodexPreflightRefusal::NonOpenAiProvider {
+                        effective_provider: mode.as_wire().to_owned(),
+                        requires_openai_auth: account_read.requires_openai_auth,
+                    })
+                }
+                Some(WireAuthMode::ApiKey | WireAuthMode::Chatgpt) => {
+                    Err(CodexPreflightRefusal::ConflictingAuthEvidence {
+                        detail: "getAuthStatus reported an active authMethod while account/read reported unauthenticated",
+                    })
+                }
+            };
         }
         Some(WireAccount::ApiKey) => {
             return match auth_status.auth_method {
@@ -134,6 +226,7 @@ pub(crate) fn verify_account_preflight(
         return Err(CodexPreflightRefusal::AmbiguousWorkspaceIdentity { plan });
     }
 
+    let user_digest = derive_user_digest(user_id);
     let fingerprint = CodexAccountFingerprint::derive(user_id, workspace_account_id);
     if let Some(expected) = pinned
         && expected != &fingerprint
@@ -145,6 +238,7 @@ pub(crate) fn verify_account_preflight(
     }
 
     Ok(VerifiedAccountObservation {
+        user_digest,
         fingerprint,
         plan,
         effective_provider: effective_provider.to_owned(),
@@ -297,27 +391,41 @@ impl AccountUpdateTracker {
     }
 }
 
+/// Outcome of checking a session's pump-observed `account/updated` state.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum AccountGuardOutcome {
+    /// No `account/updated` or decode failure occurred since the baseline.
+    Clear,
+    /// Same-owner `workspaceRoutingReady` arrived; caller must re-verify before
+    /// proceeding rather than treating it as a hard switch.
+    ReverifyRequired,
+    /// Account certainty was invalidated by a switch or decode failure.
+    Invalidated(CodexPreflightRefusal),
+}
+
 /// Checks whether a session's pump-observed `account/updated` state allows
 /// dispatching another turn.
 pub(crate) fn check_account_guard(
     baseline: AccountUpdateSnapshot,
     current: AccountUpdateSnapshot,
-) -> Result<(), CodexPreflightRefusal> {
+) -> AccountGuardOutcome {
     match current.invalidated {
         Some(AccountUpdateInvalidation::DecodeFailed) => {
-            return Err(CodexPreflightRefusal::AccountUpdateDecodeFailed);
+            return AccountGuardOutcome::Invalidated(
+                CodexPreflightRefusal::AccountUpdateDecodeFailed,
+            );
         }
         Some(AccountUpdateInvalidation::Switched(detail)) => {
-            return Err(CodexPreflightRefusal::AccountChanged { detail });
+            return AccountGuardOutcome::Invalidated(CodexPreflightRefusal::AccountChanged {
+                detail,
+            });
         }
         None => {}
     }
     if current.reverify_required || current.generation != baseline.generation {
-        return Err(CodexPreflightRefusal::AccountChanged {
-            detail: "account/updated perturbed session identity before turn/start",
-        });
+        return AccountGuardOutcome::ReverifyRequired;
     }
-    Ok(())
+    AccountGuardOutcome::Clear
 }
 
 /// Verifies that `thread/start` or `thread/resume` bound the requested provider,

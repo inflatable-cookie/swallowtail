@@ -3,7 +3,9 @@ use super::continuity::{
     supports_exclude_turns, unsupported, validate_attachment_binding,
 };
 use super::{CodexAppServerDriver, validate_session_deadline, validate_workspace_behavior};
-use crate::chatgpt_preflight::{enforce_session_preflight_gate, validate_exact_preflight_version};
+use crate::chatgpt_preflight::{
+    SessionPreflightContext, enforce_session_preflight_gate, validate_exact_preflight_version,
+};
 use crate::rpc::failure;
 use crate::session_access::CodexSessionAccess;
 use crate::session_input::CodexSessionInput;
@@ -89,10 +91,18 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
                 }
             };
             let (connection, task) = if let Some(gate) = self.trusted_chatgpt_gate.as_deref() {
+                let mut probe_params = Value::Object(serde_json::Map::new());
+                access.apply_thread(&mut probe_params);
+                let cwd = probe_params.get("cwd").and_then(Value::as_str);
                 match enforce_session_preflight_gate(
                     gate,
-                    request.request_id(),
-                    model,
+                    SessionPreflightContext {
+                        request_id: request.request_id(),
+                        model,
+                        cwd,
+                        cancellation: None,
+                        deadline: request.deadline(),
+                    },
                     &connection,
                     task,
                     &services,
@@ -205,10 +215,18 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
                 }
             };
             let (connection, task) = if let Some(gate) = self.trusted_chatgpt_gate.as_deref() {
+                let mut probe_params = Value::Object(serde_json::Map::new());
+                access.apply_thread(&mut probe_params);
+                let cwd = probe_params.get("cwd").and_then(Value::as_str);
                 match enforce_session_preflight_gate(
                     gate,
-                    request.request_id(),
-                    model,
+                    SessionPreflightContext {
+                        request_id: request.request_id(),
+                        model,
+                        cwd,
+                        cancellation: None,
+                        deadline: request.deadline(),
+                    },
                     &connection,
                     task,
                     &services,
@@ -324,10 +342,18 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
                 }
             };
             let (connection, task) = if let Some(gate) = self.trusted_chatgpt_gate.as_deref() {
+                let mut probe_params = Value::Object(serde_json::Map::new());
+                access.apply_thread(&mut probe_params);
+                let cwd = probe_params.get("cwd").and_then(Value::as_str);
                 match enforce_session_preflight_gate(
                     gate,
-                    request.request_id(),
-                    model,
+                    SessionPreflightContext {
+                        request_id: request.request_id(),
+                        model,
+                        cwd,
+                        cancellation: None,
+                        deadline: request.deadline(),
+                    },
                     &connection,
                     task,
                     &services,

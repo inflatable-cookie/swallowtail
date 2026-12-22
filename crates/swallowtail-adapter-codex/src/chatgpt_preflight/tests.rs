@@ -360,6 +360,37 @@ fn pump_account_updated_and_decode_failure_block_next_start_turn() {
         )
         .with_account_guard(baseline);
 
+        // Deliver same-owner workspaceRoutingReady through the real RPC pump:
+        // distinguished from hard switch as reverify_required.
+        let routing_ready = serde_json::to_vec(&json!({
+            "method": "account/updated",
+            "params": {
+                "authMode": "chatgpt",
+                "planType": "team",
+                "reason": "workspaceRoutingReady"
+            }
+        }))
+        .expect("json");
+        connection
+            .dispatch(&routing_ready)
+            .await
+            .expect("dispatch ok");
+
+        let turn_req0 = TurnRequest::new(
+            RuntimeTurnId::new("turn-blocked-reverify").expect("turn id"),
+            OperationContent::new("Must reverify before turn/start").expect("content"),
+        );
+        let err0 = handle
+            .start_turn(turn_req0, services.clone())
+            .await
+            .err()
+            .expect("workspaceRoutingReady requires re-verification before turn/start");
+        assert_eq!(
+            err0.diagnostic().code(),
+            "swallowtail.codex.preflight.reverify_required"
+        );
+        assert!(process.written_stdin().is_empty());
+
         // Deliver an account/updated switch through the real RPC pump dispatch.
         let switched = serde_json::to_vec(&json!({
             "method": "account/updated",

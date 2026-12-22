@@ -1,5 +1,5 @@
 use super::{CodexSessionHandle, CodexTurnHandle, TurnCancellation};
-use crate::chatgpt_preflight::check_account_guard;
+use crate::chatgpt_preflight::{AccountGuardOutcome, check_account_guard};
 use crate::process_close::close_budget;
 use crate::registered_tools::CodexRegisteredTurn;
 use crate::rpc::{RpcConnection, failure};
@@ -77,8 +77,18 @@ impl InteractiveSessionHandle for CodexSessionHandle {
             services.require_execution_host(self.resume_binding.execution_host_id())?;
             validate_turn_request(&request, self.runtime.deadline_planned, &services)?;
             if let Some(baseline) = self.account_guard {
-                check_account_guard(baseline, self.connection.account_update_snapshot())
-                    .map_err(|refusal| failure(refusal.diagnostic_code(), refusal.summary()))?;
+                match check_account_guard(baseline, self.connection.account_update_snapshot()) {
+                    AccountGuardOutcome::Clear => {}
+                    AccountGuardOutcome::ReverifyRequired => {
+                        return Err(failure(
+                            "swallowtail.codex.preflight.reverify_required",
+                            "Codex account/updated workspaceRoutingReady requires re-verification before turn/start",
+                        ));
+                    }
+                    AccountGuardOutcome::Invalidated(refusal) => {
+                        return Err(failure(refusal.diagnostic_code(), refusal.summary()));
+                    }
+                }
             }
             let runtime_id = request.turn_id().clone();
             let provider_thread_id = self

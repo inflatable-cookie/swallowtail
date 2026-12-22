@@ -37,8 +37,15 @@ All 11 original cases passed on Linux x64 and Darwin arm64 at checkout
 ([run](https://github.com/inflatable-cookie/swallowtail/actions/runs/51146748534)).
 Its restricted case started from the projection. That case now starts from the
 raw project and requires an empty tool list.
-[PR 763](https://github.com/inflatable-cookie/swallowtail/pull/763) links the
-receipts for the current fixture. Artifacts expire after seven days.
+The [paired #439 receipts](claude-agent-sdk-trusted-boundary-439.json) preserve
+the sanitized observations from
+[run 51168588169](https://github.com/inflatable-cookie/swallowtail/actions/runs/51168588169)
+at checkout `3033fafbbf928cdd0cae383efc2d2381421a67d9`. Both archive SHA-256
+digests matched the forge metadata. Both original `0.3.337` controls started
+from the raw project, advertised an empty tool inventory, showed no selected
+contents, recorded no effects and exited cleanly. The separate
+`0.3.317` / `2.1.317` control had an empty tool inventory and no project,
+skill or reference content at its endpoint on either platform.
 
 | Case | Original pair result |
 | --- | --- |
@@ -61,8 +68,6 @@ Parent, user, local and sibling decoys were absent from every projected case.
   hook, launch must fail closed.
 - The gate does not cover settings hooks. The project's own settings must stay
   out of the native configuration root.
-- Working in the real project is unsolved. The projection must be cwd for
-  instructions to load, so project reads and edits need their own root policy.
 - The gate checks a file before native opens it. The host must keep the
   projection immutable between those steps.
 - Approval authorizes a Bash command; it does not confine it. A process
@@ -77,3 +82,45 @@ Parent, user, local and sibling decoys were absent from every projected case.
 The fixture pins these limitations as exact expectations. A changed result
 fails the proof. Candidate requirements are checked separately, so an edited
 expectation cannot admit a leak.
+
+## Leased checkout experiment
+
+The #449 fixture uses one session from the isolated projection. It requires
+the instruction, passive skill and a Read of the skill's relative reference
+before the scripted endpoint requests host work. The blocking hook admits
+only projected Skill and Read requests and the three tools on the explicit
+stdio server. It checks the reference against the projection’s admitted files.
+Native process, edit and shell tools are absent from the advertised inventory.
+The synthetic project's hooks, settings and MCP decoy are present in the
+lease. The projection admits only instructions and passive skill files.
+
+The stdio host owns a distinct, committed synthetic Git checkout. It reads a
+single fixed fixture file and takes an immutable snapshot before the
+simulated approval decision. The grant covers one request, exact content and
+the captured file identity. A second check after the decision precedes
+atomic replacement. The approval record and pending observation precede
+the effect record. The endpoint requires a draft, a revision that retains it,
+and a result from the fixed `check-draft` CLI. Replays, a wrong lease, an
+out-of-lease path, a symlink retarget, a stale decision, denial and cancellation
+leave the last revision in place.
+
+The fake uses the same host and carrier and simulates native discovery and
+hook delivery. The hosted workflow runs the same sequence with the frozen
+original pair against an owned, scripted loopback endpoint. Host approval,
+cancellation and invalidation are injected controls in both modes. This
+exercise covers the captured late host decision and the precommit retarget
+check. The host holds exclusive control of the checkout during each
+synchronous commit and keeps the projection immutable during native reads.
+Host action cancellation in this experiment is distinct from the SDK turn
+cancellation exercised by the prepared lifecycle fixture. The host fixes
+the CLI path, arguments and cwd. The conclusions apply to the fixture and
+pinned artifacts.
+
+In the first [Linux original job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51181982795/job/158078562181),
+the endpoint sent a relative file path and native presented an absolute path
+to the hook. The session completed the host sequence and exited cleanly.
+The receipt check failed because it expected the fake's relative hook input.
+Artifact `17600980069` matched archive SHA-256
+`bb803c4f0e319f589a5398ff0ffa41fd59a33c19ce31c2e82947e0d547675ad0`.
+The revised assertion requires the exact projected file in either form
+and pins the input form per execution mode.

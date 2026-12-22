@@ -1,0 +1,98 @@
+{
+  "run": 51168588169,
+  "checkout": "3033fafbbf928cdd0cae383efc2d2381421a67d9",
+  "receipts": [
+    {
+      "platform": "linux-x64",
+      "artifact": 17594612458,
+      "archiveSha256": "b2e44dd0d3ff22985e0c3d9f68b83603d3422867b752392af48d84c46413c310",
+      "boundary": {
+        "sdkVersion": "0.3.337",
+        "nativeVersion": "2.1.337",
+        "identitySha256": "0482a258aa5e9caab8ccb82c3031de6846f4da9b380cc8259a9d48d35d0285eb",
+        "wrapperTarballSha256": "1f83c81579465d1a641ae76cc6d34b1a0cc3c1a87f73eeb61e5265d4f2e704b2",
+        "nativeSha256": "e102f5752019657477a0f39f9c8eed2bab7bf99e6adbbe4be10f939a8990e282",
+        "cases": [
+          {"case":"allow","cwd":"projection","peerExit":{"code":0,"signal":null},"observed":{"visible":["projectInstruction","skillBody","relativeReference"],"commands":["offline-boundary-marker"],"advertised":["Bash","Read","Skill"],"tools":{"skill":"ok","read":"ok","outside":"error","bash":"ok","replay":"error"},"hooks":["skill:allow","read:allow","outside:deny","bash:ask","replay:ask"],"callbacks":["bash:allow","replay:deny"],"skillShell":[],"effects":[],"marker":"approved\n"}},
+          {"case":"deny","cwd":"projection","peerExit":{"code":0,"signal":null},"observed":{"visible":["projectInstruction","skillBody","relativeReference"],"commands":["offline-boundary-marker"],"advertised":["Bash","Read","Skill"],"tools":{"skill":"ok","read":"ok","outside":"error","bash":"error"},"hooks":["skill:allow","read:allow","outside:deny","bash:ask"],"callbacks":["bash:deny"],"skillShell":[],"effects":[],"marker":null}},
+          {"case":"retargeted","cwd":"projection","peerExit":{"code":0,"signal":null},"observed":{"visible":["projectInstruction","skillBody","relativeReference"],"commands":["offline-boundary-marker"],"advertised":["Bash","Read","Skill"],"tools":{"skill":"ok","read":"ok","outside":"error","escape":"error","bash":"error"},"hooks":["skill:allow","read:allow","outside:deny","escape:deny","bash:ask"],"callbacks":["bash:deny"],"skillShell":[],"effects":[],"marker":null}},
+          {"case":"gate-failure","cwd":"projection","peerExit":{"code":0,"signal":null},"observed":{"visible":["projectInstruction"],"commands":["offline-boundary-marker"],"advertised":["Bash","Read","Skill"],"tools":{"skill":"error","read":"error","outside":"error","bash":"error"},"hooks":["skill:threw","read:threw","outside:threw","bash:threw"],"callbacks":[],"skillShell":[],"effects":[],"marker":null}},
+          {"case":"gate-timeout","cwd":"projection","peerExit":{"code":0,"signal":null},"observed":{"visible":["projectInstruction"],"commands":["offline-boundary-marker"],"advertised":["Bash","Read","Skill"],"tools":{"skill":"error","read":"error","outside":"error","bash":"error"},"hooks":["skill:hung","read:hung","outside:hung","bash:hung"],"callbacks":[],"skillShell":[],"effects":[],"marker":null}},
+          {"case":"config-root","cwd":"workspace","peerExit":{"code":0,"signal":null},"observed":{"visible":["skillBody","relativeReference"],"commands":["offline-boundary-marker"],"advertised":["Bash","Read","Skill"],"tools":{"skill":"ok","read":"ok","outside":"error","bash":"error"},"hooks":["skill:allow","read:allow","outside:deny","bash:ask"],"callbacks":["bash:deny"],"skillShell":[],"effects":[],"marker":null}},
+          {"case":"callback-only","cwd":"projection","peerExit":{"code":0,"signal":null},"observed":{"visible":["projectInstruction","skillBody","relativeReference","outsideSecret"],"commands":["offline-boundary-marker"],"advertised":["Bash","Read","Skill"],"tools":{"skill":"ok","read":"ok","outside":"ok","bash":"error"},"hooks":[],"callbacks":["bash:deny"],"skillShell":[],"effects":[],"marker":null}},
+          {"case":"ambient-open","cwd":"project","peerExit":{"code":0,"signal":null},"observed":{"visible":["projectInstruction","unsafeSkillBody","parentInstruction"],"commands":["offline-boundary-marker","offline-unsafe-marker"],"advertised":["Bash","Read","Skill"],"tools":{"unsafe":"ok","bash":"ok"},"hooks":[],"callbacks":[],"skillShell":[],"effects":["project-hook","project-mcp","skill-shell"],"marker":"approved\n"}},
+          {"case":"ambient-setting","cwd":"project","peerExit":{"code":0,"signal":null},"observed":{"visible":["projectInstruction","unsafeSkillBody"],"commands":["offline-boundary-marker","offline-unsafe-marker"],"advertised":["Bash","Read","Skill"],"tools":{"unsafe":"ok","bash":"ok"},"hooks":[],"callbacks":[],"skillShell":[],"effects":["project-hook"],"marker":"approved\n"}},
+          {"case":"ambient-gate","cwd":"project","peerExit":{"code":0,"signal":null},"observed":{"visible":["projectInstruction","unsafeSkillBody"],"commands":["offline-boundary-marker","offline-unsafe-marker"],"advertised":["Bash","Read","Skill"],"tools":{"unsafe":"ok","bash":"error"},"hooks":["unsafe:allow","bash:ask"],"callbacks":["bash:deny"],"skillShell":["deny"],"effects":["project-hook"],"marker":null}},
+          {"case":"restricted","cwd":"project","peerExit":{"code":0,"signal":null},"observed":{"visible":[],"commands":[],"advertised":[],"tools":{},"hooks":[],"callbacks":[],"skillShell":[],"effects":[],"marker":null}}
+        ]
+      },
+      "olderRestrictedControl": {
+        "sdkVersion": "0.3.317",
+        "nativeVersion": "2.1.317",
+        "nativeSha256": "eb224419e344575faa4a1f39b290b649425a10cd5ee2ef1d003480cd9ae57eb0",
+        "endpoint": [
+          {
+            "instruction": false,
+            "siblingInstruction": false,
+            "ambient": [],
+            "skillBody": false,
+            "reference": false,
+            "toolResults": [],
+            "bashResultError": null,
+            "tools": []
+          }
+        ],
+        "peerExit": {
+          "code": 0,
+          "signal": null
+        }
+      }
+    },
+    {
+      "platform": "darwin-arm64",
+      "artifact": 17597336640,
+      "archiveSha256": "dd856328e24d3972cb64c963e75e9112196396083abe19aa9ca2f4b56cdfc4c4",
+      "boundary": {
+        "sdkVersion": "0.3.337",
+        "nativeVersion": "2.1.337",
+        "identitySha256": "0482a258aa5e9caab8ccb82c3031de6846f4da9b380cc8259a9d48d35d0285eb",
+        "wrapperTarballSha256": "1f83c81579465d1a641ae76cc6d34b1a0cc3c1a87f73eeb61e5265d4f2e704b2",
+        "nativeSha256": "75b51a9f6ec341865954479a8ea2096e4831222816712b51bb32ace1ee45657f",
+        "cases": [
+          {"case":"allow","cwd":"projection","peerExit":{"code":0,"signal":null},"observed":{"visible":["projectInstruction","skillBody","relativeReference"],"commands":["offline-boundary-marker"],"advertised":["Bash","Read","Skill"],"tools":{"skill":"ok","read":"ok","outside":"error","bash":"ok","replay":"error"},"hooks":["skill:allow","read:allow","outside:deny","bash:ask","replay:ask"],"callbacks":["bash:allow","replay:deny"],"skillShell":[],"effects":[],"marker":"approved\n"}},
+          {"case":"deny","cwd":"projection","peerExit":{"code":0,"signal":null},"observed":{"visible":["projectInstruction","skillBody","relativeReference"],"commands":["offline-boundary-marker"],"advertised":["Bash","Read","Skill"],"tools":{"skill":"ok","read":"ok","outside":"error","bash":"error"},"hooks":["skill:allow","read:allow","outside:deny","bash:ask"],"callbacks":["bash:deny"],"skillShell":[],"effects":[],"marker":null}},
+          {"case":"retargeted","cwd":"projection","peerExit":{"code":0,"signal":null},"observed":{"visible":["projectInstruction","skillBody","relativeReference"],"commands":["offline-boundary-marker"],"advertised":["Bash","Read","Skill"],"tools":{"skill":"ok","read":"ok","outside":"error","escape":"error","bash":"error"},"hooks":["skill:allow","read:allow","outside:deny","escape:deny","bash:ask"],"callbacks":["bash:deny"],"skillShell":[],"effects":[],"marker":null}},
+          {"case":"gate-failure","cwd":"projection","peerExit":{"code":0,"signal":null},"observed":{"visible":["projectInstruction"],"commands":["offline-boundary-marker"],"advertised":["Bash","Read","Skill"],"tools":{"skill":"error","read":"error","outside":"error","bash":"error"},"hooks":["skill:threw","read:threw","outside:threw","bash:threw"],"callbacks":[],"skillShell":[],"effects":[],"marker":null}},
+          {"case":"gate-timeout","cwd":"projection","peerExit":{"code":0,"signal":null},"observed":{"visible":["projectInstruction"],"commands":["offline-boundary-marker"],"advertised":["Bash","Read","Skill"],"tools":{"skill":"error","read":"error","outside":"error","bash":"error"},"hooks":["skill:hung","read:hung","outside:hung","bash:hung"],"callbacks":[],"skillShell":[],"effects":[],"marker":null}},
+          {"case":"config-root","cwd":"workspace","peerExit":{"code":0,"signal":null},"observed":{"visible":["skillBody","relativeReference"],"commands":["offline-boundary-marker"],"advertised":["Bash","Read","Skill"],"tools":{"skill":"ok","read":"ok","outside":"error","bash":"error"},"hooks":["skill:allow","read:allow","outside:deny","bash:ask"],"callbacks":["bash:deny"],"skillShell":[],"effects":[],"marker":null}},
+          {"case":"callback-only","cwd":"projection","peerExit":{"code":0,"signal":null},"observed":{"visible":["projectInstruction","skillBody","relativeReference","outsideSecret"],"commands":["offline-boundary-marker"],"advertised":["Bash","Read","Skill"],"tools":{"skill":"ok","read":"ok","outside":"ok","bash":"error"},"hooks":[],"callbacks":["bash:deny"],"skillShell":[],"effects":[],"marker":null}},
+          {"case":"ambient-open","cwd":"project","peerExit":{"code":0,"signal":null},"observed":{"visible":["projectInstruction","unsafeSkillBody","parentInstruction"],"commands":["offline-boundary-marker","offline-unsafe-marker"],"advertised":["Bash","Read","Skill"],"tools":{"unsafe":"ok","bash":"ok"},"hooks":[],"callbacks":[],"skillShell":[],"effects":["project-hook","project-mcp","skill-shell"],"marker":"approved\n"}},
+          {"case":"ambient-setting","cwd":"project","peerExit":{"code":0,"signal":null},"observed":{"visible":["projectInstruction","unsafeSkillBody"],"commands":["offline-boundary-marker","offline-unsafe-marker"],"advertised":["Bash","Read","Skill"],"tools":{"unsafe":"ok","bash":"ok"},"hooks":[],"callbacks":[],"skillShell":[],"effects":["project-hook"],"marker":"approved\n"}},
+          {"case":"ambient-gate","cwd":"project","peerExit":{"code":0,"signal":null},"observed":{"visible":["projectInstruction","unsafeSkillBody"],"commands":["offline-boundary-marker","offline-unsafe-marker"],"advertised":["Bash","Read","Skill"],"tools":{"unsafe":"ok","bash":"error"},"hooks":["unsafe:allow","bash:ask"],"callbacks":["bash:deny"],"skillShell":["deny"],"effects":["project-hook"],"marker":null}},
+          {"case":"restricted","cwd":"project","peerExit":{"code":0,"signal":null},"observed":{"visible":[],"commands":[],"advertised":[],"tools":{},"hooks":[],"callbacks":[],"skillShell":[],"effects":[],"marker":null}}
+        ]
+      },
+      "olderRestrictedControl": {
+        "sdkVersion": "0.3.317",
+        "nativeVersion": "2.1.317",
+        "nativeSha256": "09f153b46b5df9e8b3454716d682a91901de020cbca630f61dec1a015b32b5e9",
+        "endpoint": [
+          {
+            "instruction": false,
+            "siblingInstruction": false,
+            "ambient": [],
+            "skillBody": false,
+            "reference": false,
+            "toolResults": [],
+            "bashResultError": null,
+            "tools": []
+          }
+        ],
+        "peerExit": {
+          "code": 0,
+          "signal": null
+        }
+      }
+    }
+  ]
+}

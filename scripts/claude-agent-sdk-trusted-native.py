@@ -35,6 +35,11 @@ BOUNDARY_SPEC = importlib.util.spec_from_file_location(
 )
 BOUNDARY = importlib.util.module_from_spec(BOUNDARY_SPEC)
 BOUNDARY_SPEC.loader.exec_module(BOUNDARY)
+LEASE_SPEC = importlib.util.spec_from_file_location(
+    "trusted_lease", ROOT / "scripts/claude-agent-sdk-trusted-lease.py"
+)
+LEASE = importlib.util.module_from_spec(LEASE_SPEC)
+LEASE_SPEC.loader.exec_module(LEASE)
 
 
 def case_limits():
@@ -387,16 +392,20 @@ def case(
     workspace_mode=None,
     boundary_mode=None,
     boundary_mutation=None,
+    lease_mode=None,
 ):
     if expect_reuse_refusal and not owned_fake:
         raise ValueError("missing terminal fixture is owned-only")
     workspace_environment = (
         workspace_original_environment()
-        if workspace_mode in ("wrapper", "native") or boundary_mode == "native"
+        if workspace_mode in ("wrapper", "native")
+        or "native" in (boundary_mode, lease_mode)
         else {}
     )
     prefix = (
-        f"boundary-{boundary_mode}-"
+        f"lease-{lease_mode}-"
+        if lease_mode
+        else f"boundary-{boundary_mode}-"
         if boundary_mode
         else f"workspace-{workspace_mode}-"
         if workspace_mode
@@ -412,7 +421,7 @@ def case(
     home.mkdir()
     if not boundary_mode:
         workspace.mkdir()
-    if workspace_mode or boundary_mode:
+    if workspace_mode or boundary_mode or lease_mode:
         (root / "tmp").mkdir()
     effect = home / "owned-effect.txt"
     settings = {"permissions": {"denyInsteadOfPrompting": True}}
@@ -433,7 +442,13 @@ def case(
     server.daemon_threads = False
     server.requests, server.effect, server.case = [], effect, name
     server.scripted_reply = (
-        BOUNDARY.reply if boundary_mode else workspace_reply if workspace_mode else None
+        LEASE.reply
+        if lease_mode
+        else BOUNDARY.reply
+        if boundary_mode
+        else workspace_reply
+        if workspace_mode
+        else None
     )
     server.boundary_root = root
     server.workspace_requests = []
@@ -523,6 +538,15 @@ def case(
             command += [str(sdk), str(native)]
         elif boundary_mutation:
             environment["BOUNDARY_FAKE_MUTATION"] = boundary_mutation
+    if lease_mode:
+        command = [
+            str(node),
+            str(ROOT / "scripts/claude-agent-sdk-trusted-lease-proof.mjs"),
+            str(root),
+        ]
+        if lease_mode == "native":
+            environment.update(workspace_environment)
+            command += [str(sdk), str(native)]
     if platform.system() == "Darwin":
         command = [
             "/usr/bin/sandbox-exec",
@@ -539,7 +563,7 @@ def case(
             process = subprocess.Popen(
                 command,
                 env=environment,
-                cwd=root if boundary_mode else workspace,
+                cwd=root if boundary_mode or lease_mode else workspace,
                 stdout=output,
                 stderr=error,
                 start_new_session=True,
@@ -599,7 +623,7 @@ def case(
             case=name,
             lifecycle=lifecycle,
         )
-        if workspace_mode or boundary_mode:
+        if workspace_mode or boundary_mode or lease_mode:
             result["workspaceRequests"] = server.workspace_requests
         return result
     finally:
@@ -1155,6 +1179,33 @@ def boundary_originals(manifest, results, failures, work):
     )
 
 
+def lease_originals(manifest, results, failures, work):
+    row = next(row for row in manifest["tuples"] if row["sdk_version"] == LEASE.VERSION)
+    results["lease"] = {
+        "sdkVersion": row["sdk_version"],
+        "nativeVersion": row["native_version"],
+        "nativeSha256": row["binary_sha256"],
+        "cases": [],
+    }
+    for mode in ("fake", "native"):
+        try:
+            receipt = LEASE.run(
+                case, Path(row["root"]), row, Path(manifest["nodePath"]), mode
+            )
+        except (OSError, RuntimeError, ValueError) as error:
+            receipt = {"mode": mode, "failure": str(error)[:4096]}
+        results["lease"]["cases"].append(receipt)
+        if "failure" in receipt:
+            failures.append(
+                (LEASE.VERSION, "lease-" + mode, "lease", receipt["failure"])
+            )
+        results["failures"] = failures
+        (work / "result.json").write_text(json.dumps(results, indent=2) + "\n")
+        print("Leased checkout " + mode + ": " + json.dumps(receipt), flush=True)
+        if "failure" in receipt:
+            break
+
+
 def originals(work, inside=False):
     if os.environ.get("GITHUB_ACTIONS") != "true":
         raise ValueError("originals run only on disposable GitHub runners")
@@ -1239,6 +1290,7 @@ def originals(work, inside=False):
             Path(row["root"]), row, Path(manifest["nodePath"]), work, results, failures
         )
         boundary_originals(manifest, results, failures, work)
+        lease_originals(manifest, results, failures, work)
     for row in manifest["tuples"]:
         version = row["sdk_version"]
         for driver, name, lifecycle in qualification_cases(scope, target, version):
@@ -1362,7 +1414,7 @@ def main():
     if args.inside or os.environ.get("SDK240_TRUSTED_ORIGINAL") == "1":
         work = args.work or Path(os.environ["SDK240_TRUSTED_WORK"])
         return originals(work.resolve(), args.inside)
-    # The two owned suites share no state, so run them side by side.
+    # The owned suites share no state, so run them side by side.
     suites = [
         subprocess.Popen(
             [
@@ -1371,7 +1423,7 @@ def main():
                 str(ROOT / f"scripts/tests/claude-agent-sdk-trusted-{name}.py"),
             ]
         )
-        for name in ("native", "boundary")
+        for name in ("native", "boundary", "lease")
     ]
     codes = [process.wait() for process in suites]
     return 1 if any(codes) else 0

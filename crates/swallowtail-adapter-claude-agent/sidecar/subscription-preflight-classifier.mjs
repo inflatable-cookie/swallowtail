@@ -5,8 +5,8 @@
 // asset (`claude-agent-sdk-sidecar.mjs`) in a later integration step.
 //
 // Contract summary (frozen @anthropic-ai/claude-agent-sdk 0.3.284..=0.3.337):
-// - Requires first-party `AccountInfo` and a fresh, host-verified delegated
-//   Claude plan login for the exact launch and account at open and resume.
+// - Requires first-party `AccountInfo` and fresh provider-backed evidence of
+//   Claude plan auth for the exact launch, with account continuity on resume.
 // - An optional `system/init` source can disqualify, but arrives too late in
 //   streaming input to provide pre-prompt evidence.
 // - Never reads, logs, stores, or reflects `email`, `organization`, or any raw
@@ -19,7 +19,7 @@
 //   API key, even for bearer-token or third-party auth) and from the five
 //   legacy `ApiKeySource` values current CLIs never emit on that surface.
 // - Ignores subscription labels, allowance and account-managed credit state.
-//   The SDK's open strings cannot furnish the host's login verification.
+//   The SDK's open strings cannot furnish that verification.
 
 export const CLASSIFIER_CONTRACT_VERSION = "swallowtail-claude-subscription-preflight-v2";
 
@@ -212,11 +212,12 @@ function evaluateDelegatedAuth(verification, phase, evidence) {
 }
 
 /**
- * Bounded projection from the trusted host caller. The host correlates the
- * actual native login with the exact launch, the current delegated lease's
- * scope, reference and audience, and the selected account (the bound account
- * on resume). Reverify for each launch. Never construct this from AccountInfo,
- * prepared request data, an opaque lease alone, or a previous decision.
+ * Bounded result of correlating supported native evidence on this query with
+ * the delegated lease's scope, reference and audience. On resume the
+ * provider must also establish continuity with the account bound at open.
+ * The qualified SDK has no producer for this evidence. Fixtures use this
+ * input to exercise the policy. AccountInfo, a host assertion, an opaque
+ * lease alone, or a previous decision cannot supply this value.
  *
  * @typedef {object} DelegatedAuthVerification
  * @property {"open" | "resume"} phase

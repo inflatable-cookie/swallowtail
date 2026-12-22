@@ -123,7 +123,7 @@ fn classifier_source_is_self_contained_nonsecret_and_single_asset_ready() {
 
 #[test]
 fn unverified_first_party_subscription_labels_refuse_closed_at_open_and_resume() {
-    // Plausible SDK labels cannot stand in for the host verification.
+    // Plausible SDK labels cannot establish the effective auth on this query.
     let mut cases = Vec::new();
     for phase in ["open", "resume"] {
         for plan in ["pro", "max", "team", "enterprise", "free", "custom_tier"] {
@@ -527,7 +527,7 @@ fn missing_malformed_inherited_and_legacy_no_key_inputs_fail_closed() {
             "api_provider_unrecognized",
             "uncertain",
         ),
-        // The backend and ambiguous source labels cannot stand in for host verification.
+        // The backend and ambiguous source labels leave query auth unverified.
         (
             json!({ "account": { "apiProvider": "firstParty" } }),
             "delegated_auth_missing",

@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-09-04
+Updated: 2026-12-22
 
 ## Purpose
 
@@ -186,6 +186,50 @@ For Codex app-server, the initial exact mapping is:
 | provider network | denied | denied |
 | approval policy | `never` | `never` |
 | undeclared requests | reject | reject except declared observe-and-stop extensions |
+
+### Codex command and file approval target
+
+Tom's target is trusted repository authoring through both Claude Agent SDK and
+ChatGPT-backed Codex app-server. The Codex profiles above keep approval at
+`never`. Their fake app-server fixtures exercise refusal, cancellation,
+correlation, stale replies, and simulated ordinary work. The fixture shell and
+file edit run in a disposable directory and supply no Codex sandbox evidence.
+
+In Codex 0.174.0 and 0.179.0, `accept` maps to `ReviewDecision::Approved` for
+the pending action. Command approval can cover an already escalated command or
+a network request. `availableDecisions` lists the choices the client may present
+and can be absent. Seeing `accept` in that list gives no guarantee about the
+sandbox or network on the attempt. The reply uses the original JSON-RPC request
+ID, including its scalar type. Codex routes the pending command decision to the
+event turn and `approvalId` when present, falling back to `itemId`. File approval
+routes to the pending patch's `itemId`. Its request has no `availableDecisions`
+and carries no patch body or effective sandbox. The patch approval path passes
+`grantRoot: null` in both versions. A non-null `grantRoot` asks for a session-long
+write root and must be refused for bounded workspace access.
+[0.174.0 protocol](https://github.com/openai/codex/blob/2d42293d1d32079068f1e4ed8aa70fdbf146ec01/codex-rs/app-server-protocol/src/protocol/v2/item.rs),
+[0.179.0 protocol](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server-protocol/src/protocol/v2/item.rs),
+[0.179.0 response handlers](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server/src/bespoke_event_handling.rs#L1994-L2115),
+[0.179.0 patch approval](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/core/src/tools/approvals.rs#L934-L974).
+
+The 0.174.0 retry path can carry a human or hook decision into a retry with the
+sandbox removed. In 0.179.0 a sandboxed command requires a fresh decision before
+an unsandboxed retry, using a distinct `approvalId` on the same item. The same
+patch or an already escalated command can still reuse approval under the retry
+conditions. A fresh decision therefore identifies a separate action without
+establishing that action's containment.
+[0.174.0 retry](https://github.com/openai/codex/blob/2d42293d1d32079068f1e4ed8aa70fdbf146ec01/codex-rs/core/src/tools/orchestrator.rs#L457-L522),
+[0.179.0 retry](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/core/src/tools/orchestrator.rs#L455-L519).
+
+Bounded opt-in is blocked on exact-route evidence that one decision covers an
+immutable command or patch and that the executor retains the one leased root,
+denied network, and the same sandbox on every attempt. The decision would have
+to bind the live session, turn, item, typed request ID and any `approvalId`, be
+consumed once, and expire on resolution, cancellation or turn close. Reject
+unknown scope, unsandboxed execution, additional permissions, root widening,
+network approval, policy amendments and session grants. The approval envelopes
+in these releases do not establish the required authority for either method.
+
+### Other provider mappings
 
 For attached OpenCode HTTP on the v2 server:
 

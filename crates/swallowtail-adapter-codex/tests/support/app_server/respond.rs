@@ -1,5 +1,8 @@
 impl ScriptedAppServerHandle {
 fn respond(&self, message: &serde_json::Value) {
+        if let Some(fixture) = &self.state.approval_fixture {
+            fixture.record_reply(message);
+        }
         if message.get("result").is_some() {
             let provider_id = message.get("id").and_then(serde_json::Value::as_str);
             if provider_id == Some("callback-900")
@@ -262,6 +265,10 @@ fn respond(&self, message: &serde_json::Value) {
                         "turn": {"id": "turn-provider-1", "items": [], "status": "inProgress"}
                     }
                 }));
+                if let Some(fixture) = &self.state.approval_fixture {
+                    fixture.start(self, &thread_id);
+                    return;
+                }
                 match self.mode {
                     AppServerMode::CompleteTurn => self.complete_turn("completed"),
                     AppServerMode::FailedTurn => self.complete_turn("failed"),
@@ -412,6 +419,9 @@ fn respond(&self, message: &serde_json::Value) {
                 }
             }
             ("turn/interrupt", Some(id)) => {
+                if let Some(fixture) = &self.state.approval_fixture {
+                    fixture.interrupt(&self.state, &message["params"]);
+                }
                 self.state.push(serde_json::json!({"id": id, "result": {}}));
                 self.complete_turn("interrupted");
             }

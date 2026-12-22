@@ -38,7 +38,7 @@ fn driver() -> CodexAppServerDriver {
 }
 
 struct FixtureWorkingResource {
-    root: Option<&'static str>,
+    root: Option<String>,
     cleanup: CleanupOutcome,
 }
 
@@ -50,7 +50,7 @@ impl WorkingResourceService for FixtureWorkingResource {
         access: ResourceAccess,
         representation: ResourceRepresentation,
     ) -> BoxFuture<'static, Result<ResourceLease, RuntimeFailure>> {
-        let root = self.root;
+        let root = self.root.clone();
         Box::pin(async move {
             let lease = ResourceLease::operation_scoped(scope, reference, access, representation);
             Ok(match root {
@@ -82,13 +82,13 @@ impl WorkingResourceService for FixtureWorkingResource {
     }
 }
 
-fn host_services_with_root(process: Arc<ScriptedAppServer>, root: &'static str) -> HostServices {
+pub(super) fn host_services_with_root(process: Arc<ScriptedAppServer>, root: &str) -> HostServices {
     host_services_for(
         ExecutionHostId::new("host.local").expect("host id is valid"),
         process,
     )
     .with_working_resource(Arc::new(FixtureWorkingResource {
-        root: Some(root),
+        root: Some(root.to_owned()),
         cleanup: CleanupOutcome::Clean,
     }))
 }
@@ -133,7 +133,7 @@ fn resumed_thread_mismatch_preserves_the_workspace_release_failure() {
         "Workspace release failed",
     ));
     let services = host_services(process).with_working_resource(Arc::new(FixtureWorkingResource {
-        root: Some("/private/fixture/workspace"),
+        root: Some("/private/fixture/workspace".to_owned()),
         cleanup: cleanup.clone(),
     }));
     let plan = bounded_workspace_plan();

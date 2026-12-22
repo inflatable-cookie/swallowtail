@@ -3,8 +3,13 @@
 
 use super::evaluate::{verify_effective_thread_binding, verify_resume_drift};
 use super::wire::WireThreadEffectiveResponse;
-use super::{CodexAccountFingerprint, CodexPreflightRefusal, TrustedChatgptGate};
+use super::{
+    CodexAccountFingerprint, CodexAccountPlan, CodexChatgptPreflightOutcome,
+    CodexChatgptPreflightRequest, CodexPreflightBlocker, CodexPreflightRefusal,
+    SessionPreflightContext, TrustedChatgptGate, enforce_session_preflight_gate,
+};
 use crate::CodexAppServerDriver;
+use crate::app_server::InitBound;
 use crate::preflight_fixture::{app_server_plan_for_version, bounded_workspace_plan_for};
 use crate::process_close::AppServerTask;
 use crate::rpc::RpcConnection;
@@ -22,11 +27,11 @@ use swallowtail_core::{
     InstanceTargetRef, ReasoningMode, SessionRef,
 };
 use swallowtail_runtime::{
-    BoxFuture, CleanupOutcome, EnvironmentRef, HostServices, InteractiveSessionDriver,
-    InteractiveSessionHandle, OpenSessionRequest, OperationContent, ProcessExit, ProcessHandle,
-    ProcessInputChunk, ProcessOutputChunk, ProcessOutputStream, ProcessRequest, ProcessService,
-    RequestId, ResumeSessionRequest, RuntimeFailure, RuntimeSessionId, RuntimeTurnId, ScopeId,
-    SessionOptions, SessionResumeBinding, TurnRequest, WorkingResourceRef,
+    BoxFuture, CleanupOutcome, Deadline, EnvironmentRef, HostServices, InteractiveSessionDriver,
+    InteractiveSessionHandle, MonotonicInstant, OpenSessionRequest, OperationContent, ProcessExit,
+    ProcessHandle, ProcessInputChunk, ProcessOutputChunk, ProcessOutputStream, ProcessRequest,
+    ProcessService, RequestId, ResumeSessionRequest, RuntimeFailure, RuntimeSessionId,
+    RuntimeTurnId, ScopeId, SessionOptions, SessionResumeBinding, TurnRequest, WorkingResourceRef,
 };
 use swallowtail_testkit::{
     FakeClock, FakeTaskService, RecordingHostServices, RecordingOutcome, ScriptedProcess,
@@ -39,12 +44,14 @@ struct GateServerState {
     closed: AtomicBool,
     forced: AtomicBool,
     waited: AtomicBool,
-    auth_method: &'static str,
+    config: Value,
+    auth_status: Value,
+    account: Value,
     listed_model: String,
 }
 
 impl GateServerState {
-    fn new(auth_method: &'static str, listed_model: impl Into<String>) -> Self {
+    fn new(listed_model: &str) -> Self {
         Self {
             messages: Mutex::new(Vec::new()),
             output: Mutex::new(VecDeque::new()),
@@ -52,8 +59,31 @@ impl GateServerState {
             closed: AtomicBool::new(false),
             forced: AtomicBool::new(false),
             waited: AtomicBool::new(false),
-            auth_method,
-            listed_model: listed_model.into(),
+            config: json!({
+                "config": {
+                    "model_provider": "openai",
+                    "chatgpt_base_url": "https://chatgpt.com/backend-api/",
+                    "forced_login_method": "chatgpt",
+                    "forced_chatgpt_workspace_id": "fixture-workspace-a",
+                },
+                "origins": {}
+            }),
+            auth_status: json!({
+                "authMethod": "chatgpt",
+                "authToken": Value::Null,
+                "requiresOpenaiAuth": true
+            }),
+            account: json!({
+                "account": { "type": "chatgpt", "planType": "team" },
+                "userId": "fixture-user-a",
+                "requiresOpenaiAuth": true,
+                "workspaceRouting": {
+                    "chatgptAccountId": "fixture-workspace-a",
+                    "backendOrigin": "https://chatgpt.com",
+                    "accountRoutingOverride": "NO_CONSTRAINT"
+                }
+            }),
+            listed_model: listed_model.to_owned(),
         }
     }
 
@@ -104,27 +134,27 @@ impl ProcessHandle for GateHandle {
                 .unwrap_or_default()
                 .to_owned();
             let id = msg.get("id").cloned();
-            self.0.messages.lock().expect("lock").push(msg);
             let Some(id) = id else {
+                self.0.messages.lock().expect("lock").push(msg);
                 continue;
             };
             let result = match method.as_str() {
                 "initialize" => json!({ "userAgent": "codex/0.179.0" }),
-                "config/read" => json!({
-                    "config": { "model_provider": "openai" },
-                    "origins": {}
-                }),
-                "getAuthStatus" => json!({
-                    "authMethod": self.0.auth_method,
-                    "authToken": Value::Null,
-                    "requiresOpenaiAuth": true
-                }),
-                "account/read" => json!({
-                    "account": { "type": "chatgpt", "email": "a@example.com", "planType": "pro", "workspaceName": Value::Null },
-                    "userId": "user_01J_GATE",
-                    "requiresOpenaiAuth": true,
-                    "workspaceRouting": Value::Null
-                }),
+                "config/read" => {
+                    assert_eq!(msg["params"]["includeLayers"], false);
+                    self.0.config.clone()
+                }
+                "getAuthStatus" => {
+                    assert_eq!(
+                        msg["params"],
+                        json!({ "includeToken": false, "refreshToken": false })
+                    );
+                    self.0.auth_status.clone()
+                }
+                "account/read" => {
+                    assert_eq!(msg["params"], json!({ "refreshToken": false }));
+                    self.0.account.clone()
+                }
                 "model/list" => json!({
                     "data": [{
                         "id": self.0.listed_model,
@@ -141,8 +171,17 @@ impl ProcessHandle for GateHandle {
                     }],
                     "nextCursor": Value::Null
                 }),
-                other => panic!("unexpected method {other} on gated server"),
+                // Record any newly introduced request and return a rejection so the
+                // calling test can assert the full transcript without hanging.
+                _ => {
+                    self.0.messages.lock().expect("lock").push(msg);
+                    self.0.push_json(&json!({
+                        "id": id, "error": { "code": -32601, "message": "unexpected method" }
+                    }));
+                    continue;
+                }
             };
+            self.0.messages.lock().expect("lock").push(msg);
             self.0.push_json(&json!({ "id": id, "result": result }));
         }
         Box::pin(async { Ok(()) })
@@ -195,111 +234,241 @@ fn bounded_plan_0_179_0() -> swallowtail_core::PreflightPlan {
     )
 }
 
-#[test]
-fn gated_open_and_resume_fail_closed_with_zero_thread_or_prompt_effects() {
-    let plan = app_server_plan_for_version(
+const PREFLIGHT_METHODS: &[&str] = &[
+    "initialize",
+    "initialized",
+    "config/read",
+    "getAuthStatus",
+    "account/read",
+    "model/list",
+];
+
+fn gate_plan(
+    capabilities: impl IntoIterator<Item = CapabilityRequirement>,
+) -> swallowtail_core::PreflightPlan {
+    app_server_plan_for_version(
         DriverRole::InteractiveSession,
         ExecutionHostId::new("host.local").expect("host id"),
         ConfiguredInstanceId::new("codex.app-server.local").expect("instance id"),
         InstanceTargetRef::new("codex-app-server-executable").expect("target"),
         "0.179.0",
+        capabilities,
         [],
-        [],
-    );
-    let gate = TrustedChatgptGate::new(None, Some(ReasoningMode::new("high").expect("effort")));
-    let driver = CodexAppServerDriver::new(EnvironmentRef::new("codex.env").expect("env"))
-        .with_trusted_chatgpt_gate(gate);
+    )
+}
 
-    // 1. Passing observable checks still fail closed on MP-06 continuity with zero thread/start.
-    let bound_model = plan
-        .model_id()
-        .expect("plan binds model")
-        .as_str()
-        .to_owned();
-    let state = Arc::new(GateServerState::new("chatgpt", bound_model));
-    let services = HostServices::new(plan.execution_host_id().clone())
+fn gate_services(
+    plan: &swallowtail_core::PreflightPlan,
+    state: &Arc<GateServerState>,
+) -> HostServices {
+    HostServices::new(plan.execution_host_id().clone())
         .with_task(Arc::new(FakeTaskService::threaded().with_join_on_drop()))
         .with_time(Arc::new(FakeClock::at(10)))
-        .with_process(Arc::new(GateServer(Arc::clone(&state))));
-    let open_req = OpenSessionRequest::from_plan(
+        .with_process(Arc::new(GateServer(Arc::clone(state))))
+}
+
+fn pinned_account() -> CodexAccountFingerprint {
+    CodexAccountFingerprint::derive("fixture-user-a", Some("fixture-workspace-a"))
+}
+
+#[test]
+fn matching_login_constraints_leave_plan_evidence_unverified_and_block_open() {
+    let plan = gate_plan([]);
+    let model = plan.model_id().expect("plan binds model").clone();
+    let driver = CodexAppServerDriver::new(EnvironmentRef::new("codex.env").expect("env"));
+    let effort = ReasoningMode::new("high").expect("effort");
+    let pinned = pinned_account();
+
+    // Read the plan anew from each peer. The same identity can have a different plan.
+    for (wire_plan, expected_plan) in [
+        ("team", CodexAccountPlan::Team),
+        ("enterprise", CodexAccountPlan::Enterprise),
+    ] {
+        let mut state = GateServerState::new(model.as_str());
+        state.account["account"]["planType"] = json!(wire_plan);
+        let state = Arc::new(state);
+        let request = CodexChatgptPreflightRequest::new(
+            RequestId::new("plan-evidence").expect("id"),
+            model.clone(),
+        )
+        .with_pinned_account(pinned.clone())
+        .with_reasoning_effort(effort.clone());
+        let outcome = block_on(driver.run_chatgpt_model_preflight(
+            &plan,
+            &request,
+            &gate_services(&plan, &state),
+        ))
+        .expect("preflight completes");
+        let CodexChatgptPreflightOutcome::Unverified {
+            evidence,
+            blocker: CodexPreflightBlocker::UnverifiedAuthIdentityContinuity,
+            cleanup: CleanupOutcome::Clean,
+        } = outcome
+        else {
+            panic!("expected clean, unverified plan evidence, got {outcome:?}");
+        };
+        assert_eq!(evidence.plan(), expected_plan);
+        assert_eq!(evidence.fingerprint(), &pinned);
+        assert!(!evidence.catalog().proves_entitlement_or_execution());
+        assert!(state.waited.load(Ordering::SeqCst));
+        assert_eq!(state.methods(), PREFLIGHT_METHODS);
+    }
+
+    let driver =
+        driver.with_trusted_chatgpt_gate(TrustedChatgptGate::new(Some(pinned), Some(effort)));
+    let state = Arc::new(GateServerState::new(model.as_str()));
+    let services = gate_services(&plan, &state);
+    let request = OpenSessionRequest::from_plan(
         &plan,
         RequestId::new("gated-open-mp06").expect("id"),
         WorkingResourceRef::new("workspace.main").expect("ws"),
         None,
     )
     .expect("open request");
-    let err = block_on(driver.open_session(plan, open_req, services))
+    let err = block_on(driver.open_session(plan, request, services))
         .err()
         .expect("MP-06 must fail closed without thread/start");
     assert_eq!(
         err.diagnostic().code(),
-        "swallowtail.codex.app_server.preflight_continuity_unverified"
+        CodexPreflightBlocker::UnverifiedAuthIdentityContinuity.diagnostic_code()
     );
     assert_eq!(err.cleanup(), Some(&CleanupOutcome::Clean));
     assert!(state.waited.load(Ordering::SeqCst));
-    assert_eq!(
-        state.methods(),
-        vec![
-            "initialize",
-            "initialized",
-            "config/read",
-            "getAuthStatus",
-            "account/read",
-            "model/list",
-        ]
-    );
+    assert_eq!(state.methods(), PREFLIGHT_METHODS);
+}
 
-    // 2. External token mode fails closed on resume_session before model/list or thread/resume.
-    let resume_plan = app_server_plan_for_version(
-        DriverRole::InteractiveSession,
-        ExecutionHostId::new("host.local").expect("host id"),
-        ConfiguredInstanceId::new("codex.app-server.local").expect("instance id"),
-        InstanceTargetRef::new("codex-app-server-executable").expect("target"),
-        "0.179.0",
-        [CapabilityRequirement::new(Capability::Resume, [])],
-        [],
-    );
-    let state2 = Arc::new(GateServerState::new("chatgptAuthTokens", "gpt-5.3-codex"));
-    let services2 = HostServices::new(resume_plan.execution_host_id().clone())
-        .with_task(Arc::new(FakeTaskService::threaded().with_join_on_drop()))
-        .with_time(Arc::new(FakeClock::at(10)))
-        .with_process(Arc::new(GateServer(Arc::clone(&state2))));
-    let binding = SessionResumeBinding::new(
-        &resume_plan,
-        SessionRef::new("thr-pinned").expect("ref"),
-        WorkingResourceRef::new("workspace.main").expect("ws"),
-        resume_plan
-            .requirements()
-            .session_access_policy()
-            .expect("policy")
-            .clone(),
-    );
-    let resume_req = ResumeSessionRequest::from_plan(
-        &resume_plan,
-        RequestId::new("gated-resume-external").expect("id"),
-        binding,
-        WorkingResourceRef::new("workspace.main").expect("ws"),
-        None,
-    )
-    .expect("resume request");
-    let err2 = block_on(driver.resume_session(resume_plan, resume_req, services2))
-        .err()
-        .expect("external token must fail closed on resume");
-    assert_eq!(
-        err2.diagnostic().code(),
-        "swallowtail.codex.preflight.external_token_auth"
-    );
-    assert_eq!(err2.cleanup(), Some(&CleanupOutcome::Clean));
-    assert_eq!(
-        state2.methods(),
-        vec![
-            "initialize",
-            "initialized",
-            "config/read",
-            "getAuthStatus",
-            "account/read",
-        ]
-    );
+#[test]
+fn login_constraints_cannot_substitute_for_auth_person_workspace_or_provider_on_resume() {
+    let plan = gate_plan([CapabilityRequirement::new(Capability::Resume, [])]);
+    let model = plan.model_id().expect("plan binds model");
+    let gate = TrustedChatgptGate::new(Some(pinned_account()), None);
+    let driver = CodexAppServerDriver::new(EnvironmentRef::new("codex.env").expect("env"))
+        .with_trusted_chatgpt_gate(gate);
+
+    let mut other_user = GateServerState::new(model.as_str());
+    other_user.account["userId"] = json!("fixture-user-b");
+    let mut missing_user = GateServerState::new(model.as_str());
+    missing_user.account["userId"] = Value::Null;
+    let mut other_workspace = GateServerState::new(model.as_str());
+    other_workspace.config["config"]["forced_chatgpt_workspace_id"] = json!("fixture-workspace-b");
+    other_workspace.account["workspaceRouting"]["chatgptAccountId"] = json!("fixture-workspace-b");
+    let mut external_auth = GateServerState::new(model.as_str());
+    external_auth.auth_status["authMethod"] = json!("chatgptAuthTokens");
+    let mut other_provider = GateServerState::new(model.as_str());
+    other_provider.config["config"]["model_provider"] = json!("azure");
+
+    for (case, state, expected) in [
+        (
+            "another person in the forced workspace",
+            other_user,
+            "account_mismatch",
+        ),
+        (
+            "workspace without a person",
+            missing_user,
+            "missing_account_identity",
+        ),
+        (
+            "same person after workspace change",
+            other_workspace,
+            "account_mismatch",
+        ),
+        (
+            "external ChatGPT mode",
+            external_auth,
+            "external_token_auth",
+        ),
+        ("different provider", other_provider, "non_openai_provider"),
+    ] {
+        let state = Arc::new(state);
+        let resource = WorkingResourceRef::new("workspace.main").expect("ws");
+        let binding = SessionResumeBinding::new(
+            &plan,
+            SessionRef::new("thr-pinned").expect("ref"),
+            resource.clone(),
+            plan.requirements()
+                .session_access_policy()
+                .expect("policy")
+                .clone(),
+        );
+        let request = ResumeSessionRequest::from_plan(
+            &plan,
+            RequestId::new("gated-resume").expect("id"),
+            binding,
+            resource,
+            None,
+        )
+        .expect("resume request");
+        let err =
+            block_on(driver.resume_session(plan.clone(), request, gate_services(&plan, &state)))
+                .err()
+                .unwrap_or_else(|| panic!("{case} must fail closed"));
+        assert_eq!(
+            err.diagnostic().code(),
+            format!("swallowtail.codex.preflight.{expected}"),
+            "{case}"
+        );
+        assert_eq!(err.cleanup(), Some(&CleanupOutcome::Clean), "{case}");
+        assert!(state.waited.load(Ordering::SeqCst), "{case}");
+        assert_eq!(state.methods(), &PREFLIGHT_METHODS[..5], "{case}");
+    }
+}
+
+#[test]
+fn gated_deadline_without_time_service_closes_and_joins_initialized_connection() {
+    block_on(async {
+        let plan = gate_plan([]);
+        let model = plan.model_id().expect("plan binds model");
+        let state = Arc::new(GateServerState::new(model.as_str()));
+        let tasks = Arc::new(FakeTaskService::threaded());
+        let services = HostServices::new(plan.execution_host_id().clone())
+            .with_task(Arc::clone(&tasks) as _)
+            .with_process(Arc::new(GateServer(Arc::clone(&state))));
+        let driver = CodexAppServerDriver::new(EnvironmentRef::new("codex.env").expect("env"));
+        let (connection, task) = driver
+            .start_connection(
+                &plan,
+                driver.validate_plan(&plan).expect("valid plan"),
+                ScopeId::new("gate-without-time").expect("scope"),
+                None,
+                &services,
+                InitBound {
+                    experimental_api: true,
+                    cancellation: None,
+                    deadline: None,
+                    timed_out: ("fixture.initialize_timed_out", "initialize timed out"),
+                },
+            )
+            .await
+            .expect("fake connection initializes");
+
+        // Public session entry points reject session deadlines, so exercise the
+        // defensive cleanup branch directly with an already initialized connection.
+        let result = enforce_session_preflight_gate(
+            &TrustedChatgptGate::new(None, None),
+            SessionPreflightContext {
+                request_id: &RequestId::new("gate-without-time").expect("id"),
+                model,
+                cwd: None,
+                cancellation: None,
+                deadline: Some(Deadline::at(MonotonicInstant::from_ticks(20))),
+            },
+            &connection,
+            task,
+            &services,
+        )
+        .await;
+        let err = result.err().expect("deadline requires a time service");
+        assert_eq!(
+            err.diagnostic().code(),
+            "swallowtail.codex.app_server.time_service_missing"
+        );
+        assert_eq!(err.cleanup(), Some(&CleanupOutcome::Clean));
+        assert!(state.closed.load(Ordering::SeqCst));
+        assert!(state.waited.load(Ordering::SeqCst));
+        assert_eq!(tasks.joined_count(), 1);
+        assert_eq!(state.methods(), ["initialize", "initialized"]);
+    });
 }
 
 #[test]

@@ -1,10 +1,12 @@
 //! Pure evaluation and pump-invalidation tracking for Codex `0.179.0`
 //! credential-free ChatGPT account and model preflight.
 
+#[cfg(test)]
+use super::wire::WireThreadEffectiveResponse;
 use super::wire::{
     DEFAULT_OPENAI_PROVIDER, WireAccount, WireAccountUpdateReason, WireAccountUpdatedNotification,
     WireAuthMode, WireConfigReadResponse, WireGetAccountResponse, WireGetAuthStatusResponse,
-    WireModelEntry, WireThreadEffectiveResponse,
+    WireModelEntry,
 };
 use super::{
     CodexAccountFingerprint, CodexAccountPlan, CodexModelCatalogEvidence, CodexPreflightRefusal,
@@ -430,10 +432,7 @@ pub(crate) fn check_account_guard(
 
 /// Verifies that `thread/start` or `thread/resume` bound the requested provider,
 /// model, and optional reasoning effort.
-#[allow(
-    dead_code,
-    reason = "used by internal trusted session/resume verification and tests until MP-06 is closed upstream"
-)]
+#[cfg(test)]
 pub(crate) fn verify_effective_thread_binding(
     requested_model: &str,
     requested_effort: Option<&str>,
@@ -461,10 +460,7 @@ pub(crate) fn verify_effective_thread_binding(
 
 /// Client-side resume drift check required because Codex `0.179.0`
 /// `thread_resume_account.rs` exempts non-`codex-tui`/`codex_exec` clients.
-#[allow(
-    dead_code,
-    reason = "used by internal trusted resume verification and tests until MP-06 is closed upstream"
-)]
+#[cfg(test)]
 pub(crate) fn verify_resume_drift(
     expected_thread_id: &str,
     pinned_fingerprint: &CodexAccountFingerprint,

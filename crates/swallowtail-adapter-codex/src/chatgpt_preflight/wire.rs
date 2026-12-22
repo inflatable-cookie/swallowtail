@@ -348,6 +348,7 @@ impl WireModelListResponse {
 }
 
 /// Shared effective fields of `ThreadStartResponse` and `ThreadResumeResponse`.
+#[cfg(test)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct WireThreadEffectiveResponse {
     pub(crate) thread_id: String,
@@ -356,8 +357,8 @@ pub(crate) struct WireThreadEffectiveResponse {
     pub(crate) reasoning_effort: Option<String>,
 }
 
+#[cfg(test)]
 impl WireThreadEffectiveResponse {
-    #[cfg(test)]
     pub(crate) fn from_value(value: &Value) -> Result<Self, WireDecodeError> {
         let thread = value
             .get("thread")

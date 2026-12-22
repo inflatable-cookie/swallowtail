@@ -10,7 +10,7 @@ fn lifecycle_corpus_freezes_every_method_and_behavior_boundary() {
     assert_eq!(corpus["axis"], "codex.cli");
     assert_eq!(corpus["facade"], "codex-app-server-v2");
     assert_eq!(corpus["claim"], "codex.app-server.lifecycle-window-1");
-    assert_eq!(corpus["qualified_range"], "0.80.0..=0.174.0");
+    assert_eq!(corpus["qualified_range"], "0.80.0..=0.179.0");
 
     let boundaries = &corpus["method_boundaries"];
     assert_eq!(boundaries["thread/archive"]["present"], "0.80.0");
@@ -85,7 +85,7 @@ fn lifecycle_segments_keep_capabilities_independent() {
     );
     assert_segment(
         &segments[7],
-        "0.166.0..=0.174.0",
+        "0.166.0..=0.179.0",
         &["archive", "delete", "restore"],
         "best-effort",
     );

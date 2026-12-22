@@ -1,0 +1,527 @@
+{
+  "route": "codex.app-server",
+  "axis": "codex.cli",
+  "observed": "2026-12-22",
+  "host": {
+    "reported": "codex-cli 0.179.0",
+    "publisher": "OpenAI OpCo, LLC",
+    "teamIdentifier": "2DC432GLL2",
+    "bytesAndSha256": [
+      298985840,
+      "dff4bebb18d09865a49a8175b4872cbeebeef752e60cdce0d061fa94ad5ab7bf"
+    ]
+  },
+  "npmLatest": "0.179.0",
+  "githubLatest": "rust-v0.179.0",
+  "previousCeiling": "0.174.0",
+  "published": [
+    "0.175.0",
+    "0.176.0",
+    "0.176.1",
+    "0.177.0",
+    "0.177.1",
+    "0.177.3",
+    "0.177.4",
+    "0.178.0",
+    "0.179.0"
+  ],
+  "tagOnly": {
+    "0.177.2": {
+      "tagObject": "62fe9c820d0fdb7870e7a25a5f3be72cda610401",
+      "commit": "50f488a05be806686c5a512dd32044d8ded0b3ac",
+      "npmHttpStatus": 404,
+      "githubReleaseHttpStatus": 404
+    }
+  },
+  "firstLaterSynthetic": "0.179.1",
+  "releases": {
+    "0.174.0": {
+      "tag": "rust-v0.174.0",
+      "tagObject": "1aa9d8b4d3737552402b954ea6cd8a83e8307605",
+      "commit": "2d42293d1d32079068f1e4ed8aa70fdbf146ec01",
+      "packages": {
+        "wrapper": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.174.0.tgz",
+          "integrity": "sha512-lPOTUPn9688OtXstkfYbllzTrvOjdQQO5n6Z9k6+H6R4G8Yn6ZIJULBlDoDCEmZkQkRhJB0eohT2i7PjjYjxTQ==",
+          "sha256": "6ec6a949060e1557864dd698883a06b3ac1a000d656a775ece7b66569508c14f",
+          "fileCount": 3
+        },
+        "darwin-arm64": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.174.0-darwin-arm64.tgz",
+          "integrity": "sha512-ie0JZzv1LN9jfbD8qNHYFSFNKdcaupfzHyxlXEyIpmyImAOq3Hf5Gj0FvQybgPIj7whAbypDM7Ym8ykf2AVANA==",
+          "sha256": "e5a1b67b210b12e19e9c4b2e6d4718900bf11c2807e893f50e18c7fec930c543",
+          "fileCount": 43,
+          "cli": [
+            279061520,
+            "5a636cfee64f3f39399a37ba9808fdeb737c6d90c5534dfa90deab7b8b9126c7"
+          ]
+        },
+        "linux-x64": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.174.0-linux-x64.tgz",
+          "integrity": "sha512-QLkH+KleMFfkEZpVojdhbJkjSKpVi01CHu43KM8aeQ/prbp+6q1184cs061kFRdpSVI94xnKG85+iVfXAj0L8Q==",
+          "sha256": "8e5c8e15326c377a93e4fc713120dfe3c3bb0f29582ec89d053ac8c36fb29052",
+          "fileCount": 45,
+          "cli": [
+            292071096,
+            "3ad531ae35b6619a9a6545d8d337aefb6efe9a63c7595da813a2c1e837944c1f"
+          ]
+        }
+      }
+    },
+    "0.175.0": {
+      "tag": "rust-v0.175.0",
+      "tagObject": "740b6bc27193e42ba1a741443760ab77a1bae243",
+      "commit": "e238de1bcd1053af0d24da373a37391f5dd4df63",
+      "packages": {
+        "wrapper": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.175.0.tgz",
+          "integrity": "sha512-sKjmKQxqx9+m5pQGuh1jfEQpr9J2e5mDd12tIeppLpQmNMVOeNBaX/fjUxzMEw5IXtIBod/HMCQxezB2nNn7pw==",
+          "sha256": "c3529f37c67c273abc9d82f0c96bf745826ff0c81ea461ba220f527f7a41b914",
+          "fileCount": 3
+        },
+        "darwin-arm64": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.175.0-darwin-arm64.tgz",
+          "integrity": "sha512-+v4q0Nr+JAyyqrJGOcQGmJ64Tqcg7FK7bw2XnMNQQ6AGRxwaMUuXi4p9HUjfuC9C31ddnGrfVuiYftQq/QEQ1g==",
+          "sha256": "8eb92d17b9bbab3bf8edbbf6cda926cdf0a312db184e3cd5ed77c3ee951360be",
+          "fileCount": 43,
+          "cli": [
+            279833984,
+            "6cfdeff82cf52e5495ccb87d4a319c212f8e1f547c80eb085fba5845598a28b8"
+          ]
+        },
+        "linux-x64": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.175.0-linux-x64.tgz",
+          "integrity": "sha512-Kl0Q6Kb+1/bNJn9p7N08e4bnW0S3vHQVzzJkVOMgamm8CNLs7EqjSb2sNu39LZmR3OibyLWJTakj21trlj99sg==",
+          "sha256": "ed34e2289ae637f7bf2bb7a128d6598ff8e14f1ee2b6949256bedd57d16fcce7",
+          "fileCount": 45,
+          "cli": [
+            293550904,
+            "fa832e9d70ff4dd36ae29ac1fa3bfa58f37d4a54e5c0ebfa7b05829bdadf28b0"
+          ]
+        }
+      },
+      "githubPublishedAt": "2026-12-09T01:53:45Z",
+      "npmPublishedAt": "2026-12-09T02:00:04.501Z",
+      "githubAssets": {
+        "bwrap-x86_64-unknown-linux-musl.sigstore": "sha256:2e755652f8329d20d5e3481c122c6cc3b89d12945bcd30f4e3b0ca35e10c4147",
+        "codex-aarch64-apple-darwin.tar.gz": "sha256:256570f8e2078e860bf28b03edd0f4494f30423a7ac87dfd6c4ea1263b263c3d",
+        "codex-x86_64-unknown-linux-musl.tar.gz": "sha256:9ed2110b4f0a2792faa7ee5a6bec2c56c14204470affbdef0f03c4c184299c42"
+      }
+    },
+    "0.176.0": {
+      "tag": "rust-v0.176.0",
+      "tagObject": "b3d6c46c8d4490dcbcdec74356ac255f86cb25fb",
+      "commit": "131c5624e2f3e6f26b062c41594b1a53d8eb1981",
+      "packages": {
+        "wrapper": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.176.0.tgz",
+          "integrity": "sha512-au3Lhkcw/fSv4BW2z75K0CdSvBBfgblysNtZzeuLvOag229JPByVSF0NkmknS2UTPzTR2LEN+s5c0Hyn/qKadA==",
+          "sha256": "eac0fd26bc0560835837eb57cf81507995550376f7bca6d5b0b49caf8a4d0112",
+          "fileCount": 3
+        },
+        "darwin-arm64": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.176.0-darwin-arm64.tgz",
+          "integrity": "sha512-hsB3J9PxydAL00XhKUEQAbMbgNPutrz1j3cYD4hYIxE8VUjlDgYGC4Ge8+Het68sgXs46oYbWlqWYrH+/BJ7VQ==",
+          "sha256": "c9bb2f2eb8be9413151785a33ad59665fb895cbcaff402d2f5c28fe72e07c2b8",
+          "fileCount": 43,
+          "cli": [
+            286138768,
+            "1f79b78fa59b919b67ad481e587946ae2f41eec32b1dec64bc59e4be406333d1"
+          ]
+        },
+        "linux-x64": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.176.0-linux-x64.tgz",
+          "integrity": "sha512-OGnfV6KJFluzGaW6DnTCjjnptChA5xk3FwiOebp0DEiqofDzEyyxsSbSc4FqX2S3RitPkDNVpJb1t/86W3enOA==",
+          "sha256": "7ba73f8027b7e4b0b42b56dc9a9c5cad38aa74e5df1755903724e67dab34886f",
+          "fileCount": 45,
+          "cli": [
+            299205424,
+            "55136c2cdc8689da641b14e1cc72809bc9b62db73559aff6dab6ce455bf3ac46"
+          ]
+        }
+      },
+      "githubPublishedAt": "2026-12-10T19:52:23Z",
+      "npmPublishedAt": "2026-12-10T19:58:49.538Z",
+      "githubAssets": {
+        "bwrap-x86_64-unknown-linux-musl.sigstore": "sha256:fc7fedf95d55420e90a7657f3e800b99b00d082396ceaf1d9e4c4c2cfb0c1ca7",
+        "codex-aarch64-apple-darwin.tar.gz": "sha256:843ab9e7a7d6bea31a7665d3e35a899d1a08019b0dc22cc76dbaff08d49f2453",
+        "codex-x86_64-unknown-linux-musl.tar.gz": "sha256:1b06310cd3f15afcd6274b7a2db0a09aabf9882f17c663f4d665a8ea85c9ac77"
+      }
+    },
+    "0.176.1": {
+      "tag": "rust-v0.176.1",
+      "tagObject": "91f964476cbc61434f1c3b2aa9062d05143e53fe",
+      "commit": "75de2b373cf20b75481c3891b40188a36838e73b",
+      "packages": {
+        "wrapper": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.176.1.tgz",
+          "integrity": "sha512-GqsqzYLJanuzpcKjS21JJ1jZZYXHb3cK+64fwJNE76tippkJVIpf/+zKm2SMUXsMbUYsTu1Jwg3cPrL81tYG2Q==",
+          "sha256": "817428c45c482eb4a3fa85637aeb6363f2fc75dc6b898b97742317085b4f8213",
+          "fileCount": 3
+        },
+        "darwin-arm64": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.176.1-darwin-arm64.tgz",
+          "integrity": "sha512-MzRUevoyRBrOl0+Yk7QH+1ZQXCRJi9sf61GZhxDPAiuqBDo5RJ/nfSBxQCqQTSPibOPinnm5jpdAVb9pBaqizg==",
+          "sha256": "642bf6e4807f8c13834650e9dc59dc705b9a5c107b478a4d8458735fa7d92501",
+          "fileCount": 43,
+          "cli": [
+            286167328,
+            "371b7a7dd999e6f7624bab83525a9e09d0617f3e96f556bbc5ea8430d929d136"
+          ]
+        },
+        "linux-x64": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.176.1-linux-x64.tgz",
+          "integrity": "sha512-gX1dHvkoP4/zPom6BCmnEzI4oD8I8mESnTwpwy1MwEDGnFOfbZeKNe2g/Q+c55jxSaly6BDT1UNtlIB3ttiO6Q==",
+          "sha256": "5767a6c45168dd41af3653e02f2d22b5ac9b8ebb551f73ce294874985c8790af",
+          "fileCount": 45,
+          "cli": [
+            299125048,
+            "a257079ee4923f2f920c720e461a1935be715741bd1b6080c51273f1735d980f"
+          ]
+        }
+      },
+      "githubPublishedAt": "2026-12-11T04:46:14Z",
+      "npmPublishedAt": "2026-12-11T04:51:01.721Z",
+      "githubAssets": {
+        "bwrap-x86_64-unknown-linux-musl.sigstore": "sha256:3fcad322e2087600a18a11c652fe6e3fd67a9352acc36d5150418c566045ce9c",
+        "codex-aarch64-apple-darwin.tar.gz": "sha256:488acd6d78e139c59f422804d998e237c361089a45f78f16c38fd9119b79b2f2",
+        "codex-x86_64-unknown-linux-musl.tar.gz": "sha256:4968219d2d583ab93230516a1e8e652ab5095a2d7153c8818d7da63930ebe376"
+      }
+    },
+    "0.177.0": {
+      "tag": "rust-v0.177.0",
+      "tagObject": "c0959dda254ce5233c45c90944f632e8fa5e219d",
+      "commit": "bc9a4ef2a0554de1e1f8f31733098cf4879efcab",
+      "packages": {
+        "wrapper": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.0.tgz",
+          "integrity": "sha512-g7Swxs8DLqN5RvuYSOXpozXUQVyFunwXy5MRIQ2Y+AVzgK4OA7/alAmsagCUSnXc5bJ/WtBaKU0z6L6IEuNdRg==",
+          "sha256": "a26288b23e0b11a57623825e0c9dc73b7fd45bbf5376515b82012c5246ed7917",
+          "fileCount": 3
+        },
+        "darwin-arm64": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.0-darwin-arm64.tgz",
+          "integrity": "sha512-nStweqFjNrpkgAYSGKKa55NKP+af/OL9TIGvsY7hRompsCg2ui2lEvtgAGuZI71OSzxmC9P+UoANMKSJu6P5jA==",
+          "sha256": "0fc55b8703058c1ab2867c345bc37088b010e6a7b9b36c9004c0423393212c7e",
+          "fileCount": 43,
+          "cli": [
+            286922368,
+            "039d639e53d463c626f9e6a1c4d221c9bf876abd8f4ed71f8865b97e63cdc437"
+          ]
+        },
+        "linux-x64": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.0-linux-x64.tgz",
+          "integrity": "sha512-7T1eRVbLPfNmC24jrUDrWBGT6VajwQhW3OfocT5bFGq/0SQt4JWO959EEdH3QVoUoh8r0K9xxMrgV9ULcOP3pQ==",
+          "sha256": "20531632db2e9f4b9f7e6a19be6cdc443206839bd117681af97e07946461eab7",
+          "fileCount": 45,
+          "cli": [
+            300564784,
+            "42b62f90ba13d5ab88e4211b61af5b3bb0c7b2949fa2d5407f60953621c130b9"
+          ]
+        }
+      },
+      "githubPublishedAt": "2026-12-11T00:32:06Z",
+      "npmPublishedAt": "2026-12-11T00:37:24.385Z",
+      "githubAssets": {
+        "bwrap-x86_64-unknown-linux-musl.sigstore": "sha256:04b058ec21e625b5958b648c4876e6784873056c92a346982fc4a3d0eb547575",
+        "codex-aarch64-apple-darwin.tar.gz": "sha256:f38f7d395be61c4641e3e40a7acfeb7cd9173dab2d06fba6857b5f4482e0e79d",
+        "codex-x86_64-unknown-linux-musl.tar.gz": "sha256:dfa7530b8deba80d4e05dae057230be59b29ba04bc6a3771c4414744b286e2d7"
+      }
+    },
+    "0.177.1": {
+      "tag": "rust-v0.177.1",
+      "tagObject": "b27a9f2d7ae5bf3971eb5a2fcec2f567881f6ee1",
+      "commit": "68bee04c62461278e97c4b88a9b04770aaa8539b",
+      "packages": {
+        "wrapper": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.1.tgz",
+          "integrity": "sha512-90tr4hE1orjRuEGOpDnnhZgKhD/pLd/bmHXo79ZCu1JwQy1P8r2iyIbC2ReOC/eHphW0s9rvMmtGSHmBCRQVYA==",
+          "sha256": "f8edf70b317bb65aa4bc731dadc26d468eb29898df9f0b6403e04a44fb527172",
+          "fileCount": 3
+        },
+        "darwin-arm64": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.1-darwin-arm64.tgz",
+          "integrity": "sha512-fkt62/+9me24/hk4qhAR/1TZa32xDOIjk9G3kG2F1ylcopsKMnvGlKELkLk3iSJL8XAkQ/M7hZYGEvQdwAbNPA==",
+          "sha256": "7005e10cf41dde67993db63053be3c791be5ae1eb4bc09b5bf13b7d6bb49705b",
+          "fileCount": 43,
+          "cli": [
+            286834592,
+            "fc5f968354111f6318ab7efacac8562c464e9bbf0ea5610a10a88b71a56b2989"
+          ]
+        },
+        "linux-x64": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.1-linux-x64.tgz",
+          "integrity": "sha512-Mc+UOWLJuphmX1b19+VbfEF1nGslYIhrI5Rpn69LRFDmadZiC3GyfcV76y7VbT/7mh8/Kvkz9RRvtkceho5VGQ==",
+          "sha256": "26b4b7fdce1219ec28debee321fa1472d18272c08a2ca1c8d041f81dd9c23eb1",
+          "fileCount": 45,
+          "cli": [
+            300382776,
+            "601d7a778446c76f8d1df3521d5a72b4a302fd758785f07d533e6ae185230b40"
+          ]
+        }
+      },
+      "githubPublishedAt": "2026-12-11T05:52:49Z",
+      "npmPublishedAt": "2026-12-11T05:58:30.233Z",
+      "githubAssets": {
+        "bwrap-x86_64-unknown-linux-musl.sigstore": "sha256:79fcda6c0e18c6d4ce02d7401bd7c5af1d711344800a2da44b385a7279283f1c",
+        "codex-aarch64-apple-darwin.tar.gz": "sha256:fa0640e9c260af6d9165c773e521c1644d62b9a922eed4c3d4604ba97b9dbc7c",
+        "codex-x86_64-unknown-linux-musl.tar.gz": "sha256:0304e5c3ff83b47a2aa6ba64799b9c5fcbb94ade19c6129afa10b64900e154d5"
+      }
+    },
+    "0.177.3": {
+      "tag": "rust-v0.177.3",
+      "tagObject": "2fa942ab837a7506bdaba759072956717f496a9d",
+      "commit": "58a34cdec07973026e933ce8ee6d436df11d22b9",
+      "packages": {
+        "wrapper": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.3.tgz",
+          "integrity": "sha512-BsV11FZ+jcJCSurNPJjNBellFaer9zdc9V4U5JWDnxWuwxIyk7BiC3oVY8GSk4qF0Byewn3qf55TEDUqb98LPw==",
+          "sha256": "3bcbeb5c8384cd6bce9f1c1e77bab745622eea9aa089940e05cb371f3092618c",
+          "fileCount": 3
+        },
+        "darwin-arm64": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.3-darwin-arm64.tgz",
+          "integrity": "sha512-/4rFPacshtHKmpRinmg62hWbwsz0B6Wyg9obRGdqMxrRzMMIGIgaqudqZ7mJQY2GbOa7dG251WDX8Lwq1zGEow==",
+          "sha256": "36c1be20358cb69de2152265ebede052e9fc5cc0160f26a739d429e87cebe357",
+          "fileCount": 43,
+          "cli": [
+            286956688,
+            "cc8389183181e651fcab5c92413918be51dfaf8fda5b03fb610dd52546fff377"
+          ]
+        },
+        "linux-x64": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.3-linux-x64.tgz",
+          "integrity": "sha512-l6avzBA53njl5CfebGNa2PN/sYb7QrNMgb598P9SRgpGmemNGVrt3IeW8Ov4ZCsZdMzkoZvl897mBzR+RjzRmg==",
+          "sha256": "1f073be2c74e5e2377e7e0590ba428b1638f38e22939bc1796f8d9040187c008",
+          "fileCount": 45,
+          "cli": [
+            300445368,
+            "09896056e5ecc23fa753f5bc300cdde6bf0226f5d09aa2fe9f3e7271bfc72d5e"
+          ]
+        }
+      },
+      "githubPublishedAt": "2026-12-11T23:26:08Z",
+      "npmPublishedAt": "2026-12-11T23:31:13.381Z",
+      "githubAssets": {
+        "bwrap-x86_64-unknown-linux-musl.sigstore": "sha256:07ec13c3b07472f913a7f8f10012b06081dbef94c2bce708c6aeda95b6fbbd61",
+        "codex-aarch64-apple-darwin.tar.gz": "sha256:f6b0aa9a547a3e51c160103e7bc75d5070842e8986d9b134b52d25ee4b70ba34",
+        "codex-x86_64-unknown-linux-musl.tar.gz": "sha256:bd983f2a0525cef736287e86eccc741b51867252eea891ecc2967ad6c83e191a"
+      }
+    },
+    "0.177.4": {
+      "tag": "rust-v0.177.4",
+      "tagObject": "14cc20e95e9a22439fdd9a5ae1a52a6b3269263e",
+      "commit": "50c90d2e9294930c2a5ee77eb106498f1e2a096e",
+      "packages": {
+        "wrapper": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.4.tgz",
+          "integrity": "sha512-lfogbYX9uDPAxBbIsVx1RbkYqwmi3Ir8EtY5O/yc3C2/lw0wFT91gNxh52Pv3jAymVjG67t5xByWEms3IX7rpw==",
+          "sha256": "875d72c9480526b60ddbce70c969fef8c6c81dbc890b9d23483bdb8ca96ffa41",
+          "fileCount": 3
+        },
+        "darwin-arm64": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.4-darwin-arm64.tgz",
+          "integrity": "sha512-3oTLmYi96o82dAFaxdxj0k1csY1Jw4if54aIrYUB1rE5UWNPv/mLzCQW9R4HjsVkuAOn4PUltYc41IJMDBh/9Q==",
+          "sha256": "38ebfe0d774a57c9daa20db059291349f08ed8ef703497140551bd125da59131",
+          "fileCount": 43,
+          "cli": [
+            287628112,
+            "6d04966587a2a8e4673cb93d1e2ea42c750b272b30abfa03c69e70a32012dd53"
+          ]
+        },
+        "linux-x64": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.4-linux-x64.tgz",
+          "integrity": "sha512-DRvCCqRt4krDATyxcEYVHHniCshGkSlDOAyZXp0APe1y9F3ZFlDnNKZSnGVtQVUPhjR/h5t4GeT8jCp/kUnfFw==",
+          "sha256": "59e1a39c26fefa79dc757aaaa0bdcb5416d68b0cb27f0f810b63f653c3709182",
+          "fileCount": 45,
+          "cli": [
+            300694200,
+            "3a06dba71debee8e224a2456767df20081b94478eae5341af05a8ba5f132885f"
+          ]
+        }
+      },
+      "githubPublishedAt": "2026-12-12T21:59:07Z",
+      "npmPublishedAt": "2026-12-12T22:05:14.056Z",
+      "githubAssets": {
+        "bwrap-x86_64-unknown-linux-musl.sigstore": "sha256:1e7c83fe8d49b8335981b819a12d1286a2c8ca5495b9cb54f5987f481cf5650d",
+        "codex-aarch64-apple-darwin.tar.gz": "sha256:3e43ec65bf306ff632639c68dda3be8569abae488898e5ac32fd33ddaf0338f1",
+        "codex-x86_64-unknown-linux-musl.tar.gz": "sha256:ce7f935d57c42f85e579062da33705e99bd1f88dd174d2abd866db077e63d22c"
+      }
+    },
+    "0.178.0": {
+      "tag": "rust-v0.178.0",
+      "tagObject": "fa33ba54c77c5b3075b8502471d26b9d95896309",
+      "commit": "1009efd55b938f3e7c7e04d2ca19e4e54b2d389d",
+      "packages": {
+        "wrapper": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.178.0.tgz",
+          "integrity": "sha512-DuGFizIjJCu0g9bAfstSBgZDlmAj1IxelDnzWQD0yzRp9AZP/ZSYnf8TcoAUA3znmi+kusmAvqZF+gugeB04AQ==",
+          "sha256": "a3952714d5b1f9319630c287956e07aff3d64060500f6468735b7d986dbacd31",
+          "fileCount": 3
+        },
+        "darwin-arm64": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.178.0-darwin-arm64.tgz",
+          "integrity": "sha512-q28a5045JXJ76XC+YkT/YdBg3Ua9VkycXxhK2YEO41FeTWoFA/Vypsd2xpfp6//+k8oQp9c+Enhkb0IesB0yQg==",
+          "sha256": "e373d2a57b44c972dc8083d9d722e53a0276528c7e0291f3b44de6ca019dbcf9",
+          "fileCount": 43,
+          "cli": [
+            294045600,
+            "0c74a23811249746933bfb63fa345d14486cd88f199701b600ea503466e27532"
+          ]
+        },
+        "linux-x64": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.178.0-linux-x64.tgz",
+          "integrity": "sha512-B/+rnXGqC65TJO29PE38R2W/q+fdUe3l/+EMtStML5l2+0RHWO++8U2nOYMz26CYIeXO4b/m6eQluGbi9Upb+g==",
+          "sha256": "8e5bdc15a331b143e1c35863af855f29c1d420d97d5548906aa412a0ba3058ef",
+          "fileCount": 45,
+          "cli": [
+            308552632,
+            "fd1a66f8a2b9da897fab5da8918ed8fa34c821e16ab15c1ecf3dc82dce89d3f4"
+          ]
+        }
+      },
+      "githubPublishedAt": "2026-12-15T22:13:51Z",
+      "npmPublishedAt": "2026-12-15T22:19:09.151Z",
+      "githubAssets": {
+        "bwrap-x86_64-unknown-linux-musl.sigstore": "sha256:313024b9c0824d27f06bc186f0c05a9606c9d23ffb85ccb0e19711a338e4f68a",
+        "codex-aarch64-apple-darwin.tar.gz": "sha256:a28d9ea62b56fd3a14769f045f433020f654ebc72255cb998d82b59ae0bcbbf7",
+        "codex-x86_64-unknown-linux-musl.tar.gz": "sha256:0509630fd2a65c6dd96b3bb6fdd7e3922c78899b324be86748f6fc3535b8705f"
+      }
+    },
+    "0.179.0": {
+      "tag": "rust-v0.179.0",
+      "tagObject": "d87013953bd3d917a546894a1c92ad5926d7f200",
+      "commit": "def35dcf1e9d26e96d542cbe87d9db15d088cb6b",
+      "packages": {
+        "wrapper": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.179.0.tgz",
+          "integrity": "sha512-lLH1ba5CW1xIqlyMLUttVB/zL+TZ+z+2BpBIJ0aczOooIhiNA+XgDpPiG9PMh4XwKAxFBwl5bPeyoiICYVRtgA==",
+          "sha256": "5d4c949982396e7cdab06646913bd7b45349021d533658bc35adb5c0ab638363",
+          "fileCount": 3
+        },
+        "darwin-arm64": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.179.0-darwin-arm64.tgz",
+          "integrity": "sha512-JOzMa/uSwC1HH4qnyNtWF9Mr5cwjF1ZEyC+JlahIja13aBw8K1rEKdSJhYSUddG2aprUwlaIPHAtjs8QSQjnMg==",
+          "sha256": "0877c27c872a62c2eddf45f7d55653fea678608c65bf58393450a11d54eaf93f",
+          "fileCount": 43,
+          "cli": [
+            298985840,
+            "dff4bebb18d09865a49a8175b4872cbeebeef752e60cdce0d061fa94ad5ab7bf"
+          ]
+        },
+        "linux-x64": {
+          "tarball": "https://registry.npmjs.org/@openai/codex/-/codex-0.179.0-linux-x64.tgz",
+          "integrity": "sha512-4+3scHuHLyLkwveuIEifTvBeNJq+P66Y1S/e/b6DhJ07egobs0yjfLqDt4eLgrKHqGjjZOZGPC7D6ExlGWBMqA==",
+          "sha256": "d30846a4ec4cf6176887936b204af7cf2125c06869958194856a4cc5d08e4810",
+          "fileCount": 45,
+          "cli": [
+            313966136,
+            "edfc602904a8b44824d8741ee1c38574ba880734157e17181de72aa56deac316"
+          ]
+        }
+      },
+      "githubPublishedAt": "2026-12-17T22:51:58Z",
+      "npmPublishedAt": "2026-12-17T23:07:06.769Z",
+      "githubAssets": {
+        "bwrap-x86_64-unknown-linux-musl.sigstore": "sha256:8d3c9286037993fa47d5245866dab9b4f9a040843b06af874a9bd3376a5da166",
+        "codex-aarch64-apple-darwin.tar.gz": "sha256:284f2bc9c57035c21502ccbec64ffee0f3b10f869f84c639b2cfaf636c9bfb60",
+        "codex-x86_64-unknown-linux-musl.tar.gz": "sha256:8b465d21c85547983e2b4c789f5c05075b746fcff7cd67455b65481c78c93e74"
+      }
+    }
+  },
+  "linuxBwrap": {
+    "trustedRootSha256": "b751601b8a079b8cbacff365715fa4f4dd769f90aed105cf517debc3903fcd91",
+    "versions": {
+      "0.175.0": {
+        "bundleSha256": "2e755652f8329d20d5e3481c122c6cc3b89d12945bcd30f4e3b0ca35e10c4147",
+        "bwrapSha256": "512b7d47b27de10e13e86525a03d43c1a85422021b013bb15dc6384ae51f6425",
+        "rekorLogId": "c0d23d6ad406973f9559f3ba2d1ca01f84147d8ffc5b8445c224f98b9591801d",
+        "rekorLogIndex": 4302987395,
+        "integratedTime": 1796776089,
+        "workflow": "https://github.com/openai/codex/.github/workflows/rust-release.yml@refs/tags/rust-v0.175.0",
+        "commit": "e238de1bcd1053af0d24da373a37391f5dd4df63"
+      },
+      "0.176.0": {
+        "bundleSha256": "fc7fedf95d55420e90a7657f3e800b99b00d082396ceaf1d9e4c4c2cfb0c1ca7",
+        "bwrapSha256": "f586cc1c97e6373c0ebd758e681f2f612662f6617aa1b0e6d657caec16c0dc2e",
+        "rekorLogId": "c0d23d6ad406973f9559f3ba2d1ca01f84147d8ffc5b8445c224f98b9591801d",
+        "rekorLogIndex": 4333849105,
+        "integratedTime": 1796919192,
+        "workflow": "https://github.com/openai/codex/.github/workflows/rust-release.yml@refs/tags/rust-v0.176.0",
+        "commit": "131c5624e2f3e6f26b062c41594b1a53d8eb1981"
+      },
+      "0.176.1": {
+        "bundleSha256": "3fcad322e2087600a18a11c652fe6e3fd67a9352acc36d5150418c566045ce9c",
+        "bwrapSha256": "512b7d47b27de10e13e86525a03d43c1a85422021b013bb15dc6384ae51f6425",
+        "rekorLogId": "c0d23d6ad406973f9559f3ba2d1ca01f84147d8ffc5b8445c224f98b9591801d",
+        "rekorLogIndex": 4341006384,
+        "integratedTime": 1796962455,
+        "workflow": "https://github.com/openai/codex/.github/workflows/rust-release.yml@refs/tags/rust-v0.176.1",
+        "commit": "75de2b373cf20b75481c3891b40188a36838e73b"
+      },
+      "0.177.0": {
+        "bundleSha256": "04b058ec21e625b5958b648c4876e6784873056c92a346982fc4a3d0eb547575",
+        "bwrapSha256": "f586cc1c97e6373c0ebd758e681f2f612662f6617aa1b0e6d657caec16c0dc2e",
+        "rekorLogId": "c0d23d6ad406973f9559f3ba2d1ca01f84147d8ffc5b8445c224f98b9591801d",
+        "rekorLogIndex": 4338463336,
+        "integratedTime": 1796941229,
+        "workflow": "https://github.com/openai/codex/.github/workflows/rust-release.yml@refs/tags/rust-v0.177.0",
+        "commit": "bc9a4ef2a0554de1e1f8f31733098cf4879efcab"
+      },
+      "0.177.1": {
+        "bundleSha256": "79fcda6c0e18c6d4ce02d7401bd7c5af1d711344800a2da44b385a7279283f1c",
+        "bwrapSha256": "512b7d47b27de10e13e86525a03d43c1a85422021b013bb15dc6384ae51f6425",
+        "rekorLogId": "c0d23d6ad406973f9559f3ba2d1ca01f84147d8ffc5b8445c224f98b9591801d",
+        "rekorLogIndex": 4340716607,
+        "integratedTime": 1796960914,
+        "workflow": "https://github.com/openai/codex/.github/workflows/rust-release.yml@refs/tags/rust-v0.177.1",
+        "commit": "68bee04c62461278e97c4b88a9b04770aaa8539b"
+      },
+      "0.177.3": {
+        "bundleSha256": "07ec13c3b07472f913a7f8f10012b06081dbef94c2bce708c6aeda95b6fbbd61",
+        "bwrapSha256": "da9054d94cd60449bc998be430706ccd9d3fb8a1fcde0df86cbf134150e2848a",
+        "rekorLogId": "c0d23d6ad406973f9559f3ba2d1ca01f84147d8ffc5b8445c224f98b9591801d",
+        "rekorLogIndex": 4355132680,
+        "integratedTime": 1797029444,
+        "workflow": "https://github.com/openai/codex/.github/workflows/rust-release.yml@refs/tags/rust-v0.177.3",
+        "commit": "58a34cdec07973026e933ce8ee6d436df11d22b9"
+      },
+      "0.177.4": {
+        "bundleSha256": "1e7c83fe8d49b8335981b819a12d1286a2c8ca5495b9cb54f5987f481cf5650d",
+        "bwrapSha256": "512b7d47b27de10e13e86525a03d43c1a85422021b013bb15dc6384ae51f6425",
+        "rekorLogId": "c0d23d6ad406973f9559f3ba2d1ca01f84147d8ffc5b8445c224f98b9591801d",
+        "rekorLogIndex": 4371930659,
+        "integratedTime": 1797108689,
+        "workflow": "https://github.com/openai/codex/.github/workflows/rust-release.yml@refs/tags/rust-v0.177.4",
+        "commit": "50c90d2e9294930c2a5ee77eb106498f1e2a096e"
+      },
+      "0.178.0": {
+        "bundleSha256": "313024b9c0824d27f06bc186f0c05a9606c9d23ffb85ccb0e19711a338e4f68a",
+        "bwrapSha256": "512b7d47b27de10e13e86525a03d43c1a85422021b013bb15dc6384ae51f6425",
+        "rekorLogId": "c0d23d6ad406973f9559f3ba2d1ca01f84147d8ffc5b8445c224f98b9591801d",
+        "rekorLogIndex": 4425202020,
+        "integratedTime": 1797369199,
+        "workflow": "https://github.com/openai/codex/.github/workflows/rust-release.yml@refs/tags/rust-v0.178.0",
+        "commit": "1009efd55b938f3e7c7e04d2ca19e4e54b2d389d"
+      },
+      "0.179.0": {
+        "bundleSha256": "8d3c9286037993fa47d5245866dab9b4f9a040843b06af874a9bd3376a5da166",
+        "bwrapSha256": "91a245ea678a7ae642f383a22576c3c476d0d6d3e2321a553f3ed8d4d487ed74",
+        "rekorLogId": "c0d23d6ad406973f9559f3ba2d1ca01f84147d8ffc5b8445c224f98b9591801d",
+        "rekorLogIndex": 4454126035,
+        "integratedTime": 1797545902,
+        "workflow": "https://github.com/openai/codex/.github/workflows/rust-release.yml@refs/tags/rust-v0.179.0",
+        "commit": "def35dcf1e9d26e96d542cbe87d9db15d088cb6b"
+      }
+    }
+  },
+  "decision": {
+    "shape": "compatible-extension",
+    "appServerClaim": "codex.app-server.cli-window-2",
+    "lifecycleClaim": "codex.app-server.lifecycle-window-1",
+    "appServerRevision": "codex.app-server.v2.protected-aws-workspace-roots",
+    "lifecycleRevision": "codex.app-server.lifecycle.v1.best-effort-descendant-restore",
+    "newCeiling": "0.179.0",
+    "newerPosture": "AllowUnverified"
+  }
+}

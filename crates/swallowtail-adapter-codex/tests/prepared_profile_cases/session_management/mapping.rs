@@ -11,6 +11,9 @@ fn prepared_actions_share_exact_codex_lifecycle_mapping() {
         ("0.161.0", "archive"),
         ("0.161.0", "restore"),
         ("0.161.0", "delete"),
+        ("0.179.0", "archive"),
+        ("0.179.0", "restore"),
+        ("0.179.0", "delete"),
     ] {
         let prepared_app = prepared(
             CodexPreparedDriver::AppServer,
@@ -109,13 +112,13 @@ fn lifecycle_preparation_stops_unsupported_and_unverified_routes() {
 
     let newer = prepared(
         CodexPreparedDriver::AppServer,
-        "0.174.1",
+        "0.179.1",
         &RecordingHostServices::default(),
         false,
     );
     let input = CodexSessionManagementInput::new(
         RequestId::new("newer-archive").unwrap(),
-        lifecycle_binding(&newer, "0.174.1"),
+        lifecycle_binding(&newer, "0.179.1"),
     );
     assert!(newer.prepare_archive_session(input.clone()).is_err());
     assert!(

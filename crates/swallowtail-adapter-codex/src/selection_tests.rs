@@ -184,6 +184,7 @@ fn app_server_claim_dispatches_at_workspace_root_milestone() {
         "0.159.0", "0.159.1", "0.159.2", "0.159.3", "0.160.0", "0.160.1", "0.161.0", "0.162.0",
         "0.162.1", "0.163.0", "0.164.0", "0.165.0", "0.166.0", "0.167.0", "0.167.1", "0.167.2",
         "0.168.0", "0.169.0", "0.169.1", "0.170.0", "0.171.0", "0.172.0", "0.173.0", "0.174.0",
+        "0.179.0",
     ] {
         let matched = claim.classify(binding(version).version()).unwrap();
         assert_eq!(
@@ -205,15 +206,22 @@ fn app_server_claim_dispatches_at_workspace_root_milestone() {
         "0.152.2",
         "0.154.1",
         "0.155.2",
+        "0.177.2",
     ] {
         assert!(!claim.supports(binding(version).version()));
     }
+    assert!(supports_thread_catalogue_version(
+        binding("0.179.0").version()
+    ));
+    assert!(!supports_thread_catalogue_version(
+        binding("0.177.2").version()
+    ));
     let InterfaceCompatibilityAssessment::UnverifiedNewer(unverified) =
-        claim.assess(binding("0.174.1").version())
+        claim.assess(binding("0.179.1").version())
     else {
         panic!("first newer stable above ceiling should be unverified-newer");
     };
-    assert_eq!(unverified.latest_qualified().as_str(), "0.174.0");
+    assert_eq!(unverified.latest_qualified().as_str(), "0.179.0");
     assert_eq!(
         unverified.behavior_revision().as_str(),
         CODEX_APP_SERVER_PROTECTED_AWS_BEHAVIOR
@@ -436,7 +444,7 @@ fn app_server_lifecycle_claim_preserves_session_range_with_narrower_capabilities
 
     for version in [
         "0.82.0", "0.83.0", "0.108.0", "0.109.0", "0.149.2", "0.150.2", "0.151.1", "0.152.2",
-        "0.154.1", "0.155.2",
+        "0.154.1", "0.155.2", "0.177.2",
     ] {
         assert!(
             codex_app_server_claim().supports(binding(version).version())
@@ -446,11 +454,11 @@ fn app_server_lifecycle_claim_preserves_session_range_with_narrower_capabilities
     }
 
     let InterfaceCompatibilityAssessment::UnverifiedNewer(unverified) =
-        claim.assess(binding("0.174.1").version())
+        claim.assess(binding("0.179.1").version())
     else {
         panic!("newer lifecycle version remains visible");
     };
-    assert_eq!(unverified.latest_qualified().as_str(), "0.174.0");
+    assert_eq!(unverified.latest_qualified().as_str(), "0.179.0");
     assert_eq!(
         unverified.behavior_revision().as_str(),
         DESCENDANT_RESTORE_BEHAVIOR

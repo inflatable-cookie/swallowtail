@@ -19,6 +19,7 @@ vision. Specs and research stay provisional until promoted.
 | Version currentness procedure | [operations/version-currentness-checkpoint.md](operations/version-currentness-checkpoint.md) (rules: [Contract 029](contracts/029-interface-version-qualification-and-compatibility.md)) |
 | SDK original qualification and retired prototype provenance | [operations/claude-agent-sdk-trusted-qualification.md](operations/claude-agent-sdk-trusted-qualification.md), [operations/claude-agent-sdk-prototype-retirement.md](operations/claude-agent-sdk-prototype-retirement.md) |
 | Claude SDK trusted workspace target and offline proof | [operations/claude-agent-sdk-trusted-workspace.md](operations/claude-agent-sdk-trusted-workspace.md) |
+| Claude SDK trusted boundary proof and enablement blockers | [operations/claude-agent-sdk-trusted-boundary.md](operations/claude-agent-sdk-trusted-boundary.md) |
 | Rust lint set, lock-poison policy and lint suppression | [operations/rust-lint-policy.md](operations/rust-lint-policy.md) |
 | Writing style | [contracts/writing-style.md](contracts/writing-style.md) |
 | Specs, provisional or promoted | [specs/](specs/README.md) |

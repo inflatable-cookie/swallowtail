@@ -220,6 +220,13 @@ description = "Build the Claude Agent SDK trusted-native prepared example throug
 [tasks."check:claude-agent-sdk-trusted-native"]
 run = [
   "bash scripts/oxide-rust.sh check --locked -p swallowtail-adapter-claude-agent --example sdk240-trusted-prepared",
+  "python3 -c 'from pathlib import Path; [compile(Path(p).read_bytes(), p, \"exec\") for p in (\"scripts/claude-agent-sdk-trusted-boundary.py\", \"scripts/tests/claude-agent-sdk-trusted-boundary.py\")]'",
+  "node --check scripts/claude-agent-sdk-trusted-boundary-fake.mjs",
+  "node --check scripts/claude-agent-sdk-trusted-boundary-fixture.mjs",
+  "node --check scripts/claude-agent-sdk-trusted-boundary-gate.mjs",
+  "node --check scripts/claude-agent-sdk-trusted-boundary-projection.mjs",
+  "node --check scripts/claude-agent-sdk-trusted-boundary-proof.mjs",
+  "node --check scripts/tests/claude-agent-sdk-trusted-boundary-projection.mjs",
   "python3 -c 'from pathlib import Path; [compile(Path(p).read_bytes(), p, \"exec\") for p in (\"scripts/claude-agent-sdk-trusted-native.py\", \"scripts/tests/claude-agent-sdk-trusted-native.py\")]'",
   "node --check scripts/claude-agent-sdk-trusted-case.mjs",
   "node --check scripts/claude-agent-sdk-trusted-sidecar.mjs",
@@ -233,13 +240,13 @@ group = "Check"
 description = "Compile the Claude Agent SDK trusted-native scripts and syntax-check the Node sidecars."
 
 [tasks."check:format:claude-agent-sdk-trusted-native"]
-run = "bash scripts/ensure-pinned-ruff.sh -- bash scripts/check-python-format.sh scripts/claude-agent-sdk-trusted-native.py scripts/tests/claude-agent-sdk-trusted-native.py"
+run = "bash scripts/ensure-pinned-ruff.sh -- bash scripts/check-python-format.sh scripts/claude-agent-sdk-trusted-native.py scripts/tests/claude-agent-sdk-trusted-native.py scripts/claude-agent-sdk-trusted-boundary.py scripts/tests/claude-agent-sdk-trusted-boundary.py"
 group = "Format"
 description = "Check Python formatting of the Claude Agent SDK trusted-native scripts."
 visibility = "internal"
 
 [tasks."format:claude-agent-sdk-trusted-native"]
-run = "bash scripts/ensure-pinned-ruff.sh -- ruff format --no-cache scripts/claude-agent-sdk-trusted-native.py scripts/tests/claude-agent-sdk-trusted-native.py"
+run = "bash scripts/ensure-pinned-ruff.sh -- ruff format --no-cache scripts/claude-agent-sdk-trusted-native.py scripts/tests/claude-agent-sdk-trusted-native.py scripts/claude-agent-sdk-trusted-boundary.py scripts/tests/claude-agent-sdk-trusted-boundary.py"
 group = "Format"
 description = "Format the Claude Agent SDK trusted-native Python scripts with Ruff."
 visibility = "internal"

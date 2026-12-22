@@ -4,6 +4,7 @@ import argparse
 import base64
 import hashlib
 import http.server
+import importlib.util
 import io
 import json
 import os
@@ -29,6 +30,11 @@ WORKSPACE_WORKFLOW = (
 )
 WORKSPACE_SKILL = "offline-workspace-marker"
 WORKSPACE_COMMAND = "printf '%s\\n' approved > workspace-proof.marker"
+BOUNDARY_SPEC = importlib.util.spec_from_file_location(
+    "trusted_boundary", ROOT / "scripts/claude-agent-sdk-trusted-boundary.py"
+)
+BOUNDARY = importlib.util.module_from_spec(BOUNDARY_SPEC)
+BOUNDARY_SPEC.loader.exec_module(BOUNDARY)
 
 
 def case_limits():
@@ -281,8 +287,9 @@ class Peer(http.server.BaseHTTPRequestHandler):
             for message in body.get("messages", [])
         )
         mcp = self.server.case.startswith("mcp-")
-        if getattr(self.server, "workspace_mode", None):
-            content = workspace_reply(self.server, body)
+        scripted_reply = getattr(self.server, "scripted_reply", None)
+        if scripted_reply:
+            content = scripted_reply(self.server, body)
             continued = content is None
             if continued:
                 content = {"type": "text", "text": "continued"}
@@ -378,16 +385,20 @@ def case(
     lifecycle=False,
     expect_reuse_refusal=False,
     workspace_mode=None,
+    boundary_mode=None,
+    boundary_mutation=None,
 ):
     if expect_reuse_refusal and not owned_fake:
         raise ValueError("missing terminal fixture is owned-only")
     workspace_environment = (
         workspace_original_environment()
-        if workspace_mode in ("wrapper", "native")
+        if workspace_mode in ("wrapper", "native") or boundary_mode == "native"
         else {}
     )
     prefix = (
-        f"workspace-{workspace_mode}-"
+        f"boundary-{boundary_mode}-"
+        if boundary_mode
+        else f"workspace-{workspace_mode}-"
         if workspace_mode
         else "prepared-"
         if prepared
@@ -399,8 +410,9 @@ def case(
     root.mkdir()
     home, workspace = root / "home", root / "workspace"
     home.mkdir()
-    workspace.mkdir()
-    if workspace_mode:
+    if not boundary_mode:
+        workspace.mkdir()
+    if workspace_mode or boundary_mode:
         (root / "tmp").mkdir()
     effect = home / "owned-effect.txt"
     settings = {"permissions": {"denyInsteadOfPrompting": True}}
@@ -420,7 +432,10 @@ def case(
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Peer)
     server.daemon_threads = False
     server.requests, server.effect, server.case = [], effect, name
-    server.workspace_mode = workspace_mode
+    server.scripted_reply = (
+        BOUNDARY.reply if boundary_mode else workspace_reply if workspace_mode else None
+    )
+    server.boundary_root = root
     server.workspace_requests = []
     server.workspace_reference = (
         root / "project/.claude/skills" / WORKSPACE_SKILL / "references/marker.md"
@@ -496,6 +511,18 @@ def case(
             command.append(str(sdk))
         if workspace_mode == "native":
             command.append(str(native))
+    if boundary_mode:
+        command = [
+            str(node),
+            str(ROOT / "scripts/claude-agent-sdk-trusted-boundary-proof.mjs"),
+            str(root),
+            name,
+        ]
+        if boundary_mode == "native":
+            environment.update(workspace_environment)
+            command += [str(sdk), str(native)]
+        elif boundary_mutation:
+            environment["BOUNDARY_FAKE_MUTATION"] = boundary_mutation
     if platform.system() == "Darwin":
         command = [
             "/usr/bin/sandbox-exec",
@@ -512,7 +539,7 @@ def case(
             process = subprocess.Popen(
                 command,
                 env=environment,
-                cwd=workspace,
+                cwd=root if boundary_mode else workspace,
                 stdout=output,
                 stderr=error,
                 start_new_session=True,
@@ -572,7 +599,7 @@ def case(
             case=name,
             lifecycle=lifecycle,
         )
-        if workspace_mode:
+        if workspace_mode or boundary_mode:
             result["workspaceRequests"] = server.workspace_requests
         return result
     finally:
@@ -1096,6 +1123,38 @@ def workspace_suite(base, row, node, work, results, failures):
             return
 
 
+def boundary_originals(manifest, results, failures, work):
+    """The target pair stays separate from the 0.3.317 workspace control."""
+    rows = [
+        row for row in manifest["tuples"] if row["sdk_version"] == BOUNDARY.SDK_VERSION
+    ]
+    if len(rows) != 1:
+        raise ValueError("exact trusted boundary pair is missing")
+    row = rows[0]
+    results["boundary"] = {
+        "sdkVersion": row["sdk_version"],
+        "nativeVersion": row["native_version"],
+        "identitySha256": CURRENT_SHA,
+        "wrapperTarballSha256": row["wrapper_tarball_sha256"],
+        "nativeSha256": row["binary_sha256"],
+        "cases": [],
+    }
+
+    def save():
+        results["failures"] = failures
+        (work / "result.json").write_text(json.dumps(results, indent=2) + "\n")
+
+    BOUNDARY.suite(
+        case,
+        Path(row["root"]),
+        row,
+        Path(manifest["nodePath"]),
+        results,
+        failures,
+        save,
+    )
+
+
 def originals(work, inside=False):
     if os.environ.get("GITHUB_ACTIONS") != "true":
         raise ValueError("originals run only on disposable GitHub runners")
@@ -1179,6 +1238,7 @@ def originals(work, inside=False):
         workspace_suite(
             Path(row["root"]), row, Path(manifest["nodePath"]), work, results, failures
         )
+        boundary_originals(manifest, results, failures, work)
     for row in manifest["tuples"]:
         version = row["sdk_version"]
         for driver, name, lifecycle in qualification_cases(scope, target, version):
@@ -1302,14 +1362,19 @@ def main():
     if args.inside or os.environ.get("SDK240_TRUSTED_ORIGINAL") == "1":
         work = args.work or Path(os.environ["SDK240_TRUSTED_WORK"])
         return originals(work.resolve(), args.inside)
-    return subprocess.run(
-        [
-            "python3",
-            "-B",
-            str(ROOT / "scripts/tests/claude-agent-sdk-trusted-native.py"),
-        ],
-        check=True,
-    ).returncode
+    # The two owned suites share no state, so run them side by side.
+    suites = [
+        subprocess.Popen(
+            [
+                "python3",
+                "-B",
+                str(ROOT / f"scripts/tests/claude-agent-sdk-trusted-{name}.py"),
+            ]
+        )
+        for name in ("native", "boundary")
+    ]
+    codes = [process.wait() for process in suites]
+    return 1 if any(codes) else 0
 
 
 if __name__ == "__main__":

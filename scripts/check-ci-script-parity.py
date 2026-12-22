@@ -62,6 +62,30 @@ EFFIGY_ONLY: dict[str, str] = {
         "SDK startup-lookup probe behind check:claude-agent-sdk-startup-lookup; "
         "no workflow runs it"
     ),
+    "scripts/claude-agent-sdk-trusted-boundary-fake.mjs": (
+        "trusted-boundary fixture reached through validate:claude-agent-sdk-"
+        "trusted-native, which the SDK240 workflow calls"
+    ),
+    "scripts/claude-agent-sdk-trusted-boundary-fixture.mjs": (
+        "trusted-boundary fixture reached through validate:claude-agent-sdk-"
+        "trusted-native, which the SDK240 workflow calls"
+    ),
+    "scripts/claude-agent-sdk-trusted-boundary-gate.mjs": (
+        "trusted-boundary fixture reached through validate:claude-agent-sdk-"
+        "trusted-native, which the SDK240 workflow calls"
+    ),
+    "scripts/claude-agent-sdk-trusted-boundary-projection.mjs": (
+        "trusted-boundary fixture reached through validate:claude-agent-sdk-"
+        "trusted-native, which the SDK240 workflow calls"
+    ),
+    "scripts/claude-agent-sdk-trusted-boundary-proof.mjs": (
+        "trusted-boundary fixture reached through validate:claude-agent-sdk-"
+        "trusted-native, which the SDK240 workflow calls"
+    ),
+    "scripts/claude-agent-sdk-trusted-boundary.py": (
+        "trusted-boundary fixture reached through validate:claude-agent-sdk-"
+        "trusted-native, which the SDK240 workflow calls"
+    ),
     "scripts/claude-agent-sdk-trusted-case.mjs": (
         "trusted-native sidecar case reached through validate:claude-agent-sdk-"
         "trusted-native, which the SDK240 workflow calls"
@@ -111,6 +135,14 @@ EFFIGY_ONLY: dict[str, str] = {
     ),
     "scripts/tests/claude-agent-sdk-startup-lookup.py": (
         "self-test behind validate:claude-agent-sdk-startup-lookup; no workflow runs it"
+    ),
+    "scripts/tests/claude-agent-sdk-trusted-boundary-projection.mjs": (
+        "trusted-boundary fixture reached through validate:claude-agent-sdk-"
+        "trusted-native, which the SDK240 workflow calls"
+    ),
+    "scripts/tests/claude-agent-sdk-trusted-boundary.py": (
+        "trusted-boundary fixture reached through validate:claude-agent-sdk-"
+        "trusted-native, which the SDK240 workflow calls"
     ),
     "scripts/tests/claude-agent-sdk-trusted-native.py": (
         "compile-checked by check:claude-agent-sdk-trusted-native; no workflow runs it"

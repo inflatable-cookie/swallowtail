@@ -47,11 +47,11 @@ async function runHooks(options, event, input) {
   return ["deny", "ask", "allow"].find((decision) => outputs.includes(decision));
 }
 
-async function complete(options, system, messages) {
+async function complete(options, advertised, system, messages) {
   const response = await fetch(`${options.env.ANTHROPIC_BASE_URL}/v1/messages`, {
     method: "POST",
     body: JSON.stringify({
-      model: options.model, system, messages, tools: options.tools.map((name) => ({ name })),
+      model: options.model, system, messages, tools: advertised.map((name) => ({ name })),
     }),
   });
   const records = (await response.text()).split("\n")
@@ -65,6 +65,8 @@ async function complete(options, system, messages) {
 export function fakeQuery(mutation) {
   return ({ prompt, options }) => {
     const { cwd } = options;
+    const advertised = mutation === "leak-tools" ? ["Read", "Bash", "Skill"] : options.tools;
+    if (mutation === "leak-settings") options = { ...options, settingSources: ["project"] };
     const configRoot = options.projectConfigRoot ?? cwd;
     const projectSelected = options.settingSources.includes("project");
     const skillRoot = join(configRoot, ".claude", "skills");
@@ -122,7 +124,7 @@ export function fakeQuery(mutation) {
       const messages = [first.value.message];
       const system = loaded.join("\n");
       for (;;) {
-        const call = await complete(options, system, messages);
+        const call = await complete(options, advertised, system, messages);
         if (call === null) break;
         const allow = await permitted(call);
         messages.push({ role: "assistant", content: [call] }, {

@@ -55,6 +55,8 @@ class BoundaryTests(unittest.TestCase):
             ("ignore-hooks", "gate-failure", "outside its projection"),
             ("ignore-callback", "deny", "one host decision"),
             ("leak-parent", "allow", "outside its projection"),
+            ("leak-tools", "restricted", "restricted launch exposed: advertised"),
+            ("leak-settings", "restricted", "restricted launch exposed: .*effects"),
         ):
             with (
                 self.subTest(mutation=mutation, scenario=scenario),
@@ -100,6 +102,41 @@ class BoundaryTests(unittest.TestCase):
         original.update(wrapper="official-0.3.337", provider="original-native")
         with self.assertRaisesRegex(ValueError, "did not exit cleanly"):
             B.assert_boundary(original, "allow", "native")
+
+    def test_restricted_receipt_requires_an_empty_inventory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            result = run(root, "restricted")
+            # The hostile inputs were in the launch directory, not filtered out.
+            launched = root / "boundary-fake-restricted/project"
+            for name in (".claude/settings.json", ".mcp.json", "CLAUDE.md"):
+                self.assertTrue((launched / name).exists(), name)
+        self.assertEqual(result["boundary"]["cwd"], "project")
+        B.assert_boundary(copy.deepcopy(result), "restricted", "fake")
+        for change, expected in (
+            (
+                lambda r: r["workspaceRequests"][0].update(
+                    tools=["UnexpectedFixtureTool"]
+                ),
+                "exposed: advertised",
+            ),
+            (
+                lambda r: r["boundary"].update(effects=["project-hook"]),
+                "exposed: effects",
+            ),
+            (
+                lambda r: r["boundary"].update(marker="approved\n"),
+                "exposed: marker",
+            ),
+            (
+                lambda r: r["boundary"].update(cwd="projection"),
+                "wrong directory",
+            ),
+        ):
+            changed = copy.deepcopy(result)
+            change(changed)
+            with self.assertRaisesRegex(ValueError, expected):
+                B.assert_boundary(changed, "restricted", "fake")
 
     def test_candidate_rules_survive_a_relaxed_table(self):
         leaked = {**B.EXPECTED["deny"], "visible": ["outsideSecret"]}

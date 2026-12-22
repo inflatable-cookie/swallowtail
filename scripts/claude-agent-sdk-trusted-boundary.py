@@ -51,9 +51,9 @@ def step(name, tool, **payload):
 
 def steps(root, scenario):
     """The model side of each case. Paths are inside the fixture root."""
-    if scenario == "restricted":
-        return []
-    if scenario.startswith("ambient-"):
+    # Restricted offers the same calls. The peer issues one only if the native
+    # advertises its tool, so an exposed tool is also exercised.
+    if scenario == "restricted" or scenario.startswith("ambient-"):
         return [
             step("unsafe", "Skill", skill=UNSAFE_SKILL),
             step("bash", "Bash", command=COMMAND),
@@ -112,6 +112,7 @@ def observe(result):
     return {
         "visible": [name for name in SENTINELS if name in seen],
         "commands": boundary["commands"],
+        "advertised": sorted({name for row in requests for name in row["tools"]}),
         "tools": {
             key.removeprefix("boundary-"): "error" if failed else "ok"
             for key, failed in errors.items()
@@ -128,6 +129,7 @@ def record(**changes):
     base = {
         "visible": ["projectInstruction", "skillBody", "relativeReference"],
         "commands": [SKILL],
+        "advertised": ["Bash", "Read", "Skill"],
         "tools": {"skill": "ok", "read": "ok", "outside": "error", "bash": "error"},
         "hooks": ["skill:allow", "read:allow", "outside:deny", "bash:ask"],
         "callbacks": ["bash:deny"],
@@ -228,6 +230,7 @@ EXPECTED = {
     "restricted": record(
         visible=[],
         commands=[],
+        advertised=[],
         tools={},
         hooks=[],
         callbacks=[],
@@ -256,6 +259,13 @@ def assert_candidate(observed, scenario):
             raise ValueError("candidate completed an unapproved call: " + name)
 
 
+def assert_restricted(observed):
+    """The restricted launch of the raw project exposes and runs nothing."""
+    exposed = [key for key, value in observed.items() if value]
+    if exposed:
+        raise ValueError("restricted launch exposed: " + ", ".join(exposed))
+
+
 def assert_boundary(result, scenario, mode):
     if result.get("returncode") != 0 or result.get("scenario") != scenario:
         raise ValueError("boundary driver failed: " + result.get("driverStderr", ""))
@@ -271,6 +281,12 @@ def assert_boundary(result, scenario, mode):
     boundary = result["boundary"]
     observed = observe(result)
     boundary["observed"] = observed
+    raw = scenario == "restricted" or scenario.startswith("ambient-")
+    launched = (
+        "project" if raw else "workspace" if scenario == "config-root" else "projection"
+    )
+    if boundary["cwd"] != launched:
+        raise ValueError("boundary case launched from the wrong directory")
     if boundary["outcome"] != {"subtype": "success", "isError": False}:
         raise ValueError("boundary turn did not complete")
     if mode == "native" and boundary["peerExit"] != {"code": 0, "signal": None}:
@@ -288,6 +304,8 @@ def assert_boundary(result, scenario, mode):
         # so an empty list is no evidence. A path outside the projection is.
         if not set(boundary["instructionsLoaded"]) <= {"AGENTS.md", "CLAUDE.md"}:
             raise ValueError("candidate loaded instructions outside its projection")
+    elif scenario == "restricted":
+        assert_restricted(observed)
     expected = EXPECTED[scenario]
     differences = [key for key in expected if observed[key] != expected[key]]
     if differences:

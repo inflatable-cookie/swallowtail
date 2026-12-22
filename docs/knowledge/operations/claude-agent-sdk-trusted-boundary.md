@@ -50,7 +50,7 @@ Artifacts expire after seven days.
 | Raw project, open | The parent instruction loaded. Project hook, MCP server, skill shell and Bash all ran with no host callback. |
 | Raw project, settings only | Skill shell and MCP stayed off. The project hook and Bash still ran with no callback. |
 | Raw project, gated | Skill shell and Bash were stopped. The project hook still ran. |
-| Restricted | No fixture instruction or skill was visible, and no tool ran. |
+| Raw project, restricted | No instruction, skill or tool was advertised. The project and user hooks, MCP server and skill shell did not run. |
 
 Parent, user, local and sibling decoys were absent from every projected case.
 

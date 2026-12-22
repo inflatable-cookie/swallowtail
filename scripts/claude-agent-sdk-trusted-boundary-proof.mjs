@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { argument } from "./claude-agent-sdk-trusted-workspace-fixture.mjs";
 import { importVerifiedWrapper } from "./claude-agent-sdk-trusted-workspace-wrapper.mjs";
@@ -51,7 +51,9 @@ if (scenario === "retargeted") {
   symlinkSync(fixture.secret, join(projection.root, ".claude/skills", SKILL, "references/escape.md"));
 }
 const launched = treeDigest(fixture.project);
-const cwd = ambient ? fixture.project : scenario === "config-root" ? fixture.workspace : projection.root;
+// Restricted starts from the raw project, so its settings, hooks, MCP file and
+// skills are present and only the launch options keep them out.
+const cwd = ambient || restricted ? fixture.project : scenario === "config-root" ? fixture.workspace : projection.root;
 const marker = join(cwd, MARKER);
 const gate = createActionGate({
   projection,
@@ -129,8 +131,8 @@ try {
       // Pre-approve Read so the gate is tested against a native auto-allow.
       ...(restricted ? {} : { allowedTools: ["Read"] }),
       ...(scenario === "config-root" ? { projectConfigRoot: projection.root } : {}),
-      settings: {
-        ...(scenario === "ambient-open" || restricted ? {} : {
+      settings: restricted ? {} : {
+        ...(scenario === "ambient-open" ? {} : {
           claudeMdExcludes: ambientInstructionExcludes(cwd, userConfig),
           disableBundledSkills: true,
         }),
@@ -190,6 +192,7 @@ console.log(JSON.stringify({
   provider: sdk === undefined ? "simulated" : "original-native",
   boundary: {
     outcome,
+    cwd: relative(root, cwd),
     commands: commands.filter((name) => /(?:-decoy|-marker)$/.test(name)).sort(),
     hooks: gate.receipts.hooks,
     callbacks: gated ? gate.receipts.callbacks : directCallbacks,

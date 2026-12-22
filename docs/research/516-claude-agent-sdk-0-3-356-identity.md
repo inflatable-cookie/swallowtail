@@ -8,8 +8,8 @@ the corresponding native versions are excluded on this SDK route.
 The [frozen inventory](../../crates/swallowtail-adapter-claude-agent/tests/fixtures/claude-agent-sdk-0.3.356/README.md)
 binds each complete wrapper tree to its npm tarball and each selected native
 target to its exact wrapper manifest and npm archive integrity. The entering
-window is qualified-only through `0.3.337`/`2.1.337`. These are candidates
-for a compatible extension of restricted v2, subject to both-platform proof.
+window was qualified-only through `0.3.337`/`2.1.337`. The [original lifecycle proof](../knowledge/operations/claude-agent-sdk-trusted-qualification.md#sdk-03356-originals)
+supports a compatible restricted v2 extension through `0.3.356`/`2.1.356`.
 Trusted admission has a separate account-evidence gate.
 
 ## Authority
@@ -80,6 +80,12 @@ returned `resume_account_mismatch` from first-turn readiness, and the test
 joined both processes. The same dummy key was configured on seed and resume.
 This exercises dispatch and the adapter's negative source check. A
 provider-backed transition over the same path remains unobserved.
+
+The [Darwin original job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51188122314/job/158099867916)
+retains the same frame, typed refusal and wait observations for all three
+pairs. The argument assertion in that checkout failed because the SDK uses
+a single `--resume=<id>` argument. Its observer retained the actual argument
+and frame ordering. The failed control receipt lacks peer request counts.
 
 | Required observation | What the SDK provides |
 | --- | --- |

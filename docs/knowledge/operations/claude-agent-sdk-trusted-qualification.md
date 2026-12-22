@@ -1,7 +1,8 @@
 # SDK disposable trusted-runner qualification
 
-The [0.3.337 originals](#sdk-0337-originals) qualify 15 additional
-package/native pairs through `0.3.337`/`2.1.337` on Linux x64 and Darwin arm64.
+The [0.3.356 originals](#sdk-03356-originals) qualify the 15 published
+package/native pairs after `0.3.337` through `0.3.356`/`2.1.356` on Linux x64
+and Darwin arm64 for the restricted route.
 
 For the earlier qualification through 0.3.322/2.1.322, Linux x64 and Darwin
 arm64 each passed 100 original cases at
@@ -178,10 +179,10 @@ accepted [Research 301](../../research/301-claude-sdk-registered-tool-live-accep
 observation. Requalifying it on 0.3.337 requires a separately authorized
 live run.
 
-## SDK 0.3.356 candidate originals
+## SDK 0.3.356 originals
 
 [Research 516](../../research/516-claude-agent-sdk-0-3-356-identity.md) binds
-the 15 candidates after `0.3.337`. The runner retains the separate `.317`
+the 15 published pairs after `0.3.337`. The runner retains the separate `.317`
 workspace and `.337` boundary controls on their frozen identities.
 
 The first [Linux x64 job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51185623377/job/158091237805)
@@ -203,3 +204,14 @@ identity, Node, runner image and artifact. The
 [intermediate Linux job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51188122314/job/158099868699)
 recorded the refusals and waits while failing an assertion that incorrectly
 expected the SDK to emit the resume flag and ID as separate arguments.
+
+The [Darwin arm64 job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51188122314/job/158099867916)
+ran checkout `ed503872a6a1c88cbf455ef417d34875d045deea` and passed the same
+165 restricted lifecycle cases and 150 prepared waits. It failed the same
+split-argument assertion as the intermediate Linux job. Its artifact records
+the actual resume argument, native user frame and init order, typed adapter
+refusal and waits for all three supplemental controls. The failed controls
+lack retained peer request observations. Later implementation changes
+affect the fixture's argument assertion and evidence collection. The
+prepared adapter and shipped sidecar are byte-identical across these proof
+checkouts.

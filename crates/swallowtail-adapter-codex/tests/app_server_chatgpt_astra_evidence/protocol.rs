@@ -833,6 +833,17 @@ pub(super) fn account_read_bedrock_envelope(uses_codex_managed_credentials: bool
     })
 }
 
+pub(super) fn account_read_gcp_envelope(requires_openai_auth: bool) -> Value {
+    json!({
+        "account": {
+            "type": "gcp",
+        },
+        "userId": Value::Null,
+        "requiresOpenaiAuth": requires_openai_auth,
+        "workspaceRouting": Value::Null,
+    })
+}
+
 pub(super) fn account_updated_notification(
     auth_mode: Option<&str>,
     plan_type: Option<WirePlanType>,

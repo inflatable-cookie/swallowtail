@@ -4,8 +4,8 @@
 //! Intentionally does NOT import or modify `tests/support/app_server.rs`
 //! (owned by #433) or `src/selection*` (owned by #432). Records every outbound
 //! JSON-RPC request `(method, params)` so tests verify schema-valid payloads,
-//! zero prompt effects on preflight failure, active-turn event binding, and
-//! zero fallback retries.
+//! zero prompt effects on preflight failure, active-turn event binding,
+//! same-account continuity across preflight RPCs, and zero fallback retries.
 
 use super::astra::{
     AstraPreflightError, AstraSelectionRequest, AstraTurnFailure, CatalogMembershipEvidence,
@@ -51,6 +51,7 @@ pub(super) struct ScriptedEvidenceServer {
     model_list_responses: VecDeque<Value>,
     thread_start_responses: VecDeque<Value>,
     thread_resume_responses: VecDeque<Value>,
+    interleaved_updates_between_auth_and_account: VecDeque<Vec<Value>>,
     turn_scripts: VecDeque<(Value, Vec<Value>)>,
     dispatched_requests: Vec<RecordedRequest>,
     turn_start_prompts: Vec<String>,
@@ -71,6 +72,7 @@ impl ScriptedEvidenceServer {
             model_list_responses: VecDeque::from([model_list]),
             thread_start_responses: VecDeque::from([thread_start]),
             thread_resume_responses: VecDeque::new(),
+            interleaved_updates_between_auth_and_account: VecDeque::new(),
             turn_scripts: VecDeque::new(),
             dispatched_requests: Vec::new(),
             turn_start_prompts: Vec::new(),
@@ -91,6 +93,20 @@ impl ScriptedEvidenceServer {
 
     pub(super) fn push_thread_resume(&mut self, response: Value) {
         self.thread_resume_responses.push_back(response);
+    }
+
+    pub(super) fn push_interleaved_updates_between_auth_and_account(
+        &mut self,
+        notifications: Vec<Value>,
+    ) {
+        self.interleaved_updates_between_auth_and_account
+            .push_back(notifications);
+    }
+
+    fn take_interleaved_updates_between_auth_and_account(&mut self) -> Vec<Value> {
+        self.interleaved_updates_between_auth_and_account
+            .pop_front()
+            .unwrap_or_default()
     }
 
     pub(super) fn push_turn(&mut self, turn_start_response: Value, notifications: Vec<Value>) {
@@ -190,15 +206,13 @@ pub(super) struct SimulatedTurnOutput {
 }
 
 impl SimulatedTrustedSession {
-    /// Opens a new trusted session:
-    /// `config/read` -> `getAuthStatus(includeToken=false, refreshToken=false)`
-    /// -> `account/read(refreshToken=false)` -> `model/list` -> `thread/start`.
-    /// Fails closed before `thread/start` or `turn/start` on any gate violation.
-    pub(super) fn open(
+    /// Reads `config/read` -> `getAuthStatus` -> `account/read` and fails closed
+    /// if any interleaved `account/updated` arrived between `getAuthStatus` and
+    /// `account/read`, breaking same-account continuity across the two RPCs.
+    fn read_coherent_account_snapshot(
         server: &mut ScriptedEvidenceServer,
         policy: &TrustedChatgptPolicy,
-        selection: &AstraSelectionRequest,
-    ) -> Result<Self, SimulationError> {
+    ) -> Result<VerifiedChatgptIdentity, SimulationError> {
         let config_raw = server.call(
             METHOD_CONFIG_READ,
             json!({
@@ -219,6 +233,8 @@ impl SimulatedTrustedSession {
             None => None,
         };
 
+        let interleaved = server.take_interleaved_updates_between_auth_and_account();
+
         let account_raw = server.call(
             METHOD_ACCOUNT_READ,
             json!({
@@ -228,9 +244,32 @@ impl SimulatedTrustedSession {
         let account_read = WireGetAccountResponse::from_value(&account_raw)
             .map_err(SimulationError::WireDecode)?;
 
-        let identity =
-            verify_account_preflight(policy, &config, auth_status.as_ref(), &account_read)
-                .map_err(SimulationError::Account)?;
+        if interleaved
+            .iter()
+            .any(|env| env.get("method").and_then(Value::as_str) == Some(METHOD_ACCOUNT_UPDATED))
+        {
+            return Err(SimulationError::Account(
+                AccountGateError::AccountSwitched {
+                    detail: "interleaved account/updated between getAuthStatus and account/read broke same-account continuity",
+                },
+            ));
+        }
+
+        verify_account_preflight(policy, &config, auth_status.as_ref(), &account_read)
+            .map_err(SimulationError::Account)
+    }
+
+    /// Opens a new trusted session:
+    /// `config/read` -> `getAuthStatus(includeToken=false, refreshToken=false)`
+    /// -> `account/read(refreshToken=false)` -> `model/list` -> `thread/start`.
+    /// Fails closed before `thread/start` or `turn/start` on any gate violation
+    /// or interleaved `account/updated` between `getAuthStatus` and `account/read`.
+    pub(super) fn open(
+        server: &mut ScriptedEvidenceServer,
+        policy: &TrustedChatgptPolicy,
+        selection: &AstraSelectionRequest,
+    ) -> Result<Self, SimulationError> {
+        let identity = Self::read_coherent_account_snapshot(server, policy)?;
 
         let catalog_raw = server.call(
             METHOD_MODEL_LIST,
@@ -268,49 +307,15 @@ impl SimulatedTrustedSession {
     }
 
     /// Resumes a previously pinned trusted session with client-side drift checks
-    /// (`config/read` -> `getAuthStatus` -> `account/read` -> `thread/resume`).
+    /// (`config/read` -> `getAuthStatus` -> `account/read` -> `thread/resume`),
+    /// including exact pinned `threadId` verification.
     pub(super) fn resume(
         &self,
         server: &mut ScriptedEvidenceServer,
         selection: &AstraSelectionRequest,
     ) -> Result<Self, SimulationError> {
-        let config_raw = server.call(
-            METHOD_CONFIG_READ,
-            json!({
-                "includeLayers": false,
-                "cwd": FIXTURE_WORKSPACE_CWD,
-            }),
-        );
-        let config =
-            WireConfigReadResponse::from_value(&config_raw).map_err(SimulationError::WireDecode)?;
-
-        let auth_status = match server.call_auth_status(json!({
-            "includeToken": false,
-            "refreshToken": false,
-        })) {
-            Some(raw) => Some(
-                WireGetAuthStatusResponse::from_value(&raw).map_err(SimulationError::WireDecode)?,
-            ),
-            None => None,
-        };
-
-        let account_raw = server.call(
-            METHOD_ACCOUNT_READ,
-            json!({
-                "refreshToken": false,
-            }),
-        );
-        let account_read = WireGetAccountResponse::from_value(&account_raw)
-            .map_err(SimulationError::WireDecode)?;
-
         let unpinned_policy = TrustedChatgptPolicy::cached_chatgpt_only();
-        let resumed_identity = verify_account_preflight(
-            &unpinned_policy,
-            &config,
-            auth_status.as_ref(),
-            &account_read,
-        )
-        .map_err(SimulationError::Account)?;
+        let resumed_identity = Self::read_coherent_account_snapshot(server, &unpinned_policy)?;
 
         let thread_raw = server.call(
             METHOD_THREAD_RESUME,
@@ -324,6 +329,7 @@ impl SimulatedTrustedSession {
             .map_err(SimulationError::WireDecode)?;
 
         verify_resume_drift(
+            &self.thread_id,
             &self.identity,
             &resumed_identity,
             &self.effective_model,
@@ -381,9 +387,11 @@ impl SimulatedTrustedSession {
     /// Runs one turn on the verified session.
     ///
     /// - Fails closed BEFORE `turn/start` if the session was invalidated or if
-    ///   re-verification observes drift.
+    ///   re-verification observes drift or an interleaved account switch.
     /// - Binds `item/completed`, `error`, `model/rerouted`, and `turn/completed`
     ///   strictly to `(self.thread_id, active_turn_id)` returned by `turn/start`.
+    /// - Always scans remaining queued `account/updated` notifications and
+    ///   revokes account certainty on any turn-frame decode failure.
     /// - Requires a matching `turn/completed(status="completed")` before
     ///   releasing output.
     /// - Never presents rerouted output as requested and never retries fallback.
@@ -396,48 +404,29 @@ impl SimulatedTrustedSession {
             return Err(SimulationError::Account(error.clone()));
         }
         if self.pending_reverify {
-            let config_raw = server.call(
-                METHOD_CONFIG_READ,
-                json!({
-                    "includeLayers": false,
-                    "cwd": FIXTURE_WORKSPACE_CWD,
-                }),
-            );
-            let config = WireConfigReadResponse::from_value(&config_raw)
-                .map_err(SimulationError::WireDecode)?;
-            let auth_status = match server.call_auth_status(json!({
-                "includeToken": false,
-                "refreshToken": false,
-            })) {
-                Some(raw) => Some(
-                    WireGetAuthStatusResponse::from_value(&raw)
-                        .map_err(SimulationError::WireDecode)?,
-                ),
-                None => None,
-            };
-            let account_raw = server.call(
-                METHOD_ACCOUNT_READ,
-                json!({
-                    "refreshToken": false,
-                }),
-            );
-            let account_read = WireGetAccountResponse::from_value(&account_raw)
-                .map_err(SimulationError::WireDecode)?;
             let pinned_policy = TrustedChatgptPolicy::pinned(self.identity.fingerprint.clone());
-            verify_account_preflight(
-                &pinned_policy,
-                &config,
-                auth_status.as_ref(),
-                &account_read,
-            )
-            .map_err(|_| {
-                let err = AccountGateError::AccountSwitched {
-                    detail: "post-routing account/read fingerprint diverged from pinned account",
-                };
-                self.invalidated = Some(err.clone());
-                SimulationError::Account(err)
-            })?;
-            self.pending_reverify = false;
+            match Self::read_coherent_account_snapshot(server, &pinned_policy) {
+                Ok(_) => {
+                    self.pending_reverify = false;
+                }
+                Err(SimulationError::Account(err @ AccountGateError::AccountSwitched { .. })) => {
+                    self.invalidated = Some(err.clone());
+                    return Err(SimulationError::Account(err));
+                }
+                Err(SimulationError::WireDecode(decode_err)) => {
+                    self.invalidated = Some(AccountGateError::AccountSwitched {
+                        detail: "re-verification decode failure revoked account certainty",
+                    });
+                    return Err(SimulationError::WireDecode(decode_err));
+                }
+                Err(_) => {
+                    let err = AccountGateError::AccountSwitched {
+                        detail: "post-routing account/read fingerprint diverged from pinned account",
+                    };
+                    self.invalidated = Some(err.clone());
+                    return Err(SimulationError::Account(err));
+                }
+            }
         }
 
         let turn_params = json!({
@@ -447,13 +436,30 @@ impl SimulatedTrustedSession {
             "effort": self.effective_effort,
         });
         let (start_response_raw, notifications) = server.start_turn(turn_params, prompt);
-        let start_response = WireTurnStartResponse::from_value(&start_response_raw)
-            .map_err(SimulationError::WireDecode)?;
+        let start_response = match WireTurnStartResponse::from_value(&start_response_raw) {
+            Ok(response) => response,
+            Err(decode_err) => {
+                for envelope in &notifications {
+                    if envelope.get("method").and_then(Value::as_str)
+                        == Some(METHOD_ACCOUNT_UPDATED)
+                    {
+                        let _ = self.on_account_updated(envelope);
+                    }
+                }
+                if self.invalidated.is_none() {
+                    self.invalidated = Some(AccountGateError::AccountSwitched {
+                        detail: "turn/start decode failure revoked account certainty",
+                    });
+                }
+                return Err(SimulationError::WireDecode(decode_err));
+            }
+        };
         let active_turn_id = start_response.turn_id;
 
         let mut reroute_failure: Option<AstraTurnFailure> = None;
         let mut error_failure: Option<AstraTurnFailure> = None;
         let mut matched_terminal_status: Option<String> = None;
+        let mut first_decode_err: Option<WireDecodeError> = None;
         let mut collected_text = String::new();
 
         for envelope in notifications {
@@ -462,30 +468,44 @@ impl SimulatedTrustedSession {
                 .and_then(Value::as_str)
                 .unwrap_or_default();
             let params = envelope.get("params").unwrap_or(&Value::Null);
+            // Always process account/updated notifications even after an earlier
+            // frame decode error so an in-batch account switch is never dropped.
+            if method == METHOD_ACCOUNT_UPDATED {
+                if let Err(SimulationError::WireDecode(err)) = self.on_account_updated(&envelope) {
+                    first_decode_err.get_or_insert(err);
+                }
+                continue;
+            }
+            if first_decode_err.is_some() {
+                continue;
+            }
             match method {
-                METHOD_MODEL_REROUTED => {
-                    let reroute = WireModelReroutedNotification::from_value(params)
-                        .map_err(SimulationError::WireDecode)?;
-                    if reroute.thread_id == self.thread_id
-                        && reroute.turn_id == active_turn_id
-                        && let Some(failure) = classify_reroute(&reroute)
-                    {
-                        reroute_failure = Some(failure);
+                METHOD_MODEL_REROUTED => match WireModelReroutedNotification::from_value(params) {
+                    Ok(reroute) => {
+                        if reroute.thread_id == self.thread_id
+                            && reroute.turn_id == active_turn_id
+                            && let Some(failure) = classify_reroute(&reroute)
+                        {
+                            reroute_failure = Some(failure);
+                        }
                     }
-                }
-                METHOD_ACCOUNT_UPDATED => {
-                    self.on_account_updated(&envelope)?;
-                }
-                METHOD_ITEM_COMPLETED => {
-                    let item = WireItemCompletedNotification::from_value(params)
-                        .map_err(SimulationError::WireDecode)?;
-                    if item.thread_id == self.thread_id
-                        && item.turn_id == active_turn_id
-                        && let Some(text) = item.agent_message_text
-                    {
-                        collected_text.push_str(&text);
+                    Err(err) => {
+                        first_decode_err = Some(err);
                     }
-                }
+                },
+                METHOD_ITEM_COMPLETED => match WireItemCompletedNotification::from_value(params) {
+                    Ok(item) => {
+                        if item.thread_id == self.thread_id
+                            && item.turn_id == active_turn_id
+                            && let Some(text) = item.agent_message_text
+                        {
+                            collected_text.push_str(&text);
+                        }
+                    }
+                    Err(err) => {
+                        first_decode_err = Some(err);
+                    }
+                },
                 METHOD_ERROR => {
                     let thread_id = params
                         .get("threadId")
@@ -500,30 +520,48 @@ impl SimulatedTrustedSession {
                         .and_then(Value::as_bool)
                         .unwrap_or(false);
                     if thread_id == self.thread_id && turn_id == active_turn_id && !will_retry {
-                        let err =
-                            WireTurnError::from_value(params.get("error").unwrap_or(&Value::Null))
-                                .map_err(SimulationError::WireDecode)?;
-                        error_failure = Some(classify_turn_error(&err));
-                    }
-                }
-                METHOD_TURN_COMPLETED => {
-                    let completed = WireTurnCompletedNotification::from_value(params)
-                        .map_err(SimulationError::WireDecode)?;
-                    if completed.thread_id == self.thread_id && completed.turn_id == active_turn_id
-                    {
-                        if completed.status == "failed" {
-                            let err = completed.error.unwrap_or(WireTurnError {
-                                message: "turn failed without error payload".to_owned(),
-                                codex_error_info: None,
-                                additional_details: None,
-                            });
-                            error_failure = Some(classify_turn_error(&err));
+                        match WireTurnError::from_value(params.get("error").unwrap_or(&Value::Null))
+                        {
+                            Ok(err) => {
+                                error_failure = Some(classify_turn_error(&err));
+                            }
+                            Err(err) => {
+                                first_decode_err = Some(err);
+                            }
                         }
-                        matched_terminal_status = Some(completed.status);
                     }
                 }
+                METHOD_TURN_COMPLETED => match WireTurnCompletedNotification::from_value(params) {
+                    Ok(completed) => {
+                        if completed.thread_id == self.thread_id
+                            && completed.turn_id == active_turn_id
+                        {
+                            if completed.status == "failed" {
+                                let err = completed.error.unwrap_or(WireTurnError {
+                                    message: "turn failed without error payload".to_owned(),
+                                    codex_error_info: None,
+                                    additional_details: None,
+                                });
+                                error_failure = Some(classify_turn_error(&err));
+                            }
+                            matched_terminal_status = Some(completed.status);
+                        }
+                    }
+                    Err(err) => {
+                        first_decode_err = Some(err);
+                    }
+                },
                 _ => {}
             }
+        }
+
+        if let Some(decode_err) = first_decode_err {
+            if self.invalidated.is_none() {
+                self.invalidated = Some(AccountGateError::AccountSwitched {
+                    detail: "turn frame decode failure revoked account certainty",
+                });
+            }
+            return Err(SimulationError::WireDecode(decode_err));
         }
 
         // Reroute ALWAYS overrides any output or completed status: never

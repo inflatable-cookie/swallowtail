@@ -34,11 +34,11 @@ use protocol::{
     METHOD_GET_AUTH_STATUS, METHOD_MODEL_LIST, METHOD_THREAD_RESUME, METHOD_THREAD_START,
     METHOD_TURN_START, WireAuthMode, WireCodexErrorInfo, WirePlanType,
     account_read_api_key_envelope, account_read_bedrock_envelope, account_read_chatgpt_envelope,
-    account_read_unauthenticated_envelope, account_updated_notification, config_read_envelope,
-    error_notification, get_auth_status_envelope, item_completed_agent_message, model_entry_json,
-    model_list_envelope, model_rerouted_notification, thread_effective_envelope,
-    turn_completed_notification, turn_failed_notification, turn_interrupted_notification,
-    turn_start_response_envelope,
+    account_read_gcp_envelope, account_read_unauthenticated_envelope, account_updated_notification,
+    config_read_envelope, error_notification, get_auth_status_envelope,
+    item_completed_agent_message, model_entry_json, model_list_envelope,
+    model_rerouted_notification, thread_effective_envelope, turn_completed_notification,
+    turn_failed_notification, turn_interrupted_notification, turn_start_response_envelope,
 };
 use serde_json::json;
 
@@ -137,7 +137,12 @@ fn official_protocol_citations_missing_proof_and_integration_points_are_pinned()
             .any(|p| p.file_path.ends_with("src/rpc/pump.rs"))
     );
 
-    assert!(MISSING_PROOF_ITEMS.len() >= 5);
+    assert!(MISSING_PROOF_ITEMS.len() >= 6);
+    assert!(
+        MISSING_PROOF_ITEMS
+            .iter()
+            .any(|item| item.id == "MP-06" && item.gap.contains("same-account continuity"))
+    );
     assert!(MISSING_PROOF_ITEMS.iter().all(|item| {
         !item.id.is_empty()
             && !item.gap.is_empty()
@@ -399,7 +404,7 @@ fn api_key_and_unauthenticated_accounts_fail_closed_before_prompt() {
 }
 
 #[test]
-fn third_party_provider_and_bedrock_fail_closed_before_prompt() {
+fn third_party_provider_bedrock_and_gcp_fail_closed_before_prompt() {
     // Case A: Third-party model_provider in effective config even if cached ChatGPT exists.
     let mut custom_provider_server = ScriptedEvidenceServer::new(
         config_read_envelope(
@@ -472,6 +477,60 @@ fn third_party_provider_and_bedrock_fail_closed_before_prompt() {
         })
     );
     assert!(!bedrock_server.has_prompt_effect());
+
+    // Case C: GCP account with requiresOpenaiAuth=false and model_provider="gcp".
+    let mut gcp_provider_server = ScriptedEvidenceServer::new(
+        config_read_envelope(Some("gcp"), Some(ASTRA_MODEL_ID), Some("high")),
+        Some(get_auth_status_envelope(None, Some(false))),
+        account_read_gcp_envelope(false),
+        astra_catalog(),
+        thread_effective_envelope("thr-never", ASTRA_MODEL_ID, "gcp", Some("high")),
+    );
+    let err = SimulatedTrustedSession::open(
+        &mut gcp_provider_server,
+        &TrustedChatgptPolicy::cached_chatgpt_only(),
+        &astra_selection_high(),
+    )
+    .expect_err("gcp provider must fail closed");
+    assert_eq!(
+        err,
+        SimulationError::Account(AccountGateError::ThirdPartyOrNonOpenAiProvider {
+            effective_provider: "gcp".to_owned(),
+            requires_openai_auth: false,
+        })
+    );
+    assert!(!gcp_provider_server.has_prompt_effect());
+
+    // Case D: GCP account variant even under default provider / requiresOpenaiAuth=true.
+    let mut gcp_account_server = ScriptedEvidenceServer::new(
+        config_read_envelope(
+            Some(DEFAULT_OPENAI_PROVIDER),
+            Some(ASTRA_MODEL_ID),
+            Some("high"),
+        ),
+        Some(get_auth_status_envelope(None, Some(true))),
+        account_read_gcp_envelope(true),
+        astra_catalog(),
+        thread_effective_envelope(
+            "thr-never",
+            ASTRA_MODEL_ID,
+            DEFAULT_OPENAI_PROVIDER,
+            Some("high"),
+        ),
+    );
+    let err = SimulatedTrustedSession::open(
+        &mut gcp_account_server,
+        &TrustedChatgptPolicy::cached_chatgpt_only(),
+        &astra_selection_high(),
+    )
+    .expect_err("gcp account variant must fail closed");
+    assert_eq!(
+        err,
+        SimulationError::Account(AccountGateError::NonChatgptAuthMode {
+            observed_kind: "gcp",
+        })
+    );
+    assert!(!gcp_account_server.has_prompt_effect());
 }
 
 #[test]
@@ -730,6 +789,138 @@ fn malformed_account_updated_invalidates_session_for_subsequent_prompts() {
 }
 
 #[test]
+fn interleaved_account_updated_between_auth_status_and_account_read_fails_closed() {
+    let mut server = ScriptedEvidenceServer::new(
+        config_read_envelope(
+            Some(DEFAULT_OPENAI_PROVIDER),
+            Some(ASTRA_MODEL_ID),
+            Some("high"),
+        ),
+        managed_chatgpt_auth_status(),
+        account_read_chatgpt_envelope(
+            Some("user_01J_EXTERNAL_AFTER_SWITCH"),
+            Some("ext@example.com"),
+            WirePlanType::Pro,
+            None,
+            None,
+            true,
+        ),
+        astra_catalog(),
+        thread_effective_envelope(
+            "thr-never",
+            ASTRA_MODEL_ID,
+            DEFAULT_OPENAI_PROVIDER,
+            Some("high"),
+        ),
+    );
+    // An account switch arrives between getAuthStatus ("chatgpt") and account/read
+    // (now reflecting an external token session). The gate must fail closed.
+    server.push_interleaved_updates_between_auth_and_account(vec![account_updated_notification(
+        Some("chatgptAuthTokens"),
+        Some(WirePlanType::Pro),
+        None,
+    )]);
+
+    let err = SimulatedTrustedSession::open(
+        &mut server,
+        &TrustedChatgptPolicy::cached_chatgpt_only(),
+        &astra_selection_high(),
+    )
+    .expect_err(
+        "interleaved account/updated between getAuthStatus and account/read must fail closed",
+    );
+    assert_eq!(
+        err,
+        SimulationError::Account(AccountGateError::AccountSwitched {
+            detail: "interleaved account/updated between getAuthStatus and account/read broke same-account continuity",
+        })
+    );
+    assert!(!server.has_prompt_effect());
+    assert_eq!(
+        server.dispatched_methods(),
+        vec![
+            METHOD_CONFIG_READ,
+            METHOD_GET_AUTH_STATUS,
+            METHOD_ACCOUNT_READ,
+        ]
+    );
+}
+
+#[test]
+fn turn_frame_decode_error_preserves_queued_account_switch_and_blocks_next_prompt() {
+    let mut server = ScriptedEvidenceServer::new(
+        config_read_envelope(
+            Some(DEFAULT_OPENAI_PROVIDER),
+            Some(ASTRA_MODEL_ID),
+            Some("high"),
+        ),
+        managed_chatgpt_auth_status(),
+        account_read_chatgpt_envelope(
+            Some("user_01J_ORIG"),
+            Some("orig@example.com"),
+            WirePlanType::Pro,
+            None,
+            None,
+            true,
+        ),
+        astra_catalog(),
+        thread_effective_envelope(
+            "thr-decode-then-switch",
+            ASTRA_MODEL_ID,
+            DEFAULT_OPENAI_PROVIDER,
+            Some("high"),
+        ),
+    );
+    // Malformed item/completed (missing required completedAtMs) precedes an
+    // account/updated switch to apiKey in the same turn batch.
+    server.push_turn(
+        turn_start_response_envelope("turn-1"),
+        vec![
+            json!({
+                "jsonrpc": "2.0",
+                "method": "item/completed",
+                "params": {
+                    "threadId": "thr-decode-then-switch",
+                    "turnId": "turn-1",
+                    "item": {
+                        "type": "agentMessage",
+                        "id": "item-bad",
+                        "text": "missing completedAtMs",
+                    }
+                }
+            }),
+            account_updated_notification(Some("apikey"), None, None),
+        ],
+    );
+
+    let mut session = SimulatedTrustedSession::open(
+        &mut server,
+        &TrustedChatgptPolicy::cached_chatgpt_only(),
+        &astra_selection_high(),
+    )
+    .expect("initial open succeeds");
+
+    let turn1_err = session
+        .run_turn(&mut server, "Turn 1")
+        .expect_err("malformed item/completed must fail turn 1");
+    assert!(matches!(turn1_err, SimulationError::WireDecode(_)));
+    assert_eq!(server.turn_start_count(), 1);
+
+    // The queued account/updated MUST NOT have been discarded by the earlier
+    // decode error: Turn 2 must fail closed with zero additional turn/start.
+    let turn2_err = session
+        .run_turn(&mut server, "Turn 2 must never dispatch")
+        .expect_err("next turn must fail closed under observed account switch");
+    assert_eq!(
+        turn2_err,
+        SimulationError::Account(AccountGateError::AccountSwitched {
+            detail: "account/updated switched from ChatGPT to API key",
+        })
+    );
+    assert_eq!(server.turn_start_count(), 1);
+}
+
+#[test]
 fn workspace_routing_ready_notification_requires_account_read_reverification() {
     let mut server = ScriptedEvidenceServer::new(
         config_read_envelope(
@@ -932,6 +1123,39 @@ fn resume_drift_fails_closed_on_account_or_model_or_effort_change() {
         err,
         SimulationError::Account(AccountGateError::ResumeDrift {
             reason: "resumed thread effective reasoningEffort drifted from pinned selection",
+        })
+    );
+    assert!(!server.has_prompt_effect());
+
+    // Drift 4: Same account, provider, model, and effort, but server substitutes
+    // a different thread ID in ThreadResumeResponse -> must fail closed before prompt.
+    server.push_config_read(config_read_envelope(
+        Some(DEFAULT_OPENAI_PROVIDER),
+        Some(ASTRA_MODEL_ID),
+        Some("high"),
+    ));
+    server.push_auth_status(managed_chatgpt_auth_status());
+    server.push_account_read(account_read_chatgpt_envelope(
+        Some("user_01J_A"),
+        Some("a@example.com"),
+        WirePlanType::Pro,
+        None,
+        None,
+        true,
+    ));
+    server.push_thread_resume(thread_effective_envelope(
+        "thr-substituted-other",
+        ASTRA_MODEL_ID,
+        DEFAULT_OPENAI_PROVIDER,
+        Some("high"),
+    ));
+    let err = session
+        .resume(&mut server, &astra_selection_high())
+        .expect_err("substituted threadId on resume must fail closed");
+    assert_eq!(
+        err,
+        SimulationError::Account(AccountGateError::ResumeDrift {
+            reason: "resumed thread id did not match requested pinned thread id",
         })
     );
     assert!(!server.has_prompt_effect());

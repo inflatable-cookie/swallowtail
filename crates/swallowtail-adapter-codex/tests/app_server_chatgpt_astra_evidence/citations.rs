@@ -57,6 +57,12 @@ pub(super) const PROTOCOL_CITATIONS: &[ProtocolSurfaceCitation] = &[
         summary: "In both 0.174.0 (L686-L702) and 0.179.0 (L725-L742), CodexAuth::Chatgpt, ChatgptAuthTokens, AgentIdentity, and PersonalAccessToken all project into ProviderAccount::Chatgpt -> Account::Chatgpt. Therefore account/read alone cannot prove managed cached ChatGPT login without independent authMode evidence.",
     },
     ProtocolSurfaceCitation {
+        rpc_or_type: "Separate getAuthStatus and account/read RPCs (no shared auth generation)",
+        source_path: "codex-rs/app-server-protocol/src/protocol/common.rs",
+        delta: ProtocolDeltaStatus::AdditiveIn0179,
+        summary: "In both 0.174.0 (L1634-L1656) and 0.179.0 (L1694-L1716), getAuthStatus and account/read are independent RPCs with no shared auth generation or correlation token; an interleaved account/updated between them breaks same-account continuity and must fail closed.",
+    },
+    ProtocolSurfaceCitation {
         rpc_or_type: "getAuthStatus (GetAuthStatusParams, GetAuthStatusResponse)",
         source_path: "codex-rs/app-server-protocol/src/protocol/v1.rs",
         delta: ProtocolDeltaStatus::IdenticalBetween0174And0179,
@@ -194,5 +200,10 @@ pub(super) const MISSING_PROOF_ITEMS: &[MissingProofItem] = &[
         id: "MP-05",
         gap: "Production CodexAppServerDriver wiring of the trusted prepared opt-in",
         why_offline_fixture_cannot_prove_it: "This task is scoped to an isolated test-only fixture suite with no public API or default changes; production wiring belongs to a follow-up implementation task.",
+    },
+    MissingProofItem {
+        id: "MP-06",
+        gap: "Atomic same-account continuity between separate getAuthStatus and account/read RPCs without a protocol-level auth generation or authMode on GetAccountResponse",
+        why_offline_fixture_cannot_prove_it: "Both 0.174.0 and 0.179.0 serialize getAuthStatus (no userId/generation) and account/read (no authMode) separately; failing closed on observed interleaved account/updated catches in-band switches, but strict atomic proof requires an upstream protocol field tying authMode and userId to one generation.",
     },
 ];

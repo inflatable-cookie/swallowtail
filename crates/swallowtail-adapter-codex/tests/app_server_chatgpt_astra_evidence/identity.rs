@@ -325,12 +325,18 @@ pub(super) fn classify_account_updated(
 /// Client-side resume drift check required because official
 /// `thread_resume_account.rs` exempts non-`codex-tui`/`codex_exec` clients.
 pub(super) fn verify_resume_drift(
+    expected_thread_id: &str,
     pinned_identity: &VerifiedChatgptIdentity,
     resumed_identity: &VerifiedChatgptIdentity,
     pinned_model: &str,
     pinned_effort: Option<&str>,
     resumed_thread: &WireThreadEffectiveResponse,
 ) -> Result<(), AccountGateError> {
+    if resumed_thread.thread_id != expected_thread_id {
+        return Err(AccountGateError::ResumeDrift {
+            reason: "resumed thread id did not match requested pinned thread id",
+        });
+    }
     if pinned_identity.fingerprint != resumed_identity.fingerprint {
         return Err(AccountGateError::ResumeDrift {
             reason: "resumed under a different ChatGPT account or workspace fingerprint",

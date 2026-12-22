@@ -14,7 +14,7 @@ use futures_executor::block_on;
 use futures_util::StreamExt;
 use serde_json::{Value, json};
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use swallowtail_adapter_codex::{
@@ -82,6 +82,8 @@ struct ScriptedStrictState {
     forced: AtomicBool,
     waited: AtomicBool,
     started: AtomicBool,
+    output_delivered: AtomicUsize,
+    reads_after_delivery: AtomicUsize,
 }
 
 impl ScriptedStrictState {
@@ -102,7 +104,20 @@ impl ScriptedStrictState {
             forced: AtomicBool::new(false),
             waited: AtomicBool::new(false),
             started: AtomicBool::new(false),
+            output_delivered: AtomicUsize::new(0),
+            reads_after_delivery: AtomicUsize::new(0),
         }
+    }
+
+    fn reset_pump_ack(&self) {
+        self.output_delivered.store(0, Ordering::SeqCst);
+        self.reads_after_delivery.store(0, Ordering::SeqCst);
+    }
+
+    fn pump_acknowledged(&self) -> bool {
+        self.output_empty()
+            && self.output_delivered.load(Ordering::SeqCst) > 0
+            && self.reads_after_delivery.load(Ordering::SeqCst) > 0
     }
 
     fn with_delayed_interrupt_completion(self) -> Self {
@@ -295,8 +310,14 @@ impl ProcessHandle for ScriptedStrictHandle {
 
     fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
         Box::pin(async move {
+            if self.state.output_delivered.load(Ordering::SeqCst) > 0 && self.state.output_empty() {
+                self.state
+                    .reads_after_delivery
+                    .fetch_add(1, Ordering::SeqCst);
+            }
             loop {
                 if let Some(chunk) = self.state.output.lock().expect("output lock").pop_front() {
+                    self.state.output_delivered.fetch_add(1, Ordering::SeqCst);
                     return Ok(Some(chunk));
                 }
                 if self.state.closed.load(Ordering::SeqCst)
@@ -1694,7 +1715,10 @@ fn strict_account_invalidation_during_registered_tool_admission_blocks_turn_star
 
     wait_until(|| entered_open.load(Ordering::SeqCst));
 
-    // Deliver account/updated while start_turn is paused mid-admission.
+    // Deliver account/updated while start_turn is paused mid-admission and wait
+    // until the pump calls read_output() again, proving it finished dispatching
+    // the account/updated frame.
+    state.reset_pump_ack();
     state.push(json!({
         "method": "account/updated",
         "params": {
@@ -1703,9 +1727,7 @@ fn strict_account_invalidation_during_registered_tool_admission_blocks_turn_star
             "email": "mid.admission@example.com"
         }
     }));
-    wait_until(|| state.output_empty());
-    // Allow the pump thread to finish recording account_updated before releasing.
-    thread::sleep(std::time::Duration::from_millis(20));
+    wait_until(|| state.pump_acknowledged());
 
     release_open.store(true, Ordering::SeqCst);
     let (session, result) = handle.join().expect("start_turn thread joins");
@@ -1730,4 +1752,82 @@ fn strict_account_invalidation_during_registered_tool_admission_blocks_turn_star
         block_on(close_session(session, services)),
         CleanupOutcome::Clean
     );
+}
+
+#[test]
+fn strict_invalid_or_nonterminal_status_on_cleanup_receipt_fails_without_consuming_history() {
+    for bad_status in ["unknownFixtureStatus", "inProgress"] {
+        let (process, state) = ScriptedStrictServer::new(
+            ScriptedStrictState::new(
+                DEFAULT_PLANNED_MODEL,
+                vec![TurnScript::new("turn-bad-status-1", vec![]).hold_open()],
+            )
+            .with_delayed_interrupt_completion(),
+        );
+        let clock = Arc::new(swallowtail_testkit::FakeClock::at(0));
+        let plan = app_server_plan_for_version(
+            DriverRole::InteractiveSession,
+            ExecutionHostId::new("host.local").expect("host id"),
+            ConfiguredInstanceId::new("codex.app-server.local").expect("instance id"),
+            InstanceTargetRef::new("codex-app-server-executable").expect("target"),
+            QUALIFIED_0_179_0,
+            [],
+            [HostServiceKind::Time],
+        );
+        let services = host_services(process).with_time(Arc::clone(&clock) as Arc<dyn TimeService>);
+        let mut session = block_on(strict_driver().open_session(
+            plan,
+            open_request("strict-bad-receipt-status"),
+            services.clone(),
+        ))
+        .expect("session opens");
+
+        let mut turn1 = block_on(
+            session.start_turn(
+                turn_request("t1", "first")
+                    .with_deadline(Deadline::at(MonotonicInstant::from_ticks(50))),
+                services.clone(),
+            ),
+        )
+        .expect("turn 1 starts");
+        clock.advance_to(50);
+        let terminal1 = block_on(turn1.take_terminal_outcome().expect("terminal 1"));
+        assert_eq!(terminal1.status(), &TerminalStatus::TimedOut);
+        assert_eq!(block_on(turn1.close()), CleanupOutcome::NotApplicable);
+
+        // Send a turn/completed with invalid or non-terminal status followed by
+        // the real interrupted receipt: the first frame must fail closed as
+        // malformed_notification (never consuming history or turning the real
+        // receipt into duplicate_terminal_notification).
+        state.push(json!({
+            "method": "turn/completed",
+            "params": {
+                "threadId": "thread-strict-1",
+                "turn": {"id": "turn-bad-status-1", "items": [], "status": bad_status}
+            }
+        }));
+        state.push(json!({
+            "method": "turn/completed",
+            "params": {
+                "threadId": "thread-strict-1",
+                "turn": {"id": "turn-bad-status-1", "items": [], "status": "interrupted"}
+            }
+        }));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while !state.waited.load(Ordering::SeqCst) && std::time::Instant::now() < deadline {
+            thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let err = block_on(session.start_turn(turn_request("t2", "second"), services.clone()))
+            .err()
+            .expect("invalid or non-terminal receipt status must fail closed");
+        assert_eq!(
+            err.diagnostic().code(),
+            "swallowtail.codex.app_server.malformed_notification",
+            "bad_status={bad_status}"
+        );
+        assert_eq!(
+            block_on(close_session(session, services)),
+            CleanupOutcome::Clean
+        );
+    }
 }

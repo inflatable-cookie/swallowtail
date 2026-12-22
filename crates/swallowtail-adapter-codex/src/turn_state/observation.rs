@@ -140,7 +140,7 @@ pub(crate) fn verify_effective_thread_model(
 }
 
 /// Validates the schema-required `Turn` fields on a `0.179.0` `turn/completed`
-/// notification (`id`, `items` array, `status`).
+/// notification (`id`, `items` array, and a supported terminal `status`).
 pub(crate) fn validate_strict_turn_completed_fields(
     turn: &Value,
 ) -> Result<(&str, &str), RuntimeFailure> {
@@ -155,7 +155,7 @@ pub(crate) fn validate_strict_turn_completed_fields(
         return Err(malformed_notification());
     }
     let status = required_text(turn, "status")?;
-    if status.is_empty() {
+    if !matches!(status, "completed" | "interrupted" | "failed") {
         return Err(malformed_notification());
     }
     Ok((turn_id, status))

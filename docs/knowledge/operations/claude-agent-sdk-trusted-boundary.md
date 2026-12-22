@@ -128,8 +128,9 @@ and pins the input form per execution mode.
 ### Host-approved reference reads
 
 The #452 extension preserves the linked skill's text in the projection.
-The scripted endpoint invokes the same discovered skill and receives its
-literal links. The local reference still works through native Read. Native
+The scripted endpoint invokes the same discovered skill and checks for its
+literal links in the request context before it asks for host reads. The
+local reference still works through native Read. Native
 Read refuses the source guide and the projected configuration path. In the
 source checkout, `.claude/skills/<name>` links to `system/skills/<name>`.
 Lexical resolution from the copied skill would put `../../tool-config.json`
@@ -165,3 +166,9 @@ loopback workflow. The script supplies the native requests and the host
 injects the approval decisions and adverse cases. These receipts cover
 transport and byte delivery for the exercised requests. They supply no
 evidence of autonomous invocation.
+
+The [first Linux original job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51195330584/job/158124514363)
+delivered the approved reference texts and refusal reasons. Its receipt
+check looked for the skill body only in the `Skill` tool result. The revised
+check uses the full early request context and checks the projection's bytes
+separately.

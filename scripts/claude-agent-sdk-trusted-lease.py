@@ -153,12 +153,19 @@ def reply(server, body):
     message_text = json.dumps(messages)
     if PROMPT not in message_text:
         return None
+    parts = [
+        part
+        for message in messages
+        for part in (
+            message["content"]
+            if isinstance(message.get("content"), list)
+            else [message.get("content")]
+        )
+    ]
     results = {
         part["tool_use_id"]: part
-        for message in messages
-        if isinstance(message.get("content"), list)
-        for part in message["content"]
-        if part.get("type") == "tool_result"
+        for part in parts
+        if isinstance(part, dict) and part.get("type") == "tool_result"
     }
     tools = {tool["name"] for tool in body.get("tools", [])}
     context = message_text + json.dumps(body.get("system"))
@@ -184,22 +191,22 @@ def reply(server, body):
         for name in (*APPROVED_READS, *REFUSED_READS)
         if "lease-" + name in results
     }
+    other_content = [
+        part
+        for part in parts
+        if not (
+            isinstance(part, dict)
+            and part.get("type") == "tool_result"
+            and part["tool_use_id"].removeprefix("lease-") in APPROVED_READS
+        )
+    ]
     unsolicited_reference_text = sorted(
         set(
             re.findall(
-                r"LEASE_[A-Z_]+_TEXT",
-                json.dumps(body.get("system"))
-                + json.dumps(
-                    {
-                        key: value
-                        for key, value in results.items()
-                        if key.removeprefix("lease-") not in APPROVED_READS
-                    }
-                ),
+                r"LEASE_[A-Z_]+_TEXT", json.dumps([body.get("system"), other_content])
             )
         )
     )
-    skill_result = json.dumps(results.get("lease-skill"))
     server.workspace_requests.append(
         {
             "visible": visible,
@@ -212,10 +219,10 @@ def reply(server, body):
             "seedViaHost": "fixture seed" in json.dumps(results.get("lease-read")),
             "revisionViaCli": "revised approved line"
             in json.dumps(results.get("lease-check")),
-            "skillLinks": [
+            "earlySkillLinks": [
                 link
                 for link, _, _ in APPROVED_READS.values()
-                if f"]({link})" in skill_result
+                if "lease-outside" not in results and f"]({link})" in context
             ],
             "referenceResults": reference_results,
             "unsolicitedReferenceText": unsolicited_reference_text,
@@ -303,7 +310,11 @@ def assert_lease(result, mode):
         "leased read and named CLI result",
     )
     need(
-        requests[-1]["skillLinks"] == [link for link, _, _ in APPROVED_READS.values()]
+        any(
+            request["earlySkillLinks"]
+            == [link for link, _, _ in APPROVED_READS.values()]
+            for request in requests
+        )
         and result["resolution"]
         == {
             "skillTextPreserved": True,

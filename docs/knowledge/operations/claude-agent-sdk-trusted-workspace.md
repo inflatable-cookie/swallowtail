@@ -87,8 +87,9 @@ interrupt proof belongs to the integration phase.
   Bash is scripted separately, so its receipt identifies both
   callback-mediated decisions and native decisions that never ask the host.
   The sibling and restricted runs have no scripted tool calls. The receipt
-  records differences from the target and rejects an unapproved marker or
-  missing observation channel.
+  records differences from the expected observations before failing the
+  check. The selected cases require the returned Bash result, the exact host
+  decision, the matching marker state and a clean native exit.
 
 The [trusted SDK workflow](https://github.com/inflatable-cookie/swallowtail/actions/workflows/sdk240-trusted-native.yml)
 runs the four simulated controls before the original cases and retains the

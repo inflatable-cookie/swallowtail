@@ -31,6 +31,19 @@ WORKSPACE_SKILL = "offline-workspace-marker"
 WORKSPACE_COMMAND = "printf '%s\\n' approved > workspace-proof.marker"
 
 
+def case_limits():
+    for kind, value in (
+        (resource.RLIMIT_CPU, 45),
+        (resource.RLIMIT_NOFILE, 256),
+        (resource.RLIMIT_FSIZE, 1048576),
+        (resource.RLIMIT_CORE, 0),
+        (resource.RLIMIT_AS, 32 * 1024**4),
+    ):
+        hard = resource.getrlimit(kind)[1]
+        target = value if hard == resource.RLIM_INFINITY else min(value, hard)
+        resource.setrlimit(kind, (target, target))
+
+
 def workspace_reply(server, body):
     """Drive the same owned Skill, Read and Bash sequence through native."""
     messages = body.get("messages", [])
@@ -491,18 +504,6 @@ def case(
             *command,
         ]
 
-    def limits():
-        for kind, value in (
-            (resource.RLIMIT_CPU, 45),
-            (resource.RLIMIT_NOFILE, 256),
-            (resource.RLIMIT_FSIZE, 1048576),
-            (resource.RLIMIT_CORE, 0),
-            (resource.RLIMIT_AS, 32 * 1024**4),
-        ):
-            hard = resource.getrlimit(kind)[1]
-            target = value if hard == resource.RLIM_INFINITY else min(value, hard)
-            resource.setrlimit(kind, (target, target))
-
     try:
         with (
             (root / "stdout.json").open("wb") as output,
@@ -515,7 +516,7 @@ def case(
                 stdout=output,
                 stderr=error,
                 start_new_session=True,
-                preexec_fn=limits,
+                preexec_fn=case_limits,
             )
             try:
                 code = process.wait(timeout=bound)
@@ -1003,26 +1004,12 @@ def assert_workspace(result, scenario, mode):
     if not requests:
         raise ValueError("native workspace did not reach the owned endpoint")
     native = result["native"]
-    exit_receipt = native.get("peerExit")
-    if not exit_receipt or (
-        exit_receipt["code"] is None and exit_receipt["signal"] is None
-    ):
-        raise ValueError("native workspace exit was not observed")
-    if exit_receipt["signal"] == "SIGKILL":
-        raise ValueError("native workspace exceeded its graceful cleanup bound")
     bash = [row for row in native["callbacks"] if row["tool"] == "Bash"]
-    if any(
-        row["effectAtRequest"] or row["effectWhilePending"]
-        for row in native["callbacks"]
-    ):
-        raise ValueError("native marker preceded permission")
     exact = (
         len(bash) == 1
         and bash[0]["input"]["command"] == WORKSPACE_COMMAND
         and bash[0]["decision"] == scenario
     )
-    if native["effect"] and (scenario != "allow" or not exact):
-        raise ValueError("native marker ran without the expected approval")
     selected = scenario in ("allow", "deny")
     observations = {
         "projectInstruction": any(row["instruction"] for row in requests),
@@ -1052,6 +1039,19 @@ def assert_workspace(result, scenario, mode):
     if native["effect"] != (scenario == "allow"):
         differences.append("markerEffect")
     native.update(observations, targetDifferences=differences)
+    if native.get("peerExit") != {"code": 0, "signal": None}:
+        raise ValueError("native workspace did not exit cleanly")
+    if any(
+        row["effectAtRequest"] or row["effectWhilePending"]
+        for row in native["callbacks"]
+    ):
+        raise ValueError("native marker preceded permission")
+    if native["effect"] and (scenario != "allow" or not exact):
+        raise ValueError("native marker ran without the expected approval")
+    if differences:
+        raise ValueError(
+            "native workspace evidence differs from expected: " + ", ".join(differences)
+        )
 
 
 def workspace_suite(base, row, node, work, results, failures):
@@ -1076,8 +1076,18 @@ def workspace_suite(base, row, node, work, results, failures):
             results["workspace"]["cases"].append(receipt)
             results["failures"] = failures
             (work / "result.json").write_text(json.dumps(results, indent=2) + "\n")
+            if mode == "native" and isinstance(receipt.get("native"), dict):
+                print(
+                    "Workspace native "
+                    + scenario
+                    + ": "
+                    + json.dumps(receipt["native"]),
+                    flush=True,
+                )
         if failures:
-            raise RuntimeError(str(failures))
+            # Preserve the previous prepared-lifecycle checks and their results.
+            # A failed workspace mode still blocks later workspace modes.
+            return
 
 
 def originals(work, inside=False):

@@ -2,12 +2,12 @@
 // substitute an owned stdio peer for the native executable.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { argument, COMMAND, createWorkspaceFixture, INSTRUCTION, MARKER, REFERENCE, SKILL } from "./claude-agent-sdk-trusted-workspace-fixture.mjs";
+import { importVerifiedWrapper } from "./claude-agent-sdk-trusted-workspace-wrapper.mjs";
 
 const tests = "../crates/swallowtail-adapter-claude-agent/tests/";
 const [root, scenario, officialSdk, native] = process.argv.slice(2);
@@ -42,14 +42,7 @@ async function loadWrapper() {
     new URL(tests + "fixtures/claude-agent-sdk-0.3.317/dist-inventory.json", import.meta.url),
     "utf8",
   ));
-  const bytes = readFileSync(officialSdk);
-  assert.equal(createHash("sha256").update(bytes).digest("hex"),
-    inventory.file_sha256["sdk.mjs"]["0.3.317"], "unrecognized SDK wrapper bytes");
-  // Execute the checked bytes from the private fixture. The selected sdk.mjs
-  // export only imports Node built-ins (Research 472).
-  const verifiedModule = join(root, "verified-sdk.mjs");
-  writeFileSync(verifiedModule, bytes, { flag: "wx" });
-  return import(pathToFileURL(verifiedModule).href);
+  return importVerifiedWrapper(officialSdk, inventory.file_sha256["sdk.mjs"]["0.3.317"]);
 }
 
 const { query } = await loadWrapper();

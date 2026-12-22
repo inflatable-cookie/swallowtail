@@ -24,6 +24,37 @@ SPEC.loader.exec_module(T)
 
 
 class TrustedTests(unittest.TestCase):
+    def test_large_verified_wrapper_imports_under_case_limits(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            original = root / "provisioned sdk.mjs"
+            original.write_bytes(
+                b" " * 1048576 + b"export const location = import.meta.url;\n"
+            )
+            loader = (
+                ROOT / "scripts/claude-agent-sdk-trusted-workspace-wrapper.mjs"
+            ).as_uri()
+            result = subprocess.run(
+                [
+                    "node",
+                    "--input-type=module",
+                    "-e",
+                    f"import {{ importVerifiedWrapper }} from {json.dumps(loader)}; "
+                    "const wrapper = await importVerifiedWrapper(...process.argv.slice(1)); "
+                    "console.log(wrapper.location);",
+                    str(original),
+                    T.digest(original.read_bytes()),
+                ],
+                cwd=root,
+                preexec_fn=T.case_limits,
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), original.as_uri())
+            self.assertEqual(list(root.iterdir()), [original])
+
     def test_workspace_fakes_and_original_refusal(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
@@ -108,11 +139,40 @@ class TrustedTests(unittest.TestCase):
                 ],
             },
         }
-        T.assert_workspace(result, "deny", "native")
-        self.assertEqual(result["native"]["targetDifferences"], [])
-        result["native"]["effect"] = True
+        approved = copy.deepcopy(result)
+        approved["scenario"] = "allow"
+        approved["native"]["effect"] = True
+        approved["native"]["callbacks"][0]["decision"] = "allow"
+        approved["workspaceRequests"][-1]["bashResultError"] = False
+
+        for outcome in (result, approved):
+            scenario = outcome["scenario"]
+            with self.subTest(scenario=scenario):
+                T.assert_workspace(outcome, scenario, "native")
+                self.assertEqual(outcome["native"]["targetDifferences"], [])
+
+                interrupted = copy.deepcopy(outcome)
+                interrupted["native"]["peerExit"]["code"] = 1
+                with self.assertRaisesRegex(ValueError, "did not exit cleanly"):
+                    T.assert_workspace(interrupted, scenario, "native")
+
+                missing_bash = copy.deepcopy(outcome)
+                missing_bash["workspaceRequests"].pop()
+                with self.assertRaisesRegex(ValueError, "bashReturned"):
+                    T.assert_workspace(missing_bash, scenario, "native")
+
+                missing_discovery = copy.deepcopy(outcome)
+                for request in missing_discovery["workspaceRequests"]:
+                    request.update(instruction=False, skillBody=False, reference=False)
+                with self.assertRaisesRegex(
+                    ValueError, "projectInstruction, skillBody, relativeReference"
+                ):
+                    T.assert_workspace(missing_discovery, scenario, "native")
+
+        denied_effect = copy.deepcopy(result)
+        denied_effect["native"]["effect"] = True
         with self.assertRaisesRegex(ValueError, "marker ran without"):
-            T.assert_workspace(result, "deny", "native")
+            T.assert_workspace(denied_effect, "deny", "native")
 
     def test_frozen_plan_and_platforms(self):
         plan = json.loads(T.checked(T.PLAN.read_bytes(), T.PLAN_SHA))

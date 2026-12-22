@@ -157,7 +157,13 @@ pub(super) async fn portability_server()
 pub(super) async fn http2_incomplete_sse_disconnect_invalidates_without_recovery() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
-    let server = terminal_sse_server(listener, vec![HTTP_DISCONNECT_CORPUS.into()], None);
+    let server = terminal_sse_server(
+        listener,
+        vec![HTTP_DISCONNECT_CORPUS.into()],
+        None,
+        None,
+        None,
+    );
 
     let endpoint = Url::parse(&format!("http://{address}/acp")).unwrap();
     let (mut commands, command_rx, event_tx, mut events, ready_tx, ready_rx) = channels().await;
@@ -227,7 +233,8 @@ async fn observe_sse_notifications(chunks: &[&[u8]]) -> Vec<Result<String, Remot
         .iter()
         .map(|chunk| Bytes::copy_from_slice(chunk))
         .collect();
-    let server = terminal_sse_server(listener, chunks, None);
+    let (observed_tx, observed_rx) = tokio::sync::oneshot::channel();
+    let server = terminal_sse_server(listener, chunks, None, Some(observed_rx), None);
     tokio::time::timeout(std::time::Duration::from_secs(10), async {
         let mut connection =
             super::close::connect(RemoteAcpTransport::StreamableHttpSse, &endpoint).await;
@@ -244,6 +251,9 @@ async fn observe_sse_notifications(chunks: &[&[u8]]) -> Vec<Result<String, Remot
                     .map_err(|error| error.kind()),
             );
         }
+        observed_tx
+            .send(())
+            .expect("fixture waits for terminal event");
         assert_eq!(connection.close().await, CleanupOutcome::Clean);
         server.await.unwrap();
         items
@@ -256,6 +266,8 @@ fn terminal_sse_server(
     listener: TcpListener,
     chunks: Vec<Bytes>,
     mut headers_received: Option<tokio::sync::oneshot::Sender<()>>,
+    mut terminal_observed: Option<tokio::sync::oneshot::Receiver<()>>,
+    connection_ended: Option<tokio::sync::oneshot::Sender<()>>,
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         let (stream, _) = listener.accept().await.unwrap();
@@ -266,8 +278,26 @@ fn terminal_sse_server(
             .unwrap();
         let mut posts = tokio::task::JoinSet::new();
         let mut chunks = Some(chunks);
-        while let Some(request) = connection.accept().await {
-            let (request, mut respond) = request.unwrap();
+        let wait_for_observation = terminal_observed.is_some();
+        loop {
+            let request = tokio::select! {
+                request = connection.accept() => match request {
+                    Some(request) => request,
+                    None => break,
+                },
+                _ = async { terminal_observed.as_mut().unwrap().await }, if terminal_observed.is_some() && chunks.is_none() => {
+                    terminal_observed = None;
+                    connection.graceful_shutdown();
+                    continue;
+                }
+            };
+            let (request, mut respond) = match request {
+                Ok(request) => request,
+                Err(_) if chunks.is_none() && wait_for_observation => {
+                    break;
+                }
+                Err(error) => panic!("fixture connection failed: {error}"),
+            };
             if request.method() == http::Method::POST {
                 if let Some(signal) = headers_received.take() {
                     let _ = signal.send(());
@@ -288,13 +318,65 @@ fn terminal_sse_server(
                 while let Some(chunk) = chunks.next() {
                     stream.send_data(chunk, chunks.peek().is_none()).unwrap();
                 }
-                connection.graceful_shutdown();
+                if terminal_observed.is_none() {
+                    connection.graceful_shutdown();
+                }
             }
+        }
+        if let Some(ended) = connection_ended {
+            let _ = ended.send(());
+        }
+        if chunks.is_none()
+            && let Some(observed) = terminal_observed
+        {
+            observed.await.expect("client observes terminal event");
         }
         while let Some(result) = posts.join_next().await {
             result.unwrap();
         }
     })
+}
+
+#[test]
+fn terminal_fixture_waits_for_observation_after_connection_ends() {
+    super::run_scenario(async {
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let (observed_tx, observed_rx) = tokio::sync::oneshot::channel();
+            let (ended_tx, ended_rx) = tokio::sync::oneshot::channel();
+            let server = terminal_sse_server(
+                listener,
+                vec![Bytes::from_static(b"data: x\n\n")],
+                None,
+                Some(observed_rx),
+                Some(ended_tx),
+            );
+            let socket = tokio::net::TcpStream::connect(address).await.unwrap();
+            let (mut client, connection) = h2::client::handshake(socket).await.unwrap();
+            let driver = tokio::spawn(connection);
+            let (response, _) = client
+                .send_request(
+                    Request::get(format!("http://{address}/acp"))
+                        .body(())
+                        .unwrap(),
+                    true,
+                )
+                .unwrap();
+            response.await.unwrap();
+            drop(client);
+            driver.abort();
+            let _ = driver.await;
+            ended_rx.await.expect("server sees connection end");
+            assert!(!server.is_finished());
+            observed_tx
+                .send(())
+                .expect("server retains observation receiver");
+            server.await.unwrap();
+        })
+        .await
+        .expect("fixture shutdown settles");
+    });
 }
 
 #[test]
@@ -307,6 +389,8 @@ fn disconnect_fixture_accepts_a_post_body_after_headers() {
             listener,
             vec![HTTP_DISCONNECT_CORPUS.into()],
             Some(headers_tx),
+            None,
+            None,
         );
         let socket = tokio::net::TcpStream::connect(address).await.unwrap();
         let (mut client, connection) = h2::client::handshake(socket).await.unwrap();

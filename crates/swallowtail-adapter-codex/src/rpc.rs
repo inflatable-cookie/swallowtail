@@ -101,6 +101,8 @@ pub(crate) struct RpcConnection {
     active_turn: Mutex<Option<Arc<ActiveTurn>>>,
     lifecycle_notifications: Mutex<VecDeque<LifecycleNotification>>,
     account_updates: Mutex<AccountUpdateTracker>,
+    #[cfg(unix)]
+    skills_generation: AtomicU64,
     closing: AtomicBool,
     session_cancelled: AtomicBool,
     closed: AtomicBool,
@@ -121,6 +123,8 @@ impl RpcConnection {
             active_turn: Mutex::new(None),
             lifecycle_notifications: Mutex::new(VecDeque::new()),
             account_updates: Mutex::new(AccountUpdateTracker::default()),
+            #[cfg(unix)]
+            skills_generation: AtomicU64::new(0),
             closing: AtomicBool::new(false),
             session_cancelled: AtomicBool::new(false),
             closed: AtomicBool::new(false),
@@ -347,6 +351,13 @@ impl RpcConnection {
         self.account_updates
             .lock_unpoisoned()
             .record_decode_failure();
+    }
+
+    #[cfg(unix)]
+    pub(crate) fn skills_generation(&self) -> Option<u64> {
+        let generation = self.skills_generation.load(Ordering::SeqCst);
+        (!self.closing.load(Ordering::SeqCst) && !self.closed.load(Ordering::SeqCst))
+            .then_some(generation)
     }
 }
 

@@ -52,6 +52,18 @@ mod subagent_description;
 mod thread_catalogue;
 mod turn_state;
 mod user_input;
+#[cfg(unix)]
+#[allow(
+    dead_code,
+    reason = "internal discovery for the future trusted workspace route"
+)]
+mod workspace_discovery;
+
+// Run the private component with the real RPC connection in the app-server
+// suite without exporting a discovery or test facade.
+#[cfg(all(test, unix))]
+#[path = "../tests/workspace_discovery/mod.rs"]
+mod app_server_suite;
 
 pub use access::{CODEX_CHATGPT_SUBSCRIPTION_AUDIENCE, codex_chatgpt_subscription_access_profile};
 pub use addable::{

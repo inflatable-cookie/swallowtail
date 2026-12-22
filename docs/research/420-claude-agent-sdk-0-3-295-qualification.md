@@ -87,7 +87,9 @@ optional native package versions, generated chunk names and
 platform binary hashes/sizes; manifest signing policy and harness schema stay
 the same. The complete manifest values are frozen in the fixture.
 
-`sdk.d.ts` adds `AccountInfo.overageEnabled`, documents that more than 1,000
+`sdk.d.ts` adds `AccountInfo.overageEnabled` *(wrong; see the 2026-12-22
+erratum: the field is `SDKRateLimitInfo.overageEnabled`)*, documents that more
+than 1,000
 `pasted_content` entries/blocks are ignored and that the first 100 nonblank
 entries are considered, and adds hook `onFailure: "block"` declarations.
 `sdk-tools.d.ts` adds a PostToolUse page-text note; the sidecar imports no
@@ -143,9 +145,12 @@ surface:
   behavior are unreachable.
 - The account projection reads `apiProvider` and emits only presence booleans
   for `subscriptionType`, `tokenSource`, and `apiKeySource`; it ignores new
-  `overageEnabled` and other account fields. The rate-limit path validates
+  `overageEnabled` and other account fields *(corrected 2026-12-22: `.295`
+  adds no `AccountInfo` field; the account projection reads the same
+  `AccountInfo` as at `.294`)*. The rate-limit path validates
   `status`, `uuid`, and `session_id`, records only an active-turn status, and
-  discards added overage fields.
+  discards added overage fields *(this is where `overageEnabled` arrives and
+  is discarded)*.
 - Assistant projection forwards text and tool-use identity only; citations
   and other part metadata are not copied. User projection forwards tool-use
   id and error presence, not tool-result body or metadata. Result usage
@@ -184,7 +189,8 @@ output. The sidecar's actual config and projection map these changes as
 follows: optional-server tool discovery stays within the declared stdio set;
 output text passes through while citation metadata is omitted; the route calls
 neither server mutation method; added rate-limit values and account overage
-fields are ignored; no callback emits `updatedPermissions`; no pasted-content
+fields are ignored *(corrected 2026-12-22: the added field is a rate-limit
+event field, not an account field)*; no callback emits `updatedPermissions`; no pasted-content
 field is sent; and tool-result output and metadata are not projected. The
 release notes are supporting context, not the compatibility oracle.
 
@@ -217,3 +223,72 @@ package/native versions and unsupported `.296` reject before construction;
 the existing missing, malformed and unreadable identity cases remain selected
 regressions. No live provider session, prompt, credential, installation,
 artifact execution, host mutation, tag or publication occurred.
+
+## Erratum (2026-12-22): where `overageEnabled` lives
+
+Three passages above attribute `overageEnabled` to `AccountInfo`. That is
+wrong. They stay as written for the historical record, each with an inline
+pointer here. Nothing else in this record changes: the decision, identity
+tables, claims, `QualifiedOnly` posture, behavior revision and exclusions
+stand.
+
+### Evidence
+
+The npm tarball for `0.3.295` was reacquired from the official registry URL
+retained in the fixture. Its SHA-256 matched
+`704b1228401f951e1cdb3a1782b97893d3caee64afe162a4f7fbda8106273c7b`
+before inspection. The `0.3.294` tarball was reacquired the same way and
+matched `2c0a2db22531e690cfac98da0c764828d43b4cde38fca941dce7403cd49400d5`.
+Neither package was executed. In `sdk.d.ts`:
+
+- `AccountInfo` (the type behind `Query.accountInfo()` and the initialize
+  response's `account` field) holds `email`, `organization`,
+  `subscriptionType`, `tokenSource`, `apiKeySource`, and `apiProvider`. Its
+  declaration is byte-identical at `.294` and `.295`. It has no overage field.
+- `SDKRateLimitInfo` (the payload of `SDKRateLimitEvent`, a `rate_limit_event`
+  message) declares `overageEnabled?: boolean` at `.295` and does not at
+  `.294`. It is the only `overageEnabled` in the declarations, and the only
+  declaration line added to that type. The other overage fields
+  (`overageStatus`, `overageResetsAt`, `overageDisabledReason`,
+  `isUsingOverage`, `overageInUse`) are already present at `.294`.
+
+The `.294` → `.295` `sdk.d.ts` diff therefore adds no account field of any
+kind. Its other changes are blank-line moves, `pasted_content` wording, hook
+`onFailure` and a settings-comment reword, as classified above.
+
+### Turn-stream versus pre-prompt evidence
+
+- **Pre-prompt account evidence** comes from `Query.accountInfo()` and the
+  initialize response, both typed `AccountInfo`. At `.295` neither can carry
+  `overageEnabled`. This record, and the sidecar's account projection, never
+  had a new account overage signal to ignore.
+- **Turn-stream evidence** comes from `rate_limit_event` messages on the query
+  iterator, which can arrive between turns as well as during one. Only there
+  does `overageEnabled` appear. The sidecar validates `status`, `uuid` and
+  `session_id`, records an active-turn status only while a turn owns the
+  event, and forwards no quota or account payload. Idle events are validated
+  and dropped.
+
+### Corrections
+
+| Passage | Said | Correct |
+| --- | --- | --- |
+| Package changes, `sdk.d.ts` | `AccountInfo.overageEnabled` added | `SDKRateLimitInfo.overageEnabled` added; `AccountInfo` unchanged |
+| Open configuration, account bullet | account projection ignores new `overageEnabled` and other account fields | `.295` adds no account field; the rate-limit path discards `overageEnabled` |
+| Release-note mapping | account overage fields ignored | the added overage field is on rate-limit events and is ignored there |
+
+The release-note phrase "added overage fields on rate-limit events" is
+supporting context only. The declarations show one added field.
+
+### Dependent references
+
+The `0.3.295` fixture's `protocol.json` lists "overageEnabled, overage usage
+details and new rate-limit fields" among unprojected changes. It names no
+account type, so it is accurate and stays frozen. The fixture, Research 472,
+the changelog, Contract 037 and the prepared-integration guide carry no
+`AccountInfo` overage claim. Account-projection wording in Research 472 and
+the guide is presence-only and unaffected.
+
+No runtime, sidecar, compatibility claim, fixture, release or feature-matrix
+change follows. No live provider session, credential or artifact execution
+occurred.

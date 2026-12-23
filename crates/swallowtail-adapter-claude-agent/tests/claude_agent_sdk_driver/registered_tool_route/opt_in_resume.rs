@@ -22,17 +22,24 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Barrier, Mutex};
 use std::time::{Duration, Instant};
 use swallowtail_adapter_claude_agent::sdk::{
+    ClaudeAgentSdkEffort, ClaudeAgentSdkPermissionMode, ClaudeAgentSdkSessionPreparation,
     ClaudeAgentSdkSessionProfile, prepare_claude_agent_sdk_session,
+};
+use swallowtail_core::{
+    AccessProfileId, ConfiguredInstanceId, CredentialRef, InstanceRevision, InstanceTargetRef,
+    ModelId, ModelRouteId, ModelRouteRevision,
 };
 use swallowtail_host_local::{LocalProcessHost, LocalProcessLimits};
 use swallowtail_runtime::{
     BoxFuture, CallbackOperationId, CallbackPayload, CallbackResponse, CallbackResult,
     CleanupOutcome, Deadline, EnvironmentRef, ExecutableRef, InteractiveSessionHandle,
-    MonotonicInstant, OperationContent, RegisteredToolCall, RegisteredToolDispatchContext,
-    RegisteredToolDispatcher, RegisteredToolLimits, RegisteredToolOutcome, RegisteredToolPayload,
-    RegisteredToolPreparation, RegisteredToolResult, RegisteredToolSchemaDigest,
+    MonotonicInstant, OperationContent, RegisteredToolBounds, RegisteredToolCall,
+    RegisteredToolDispatchContext, RegisteredToolDispatcher, RegisteredToolLimits,
+    RegisteredToolOutcome, RegisteredToolPayload, RegisteredToolPreparation,
+    RegisteredToolProxyRecipe, RegisteredToolResult, RegisteredToolSchemaDigest,
     RegisteredToolSchemaMediaType, RegisteredToolSelection, RequestId, RuntimeFailure,
-    RuntimeTurnId, SessionOptions, TurnRequest, WorkingResourceService,
+    RuntimeTurnId, SessionOptions, SessionResumeBinding, TurnRequest, WorkingResourceRef,
+    WorkingResourceService,
 };
 use swallowtail_testkit::{ScratchDir, ScriptedAdmissionPort, fixture_admission};
 
@@ -76,7 +83,7 @@ fn opt_in_profile() -> ClaudeAgentSdkSessionProfile {
 }
 
 fn workspace_host(
-    reference: swallowtail_runtime::WorkingResourceRef,
+    reference: WorkingResourceRef,
     root: &std::path::Path,
 ) -> Arc<dyn WorkingResourceService> {
     Arc::new(
@@ -432,6 +439,14 @@ fn opt_in_registered_resume_runs_fresh_authority_revision_denial_and_clean_teard
     .expect("gen4 consumes gen3 retirement");
     // Drop gen4 without closing cleanly (non-clean teardown -> no new retirement).
     drop(gen4_session);
+    // Join the drop-activated cleanup guardian synchronously through the host
+    // reaper so teardown and active-slot release complete deterministically.
+    gen3_opened
+        .local
+        .shutdown_task_reapers()
+        .expect("host reaper joins dropped session cleanup");
+    assert_eq!(gen3_opened.local.registered_tool_lease_count(), 0);
+    assert_eq!(gen3_opened.local.operation_bridge_listener_count(), 0);
     // Replaying the consumed retirement must fail closed before any host work.
     let replay_probe = SdkFixtureHost::new(SdkScenario::RegisteredToolAdmission);
     let replay_services = gen3_opened
@@ -452,14 +467,9 @@ fn opt_in_registered_resume_runs_fresh_authority_revision_denial_and_clean_teard
     ) else {
         panic!("replaying a consumed retirement must fail closed");
     };
-    assert!(
-        matches!(
-            replay_error.diagnostic().code(),
-            "swallowtail.claude-agent.sdk.registered_resume_replayed"
-                | "swallowtail.claude-agent.sdk.registered_resume_predecessor_active"
-        ),
-        "unexpected replay code: {}",
-        replay_error.diagnostic().code()
+    assert_eq!(
+        replay_error.diagnostic().code(),
+        "swallowtail.claude-agent.sdk.registered_resume_replayed"
     );
     assert_eq!(replay_probe.credential_acquisitions(), 0);
     assert!(replay_probe.inputs().is_empty());
@@ -525,7 +535,7 @@ fn opt_in_registered_resume_refuses_independent_conversation_host_root_and_schem
         CleanupOutcome::Clean
     );
 
-    // 1. Independent issued conversation mismatch: presenting binding_b on host A refuses.
+    // 1a. Foreign session ref: presenting binding_b (`session-beta`) on host A refuses.
     let probe = SdkFixtureHost::new(SdkScenario::RegisteredToolAdmission);
     let services_a = seed_a
         .services
@@ -534,20 +544,223 @@ fn opt_in_registered_resume_refuses_independent_conversation_host_root_and_schem
         .with_credential(Arc::new(probe.clone()))
         .with_working_resource(Arc::clone(&workspace))
         .with_time(Arc::new(probe.clone()));
-    let Err(conv_err) = block_on(
+    let Err(foreign_err) = block_on(
         prepared_a
             .resume_session(
-                RequestId::new("drift-conv").unwrap(),
+                RequestId::new("drift-foreign").unwrap(),
                 binding_b,
                 services_a.clone(),
             )
             .expect("valid request"),
     ) else {
-        panic!("independent conversation mismatch must refuse");
+        panic!("foreign conversation ref must refuse");
     };
     assert_eq!(
-        conv_err.diagnostic().code(),
+        foreign_err.diagnostic().code(),
         "swallowtail.claude-agent.sdk.registered_resume_retirement_missing"
+    );
+    assert_eq!(probe.credential_acquisitions(), 0);
+    assert!(probe.inputs().is_empty());
+
+    // 1b. Independent issued conversation mismatch for the SAME provider session ref
+    //     (`session-alpha`) with a different issued attachment fingerprint (distinct
+    //     instance revision): passes `matches_attachment` and reaches `claim_for_resume`.
+    let alt_rev_preparation = ClaudeAgentSdkSessionPreparation::new(
+        ConfiguredInstanceId::new("claude-agent-sdk.fixture").unwrap(),
+        InstanceRevision::new("fixture-revision-alt").unwrap(),
+        host.clone(),
+        InstanceTargetRef::new("claude-agent-sdk.fixture.launch-recipe").unwrap(),
+        EnvironmentRef::new("claude-agent-sdk.fixture.environment").unwrap(),
+        CredentialRef::new("claude-agent-sdk.fixture.delegated-subscription").unwrap(),
+        AccessProfileId::new("claude-agent-sdk.fixture.subscription").unwrap(),
+        ModelRouteId::new("claude-agent-sdk.fixture.route").unwrap(),
+        ModelRouteRevision::new("fixture-route-revision").unwrap(),
+        ModelId::new("claude-sonnet-5").unwrap(),
+        WorkingResourceRef::new("claude-agent-sdk.fixture.workspace").unwrap(),
+        RequestId::new("request-alt-rev").unwrap(),
+        Deadline::at(MonotonicInstant::from_ticks(OPEN_DEADLINE_TICKS)),
+    )
+    .with_session_profile(opt_in_profile())
+    .with_registered_tool_binding(prepared_a.registered_tools().unwrap().clone());
+    let prepared_alt_rev =
+        prepare_claude_agent_sdk_session(alt_rev_preparation, SessionOptions::default()).unwrap();
+    let independent_same_ref_binding = SessionResumeBinding::new(
+        prepared_alt_rev.plan(),
+        binding_a.provider_session_ref().clone(),
+        reference.clone(),
+        prepared_a.request().access_policy().clone(),
+    );
+    assert_ne!(independent_same_ref_binding, binding_a);
+    let Err(conv_mismatch_err) = block_on(
+        prepared_a
+            .resume_session(
+                RequestId::new("drift-conv-same-ref").unwrap(),
+                independent_same_ref_binding,
+                services_a.clone(),
+            )
+            .expect("same-ref independent binding passes resume_request"),
+    ) else {
+        panic!("independent issued binding for same session ref must refuse");
+    };
+    assert_eq!(
+        conv_mismatch_err.diagnostic().code(),
+        "swallowtail.claude-agent.sdk.registered_resume_conversation_mismatch"
+    );
+    assert_eq!(probe.credential_acquisitions(), 0);
+    assert!(probe.inputs().is_empty());
+
+    // 1c. Logical plan drift: genuine `binding_a` presented on a drifted `PreflightPlan`
+    //     (different instance revision) refuses with `registered_resume_plan_mismatch`.
+    let Err(plan_err) = block_on(
+        prepared_alt_rev
+            .resume_session(
+                RequestId::new("drift-plan").unwrap(),
+                binding_a.clone(),
+                services_a.clone(),
+            )
+            .expect("same route/instance binding reaches plan check"),
+    ) else {
+        panic!("logical plan drift must refuse");
+    };
+    assert_eq!(
+        plan_err.diagnostic().code(),
+        "swallowtail.claude-agent.sdk.registered_resume_plan_mismatch"
+    );
+    assert_eq!(probe.credential_acquisitions(), 0);
+    assert!(probe.inputs().is_empty());
+
+    // 1d. Policy drift (profile permission mode, effort, and narrowed limits):
+    //     each refuses with `registered_resume_policy_mismatch` and zero host work.
+    let selected = prepared_a.registered_tools().unwrap().selection();
+    let recipe = selected.proxy_recipe().unwrap();
+    let narrowed_limits = RegisteredToolLimits::new(
+        RegisteredToolBounds::new(1, 1024, 1024, 1024, 4, Duration::from_secs(10)).unwrap(),
+    );
+    let narrowed_prep = RegisteredToolPreparation::new(
+        Arc::clone(selected.snapshot()),
+        selected.clone(),
+        fixture_admission(Arc::clone(&admission)),
+        narrowed_limits,
+    );
+    let policy_cases = [
+        (
+            "drift-policy-mode",
+            prepare_claude_agent_sdk_session(
+                preparation_with_deadline(
+                    host.clone(),
+                    Deadline::at(MonotonicInstant::from_ticks(OPEN_DEADLINE_TICKS)),
+                )
+                .with_session_profile(
+                    opt_in_profile().with_permission_mode(ClaudeAgentSdkPermissionMode::Plan),
+                )
+                .with_registered_tool_binding(prepared_a.registered_tools().unwrap().clone()),
+                SessionOptions::default(),
+            )
+            .unwrap(),
+        ),
+        (
+            "drift-policy-effort",
+            prepare_claude_agent_sdk_session(
+                preparation_with_deadline(
+                    host.clone(),
+                    Deadline::at(MonotonicInstant::from_ticks(OPEN_DEADLINE_TICKS)),
+                )
+                .with_session_profile(opt_in_profile().with_effort(ClaudeAgentSdkEffort::Low))
+                .with_registered_tool_binding(prepared_a.registered_tools().unwrap().clone()),
+                SessionOptions::default(),
+            )
+            .unwrap(),
+        ),
+        (
+            "drift-policy-limits",
+            prepare_claude_agent_sdk_session(
+                preparation_with_deadline(
+                    host.clone(),
+                    Deadline::at(MonotonicInstant::from_ticks(OPEN_DEADLINE_TICKS)),
+                )
+                .with_session_profile(opt_in_profile())
+                .with_registered_tools(narrowed_prep, seed_a.local.clone())
+                .unwrap(),
+                SessionOptions::default(),
+            )
+            .unwrap(),
+        ),
+    ];
+    for (req_name, drifted_prepared) in policy_cases {
+        let Err(policy_err) = block_on(
+            drifted_prepared
+                .resume_session(
+                    RequestId::new(req_name).unwrap(),
+                    binding_a.clone(),
+                    services_a.clone(),
+                )
+                .expect("valid request"),
+        ) else {
+            panic!("{req_name} must refuse");
+        };
+        assert_eq!(
+            policy_err.diagnostic().code(),
+            "swallowtail.claude-agent.sdk.registered_resume_policy_mismatch",
+            "case {req_name}"
+        );
+        assert_eq!(probe.credential_acquisitions(), 0);
+        assert!(probe.inputs().is_empty());
+    }
+
+    // 1e. Courier recipe drift (same tool ID and snapshot revision, different env ref).
+    let alt_env = EnvironmentRef::new("fixture.registered-tool.environment.alt").unwrap();
+    let recipe_drift_snapshot = Arc::new(snapshot_with_input(
+        &host,
+        recipe.executable().clone(),
+        alt_env.clone(),
+        schema_with_document("sha256:input", r#"{"type":"object"}"#),
+    ));
+    let recipe_drift_selection = RegisteredToolSelection::new(
+        Arc::clone(&recipe_drift_snapshot),
+        [tool_id()],
+        selected.transport(),
+        selected.protocol_version().clone(),
+    )
+    .unwrap()
+    .with_proxy_recipe(
+        RegisteredToolProxyRecipe::new(
+            recipe.executable().clone(),
+            alt_env,
+            swallowtail_runtime::REGISTERED_TOOL_PROXY_WIRE_TAG,
+        )
+        .unwrap(),
+    );
+    let recipe_drift_prep = RegisteredToolPreparation::new(
+        recipe_drift_snapshot,
+        recipe_drift_selection,
+        fixture_admission(Arc::clone(&admission)),
+        RegisteredToolLimits::ceiling(),
+    );
+    let prepared_recipe_drift = prepare_claude_agent_sdk_session(
+        preparation_with_deadline(
+            host.clone(),
+            Deadline::at(MonotonicInstant::from_ticks(OPEN_DEADLINE_TICKS)),
+        )
+        .with_session_profile(opt_in_profile())
+        .with_registered_tools(recipe_drift_prep, seed_a.local.clone())
+        .unwrap(),
+        SessionOptions::default(),
+    )
+    .unwrap();
+    let Err(recipe_err) = block_on(
+        prepared_recipe_drift
+            .resume_session(
+                RequestId::new("drift-recipe").unwrap(),
+                binding_a.clone(),
+                services_a.clone(),
+            )
+            .expect("valid request"),
+    ) else {
+        panic!("courier recipe drift must refuse");
+    };
+    assert_eq!(
+        recipe_err.diagnostic().code(),
+        "swallowtail.claude-agent.sdk.registered_resume_definitions_mismatch"
     );
     assert_eq!(probe.credential_acquisitions(), 0);
     assert!(probe.inputs().is_empty());
@@ -611,8 +824,6 @@ fn opt_in_registered_resume_refuses_independent_conversation_host_root_and_schem
     assert_eq!(probe.credential_acquisitions(), 0);
 
     // 4. Schema / complete definition drift with same tool name and snapshot revision.
-    let selected = prepared_a.registered_tools().unwrap().selection();
-    let recipe = selected.proxy_recipe().unwrap();
     let drifted_snapshot = Arc::new(snapshot_with_input(
         &host,
         recipe.executable().clone(),
@@ -700,7 +911,7 @@ fn opt_in_registered_resume_refuses_independent_conversation_host_root_and_schem
         prepared_a
             .resume_session(
                 RequestId::new("drift-ok").unwrap(),
-                binding_a,
+                binding_a.clone(),
                 ok_services.clone(),
             )
             .expect("valid request"),
@@ -712,6 +923,24 @@ fn opt_in_registered_resume_refuses_independent_conversation_host_root_and_schem
     );
     assert_eq!(seed_a.local.registered_tool_lease_count(), 0);
     assert_eq!(seed_a.local.operation_bridge_listener_count(), 0);
+    // Because `resumed` closed without a confirmed first turn, the predecessor
+    // retirement stays consumed and no new retirement is minted.
+    let Err(post_close_replay) = block_on(
+        prepared_a
+            .resume_session(
+                RequestId::new("drift-replay").unwrap(),
+                binding_a,
+                services_a,
+            )
+            .expect("valid request"),
+    ) else {
+        panic!("replaying after unconfirmed successor close must refuse");
+    };
+    assert_eq!(
+        post_close_replay.diagnostic().code(),
+        "swallowtail.claude-agent.sdk.registered_resume_replayed"
+    );
+    assert_eq!(probe.credential_acquisitions(), 0);
 }
 
 #[test]

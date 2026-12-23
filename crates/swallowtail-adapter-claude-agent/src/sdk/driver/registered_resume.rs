@@ -7,9 +7,13 @@
 //! and credential lease, and only once per retired predecessor.
 //!
 //! Nothing here is persisted to disk, serialized, or shared across restarts.
-//! Every entry is bounded and tied to live `Weak` host-service identities plus
-//! the predecessor's open canonical directory identity so replacement, drift,
-//! restart, concurrent successors, and replay all fail closed.
+//! Every entry is bounded (`MAX_RETIREMENT_SLOTS` = 64, `MAX_ACTIVE_SESSIONS` =
+//! 64) and tied to live `Weak` host-service identities plus the predecessor's
+//! open canonical directory handle (at most 64 open handles in one host process
+//! until consumed, evicted FIFO, or pruned after their host dies) so
+//! replacement, drift, restart, concurrent successors, and replay all fail
+//! closed. A successor that closes without a confirmed first turn consumes the
+//! predecessor record and mints no new one.
 
 use crate::sdk::failure::failure;
 use crate::sdk::mcp::ClaudeAgentSdkMcpServer;
@@ -459,4 +463,303 @@ fn root_unverifiable() -> RuntimeFailure {
         "swallowtail.claude-agent.sdk.registered_resume_root_unverifiable",
         "Claude Agent SDK registered-tool resume could not verify the canonical working directory identity",
     )
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, reason = "unit test proofs")]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+    use swallowtail_core::{HostServiceKind, InstanceRevision};
+    use swallowtail_host_local::{LocalProcessHost, LocalProcessLimits};
+    use swallowtail_runtime::{
+        EnvironmentRef, ExecutableRef, REGISTERED_TOOL_CONFORMANCE_PROTOCOL_VERSION,
+        RegisteredServerId, RegisteredServerRevision, RegisteredToolAttachment,
+        RegisteredToolBounds, RegisteredToolCall, RegisteredToolDeclaration,
+        RegisteredToolDispatchContext, RegisteredToolDispatcher, RegisteredToolEffectPosture,
+        RegisteredToolExecutionKind, RegisteredToolId, RegisteredToolLocalName,
+        RegisteredToolNamespace, RegisteredToolOutcome, RegisteredToolProtocolVersion,
+        RegisteredToolProxyRecipe, RegisteredToolRetryPosture, RegisteredToolSchema,
+        RegisteredToolSchemaDialect, RegisteredToolSchemaDigest, RegisteredToolSchemaDocument,
+        RegisteredToolSchemaMediaType, RegisteredToolSchemaNamespace, RegisteredToolSnapshot,
+        RegisteredToolSnapshotInput, RegisteredToolSource, RegisteredToolSourceId,
+        RegisteredToolTransport, RegisteredToolTransportSupport, WorkingResourceRef,
+    };
+    use swallowtail_testkit::ScratchDir;
+
+    static REGISTRY_TEST_LOCK: Mutex<()> = Mutex::new(());
+
+    struct NoopDispatcher;
+    impl RegisteredToolDispatcher for NoopDispatcher {
+        fn dispatch(
+            &self,
+            _call: RegisteredToolCall,
+            _context: RegisteredToolDispatchContext,
+        ) -> swallowtail_runtime::BoxFuture<'_, Result<RegisteredToolOutcome, RuntimeFailure>>
+        {
+            Box::pin(std::future::ready(Err(failure("test.noop", "noop"))))
+        }
+    }
+
+    fn test_attachment(
+        host: &ExecutionHostId,
+    ) -> (
+        RegisteredAttachmentIdentity,
+        WorkingResourceRef,
+        SessionAccessPolicy,
+    ) {
+        let prepared = crate::sdk_support::prepared_session(host.clone());
+        let working_resource = prepared.request().working_resource().unwrap().clone();
+        let access_policy = prepared.request().access_policy().clone();
+        let tool = RegisteredToolId::new(
+            RegisteredToolNamespace::new("desktop").unwrap(),
+            RegisteredToolLocalName::new("reconcile").unwrap(),
+        );
+        let schema = RegisteredToolSchema::new(
+            RegisteredToolSchemaNamespace::new("desktop/reconcile").unwrap(),
+            RegisteredToolSchemaMediaType::new("application/json").unwrap(),
+            RegisteredToolSchemaDialect::new("https://json-schema.org/draft/2020-12/schema")
+                .unwrap(),
+            RegisteredServerRevision::new("rev-1").unwrap(),
+            RegisteredToolSchemaDigest::new("sha256:input").unwrap(),
+            RegisteredToolSchemaDocument::new(r#"{"type":"object"}"#).unwrap(),
+        );
+        let executable = ExecutableRef::new("fixture.courier").unwrap();
+        let environment = EnvironmentRef::new("fixture.env").unwrap();
+        let bounds = RegisteredToolBounds::ceiling();
+        let snapshot = Arc::new(
+            RegisteredToolSnapshot::new(RegisteredToolSnapshotInput {
+                server_id: RegisteredServerId::new("desktop-server").unwrap(),
+                revision: RegisteredServerRevision::new("rev-1").unwrap(),
+                execution_host_id: host.clone(),
+                declarations: vec![
+                    RegisteredToolDeclaration::new(
+                        tool.clone(),
+                        RegisteredToolExecutionKind::Mcp,
+                        schema.clone(),
+                        schema,
+                        RegisteredToolEffectPosture::ReadOnly,
+                        RegisteredToolRetryPosture::ConsumerRetryable,
+                        bounds,
+                    )
+                    .unwrap(),
+                ],
+                transports: vec![
+                    RegisteredToolTransportSupport::new(
+                        RegisteredToolTransport::PrivateLoopbackHttp,
+                        [RegisteredToolProtocolVersion::new(
+                            REGISTERED_TOOL_CONFORMANCE_PROTOCOL_VERSION,
+                        )
+                        .unwrap()],
+                    )
+                    .unwrap(),
+                ],
+                required_services: BTreeSet::from([HostServiceKind::Process]),
+                credential_references: Vec::new(),
+                executable_recipes: vec![executable.clone()],
+                environment_recipes: vec![environment.clone()],
+                bounds,
+                source: RegisteredToolSource::new(
+                    RegisteredToolSourceId::new("fixture-source").unwrap(),
+                    swallowtail_runtime::MonotonicInstant::from_ticks(1),
+                ),
+            })
+            .unwrap(),
+        );
+        let selection = RegisteredToolSelection::new(
+            snapshot,
+            [tool],
+            RegisteredToolTransport::PrivateLoopbackHttp,
+            RegisteredToolProtocolVersion::new(REGISTERED_TOOL_CONFORMANCE_PROTOCOL_VERSION)
+                .unwrap(),
+        )
+        .unwrap()
+        .with_proxy_recipe(
+            RegisteredToolProxyRecipe::new(
+                executable,
+                environment,
+                swallowtail_runtime::REGISTERED_TOOL_PROXY_WIRE_TAG,
+            )
+            .unwrap(),
+        );
+        assert_eq!(
+            selection.attachment(),
+            RegisteredToolAttachment::MediatedStdioProxy
+        );
+        let attachment = RegisteredAttachmentIdentity {
+            plan: prepared.plan().clone(),
+            access_policy: access_policy.clone(),
+            profile: ClaudeAgentSdkSessionProfile::read_only()
+                .with_persist_session(true)
+                .with_same_host_registered_tool_resume(),
+            mcp_servers: Vec::new(),
+            selection,
+            limits: RegisteredToolLimits::ceiling(),
+        };
+        (attachment, working_resource, access_policy)
+    }
+
+    #[test]
+    fn retirement_store_evicts_oldest_slot_fifo_and_fails_closed() {
+        let _serial = REGISTRY_TEST_LOCK.lock().unwrap();
+        let scratch = ScratchDir::new("registered-resume-fifo");
+        let root_path = scratch.path().join("workspace");
+        std::fs::create_dir(&root_path).unwrap();
+        let host = ExecutionHostId::new("test.registered-resume.fifo").unwrap();
+        let (attachment, working_resource, access_policy) = test_attachment(&host);
+        let local = LocalProcessHost::builder(LocalProcessLimits::default())
+            .with_registered_tool_dispatcher(Arc::new(NoopDispatcher))
+            .build_services(host.clone());
+        let services = local.services().clone();
+        let issuer = HostIssuerIdentity::from_services(&host, &services).unwrap();
+
+        let mut bindings = Vec::new();
+        for index in 0..=MAX_RETIREMENT_SLOTS {
+            let session_ref = SessionRef::new(format!("fifo-session-{index}")).unwrap();
+            let binding = SessionResumeBinding::new(
+                &attachment.plan,
+                session_ref.clone(),
+                working_resource.clone(),
+                access_policy.clone(),
+            );
+            let guard = register_active_seed(&issuer, &session_ref).unwrap();
+            retire_verified(
+                guard,
+                RetiredRegisteredSession {
+                    issuer: HostIssuerIdentity::from_services(&host, &services).unwrap(),
+                    binding: binding.clone(),
+                    attachment: attachment.clone(),
+                    root: RootIdentity::observe(&root_path).unwrap(),
+                    predecessor_generation: RegisteredToolLeaseGeneration::new((index as u64) + 1)
+                        .unwrap(),
+                },
+            );
+            bindings.push(binding);
+        }
+
+        // The oldest slot (index 0) was evicted and must fail closed as missing.
+        let evicted = claim_for_resume(&issuer, &bindings[0], &attachment)
+            .err()
+            .expect("evicted slot must fail closed");
+        assert_eq!(
+            evicted.diagnostic().code(),
+            "swallowtail.claude-agent.sdk.registered_resume_retirement_missing"
+        );
+
+        // The newest slot remains claimable once and then refuses replay.
+        let latest = &bindings[MAX_RETIREMENT_SLOTS];
+        let claimed = claim_for_resume(&issuer, latest, &attachment)
+            .expect("latest slot within bound is claimable");
+        drop(claimed);
+        let replayed = claim_for_resume(&issuer, latest, &attachment)
+            .err()
+            .expect("consumed slot refuses replay");
+        assert_eq!(
+            replayed.diagnostic().code(),
+            "swallowtail.claude-agent.sdk.registered_resume_replayed"
+        );
+    }
+
+    #[test]
+    fn active_session_tracking_enforces_upper_bound_and_releases_on_drop() {
+        let _serial = REGISTRY_TEST_LOCK.lock().unwrap();
+        let host = ExecutionHostId::new("test.registered-resume.active-bound").unwrap();
+        let local = LocalProcessHost::builder(LocalProcessLimits::default())
+            .with_registered_tool_dispatcher(Arc::new(NoopDispatcher))
+            .build_services(host.clone());
+        let issuer = HostIssuerIdentity::from_services(&host, local.services()).unwrap();
+
+        let mut guards = Vec::new();
+        for index in 0..MAX_ACTIVE_SESSIONS {
+            let session_ref = SessionRef::new(format!("active-bound-{index}")).unwrap();
+            guards.push(register_active_seed(&issuer, &session_ref).unwrap());
+        }
+        let overflow =
+            register_active_seed(&issuer, &SessionRef::new("active-bound-overflow").unwrap())
+                .err()
+                .expect("exceeding active bound must fail closed");
+        assert_eq!(
+            overflow.diagnostic().code(),
+            "swallowtail.claude-agent.sdk.registered_resume_capacity_exceeded"
+        );
+
+        // Dropping one active guard restores capacity for one new entry.
+        guards.pop();
+        let recovered =
+            register_active_seed(&issuer, &SessionRef::new("active-bound-recovered").unwrap())
+                .expect("dropping a guard frees active capacity");
+        drop(recovered);
+        drop(guards);
+    }
+
+    #[test]
+    fn claim_for_resume_does_not_consume_on_plan_or_conversation_mismatch() {
+        let _serial = REGISTRY_TEST_LOCK.lock().unwrap();
+        let scratch = ScratchDir::new("registered-resume-non-consuming");
+        let root_path = scratch.path().join("workspace");
+        std::fs::create_dir(&root_path).unwrap();
+        let host = ExecutionHostId::new("test.registered-resume.non-consuming").unwrap();
+        let (attachment, working_resource, access_policy) = test_attachment(&host);
+        let local = LocalProcessHost::builder(LocalProcessLimits::default())
+            .with_registered_tool_dispatcher(Arc::new(NoopDispatcher))
+            .build_services(host.clone());
+        let services = local.services().clone();
+        let issuer = HostIssuerIdentity::from_services(&host, &services).unwrap();
+
+        let session_ref = SessionRef::new("non-consuming-session").unwrap();
+        let binding = SessionResumeBinding::new(
+            &attachment.plan,
+            session_ref.clone(),
+            working_resource.clone(),
+            access_policy.clone(),
+        );
+        let guard = register_active_seed(&issuer, &session_ref).unwrap();
+        retire_verified(
+            guard,
+            RetiredRegisteredSession {
+                issuer: HostIssuerIdentity::from_services(&host, &services).unwrap(),
+                binding: binding.clone(),
+                attachment: attachment.clone(),
+                root: RootIdentity::observe(&root_path).unwrap(),
+                predecessor_generation: RegisteredToolLeaseGeneration::new(1).unwrap(),
+            },
+        );
+
+        let mut alt_prep = crate::sdk_support::preparation(host.clone());
+        alt_prep.instance_revision = InstanceRevision::new("rev-other").unwrap();
+        let alt_prepared = crate::sdk::prepare_claude_agent_sdk_session(
+            alt_prep,
+            swallowtail_runtime::SessionOptions::default(),
+        )
+        .unwrap();
+        let alt_binding = SessionResumeBinding::new(
+            alt_prepared.plan(),
+            session_ref,
+            working_resource,
+            access_policy,
+        );
+        assert_ne!(alt_binding, binding);
+        let conv_err = claim_for_resume(&issuer, &alt_binding, &attachment)
+            .err()
+            .expect("independent binding for same session ref must fail");
+        assert_eq!(
+            conv_err.diagnostic().code(),
+            "swallowtail.claude-agent.sdk.registered_resume_conversation_mismatch"
+        );
+
+        let mut alt_attachment = attachment.clone();
+        alt_attachment.plan = alt_prepared.plan().clone();
+        let plan_err = claim_for_resume(&issuer, &binding, &alt_attachment)
+            .err()
+            .expect("drifted plan must fail");
+        assert_eq!(
+            plan_err.diagnostic().code(),
+            "swallowtail.claude-agent.sdk.registered_resume_plan_mismatch"
+        );
+
+        // Neither mismatch consumed the retired record: legitimate claim succeeds once.
+        let claimed = claim_for_resume(&issuer, &binding, &attachment)
+            .expect("legitimate binding still claims after mismatches");
+        drop(claimed);
+    }
 }

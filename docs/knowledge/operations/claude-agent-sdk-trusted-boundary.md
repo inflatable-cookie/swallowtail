@@ -627,14 +627,17 @@ registered bridge teardown, and released leases) records one bounded,
 process-local, single-use retirement entry bound to the surviving bridge and
 workspace issuers, the exact issued `SessionResumeBinding`, logical
 `PreflightPlan`, policy, complete `RegisteredToolSelection`, and open canonical
-root directory `(dev, ino)`. Opt-in `resume_session` atomically consumes that
-entry, verifies a distinct bridge lease generation before provider work, spawns
-a fresh courier, sends only the new prompt on the same provider session, and
-requires a fresh one-use `canUseTool` approval and live admission check for each
-call. Pending, degraded, or failed cleanup, durable bindings alone after host
-restart, replaced issuers, independent conversation mismatch, plan/policy/schema
-or root drift, missing provider persistence, and stale or concurrent replays all
-fail closed with zero leaked leases or listeners.
+root directory `(dev, ino)` (at most 64 open directory handles in one host
+process until consumed, evicted FIFO, or pruned after their host dies). Opt-in
+`resume_session` atomically consumes that entry, verifies a distinct bridge
+lease generation before provider work, spawns a fresh courier, sends only the
+new prompt on the same provider session, and requires a fresh one-use
+`canUseTool` approval and live admission check for each call. A successor that
+closes without a confirmed first turn consumes the predecessor record and mints
+no new one. Pending, degraded, or failed cleanup, durable bindings alone after
+host restart, replaced issuers, independent conversation mismatch,
+plan/policy/schema or root drift, missing provider persistence, and stale or
+concurrent replays all fail closed with zero leaked leases or listeners.
 
 This remains provider-free evidence using a scripted sidecar peer, the real
 local bridge, and the real courier; it makes no claim of trusted account

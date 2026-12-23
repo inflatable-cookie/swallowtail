@@ -92,6 +92,7 @@ pub(super) struct ProcessState {
     pub(super) holding_pump: bool,
     pub(super) process_hold_released: bool,
     pub(super) open_effort: Option<String>,
+    pub(super) open_cwd: Option<String>,
     /// Courier responses the fake SDK received for each allowed canUseTool.
     pub(super) registered_results: Vec<String>,
 }

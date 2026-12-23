@@ -531,3 +531,44 @@ alone does not attest cleanup or provide a new Contract 063 admission.
 This is provider-free refusal evidence. Trusted open and resume still
 require the positive provider evidence in the
 [trusted workspace contract](claude-agent-sdk-trusted-workspace.md).
+
+### Registered resume host prerequisites
+
+Task 466 checks the attachment offline beside task 465. A seed turn with a
+denied registered callback issues the Contract 017 binding through the prepared
+driver. The scripted sidecar starts the real registered courier, and the local
+bridge reports its live generation for the seed request. The workspace port
+records the exact issued resource lease and opens the canonical directory
+while that lease is active. The test uses the open directory's device and
+inode to detect replacement at the same canonical path.
+
+The fixture issues a process-local retirement receipt only after the session
+reports clean close, the host observes process wait, the courier and bridge
+generation and listener are gone, and the resource port confirms release of
+the issued lease. The receipt is bound to that observation and can be consumed
+once. Pending and failed close, an absent, foreign or replayed receipt, a
+different plan or policy, a replacement workspace issuer or directory, and
+same-name schema drift all refuse. Full selection equality covers schema
+documents, execution, effect and retry posture, bounds, transport and courier
+recipe, even when a registration reuses its name and revision.
+
+The matching control establishes the host checks above. It still gets
+`unsupported_input` from the public resume path before resource resolution,
+sidecar traffic or any successor bridge generation. The live registry can
+identify a generation after bridge admission. It exposes no pre-admission
+evidence that binds a distinct generation to this exact resumed session. The
+retired generation and the Contract 017 binding supply no such authority.
+The fixture's process-tree evidence comes from the scripted host. It proves
+neither real native containment nor durable provider state or account
+continuity.
+
+The pending Contract 063 decision needs to settle the retirement owner and
+the lifetime of its evidence. A process-local witness can correlate a joined
+close and consume it once while the issuing host survives. Resume after
+restart would need independently verifiable durable evidence of retirement,
+an owner that can establish there is no live predecessor, and durable replay
+protection. It also needs a definition of workspace identity across host
+lifetimes and a way to bind a fresh bridge generation after those checks.
+In either case the conversation binding remains separate from ephemeral
+admission and any fresh one-use tool approval. This evidence leaves the
+registered resume decision pending.

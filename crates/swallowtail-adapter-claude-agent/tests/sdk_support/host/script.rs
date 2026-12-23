@@ -248,7 +248,7 @@ fn open(scenario: SdkScenario, state: &mut ProcessState, id: &str, params: &Valu
         "sdkVersion": params["expectedSdkVersion"].clone(),
         "nativeVersion": params["expectedNativeVersion"].clone(),
         "nodeVersion": "22.23.3",
-        "cwd": FIXTURE_CWD,
+        "cwd": params["cwd"].clone(),
         "requestedModel": FIXTURE_MODEL,
         "supportedModels": [FIXTURE_MODEL],
         "readiness": "requested-with-supported-list",
@@ -334,6 +334,7 @@ fn open(scenario: SdkScenario, state: &mut ProcessState, id: &str, params: &Valu
         .get("effort")
         .and_then(Value::as_str)
         .map(str::to_owned);
+    state.open_cwd = params["cwd"].as_str().map(str::to_owned);
     if let Some(effort) = state.open_effort.as_deref() {
         data["requestedEffort"] = json!(effort);
     }
@@ -462,7 +463,7 @@ fn query(scenario: SdkScenario, state: &mut ProcessState, id: &str) {
     let effort = state.open_effort.as_deref().map(|effort| json!(effort));
     let mut init = json!({"accepted": true,
         "readiness": "confirmed",
-        "cwd": FIXTURE_CWD,
+        "cwd": state.open_cwd.as_deref().unwrap_or(FIXTURE_CWD),
         "requestedModel": FIXTURE_MODEL,
         "model": effective_model,
         "sessionId": "session-1",

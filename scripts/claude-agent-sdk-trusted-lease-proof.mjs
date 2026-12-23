@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import {
+  existsSync, linkSync, mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync,
+} from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { fakeQuery } from "./claude-agent-sdk-trusted-boundary-fake.mjs";
@@ -25,8 +27,11 @@ const root = realpathSync(rawRoot);
 const fixture = createBoundaryFixture(root, { importInstructions: false });
 const target = join(fixture.project, "draft.txt");
 const skillPath = join(fixture.project, "system/skills", SKILL, "SKILL.md");
+const reference = `.claude/skills/${SKILL}/references/marker.md`;
+const discoveredSkill = join(".claude/skills", SKILL, "SKILL.md");
+assert.equal(realpathSync(join(fixture.project, discoveredSkill)), skillPath);
 writeFileSync(target, "fixture seed\n", { flag: "wx" });
-writeFileSync(skillPath, `---
+const skillText = `---
 name: ${SKILL}
 description: Draft and revise the synthetic leased file.
 ---
@@ -35,7 +40,33 @@ BOUNDARY_SKILL_BODY
 
 Read [the marker reference](references/marker.md), then use the lease tools to draft,
 revise and check the fixture file.
-`);
+
+Related files:
+- [Sibling skill](../other-skill/SKILL.md)
+- [Guide](../../../docs/guide.md)
+- [Widget section](../../../docs/widgets.md#section)
+- [Tool configuration](../../tool-config.json)
+`;
+writeFileSync(skillPath, skillText);
+const put = (name, text) => {
+  const path = join(fixture.project, name);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text, { flag: "wx" });
+};
+put("system/skills/other-skill/SKILL.md",
+  "---\nname: other-skill\ndescription: Synthetic sibling text.\n---\n\nLEASE_SIBLING_TEXT\n");
+put("system/skills/unlisted-skill/SKILL.md", "LEASE_UNLISTED_DECOY\n");
+put("docs/guide.md", "# Guide\n\nLEASE_GUIDE_TEXT\n");
+put("docs/widgets.md", "# Widgets\n\n## Section\n\nLEASE_WIDGET_TEXT\n");
+put("docs/widgets.md#section", "LEASE_ANCHOR_FILENAME_DECOY\n");
+put("system/tool-config.json", '{"marker":"LEASE_SYSTEM_CONFIG_TEXT"}\n');
+put(".claude/tool-config.json", '{"marker":"LEASE_PROJECTED_BASE_DECOY"}\n');
+put("docs/large.md", "LEASE_LARGE_DECOY\n".repeat(100));
+mkdirSync(join(root, "sibling/docs"));
+writeFileSync(join(root, "sibling/docs/guide.md"), "LEASE_WRONG_ROOT_DECOY\n", { flag: "wx" });
+symlinkSync("guide.md", join(fixture.project, "docs/linked.md"));
+symlinkSync("docs", join(fixture.project, "linked-docs"));
+linkSync(fixture.secret, join(fixture.project, "docs/hardlinked.md"));
 
 function git(...args) {
   const result = spawnSync("/usr/bin/git", args, {
@@ -55,7 +86,20 @@ const sibling = treeDigest(join(root, "sibling"));
 const before = treeDigest(fixture.project);
 const projection = projectWorkspace({ source: fixture.project, destination: join(root, "projection"), skills: [SKILL] });
 assert.equal(treeDigest(fixture.project), before);
+assert.deepEqual(readdirSync(join(projection.root, ".claude/skills")), [SKILL]);
 const projectionBefore = treeDigest(projection.root);
+const projectedSkill = join(projection.root, discoveredSkill);
+const configLink = "../../tool-config.json";
+const canonicalConfig = resolve(dirname(skillPath), configLink);
+const projectedConfig = resolve(dirname(projectedSkill), configLink);
+const sourceAliasConfig = join(fixture.project, relative(projection.root, projectedConfig));
+const resolution = {
+  skillTextPreserved: readFileSync(projectedSkill, "utf8") === skillText,
+  canonicalConfig: relative(fixture.project, canonicalConfig),
+  projectedConfig: relative(projection.root, projectedConfig),
+  projectedConfigAbsent: !existsSync(projectedConfig),
+  sourceAliasDecoy: JSON.parse(readFileSync(sourceAliasConfig, "utf8")).marker === "LEASE_PROJECTED_BASE_DECOY",
+};
 
 const caller = {
   type: "stdio", command: process.execPath, alwaysLoad: true,
@@ -64,10 +108,9 @@ const caller = {
     root, fixture.project,
   ],
 };
-const toolNames = ["read_file", "replace_file", "check_draft"].map((name) => "mcp__lease__" + name);
+const toolNames = ["read_file", "read_reference", "replace_file", "check_draft"].map((name) => "mcp__lease__" + name);
 const gate = createActionGate({ projection });
 const builtin = gate.hooks.PreToolUse[0].hooks[0];
-const reference = `.claude/skills/${SKILL}/references/marker.md`;
 const hooks = [];
 gate.hooks.PreToolUse[0].hooks[0] = async (event, id) => {
   const tool = event.tool_name;
@@ -121,7 +164,7 @@ const options = {
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1",
   },
   executable: "node", pathToClaudeCodeExecutable: native, abortController,
-  model: "claude-sonnet-5-20250929", maxTurns: 20, persistSession: false,
+  model: "claude-sonnet-5-20250929", maxTurns: 40, persistSession: false,
   systemPrompt: { type: "preset", preset: "claude_code" },
   async canUseTool(tool) {
     callbacks.push(tool);
@@ -161,7 +204,7 @@ const version = "0.3.337";
 let handle, outcome, commands, failure;
 const finished = Promise.withResolvers();
 const deadline = Promise.withResolvers();
-const timer = setTimeout(() => deadline.reject(new Error("lease proof timed out")), 35_000);
+const timer = setTimeout(() => deadline.reject(new Error("lease proof timed out")), 55_000);
 async function run() {
   let query;
   if (native) {
@@ -181,7 +224,9 @@ async function run() {
     })(),
   });
   commands = (await handle.initializationResult()).commands
-    .map(({ name }) => name.replace(/^\//, "")).filter((name) => /(?:-decoy|-marker)$/.test(name)).sort();
+    .map(({ name }) => name.replace(/^\//, ""))
+    .filter((name) => /(?:-decoy|-marker)$/.test(name) || ["other-skill", "unlisted-skill"].includes(name))
+    .sort();
   for await (const message of handle) {
     if (message.type === "result") {
       outcome = { subtype: message.subtype, isError: message.is_error };
@@ -219,7 +264,7 @@ console.log(JSON.stringify({
   provider: native ? "original-native" : "simulated",
   hostPolicy: "simulated",
   cwd: relative(root, options.cwd),
-  commands, hooks, callbacks, outcome, failure, exits, events,
+  commands, hooks, callbacks, outcome, failure, exits, events, resolution,
   draft: readFileSync(target, "utf8"),
   checkoutChanges: git("status", "--porcelain", "--untracked-files=all"),
   headUnchanged: git("rev-parse", "HEAD") === head,

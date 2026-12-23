@@ -617,13 +617,15 @@ The fixture's process-tree evidence comes from the scripted host. It proves
 neither real native containment nor durable provider state or account
 continuity.
 
-The pending Contract 063 decision needs to settle the retirement owner and
-the lifetime of its evidence. A process-local witness can correlate a joined
-close and consume it once while the issuing host survives. Resume after
-restart would need independently verifiable durable evidence of retirement,
-an owner that can establish there is no live predecessor, and durable replay
-protection. It also needs a definition of workspace identity across host
-lifetimes and a way to bind a fresh bridge generation after those checks.
-In either case the conversation binding remains separate from ephemeral
-admission and any fresh one-use tool approval. This evidence leaves the
-registered resume decision pending.
+[Contract 063](../contracts/063-registered-tool-operation-bridge.md#opt-in-claude-registered-resume--2026-12-23)
+records Tom's 2026-12-23 approval of an opt-in resume path and its first slice.
+That slice uses the process-local witness: a joined close correlated and
+consumed once while the issuing host survives. This evidence still leaves
+public resume refusing, so the approval is authority to implement, not
+availability. Resume after restart would need independently verifiable durable
+evidence of retirement, an owner that can establish there is no live
+predecessor, durable replay protection, a definition of workspace identity
+across host lifetimes and a way to bind a fresh bridge generation after those
+checks. That stays outside the approved slice. In every case the conversation
+binding remains separate from ephemeral admission and any fresh one-use tool
+approval.

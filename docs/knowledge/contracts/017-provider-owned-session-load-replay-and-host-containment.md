@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-12-10
+Updated: 2026-12-23
 
 ## Purpose
 
@@ -103,6 +103,11 @@ through the ordinary qualified new-session path after the old runtime handle
 was lost. The old provider context and interrupted turn remain unavailable.
 Consumer-owned context reconstruction, if any, is a later explicit prompt and
 must never be injected by Swallowtail.
+
+Resume of a session with registered tools is not attachment alone: the binding
+supplies conversation identity and no tool authority. Contract 063's
+[opt-in registered resume](063-registered-tool-operation-bridge.md#opt-in-claude-registered-resume--2026-12-23)
+owns that admission.
 
 The driver derives the provider working directory or equivalent project
 location only from the host lease resolved for the binding. Provider-stored

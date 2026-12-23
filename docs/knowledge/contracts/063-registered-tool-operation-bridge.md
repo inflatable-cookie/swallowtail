@@ -4,6 +4,7 @@ Status: active; MCP-registration-server role withdrawn from production
 2026-09-22 (Longhorn Contract 022 `agent-control` is the production MCP);
 host-mediated route-native tool mediation remains production-capable;
 consumer-supplied streamable-HTTP placement admitted 2026-09-24;
+opt-in Claude registered resume approved 2026-12-23, not yet available;
 implementation pending cards 114-117
 Owner: Tom
 Created: 2026-09-07
@@ -427,6 +428,68 @@ Any default change, new ambient authority, changed denial behavior, automatic
 retry, or resume semantic is breaking before 1.0 and requires an explicit
 operator decision. Version qualification remains one exact interface family
 at a time under Contract 029.
+
+
+## Opt-In Claude Registered Resume — 2026-12-23
+
+Operator ruling by Tom, 2026-12-23. Asked: "May Swallowtail add an opt-in
+Claude resume path that restores the conversation only after prior cleanup is
+verified, then requires fresh tool permissions? Existing defaults, account
+checks and release gates would stay unchanged." Tom answered: "Approve the
+opt-in resume path."
+
+**Scope.** Swallowtail may implement an opt-in resume for a prepared
+`claude-agent.sdk` session with registered tools. It restores the provider
+conversation only after the predecessor's cleanup is verified, and every
+registered call then needs a fresh permission. The ruling changes nothing else:
+
+- The refusal `swallowtail.claude-agent.sdk.unsupported_input` for registered
+  tools on resumed sessions stays the default.
+- No other provider or route gains resume, and no API default changes.
+- Account checks, authentication, shipping, production MCP ownership
+  (Longhorn Contract 022) and every release gate are unchanged.
+
+**Authority is not availability.** This is authority to implement. No resume
+path exists yet; the refusal holds, and the feature matrix does not claim the
+cell, until a task lands the first slice below and passes its checks. The
+availability change then updates this section and the
+[trusted boundary](../operations/claude-agent-sdk-trusted-boundary.md#registered-resume-host-prerequisites)
+in the same change. The ruling does not authorise live provider turns, paid
+spend, credentials, a release or any consumer edit; those keep their own
+operator authority.
+
+**First slice.** The slice is engineering scope drawn from tasks 465 and 466.
+The same-host limit is a scoping choice, not part of Tom's ruling. A test must
+show each of these, with refusal otherwise:
+
+1. **Surviving host.** The host that issued the predecessor resumes. A host
+   restart refuses; restart-surviving resume needs durable retirement evidence
+   and its own decision.
+2. **Explicit persistence.** The predecessor and successor both request
+   provider persistence. Missing state refuses; it never starts a new
+   conversation.
+3. **Retirement evidence.** A single-use, process-local receipt exists only
+   after the predecessor closed cleanly and the host joined it: process wait,
+   courier, bridge generation and listener gone, and the issued resource lease
+   released. Pending or failed close, and an absent, foreign or replayed
+   receipt, refuse.
+4. **Exact identity.** The conversation matches the Contract 017 binding. The
+   canonical working directory matches by device and inode under the same
+   workspace issuer. The policy and the complete registered tool selection
+   match, including schemas, execution, effect and retry posture, bounds,
+   transport and courier recipe, and name and revision.
+5. **Fresh generation.** A bridge generation distinct from the predecessor's is
+   bound to this exact successor session before any dispatch.
+6. **Fresh permissions.** Each registered call needs a new one-use host
+   approval in the successor generation. Predecessor approvals, hook
+   identities, leases, couriers and grants carry nothing over.
+7. **No injected history.** The successor sends only the new prompt. There is
+   no implicit new conversation and no replay or reconstruction of history.
+
+Account continuity and the existing account checks run as they do for any
+resume. Proof comes first from provider-free fixtures; any live run needs
+operator authority. Contract 017 still owns the binding and attachment rules;
+this section adds only the registered-tool admission on top of them.
 
 
 ## Additive API And State Machine

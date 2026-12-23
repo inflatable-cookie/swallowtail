@@ -454,6 +454,14 @@ impl SdkFixtureHost {
         script::push(&mut state, record);
         self.shared.changed.notify_all();
     }
+
+    pub(crate) fn finish_registered_turn(&self, query_number: u64, interrupted: bool) {
+        let mut record = script::turn_ended_record(interrupted, query_number);
+        if interrupted {
+            record["terminalReason"] = serde_json::json!("aborted_streaming");
+        }
+        self.emit_and_wait_until_dispatched(record);
+    }
 }
 
 impl Drop for Shared {

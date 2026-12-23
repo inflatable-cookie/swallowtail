@@ -158,6 +158,18 @@ impl AdmissionHub {
         state.sidecar_ids.clear();
         wake(&mut state);
     }
+
+    /// Claims unanswered callbacks for denial before the interrupt goes on the
+    /// wire. A response that already claimed a callback owns that decision.
+    pub(crate) fn interrupt(&self) -> Vec<String> {
+        let mut state = self.state.lock_unpoisoned();
+        state.closed = true;
+        state.requests.clear();
+        state.pending.clear();
+        let sidecar_ids = std::mem::take(&mut state.sidecar_ids).into_keys().collect();
+        wake(&mut state);
+        sidecar_ids
+    }
 }
 
 struct AdmissionResponder {

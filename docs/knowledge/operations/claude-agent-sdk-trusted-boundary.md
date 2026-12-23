@@ -232,3 +232,48 @@ at checkout `23c86a15929ff81db5d4c16ac57f9d295c4da841` stopped in the owned
 fake. It observed the notification after the refusal because writing to
 stdio could race with settling approval on loopback. It did not reach the
 original SDK step.
+
+### Prepared Rust route interrupt
+
+Task 460 exercises the prepared `claude-agent.sdk` facade against a scripted
+sidecar peer, the real stdio courier and the real host bridge. A pending
+`canUseTool` request exposes the active runtime turn, a callback ID, a provider
+request reference and the carrier tool name. The registered action's
+arguments and MCP request ID arrive separately at the bridge. The dispatcher
+sees the validated arguments, the typed call ID and the lease binding. That
+binding's turn is derived from session open and is identical across both
+runtime turns in the proof. The fixture's explicit sequencing supplies the
+association between these observations.
+
+At interrupt claim, the adapter closes the turn's callback exchange and sends
+the turn-targeted interrupt, then denies its unanswered sidecar callbacks.
+The peer holds the terminal until the test checks that wrong-turn, late and
+repeated approvals have produced no allow. A decision already claimed before
+interrupt may have reached the provider. This check covers pending callbacks.
+
+For an action already in the dispatcher but waiting to apply its synthetic
+effect, the host fixture revokes its decision before interrupt. A pending
+receipt synchronizes the test with dispatch. The peer acknowledges interrupt
+and reports the cancelled terminal with the session lease still open. During
+the next turn the host rejects old, repeated and wrong-turn grants. The old
+MCP ID receives only the refusal, and replaying it fails before dispatch. One
+fresh approval produces the next turn's sole effect and its own MCP result.
+Final close joins the courier and releases the listener and lease within the
+test bound. The fixture reports root-only completion for the sidecar process.
+
+The host prevents the old effect with or without a delayed MCP cancellation
+record. The delayed record is sent after both calls have settled. The current
+courier rejects `notifications/cancelled` and exits, so the record supplies
+no active-call revocation. The no-revocation control shows the gap directly.
+The dispatcher's cancellation observation stays clear after the turn
+interrupt and terminal. The old call can still produce an effect and a
+successful reply on its original MCP ID while the next turn is active. That
+reply never acquires the next call's ID.
+
+Trusted activation needs a host-verifiable association from each registered
+call to the live runtime turn on its lease, with one-use approval bound to
+that call and action. Turn interrupt and terminal must revoke that authority
+before later effect or successful result delivery, independent of provider
+notification. A cooperative host must enforce the check at the effect
+boundary. An action already applied cannot be undone by interrupt. This
+proof supplies no native notification or propagation claim.

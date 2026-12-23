@@ -5,6 +5,8 @@
 //! `RegisteredToolDispatcher::dispatch`. No live Claude, Node SDK, or
 //! credential is used.
 
+mod interrupt;
+
 use crate::host_id;
 use crate::sdk_support::{SdkFixtureHost, SdkScenario, cleanup_request, prepared_session};
 use futures_executor::block_on;
@@ -176,17 +178,15 @@ impl CourierClient {
     }
 
     fn call_tool_with_id(&self, id: u64, name: &str, arguments: &str) -> String {
-        let request = format!(
-            "{{\"jsonrpc\":\"2.0\",\"id\":{id},\"method\":\"tools/call\",\"params\":{{\"name\":{name:?},\"arguments\":{arguments}}}}}"
-        );
-        self.request(request.as_bytes())
+        self.request(tool_call_record(id, name, arguments).as_bytes())
+    }
+
+    fn send_tool_call(&self, id: u64, name: &str, arguments: &str) {
+        self.notify(tool_call_record(id, name, arguments).as_bytes());
     }
 
     fn try_call_tool(&self, name: &str, arguments: &str) -> Option<String> {
-        let request = format!(
-            "{{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{{\"name\":{name:?},\"arguments\":{arguments}}}}}"
-        );
-        let mut bytes = request.into_bytes();
+        let mut bytes = tool_call_record(3, name, arguments).into_bytes();
         bytes.push(b'\n');
         block_on(self.process.write_stdin(ProcessInputChunk::new(bytes))).ok()?;
         self.read_stdout_line()
@@ -215,6 +215,12 @@ impl CourierClient {
             }
         }
     }
+}
+
+fn tool_call_record(id: u64, name: &str, arguments: &str) -> String {
+    format!(
+        "{{\"jsonrpc\":\"2.0\",\"id\":{id},\"method\":\"tools/call\",\"params\":{{\"name\":{name:?},\"arguments\":{arguments}}}}}"
+    )
 }
 
 /// The resolved registered-tool courier binary, plus the task-owned build
@@ -1263,9 +1269,7 @@ struct PendingCanUseTool {
 }
 
 impl PendingCanUseTool {
-    /// Answers the SDK's `canUseTool` through the facade and waits for the
-    /// turn it raised to end. The decision crosses the wire unchanged.
-    fn decide(mut self, allow: bool) {
+    fn respond(&self, turn_id: RuntimeTurnId, allow: bool) -> Result<(), RuntimeFailure> {
         let decision = if allow {
             br#"{"decision":"allow"}"#.to_vec()
         } else {
@@ -1273,10 +1277,16 @@ impl PendingCanUseTool {
         };
         block_on(self.callbacks.responder().respond(CallbackResponse::new(
             self.request.callback_id().clone(),
-            self.turn_id.clone(),
+            turn_id,
             CallbackResult::Success(CallbackPayload::new(decision, 4096).expect("bounded")),
         )))
-        .expect("host answer reaches the SDK sidecar");
+    }
+
+    /// Answers the SDK's `canUseTool` through the facade and waits for the
+    /// turn it raised to end. The decision crosses the wire unchanged.
+    fn decide(mut self, allow: bool) {
+        self.respond(self.turn_id.clone(), allow)
+            .expect("host answer reaches the SDK sidecar");
         let terminal = block_on(
             self.turn
                 .take_terminal_outcome()

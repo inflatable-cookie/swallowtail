@@ -251,7 +251,7 @@ impl SdkConnection {
             }
         }
 
-        let _claim = {
+        let (_claim, unanswered) = {
             let active = self.active_turn.lock_unpoisoned();
             let live = match kind {
                 InterruptKind::Request => !turn.is_finished(),
@@ -269,18 +269,29 @@ impl SdkConnection {
                     "Claude Agent SDK turn no longer owns interruption",
                 ));
             }
-            if matches!(kind, InterruptKind::Request) {
+            let unanswered = if matches!(kind, InterruptKind::Request) {
                 turn.mark_cancelled();
-            }
+                turn.interrupt_admissions()
+            } else {
+                Vec::new()
+            };
             self.interrupts_in_flight.fetch_add(1, Ordering::SeqCst);
-            InFlight(&self.interrupts_in_flight)
+            (InFlight(&self.interrupts_in_flight), unanswered)
         };
-        self.command(
-            id,
-            ClaudeAgentSdkCommand::Interrupt,
-            json!({"turnId": turn.runtime_id().as_str()}),
-        )
-        .await
+        let response = self
+            .send(
+                id,
+                ClaudeAgentSdkCommand::Interrupt,
+                json!({"turnId": turn.runtime_id().as_str()}),
+            )
+            .await?;
+        // Settle the sidecar's outstanding promises without waiting for a
+        // native terminal or cancellation notification.
+        for sidecar_id in unanswered {
+            self.respond_admission(&sidecar_id, ClaudeAgentSdkToolDecision::Deny)
+                .await?;
+        }
+        response.await
     }
 
     pub(crate) async fn respond_admission(

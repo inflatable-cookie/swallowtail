@@ -160,6 +160,10 @@ impl SdkActiveTurn {
         self.cancelled.store(true, Ordering::SeqCst);
     }
 
+    pub(crate) fn interrupt_admissions(&self) -> Vec<String> {
+        self.admission.interrupt()
+    }
+
     /// Records that the host deadline, not the consumer, ended this turn.
     pub(crate) fn is_timed_out(&self) -> bool {
         self.timed_out.load(Ordering::SeqCst)

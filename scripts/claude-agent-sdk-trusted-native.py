@@ -341,7 +341,7 @@ class Peer(http.server.BaseHTTPRequestHandler):
                 }
             )
         message = {
-            "id": "msg-owned",
+            "id": f"msg-owned-{len(self.server.requests)}",
             "type": "message",
             "role": "assistant",
             "model": body.get("model", "fixture"),

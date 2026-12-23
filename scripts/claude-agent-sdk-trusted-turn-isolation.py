@@ -67,9 +67,9 @@ def message_texts(message):
     return []
 
 
-def tool_results_after(messages, start_index):
+def tool_results_from(messages, start_index):
     results = {}
-    for message in messages[start_index + 1 :]:
+    for message in messages[start_index:]:
         content = message.get("content")
         if not isinstance(content, list):
             continue
@@ -101,7 +101,7 @@ def reply(server, body):
     tools = sorted({tool["name"] for tool in body.get("tools", [])})
     prior_serialized = json.dumps(messages[:prompt_index])
     all_serialized = json.dumps(messages)
-    turn_results = tool_results_after(messages, prompt_index)
+    turn_results = tool_results_from(messages, prompt_index)
     context = all_serialized + json.dumps(body.get("system"))
     ambient = sorted(
         set(
@@ -172,6 +172,9 @@ def reply(server, body):
         "ambient": ambient,
         "hasProjectInstruction": "BOUNDARY_PROJECT_INSTRUCTION" in context,
         "toolUseId": tool_id,
+        "messageCount": len(messages),
+        "promptIndex": prompt_index,
+        "turnToolResultIds": sorted(turn_results),
         "priorDraftPromptCount": prior_serialized.count(DRAFT_PROMPT),
         "priorDraftMarkerCount": prior_serialized.count(DRAFT_MARKER),
         "currentPromptCount": all_serialized.count(dict(PHASE_PROMPTS)[matched_phase]),

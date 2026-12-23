@@ -16,14 +16,20 @@ SPEC.loader.exec_module(T)
 
 class LeaseTests(unittest.TestCase):
     def test_owned_projected_session(self):
-        with tempfile.TemporaryDirectory(prefix="trusted-lease-") as temp:
-            root = Path(temp).resolve()
-            row = {
-                "sdk": str(root / "absent-sdk"),
-                "native": str(root / "absent-native"),
-            }
-            receipt = T.LEASE.run(T.case, root, row, Path(shutil.which("node")), "fake")
-            self.assertNotIn("failure", receipt, receipt)
+        for mode in ("fake", "fake-local-only"):
+            with (
+                self.subTest(mode=mode),
+                tempfile.TemporaryDirectory(prefix="trusted-lease-") as temp,
+            ):
+                root = Path(temp).resolve()
+                row = {
+                    "sdk": str(root / "absent-sdk"),
+                    "native": str(root / "absent-native"),
+                }
+                receipt = T.LEASE.run(
+                    T.case, root, row, Path(shutil.which("node")), mode
+                )
+                self.assertNotIn("failure", receipt, receipt)
 
 
 if __name__ == "__main__":

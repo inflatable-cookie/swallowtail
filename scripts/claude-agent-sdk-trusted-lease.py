@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 PROMPT = "Exercise the owned leased draft fixture."
+INTERRUPT_PROMPT = "Interrupt the pending owned leased edit."
 VERSION = "0.3.337"
 SKILL = "offline-boundary-marker"
 REFERENCE = f".claude/skills/{SKILL}/references/marker.md"
@@ -97,7 +98,6 @@ def planned(root):
         edit("draft", DRAFT),
         edit("revision", REVISION),
         edit("denied", "discard denied\n"),
-        edit("cancelled", "discard cancelled\n"),
         edit("replay", DRAFT, request="draft"),
         step(
             "wrong",
@@ -151,7 +151,8 @@ def mcp_payload(content):
 def reply(server, body):
     messages = body.get("messages", [])
     message_text = json.dumps(messages)
-    if PROMPT not in message_text:
+    interrupt_turn = INTERRUPT_PROMPT in message_text
+    if PROMPT not in message_text and not interrupt_turn:
         return None
     parts = [
         part
@@ -168,6 +169,32 @@ def reply(server, body):
         if isinstance(part, dict) and part.get("type") == "tool_result"
     }
     tools = {tool["name"] for tool in body.get("tools", [])}
+    if interrupt_turn:
+        result = results.get("lease-interrupt-edit")
+        server.workspace_requests.append(
+            {
+                "phase": "interrupt",
+                "tools": sorted(tools),
+                "result": (
+                    None
+                    if result is None
+                    else {
+                        "isError": result.get("is_error") is True,
+                        "payload": mcp_payload(result.get("content")),
+                    }
+                ),
+            }
+        )
+        if result is not None:
+            return None
+        return step(
+            "interrupt-edit",
+            MCP + "replace_file",
+            lease="fixture-lease",
+            file="draft.txt",
+            text="discard interrupted\n",
+            request="interrupt-edit",
+        )
     context = message_text + json.dumps(body.get("system"))
     visible = [
         value
@@ -247,9 +274,10 @@ def assert_lease(result, mode):
         result.get("returncode") == 0,
         "lease driver failed: " + result.get("driverStderr", ""),
     )
+    need(not result.get("failure"), result.get("failure"))
     expected = (
         ("simulated", "simulated")
-        if mode == "fake"
+        if mode != "native"
         else ("official-" + VERSION, "original-native")
     )
     need(
@@ -262,10 +290,14 @@ def assert_lease(result, mode):
     )
     need(
         result.get("outcome") == {"subtype": "success", "isError": False},
-        "one successful turn",
+        "successful control turn",
     )
     need(result["exits"] == [{"code": 0, "signal": None}], "one clean child exit")
-    requests = result["workspaceRequests"]
+    requests = [
+        request
+        for request in result["workspaceRequests"]
+        if request.get("phase") != "interrupt"
+    ]
     need(bool(requests), "lease did not reach the owned endpoint")
     need(
         requests[-1]["visible"]
@@ -288,7 +320,6 @@ def assert_lease(result, mode):
         | REFUSED_READS.keys()
         | {
             "denied",
-            "cancelled",
             "replay",
             "wrong",
             "path",
@@ -341,14 +372,15 @@ def assert_lease(result, mode):
             "deny" if call["id"].removeprefix("lease-") in NATIVE_DENIALS else "allow",
         )
         for call in sequence
-    ]
+    ] + [("lease-interrupt-edit", MCP + "replace_file", "allow")]
     need(
         [(h["id"], h["tool"], h["decision"]) for h in result["hooks"]] == expected_hooks
         and not result["callbacks"],
         "fail-closed hook coverage",
     )
     need(
-        result["hooks"][1]["pathForm"] == ("relative" if mode == "fake" else "resolved")
+        result["hooks"][1]["pathForm"]
+        == ("resolved" if mode == "native" else "relative")
         and result["hooks"][2]["pathForm"] == "other",
         "native resolves the requested relative Read to the exact projected reference",
     )
@@ -370,13 +402,18 @@ def assert_lease(result, mode):
         "preserved checkout, projection and decoys",
     )
 
-    events = [event for event in result["events"] if "operation" not in event]
+    events = [
+        event
+        for event in result["events"]
+        if "operation" not in event
+        and event.get("request") != "interrupt-edit"
+        and event["stage"] not in ("stdio-cancelled", "stdio-eof", "host-joined")
+    ]
     need(events[0] == {"stage": "read", "text": SEED}, "host read the committed seed")
     expected_progress = {
         "draft": ["proposed", "pending", "decision", "committed", "refused"],
         "revision": ["proposed", "pending", "decision", "committed"],
         "denied": ["proposed", "pending", "decision", "refused"],
-        "cancelled": ["proposed", "pending", "refused"],
         "wrong": ["refused"],
         "path": ["refused"],
         "retarget": ["proposed", "pending", "decision", "refused"],
@@ -418,7 +455,6 @@ def assert_lease(result, mode):
         == {
             "draft": "replay",
             "denied": "denied",
-            "cancelled": "cancelled",
             "wrong": "wrong target",
             "path": "wrong target",
             "retarget": "target changed",
@@ -438,6 +474,141 @@ def assert_lease(result, mode):
         "one fixed CLI invocation",
     )
     assert_reference_events(result["events"], need)
+    assert_interrupt(result, mode, need)
+
+
+def assert_interrupt(result, mode, need):
+    interrupt = result["interrupt"]
+    scope = interrupt["scope"]
+    need(
+        scope
+        == {
+            "lease": "fixture-lease",
+            "request": "interrupt-edit",
+            "turn": "interrupt-turn",
+            "toolCall": "lease-interrupt-edit",
+            "generation": scope["generation"],
+            "rpcId": scope["rpcId"],
+        }
+        and type(scope["rpcId"]) in (int, str),
+        "one exact lease, turn, tool call and stdio request",
+    )
+    timeline = interrupt["timeline"]
+    need(
+        [
+            event
+            for event in timeline
+            if event
+            not in ("sdk-wire-request", "sdk-wire-response", "interrupt-acknowledged")
+        ]
+        == [
+            "host-pending",
+            "host-revoked",
+            "interrupt-called",
+            "late-allow",
+            "repeated-allow",
+            "different-call-allow",
+            "teardown-started",
+            "child-joined",
+        ]
+        and timeline.count("interrupt-acknowledged") == 1
+        and timeline.index("interrupt-called")
+        < timeline.index("interrupt-acknowledged")
+        < timeline.index("teardown-started"),
+        "host revocation precedes acknowledged interrupt, with late grants before teardown",
+    )
+    need(
+        interrupt["wireRequests"] == (1 if mode == "native" else 0)
+        and interrupt["wireResponses"] == (["success"] if mode == "native" else [])
+        and (
+            mode != "native"
+            or timeline.index("interrupt-called")
+            < timeline.index("sdk-wire-request")
+            < timeline.index("sdk-wire-response")
+            < timeline.index("interrupt-acknowledged")
+        )
+        and (
+            mode != "native"
+            or timeline.index("sdk-wire-request") < timeline.index("late-allow")
+        ),
+        "matching interrupt request and response on the original SDK transport only",
+    )
+    need(
+        isinstance(interrupt.get("terminal", {}).get("subtype"), str)
+        and type(interrupt["terminal"].get("isError")) is bool,
+        "second turn terminal observed independently of MCP transport",
+    )
+    events = result["events"]
+    edit = [
+        e
+        for e in events
+        if e.get("request") == "interrupt-edit" and e["stage"] != "stdio-cancelled"
+    ]
+    need(
+        edit
+        == [
+            {
+                "stage": "proposed",
+                **scope,
+                "name": "replace_file",
+                "file": "draft.txt",
+                "before": {"text": REVISION},
+                "text": "discard interrupted\n",
+            },
+            {"stage": "pending", "request": "interrupt-edit", "unchanged": True},
+            {"stage": "awaiting-approval", **scope},
+            {"stage": "locally-revoked", **scope},
+            *(
+                {
+                    "stage": "allow-attempt",
+                    **scope,
+                    "accepted": False,
+                    "matches": exact,
+                    "unchanged": True,
+                }
+                for exact in (True, True, False)
+            ),
+            {"stage": "refused", "request": "interrupt-edit", "reason": "revoked"},
+        ],
+        "late, repeated and differently scoped allows leave the captured draft intact",
+    )
+    notifications = [e for e in events if e["stage"] == "stdio-cancelled"]
+    matched = {
+        "stage": "stdio-cancelled",
+        "request": "interrupt-edit",
+        "rpcId": scope["rpcId"],
+    }
+    need(
+        notifications == [matched]
+        if mode == "fake"
+        else notifications == []
+        if mode == "fake-local-only"
+        else notifications in ([], [matched]),
+        "only an explicit matching MCP notification counts as native propagation",
+    )
+    need(
+        events[-1] == {"stage": "host-joined"}
+        and events.count({"stage": "stdio-eof"}) == 1
+        and events.count({"stage": "host-joined"}) == 1,
+        "observed host stdio EOF and completion of host work",
+    )
+    requests = [r for r in result["workspaceRequests"] if r.get("phase") == "interrupt"]
+    need(
+        bool(requests)
+        and requests[0]["result"] is None
+        and all(
+            set(r["tools"]) == TOOLS
+            and (
+                r["result"] is None
+                or (
+                    r["result"]["isError"]
+                    and r["result"]["payload"] in (None, {"reason": "revoked"})
+                )
+            )
+            for r in requests
+        ),
+        "interrupt turn reached the owned endpoint without a successful late tool result",
+    )
 
 
 def assert_reference_events(events, need):
@@ -449,7 +620,9 @@ def assert_reference_events(events, need):
     expected = []
     generation = (
         sum(
-            event["stage"] == "proposed" and "operation" not in event
+            event["stage"] == "proposed"
+            and "operation" not in event
+            and event.get("request") != "interrupt-edit"
             for event in events
         )
         + 1

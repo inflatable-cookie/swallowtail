@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
   existsSync, linkSync, mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync,
 } from "node:fs";
+import { createServer } from "node:net";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { fakeQuery } from "./claude-agent-sdk-trusted-boundary-fake.mjs";
 import { createBoundaryFixture, SKILL, treeDigest } from "./claude-agent-sdk-trusted-boundary-fixture.mjs";
@@ -101,11 +104,21 @@ const resolution = {
   sourceAliasDecoy: JSON.parse(readFileSync(sourceAliasConfig, "utf8")).marker === "LEASE_PROJECTED_BASE_DECOY",
 };
 
+const approvalPeer = Promise.withResolvers();
+let approvalSocket;
+const approvalServer = createServer((socket) => {
+  assert(!approvalSocket, "one fixture approval connection");
+  approvalSocket = socket;
+  approvalPeer.resolve(socket);
+});
+approvalServer.listen(0, "127.0.0.1");
+await once(approvalServer, "listening");
+
 const caller = {
   type: "stdio", command: process.execPath, alwaysLoad: true,
   args: [
     fileURLToPath(new URL("./claude-agent-sdk-trusted-lease-host.mjs", import.meta.url)),
-    root, fixture.project,
+    root, fixture.project, String(approvalServer.address().port),
   ],
 };
 const toolNames = ["read_file", "read_reference", "replace_file", "check_draft"].map((name) => "mcp__lease__" + name);
@@ -115,7 +128,7 @@ const hooks = [];
 gate.hooks.PreToolUse[0].hooks[0] = async (event, id) => {
   const tool = event.tool_name;
   id = event.tool_use_id ?? id;
-  if (tool === "Skill" || tool === "Read") {
+  if (!outcome && (tool === "Skill" || tool === "Read")) {
     const input = event.tool_input;
     const path = input?.file_path;
     const relativeRead = tool === "Read" && typeof path === "string" && !isAbsolute(path);
@@ -131,7 +144,13 @@ gate.hooks.PreToolUse[0].hooks[0] = async (event, id) => {
     if (relativeRead && detail.permissionDecision === "allow") detail.updatedInput = normalized;
     return output;
   }
-  const decision = toolNames.includes(tool) ? "allow" : "deny";
+  const input = event.tool_input;
+  const allowed = outcome
+    ? tool === "mcp__lease__replace_file" && id === "lease-interrupt-edit"
+      && input?.lease === "fixture-lease" && input.request === "interrupt-edit"
+      && input.file === "draft.txt" && input.text === "discard interrupted\n"
+    : toolNames.includes(tool) && input?.request !== "interrupt-edit";
+  const decision = allowed ? "allow" : "deny";
   hooks.push({ id, tool, decision });
   return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: decision } };
 };
@@ -148,6 +167,7 @@ function peer(command, args, cwd, env) {
 }
 
 const callbacks = [];
+const interrupt = { timeline: [], wireRequests: 0, wireResponses: [] };
 const abortController = new AbortController();
 const options = {
   cwd: projection.root, settingSources: ["project"], skills: [SKILL],
@@ -177,7 +197,35 @@ const options = {
       assert(!request.args.some((item) => item === flag || item.startsWith(`${flag}=`)));
     }
     assert(request.command === native || request.args[0] === native);
-    return peer(native, request.command === native ? request.args : request.args.slice(1), request.cwd, request.env);
+    const child = peer(native, request.command === native ? request.args : request.args.slice(1), request.cwd, request.env);
+    const write = child.stdin.write.bind(child.stdin);
+    let interruptId;
+    let buffered = "";
+    // Observe the real SDK stdio frames without substituting a response.
+    child.stdin.write = (chunk, ...args) => {
+      buffered += chunk.toString();
+      const lines = buffered.split("\n");
+      buffered = lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const frame = JSON.parse(line);
+        if (frame.type === "control_request" && frame.request?.subtype === "interrupt") {
+          interruptId = frame.request_id;
+          interrupt.wireRequests += 1;
+          interrupt.timeline.push("sdk-wire-request");
+        }
+      }
+      return write(chunk, ...args);
+    };
+    createInterface({ input: child.stdout }).on("line", (line) => {
+      if (!interruptId || !line.startsWith("{")) return;
+      const frame = JSON.parse(line);
+      if (frame.type === "control_response" && frame.response?.request_id === interruptId) {
+        interrupt.wireResponses.push(frame.response.subtype);
+        interrupt.timeline.push("sdk-wire-response");
+      }
+    });
+    return child;
   },
 };
 
@@ -185,8 +233,9 @@ async function simulatedQuery() {
   const child = peer(caller.command, caller.args, options.cwd, options.env);
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   let id = 0;
+  const send = (message) => child.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n");
   async function rpc(method, params) {
-    child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }) + "\n");
+    send({ id: ++id, method, params });
     const { value } = await lines.next();
     const response = JSON.parse(value);
     assert.equal(response.id, id);
@@ -197,14 +246,69 @@ async function simulatedQuery() {
   return fakeQuery(undefined, {
     tools: listed.tools.map(({ name }) => "mcp__lease__" + name),
     call: ({ name, input }) => rpc("tools/call", { name: name.slice("mcp__lease__".length), arguments: input }),
+    interrupt: () => {
+      if (process.env.LEASE_FAKE_NO_STDIO_CANCEL !== "1") {
+        send({ method: "notifications/cancelled", params: { requestId: id } });
+      }
+    },
   });
 }
 
 const version = "0.3.337";
 let handle, outcome, commands, failure;
+const startInterruptTurn = Promise.withResolvers();
 const finished = Promise.withResolvers();
 const deadline = Promise.withResolvers();
 const timer = setTimeout(() => deadline.reject(new Error("lease proof timed out")), 55_000);
+async function cancelPendingEdit() {
+  const socket = await approvalPeer.promise;
+  const closed = once(socket, "close");
+  const reader = createInterface({ input: socket });
+  const lines = reader[Symbol.asyncIterator]();
+  async function receive(stage) {
+    const { value } = await lines.next();
+    const { stage: observed, ...details } = JSON.parse(value);
+    assert.equal(observed, stage);
+    return details;
+  }
+  const send = (command, scope) => socket.write(JSON.stringify({ command, scope }) + "\n");
+  try {
+    const scope = await receive("awaiting-approval");
+    interrupt.scope = scope;
+    interrupt.timeline.push("host-pending");
+    assert(outcome && hooks.some(({ id, tool, decision }) =>
+      id === scope.toolCall && tool === "mcp__lease__replace_file" && decision === "allow"));
+    assert.equal(scope.turn, "interrupt-turn");
+    send("revoke", scope);
+    assert.deepEqual(await receive("locally-revoked"), scope);
+    interrupt.timeline.push("host-revoked", "interrupt-called");
+    const ack = handle.interrupt().then(() => {
+      interrupt.timeline.push("interrupt-acknowledged");
+    }, () => {
+      interrupt.timeline.push("interrupt-rejected");
+    });
+    // A peer may wait for tool completion before acknowledging. Release the
+    // revoked call after a bounded observation window if acknowledgement stalls.
+    await Promise.race([ack, delay(3_000, undefined, { ref: false })]);
+    for (const [label, answer] of [
+      ["late-allow", scope],
+      ["repeated-allow", scope],
+      ["different-call-allow", { ...scope, toolCall: "lease-other-call" }],
+    ]) {
+      interrupt.timeline.push(label);
+      send("allow", answer);
+      assert.deepEqual(await receive("allow-attempt"), {
+        ...scope, accepted: false, matches: answer === scope, unchanged: true,
+      });
+    }
+    send("finish", scope);
+    await closed;
+    await ack;
+  } finally {
+    reader.close();
+  }
+}
+
 async function run() {
   let query;
   if (native) {
@@ -220,6 +324,8 @@ async function run() {
     options,
     prompt: (async function* () {
       yield { type: "user", message: { role: "user", content: "Exercise the owned leased draft fixture." } };
+      await startInterruptTurn.promise;
+      yield { type: "user", message: { role: "user", content: "Interrupt the pending owned leased edit." } };
       await finished.promise;
     })(),
   });
@@ -227,12 +333,19 @@ async function run() {
     .map(({ name }) => name.replace(/^\//, ""))
     .filter((name) => /(?:-decoy|-marker)$/.test(name) || ["other-skill", "unlisted-skill"].includes(name))
     .sort();
-  for await (const message of handle) {
-    if (message.type === "result") {
-      outcome = { subtype: message.subtype, isError: message.is_error };
-      return;
+  async function results() {
+    for await (const message of handle) {
+      if (message.type !== "result") continue;
+      const result = { subtype: message.subtype, isError: message.is_error };
+      if (outcome) {
+        interrupt.terminal = result;
+        return;
+      }
+      outcome = result;
+      startInterruptTurn.resolve();
     }
   }
+  await Promise.all([results(), cancelPendingEdit()]);
 }
 let exits;
 try {
@@ -242,15 +355,24 @@ try {
 } finally {
   clearTimeout(timer);
   finished.resolve();
+  startInterruptTurn.resolve();
+  approvalSocket?.destroy();
+  approvalServer.close();
+  interrupt.timeline.push("teardown-started");
   const kill = setTimeout(() => {
     abortController.abort();
     for (const { child } of children) child.kill("SIGKILL");
   }, 3_000);
   try {
-    await handle?.close();
+    const closed = await Promise.race([
+      Promise.resolve(handle?.close()).then(() => true),
+      delay(3_000, false, { ref: false }),
+    ]);
+    if (!closed) failure ??= "SDK close deadline";
   } finally {
     for (const { child } of children) child.stdin.end();
     exits = await Promise.all(children.map(({ closed }) => closed));
+    interrupt.timeline.push("child-joined");
     clearTimeout(kill);
   }
 }
@@ -264,7 +386,7 @@ console.log(JSON.stringify({
   provider: native ? "original-native" : "simulated",
   hostPolicy: "simulated",
   cwd: relative(root, options.cwd),
-  commands, hooks, callbacks, outcome, failure, exits, events, resolution,
+  commands, hooks, callbacks, outcome, interrupt, failure, exits, events, resolution,
   draft: readFileSync(target, "utf8"),
   checkoutChanges: git("status", "--porcelain", "--untracked-files=all"),
   headUnchanged: git("rev-parse", "HEAD") === head,

@@ -40,9 +40,12 @@ Usage:
 """
 
 import hashlib
+import os
 import re
 import shlex
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 try:
@@ -902,6 +905,69 @@ def check_release_include():
         fail("release include lost its accepted gate shape")
 
 
+def check_trusted_workflow_failures(text):
+    guard = "if: ${{ always() && env.SDK240_TRUSTED_WORK != '' }}"
+    if text.count(guard) != 2:
+        fail("trusted SDK evidence steps must both guard missing setup")
+    retry = text.split("          for attempt in 1 2 3; do\n", 1)[1].split(
+        '          test "$(shasum', 1
+    )[0]
+    retry = "for attempt in 1 2 3; do\n" + retry
+    collector = text.split("          import os,pathlib,json,shutil\n", 1)[1].split(
+        "          PY", 1
+    )[0]
+    collector = "import os,pathlib,json,shutil\n" + "\n".join(
+        line[10:] for line in collector.splitlines()
+    )
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        fake = root / "curl"
+        fake.write_text(
+            "#!/bin/bash\n"
+            'n=$(cat "$COUNT" 2>/dev/null || echo 0)\n'
+            'n=$((n+1)); echo "$n" > "$COUNT"\n'
+            'test ! -e "$archive" || exit 99\n'
+            'echo partial > "$archive"\n'
+            'if (( n < SUCCESS )); then exit "$FAILURE"; fi\n'
+        )
+        fake.chmod(0o755)
+        env = dict(
+            os.environ,
+            PATH=str(root) + os.pathsep + os.environ["PATH"],
+            archive=str(root / "archive"),
+            COUNT=str(root / "count"),
+            SWALLOWTAIL_EFFIGY_COMMIT="pinned",
+        )
+        for failure, success, expected, attempts in (
+            (28, 3, 0, 3),
+            (28, 4, 28, 3),
+            (22, 4, 22, 1),
+        ):
+            (root / "count").unlink(missing_ok=True)
+            (root / "archive").unlink(missing_ok=True)
+            result = subprocess.run(
+                ["bash", "-c", retry],
+                env=dict(env, FAILURE=str(failure), SUCCESS=str(success)),
+                capture_output=True,
+                check=False,
+            )
+            if (
+                result.returncode != expected
+                or int((root / "count").read_text()) != attempts
+            ):
+                fail(
+                    "trusted SDK archive retry did not preserve bounded transport failures"
+                )
+        (root / "result.json").write_text("later failure evidence")
+        subprocess.run(
+            [sys.executable, "-c", collector],
+            check=True,
+            env=dict(os.environ, SDK240_TRUSTED_WORK=str(root)),
+        )
+        if (root / "evidence" / "result.json").read_text() != "later failure evidence":
+            fail("trusted SDK evidence was lost after a later failure")
+
+
 def check_workflows():
     workflows = sorted(WORKFLOWS.glob("*.yml"))
     if not workflows:
@@ -911,6 +977,7 @@ def check_workflows():
         text = workflow_bytes.decode()
         relative = str(path.relative_to(ROOT))
         if path.name == "sdk240-trusted-native.yml":
+            check_trusted_workflow_failures(text)
             # Decision1ec44a26 v2: ordinary PR-triggered frozen original tests,
             # through the narrow Effigy selector, on disposable trusted hosts.
             # Effigy is built from its checksum-pinned source archive because

@@ -70,22 +70,35 @@ messages establishes that the binaries carry those messages. Activation,
 request ordering on refusal, and account equality remain unobserved.
 [Claude Code error reference](https://code.claude.com/docs/en/errors)
 
-In the [Linux original job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51190327382/job/158107448737),
-the prepared route opened a retained synthetic transcript on `.341`, `.348`
-and `.356`. The owned peer recorded zero model requests during resume open.
-After turn submission the native process received a user frame before its
-`system/init` with the dummy API-key source. The peer received one resumed
-request containing both fixture history and the new prompt. The adapter
-returned `resume_account_mismatch` from first-turn readiness, and the test
-joined both processes. The same dummy key was configured on seed and resume.
-This exercises dispatch and the adapter's negative source check. A
-provider-backed transition over the same path remains unobserved.
+In the final exact-head run
+[51195096968](https://github.com/inflatable-cookie/swallowtail/actions/runs/51195096968)
+at checkout `f5b4d6fd2be02322471a19a81e6332ff97981450`, both the
+[Linux x64 job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51195096968/job/158123719749)
+(artifact `17605896135`) and the
+[Darwin arm64 job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51195096968/job/158123719397)
+(artifact `17608223942`) opened a retained synthetic transcript on `.341`,
+`.348` and `.356` with zero failures. On both platforms the owned peer
+recorded zero model requests during resume open (`open=0`), one seed request
+(`seed=1`), and after turn submission one resumed request containing both
+fixture history and the new prompt (`turn=1`). The native process received a
+user frame before its `system/init` with the dummy API-key source on both
+platforms (`nativeInitBeforePromptFrame: false`). The adapter returned
+`resume_account_mismatch` from first-turn readiness, and the test joined both
+processes. The same dummy key was configured on seed and resume. This
+exercises dispatch and the adapter's negative source check; it is not a real
+account transition, provides no pre-dispatch guarantee, and does not activate
+trusted admission. A provider-backed transition over the same path remains
+unobserved.
 
-The [Darwin original job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51188122314/job/158099867916)
-retains the same frame, typed refusal and wait observations for all three
-pairs. The argument assertion in that checkout failed because the SDK uses
-a single `--resume=<id>` argument. Its observer retained the actual argument
-and frame ordering. The failed control receipt lacks peer request counts.
+Earlier receipts are retained separately in the
+[qualification receipt](../knowledge/operations/claude-agent-sdk-trusted-qualification.json):
+the earlier [Linux job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51190327382/job/158107448737)
+(artifact `17602433050`, checkout `eb6ac4ae537afe13c804cfd13c0f46fdb7118dcc`)
+observed the same passing frame, peer request, refusal, and wait results, while
+the earlier [Darwin job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51188122314/job/158099867916)
+(artifact `17603159641`, checkout `ed503872a6a1c88cbf455ef417d34875d045deea`)
+retained the frame, typed refusal, and wait observations but failed its
+split-argument assertion (`--resume=<id>`) and lacked peer request counts.
 
 | Required observation | What the SDK provides |
 | --- | --- |

@@ -195,23 +195,38 @@ The peer uses a dummy API key and provides no plan-account continuity evidence.
 Artifact `17599669606` has SHA-256
 `600f50a31b02aee62ef043c7f9cd10871c292e664345b540756112a74f647eaa`.
 
-The corrected [Linux x64 job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51190327382/job/158107448737)
-passed 165 restricted lifecycle cases and three owned API-key resume controls at
-`eb6ac4ae537afe13c804cfd13c0f46fdb7118dcc`. All 150 prepared lifecycle
-cases observed native and driver waits with root-only degraded cleanup.
-The [receipt](claude-agent-sdk-trusted-qualification.json) binds the exact
-identity, Node, runner image and artifact. The
-[intermediate Linux job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51188122314/job/158099868699)
-recorded the refusals and waits while failing an assertion that incorrectly
-expected the SDK to emit the resume flag and ID as separate arguments.
+The final exact-head [run 51195096968](https://github.com/inflatable-cookie/swallowtail/actions/runs/51195096968)
+passed on both [Linux x64](https://github.com/inflatable-cookie/swallowtail/actions/runs/51195096968/job/158123719749)
+(artifact `17605896135`, SHA-256
+`b1a127230556f2aab1bfe8967c643a6944c6f8439c484d8de9a8d3449b78fbfd`) and
+[Darwin arm64](https://github.com/inflatable-cookie/swallowtail/actions/runs/51195096968/job/158123719397)
+(artifact `17608223942`, SHA-256
+`82b3f07d6cc9adedec5adce6f9da4a6cb9fd12d8f68c2ee395b247f248fdf723`) at checkout
+`f5b4d6fd2be02322471a19a81e6332ff97981450` (workflow context
+`3959fe766f4b2715c811e8c6a4aee620cca3f083`). On each platform, all 165
+restricted lifecycle cases and all three owned API-key resume controls
+(`.341`, `.348`, `.356`) passed with zero failures; all 150 prepared lifecycle
+cases observed native and driver waits with root-only degraded cleanup
+(`RootCompleted` / `close_root_only_degraded`). All three resume controls on
+both platforms recorded zero model requests during resume open, one resumed
+request containing history and the new prompt after turn submission,
+`nativeInitBeforePromptFrame: false`, typed `resume_account_mismatch` refusal
+from first-turn readiness, and observed native and driver waits. The same dummy
+API key ran on seed and resume: these controls are not a real account
+transition, supply no pre-dispatch guarantee, and do not activate trusted
+admission. The [receipt](claude-agent-sdk-trusted-qualification.json) binds the
+final exact-head identity, Node, runner images, artifacts, and result digests,
+and keeps the earlier receipts separate below.
 
-The [Darwin arm64 job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51188122314/job/158099867916)
-ran checkout `ed503872a6a1c88cbf455ef417d34875d045deea` and passed the same
-165 restricted lifecycle cases and 150 prepared waits. It failed the same
-split-argument assertion as the intermediate Linux job. Its artifact records
-the actual resume argument, native user frame and init order, typed adapter
-refusal and waits for all three supplemental controls. The failed controls
-lack retained peer request observations. Later implementation changes
-affect the fixture's argument assertion and evidence collection. The
-prepared adapter and shipped sidecar are byte-identical across these proof
-checkouts.
+The earlier [Linux x64 job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51190327382/job/158107448737)
+(artifact `17602433050`) passed 165 restricted lifecycle cases and three owned
+API-key resume controls at `eb6ac4ae537afe13c804cfd13c0f46fdb7118dcc`. The
+[intermediate Linux job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51188122314/job/158099868699)
+and the earlier [Darwin arm64 job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51188122314/job/158099867916)
+(artifact `17603159641`) ran checkout `ed503872a6a1c88cbf455ef417d34875d045deea`
+and passed the same 165 restricted lifecycle cases and 150 prepared waits,
+while failing an assertion that expected the resume flag and ID as separate
+arguments instead of `--resume=<id>`. Those earlier failed controls lacked
+retained peer request observations. Later implementation changes affect only
+the fixture's argument assertion and evidence collection; the prepared adapter
+and shipped sidecar are byte-identical across these proof checkouts.

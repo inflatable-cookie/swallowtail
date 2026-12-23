@@ -514,12 +514,12 @@
     }
   },
   "currentnessThrough356": {
-    "scope": "Restricted lifecycle and owned API-key resume controls. The resume controls carry no provider-backed account evidence.",
+    "scope": "Restricted lifecycle and owned API-key resume controls. The resume controls carry no provider-backed account evidence: same dummy key on seed and resume, not a real account transition, no pre-dispatch guarantee, and no trusted activation.",
     "identitySha256": "fdaf60e3d7d0d3152cf01b7ca95eeebafaa82a3c9376a4b2a272ef0430a3f434",
     "platforms": [
       {
-        "checkout": "eb6ac4ae537afe13c804cfd13c0f46fdb7118dcc",
-        "workflowContext": "e10b070a24121c26a4ade49763cf28e61f03de0c",
+        "checkout": "f5b4d6fd2be02322471a19a81e6332ff97981450",
+        "workflowContext": "3959fe766f4b2715c811e8c6a4aee620cca3f083",
         "platform": "linux-x64",
         "hostImage": [
           "ubuntu26",
@@ -542,12 +542,13 @@
           "TimedOut": 15,
           "Cancelled": 15
         },
-        "evidenceBytes": 1402334,
-        "runId": 51190327382,
-        "jobId": 158107448737,
-        "artifactId": 17602433050,
-        "artifactSha256": "8254be1efe24503aa2b7c113b27ec33191455d993a64a1447d87b451beb1de3c",
-        "archiveBytes": 534564,
+        "evidenceBytes": 1400462,
+        "runId": 51195096968,
+        "jobId": 158123719749,
+        "artifactId": 17605896135,
+        "artifactSha256": "b1a127230556f2aab1bfe8967c643a6944c6f8439c484d8de9a8d3449b78fbfd",
+        "resultSha256": "0cb1c34d1333add56030b43eab57ee4d3f051d2127f40f231e95ea8d1ed3adfa",
+        "archiveBytes": 534341,
         "resumeControls": {
           "0.3.341": {
             "refusal": "swallowtail.claude-agent.sdk.resume_account_mismatch",
@@ -576,8 +577,8 @@
         }
       },
       {
-        "checkout": "ed503872a6a1c88cbf455ef417d34875d045deea",
-        "workflowContext": "8de83d6ad4f230ba3507d89ea71092d80221b1d2",
+        "checkout": "f5b4d6fd2be02322471a19a81e6332ff97981450",
+        "workflowContext": "3959fe766f4b2715c811e8c6a4aee620cca3f083",
         "platform": "darwin-arm64",
         "hostImage": [
           "macos15",
@@ -600,36 +601,39 @@
           "TimedOut": 15,
           "Cancelled": 15
         },
-        "evidenceBytes": 1403688,
-        "runId": 51188122314,
-        "jobId": 158099867916,
-        "artifactId": 17603159641,
-        "artifactSha256": "bf8feaaaf11d0a99393747254f80df5de80035627e38261850f34f99ae9f1012",
-        "archiveBytes": 537552,
+        "evidenceBytes": 1405763,
+        "runId": 51195096968,
+        "jobId": 158123719397,
+        "artifactId": 17608223942,
+        "artifactSha256": "82b3f07d6cc9adedec5adce6f9da4a6cb9fd12d8f68c2ee395b247f248fdf723",
+        "resultSha256": "7b5c01f36e949ea55ffb9f835f50502bd3dd811068b67cfdc820296a8f25aee0",
+        "archiveBytes": 537925,
         "resumeControls": {
           "0.3.341": {
             "refusal": "swallowtail.claude-agent.sdk.resume_account_mismatch",
+            "beforePromptRequests": 0,
+            "resumedRequestsWithHistoryAndPrompt": 1,
             "nativeInitBeforePromptFrame": false,
             "nativeWaitObserved": true,
-            "driverWaitObserved": true,
-            "peerObservation": "Unavailable in this failed-control receipt."
+            "driverWaitObserved": true
           },
           "0.3.348": {
             "refusal": "swallowtail.claude-agent.sdk.resume_account_mismatch",
+            "beforePromptRequests": 0,
+            "resumedRequestsWithHistoryAndPrompt": 1,
             "nativeInitBeforePromptFrame": false,
             "nativeWaitObserved": true,
-            "driverWaitObserved": true,
-            "peerObservation": "Unavailable in this failed-control receipt."
+            "driverWaitObserved": true
           },
           "0.3.356": {
             "refusal": "swallowtail.claude-agent.sdk.resume_account_mismatch",
+            "beforePromptRequests": 0,
+            "resumedRequestsWithHistoryAndPrompt": 1,
             "nativeInitBeforePromptFrame": false,
             "nativeWaitObserved": true,
-            "driverWaitObserved": true,
-            "peerObservation": "Unavailable in this failed-control receipt."
+            "driverWaitObserved": true
           }
-        },
-        "failedAssertion": "The resume-control predicate expected a split resume argument. The native observation records the actual --resume=<id> argument."
+        }
       }
     ],
     "earlierLinuxAttempts": [
@@ -648,6 +652,59 @@
         "artifactId": 17601134677,
         "artifactSha256": "732bebe1b85c66cb53683f790cef61888c1e1ab38cdda47751cc998f60098c4d",
         "failedAssertion": "The launch assertion expected a split resume argument. Native received a single --resume=<id> argument."
+      },
+      {
+        "checkout": "eb6ac4ae537afe13c804cfd13c0f46fdb7118dcc",
+        "workflowContext": "e10b070a24121c26a4ade49763cf28e61f03de0c",
+        "runId": 51190327382,
+        "jobId": 158107448737,
+        "artifactId": 17602433050,
+        "artifactSha256": "8254be1efe24503aa2b7c113b27ec33191455d993a64a1447d87b451beb1de3c",
+        "archiveBytes": 534564,
+        "evidenceBytes": 1402334,
+        "restrictedCasesPassed": 165,
+        "resumeControls": {
+          "0.3.341": {
+            "refusal": "swallowtail.claude-agent.sdk.resume_account_mismatch",
+            "beforePromptRequests": 0,
+            "resumedRequestsWithHistoryAndPrompt": 1,
+            "nativeInitBeforePromptFrame": false,
+            "nativeWaitObserved": true,
+            "driverWaitObserved": true
+          },
+          "0.3.348": {
+            "refusal": "swallowtail.claude-agent.sdk.resume_account_mismatch",
+            "beforePromptRequests": 0,
+            "resumedRequestsWithHistoryAndPrompt": 1,
+            "nativeInitBeforePromptFrame": false,
+            "nativeWaitObserved": true,
+            "driverWaitObserved": true
+          },
+          "0.3.356": {
+            "refusal": "swallowtail.claude-agent.sdk.resume_account_mismatch",
+            "beforePromptRequests": 0,
+            "resumedRequestsWithHistoryAndPrompt": 1,
+            "nativeInitBeforePromptFrame": false,
+            "nativeWaitObserved": true,
+            "driverWaitObserved": true
+          }
+        },
+        "note": "Earlier passing Linux receipt prior to the final exact-head run 51195096968 at f5b4d6fd2be02322471a19a81e6332ff97981450."
+      }
+    ],
+    "earlierDarwinAttempts": [
+      {
+        "checkout": "ed503872a6a1c88cbf455ef417d34875d045deea",
+        "workflowContext": "8de83d6ad4f230ba3507d89ea71092d80221b1d2",
+        "runId": 51188122314,
+        "jobId": 158099867916,
+        "artifactId": 17603159641,
+        "artifactSha256": "bf8feaaaf11d0a99393747254f80df5de80035627e38261850f34f99ae9f1012",
+        "archiveBytes": 537552,
+        "evidenceBytes": 1403688,
+        "restrictedCasesPassed": 165,
+        "failedAssertion": "The resume-control predicate expected a split resume argument. The native observation records the actual --resume=<id> argument.",
+        "peerObservation": "Unavailable in this failed-control receipt."
       }
     ]
   }

@@ -28,6 +28,8 @@ use swallowtail_testkit::{FakeClock, ScratchDir, ScriptedProcess};
 
 const SKILL: &str = "fixture-authoring";
 const REFERENCE: &str = "references/guide.md";
+#[path = "prepared_authoring.rs"]
+mod prepared_authoring;
 #[path = "reference_cases.rs"]
 mod reference_cases;
 
@@ -47,9 +49,17 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
+        Self::at_cwd("nested")
+    }
+
+    fn at_cwd(cwd: &str) -> Self {
         let scratch = ScratchDir::new("codex-bounded-workspace-discovery");
         let root = scratch.path().canonicalize().unwrap().join("repo");
-        let cwd = root.join("nested");
+        let cwd = if cwd == "." {
+            root.clone()
+        } else {
+            root.join(cwd)
+        };
         let target = root.join("system/skills").join(SKILL);
         let entry = root.join(".agents/skills").join(SKILL);
         for directory in [
@@ -61,8 +71,10 @@ impl Fixture {
             fs::create_dir_all(directory).unwrap();
         }
         fs::write(root.join("AGENTS.md"), "Synthetic guidance.").unwrap();
-        fs::write(cwd.join("AGENTS.md"), "Shadowed.").unwrap();
-        fs::write(cwd.join("AGENTS.override.md"), "Synthetic guidance.").unwrap();
+        if cwd != root {
+            fs::write(cwd.join("AGENTS.md"), "Shadowed.").unwrap();
+            fs::write(cwd.join("AGENTS.override.md"), "Synthetic guidance.").unwrap();
+        }
         fs::write(target.join("SKILL.md"), "---\nname: fixture-authoring\ndescription: Synthetic descriptor.\n---\nRead [guide](references/guide.md).").unwrap();
         fs::write(target.join(REFERENCE), "Synthetic reference.").unwrap();
         symlink(Path::new("../../system/skills").join(SKILL), &entry).unwrap();
@@ -196,6 +208,8 @@ impl Fixture {
             .with_on_write_stdin(move |bytes, process| {
                 let call: Value = serde_json::from_slice(bytes).unwrap();
                 let result = match call["method"].as_str().unwrap() {
+                    "initialize" => &json!({"userAgent": "codex-app-server/0.179.0"}),
+                    "initialized" => return Ok(()),
                     "config/read" => {
                         assert_eq!(call["params"], json!({"cwd": cwd}));
                         &config

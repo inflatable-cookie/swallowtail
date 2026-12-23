@@ -6,6 +6,7 @@
 //! `PendingSessionOpen` -> `CodexSessionHandle` -> `ActiveTurn` path over
 //! scripted stdio without live providers, credentials, or consumer changes.
 
+use crate::support::registered::wait_until;
 use crate::support::{
     FakeProcessService, app_server_plan_for_version, app_server_session_agreement, close_session,
     host_services, session_resume_binding, working_resource,
@@ -31,13 +32,15 @@ use swallowtail_core::{
 };
 use swallowtail_runtime::{
     BoxFuture, CancellationAcknowledgement, CleanupOutcome, Deadline, DiscoveryCancellation,
-    EnvironmentRef, ExecutableRef, InstalledExecutableTarget, InteractiveSessionDriver,
-    MonotonicInstant, OpenSessionRequest, OperationContent, PreparedAccessEvidence, ProcessExit,
-    ProcessHandle, ProcessInputChunk, ProcessOutputChunk, ProcessOutputStream, ProcessRequest,
-    ProcessService, RequestId, ResumeSessionRequest, RuntimeEventKind, RuntimeFailure,
-    RuntimeTurnId, ScopeId, SessionOptions, TerminalStatus, TimeService, TurnRequest,
-    WorkingResourceRef,
+    EnvironmentRef, ExecutableRef, HostServices, InstalledExecutableTarget,
+    InteractiveSessionDriver, JoinedTask, MonotonicInstant, OpenSessionRequest, OperationContent,
+    PreparedAccessEvidence, ProcessExit, ProcessHandle, ProcessInputChunk, ProcessOutputChunk,
+    ProcessOutputStream, ProcessRequest, ProcessService, RequestId, ResumeSessionRequest,
+    RuntimeEventKind, RuntimeFailure, RuntimeTurnId, ScopeId, ScopedTaskService, SessionOptions,
+    TerminalStatus, TimeService, TurnRequest, WorkingResourceRef,
 };
+
+use swallowtail_testkit::FakeTaskService;
 
 const QUALIFIED_0_179_0: &str = "0.179.0";
 const DEFAULT_PLANNED_MODEL: &str = "gpt-5.4-mini";
@@ -82,8 +85,9 @@ struct ScriptedStrictState {
     forced: AtomicBool,
     waited: AtomicBool,
     started: AtomicBool,
+    output_enqueued: AtomicUsize,
     output_delivered: AtomicUsize,
-    reads_after_delivery: AtomicUsize,
+    output_processed: AtomicUsize,
 }
 
 impl ScriptedStrictState {
@@ -104,20 +108,14 @@ impl ScriptedStrictState {
             forced: AtomicBool::new(false),
             waited: AtomicBool::new(false),
             started: AtomicBool::new(false),
+            output_enqueued: AtomicUsize::new(0),
             output_delivered: AtomicUsize::new(0),
-            reads_after_delivery: AtomicUsize::new(0),
+            output_processed: AtomicUsize::new(0),
         }
     }
 
-    fn reset_pump_ack(&self) {
-        self.output_delivered.store(0, Ordering::SeqCst);
-        self.reads_after_delivery.store(0, Ordering::SeqCst);
-    }
-
-    fn pump_acknowledged(&self) -> bool {
-        self.output_empty()
-            && self.output_delivered.load(Ordering::SeqCst) > 0
-            && self.reads_after_delivery.load(Ordering::SeqCst) > 0
+    fn wait_until_processed(&self, frame: usize) {
+        wait_until(|| self.output_processed.load(Ordering::SeqCst) >= frame);
     }
 
     fn with_delayed_interrupt_completion(self) -> Self {
@@ -128,10 +126,6 @@ impl ScriptedStrictState {
 
     fn messages(&self) -> Vec<Value> {
         self.messages.lock().expect("messages lock").clone()
-    }
-
-    fn output_empty(&self) -> bool {
-        self.output.lock().expect("output lock").is_empty()
     }
 
     fn with_thread_start_response(mut self, response: Value) -> Self {
@@ -145,12 +139,15 @@ impl ScriptedStrictState {
     }
 
     fn push(&self, message: Value) {
+        self.push_tracked(message);
+    }
+
+    fn push_tracked(&self, message: Value) -> usize {
         let mut bytes = serde_json::to_vec(&message).expect("fixture JSON serializes");
         bytes.push(b'\n');
-        self.output
-            .lock()
-            .expect("output lock")
-            .push_back(ProcessOutputChunk::new(ProcessOutputStream::Stdout, bytes));
+        let mut output = self.output.lock().expect("output lock");
+        output.push_back(ProcessOutputChunk::new(ProcessOutputStream::Stdout, bytes));
+        self.output_enqueued.fetch_add(1, Ordering::SeqCst) + 1
     }
 
     fn started(&self) -> bool {
@@ -202,6 +199,39 @@ impl ProcessService for ScriptedStrictServer {
         };
         Box::pin(async move { Ok(Box::new(handle) as Box<dyn ProcessHandle>) })
     }
+}
+
+// ProcessHandle::wait can return before the pump publishes its idle failure.
+#[derive(Default)]
+struct PumpTrackingTasks {
+    tasks: FakeTaskService,
+    pump_finished: Arc<AtomicBool>,
+}
+
+impl ScopedTaskService for PumpTrackingTasks {
+    fn spawn(
+        &self,
+        scope: ScopeId,
+        task: BoxFuture<'static, ()>,
+    ) -> Result<Box<dyn JoinedTask>, RuntimeFailure> {
+        if !scope.as_str().starts_with("codex-app-server:session:") {
+            return self.tasks.spawn(scope, task);
+        }
+        let finished = Arc::clone(&self.pump_finished);
+        self.tasks.spawn(
+            scope,
+            Box::pin(async move {
+                task.await;
+                finished.store(true, Ordering::SeqCst);
+            }),
+        )
+    }
+}
+
+fn track_pump(process: Arc<ScriptedStrictServer>) -> (HostServices, Arc<PumpTrackingTasks>) {
+    let tasks = Arc::new(PumpTrackingTasks::default());
+    let services = host_services(process).with_task(tasks.clone());
+    (services, tasks)
 }
 
 struct ScriptedStrictHandle {
@@ -310,11 +340,12 @@ impl ProcessHandle for ScriptedStrictHandle {
 
     fn read_output(&self) -> BoxFuture<'_, Result<Option<ProcessOutputChunk>, RuntimeFailure>> {
         Box::pin(async move {
-            if self.state.output_delivered.load(Ordering::SeqCst) > 0 && self.state.output_empty() {
-                self.state
-                    .reads_after_delivery
-                    .fetch_add(1, Ordering::SeqCst);
-            }
+            // The pump requests its next frame only after dispatching the
+            // previously delivered frame.
+            self.state.output_processed.store(
+                self.state.output_delivered.load(Ordering::SeqCst),
+                Ordering::SeqCst,
+            );
             loop {
                 if let Some(chunk) = self.state.output.lock().expect("output lock").pop_front() {
                     self.state.output_delivered.fetch_add(1, Ordering::SeqCst);
@@ -793,7 +824,7 @@ fn strict_unrelated_ids_and_duplicate_or_out_of_order_terminal_fail_closed() {
 
     // 2. Duplicate turn/completed after completion poisons the connection so
     //    subsequent turns cannot run on a desynchronized stream.
-    let (process, state) = ScriptedStrictServer::new(ScriptedStrictState::new(
+    let (process, _) = ScriptedStrictServer::new(ScriptedStrictState::new(
         DEFAULT_PLANNED_MODEL,
         vec![TurnScript::new(
             "turn-dup-1",
@@ -831,7 +862,7 @@ fn strict_unrelated_ids_and_duplicate_or_out_of_order_terminal_fail_closed() {
             ],
         )],
     ));
-    let services = host_services(process);
+    let (services, tasks) = track_pump(process);
     let mut session = block_on(strict_driver().open_session(
         plan_for(QUALIFIED_0_179_0),
         open_request("strict-dup-terminal"),
@@ -844,11 +875,8 @@ fn strict_unrelated_ids_and_duplicate_or_out_of_order_terminal_fail_closed() {
     assert_eq!(terminal1.status(), &TerminalStatus::Completed);
     assert_eq!(block_on(turn1.close()), CleanupOutcome::NotApplicable);
 
-    // Wait briefly for the pump to consume the duplicate turn/completed frame.
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-    while !state.waited.load(Ordering::SeqCst) && std::time::Instant::now() < deadline {
-        thread::sleep(std::time::Duration::from_millis(5));
-    }
+    // Wait for the pump to publish the duplicate-terminal diagnostic.
+    wait_until(|| tasks.pump_finished.load(Ordering::SeqCst));
     let next_err = block_on(session.start_turn(turn_request("t2", "second"), services.clone()))
         .err()
         .expect("desynchronized connection must refuse subsequent turn");
@@ -1342,7 +1370,7 @@ fn strict_idle_account_invalidation_before_turn_dispatch_blocks_turn_start() {
     .expect("session opens");
 
     // Push account/updated while idle before start_turn runs.
-    state.push(json!({
+    let update = state.push_tracked(json!({
         "method": "account/updated",
         "params": {
             "authMode": "apikey",
@@ -1350,8 +1378,7 @@ fn strict_idle_account_invalidation_before_turn_dispatch_blocks_turn_start() {
             "email": "idle.leak@example.com"
         }
     }));
-    // Wait briefly so the pump processes the idle notification before start_turn.
-    thread::sleep(std::time::Duration::from_millis(30));
+    state.wait_until_processed(update);
 
     let err = block_on(session.start_turn(turn_request("t1", "prompt"), services.clone()))
         .err()
@@ -1412,7 +1439,8 @@ fn strict_delayed_terminal_after_deadline_keeps_session_reusable_and_unowned_ter
         [],
         [HostServiceKind::Time],
     );
-    let services = host_services(process).with_time(Arc::clone(&clock) as Arc<dyn TimeService>);
+    let (services, tasks) = track_pump(process);
+    let services = services.with_time(Arc::clone(&clock) as Arc<dyn TimeService>);
     let mut session = block_on(strict_driver().open_session(
         plan,
         open_request("strict-delayed-deadline"),
@@ -1432,14 +1460,14 @@ fn strict_delayed_terminal_after_deadline_keeps_session_reusable_and_unowned_ter
     assert_eq!(block_on(turn1.close()), CleanupOutcome::NotApplicable);
 
     // Deliver the delayed provider turn/completed(interrupted) after local cleanup.
-    state.push(json!({
+    let receipt = state.push_tracked(json!({
         "method": "turn/completed",
         "params": {
             "threadId": "thread-strict-1",
             "turn": {"id": "turn-deadline-1", "items": [], "status": "interrupted"}
         }
     }));
-    thread::sleep(std::time::Duration::from_millis(30));
+    state.wait_until_processed(receipt);
 
     // Turn 2 succeeds on the same session!
     let mut turn2 = block_on(session.start_turn(turn_request("t2", "next"), services.clone()))
@@ -1461,10 +1489,7 @@ fn strict_delayed_terminal_after_deadline_keeps_session_reusable_and_unowned_ter
             "turn": {"id": "turn-never-owned", "items": [], "status": "completed"}
         }
     }));
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-    while !state.waited.load(Ordering::SeqCst) && std::time::Instant::now() < deadline {
-        thread::sleep(std::time::Duration::from_millis(5));
-    }
+    wait_until(|| tasks.pump_finished.load(Ordering::SeqCst));
     let err3 = block_on(session.start_turn(turn_request("t3", "after unowned"), services.clone()))
         .err()
         .expect("unowned idle turn/completed must poison strict session");
@@ -1540,7 +1565,8 @@ fn strict_overlapping_delayed_interruption_receipt_stays_isolated_from_next_turn
         [],
         [HostServiceKind::Time],
     );
-    let services = host_services(process).with_time(Arc::clone(&clock) as Arc<dyn TimeService>);
+    let (services, tasks) = track_pump(process);
+    let services = services.with_time(Arc::clone(&clock) as Arc<dyn TimeService>);
     let mut session = block_on(strict_driver().open_session(
         plan,
         open_request("strict-overlapping-receipt"),
@@ -1589,10 +1615,7 @@ fn strict_overlapping_delayed_interruption_receipt_stays_isolated_from_next_turn
             "turn": {"id": "turn-malformed-receipt-3", "status": "interrupted"}
         }
     }));
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-    while !state.waited.load(Ordering::SeqCst) && std::time::Instant::now() < deadline {
-        thread::sleep(std::time::Duration::from_millis(5));
-    }
+    wait_until(|| tasks.pump_finished.load(Ordering::SeqCst));
     let err4 = block_on(session.start_turn(turn_request("t4", "fourth"), services.clone()))
         .err()
         .expect("malformed delayed receipt must fail closed");
@@ -1610,7 +1633,6 @@ fn strict_overlapping_delayed_interruption_receipt_stays_isolated_from_next_turn
 fn strict_account_invalidation_during_registered_tool_admission_blocks_turn_start() {
     use crate::support::registered::{
         RouteDispatcher, registered_binding, registered_options, registered_services, text_result,
-        wait_until,
     };
     use swallowtail_runtime::{
         RegisteredToolBridgeHostService, RegisteredToolBridgeLease, RegisteredToolCleanupCause,
@@ -1718,8 +1740,7 @@ fn strict_account_invalidation_during_registered_tool_admission_blocks_turn_star
     // Deliver account/updated while start_turn is paused mid-admission and wait
     // until the pump calls read_output() again, proving it finished dispatching
     // the account/updated frame.
-    state.reset_pump_ack();
-    state.push(json!({
+    let update = state.push_tracked(json!({
         "method": "account/updated",
         "params": {
             "authMode": "apikey",
@@ -1727,7 +1748,7 @@ fn strict_account_invalidation_during_registered_tool_admission_blocks_turn_star
             "email": "mid.admission@example.com"
         }
     }));
-    wait_until(|| state.pump_acknowledged());
+    state.wait_until_processed(update);
 
     release_open.store(true, Ordering::SeqCst);
     let (session, result) = handle.join().expect("start_turn thread joins");
@@ -1774,7 +1795,8 @@ fn strict_invalid_or_nonterminal_status_on_cleanup_receipt_fails_without_consumi
             [],
             [HostServiceKind::Time],
         );
-        let services = host_services(process).with_time(Arc::clone(&clock) as Arc<dyn TimeService>);
+        let (services, tasks) = track_pump(process);
+        let services = services.with_time(Arc::clone(&clock) as Arc<dyn TimeService>);
         let mut session = block_on(strict_driver().open_session(
             plan,
             open_request("strict-bad-receipt-status"),
@@ -1813,10 +1835,7 @@ fn strict_invalid_or_nonterminal_status_on_cleanup_receipt_fails_without_consumi
                 "turn": {"id": "turn-bad-status-1", "items": [], "status": "interrupted"}
             }
         }));
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-        while !state.waited.load(Ordering::SeqCst) && std::time::Instant::now() < deadline {
-            thread::sleep(std::time::Duration::from_millis(5));
-        }
+        wait_until(|| tasks.pump_finished.load(Ordering::SeqCst));
         let err = block_on(session.start_turn(turn_request("t2", "second"), services.clone()))
             .err()
             .expect("invalid or non-terminal receipt status must fail closed");

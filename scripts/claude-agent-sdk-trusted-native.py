@@ -1071,8 +1071,8 @@ def assert_resume_control(result):
             raise ValueError("prepared stream-json seed/resume lifecycle")
         init_before_user.append(inits[0] < frames[0])
     requests = result["requests"]
-    if any(row["phase"] == "open" for row in requests) or not any(
-        row["phase"] == "seed" and row["hasSeed"] and not row["hasPrompt"]
+    if any(row.get("phase") not in ("seed", "turn") for row in requests) or not any(
+        row.get("phase") == "seed" and row["hasSeed"] and not row["hasPrompt"]
         for row in requests
     ):
         raise ValueError("seed/resume dispatch ordering at owned peer")

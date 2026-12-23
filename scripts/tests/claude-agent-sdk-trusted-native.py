@@ -268,6 +268,14 @@ class TrustedTests(unittest.TestCase):
                 lambda row: row["requests"].append({"phase": "open"}),
                 "dispatch ordering",
             ),
+            (
+                lambda row: row["requests"].append({"phase": "unknown"}),
+                "dispatch ordering",
+            ),
+            (
+                lambda row: row["requests"].append({}),
+                "dispatch ordering",
+            ),
             (lambda row: row["events"].pop(2), "seed/resume lifecycle"),
             (lambda row: row["events"][0].update(args=stream), "seed/resume lifecycle"),
             (

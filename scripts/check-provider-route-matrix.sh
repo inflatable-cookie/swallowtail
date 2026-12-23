@@ -157,6 +157,8 @@ python3 "$route_matrix_repo_root/scripts/provider_route_matrix/route_inventory.p
 
 diff -u "$route_lifecycle_posture_expected" "$route_lifecycle_posture_actual"
 
+python3 "$route_matrix_repo_root/scripts/provider_route_matrix/route_inventory.py" \
+  --check-claude-sdk-lifecycle-versions "$route_matrix_file" "$feature_matrix_file"
 
 python3 "$route_matrix_repo_root/scripts/provider_route_matrix/validate.py" \
   "$feature_matrix_file"

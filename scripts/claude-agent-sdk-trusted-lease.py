@@ -292,7 +292,10 @@ def assert_lease(result, mode):
         result.get("outcome") == {"subtype": "success", "isError": False},
         "successful control turn",
     )
-    need(result["exits"] == [{"code": 0, "signal": None}], "one clean child exit")
+    need(
+        result["exits"]["host"] == {"code": 0, "signal": None},
+        "clean exit from the directly joined lease host",
+    )
     requests = [
         request
         for request in result["workspaceRequests"]
@@ -499,7 +502,12 @@ def assert_interrupt(result, mode, need):
             event
             for event in timeline
             if event
-            not in ("sdk-wire-request", "sdk-wire-response", "interrupt-acknowledged")
+            not in (
+                "sdk-wire-request",
+                "sdk-wire-response",
+                "interrupt-acknowledged",
+                "mcp-link-closed",
+            )
         ]
         == [
             "host-pending",
@@ -516,6 +524,13 @@ def assert_interrupt(result, mode, need):
         < timeline.index("interrupt-acknowledged")
         < timeline.index("teardown-started"),
         "host revocation precedes acknowledged interrupt, with late grants before teardown",
+    )
+    need(
+        timeline.count("mcp-link-closed") == 1
+        and timeline.index("interrupt-called")
+        < timeline.index("mcp-link-closed")
+        < timeline.index("child-joined"),
+        "stdio transport closed separately from the direct child waits",
     )
     need(
         interrupt["wireRequests"] == (1 if mode == "native" else 0)
@@ -537,6 +552,16 @@ def assert_interrupt(result, mode, need):
         isinstance(interrupt.get("terminal", {}).get("subtype"), str)
         and type(interrupt["terminal"].get("isError")) is bool,
         "second turn terminal observed independently of MCP transport",
+    )
+    expected_exits = [{"code": 0, "signal": None}]
+    if mode == "native" and interrupt["terminal"] == {
+        "subtype": "error_during_execution",
+        "isError": True,
+    }:
+        expected_exits.append({"code": 1, "signal": None})
+    need(
+        result["exits"]["peer"] in expected_exits,
+        "peer wait matches the independently observed interrupt terminal",
     )
     events = result["events"]
     edit = [
@@ -578,13 +603,17 @@ def assert_interrupt(result, mode, need):
         "request": "interrupt-edit",
         "rpcId": scope["rpcId"],
     }
+    early = [{**matched, "callActive": True}]
+    late = [{**matched, "callActive": False}]
+    expected_notifications = {
+        "fake": (early,),
+        "fake-late-stdio": (late,),
+        "fake-local-only": ([],),
+        "native": ([], early, late),
+    }
     need(
-        notifications == [matched]
-        if mode == "fake"
-        else notifications == []
-        if mode == "fake-local-only"
-        else notifications in ([], [matched]),
-        "only an explicit matching MCP notification counts as native propagation",
+        notifications in expected_notifications[mode],
+        "explicit correlated MCP cancellation with active-call timing",
     )
     need(
         events[-1] == {"stage": "host-joined"}

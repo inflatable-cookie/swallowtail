@@ -16,7 +16,7 @@ SPEC.loader.exec_module(T)
 
 class LeaseTests(unittest.TestCase):
     def test_owned_projected_session(self):
-        for mode in ("fake", "fake-local-only"):
+        for mode in ("fake", "fake-late-stdio", "fake-local-only"):
             with (
                 self.subTest(mode=mode),
                 tempfile.TemporaryDirectory(prefix="trusted-lease-") as temp,

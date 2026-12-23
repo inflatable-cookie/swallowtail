@@ -114,13 +114,10 @@ const approvalServer = createServer((socket) => {
 approvalServer.listen(0, "127.0.0.1");
 await once(approvalServer, "listening");
 
-const caller = {
-  type: "stdio", command: process.execPath, alwaysLoad: true,
-  args: [
-    fileURLToPath(new URL("./claude-agent-sdk-trusted-lease-host.mjs", import.meta.url)),
-    root, fixture.project, String(approvalServer.address().port),
-  ],
-};
+const hostArgs = [
+  fileURLToPath(new URL("./claude-agent-sdk-trusted-lease-host.mjs", import.meta.url)),
+  root, fixture.project, String(approvalServer.address().port),
+];
 const toolNames = ["read_file", "read_reference", "replace_file", "check_draft"].map((name) => "mcp__lease__" + name);
 const gate = createActionGate({ projection });
 const builtin = gate.hooks.PreToolUse[0].hooks[0];
@@ -156,13 +153,13 @@ gate.hooks.PreToolUse[0].hooks[0] = async (event, id) => {
 };
 
 const children = [];
-function peer(command, args, cwd, env) {
+function peer(role, command, args, cwd, env) {
   const child = spawn(command, args, { cwd, env, stdio: ["pipe", "pipe", "inherit"] });
   const closed = new Promise((resolve, reject) => {
     child.once("error", reject);
     child.once("close", (code, signal) => resolve({ code, signal }));
   });
-  children.push({ child, closed });
+  children.push({ role, child, closed });
   return child;
 }
 
@@ -172,7 +169,7 @@ const abortController = new AbortController();
 const options = {
   cwd: projection.root, settingSources: ["project"], skills: [SKILL],
   tools: ["Skill", "Read"], allowedTools: ["Read", ...toolNames],
-  hooks: gate.hooks, strictMcpConfig: true, mcpServers: { lease: caller }, plugins: [], agents: {},
+  hooks: gate.hooks, strictMcpConfig: true, mcpServers: {}, plugins: [], agents: {},
   settings: {
     claudeMdExcludes: ambientInstructionExcludes(projection.root, join(root, "home/.claude")),
     disableSkillShellExecution: true, disableBundledSkills: true,
@@ -191,13 +188,14 @@ const options = {
     return { behavior: "deny", message: "No native permission grants" };
   },
   spawnClaudeCodeProcess(request) {
-    assert.equal(children.length, 0, "exactly one SDK peer");
+    assert(!children.some(({ role }) => role === "sdk"), "exactly one SDK peer");
     assert.equal(request.cwd, projection.root);
     for (const flag of ["--resume", "--add-dir"]) {
       assert(!request.args.some((item) => item === flag || item.startsWith(`${flag}=`)));
     }
     assert(request.command === native || request.args[0] === native);
-    const child = peer(native, request.command === native ? request.args : request.args.slice(1), request.cwd, request.env);
+    const child = peer("sdk", native, request.command === native ? request.args : request.args.slice(1),
+      request.cwd, request.env);
     const write = child.stdin.write.bind(child.stdin);
     let interruptId;
     let buffered = "";
@@ -229,16 +227,38 @@ const options = {
   },
 };
 
-async function simulatedQuery() {
-  const child = peer(caller.command, caller.args, options.cwd, options.env);
+const host = peer("host", process.execPath, hostArgs, options.cwd, options.env);
+let stdioSocket;
+const stdioServer = createServer((socket) => {
+  assert(!stdioSocket, "one MCP stdio connection");
+  stdioSocket = socket;
+  socket.pipe(host.stdin, { end: false });
+  host.stdout.pipe(socket);
+  socket.once("close", () => { interrupt.timeline.push("mcp-link-closed"); });
+  socket.on("error", (error) => { interrupt.mcpLinkError = error.code; });
+});
+stdioServer.listen(0, "127.0.0.1");
+await once(stdioServer, "listening");
+const stdioArgs = [
+  fileURLToPath(new URL("./claude-agent-sdk-trusted-lease-stdio.mjs", import.meta.url)),
+  String(stdioServer.address().port),
+];
+options.mcpServers.lease = {
+  type: "stdio", command: process.execPath, alwaysLoad: true, args: stdioArgs,
+};
+
+async function simulatedQuery(child) {
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   let id = 0;
+  const notification = process.env.LEASE_FAKE_STDIO_CANCEL ?? "early";
   const send = (message) => child.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n");
+  const cancel = () => send({ method: "notifications/cancelled", params: { requestId: id } });
   async function rpc(method, params) {
     send({ id: ++id, method, params });
     const { value } = await lines.next();
     const response = JSON.parse(value);
     assert.equal(response.id, id);
+    if (notification === "late" && params?.arguments?.request === "interrupt-edit") cancel();
     return response.result;
   }
   await rpc("initialize", { protocolVersion: "2025-11-25" });
@@ -247,9 +267,7 @@ async function simulatedQuery() {
     tools: listed.tools.map(({ name }) => "mcp__lease__" + name),
     call: ({ name, input }) => rpc("tools/call", { name: name.slice("mcp__lease__".length), arguments: input }),
     interrupt: () => {
-      if (process.env.LEASE_FAKE_NO_STDIO_CANCEL !== "1") {
-        send({ method: "notifications/cancelled", params: { requestId: id } });
-      }
+      if (notification === "early") cancel();
     },
   });
 }
@@ -318,7 +336,7 @@ async function run() {
     ), "utf8"));
     ({ query } = await importVerifiedWrapper(sdk, inventory.per_file_sha256[version]["sdk.mjs"]));
   } else {
-    query = await simulatedQuery();
+    query = await simulatedQuery(peer("sdk", process.execPath, stdioArgs, options.cwd, options.env));
   }
   handle = query({
     options,
@@ -370,8 +388,22 @@ try {
     ]);
     if (!closed) failure ??= "SDK close deadline";
   } finally {
-    for (const { child } of children) child.stdin.end();
-    exits = await Promise.all(children.map(({ closed }) => closed));
+    const sdkPeer = children.find(({ role }) => role === "sdk");
+    sdkPeer?.child.stdin.end();
+    const peerExit = await sdkPeer?.closed;
+    if (stdioSocket && !stdioSocket.destroyed) {
+      const linkClosed = await Promise.race([
+        once(stdioSocket, "close").then(() => true),
+        delay(1_000, false, { ref: false }),
+      ]);
+      if (!linkClosed) failure ??= "MCP stdio link close deadline";
+      stdioSocket.destroy();
+    }
+    stdioServer.close();
+    host.stdin.end();
+    host.stdout.resume();
+    const hostExit = await children[0].closed;
+    exits = { peer: peerExit, host: hostExit };
     interrupt.timeline.push("child-joined");
     clearTimeout(kill);
   }

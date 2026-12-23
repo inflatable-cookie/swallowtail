@@ -569,7 +569,9 @@ def case(
             environment.update(workspace_environment)
             command += [str(sdk), str(native)]
         elif lease_mode == "fake-local-only":
-            environment["LEASE_FAKE_NO_STDIO_CANCEL"] = "1"
+            environment["LEASE_FAKE_STDIO_CANCEL"] = "none"
+        elif lease_mode == "fake-late-stdio":
+            environment["LEASE_FAKE_STDIO_CANCEL"] = "late"
     if platform.system() == "Darwin":
         command = [
             "/usr/bin/sandbox-exec",

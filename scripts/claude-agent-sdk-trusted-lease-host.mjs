@@ -61,6 +61,7 @@ const tools = Object.keys(fields).map((name) => ({
 const seen = new Set();
 let pending;
 let generation = 0;
+let interruptRpcId;
 
 // This policy stands in for a host UI. The original SDK does not decide
 // whether to approve. The switch only drives the fixed experimental cases.
@@ -76,6 +77,7 @@ function decide(action, controller) {
 // answer even when the native transport abandons the tool call.
 async function interruptDecision(action, observe) {
   const { lease, request, turn, toolCall, rpcId } = action;
+  interruptRpcId = rpcId;
   const scope = { lease, request, generation: action.generation, turn, toolCall, rpcId };
   const socket = connect(Number(approvalPort), "127.0.0.1");
   const lines = createInterface({ input: socket });
@@ -259,7 +261,9 @@ for await (const line of input) {
   const { id, method, params } = message;
   if (method === "notifications/cancelled") {
     const entry = active.get(params.requestId);
-    report("stdio-cancelled", { rpcId: params.requestId, request: entry?.request });
+    const request = entry?.request
+      ?? (interruptRpcId !== undefined && params.requestId === interruptRpcId ? "interrupt-edit" : undefined);
+    report("stdio-cancelled", { rpcId: params.requestId, request, callActive: Boolean(entry) });
     entry?.controller.abort();
   }
   if (id === undefined) continue;
@@ -270,7 +274,8 @@ for await (const line of input) {
     send(id, { tools });
   } else if (method === "tools/call" && !active.has(id)) {
     const controller = new AbortController();
-    active.set(id, { controller, request: params.arguments?.request });
+    const request = params.arguments?.request;
+    active.set(id, { controller, request });
     const task = call(params.name, params.arguments, controller, id)
       .then(
         (result) => { if (!input.closed) send(id, result); },

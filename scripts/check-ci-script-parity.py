@@ -75,6 +75,9 @@ EFFIGY_ONLY: dict[str, str] = {
     "scripts/claude-agent-sdk-trusted-lease-reference.mjs": (
         "Leased-checkout fixture reached through validate:claude-agent-sdk-trusted-native."
     ),
+    "scripts/claude-agent-sdk-trusted-lease-stdio.mjs": (
+        "Leased-checkout fixture reached through validate:claude-agent-sdk-trusted-native."
+    ),
     "scripts/claude-agent-sdk-trusted-lease.py": (
         "Leased-checkout fixture reached through validate:claude-agent-sdk-trusted-native."
     ),

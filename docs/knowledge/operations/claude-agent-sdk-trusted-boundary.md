@@ -189,17 +189,34 @@ the first turn's replacements and CLI invocation. The checkout still contains
 the approved revision.
 
 The receipt separates the SDK call, matching original stdio control request
-and response, SDK acknowledgement, and second-turn result. It records MCP
-`notifications/cancelled` when the host receives an explicit notification for
-the outstanding request. EOF and host join have separate records. The
-approval connection survives stdio EOF so the host can still decide the late
-answer. The driver allows a bounded acknowledgement window before releasing
-the revoked call, then joins the host work and waits for its direct child.
+and response, SDK acknowledgement, and second-turn result. An explicit
+MCP `notifications/cancelled` records the request ID and whether the host
+call was still active. The driver allows a bounded acknowledgement window
+before releasing the revoked call. A byte relay connects native stdio to a
+lease host owned by the driver. The driver observes the relay disconnect,
+closes the host input, and waits for the host to finish its work and exit.
+It waits separately for the native peer. A native exit with code 1 is
+accepted only with the matching interrupt acknowledgement and
+`error_during_execution` result. The host must exit cleanly.
 
-One owned fake sends a matching MCP cancellation. The other omits it and
-still proves that local revocation preserves the draft and CLI record.
+The owned fakes send a matching MCP cancellation during the call, after it
+settles, and omit it entirely. Local revocation preserves the draft and CLI
+record in all three cases.
 Original propagation requires evidence from the frozen SDK `0.3.337` /
 native `2.1.337` pair in the hosted loopback workflow. An acknowledged
 original interrupt with no matching notification establishes SDK interrupt
-and local revocation for the observed call. The host must revoke its own
-approval authority before asking the SDK to interrupt.
+and local revocation for the observed call. A notification after the host
+call settled proves delivery of the notification without demonstrating
+cancellation of outstanding host work. The host revokes its own approval
+authority before asking the SDK to interrupt.
+
+The [first Linux original job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51217307970/job/158198382005)
+at checkout `f25458a8e437df6ac98a9904ca4212c501faf774` recorded the SDK's
+successful interrupt response, an `error_during_execution` terminal, and an
+MCP cancellation for request 30 after the host journaled the refusal.
+The draft and CLI record stayed at the successful control. The receipt
+failed its clean native exit assertion and had no host EOF or join record.
+Archive `17614277621` matched SHA-256
+`63df7e75b45706de6281e1b2a3ac5dfd2b80ee5ec2c1214a698033c10c4c7138`.
+Its `result.json` SHA-256 was
+`51c880b4adf009732f21870f4a86c1bb99989fa60f6eb3d9187fcd3c43dbb1cc`.

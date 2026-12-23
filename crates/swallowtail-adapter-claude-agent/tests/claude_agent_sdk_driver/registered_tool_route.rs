@@ -7,6 +7,8 @@
 
 mod interrupt;
 mod resume;
+#[cfg(unix)]
+mod resume_prerequisites;
 
 use crate::host_id;
 use crate::sdk_support::{SdkFixtureHost, SdkScenario, cleanup_request, prepared_session};
@@ -794,13 +796,17 @@ fn tool_id() -> RegisteredToolId {
 }
 
 fn schema(digest: &str) -> RegisteredToolSchema {
+    schema_with_document(digest, r#"{"type":"object"}"#)
+}
+
+fn schema_with_document(digest: &str, document: &str) -> RegisteredToolSchema {
     RegisteredToolSchema::new(
         RegisteredToolSchemaNamespace::new("desktop.registered-tools.schema").expect("namespace"),
         RegisteredToolSchemaMediaType::new("application/json").expect("media type"),
         RegisteredToolSchemaDialect::new("json-schema-2020-12").expect("dialect"),
         RegisteredServerRevision::new("1").expect("revision"),
         RegisteredToolSchemaDigest::new(digest).expect("digest"),
-        RegisteredToolSchemaDocument::new("{\"type\":\"object\"}").expect("document"),
+        RegisteredToolSchemaDocument::new(document).expect("document"),
     )
 }
 
@@ -808,6 +814,15 @@ fn snapshot(
     host: &ExecutionHostId,
     executable: ExecutableRef,
     environment: EnvironmentRef,
+) -> RegisteredToolSnapshot {
+    snapshot_with_input(host, executable, environment, schema("sha256:input"))
+}
+
+fn snapshot_with_input(
+    host: &ExecutionHostId,
+    executable: ExecutableRef,
+    environment: EnvironmentRef,
+    input: RegisteredToolSchema,
 ) -> RegisteredToolSnapshot {
     RegisteredToolSnapshot::new(RegisteredToolSnapshotInput {
         server_id: RegisteredServerId::new("desktop.registered-tools").expect("server"),
@@ -817,7 +832,7 @@ fn snapshot(
             swallowtail_runtime::RegisteredToolDeclaration::new(
                 tool_id(),
                 RegisteredToolExecutionKind::Mcp,
-                schema("sha256:input"),
+                input,
                 schema("sha256:output"),
                 RegisteredToolEffectPosture::Mutating,
                 RegisteredToolRetryPosture::ConsumerRetryable,
@@ -942,6 +957,18 @@ fn open_route_with_profile(
     limits: RegisteredToolLimits,
     profile: ClaudeAgentSdkSessionProfile,
 ) -> (OpenedRoute, ClaudeAgentSdkPreparedSession) {
+    open_route_with_workspace(host, dispatcher, admission, fixture, limits, profile, None)
+}
+
+fn open_route_with_workspace(
+    host: ExecutionHostId,
+    dispatcher: Arc<dyn RegisteredToolDispatcher>,
+    admission: Arc<ScriptedAdmissionPort>,
+    fixture: SdkFixtureHost,
+    limits: RegisteredToolLimits,
+    profile: ClaudeAgentSdkSessionProfile,
+    workspace: Option<Arc<dyn swallowtail_runtime::WorkingResourceService>>,
+) -> (OpenedRoute, ClaudeAgentSdkPreparedSession) {
     let executable = ExecutableRef::new("fixture.registered-tool.courier").expect("executable");
     let environment = EnvironmentRef::new("fixture.registered-tool.environment").expect("env");
     let courier_binary = courier_binary();
@@ -956,7 +983,7 @@ fn open_route_with_profile(
         .clone()
         .with_process(Arc::new(fixture.clone()))
         .with_credential(Arc::new(fixture.clone()))
-        .with_working_resource(Arc::new(fixture.clone()))
+        .with_working_resource(workspace.unwrap_or_else(|| Arc::new(fixture.clone())))
         .with_time(Arc::new(fixture.clone()));
     let preparation = preparation_for_with_limits(
         host.clone(),

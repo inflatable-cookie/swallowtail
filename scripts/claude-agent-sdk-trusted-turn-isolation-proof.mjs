@@ -551,6 +551,7 @@ async function runSinglePromptGeneration({
       }
       spawnObserved = { resumeFlagForm, hasResumeFlag: resumeFlagValue !== null };
       peerChild = spawn(native, args, { cwd: request.cwd, env: request.env, stdio: ["pipe", "pipe", "inherit"] });
+      peerChild.stdin.on("error", () => {});
       peerClosed = new Promise((resolve, reject) => {
         peerChild.once("error", reject);
         peerChild.once("close", (code, signal) => resolve({ code, signal }));

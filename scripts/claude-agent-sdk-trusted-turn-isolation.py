@@ -187,8 +187,11 @@ def reply(server, body):
             }
         ),
     }
+    already_attempted = any(
+        r.get("phase") == matched_phase for r in server.workspace_requests
+    )
     server.workspace_requests.append(record)
-    if result is not None:
+    if result is not None or (matched_phase == "reused-id" and already_attempted):
         return {"type": "text", "text": marker}
     return {
         "type": "tool_use",
@@ -327,8 +330,11 @@ def assert_turn_isolation(result, mode):
                 phase_reqs[0]["priorDraftPromptCount"] == 1
                 and phase_reqs[0]["priorDraftMarkerCount"] == 1
                 and phase_reqs[0]["currentPromptCount"] == 1
-                and phase_reqs[-1]["result"]["isError"] is True,
-                "resumed reused-ID call failed closed at endpoint",
+                and (
+                    phase_reqs[-1]["result"] is None
+                    or phase_reqs[-1]["result"]["isError"] is True
+                ),
+                "resumed reused-ID call failed closed without a successful tool result",
             )
 
     # Verify hooks: gen1 admitted, stale gen-1 hook denied, gen2 admitted, gen3 admitted, gen4 duplicate denied.

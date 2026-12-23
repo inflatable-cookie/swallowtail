@@ -217,6 +217,7 @@ pub struct ClaudeAgentSdkSessionProfile {
     permission_mode: ClaudeAgentSdkPermissionMode,
     effort: Option<ClaudeAgentSdkEffort>,
     persist_session: bool,
+    same_host_registered_tool_resume: bool,
     pub(crate) incremental_text: bool,
     explicit_resource_access: Option<ResourceAccess>,
 }
@@ -239,6 +240,7 @@ impl ClaudeAgentSdkSessionProfile {
             permission_mode: ClaudeAgentSdkPermissionMode::Default,
             effort: None,
             persist_session: false,
+            same_host_registered_tool_resume: false,
             incremental_text: false,
             explicit_resource_access: None,
         }
@@ -257,6 +259,7 @@ impl ClaudeAgentSdkSessionProfile {
             permission_mode,
             effort: None,
             persist_session: false,
+            same_host_registered_tool_resume: false,
             incremental_text: false,
             explicit_resource_access: None,
         }
@@ -279,6 +282,7 @@ impl ClaudeAgentSdkSessionProfile {
             permission_mode,
             effort: None,
             persist_session: false,
+            same_host_registered_tool_resume: false,
             incremental_text: false,
             explicit_resource_access: Some(resource_access),
         }
@@ -313,6 +317,7 @@ impl ClaudeAgentSdkSessionProfile {
             permission_mode,
             effort: None,
             persist_session: false,
+            same_host_registered_tool_resume: false,
             incremental_text: false,
             explicit_resource_access: None,
         })
@@ -416,6 +421,28 @@ impl ClaudeAgentSdkSessionProfile {
         self
     }
 
+    /// Reports whether this profile opts into same-host verified resume for
+    /// sessions with registered tools.
+    ///
+    /// Disabled by default: resumed sessions with registered tools refuse with
+    /// `unsupported_input` unless explicitly opted in here.
+    #[must_use]
+    pub const fn same_host_registered_tool_resume(&self) -> bool {
+        self.same_host_registered_tool_resume
+    }
+
+    /// Opts into same-host verified resume for sessions with registered tools
+    /// under Contract 063.
+    ///
+    /// Requires explicit provider persistence and a qualified registered-tool
+    /// binding. Does not widen `resume_session_at`, cross-restart resume, or
+    /// default refusal behavior.
+    #[must_use]
+    pub const fn with_same_host_registered_tool_resume(mut self) -> Self {
+        self.same_host_registered_tool_resume = true;
+        self
+    }
+
     /// Returns this Copy profile with an owned set of declared stdio MCP
     /// servers.
     ///
@@ -505,6 +532,20 @@ pub(crate) const fn registered_only_shape_error(
     has_registered: bool,
     has_consumer_mcp: bool,
 ) -> Option<(&'static str, &'static str)> {
+    if profile.same_host_registered_tool_resume() {
+        if !profile.persist_session() {
+            return Some((
+                "swallowtail.claude-agent.sdk.resume_persistence_disabled",
+                "Claude Agent SDK same-host registered-tool resume requires explicit session persistence",
+            ));
+        }
+        if !has_registered {
+            return Some((
+                "swallowtail.claude-agent.sdk.profile.registered_resume_unbound",
+                "Claude Agent SDK same-host registered-tool resume requires a qualified registered-tool selection",
+            ));
+        }
+    }
     if profile.is_registered_only() {
         if !has_registered {
             return Some((

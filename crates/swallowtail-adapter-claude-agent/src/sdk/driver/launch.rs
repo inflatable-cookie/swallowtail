@@ -6,10 +6,12 @@
 //! release; they never release behind its back, because a partially acquired
 //! open and a fully acquired one must clean up the same way.
 
+use super::registered_resume::RootIdentity;
 use super::{ClaudeAgentSdkDriver, PendingSession, Reservations, SessionLaunch};
 use crate::sdk::connection::SdkConnection;
 use crate::sdk::failure::failure;
 use crate::sdk::guardian::OpenGuard;
+use std::path::Path;
 use std::sync::Arc;
 use swallowtail_core::PreflightPlan;
 use swallowtail_runtime::{
@@ -30,6 +32,7 @@ impl ClaudeAgentSdkDriver {
         launch: SessionLaunch<'_>,
         services: HostServices,
         guard: &OpenGuard,
+        expected_root: Option<&RootIdentity>,
     ) -> Result<PendingSession, RuntimeFailure> {
         let SessionLaunch {
             request_id,
@@ -83,12 +86,27 @@ impl ClaudeAgentSdkDriver {
                 ResourceRepresentation::Filesystem,
             )
             .await?;
-        let leased_cwd = guard.ledger().record_session_resource(
+        let (leased_cwd, host_cwd) = guard.ledger().record_session_resource(
             &scope,
             resource,
             access_policy,
             &working_resource,
         )?;
+        let observed_root =
+            if self.registered.is_some() && self.profile.same_host_registered_tool_resume() {
+                let root = RootIdentity::observe(Path::new(&host_cwd))?;
+                if let Some(expected_root) = expected_root
+                    && !expected_root.matches(&root)?
+                {
+                    return Err(failure(
+                        "swallowtail.claude-agent.sdk.registered_resume_root_mismatch",
+                        "Claude Agent SDK registered-tool resume root directory identity changed",
+                    ));
+                }
+                Some(root)
+            } else {
+                None
+            };
 
         let process_request = ProcessRequest::new(ExecutableRef::from_instance_target(
             plan.instance_target_ref(),
@@ -128,6 +146,8 @@ impl ClaudeAgentSdkDriver {
             access_policy: access_policy.clone(),
             close_guardian: Some(close_guardian),
             registered: None,
+            observed_root,
+            registered_resume: None,
         })
     }
 }

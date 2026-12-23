@@ -82,6 +82,13 @@ impl ClaudeAgentSdkRegisteredOnlyBinding {
         self
     }
 
+    /// Opts into same-host verified resume for this registered-only session.
+    #[must_use]
+    pub fn with_same_host_registered_tool_resume(mut self) -> Self {
+        self.profile = self.profile.with_same_host_registered_tool_resume();
+        self
+    }
+
     /// Returns the Copy profile this binding carries: zero native tools and
     /// the explicit working-resource lease.
     #[must_use]

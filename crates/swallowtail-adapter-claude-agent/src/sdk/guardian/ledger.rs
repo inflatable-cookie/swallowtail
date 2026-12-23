@@ -91,15 +91,17 @@ impl GuardLedger {
         lease: ResourceLease,
         policy: &SessionAccessPolicy,
         reference: &WorkingResourceRef,
-    ) -> Result<String, RuntimeFailure> {
+    ) -> Result<(String, String), RuntimeFailure> {
         let mut state = self.lock();
         let recorded = state.acquisitions.resource.insert(lease);
         validate_session_resource_lease(scope, policy, reference, recorded)?;
-        Ok(recorded
+        let filesystem = recorded
             .filesystem()
-            .expect("validated sidecar filesystem lease exposes a root")
-            .as_driver_value()
-            .to_owned())
+            .expect("validated sidecar filesystem lease exposes a root");
+        Ok((
+            filesystem.as_driver_value().to_owned(),
+            filesystem.as_host_value().to_owned(),
+        ))
     }
 
     pub(crate) fn record_process(&self, process: Arc<dyn ProcessHandle>) {

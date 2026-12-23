@@ -666,12 +666,23 @@ Neither operation falls back to opening a fresh session. A boundary is an
 additive input, not a request to load or replay history.
 
 Prepared sessions with registered tools selected can issue a resume binding
-when persistence is enabled, but `resume_session` and `resume_session_at`
-refuse that combination before host or sidecar work
-(`swallowtail.claude-agent.sdk.unsupported_input`). A binding retains the
-provider conversation identity and carries no authority to restore an old
-courier or approval.
-[Prepared Rust refusal proof](../knowledge/operations/claude-agent-sdk-trusted-boundary.md#prepared-rust-registered-tool-resume-refusal)
+when persistence is enabled, and `resume_session` and `resume_session_at`
+refuse that combination by default before host or sidecar work
+(`swallowtail.claude-agent.sdk.unsupported_input`). Calling
+`with_same_host_registered_tool_resume()` on `ClaudeAgentSdkSessionProfile` (or
+`ClaudeAgentSdkRegisteredOnlyBinding`) alongside `with_persist_session(true)`
+opts into the Contract 063 same-host slice for `resume_session` only
+(`resume_session_at` still refuses with `unsupported_input`). After verified
+clean predecessor close on the surviving host, `resume_session` atomically
+consumes the single-use process-local retirement record, verifies exact
+conversation, plan, policy, complete registered-tool definitions, issuer, and
+canonical root directory identity, opens a fresh bridge lease with a distinct
+generation and fresh courier, sends only the new prompt, and requires a fresh
+one-use approval for each call. Missing, degraded, or failed cleanup, host
+restart, drift, missing persistence, and stale or concurrent replay fail closed.
+A binding retains the provider conversation identity and carries no authority
+to restore an old courier or approval.
+[Prepared Rust proof](../knowledge/operations/claude-agent-sdk-trusted-boundary.md#registered-resume-host-prerequisites)
 
 Resume derives `cwd` only from the current host-resolved working-resource
 lease. The sidecar checks the first-party backend through `accountInfo()`.

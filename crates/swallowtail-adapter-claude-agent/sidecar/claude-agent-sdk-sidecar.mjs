@@ -398,6 +398,7 @@ const state = {
   requestedEffort: null,
   effectiveEffort: null,
   activeTurnId: null,
+  incrementalText: null,
   usedTurnIds: new Set(),
   interruptsInFlight: 0,
   // Latest validated `rate_limit_event` status observed while a turn owns it.
@@ -1532,23 +1533,321 @@ function projectMessage(message) {
   }
 }
 
+// This projector consumes the selected SDK's serial stream. Completed
+// assistant records can be block-sized, including while a message is open.
+// No native event shape escapes this projector.
+const INCREMENTAL_TEXT_V1 = "claude-agent.sdk.incremental-text-v1";
+const MAX_INCREMENTAL_TURN_RECORDS = 4096;
+const MAX_INCREMENTAL_SESSION_IDENTITIES = 65536;
+const MAX_INCREMENTAL_MESSAGES = 128;
+const MAX_INCREMENTAL_BLOCKS = 64;
+const MAX_INCREMENTAL_TEXT_BYTES = 64 * 1024;
+
+function incrementalId(value) {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+}
+
+function incrementalText(value) {
+  return typeof value === "string" && value.isWellFormed();
+}
+
+function incrementalDrift() {
+  throw new SidecarFailure("unknown_message");
+}
+
+class IncrementalAssistantText {
+  #sessionId = null;
+  #seenEnvelopes = new Set();
+  #retiredMessages = new Set();
+  #turn = null;
+
+  bindSession(id) {
+    if (!incrementalId(id)) {
+      throw new SidecarFailure("init_missing");
+    }
+    this.#sessionId = id;
+  }
+
+  begin() {
+    this.#turn = {
+      messages: new Map(),
+      stream: null,
+      records: 0,
+      textBytes: 0,
+      truncated: false,
+      pendingText: "",
+      lastTextBlock: null,
+      cancelled: false,
+      tools: new Map(),
+    };
+  }
+
+  cancel() {
+    if (this.#turn) {
+      this.#turn.cancelled = true;
+      this.#turn.stream = null;
+    }
+  }
+
+  allowsOutput() {
+    return this.#turn && !this.#turn.cancelled;
+  }
+
+  end() {
+    if (!this.#turn) return;
+    for (const id of this.#turn.messages.keys()) this.#retiredMessages.add(id);
+    this.#turn = null;
+  }
+
+  project(message) {
+    const turn = this.#turn;
+    if (!turn || message.isReplay === true || message.parent_tool_use_id != null ||
+        message.session_id !== this.#sessionId) return [];
+    // SDK user records may omit the envelope ID. Tool results still
+    // settle against the active turn's observed tool identifier.
+    if (++turn.records > MAX_INCREMENTAL_TURN_RECORDS) incrementalDrift();
+    if (message.type !== "user" || message.uuid !== undefined) {
+      if (!incrementalId(message.uuid)) incrementalDrift();
+      if (this.#seenEnvelopes.has(message.uuid)) return [];
+      if (this.#seenEnvelopes.size >= MAX_INCREMENTAL_SESSION_IDENTITIES) incrementalDrift();
+      this.#seenEnvelopes.add(message.uuid);
+    }
+    switch (message.type) {
+      case "stream_event":
+        return turn.cancelled ? [] : this.#partial(message.event);
+      case "assistant":
+        return this.#snapshot(message.message);
+      case "user":
+        return this.#toolResults(message);
+      case "result": {
+        const projected = projectMessage(message);
+        if (projected === "unknown" || projected[0].isError || turn.cancelled) return projected;
+        for (const { blocks } of turn.messages.values()) {
+          for (const block of blocks.values()) {
+            if (block.visible && !block.snapshot) incrementalDrift();
+          }
+        }
+        if (turn.pendingText) incrementalDrift();
+        return projected;
+      }
+      default:
+        return "unknown";
+    }
+  }
+
+  #message(id) {
+    const messages = this.#turn.messages;
+    if (!messages.has(id)) {
+      if (messages.size >= MAX_INCREMENTAL_MESSAGES) incrementalDrift();
+      messages.set(id, { blocks: new Map() });
+    }
+    return messages.get(id);
+  }
+
+  #partial(event) {
+    const turn = this.#turn;
+    if (!event || typeof event.type !== "string") incrementalDrift();
+    if (event.type === "message_start") {
+      const id = event.message?.id;
+      if (!incrementalId(id)) incrementalDrift();
+      if (turn.stream !== null && turn.stream !== id) incrementalDrift();
+      if (turn.messages.has(id) || this.#retiredMessages.has(id)) return [];
+      this.#message(id);
+      turn.stream = id;
+      return [];
+    }
+
+    if (!["message_stop", "message_delta", "content_block_start",
+      "content_block_delta", "content_block_stop"].includes(event.type)) incrementalDrift();
+    // No implicit reattachment of blocks arriving outside a message.
+    if (turn.stream === null) return [];
+    const message = turn.messages.get(turn.stream);
+    if (event.type === "message_stop") {
+      turn.stream = null;
+      return [];
+    }
+    if (event.type === "message_delta") return [];
+
+    const index = event.index;
+    if (!Number.isInteger(index) || index < 0 || index >= MAX_INCREMENTAL_BLOCKS) {
+      incrementalDrift();
+    }
+    const block = message.blocks.get(index);
+    if (event.type === "content_block_start") {
+      if (block) return [];
+      const part = event.content_block;
+      const started = this.#newBlock(part);
+      message.blocks.set(index, started);
+      return started.kind === "text" ? this.#append(started, part.text) : [];
+    }
+    if (!block) incrementalDrift();
+    if (block.stopped || block.snapshot) return [];
+    if (event.type === "content_block_stop") {
+      block.stopped = true;
+      return [];
+    }
+    const expected = {
+      text: "text_delta",
+      thinking: "thinking_delta",
+      tool_use: "input_json_delta",
+      redacted_thinking: null,
+    }[block.kind];
+    const delta = event.delta;
+    if (block.kind === "thinking" && delta?.type === "signature_delta") return [];
+    if (delta?.type !== expected || expected === null) incrementalDrift();
+    return block.kind === "text" ? this.#append(block, delta.text) : [];
+  }
+
+  #newBlock(part) {
+    const kind = part?.type;
+    if (kind === "text" && !incrementalText(part.text)) incrementalDrift();
+    if (kind === "tool_use" && (!incrementalId(part.id) || !boundedIdentity(part.name))) {
+      incrementalDrift();
+    }
+    if (!["text", "thinking", "redacted_thinking", "tool_use"].includes(kind)) incrementalDrift();
+    return {
+      kind,
+      toolId: kind === "tool_use" ? part.id : null,
+      toolName: kind === "tool_use" ? part.name : null,
+      visible: "",
+      stopped: false,
+      snapshot: null,
+    };
+  }
+
+  #snapshot(snapshot) {
+    const id = snapshot?.id;
+    if (!incrementalId(id)) incrementalDrift();
+    if (this.#retiredMessages.has(id)) return [];
+    const stream = this.#turn.stream;
+    if (stream !== null && stream !== id) incrementalDrift();
+    const parts = snapshot.content;
+    if (!Array.isArray(parts) || parts.length > MAX_INCREMENTAL_BLOCKS) incrementalDrift();
+    const message = this.#message(id);
+    // A multi-block snapshot exposes its full index space. One-block
+    // snapshots from the CLI settle streamed blocks in index order.
+    const firstPending = [...message.blocks.entries()]
+      .sort(([left], [right]) => left - right)
+      .find(([, block]) => !block.snapshot);
+    const start = parts.length === 1 && firstPending ? firstPending[0] : 0;
+    return parts.flatMap((part, offset) => this.#settle(message, start + offset, part));
+  }
+
+  #settle(message, index, part) {
+    const incoming = this.#newBlock(part);
+    const block = message.blocks.get(index) ?? incoming;
+    if (block.kind !== incoming.kind || block.toolId !== incoming.toolId ||
+        block.toolName !== incoming.toolName) incrementalDrift();
+    message.blocks.set(index, block);
+    if (block.kind === "text") {
+      if (this.#turn.cancelled) return [];
+      // Remember only the digest of the complete block, never an
+      // undisplayed suffix. Empty partial streams use the same fallback.
+      const digest = createHash("sha256").update(part.text).digest("hex");
+      if (block.snapshot !== null) {
+        if (block.snapshot !== digest) incrementalDrift();
+        return [];
+      }
+      if (!part.text.startsWith(block.visible)) incrementalDrift();
+      const suffix = part.text.slice(block.visible.length);
+      const turn = this.#turn;
+      if (block.visible && turn.lastTextBlock !== block && suffix && !turn.truncated) {
+        incrementalDrift();
+      }
+      const events = this.#append(block, suffix);
+      block.snapshot = digest;
+      return turn.lastTextBlock === block ? events.concat(this.#flushText()) : events;
+    }
+    if (block.snapshot) return [];
+    block.snapshot = true;
+    if (block.kind !== "tool_use") return [];
+    if (this.#turn.tools.has(part.id)) incrementalDrift();
+    this.#turn.tools.set(part.id, null);
+    return [{ event: "tool_started", toolCallId: part.id, toolName: part.name }];
+  }
+
+  #toolResults(message) {
+    const events = projectMessage(message);
+    return events.filter((event) => {
+      if (!this.#turn.tools.has(event.toolCallId)) incrementalDrift();
+      const completed = this.#turn.tools.get(event.toolCallId);
+      if (completed !== null) {
+        if (completed !== event.isError) incrementalDrift();
+        return false;
+      }
+      this.#turn.tools.set(event.toolCallId, event.isError);
+      return true;
+    });
+  }
+
+  #append(block, text) {
+    if (!incrementalText(text)) incrementalDrift();
+    const turn = this.#turn;
+    if (turn.truncated || !text) return [];
+    turn.lastTextBlock = block;
+    let prefix = "";
+    for (const character of text) {
+      const size = Buffer.byteLength(character);
+      if (turn.textBytes + size > MAX_INCREMENTAL_TEXT_BYTES) {
+        turn.truncated = true;
+        break;
+      }
+      turn.textBytes += size;
+      prefix += character;
+    }
+    block.visible += prefix;
+    const available = turn.pendingText + prefix;
+    // OperationContent requires nonblank text. Keep the final non-whitespace
+    // scalar until the next fragment or snapshot so a whitespace-only delta
+    // can still be delivered exactly with adjacent text.
+    const tail = /[^\p{White_Space}]\p{White_Space}*$/u.exec(available);
+    const ready = tail ? available.slice(0, tail.index) : "";
+    if (!/[^\p{White_Space}]/u.test(ready)) {
+      turn.pendingText = available;
+      return [];
+    }
+    turn.pendingText = tail[0];
+    return [{ event: "output_delta", delta: ready }];
+  }
+
+  #flushText() {
+    const text = this.#turn.pendingText;
+    if (!/[^\p{White_Space}]/u.test(text)) return [];
+    this.#turn.pendingText = "";
+    return [{ event: "output_delta", delta: text }];
+  }
+
+}
+
 async function drainQuery() {
   try {
     for await (const message of state.query) {
-      const projected = projectMessage(message);
+      const projected = state.incrementalText &&
+        ["assistant", "user", "result", "stream_event"].includes(message?.type)
+        ? state.incrementalText.project(message)
+        : projectMessage(message);
       if (projected === "unknown") {
         await terminal("unknown_message");
         return;
       }
       for (const event of projected) {
+        if (event.event === "output_delta" && state.incrementalText && !state.incrementalText.allowsOutput()) {
+          continue;
+        }
         if (event.event === "turn_ended") {
+          state.incrementalText?.end();
           state.activeTurnId = null;
         }
         await emitEvent(event);
       }
     }
-  } catch {
+  } catch (error) {
+    state.incrementalText?.end();
     state.activeTurnId = null;
+    if (error instanceof SidecarFailure && error.code === "unknown_message") {
+      await terminal(error.code);
+      return;
+    }
     await emitEvent({ event: "turn_failed" });
   }
 }
@@ -1570,8 +1869,16 @@ async function handleOpen(params) {
     "resumeSessionAt",
     "mcpServers",
     "selectedSkillBundle",
+    "sidecarExtension",
   ]);
   const expectedPair = expectedPackageNativePair(params);
+  const extension = params.sidecarExtension;
+  if (extension !== undefined && (
+    extension !== INCREMENTAL_TEXT_V1 ||
+    expectedPair.sdkVersion !== "0.3.337" || expectedPair.nativeVersion !== "2.1.337"
+  )) {
+    throw new SidecarFailure("invalid_command");
+  }
   const cwd = requireString(params, "cwd");
   const model = requireString(params, "model");
   const mcpServers = admittedMcpServers(params.mcpServers);
@@ -1634,7 +1941,7 @@ async function handleOpen(params) {
         strictMcpConfig: true,
         hooks: {},
         persistSession,
-        includePartialMessages: false,
+        includePartialMessages: extension === INCREMENTAL_TEXT_V1,
         // `tools` restricts availability; `allowedTools` is deliberately
         // never set, because it auto-allows without prompting.
         tools,
@@ -1668,6 +1975,7 @@ async function handleOpen(params) {
     throw new SidecarFailure(resume !== undefined ? "resume_session_unknown" : "construction_failed");
   }
   state.query = query;
+  state.incrementalText = extension === undefined ? null : new IncrementalAssistantText();
 
   // The SDK initialize exchange is the open-time handshake. It is deliberately
   // separate from the async-generator's first system/init message, which is
@@ -1715,6 +2023,7 @@ async function handleOpen(params) {
   return {
     wire: WIRE,
     behavior: BEHAVIOR,
+    ...(extension === undefined ? {} : { sidecarExtension: INCREMENTAL_TEXT_V1 }),
     sdkPackage: state.loadedSdkPackage,
     sdkVersion: state.loadedSdkVersion,
     nativeVersion,
@@ -1844,9 +2153,14 @@ async function handleQuery(params) {
   }
   state.usedTurnIds.add(turnId);
   state.activeTurnId = turnId;
+  state.incrementalText?.begin();
   // A new turn owns no advisory state until its own rate notices arrive.
   // Idle or prior-turn state never attaches to this result.
   state.activeTurnRateLimitStatus = null;
+  const alreadyInitialized = state.initialized;
+  if (state.incrementalText && alreadyInitialized) {
+    await emitEvent({ event: "turn_started" });
+  }
   pushInput({
     type: "user",
     message: { role: "user", content: [{ type: "text", text }] },
@@ -1906,6 +2220,7 @@ async function handleQuery(params) {
         }
         state.effectiveEffort = reportedEffort;
       }
+      state.incrementalText?.bindSession(system.session_id);
       state.initialized = true;
       state.effectiveModel = system.model;
       state.providerSessionId =
@@ -1915,8 +2230,9 @@ async function handleQuery(params) {
           ? system.session_id
           : null;
       state.capabilities = capabilities;
-      state.reader = drainQuery();
+      if (!state.incrementalText) state.reader = drainQuery();
     } catch (error) {
+      state.incrementalText?.end();
       state.activeTurnId = null;
       state.firstTurnRejection =
         error instanceof SidecarFailure && COMMAND_FAILURE_CODES.has(error.code)
@@ -1925,7 +2241,10 @@ async function handleQuery(params) {
       throw error;
     }
   }
-  await emitEvent({ event: "turn_started" });
+  if (!state.incrementalText || !alreadyInitialized) {
+    await emitEvent({ event: "turn_started" });
+  }
+  if (state.incrementalText && !alreadyInitialized) state.reader = drainQuery();
   return {
     accepted: true,
     readiness: READINESS_CONFIRMED,
@@ -2043,6 +2362,7 @@ async function handleInterrupt(params) {
   }
   let receipt;
   state.interruptsInFlight += 1;
+  state.incrementalText?.cancel();
   try {
     receipt = await state.query.interrupt();
   } catch {
@@ -2152,6 +2472,7 @@ async function handleClose(id, command, params) {
   const bound = boundedWait(boundMs);
   if (state.query) {
     if (state.activeTurnId !== null) {
+      state.incrementalText?.cancel();
       state.closeTimeline.push("interrupt_requested");
       try {
         await Promise.race([state.query.interrupt(), bound.expiry]);

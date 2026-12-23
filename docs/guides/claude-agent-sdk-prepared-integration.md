@@ -328,6 +328,20 @@ prompt-time loading by explicit server choice; required servers in this route
 still request loading and remain mediated. Research 301 registered-tool live
 acceptance remains exact to `0.3.259`/`2.1.259`.
 
+## Assistant Text Timing
+
+The public prepared route emits output as complete SDK assistant messages
+arrive. The `StreamingEvents` capability describes ordered delivery.
+It gives no first-fragment guarantee.
+
+An internal proof selects incremental text for SDK `0.3.337` with native
+`2.1.337` using the independently versioned sidecar extension defined in
+[Contract 044](../knowledge/contracts/044-observable-agent-activity-and-disclosure.md#prepared-claude-sdk-incremental-text).
+The owned SDK fixture waits for the Rust consumer to observe text before
+it releases the snapshot. The proof exercises a tool refusal, a second
+turn, and the default complete-message behavior. Consumer selection
+requires a public preparation option and its authorized API baseline.
+
 ## What Open Verifies
 
 Open first constructs the SDK query, performs its bounded initialize exchange,

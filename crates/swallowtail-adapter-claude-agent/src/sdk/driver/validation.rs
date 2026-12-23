@@ -44,7 +44,7 @@ pub(super) fn validate_open(
     if plan.driver_identity().id().as_str() != SDK_DRIVER_ID {
         return Err(plan_mismatch("driver"));
     }
-    crate::sdk::selection::validate_claude_agent_sdk_plan_versions(plan)?;
+    crate::sdk::selection::validate_claude_agent_sdk_plan_versions(plan, profile.incremental_text)?;
     services.require_execution_host(plan.execution_host_id())?;
     for (service, present) in [
         (HostServiceKind::Task, services.task().is_some()),

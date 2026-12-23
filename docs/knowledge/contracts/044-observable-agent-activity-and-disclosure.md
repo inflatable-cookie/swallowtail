@@ -341,6 +341,51 @@ A consumer may require exact activity constraints before effects. Missing
 constraints fail at preflight. A consumer may also accept a thinner profile
 and render only the events actually supplied.
 
+### Prepared Claude SDK incremental text
+
+The private `claude-agent.sdk` evaluation selects
+`includePartialMessages: true` only on SDK `0.3.337` with native `2.1.337`.
+The prepared profile and plan bind the exact
+`claude-agent.sdk.incremental-text-v1` sidecar extension. Open sends and
+verifies that identity before the first prompt. The default omits the
+extension and keeps complete-message output. The public selector and
+consumer qualification require a separately authorized API baseline.
+The base wire and provider version claims retain their released meanings.
+
+The sidecar projects only top-level assistant text on the active turn,
+using the existing `OutputDelta` channel. The SDK does not classify these
+fragments as commentary or final answer. The portable assistant activity
+keeps its existing provider-unspecified identity and disclosure.
+Tool identity and result still come from complete assistant and user
+messages. Permission, usage and terminal retain their own existing sources.
+Reasoning, input fragments and result content stay inside the adapter.
+
+Correlate stream fragments by the SDK session, message ID and block index.
+While a message stream is open, a delta or stop must name a started
+block and a new assistant snapshot must match the open message ID. Only
+a started, open text block may contribute a fragment. A completed
+snapshot emits the unseen suffix of an exact visible prefix, or emits the
+whole text once when no partial text was observed. Divergence, ambiguous
+correlation and malformed active-stream records fail closed. Unknown
+active semantic events fail closed with a fixed code. Discard foreign
+sessions, child streams, replay records, repeated envelope IDs, and text
+arriving after block/message closure or cancellation. When the terminal
+projection sets `isError` to `false`, the projector requires a matching
+snapshot for every stream that emitted text unless the turn was cancelled.
+Tool and terminal records retain their existing authority and are settled
+once.
+
+The projector retains at most 128 assistant messages, 64 blocks per
+message, 4,096 admitted records and 64 KiB of visible UTF-8 per turn.
+Each output record is bounded by the same text budget. The projector
+holds the final non-whitespace scalar until a later fragment or snapshot
+so whitespace deltas can join adjacent text. The same result check
+refuses unmatched whitespace. Truncation keeps a valid prefix. Bounded
+session-level replay guards retain only opaque identities. Turn boundaries
+clear all content correlation. The qualified session iterator's result
+boundary orders the previous turn's SDK messages before any later turn's
+stream start.
+
 ## Unknown And Newer Events
 
 Unknown semantic provider activity must not silently become a coalescible

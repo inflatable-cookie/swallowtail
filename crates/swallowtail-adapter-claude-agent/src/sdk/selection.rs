@@ -570,6 +570,34 @@ pub fn claude_agent_sdk_wire_claim() -> InterfaceCompatibilityClaim {
     )
 }
 
+// Independent identity for the opt-in sidecar extension. The base wire and
+// source-tag axis still describe the restricted path.
+const INCREMENTAL_TEXT_AXIS: &str = "claude-agent.sdk.sidecar-extension";
+pub(crate) const INCREMENTAL_TEXT_V1: &str = "claude-agent.sdk.incremental-text-v1";
+
+pub(crate) fn incremental_text_pair(sdk: &str, native: &str) -> bool {
+    sdk == "0.3.337" && native == "2.1.337"
+}
+
+#[expect(clippy::expect_used, reason = "static extension identity")]
+pub(crate) fn incremental_text_binding() -> InterfaceVersionBinding {
+    InterfaceVersionBinding::new(
+        InterfaceVersionAxis::new(INCREMENTAL_TEXT_AXIS).expect("static extension axis"),
+        InterfaceVersion::new(INCREMENTAL_TEXT_V1).expect("static extension version"),
+    )
+}
+
+#[expect(clippy::expect_used, reason = "static extension identity")]
+pub(crate) fn incremental_text_claim() -> InterfaceCompatibilityClaim {
+    let binding = incremental_text_binding();
+    claim(
+        "claude-agent.sdk.sidecar-extension-v1",
+        binding.axis().clone(),
+        InterfaceVersionScheme::Opaque,
+        InterfaceVersion::new(INCREMENTAL_TEXT_V1).expect("static extension version"),
+    )
+}
+
 /// Returns the qualified-only one-point sidecar source-tag claim.
 #[must_use]
 #[expect(
@@ -593,6 +621,7 @@ pub fn claude_agent_sdk_sidecar_claim() -> InterfaceCompatibilityClaim {
 )]
 pub(crate) fn validate_claude_agent_sdk_plan_versions(
     plan: &PreflightPlan,
+    incremental_text: bool,
 ) -> Result<(), RuntimeFailure> {
     for claim in [
         claude_agent_sdk_package_claim(),
@@ -615,6 +644,23 @@ pub(crate) fn validate_claude_agent_sdk_plan_versions(
         return Err(failure(
             "swallowtail.claude-agent.sdk.version_incompatible",
             "Claude Agent SDK wrapper and embedded native versions must be a qualified manifest pair",
+        ));
+    }
+    let extension = plan
+        .interface_versions()
+        .find(|binding| binding.axis().as_str() == INCREMENTAL_TEXT_AXIS);
+    let matches = match (incremental_text, extension) {
+        (false, None) => true,
+        (true, Some(binding)) => {
+            binding == &incremental_text_binding()
+                && incremental_text_pair(package.version().as_str(), native.version().as_str())
+        }
+        _ => false,
+    };
+    if !matches {
+        return Err(failure(
+            "swallowtail.claude-agent.sdk.version_incompatible",
+            "Claude Agent SDK incremental text requires the bound sidecar extension and exact package/native pair",
         ));
     }
     Ok(())

@@ -651,6 +651,14 @@ messages, or `resume_session_at` to add one bounded provider message boundary.
 Neither operation falls back to opening a fresh session. A boundary is an
 additive input, not a request to load or replay history.
 
+Prepared sessions with registered tools selected can issue a resume binding
+when persistence is enabled, but `resume_session` and `resume_session_at`
+refuse that combination before host or sidecar work
+(`swallowtail.claude-agent.sdk.unsupported_input`). A binding retains the
+provider conversation identity and carries no authority to restore an old
+courier or approval.
+[Prepared Rust refusal proof](../knowledge/operations/claude-agent-sdk-trusted-boundary.md#prepared-rust-registered-tool-resume-refusal)
+
 Resume derives `cwd` only from the current host-resolved working-resource
 lease. The sidecar checks the first-party backend through `accountInfo()`.
 After it queues the first prompt, it checks the first-turn `system/init`

@@ -50,6 +50,9 @@ impl WorkingResourceService for SdkFixtureHost {
         access: ResourceAccess,
         representation: ResourceRepresentation,
     ) -> BoxFuture<'static, Result<ResourceLease, RuntimeFailure>> {
+        self.shared
+            .resource_resolutions
+            .fetch_add(1, Ordering::SeqCst);
         let stalled = self.stall == Some(super::super::host::Stall::ResourceResolve);
         let missing_root = self.missing_resource_root;
         let granted = if self.read_only_resource {

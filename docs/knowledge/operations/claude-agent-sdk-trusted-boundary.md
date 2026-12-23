@@ -497,6 +497,61 @@ table exhaustion against the real host process.
   observations run only through the existing disposable hosted loopback
   workflow (`sdk240-trusted-native.yml`).
 
+### Incremental text and tool progress on isolated turns
+
+Task 468 adds a separate run of the #464 fixture with
+`includePartialMessages: true` on its private SDK queries. The loopback peer
+flushes the first text delta of the draft, resumed revision, and resumed
+denial, then holds the rest of that response for up to eight seconds. The
+peer releases the remaining frames only after the display projection
+acknowledges the first delta or the gate expires. Qualification requires a
+successful acknowledgement in each turn. The rest of the stream supplies
+another text fragment, a tool identity with fragmented input, and distinct
+text after the tool result.
+
+The receipt records SDK observations and host journal entries in arrival
+order. SDK partial events supply assistant text and tool identity. The host
+supplies the pending approval, decision, effect or refusal. The SDK user
+message supplies the correlated tool result, and the SDK result owns turn
+terminal. A denied call still has an SDK tool result and a terminal, with
+no host effect. The display accepts text only from active, top-level partial
+messages in its bound query and ignores complete assistant snapshots for
+display. Exact per-turn text digests and byte counts detect duplicate
+snapshots, missing fragments and replayed text on resume. The receipt keeps
+tool arguments, tool result content, and reasoning out of the display trace.
+
+Owned-fake cases exercise resumed and cancelled generations, repeated and
+foreign frames, hidden reasoning, and truncation at a valid UTF-8 boundary.
+Those cases supply fixture evidence only. The frozen originals run through
+the existing disposable hosted loopback workflow after the owned fake and
+the unmodified #464 controls.
+
+The [Linux x64 original job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51267899173/job/158365381707)
+passed at checkout `bf6731b0b0248846a9e6a19503db61ca069e728e` with SDK
+`0.3.337` and native `2.1.337`. All three first-text gates released.
+Each opening text block produced two visible deltas and a complete assistant
+snapshot before the tool identity. The two approved calls produced one
+effect each. The denied call produced a host refusal and an SDK error tool
+result. The two post-tool deltas appeared once per turn, followed by a
+complete assistant snapshot and terminal. The resumed revision displayed
+44 bytes of new text and the loopback request carried the prior context once.
+
+| Platform | Archive ID | Archive SHA-256 | `result.json` SHA-256 | Native progress `stdout.json` SHA-256 |
+| --- | --- | --- | --- | --- |
+| Linux x64 | `17636151569` | `b5498cbbaef2a4fb318c32b51fabff61a63b3f1b8afe5e3d39842bb937e77715` | `9830ab8ffa9783db90d6115e807f4ddbc16c84a39416772d14bdd3819092f9fb` | `729d3fe413bf906b92596d548ff53f2fb22d77d24b5a3584ea2018c2194495ab` |
+
+The current prepared SDK route selects `includePartialMessages: false`.
+Its sidecar maps `stream_event` to generic progress, projects assistant
+text from complete messages, and projects tool identity and result from
+assistant and user messages. Incremental display on that route would require
+an explicit partial-message profile under
+[Contract 044](../contracts/044-observable-agent-activity-and-disclosure.md),
+with turn-scoped content correlation and duplicate suppression when a
+completed snapshot arrives. Pending permission and observed effects need
+their own host evidence under the same activity identity. Registered-tool
+resume has the separate attachment and retirement prerequisites below.
+The account gate continues to refuse this selection.
+
 ### Prepared Rust registered-tool resume refusal
 
 Task 465 transfers the opening and retirement sequence to the restricted

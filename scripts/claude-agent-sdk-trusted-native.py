@@ -317,13 +317,13 @@ class Peer(http.server.BaseHTTPRequestHandler):
         )
         mcp = self.server.case.startswith("mcp-")
         scripted_reply = getattr(self.server, "scripted_reply", None)
+        gate = None
         if scripted_reply:
             content = scripted_reply(self.server, body)
-            continued = content is None or (
-                isinstance(content, dict) and content.get("type") == "text"
-            )
             if content is None:
                 content = {"type": "text", "text": "continued"}
+            if isinstance(content, tuple):
+                content, gate = content
         else:
             content = (
                 {"type": "text", "text": "continued"}
@@ -340,63 +340,73 @@ class Peer(http.server.BaseHTTPRequestHandler):
                     },
                 }
             )
+        blocks = content if isinstance(content, list) else [content]
+        continued = blocks[-1]["type"] == "text"
         message = {
             "id": f"msg-owned-{len(self.server.requests)}",
             "type": "message",
             "role": "assistant",
             "model": body.get("model", "fixture"),
-            "content": [content],
-            "stop_reason": "end_turn" if continued else "tool_use",
+            "content": [],
+            "stop_reason": None,
             "stop_sequence": None,
             "usage": {"input_tokens": 16, "output_tokens": 4},
         }
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
-        start = {**message, "content": [], "stop_reason": None}
-        block = (
-            {**content, "input": {}} if not continued else {"type": "text", "text": ""}
-        )
-        delta = (
-            {"type": "text_delta", "text": content["text"]}
-            if continued
-            else {
-                "type": "input_json_delta",
-                "partial_json": json.dumps(content["input"]),
-            }
-        )
-        records = [
-            ("message_start", {"type": "message_start", "message": start}),
-            (
-                "content_block_start",
-                {"type": "content_block_start", "index": 0, "content_block": block},
-            ),
-            (
-                "content_block_delta",
-                {"type": "content_block_delta", "index": 0, "delta": delta},
-            ),
-            ("content_block_stop", {"type": "content_block_stop", "index": 0}),
-            (
-                "message_delta",
-                {
-                    "type": "message_delta",
-                    "delta": {
-                        "stop_reason": message["stop_reason"],
-                        "stop_sequence": None,
+        records = [("message_start", {"message": message})]
+        partial = getattr(self.server, "turn_progress", False)
+        for index, block in enumerate(blocks):
+            tool = block["type"] == "tool_use"
+            initial = {**block, "input": {}} if tool else {"type": "text", "text": ""}
+            text = json.dumps(block["input"]) if tool else block["text"]
+            split = partial and len(text) > 1
+            cut = len(text) // 2
+            fragments = [text[:cut], text[cut:]] if split else [text]
+            records.append(
+                ("content_block_start", {"index": index, "content_block": initial})
+            )
+            for fragment in fragments:
+                delta = (
+                    {"type": "input_json_delta", "partial_json": fragment}
+                    if tool
+                    else {"type": "text_delta", "text": fragment}
+                )
+                records.append(
+                    ("content_block_delta", {"index": index, "delta": delta})
+                )
+            records.append(("content_block_stop", {"index": index}))
+        records.extend(
+            [
+                (
+                    "message_delta",
+                    {
+                        "type": "message_delta",
+                        "delta": {
+                            "stop_reason": "end_turn" if continued else "tool_use",
+                            "stop_sequence": None,
+                        },
+                        "usage": {"output_tokens": 4},
                     },
-                    "usage": {"output_tokens": 4},
-                },
-            ),
-            ("message_stop", {"type": "message_stop"}),
-        ]
+                ),
+                ("message_stop", {"type": "message_stop"}),
+            ]
+        )
         try:
-            for event, value in records:
+            for offset, (event, value) in enumerate(records):
                 self.wfile.write(
                     (
-                        "event: " + event + "\ndata: " + json.dumps(value) + "\n\n"
+                        "event: "
+                        + event
+                        + "\ndata: "
+                        + json.dumps({**value, "type": event})
+                        + "\n\n"
                     ).encode()
                 )
-            self.wfile.flush()
+                self.wfile.flush()
+                if offset == 2 and gate is not None:
+                    TURN_ISOLATION.wait_for_first_text(self.server, gate)
         except (BrokenPipeError, ConnectionResetError):
             pass
 
@@ -420,6 +430,7 @@ def case(
     boundary_mutation=None,
     lease_mode=None,
     turn_isolation_mode=None,
+    turn_progress=False,
 ):
     if expect_reuse_refusal and not owned_fake:
         raise ValueError("missing terminal fixture is owned-only")
@@ -430,7 +441,7 @@ def case(
         else {}
     )
     prefix = (
-        f"turn-isolation-{turn_isolation_mode}-"
+        f"turn-isolation-{turn_isolation_mode}-{'progress-' if turn_progress else ''}"
         if turn_isolation_mode
         else f"lease-{lease_mode}-"
         if lease_mode
@@ -482,6 +493,7 @@ def case(
         else None
     )
     server.boundary_root = root
+    server.turn_progress = turn_progress
     server.workspace_requests = []
     server.workspace_reference = (
         root / "project/.claude/skills" / WORKSPACE_SKILL / "references/marker.md"
@@ -591,6 +603,8 @@ def case(
             str(ROOT / "scripts/claude-agent-sdk-trusted-turn-isolation-proof.mjs"),
             str(root),
         ]
+        if turn_progress:
+            environment["SDK240_TURN_PROGRESS"] = "1"
         if turn_isolation_mode == "native":
             environment.update(workspace_environment)
             command += [str(sdk), str(native)]
@@ -1355,10 +1369,21 @@ def turn_isolation_originals(manifest, results, failures, work):
         "nativeSha256": row["binary_sha256"],
         "cases": [],
     }
-    for mode in ("fake", "native"):
+    for progress, mode in (
+        (False, "fake"),
+        (False, "native"),
+        (True, "fake"),
+        (True, "native"),
+    ):
+        experiment = "turn-progress" if progress else "turn-isolation"
         try:
             receipt = TURN_ISOLATION.run(
-                case, Path(row["root"]), row, Path(manifest["nodePath"]), mode
+                case,
+                Path(row["root"]),
+                row,
+                Path(manifest["nodePath"]),
+                mode,
+                progress=progress,
             )
         except (OSError, RuntimeError, ValueError) as error:
             receipt = {"mode": mode, "failure": str(error)[:4096]}
@@ -1367,14 +1392,14 @@ def turn_isolation_originals(manifest, results, failures, work):
             failures.append(
                 (
                     TURN_ISOLATION.VERSION,
-                    "turn-isolation-" + mode,
-                    "turn-isolation",
+                    experiment + "-" + mode,
+                    experiment,
                     receipt["failure"],
                 )
             )
         results["failures"] = failures
         (work / "result.json").write_text(json.dumps(results, indent=2) + "\n")
-        print("Turn isolation " + mode + ": " + json.dumps(receipt), flush=True)
+        print(experiment + " " + mode + ": " + json.dumps(receipt), flush=True)
         if "failure" in receipt:
             break
 

@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+import time
 from pathlib import Path
 
 VERSION = "0.3.337"
@@ -37,6 +38,26 @@ PHASE_PROMPTS = (
     ("reused-id", REUSED_ID_PROMPT),
     ("missing-resume", MISSING_RESUME_PROMPT),
 )
+
+PROGRESS_OPENING = {
+    "draft": "Starting the draft. ",
+    "revision": "Revising the draft. ",
+    "denial": "Requesting a revision. ",
+}
+
+
+def wait_for_first_text(server, gate):
+    # Only the display observer can create this marker. The response thread
+    # has flushed one text delta and still owns all remaining frames.
+    marker = server.boundary_root / ("first-text-" + gate["phase"])
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        if marker.is_file():
+            gate["outcome"] = "released"
+            return
+        if server.stopping.wait(0.01):
+            break
+    gate["outcome"] = "timed-out"
 
 
 def mcp_payload(content):
@@ -193,12 +214,17 @@ def reply(server, body):
     server.workspace_requests.append(record)
     if result is not None or (matched_phase == "reused-id" and already_attempted):
         return {"type": "text", "text": marker}
-    return {
+    call = {
         "type": "tool_use",
         "id": tool_id,
         "name": MCP + APPROVAL_TOOL,
         "input": tool_input,
     }
+    if getattr(server, "turn_progress", False) and matched_phase in PROGRESS_OPENING:
+        gate = {"phase": matched_phase, "outcome": "waiting"}
+        record["firstTextGate"] = gate
+        return ([{"type": "text", "text": PROGRESS_OPENING[matched_phase]}, call], gate)
+    return call
 
 
 def input_digest(payload):
@@ -548,7 +574,145 @@ def assert_turn_isolation(result, mode):
     )
 
 
-def run(case, base, row, node, mode):
+def assert_turn_progress(result, mode):
+    def need(condition, message):
+        if not condition:
+            raise ValueError(message)
+
+    need(result.get("partialMessages") is True, "missing private partial-message run")
+    phases = (
+        ("draft", DRAFT_TOOL_ID, DRAFT_MARKER),
+        ("revision", REVISION_TOOL_ID, REVISION_MARKER),
+        ("denial", DENY_TOOL_ID, DENY_MARKER),
+        ("reused-id", DRAFT_TOOL_ID, REUSED_ID_MARKER),
+    )
+    for generation, (phase, tool_id, final_text) in enumerate(phases, 1):
+        assert_progress_generation(result, generation, phase, tool_id, final_text, need)
+
+    need(
+        result.get("progressAdverse")
+        == (
+            None
+            if mode == "native"
+            else {
+                "provenance": "simulated-adverse",
+                "cancelledAndLateSuppressed": True,
+                "replayAndForeignSuppressed": True,
+                "reasoningSuppressed": True,
+                "utf8ByteBound": True,
+            }
+        ),
+        "display adverse evidence is owned-fake only",
+    )
+
+
+def assert_progress_generation(result, generation, phase, tool_id, final_text, need):
+    events = [
+        event for event in result["events"] if event.get("generation") == generation
+    ]
+    prelude = PROGRESS_OPENING.get(phase, "")
+    text_events = [event for event in events if event["stage"] == "sdk-text"]
+    if prelude:
+        gates = [
+            req["firstTextGate"]
+            for req in result["workspaceRequests"]
+            if req["phase"] == phase and "firstTextGate" in req
+        ]
+        need(
+            gates == [{"phase": phase, "outcome": "released"}],
+            f"{phase}: first visible delta did not release held SSE response; "
+            f"gate={gates}, observed text deltas={len(text_events)}",
+        )
+    chunks = [
+        chunk
+        for text in (prelude, final_text)
+        if text
+        for chunk in (text[: len(text) // 2], text[len(text) // 2 :])
+    ]
+    expected_text_events = [
+        {
+            "stage": "sdk-text",
+            "source": "sdk-query",
+            "generation": generation,
+            "bytes": len(chunk.encode()),
+            "sha256": hashlib.sha256(chunk.encode()).hexdigest(),
+        }
+        for chunk in chunks
+    ]
+    expected_display = (prelude + final_text).encode()
+    need(
+        text_events == expected_text_events
+        and result["generations"][generation - 1]["display"]
+        == {
+            "bytes": len(expected_display),
+            "sha256": hashlib.sha256(expected_display).hexdigest(),
+        },
+        f"{phase}: exact chunk order and display without snapshots or resumed replay",
+    )
+
+    def index(stage, **fields):
+        matches = [
+            idx
+            for idx, event in enumerate(events)
+            if event["stage"] == stage
+            and all(event.get(key) == value for key, value in fields.items())
+        ]
+        need(len(matches) == 1, f"{phase}: expected one {stage} with {fields}")
+        return matches[0]
+
+    terminal = index("sdk-terminal", source="sdk-query", success=True)
+    need(
+        events.index(text_events[-1]) < terminal < index("generation-revoked")
+        and any(event["stage"] == "sdk-assistant-snapshot" for event in events),
+        f"{phase}: visible output and complete assistant snapshot before terminal",
+    )
+    if not prelude:
+        return
+    identity = index(
+        "sdk-tool-identity",
+        source="sdk-query",
+        hookId=tool_id,
+        toolName=MCP + APPROVAL_TOOL,
+    )
+    pending = index("awaiting-decision", hookId=tool_id, operation=APPROVAL_TOOL)
+    rpc_id = events[pending]["rpcId"]
+    approved = phase != "denial"
+    decision = index("decision", hookId=tool_id, rpcId=rpc_id, approved=approved)
+    settled = (
+        index("effect", hookId=tool_id, rpcId=rpc_id)
+        if approved
+        else index("refusal", hookId=tool_id, rpcId=rpc_id, reason="host_denied")
+    )
+    tool_result = index(
+        "sdk-tool-result", source="sdk-query", hookId=tool_id, isError=not approved
+    )
+    fragments = [
+        idx
+        for idx, event in enumerate(events)
+        if event
+        == {
+            "stage": "sdk-tool-input-fragment",
+            "source": "sdk-query",
+            "generation": generation,
+        }
+    ]
+    need(
+        len(fragments) == 2
+        and events.index(text_events[1])
+        < identity
+        < fragments[0]
+        < fragments[1]
+        < pending
+        < decision
+        < settled
+        < tool_result
+        < events.index(text_events[2])
+        < terminal,
+        f"{phase}: ordered stream identity, fragments, host approval and SDK result",
+    )
+
+
+def run(case, base, row, node, mode, *, progress=False):
     result = case(
         base,
         Path(row["sdk"]),
@@ -556,6 +720,7 @@ def run(case, base, row, node, mode):
         node,
         "turn-isolation",
         turn_isolation_mode=mode,
+        turn_progress=progress,
         bound=95,
     )
     receipt = {
@@ -565,6 +730,8 @@ def run(case, base, row, node, mode):
     }
     try:
         assert_turn_isolation(result, mode)
+        if progress:
+            assert_turn_progress(result, mode)
     except (ValueError, KeyError, IndexError, TypeError) as error:
         receipt["failure"] = str(error)[:4096]
     return {"mode": mode, **receipt}

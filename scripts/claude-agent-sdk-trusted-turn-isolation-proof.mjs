@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
-  existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync,
+  appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync,
 } from "node:fs";
 import { connect } from "node:net";
 import { join, relative } from "node:path";
@@ -23,6 +23,9 @@ import {
   TURN_READ_TOOL, TURN_REVISION_TEXT,
 } from "./claude-agent-sdk-trusted-turn-isolation-approval.mjs";
 import { importVerifiedWrapper } from "./claude-agent-sdk-trusted-workspace-wrapper.mjs";
+import {
+  createTurnProgress, exerciseTurnProgressAdverse, readOwnedSse,
+} from "./claude-agent-sdk-trusted-turn-progress.mjs";
 
 const VERSION = "0.3.337";
 const MISSING_SESSION_ID = "00000000-0000-4000-8000-000000000464";
@@ -47,6 +50,8 @@ if (sdk !== undefined) {
 }
 
 const root = realpathSync(rawRoot);
+const partialProof = process.env.SDK240_TURN_PROGRESS === "1";
+const journalPath = join(root, "turn-isolation-events.jsonl");
 const fixture = createBoundaryFixture(root, { importInstructions: false });
 const draftFile = join(fixture.project, TURN_DRAFT_FILE);
 writeFileSync(draftFile, TURN_DRAFT_SEED, { flag: "wx" });
@@ -274,7 +279,8 @@ function createSimulatedQuery(stdioPort) {
     const sessionId = options.resume ?? "owned-turn-isolation-session";
     const transcriptFile = sessionFilePath(options.cwd, sessionId);
 
-    async function complete(advertised, system, messages) {
+    let sequence = 0;
+    async function* complete(advertised, system, messages) {
       const response = await fetch(`${options.env.ANTHROPIC_BASE_URL}/v1/messages`, {
         method: "POST",
         body: JSON.stringify({
@@ -284,13 +290,24 @@ function createSimulatedQuery(stdioPort) {
           tools: advertised.map((name) => ({ name })),
         }),
       });
-      const records = (await response.text()).split("\n")
-        .filter((line) => line.startsWith("data: "))
-        .map((line) => JSON.parse(line.slice(6)));
-      const block = records.find(({ type }) => type === "content_block_start").content_block;
-      const { delta } = records.find(({ type }) => type === "content_block_delta");
-      if (block.type === "tool_use") return { ...block, input: JSON.parse(delta.partial_json) };
-      return { type: "text", text: delta.text };
+      const blocks = [];
+      const toolJson = new Map();
+      for await (const event of readOwnedSse(response)) {
+        if (options.includePartialMessages) {
+          yield { type: "stream_event", event, session_id: sessionId, uuid: "owned-" + ++sequence };
+        }
+        const { index, delta } = event;
+        if (event.type === "content_block_start") {
+          blocks[index] = { ...event.content_block };
+          if (blocks[index].type === "tool_use") toolJson.set(index, "");
+        } else if (event.type === "content_block_delta") {
+          if (delta.type === "text_delta") blocks[index].text += delta.text;
+          if (delta.type === "input_json_delta") toolJson.set(index, toolJson.get(index) + delta.partial_json);
+        } else if (event.type === "content_block_stop" && toolJson.has(index)) {
+          blocks[index].input = JSON.parse(toolJson.get(index));
+        }
+      }
+      return blocks;
     }
 
     async function runPreToolUse(call) {
@@ -330,11 +347,12 @@ function createSimulatedQuery(stdioPort) {
       for await (const input of prompt) {
         messages.push(input.message);
         for (;;) {
-          const reply = await complete(advertised, system, messages);
-          if (reply.type === "text") {
-            messages.push({ role: "assistant", content: [reply] });
-            break;
-          }
+          const content = yield* complete(advertised, system, messages);
+          const assistant = { role: "assistant", content };
+          messages.push(assistant);
+          if (options.includePartialMessages) yield { type: "assistant", session_id: sessionId, message: assistant };
+          const reply = content.find((part) => part.type === "tool_use");
+          if (!reply) break;
           const decision = await runPreToolUse(reply);
           let result;
           if (decision !== "allow") {
@@ -347,7 +365,7 @@ function createSimulatedQuery(stdioPort) {
             });
             result = { isError: mcpRes.isError === true, content: mcpRes.content };
           }
-          messages.push({ role: "assistant", content: [reply] }, {
+          const user = {
             role: "user",
             content: [{
               type: "tool_result",
@@ -355,7 +373,9 @@ function createSimulatedQuery(stdioPort) {
               is_error: result.isError,
               content: result.content,
             }],
-          });
+          };
+          messages.push(user);
+          if (options.includePartialMessages) yield { type: "user", session_id: sessionId, message: user };
         }
         if (options.persistSession) {
           mkdirSync(join(transcriptFile, ".."), { recursive: true });
@@ -401,6 +421,7 @@ let gen1ControlPort;
 let staleFirstGenChecks;
 let missingResumeReceipt;
 let simulatedAdverse;
+let progressAdverse;
 let failure;
 
 const persistenceBefore = inspectPersistence();
@@ -423,6 +444,16 @@ async function runSinglePromptGeneration({
   });
   assert.equal(opened.verdict, "opened", `open generation ${generation}: ${opened.verdict}`);
   const { controlPort, stdioPort } = opened;
+  const recordProgress = (stage, data = {}) => appendFileSync(journalPath, JSON.stringify({
+    stage: "sdk-" + stage, source: "sdk-query", generation, ...data,
+  }) + "\n");
+  const progress = partialProof && !expectMissingResume && createTurnProgress({
+    record: recordProgress,
+    toolName: boundTool,
+    onFirstText() {
+      writeFileSync(join(root, "first-text-" + label), "", { flag: "wx" });
+    },
+  });
   const controlErrors = [];
   const controlChannel = await connectControlChannel(controlPort, (waiting) => {
     // Only decide on the exact generation bound to this control channel.
@@ -518,6 +549,7 @@ async function runSinglePromptGeneration({
     model: "claude-sonnet-5-20250929",
     maxTurns: 10,
     persistSession: true,
+    ...(partialProof ? { includePartialMessages: true } : {}),
     ...(resumeSessionId ? { resume: resumeSessionId } : {}),
     systemPrompt: { type: "preset", preset: "claude_code" },
     async canUseTool(tool) {
@@ -593,16 +625,20 @@ async function runSinglePromptGeneration({
         } else {
           assert.equal(initSessionId, resumeSessionId, "resumed init session_id must stay identical");
         }
+        if (progress) progress.bindSession(initSessionId);
       }
+      if (progress) progress.observe(message);
       if (message.type === "result") {
         resultSessionId = message.session_id ?? null;
         outcome = { subtype: message.subtype, isError: message.is_error === true };
+        if (progress) recordProgress("terminal", { success: outcome.subtype === "success" && !outcome.isError });
         break;
       }
     }
   } catch (error) {
     queryError = String(error).split(root).join("<fixture>").slice(0, 500);
   } finally {
+    const display = progress ? progress.close() : undefined;
     promptDone.resolve();
     const revoked = await hostLifecycle("revoke-generation", { generation, reason: "terminal" });
     assert.equal(revoked.verdict, "revoked");
@@ -636,6 +672,7 @@ async function runSinglePromptGeneration({
         peerExit,
         durationMs,
         controlErrors,
+        ...(display ? { display } : {}),
       };
       if (expectMissingResume) {
         missingResumeReceipt = record;
@@ -737,6 +774,7 @@ async function runAll() {
 
   // Owned-fake simulated adversarial cases against the real host process.
   if (!native) {
+    if (partialProof) progressAdverse = exerciseTurnProgressAdverse(boundTool);
     simulatedAdverse = await exerciseTurnIsolationAdverse({
       project: fixture.project,
       outside: fixture.secret,
@@ -779,7 +817,6 @@ try {
 }
 
 const persistenceAfterCleanup = cleanupPersistence();
-const journalPath = join(root, "turn-isolation-events.jsonl");
 const events = existsSync(journalPath)
   ? readFileSync(journalPath, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line))
   : [];
@@ -798,6 +835,7 @@ process.stdout.write(JSON.stringify({
   staleFirstGenChecks,
   missingResume: missingResumeReceipt,
   simulatedAdverse,
+  ...(partialProof ? { partialMessages: true, progressAdverse } : {}),
   hooks: allHooks,
   callbacks,
   events,

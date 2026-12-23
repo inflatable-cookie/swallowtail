@@ -99,6 +99,9 @@ EFFIGY_ONLY: dict[str, str] = {
     "scripts/claude-agent-sdk-trusted-turn-isolation-host.mjs": (
         "Turn-isolation host fixture reached through validate:claude-agent-sdk-trusted-native."
     ),
+    "scripts/claude-agent-sdk-trusted-turn-progress.mjs": (
+        "Private display projection reached through validate:claude-agent-sdk-trusted-native."
+    ),
     "scripts/claude-agent-sdk-trusted-turn-isolation-proof.mjs": (
         "Turn-isolation proof driver reached through validate:claude-agent-sdk-trusted-native."
     ),

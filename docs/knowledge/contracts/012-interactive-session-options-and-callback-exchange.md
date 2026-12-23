@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-07-30
+Updated: 2026-12-23
 
 ## Purpose
 
@@ -45,7 +45,10 @@ dialects, reasoning modes, or schema forms fail before provider work.
 
 Resume re-declares the effective session options. A driver either applies and
 validates them or rejects the resume before provider work; it cannot silently
-reuse unknown provider-side settings.
+reuse unknown provider-side settings. For the exact Codex `0.179.0`
+app-server persistence trace, missing provider attestation capability, and
+post-resume dynamic-tool rebinding contract, see
+[Contract 013](013-interactive-session-access-policy.md#codex-post-resume-dynamic-tool-editing-boundary).
 
 ## Callback Records
 

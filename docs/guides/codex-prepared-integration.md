@@ -224,10 +224,17 @@ following checks on one disposable Git repository and its leased view.
 | Discovery and reference | A separately initialized scripted connection supplies effective config and a single canonical linked, passive repository skill. The internal component checks real leased files, the root `AGENTS.md` provenance reported by the scripted thread, and refuses a wrong root and stale snapshot. One exact host grant reads the repository guide on disk and is consumed once. The guide text informs the host-authored draft. |
 | Author and review | Bounded writable preparation with tools refuses before launch. The read-only prepared session binds the same opaque resource and carries plan activity, provisional deltas and correlated callbacks from the scripted peer. The consumer owns the separate filesystem lease, runs fixed local `wc -c draft.md`, writes and reads the draft on disk, and revises it through another callback on the same session and thread. |
 | Deny, interrupt and fail | The consumer declines an edit, cancels a pending callback via native turn interruption on scripted stdio, and rejects stale responses. A scripted account change fails the active turn and blocks another turn on that handle. A scripted reroute produces no confirmed substitute. All preserve the reviewed file contents. |
-| Resume | The prepared `resume_session` call with the issued binding and original tool declaration fails before launch with `swallowtail.codex.preparation.resume_tools_unsupported`. Preparing the same route and resource without tools allows attachment to the same scripted thread with `excludeTurns`. An attempted revision that calls the former tool fails with `swallowtail.codex.app_server.callback_tool_undeclared` and preserves the file. |
+| Resume | The prepared `resume_session` call with the issued binding and original tool declaration fails before launch with `swallowtail.codex.preparation.resume_tools_unsupported`, and cross-policy bounded resume fails with `swallowtail.codex.app_server.resume_binding_mismatch`. Preparing the same read-only route and resource without tools attaches to the same scripted thread with `excludeTurns` (no history replay, no silent new thread). When the session opted into `with_user_input_exchange()`, typed `item/tool/requestUserInput` callbacks continue on the resumed conversation under fresh host replies without granting file-editing authority. Any unsolicited call to the former dynamic tool fails with `swallowtail.codex.app_server.callback_tool_undeclared` and preserves the file. The harness also verifies the fail-closed post-resume dynamic-tool rebinding contract across exact session, thread, root, lease, host, provider, model, policy, and full tool-definition identity, fresh host authorization with no carryover, and revocation on drift. |
 
 Trusted ChatGPT authoring remains blocked on account, workspace and effective
 provider continuity from preflight through open, resume and turn dispatch.
+Post-resume dynamic-tool editing remains blocked on `0.179.0` because
+`codex-core` restores persisted `SessionMeta.dynamic_tools` into live session
+memory on fresh-process `thread/resume`, but `ThreadResumeParams` accepts no
+`dynamicTools` and `ThreadResumeResponse` / `ThreadReadResponse` / `Thread`
+expose zero dynamic-tool fields over RPC; Swallowtail therefore cannot validate
+provider-retained definitions or safely rebind them without redeclaration.
+See [Contract 013](../knowledge/contracts/013-interactive-session-access-policy.md#codex-post-resume-dynamic-tool-editing-boundary).
 Model listing supplies catalogue evidence. Entitlement and execution remain
 unverified. The prepared facade exposes no trusted session switch or workspace
 discovery and exact-file approval workflow. Deployment needs independently
@@ -503,7 +510,12 @@ or management. See
   sends the exact collaboration-mode preset on every turn. This is qualified
   from Codex `0.88.0`; older prepared versions reject it before provider work.
   It does not change the session access policy or grant approval authority.
-- Dynamic tools cannot be redeclared on Codex resume.
+- Dynamic tools cannot be redeclared on Codex resume, and Codex `0.179.0`
+  exposes no dynamic-tool definitions on `ThreadResumeResponse`,
+  `ThreadReadResponse`, or `Thread`; persisted definitions restored into
+  provider session memory cannot be validated over RPC and are never rebound
+  without redeclaration. See
+  [Contract 013](../knowledge/contracts/013-interactive-session-access-policy.md#codex-post-resume-dynamic-tool-editing-boundary).
 - App-server session-open deadlines are currently unsupported and fail during
   preparation. Turn deadlines remain available on `TurnRequest`.
 - Structured exec supports no declared tools, at most one image attachment,

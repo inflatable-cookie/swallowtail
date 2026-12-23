@@ -5,7 +5,8 @@ use super::super::driver::{ACCESS_NAMESPACE, ENDPOINT_AUDIENCE};
 use super::super::selection::{
     claude_agent_sdk_native_binding, claude_agent_sdk_node_binding,
     claude_agent_sdk_package_binding, claude_agent_sdk_sidecar_binding,
-    claude_agent_sdk_wire_binding, preparation_pair_is_qualified,
+    claude_agent_sdk_wire_binding, incremental_text_binding, incremental_text_claim,
+    incremental_text_pair, preparation_pair_is_qualified,
 };
 use super::super::{
     CLAUDE_AGENT_SDK_NODE_RUNTIME, CLAUDE_AGENT_SDK_SIDECAR_SOURCE_TAG, CLAUDE_AGENT_SDK_WIRE,
@@ -75,6 +76,19 @@ pub(super) fn prepare(
             "Claude Agent SDK preparation requires one exact maintained package/native pair",
         ));
     }
+    if input.incremental_text
+        && !incremental_text_pair(
+            package_native_pair.package_version(),
+            package_native_pair.native_version(),
+        )
+    {
+        return Err(preparation_failure(
+            swallowtail_runtime::PreparationStage::Preflight,
+            "swallowtail.claude-agent.sdk.preparation.incremental_text_unsupported",
+            "Claude Agent SDK incremental text requires SDK 0.3.337 with native 2.1.337",
+        ));
+    }
+    input.profile.incremental_text = input.incremental_text;
     // The admitted tool set, or the registered-only explicit lease, decides
     // the access this plan asks for. A write lease without a matching host
     // grant fails at open, so no write reaches a read-only working resource.
@@ -119,14 +133,18 @@ pub(super) fn prepare(
         claude_agent_sdk_wire_binding(CLAUDE_AGENT_SDK_WIRE),
         claude_agent_sdk_sidecar_binding(CLAUDE_AGENT_SDK_SIDECAR_SOURCE_TAG),
     ];
-    let versions = versions
+    let mut versions = versions
         .into_iter()
         .collect::<Option<Vec<_>>>()
         .expect("static SDK sidecar version bindings are valid");
     let one = NonZeroU32::new(1).expect("one is non-zero");
     let rpc_policy =
         HarnessRpcPolicy::restrictive(HarnessSchedulingBounds::new(one, one, one, one));
-    let descriptor = super::super::claude_agent_sdk_descriptor();
+    let mut descriptor = super::super::claude_agent_sdk_descriptor();
+    if input.profile.incremental_text {
+        versions.push(incremental_text_binding());
+        descriptor = descriptor.with_interface_compatibility(incremental_text_claim());
+    }
     let instance = ConfiguredInstanceBuilder {
         id: input.instance_id.clone(),
         revision: input.instance_revision,

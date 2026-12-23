@@ -217,6 +217,7 @@ pub struct ClaudeAgentSdkSessionProfile {
     permission_mode: ClaudeAgentSdkPermissionMode,
     effort: Option<ClaudeAgentSdkEffort>,
     persist_session: bool,
+    pub(crate) incremental_text: bool,
     explicit_resource_access: Option<ResourceAccess>,
 }
 
@@ -238,6 +239,7 @@ impl ClaudeAgentSdkSessionProfile {
             permission_mode: ClaudeAgentSdkPermissionMode::Default,
             effort: None,
             persist_session: false,
+            incremental_text: false,
             explicit_resource_access: None,
         }
     }
@@ -255,6 +257,7 @@ impl ClaudeAgentSdkSessionProfile {
             permission_mode,
             effort: None,
             persist_session: false,
+            incremental_text: false,
             explicit_resource_access: None,
         }
     }
@@ -276,6 +279,7 @@ impl ClaudeAgentSdkSessionProfile {
             permission_mode,
             effort: None,
             persist_session: false,
+            incremental_text: false,
             explicit_resource_access: Some(resource_access),
         }
     }
@@ -309,6 +313,7 @@ impl ClaudeAgentSdkSessionProfile {
             permission_mode,
             effort: None,
             persist_session: false,
+            incremental_text: false,
             explicit_resource_access: None,
         })
     }

@@ -8,6 +8,9 @@
 //! binding, but never turns listing metadata into authority.
 
 mod build;
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, reason = "proof assertions")]
+mod incremental_text_tests;
 
 use super::driver::{ClaudeAgentSdkDriver, ClaudeAgentSdkSessionHandle};
 use super::mcp::{ClaudeAgentSdkMcpBinding, ClaudeAgentSdkMcpServer};
@@ -54,6 +57,7 @@ pub struct ClaudeAgentSdkSessionPreparation {
     pub(crate) mcp_servers: Vec<ClaudeAgentSdkMcpServer>,
     pub(crate) registered_tools: Option<ClaudeAgentSdkRegisteredToolBinding>,
     pub(crate) selected_skill: Option<swallowtail_runtime::ResolvedSkillBundle>,
+    pub(crate) incremental_text: bool,
     pub(crate) package_native_pair: ClaudeAgentSdkPackageNativePair,
 }
 
@@ -98,6 +102,7 @@ impl ClaudeAgentSdkSessionPreparation {
             mcp_servers: Vec::new(),
             registered_tools: None,
             selected_skill: None,
+            incremental_text: false,
             package_native_pair: ClaudeAgentSdkPackageNativePair::DEFAULT,
         }
     }

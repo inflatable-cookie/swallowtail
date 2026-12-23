@@ -429,6 +429,9 @@ async fn start(
         "tools": tools,
         "permissionMode": profile.permission_mode().as_str(),
     });
+    if profile.incremental_text {
+        params["sidecarExtension"] = json!(crate::sdk::selection::INCREMENTAL_TEXT_V1);
+    }
     if profile.persist_session() {
         params["persistSession"] = json!(true);
     }
@@ -539,6 +542,11 @@ fn readiness(
             && text(data, "nodeVersion").is_some()
             && text(data, "cwd") == Some(expected.cwd)
             && text(data, "requestedModel") == Some(expected.requested_model)
+            && (if expected.profile.incremental_text {
+                text(data, "sidecarExtension") == Some(crate::sdk::selection::INCREMENTAL_TEXT_V1)
+            } else {
+                data.get("sidecarExtension").is_none()
+            })
             && tools_match(data, &expected.admitted_tools)
             && text(data, "permissionMode") == Some(expected.profile.permission_mode().as_str())
             && effort_matches(data, expected.profile)

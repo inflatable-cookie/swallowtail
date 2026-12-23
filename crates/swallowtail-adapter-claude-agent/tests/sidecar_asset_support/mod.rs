@@ -13,6 +13,12 @@ use std::time::Duration;
 use swallowtail_adapter_claude_agent::sdk::CLAUDE_AGENT_SDK_SIDECAR_SOURCE;
 use swallowtail_testkit::ScratchDir;
 
+#[allow(
+    dead_code,
+    reason = "the raw-asset and prepared-driver proof targets use different fixture helpers"
+)]
+pub(crate) mod real_driver;
+
 const SIDECAR_DEATH_GUARD: Duration = Duration::from_secs(5 * 60);
 
 /// How one sidecar-asset process is started.

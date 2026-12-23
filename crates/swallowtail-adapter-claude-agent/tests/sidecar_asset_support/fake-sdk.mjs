@@ -346,6 +346,141 @@ function turnControlSession(prompt, options) {
   };
 }
 
+function incrementalTextSession(prompt, options) {
+  const sessionId = "session-1";
+  const marker = (name) => path.join(options.cwd, name);
+  let sequence = 0;
+  const envelope = (message) => ({
+    ...message, session_id: sessionId, parent_tool_use_id: null, uuid: "fixture-" + ++sequence,
+  });
+  const partial = (event) => envelope({ type: "stream_event", event });
+  const start = (id) => partial({ type: "message_start", message: { id } });
+  const block = (index, content_block) => partial({ type: "content_block_start", index, content_block });
+  const delta = (index, text) => partial({ type: "content_block_delta", index, delta: { type: "text_delta", text } });
+  const stop = (index) => partial({ type: "content_block_stop", index });
+  const snapshot = (id, ...content) => envelope({ type: "assistant", message: { id, content } });
+  const text = (value) => ({ type: "text", text: value });
+  const tool = { type: "tool_use", id: "call-1", name: "Read", input: { file_path: "owned-private-input" } };
+
+  async function waitFor(name) {
+    const until = Date.now() + 5_000;
+    while (!existsSync(marker(name))) {
+      if (Date.now() >= until) throw new Error("first text was not delivered");
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  }
+
+  async function* messages() {
+    let generation = 0;
+    let retiredSnapshot;
+    let retiredDelta;
+    for await (const input of prompt) {
+      observed.firstInputConsumed = true;
+      observed.queryInputCalls += 1;
+      record();
+      const scenario = input.message.content[0].text;
+      const index = ++generation;
+      const id = "message-" + index;
+      if (index === 1) yield initMessage(options);
+      if (scenario === "fallback" || !options.includePartialMessages) {
+        yield snapshot(id, text("complete only"));
+      } else if (scenario === "bound") {
+        const value = "a".repeat(65535) + "é" + "s";
+        yield start(id);
+        yield block(0, text(""));
+        yield delta(0, value);
+        yield stop(0);
+        yield snapshot(id, text(value));
+        yield partial({ type: "message_stop" });
+      } else if (scenario === "malformed") {
+        yield start(id);
+        yield block(0, text(""));
+        yield delta(0, null);
+      } else if (scenario === "unknown") {
+        yield partial({ type: "fixture_private_unknown", content: "owned-private-unknown" });
+      } else if (scenario === "divergent") {
+        yield start(id);
+        yield block(0, text("prefix"));
+        yield snapshot(id, text("conflict"));
+      } else if (scenario === "cancel") {
+        yield start(id);
+        yield block(0, text("before interrupt"));
+        await waitFor("cancelled");
+        yield delta(0, "late cancelled text");
+        yield snapshot(id, text("before interrupt and late cancelled text"));
+        yield envelope(resultMessage({
+          subtype: "error_during_execution", isError: true, terminalReason: "aborted_streaming",
+        }));
+        continue;
+      } else if (index === 1) {
+        yield start(id);
+        yield block(0, text(""));
+        retiredDelta = delta(0, "First");
+        yield retiredDelta;
+        yield retiredDelta;
+        yield { ...delta(0, "foreign text"), session_id: "other-session" };
+        yield { ...delta(0, "child text"), parent_tool_use_id: "child" };
+        await waitFor("first-visible");
+        yield delta(0, " text");
+        yield stop(0);
+        yield delta(0, "late block text");
+        retiredSnapshot = snapshot(id, text("First text "));
+        yield retiredSnapshot;
+        yield retiredSnapshot;
+        yield block(1, { type: "thinking", thinking: "" });
+        yield partial({ type: "content_block_delta", index: 1,
+          delta: { type: "thinking_delta", thinking: "owned-private-reasoning" } });
+        yield stop(1);
+        yield snapshot(id, { type: "thinking", thinking: "owned-private-reasoning" });
+        yield block(2, { ...tool, input: {} });
+        yield partial({ type: "content_block_delta", index: 2,
+          delta: { type: "input_json_delta", partial_json: "owned-private-input-fragment" } });
+        yield stop(2);
+        yield snapshot(id, tool);
+        yield partial({ type: "message_stop" });
+        const decision = await options.canUseTool(tool.name, tool.input);
+        observed.admissions.Read = decision.behavior;
+        record();
+        const result = envelope({ type: "user", message: { content: [
+          { type: "tool_result", tool_use_id: tool.id, is_error: decision.behavior !== "allow",
+            content: "owned-private-result" },
+        ] } });
+        yield result;
+        yield { ...result, uuid: "repeated-tool-result" };
+        const followup = id + "-post-tool";
+        yield start(followup);
+        yield block(0, text("after "));
+        yield delta(0, "tool");
+        yield stop(0);
+        yield snapshot(followup, text("after tool"));
+        yield partial({ type: "message_stop" });
+      } else {
+        if (retiredSnapshot) {
+          yield { ...retiredSnapshot, uuid: "replayed-snapshot" };
+          yield retiredDelta;
+        }
+        yield start(id);
+        yield block(0, text(""));
+        yield delta(0, "second turn");
+        yield stop(0);
+        yield snapshot(id, text("second turn"));
+        yield partial({ type: "message_stop" });
+      }
+      const result = envelope(resultMessage());
+      yield result;
+      yield result;
+    }
+  }
+
+  return Object.assign(messages(), {
+    async accountInfo() { return accountInfo(); },
+    async initializationResult() { return initializeResponse(options); },
+    async supportedModels() { return modelRows(options); },
+    async interrupt() { writeFileSync(marker("cancelled"), ""); },
+    close() {},
+  });
+}
+
 export function query({ prompt, options }) {
   state.permissionMode = options.permissionMode ?? "default";
   if (SCENARIO === "diagnostic-write-failure") {
@@ -373,6 +508,9 @@ export function query({ prompt, options }) {
 
   if (SCENARIO === "turn-control") {
     return turnControlSession(prompt, options);
+  }
+  if (SCENARIO === "incremental-text") {
+    return incrementalTextSession(prompt, options);
   }
   if (SCENARIO === "editing") {
     return editingSession(prompt, options, child);

@@ -101,20 +101,17 @@ the captured file identity. A second check after the decision precedes
 atomic replacement. The approval record and pending observation precede
 the effect record. The endpoint requires a draft, a revision that retains it,
 and a result from the fixed `check-draft` CLI. Replays, a wrong lease, an
-out-of-lease path, a symlink retarget, a stale decision, denial and cancellation
+out-of-lease path, a symlink retarget, a stale decision and denial
 leave the last revision in place.
 
 The fake uses the same host and carrier and simulates native discovery and
 hook delivery. The hosted workflow runs the same sequence with the frozen
 original pair against an owned, scripted loopback endpoint. Host approval,
-cancellation and invalidation are injected controls in both modes. This
-exercise covers the captured late host decision and the precommit retarget
-check. The host holds exclusive control of the checkout during each
+stale decisions and retargeting are scripted in both modes. The host holds
+exclusive control of the checkout during each
 synchronous commit and keeps the projection immutable during native reads.
-Host action cancellation in this experiment is distinct from the SDK turn
-cancellation exercised by the prepared lifecycle fixture. The host fixes
-the CLI path, arguments and cwd. The conclusions apply to the fixture and
-pinned artifacts.
+The host fixes the CLI path, arguments and cwd. The conclusions apply to the
+fixture and pinned artifacts.
 
 In the first [Linux original job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51181982795/job/158078562181),
 the endpoint sent a relative file path and native presented an absolute path
@@ -172,3 +169,66 @@ delivered the approved reference texts and refusal reasons. Its receipt
 check looked for the skill body only in the `Skill` tool result. The revised
 check uses the full early request context and checks the projection's bytes
 separately.
+
+### Interrupt with a pending lease edit
+
+The #459 fixture keeps the approved draft and revision and the one fixed CLI
+invocation in a successful first turn. A second turn requests one edit through
+the same stdio host. The blocking hook admits the exact synthetic edit in
+that turn. The host records the lease, fixture turn, tool use ID, MCP request
+ID and approval generation with the proposed text and captured file identity.
+The edit waits for an answer over an owned loopback connection. A pending
+message synchronizes the driver with the outstanding approval.
+
+The driver waits for the host to acknowledge revocation before calling
+`Query.interrupt()`. Revocation clears the pending action and advances its
+generation. The driver submits a late allow, repeats it, then tries it with
+a different tool use ID. The host rejects each answer and verifies that the
+captured file identity and contents still match. The journal requires exactly
+the first turn's replacements and CLI invocation. The checkout still contains
+the approved revision.
+
+The receipt separates the SDK call, matching original stdio control request
+and response, SDK acknowledgement, and second-turn result. An explicit
+MCP `notifications/cancelled` records the request ID and whether the host
+call was still active. The driver allows a bounded acknowledgement window
+before releasing the revoked call. A byte relay connects native stdio to a
+lease host owned by the driver. The driver observes the relay disconnect,
+closes the host input, and waits for the host to finish its work and exit.
+It waits separately for the native peer. A native exit with code 1 is
+accepted only with the matching interrupt acknowledgement and
+`error_during_execution` result. The host must exit cleanly.
+
+The owned fakes send a matching MCP cancellation during the call, after it
+settles, and omit it entirely. For the first two cases, the fake sends a
+ping after the notification and waits for the host's reply on the same
+stdio stream. That reply establishes delivery independently of traffic on
+the approval connection. Local revocation preserves the draft and CLI record
+in all three cases.
+Original propagation requires evidence from the frozen SDK `0.3.337` /
+native `2.1.337` pair in the hosted loopback workflow. An acknowledged
+original interrupt with no matching notification establishes SDK interrupt
+and local revocation for the observed call. A notification after the host
+call settled proves delivery of the notification without demonstrating
+cancellation of outstanding host work. The host revokes its own approval
+authority before asking the SDK to interrupt.
+
+The first [Linux](https://github.com/inflatable-cookie/swallowtail/actions/runs/51217307970/job/158198382005)
+and [Darwin](https://github.com/inflatable-cookie/swallowtail/actions/runs/51217307970/job/158198381375)
+original jobs at checkout `f25458a8e437df6ac98a9904ca4212c501faf774` recorded
+the SDK's successful interrupt response, an `error_during_execution` terminal,
+and an MCP cancellation for request 30 after the host journaled the refusal.
+The approved draft and single CLI invocation were preserved on both
+platforms. Both jobs failed their clean native exit assertion and had no
+host EOF or join record. The archive hashes matched forge metadata.
+
+| Platform | Archive ID | Archive SHA-256 | `result.json` SHA-256 |
+| --- | --- | --- | --- |
+| Linux x64 | `17614277621` | `63df7e75b45706de6281e1b2a3ac5dfd2b80ee5ec2c1214a698033c10c4c7138` | `51c880b4adf009732f21870f4a86c1bb99989fa60f6eb3d9187fcd3c43dbb1cc` |
+| Darwin arm64 | `17614922274` | `8f4db75765f258d38c085dd4e5f4498514bef7d18768f083332c2cdd4317bc25` | `0b9ddda7b5fe24ca5b385a50ad3ce63159603f359d3df969ce06897fd960cf1e` |
+
+The [next Ubuntu job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51219741676/job/158206543877)
+at checkout `23c86a15929ff81db5d4c16ac57f9d295c4da841` stopped in the owned
+fake. It observed the notification after the refusal because writing to
+stdio could race with settling approval on loopback. It did not reach the
+original SDK step.

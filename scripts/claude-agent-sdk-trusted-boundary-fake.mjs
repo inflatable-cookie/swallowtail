@@ -112,8 +112,8 @@ export function fakeQuery(mutation, carrier) {
       return text;
     }
 
+    let interrupted = false;
     async function* run() {
-      const first = await prompt[Symbol.asyncIterator]().next();
       for (const group of settings.hooks?.SessionStart ?? []) {
         for (const { command } of group.hooks) shell(command);
       }
@@ -122,8 +122,16 @@ export function fakeQuery(mutation, carrier) {
         for (const { args } of Object.values(servers)) shell(args[1]);
       }
       const loaded = instructions(cwd, options, mutation);
-      const messages = [first.value.message];
       const system = loaded.join("\n");
+      for await (const input of prompt) {
+        const messages = [input.message];
+        interrupted = false;
+        yield* turn(system, messages);
+        if (!carrier?.interrupt) break;
+      }
+    }
+
+    async function* turn(system, messages) {
       for (;;) {
         const call = await complete(options, advertised, system, messages);
         if (call === null) break;
@@ -131,6 +139,10 @@ export function fakeQuery(mutation, carrier) {
         const result = !allow ? { isError: true, content: "owned denial" }
           : carrier?.tools.includes(call.name) ? await carrier.call(call)
           : { isError: false, content: await execute(call) };
+        if (interrupted) {
+          yield { type: "result", subtype: "success", is_error: true, result: "owned interruption" };
+          return;
+        }
         messages.push({ role: "assistant", content: [call] }, {
           role: "user",
           content: [{
@@ -144,6 +156,10 @@ export function fakeQuery(mutation, carrier) {
     return {
       [Symbol.asyncIterator]: run,
       initializationResult: async () => ({ commands: listed.map((name) => ({ name })) }),
+      async interrupt() {
+        interrupted = true;
+        await carrier.interrupt();
+      },
       close: async () => {},
     };
   };

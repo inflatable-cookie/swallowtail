@@ -568,6 +568,10 @@ def case(
         if lease_mode == "native":
             environment.update(workspace_environment)
             command += [str(sdk), str(native)]
+        elif lease_mode == "fake-local-only":
+            environment["LEASE_FAKE_STDIO_CANCEL"] = "none"
+        elif lease_mode == "fake-late-stdio":
+            environment["LEASE_FAKE_STDIO_CANCEL"] = "late"
     if platform.system() == "Darwin":
         command = [
             "/usr/bin/sandbox-exec",
@@ -1289,6 +1293,8 @@ def lease_originals(manifest, results, failures, work):
     results["lease"] = {
         "sdkVersion": row["sdk_version"],
         "nativeVersion": row["native_version"],
+        "identitySha256": BOUNDARY_IDENTITY_SHA,
+        "wrapperTarballSha256": row["wrapper_tarball_sha256"],
         "nativeSha256": row["binary_sha256"],
         "cases": [],
     }

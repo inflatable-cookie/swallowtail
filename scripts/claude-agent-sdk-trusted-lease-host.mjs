@@ -4,6 +4,7 @@ import {
   appendFileSync, closeSync, constants, fstatSync, lstatSync, openSync, readFileSync,
   realpathSync, renameSync, symlinkSync, unlinkSync, writeFileSync,
 } from "node:fs";
+import { connect } from "node:net";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { setImmediate } from "node:timers/promises";
@@ -11,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { sha256 } from "./claude-agent-sdk-trusted-boundary-projection.mjs";
 import { readReference, referenceSnapshot, selectReference } from "./claude-agent-sdk-trusted-lease-reference.mjs";
 
-const [root, project] = process.argv.slice(2);
+const [root, project, approvalPort] = process.argv.slice(2);
 const filename = "draft.txt";
 const target = join(project, filename);
 const outside = join(root, "outside/secret.txt");
@@ -60,15 +61,55 @@ const tools = Object.keys(fields).map((name) => ({
 const seen = new Set();
 let pending;
 let generation = 0;
+let interruptRpcId;
 
 // This policy stands in for a host UI. The original SDK does not decide
 // whether to approve. The switch only drives the fixed experimental cases.
 function decide(action, controller) {
   const { request, name } = action;
-  if (request === "cancelled" || request === "ref-cancelled") controller.abort();
+  if (request === "ref-cancelled") controller.abort();
   if (request === "stale" || request === "ref-stale") generation += 1;
   return name === "read_reference" ? request !== "ref-denied"
-    : ["draft", "revision", "retarget", "stale", "cancelled", "check"].includes(request);
+    : ["draft", "revision", "retarget", "stale", "check"].includes(request);
+}
+
+// This rendezvous survives stdio EOF so the host can adjudicate the late
+// answer even when the native transport abandons the tool call.
+async function interruptDecision(action, observe) {
+  const { lease, request, turn, toolCall, rpcId } = action;
+  interruptRpcId = rpcId;
+  const scope = { lease, request, generation: action.generation, turn, toolCall, rpcId };
+  const socket = connect(Number(approvalPort), "127.0.0.1");
+  const lines = createInterface({ input: socket });
+  const send = (stage, extra) => {
+    const event = { stage, ...scope, ...extra };
+    report(stage, event);
+    socket.write(JSON.stringify(event) + "\n");
+  };
+  try {
+    send("awaiting-approval");
+    for await (const line of lines) {
+      const { command, scope: answer } = JSON.parse(line);
+      const matches = Object.keys(scope).every((key) => answer?.[key] === scope[key]);
+      if (command === "revoke" && matches && pending === action) {
+        pending = undefined;
+        generation += 1;
+        send("locally-revoked");
+      } else if (command === "allow") {
+        const accepted = matches && pending === action && action.generation === generation;
+        send("allow-attempt", { accepted, matches, unchanged: observe() });
+        if (accepted) return true;
+      } else if (command === "finish" && matches && pending !== action) {
+        return false;
+      } else {
+        throw new Error("invalid approval control");
+      }
+    }
+    return false;
+  } finally {
+    lines.close();
+    socket.end();
+  }
 }
 
 async function approve(details, controller, observe, record, refuse, perform) {
@@ -83,7 +124,9 @@ async function approve(details, controller, observe, record, refuse, perform) {
     await setImmediate();
     const unchanged = observe();
     record("pending", { request, unchanged });
-    const granted = unchanged && decide(action, controller);
+    const granted = unchanged && (action.turn
+      ? await interruptDecision(action, observe) : decide(action, controller));
+    if (action.turn && !granted) return refuse("revoked");
     if (controller.signal.aborted) return refuse("cancelled");
     if (pending !== action || action.generation !== generation) return refuse("stale callback");
     // Burn the exact pending action before any effect, even on refusal.
@@ -128,7 +171,7 @@ function referenceCall(input, controller, record, refuse) {
   });
 }
 
-async function call(name, input, controller) {
+async function call(name, input, controller, rpcId) {
   const request = typeof input?.request === "string" && /^[a-z-]{1,24}$/.test(input.request)
     ? input.request : "read";
   const record = name === "read_reference"
@@ -151,7 +194,11 @@ async function call(name, input, controller) {
   }
   if ((input.text?.length ?? 0) > 256) return refuse("invalid input");
   const action = { request, name, lease, file: filename, before,
-    ...(name === "replace_file" ? { text: input.text } : {}) };
+    ...(name === "replace_file" ? { text: input.text } : {}),
+    ...(request === "interrupt-edit" ? { turn: "interrupt-turn", toolCall: "lease-interrupt-edit", rpcId } : {}) };
+  if (action.turn && (name !== "replace_file" || input.text !== "discard interrupted\n")) {
+    return refuse("wrong interrupt action");
+  }
   const unchanged = () => {
     const current = snapshot();
     return current.inode === before.inode && current.text === before.text;
@@ -206,28 +253,48 @@ function performDraft(action, refuse) {
 }
 
 const active = new Map();
+const calls = new Set();
 const send = (id, result) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id, result }) + "\n");
 const input = createInterface({ input: process.stdin });
 for await (const line of input) {
   const message = JSON.parse(line);
   const { id, method, params } = message;
-  if (method === "notifications/cancelled") active.get(params.requestId)?.abort();
+  if (method === "notifications/cancelled") {
+    const entry = active.get(params.requestId);
+    const request = entry?.request
+      ?? (interruptRpcId !== undefined && params.requestId === interruptRpcId ? "interrupt-edit" : undefined);
+    report("stdio-cancelled", { rpcId: params.requestId, request, callActive: Boolean(entry) });
+    entry?.controller.abort();
+  }
   if (id === undefined) continue;
   if (method === "initialize") {
     send(id, { protocolVersion: params.protocolVersion, capabilities: { tools: {} },
       serverInfo: { name: "lease", version: "1" } });
   } else if (method === "tools/list") {
     send(id, { tools });
+  } else if (method === "ping") {
+    send(id, {});
   } else if (method === "tools/call" && !active.has(id)) {
     const controller = new AbortController();
-    active.set(id, controller);
-    call(params.name, params.arguments, controller)
-      .then((result) => send(id, result), () => send(id, reply({ reason: "host error" }, true)))
-      .finally(() => active.delete(id));
+    const request = params.arguments?.request;
+    active.set(id, { controller, request });
+    const task = call(params.name, params.arguments, controller, id)
+      .then(
+        (result) => { if (!input.closed) send(id, result); },
+        () => { if (!input.closed) send(id, reply({ reason: "host error" }, true)); },
+      )
+      .finally(() => {
+        active.delete(id);
+        calls.delete(task);
+      });
+    calls.add(task);
   } else {
     process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id, error: {
       code: -32601, message: "Unknown or duplicate fixture request",
     } }) + "\n");
   }
 }
-for (const controller of active.values()) controller.abort();
+report("stdio-eof", {});
+for (const { controller } of active.values()) controller.abort();
+await Promise.all(calls);
+report("host-joined", {});

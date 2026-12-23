@@ -212,6 +212,8 @@ async function call(name, input, controller, rpcId, rawMessage) {
     const isTransform = input.request === "correlate-transform";
     const expectedKeys = fields[name];
     const extraKeyPresent = Object.hasOwn(input, "hostCorrelationProbe");
+    const hasNativeMetaToolUseId = typeof rawParams?._meta?.["claudecode/toolUseId"] === "string"
+      && rawParams._meta["claudecode/toolUseId"].length > 0;
     report("correlation-stdio-frame", {
       probe: isTransform ? "hook-updated-input" : "raw-identical",
       rpcIdType: typeof rpcId,
@@ -228,10 +230,13 @@ async function call(name, input, controller, rpcId, rawMessage) {
         violatedStrictSchema: Object.keys(input).length !== expectedKeys.length,
       } : {}),
     });
-    // Fail closed and stay effect-free: raw stdio carries no verified host
-    // correlation signal, and an injected argument key violates the strict schema.
+    // Fail closed and stay effect-free: raw probe calls have no host approval
+    // binding, and an injected argument key violates the strict product schema.
     return refuse(isTransform && extraKeyPresent
-      ? "schema_altered_by_hook_transform" : "missing_carrier_identity");
+      ? "schema_altered_by_hook_transform"
+      : hasNativeMetaToolUseId
+        ? "unverified_native_meta_probe"
+        : "missing_carrier_identity");
   }
   const keys = Object.hasOwn(fields, name) ? fields[name] : undefined;
   if (!keys || !input || Object.keys(input).length !== keys.length

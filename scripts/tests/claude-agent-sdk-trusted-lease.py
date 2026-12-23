@@ -94,9 +94,33 @@ class LeaseTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     T.LEASE.assert_lease(tampered, "fake")
 
-        # Verify native-mode correlation assertions are directly falsifiable.
+        # Verify native-mode correlation assertions pin observed 2.1.337
+        # _meta.claudecode/toolUseId and updatedInput behavior and remain falsifiable.
         native_base = copy.deepcopy(last_receipt)
         native_base["correlation"]["observed"]["provenance"] = "original-native"
+        native_base["correlation"]["observed"]["rawIdenticalTurnsAmbiguous"] = False
+        native_base["correlation"]["syntheticVsCarrier"][
+            "independentlyVerifiedCarrier"
+        ] = ["_meta.claudecode/toolUseId"]
+        for frame in native_base["correlation"]["observed"]["stdioFrames"]:
+            frame.update(
+                {
+                    "carrierMatchesHookToolUseId": True,
+                    "matchedHookPaths": ["_meta.claudecode/toolUseId"],
+                    "hasHostVerifiableCarrierIdentity": True,
+                }
+            )
+        for request in native_base["workspaceRequests"]:
+            if request.get("phase") == "correlation-1" and request.get("result"):
+                request["result"]["payload"] = {
+                    "reason": "unverified_native_meta_probe"
+                }
+            if request.get("phase") == "correlation-2" and "corr-raw-2" in request.get(
+                "results", {}
+            ):
+                request["results"]["corr-raw-2"]["payload"] = {
+                    "reason": "unverified_native_meta_probe"
+                }
         native_base["correlation"]["observed"]["sdkControlFrames"] = [
             {
                 "phase": "correlation-1",
@@ -127,31 +151,21 @@ class LeaseTests(unittest.TestCase):
 
         T.LEASE.assert_correlation(native_base, "native", need)
 
-        # Native mode accepts a consistent not_forwarded_or_refused outcome.
-        native_refused = copy.deepcopy(native_base)
-        native_refused["correlation"]["observed"]["hookTransformAssessment"].update(
-            {
-                "outcome": "not_forwarded_or_refused",
-                "preservesProductSchema": None,
-                "observed": {
-                    "reachedStdio": False,
-                    "extraKeyPresent": False,
-                    "probeNonceMatched": False,
-                    "violatedStrictSchema": False,
-                },
-            }
-        )
-        T.LEASE.assert_correlation(native_refused, "native", need)
-
         for label, mutate in (
             (
-                "native-echoed-hook-id",
+                "native-missing-meta-tool-use-id",
                 lambda r: r["correlation"]["observed"]["stdioFrames"][0].update(
                     {
-                        "carrierMatchesHookToolUseId": True,
-                        "matchedHookPaths": ["_meta.toolUseId"],
-                        "hasHostVerifiableCarrierIdentity": True,
+                        "carrierMatchesHookToolUseId": False,
+                        "matchedHookPaths": [],
+                        "hasHostVerifiableCarrierIdentity": False,
                     }
+                ),
+            ),
+            (
+                "native-wrong-meta-key",
+                lambda r: r["correlation"]["observed"]["stdioFrames"][0].__setitem__(
+                    "matchedHookPaths", ["_meta.otherKey"]
                 ),
             ),
             (
@@ -160,18 +174,17 @@ class LeaseTests(unittest.TestCase):
                     {
                         "carrierMatchesSdkRequestId": True,
                         "matchedSdkRequestPaths": ["_meta.requestId"],
-                        "hasHostVerifiableCarrierIdentity": True,
                     }
                 ),
             ),
             (
-                "native-inconsistent-not-forwarded",
+                "native-dropped-updated-input",
                 lambda r: r["correlation"]["observed"][
                     "hookTransformAssessment"
                 ].update(
                     {
                         "outcome": "not_forwarded_or_refused",
-                        "preservesProductSchema": False,
+                        "preservesProductSchema": None,
                         "observed": {
                             "reachedStdio": False,
                             "extraKeyPresent": False,

@@ -634,21 +634,38 @@ def assert_correlation(result, mode, need):
     raw_frames = [
         frame for frame in observed["stdioFrames"] if frame["probe"] == "raw-identical"
     ]
-    need(
-        len(raw_frames) == 2
-        and raw_frames[0]["inputDigest"] == raw_frames[1]["inputDigest"]
-        and all(
-            not frame["hasHostVerifiableCarrierIdentity"]
-            and not frame["carrierMatchesHookToolUseId"]
-            and not frame["carrierMatchesSdkRequestId"]
-            and frame["matchedHookPaths"] == []
-            and frame["matchedSdkRequestPaths"] == []
-            and frame["rpcIdType"] in ("number", "string")
-            for frame in raw_frames
+    if mode == "native":
+        need(
+            len(raw_frames) == 2
+            and raw_frames[0]["inputDigest"] == raw_frames[1]["inputDigest"]
+            and all(
+                frame["hasHostVerifiableCarrierIdentity"]
+                and frame["carrierMatchesHookToolUseId"]
+                and frame["matchedHookPaths"] == ["_meta.claudecode/toolUseId"]
+                and not frame["carrierMatchesSdkRequestId"]
+                and frame["matchedSdkRequestPaths"] == []
+                and frame["rpcIdType"] in ("number", "string")
+                for frame in raw_frames
+            )
+            and observed["rawIdenticalTurnsAmbiguous"] is False,
+            "frozen native 2.1.337 echoes PreToolUse tool_use_id in stdio _meta.claudecode/toolUseId only",
         )
-        and observed["rawIdenticalTurnsAmbiguous"] is True,
-        "raw identical calls across consecutive turns echo no hook or SDK control ID on stdio",
-    )
+    else:
+        need(
+            len(raw_frames) == 2
+            and raw_frames[0]["inputDigest"] == raw_frames[1]["inputDigest"]
+            and all(
+                not frame["hasHostVerifiableCarrierIdentity"]
+                and not frame["carrierMatchesHookToolUseId"]
+                and not frame["carrierMatchesSdkRequestId"]
+                and frame["matchedHookPaths"] == []
+                and frame["matchedSdkRequestPaths"] == []
+                and frame["rpcIdType"] in ("number", "string")
+                for frame in raw_frames
+            )
+            and observed["rawIdenticalTurnsAmbiguous"] is True,
+            "simulated MCP 2025-11-25 stdio frames echo no hook or SDK control ID",
+        )
 
     assessment = observed["hookTransformAssessment"]
     transform_obs = assessment["observed"]
@@ -672,21 +689,18 @@ def assert_correlation(result, mode, need):
         expected_preserves = not transform_obs["violatedStrictSchema"]
     need(
         assessment["outcome"] == expected_outcome
-        and assessment["preservesProductSchema"] is expected_preserves,
-        "hook updatedInput assessment matches observed stdio outcome",
+        and assessment["preservesProductSchema"] is expected_preserves
+        and transform_obs
+        == {
+            "reachedStdio": True,
+            "extraKeyPresent": True,
+            "probeNonceMatched": True,
+            "violatedStrictSchema": True,
+        },
+        "PreToolUse updatedInput forwards extra non-reserved key into stdio arguments and mutates strict schema",
     )
-    if mode != "native":
-        need(
-            transform_obs
-            == {
-                "reachedStdio": True,
-                "extraKeyPresent": True,
-                "probeNonceMatched": True,
-                "violatedStrictSchema": True,
-            },
-            "simulated PreToolUse updatedInput probe mutates strict product arguments",
-        )
 
+    expected_carrier = ["_meta.claudecode/toolUseId"] if mode == "native" else []
     need(
         correlation["syntheticVsCarrier"]
         == {
@@ -697,11 +711,16 @@ def assert_correlation(result, mode, need):
                 "host_turn_label",
                 "host_generation",
             ],
-            "independentlyVerifiedCarrier": [],
+            "independentlyVerifiedCarrier": expected_carrier,
         },
         "synthetic IDs remain separated from independently verified carrier evidence",
     )
 
+    expected_raw_reason = (
+        "unverified_native_meta_probe"
+        if mode == "native"
+        else "missing_carrier_identity"
+    )
     corr1_requests = [
         r for r in result["workspaceRequests"] if r.get("phase") == "correlation-1"
     ]
@@ -711,12 +730,15 @@ def assert_correlation(result, mode, need):
     need(
         bool(corr1_requests)
         and corr1_requests[-1]["result"]
-        == {"isError": True, "payload": {"reason": "missing_carrier_identity"}}
+        == {"isError": True, "payload": {"reason": expected_raw_reason}}
         and bool(corr2_requests)
         and corr2_requests[-1]["results"].get("corr-raw-2")
-        == {"isError": True, "payload": {"reason": "missing_carrier_identity"}}
-        and corr2_requests[-1]["results"].get("corr-hook-transform", {}).get("isError")
-        is True,
+        == {"isError": True, "payload": {"reason": expected_raw_reason}}
+        and corr2_requests[-1]["results"].get("corr-hook-transform")
+        == {
+            "isError": True,
+            "payload": {"reason": "schema_altered_by_hook_transform"},
+        },
         "raw correlation calls and hook transform probe stayed effect-free at the endpoint",
     )
 
@@ -724,6 +746,7 @@ def assert_correlation(result, mode, need):
     need(
         sim["provenance"] == "simulated-adverse"
         and sim["distinctCarrierIdsAcrossIdenticalTurns"] is True
+        and sim["duplicateHookToolUseIdRejected"] is True
         and sim["strippedSchemaPreserved"] is True
         and sim["bearerDisclosed"] is False
         and sim["effectCount"] == 2

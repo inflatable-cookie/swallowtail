@@ -521,6 +521,7 @@ class PrivateCorrelationVerifier {
   #lease;
   #bearer;
   #bindings = new Map();
+  #seenHookToolUseIds = new Set();
   #mintedIds = [];
 
   constructor(lease) {
@@ -537,6 +538,10 @@ class PrivateCorrelationVerifier {
   }
 
   registerHookAdmission({ turnId, hookToolUseId, toolName, argumentsObject, approved = true }) {
+    if (!hookToolUseId || this.#seenHookToolUseIds.has(hookToolUseId)) {
+      return null;
+    }
+    this.#seenHookToolUseIds.add(hookToolUseId);
     // Opaque single-use handle; carries no bearer and grants no authority on its own.
     const carrierId = "corr-" + randomBytes(16).toString("hex");
     this.#mintedIds.push(carrierId);
@@ -633,7 +638,11 @@ function runSimulatedCorrelationVerifier(baseDir) {
     turnId: "sim-turn-2", hookToolUseId: "sim-tool-use-2",
     toolName: "replace_file", argumentsObject: identicalArgs,
   });
-  assert.notEqual(turn1CarrierId, turn2CarrierId);
+  assert(turn1CarrierId && turn2CarrierId && turn1CarrierId !== turn2CarrierId);
+  const duplicateHookToolUseIdRejected = verifier.registerHookAdmission({
+    turnId: "sim-turn-2", hookToolUseId: "sim-tool-use-2",
+    toolName: "replace_file", argumentsObject: identicalArgs,
+  }) === null;
 
   // Model-authored tool_use_id is rejected by the verifier's own binding table
   // without relying on any caller-supplied provenance label.
@@ -690,6 +699,7 @@ function runSimulatedCorrelationVerifier(baseDir) {
   const summary = {
     provenance: "simulated-adverse",
     distinctCarrierIdsAcrossIdenticalTurns: turn1CarrierId !== turn2CarrierId,
+    duplicateHookToolUseIdRejected,
     strippedSchemaPreserved,
     effectCount,
     targetText: readFileSync(targetFile, "utf8"),

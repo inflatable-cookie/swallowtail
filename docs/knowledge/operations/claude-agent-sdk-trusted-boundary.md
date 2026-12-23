@@ -305,49 +305,68 @@ evidence, and records sanitized `PreToolUse` event keys, native
 `tools/call` envelope, `params`, and `_meta` keys with hashed non-argument
 digest checks against observed hook `tool_use_id` and SDK `request_id`.
 `hasHostVerifiableCarrierIdentity` and `independentlyVerifiedCarrier` are
-derived from those matched non-argument paths in every mode, and the receipt
-assertion fails loudly if native echoes a hook or SDK control ID on stdio.
-On raw stdio `tools/call` without a verified carrier identity, both identical
-calls fail closed with `missing_carrier_identity` and leave `draft.txt`
-unchanged (falsifiable executable negative control).
+derived from those matched non-argument paths in every mode.
 
-**Hook `updatedInput` assessment.** `PreToolUse`
-`hookSpecificOutput.updatedInput` could carry a host-minted, single-use,
-non-bearer opaque correlation nonce without disclosing lease bearer or
-approval authority, subject to native forwarding and non-disclosure to the
-model. Because `updatedInput` replaces `params.arguments`, forwarding an
-extra key mutates strict `additionalProperties: false` product schemas on the
-wire unless the carrier strips the injected key before consumer schema
-validation (and remains subject to native `2.1.300+` reserved-key refusal).
-A carrier-side strip of a non-reserved key preserves the strict product
-schema on the host side; the simulated verifier exercises that path
-end-to-end (hook mints, transform injects, carrier strips and verifies,
-consumes once, and rejects replay). On the session path, the second
-correlation turn sends one `PreToolUse.updatedInput` probe
-(`hostCorrelationProbe`) that stays effect-free and derives its receipt
-outcome (`forwarded_mutating_arguments`, `stripped_before_stdio`, or
-`not_forwarded_or_refused`) and `preservesProductSchema` directly from the
-observed stdio frame. Which outcome occurs on frozen `2.1.337` is not yet
-observed locally and is settled only when the hosted disposable loopback
-workflow reports it.
+**Observed native frames (Linux x64).** The hosted
+[Linux original job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51235868060/job/158260595116)
+at checkout `77a4b22933c4a31ef5e7ddfc47c5d73cf9b8775f` (artifact `17622343994`,
+archive SHA-256
+`691dcb21f27e9d78c85b04b28cdb68e9f6b9ff2e5e9ded2c38ec76471fdc3545`,
+`result.json` SHA-256
+`ab157911ddc5a110b643b19e7886f18febc3b77b4adf080b00490bfab3eea869`) falsified
+the absent-carrier assumption on frozen `0.3.337` / `2.1.337`:
+
+- On all three correlation stdio `tools/call` frames, frozen native `2.1.337`
+  sent `params._meta` with keys `["claudecode/toolUseId", "progressToken"]`.
+  `_meta["claudecode/toolUseId"]` matched the exact `tool_use_id` observed in
+  `PreToolUse` and `control_request` (`hook_callback`), while
+  `control_request.request_id` never appeared on stdio.
+- `_meta["claudecode/toolUseId"]` is **undocumented native metadata** (not
+  declared in SDK `0.3.337` or MCP `2025-11-25`) carrying the
+  model/endpoint-authored `tool_use_id` outside `params.arguments`. A host
+  relying on it can preserve strict `additionalProperties: false` product
+  schemas without disclosing a bearer, provided it pins the behavior to
+  observed native versions, enforces per-session `tool_use_id` uniqueness at
+  hook/permission admission (rejecting duplicates before admission), binds
+  `(lease, turn, toolName, canonicalInputDigest, one-use state)`, and fails
+  closed whenever `_meta["claudecode/toolUseId"]` is absent.
+- The owned fake simulates standard MCP `2025-11-25` without
+  `_meta["claudecode/toolUseId"]` as the executable negative control
+  (`missing_carrier_identity`, effect-free). On native `2.1.337`, the fixture
+  pins `_meta.claudecode/toolUseId` presence and refuses the unbound raw
+  probes effect-free (`unverified_native_meta_probe`).
+
+**Hook `updatedInput` assessment.** In the same Linux original job, frozen
+native `2.1.337` forwarded the non-reserved `hostCorrelationProbe` key from
+`PreToolUse.hookSpecificOutput.updatedInput` into stdio `tools/call`
+`params.arguments` with the exact host-minted nonce
+(`outcome: "forwarded_mutating_arguments"`, `extraKeyPresent: true`,
+`probeNonceMatched: true`, `violatedStrictSchema: true`, refused effect-free
+as `schema_altered_by_hook_transform`). Without carrier-side stripping,
+`updatedInput` mutates strict `additionalProperties: false` product schemas on
+the wire and remains subject to native `2.1.300+` reserved-key refusal. A
+carrier-side strip of a non-reserved key preserves the strict product schema
+on the host side (exercised end-to-end in the simulated verifier below),
+subject to non-disclosure of `updatedInput` to the model.
 
 **Simulated private verifier.** Kept separate from session/native observations
 under `correlation.simulatedVerifier` (`provenance: "simulated-adverse"`), a
 private verifier binds each host-minted one-use non-bearer handle to the
-lease, tool name, canonical argument digest, and observed hook ID. It never
-relies on arrival order, current turn, argument equality, model-authored IDs
-alone, or bearer disclosure; turn transition or interrupt acts only as an
-explicit revocation input on prior bindings, never as the identity signal.
-On a dedicated `correlation-target.txt`, it refuses missing identity, a
+lease, tool name, canonical argument digest, and observed hook ID, and rejects
+duplicate `hookToolUseId` registrations within a session. It never relies on
+arrival order, current turn, argument equality, model-authored IDs alone, or
+bearer disclosure; turn transition or interrupt acts only as an explicit
+revocation input on prior bindings, never as the identity signal. On a
+dedicated `correlation-target.txt`, it refuses missing identity, a
 model-authored `tool_use_id` alone (rejected by the verifier's own binding
 table as `unknown_carrier_identity`), a delayed revoked request arriving
 during an identical consecutive turn, conflicting arguments, tool name, or
 hook ID, and post-consume replay—all effect-free—while admitting one fresh
 control and one simulated hook-transform strip-and-verify control.
 
-**Scope.** Local validation runs owned fakes only; nothing native has been
-observed yet for task 462. Frozen original `0.3.337` / `2.1.337` frame
-observations run only through the existing hosted disposable loopback
-workflow (`sdk240-trusted-native.yml`). The #449, #452, and #459 lease,
-reference, and pending-interrupt proofs are preserved, and public, prepared
-bridge, and production routes remain unchanged.
+**Scope.** Local validation runs owned fakes only. Frozen original `0.3.337` /
+`2.1.337` observations run only through the existing hosted disposable
+loopback workflow (`sdk240-trusted-native.yml`); Linux x64 is recorded above
+and Darwin arm64 confirmation runs on the pinned assertion head. The #449,
+#452, and #459 lease, reference, and pending-interrupt proofs are preserved,
+and public, prepared bridge, and production routes remain unchanged.

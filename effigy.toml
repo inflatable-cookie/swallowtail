@@ -226,6 +226,8 @@ run = [
   "node --check scripts/claude-agent-sdk-trusted-boundary-gate.mjs",
   "node --check scripts/claude-agent-sdk-trusted-boundary-projection.mjs",
   "node --check scripts/claude-agent-sdk-trusted-boundary-proof.mjs",
+  "node --check scripts/claude-agent-sdk-trusted-lease-approval.mjs",
+  "node --check scripts/claude-agent-sdk-trusted-lease-approval-cases.mjs",
   "node --check scripts/claude-agent-sdk-trusted-lease-proof.mjs",
   "node --check scripts/claude-agent-sdk-trusted-lease-reference.mjs",
   "node --check scripts/claude-agent-sdk-trusted-lease-host.mjs",

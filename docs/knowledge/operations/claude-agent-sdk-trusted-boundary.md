@@ -304,8 +304,9 @@ evidence, and records sanitized `PreToolUse` event keys, native
 `control_request` keys (when running the frozen original pair), and stdio
 `tools/call` envelope, `params`, and `_meta` keys with hashed non-argument
 digest checks against observed hook `tool_use_id` and SDK `request_id`.
-`hasHostVerifiableCarrierIdentity` and `independentlyVerifiedCarrier` are
-derived from those matched non-argument paths in every mode.
+The raw receipt records echo paths and `registeredHostAdmission: false`.
+The older `hasHostVerifiableCarrierIdentity` and `independentlyVerifiedCarrier`
+fields in the archived #462 receipts mean only that an echoed value matched.
 
 **Observed native frames (Linux x64).** The hosted
 [Linux original job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51235868060/job/158260595116)
@@ -336,6 +337,17 @@ the absent-carrier assumption on frozen `0.3.337` / `2.1.337`:
   pins `_meta.claudecode/toolUseId` presence and refuses the unbound raw
   probes effect-free (`unverified_native_meta_probe`).
 
+The [Linux x64 job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51237777736/job/158266557812)
+and [Darwin arm64 job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51237777736/job/158266558979)
+both passed at `9b910750c930d592d1f108e2910073ba6a3a02d7`. Both captured the
+tool-use ID echo and the strict-schema violation from `updatedInput`.
+The downloaded archives matched the forge hashes.
+
+| Platform | Archive ID | Archive SHA-256 | `result.json` SHA-256 | Native lease `stdout.json` SHA-256 |
+| --- | --- | --- | --- | --- |
+| Linux x64 | `17623906560` | `7dd16ee3efee4c15ca4bfe85b576f2bad5a6954ce2cdbc543b6ce4cbf6a0434d` | `cadf00c01bc82ea044e43a0aa9203f8f5504b74a7a638e68f8e3c7bf8385901e` | `2749f279d34cd307a2354ec7d745b9a4c5a5a2ebfc68592da620a68fea535e27` |
+| Darwin arm64 | `17624731260` | `b3372a639bfbe397455e9878145a391f7b6e2f57ed760e78de69a75c0aeba0b5` | `f40505e4e8e97cdd4951925d241fe4e8cfffbe366f3f5b6e3b0a76a76a830b44` | `d635061f02f7f6a238de13523c09edaca606fe57a2557060a3e36a7bf51325b6` |
+
 **Hook `updatedInput` assessment.** In the same Linux original job, frozen
 native `2.1.337` forwarded the non-reserved `hostCorrelationProbe` key from
 `PreToolUse.hookSpecificOutput.updatedInput` into stdio `tools/call`
@@ -365,8 +377,44 @@ hook ID, and post-consume replay—all effect-free—while admitting one fresh
 control and one simulated hook-transform strip-and-verify control.
 
 **Scope.** Local validation runs owned fakes only. Frozen original `0.3.337` /
-`2.1.337` observations run only through the existing hosted disposable
-loopback workflow (`sdk240-trusted-native.yml`); Linux x64 is recorded above
-and Darwin arm64 confirmation runs on the pinned assertion head. The #449,
-#452, and #459 lease, reference, and pending-interrupt proofs are preserved,
-and public, prepared bridge, and production routes remain unchanged.
+`2.1.337` observations run through the existing hosted disposable loopback
+workflow (`sdk240-trusted-native.yml`). This fixture also runs the #449,
+#452 and #459 lease, reference, and pending-interrupt checks.
+
+### One-use approval on the isolated lease host
+
+Task 463 adds `replace_approved`, a private fixture operation on a separate
+synthetic file. The SDK driver's blocking `PreToolUse` hook registers an
+admission over IPC inherited by the lease host. The SDK process and its
+stdio relay receive only the MCP route. The host binds the hook admission to
+the session, lease, host turn generation, tool, canonical arguments, and
+file snapshot. On a strict stdio call, `_meta["claudecode/toolUseId"]` selects
+the admission. Only a fresh decision for the host's exact pending scope,
+including the MCP request ID, can approve the effect. The hook sends no
+`updatedInput` on this path and the tool schema carries no approval material.
+
+The SDK hook session ID must match the SDK's session initialization. Turn
+provenance comes from the owned script. The driver opens one generation
+before yielding its prompt and waits for the SDK terminal before closing it
+and opening the successor. Each prompt has a distinct expected hook ID
+that the loopback endpoint emits for that prompt. The hook requires that ID
+in both callback fields. This schedule supplies the turn association that
+the SDK hook API lacks. A general endpoint can author the echoed ID, so the
+experiment does not establish independent turn provenance for an arbitrary
+endpoint or an overlapping turn.
+
+The host retains admitted IDs for the session, including after expiry. At
+16 admissions it refuses new entries. Expiry, cancellation, interrupt,
+terminal, and control channel closure revoke outstanding authority. The
+host consumes an allow before rechecking the snapshot, writing the effect,
+and handing the result to stdio in one synchronous callback. A revocation
+handled first prevents both the effect and the success reply. It cannot
+undo an effect and reply that the host has already committed to stdio.
+
+The scripted endpoint requests identical inputs on two successive turns.
+The driver approves the first pending call and denies the second, and the
+receipt requires each result under its own endpoint tool-use ID. The local
+fake also drives delayed, replayed, malformed, cancelled, stale, expired,
+and unregistered calls through the same host and checks that they have no
+effects. Those adverse cases have separate provenance. Missing metadata,
+hook registration, or a matching result cannot qualify the native case.

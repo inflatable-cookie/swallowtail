@@ -31,7 +31,7 @@ class LeaseTests(unittest.TestCase):
                 receipt = T.LEASE.run(
                     T.case, root, row, Path(shutil.which("node")), mode
                 )
-                self.assertNotIn("failure", receipt, receipt)
+                self.assertFalse(receipt.get("failure"), receipt.get("driverStderr"))
                 last_receipt = receipt
 
         self.assertIsNotNone(last_receipt)
@@ -58,17 +58,34 @@ class LeaseTests(unittest.TestCase):
                 "echoed-hook-id",
                 lambda r: r["correlation"]["observed"]["stdioFrames"][0].update(
                     {
-                        "carrierMatchesHookToolUseId": True,
+                        "echoesHookToolUseId": True,
                         "matchedHookPaths": ["_meta.toolUseId"],
-                        "hasHostVerifiableCarrierIdentity": True,
+                        "registeredHostAdmission": True,
                     }
                 ),
             ),
             (
                 "carrier-list-non-empty",
                 lambda r: r["correlation"]["syntheticVsCarrier"].__setitem__(
-                    "independentlyVerifiedCarrier", ["_meta.requestId"]
+                    "rawEchoPaths", ["_meta.requestId"]
                 ),
+            ),
+            (
+                "cross-turn-approval",
+                lambda r: next(
+                    event
+                    for event in r["events"]
+                    if event.get("operation") == T.LEASE.APPROVAL_TOOL
+                    and event["stage"] == "decision"
+                ).update(generation=2),
+            ),
+            (
+                "unmatched-approval-result",
+                lambda r: next(
+                    request
+                    for request in r["workspaceRequests"]
+                    if request.get("phase") == "bound-first" and request["result"]
+                ).update(toolUseId="lease-bound-second"),
             ),
             (
                 "inconsistent-hook-transform",
@@ -98,16 +115,15 @@ class LeaseTests(unittest.TestCase):
         # _meta.claudecode/toolUseId and updatedInput behavior and remain falsifiable.
         native_base = copy.deepcopy(last_receipt)
         native_base["correlation"]["observed"]["provenance"] = "original-native"
-        native_base["correlation"]["observed"]["rawIdenticalTurnsAmbiguous"] = False
-        native_base["correlation"]["syntheticVsCarrier"][
-            "independentlyVerifiedCarrier"
-        ] = ["_meta.claudecode/toolUseId"]
+        native_base["correlation"]["syntheticVsCarrier"]["rawEchoPaths"] = [
+            "_meta.claudecode/toolUseId"
+        ]
         for frame in native_base["correlation"]["observed"]["stdioFrames"]:
             frame.update(
                 {
-                    "carrierMatchesHookToolUseId": True,
+                    "echoesHookToolUseId": True,
                     "matchedHookPaths": ["_meta.claudecode/toolUseId"],
-                    "hasHostVerifiableCarrierIdentity": True,
+                    "registeredHostAdmission": False,
                 }
             )
         for request in native_base["workspaceRequests"]:
@@ -153,12 +169,18 @@ class LeaseTests(unittest.TestCase):
 
         for label, mutate in (
             (
+                "raw-echo-reported-as-admission",
+                lambda r: r["correlation"]["observed"]["stdioFrames"][0].update(
+                    registeredHostAdmission=True
+                ),
+            ),
+            (
                 "native-missing-meta-tool-use-id",
                 lambda r: r["correlation"]["observed"]["stdioFrames"][0].update(
                     {
-                        "carrierMatchesHookToolUseId": False,
+                        "echoesHookToolUseId": False,
                         "matchedHookPaths": [],
-                        "hasHostVerifiableCarrierIdentity": False,
+                        "registeredHostAdmission": False,
                     }
                 ),
             ),

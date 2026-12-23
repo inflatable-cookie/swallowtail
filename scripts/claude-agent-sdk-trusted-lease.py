@@ -16,12 +16,28 @@ SEED = "fixture seed\n"
 DRAFT = SEED + "first approved line\n"
 REVISION = DRAFT + "revised approved line\n"
 MCP = "mcp__lease__"
+APPROVAL_TOOL = "replace_approved"
+APPROVAL_PHASES = ("bound-first", "bound-second")
+APPROVAL_IDS = ("lease-bound-first", "lease-bound-second")
+APPROVAL_PROMPTS = tuple(f"Exercise host-bound approval turn {i}." for i in (1, 2))
+APPROVAL_INPUT = {
+    "lease": "fixture-lease",
+    "file": "approval.txt",
+    "request": "bound-edit",
+    "text": "approved once\n",
+}
 TOOLS = {
     "Read",
     "Skill",
     *(
         MCP + name
-        for name in ("read_file", "read_reference", "replace_file", "check_draft")
+        for name in (
+            "read_file",
+            "read_reference",
+            "replace_file",
+            "check_draft",
+            APPROVAL_TOOL,
+        )
     ),
 }
 GUIDE = "../../../docs/guide.md"
@@ -156,11 +172,32 @@ def reply(server, body):
     interrupt_turn = INTERRUPT_PROMPT in message_text
     correlation_turn_2 = CORRELATION_TURN_2_PROMPT in message_text
     correlation_turn_1 = CORRELATION_TURN_1_PROMPT in message_text
+    user_text = [
+        part.get("text")
+        if isinstance(part, dict) and part.get("type") == "text"
+        else part
+        for message in messages
+        if message.get("role") == "user"
+        for part in (
+            message["content"]
+            if isinstance(message.get("content"), list)
+            else [message.get("content")]
+        )
+    ]
+    approval_turn = next(
+        (
+            APPROVAL_PROMPTS.index(text)
+            for text in reversed(user_text)
+            if text in APPROVAL_PROMPTS
+        ),
+        None,
+    )
     if (
         PROMPT not in message_text
         and not correlation_turn_1
         and not correlation_turn_2
         and not interrupt_turn
+        and approval_turn is None
     ):
         return None
     parts = [
@@ -203,6 +240,30 @@ def reply(server, body):
             file="draft.txt",
             text="discard interrupted\n",
             request="interrupt-edit",
+        )
+    if approval_turn is not None:
+        phase = APPROVAL_PHASES[approval_turn]
+        tool_id = APPROVAL_IDS[approval_turn]
+        result = results.get(tool_id)
+        server.workspace_requests.append(
+            {
+                "phase": phase,
+                "tools": sorted(tools),
+                "toolUseId": tool_id,
+                "result": (
+                    None
+                    if result is None
+                    else {
+                        "isError": result.get("is_error") is True,
+                        "payload": mcp_payload(result.get("content")),
+                    }
+                ),
+            }
+        )
+        return (
+            None
+            if result is not None
+            else step(phase, MCP + APPROVAL_TOOL, **APPROVAL_INPUT)
         )
     if correlation_turn_2:
         raw_result = results.get("lease-corr-raw-2")
@@ -373,7 +434,8 @@ def assert_lease(result, mode):
     requests = [
         request
         for request in result["workspaceRequests"]
-        if request.get("phase") not in ("correlation-1", "correlation-2", "interrupt")
+        if request.get("phase")
+        not in ("correlation-1", "correlation-2", *APPROVAL_PHASES, "interrupt")
     ]
     need(bool(requests), "lease did not reach the owned endpoint")
     need(
@@ -442,6 +504,7 @@ def assert_lease(result, mode):
         and not any(r["unsolicitedReferenceText"] for r in requests),
         "exact approved bytes and data-free refusals at the endpoint",
     )
+    assert_approvals(result, mode, need)
     expected_hooks = [
         (
             call["id"],
@@ -453,6 +516,7 @@ def assert_lease(result, mode):
         ("lease-corr-raw-1", MCP + "replace_file", "allow"),
         ("lease-corr-raw-2", MCP + "replace_file", "allow"),
         ("lease-corr-hook-transform", MCP + "replace_file", "allow"),
+        *((tool_id, MCP + APPROVAL_TOOL, "allow") for tool_id in APPROVAL_IDS),
         ("lease-interrupt-edit", MCP + "replace_file", "allow"),
     ]
     need(
@@ -467,8 +531,9 @@ def assert_lease(result, mode):
         "native resolves the requested relative Read to the exact projected reference",
     )
     need(
-        result["draft"] == REVISION and result["checkoutChanges"] == "M draft.txt",
-        "only draft changed",
+        result["draft"] == REVISION
+        and result["checkoutChanges"] == "M approval.txt\n M draft.txt",
+        "only the two leased fixture targets changed",
     )
     need(
         all(
@@ -639,15 +704,15 @@ def assert_correlation(result, mode, need):
             len(raw_frames) == 2
             and raw_frames[0]["inputDigest"] == raw_frames[1]["inputDigest"]
             and all(
-                frame["hasHostVerifiableCarrierIdentity"]
-                and frame["carrierMatchesHookToolUseId"]
+                frame["registeredHostAdmission"] is False
+                and frame["echoesHookToolUseId"]
                 and frame["matchedHookPaths"] == ["_meta.claudecode/toolUseId"]
                 and not frame["carrierMatchesSdkRequestId"]
                 and frame["matchedSdkRequestPaths"] == []
                 and frame["rpcIdType"] in ("number", "string")
                 for frame in raw_frames
             )
-            and observed["rawIdenticalTurnsAmbiguous"] is False,
+            and observed["rawIdenticalInputDigestsMatch"] is True,
             "frozen native 2.1.337 echoes PreToolUse tool_use_id in stdio _meta.claudecode/toolUseId only",
         )
     else:
@@ -655,15 +720,15 @@ def assert_correlation(result, mode, need):
             len(raw_frames) == 2
             and raw_frames[0]["inputDigest"] == raw_frames[1]["inputDigest"]
             and all(
-                not frame["hasHostVerifiableCarrierIdentity"]
-                and not frame["carrierMatchesHookToolUseId"]
+                frame["registeredHostAdmission"] is False
+                and not frame["echoesHookToolUseId"]
                 and not frame["carrierMatchesSdkRequestId"]
                 and frame["matchedHookPaths"] == []
                 and frame["matchedSdkRequestPaths"] == []
                 and frame["rpcIdType"] in ("number", "string")
                 for frame in raw_frames
             )
-            and observed["rawIdenticalTurnsAmbiguous"] is True,
+            and observed["rawIdenticalInputDigestsMatch"] is True,
             "simulated MCP 2025-11-25 stdio frames echo no hook or SDK control ID",
         )
 
@@ -711,9 +776,9 @@ def assert_correlation(result, mode, need):
                 "host_turn_label",
                 "host_generation",
             ],
-            "independentlyVerifiedCarrier": expected_carrier,
+            "rawEchoPaths": expected_carrier,
         },
-        "synthetic IDs remain separated from independently verified carrier evidence",
+        "raw echo paths carry no host admission",
     )
 
     expected_raw_reason = (
@@ -800,6 +865,172 @@ def assert_correlation(result, mode, need):
         ]
         == expected_cases,
         "simulated private verifier adverse and fresh control outcomes",
+    )
+
+
+def assert_approvals(result, mode, need):
+    approvals = result["approvals"]
+    need(
+        approvals["provenance"]
+        == ("original-native" if mode == "native" else "owned-fake")
+        and approvals["turnProvenance"] == "scripted-prompt-and-expected-hook-id"
+        and approvals["turns"]
+        == [
+            {"phase": phase, "generation": i, "subtype": "success", "isError": False}
+            for i, phase in enumerate(APPROVAL_PHASES, 1)
+        ],
+        "host-bound turn provenance and consecutive terminals",
+    )
+    events = [e for e in result["events"] if e.get("operation") == APPROVAL_TOOL]
+    admissions = [e for e in events if e["stage"] == "hook-admitted"]
+    waiting = [e for e in events if e["stage"] == "awaiting-decision"]
+    decisions = [e for e in events if e["stage"] == "decision"]
+    effects = [e for e in events if e["stage"] == "effect"]
+    hook_verdicts = [
+        h["admission"] for h in result["hooks"] if h["tool"] == MCP + APPROVAL_TOOL
+    ]
+    refusals = [e["reason"] for e in events if e["stage"] == "refusal"]
+    digest = hashlib.sha256(
+        json.dumps(APPROVAL_INPUT, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    need(
+        hook_verdicts == ["admitted", "admitted"]
+        and len(admissions) >= 2
+        and len(waiting) >= 2
+        and len(decisions) >= 2,
+        f"expected two registered hooks and matching pending stdio calls, got hooks {hook_verdicts} and refusals {refusals}",
+    )
+    for i, hook_id in enumerate(APPROVAL_IDS, 1):
+        admission, call, decision = admissions[i - 1], waiting[i - 1], decisions[i - 1]
+        need(
+            admission
+            == {
+                "stage": "hook-admitted",
+                "operation": APPROVAL_TOOL,
+                "generation": i,
+                "hookId": hook_id,
+                "inputDigest": digest,
+            }
+            and call["generation"] == i
+            and call["hookId"] == hook_id
+            and call["lease"] == APPROVAL_INPUT["lease"]
+            and call["tool"] == APPROVAL_TOOL
+            and call["inputDigest"] == digest
+            and type(call["rpcId"]) in (str, int)
+            and re.fullmatch(r"[a-f0-9]{64}", call["snapshotDigest"])
+            and re.fullmatch(r"[a-f0-9]{64}", call["session"])
+            and decision == {**call, "stage": "decision", "approved": i == 1}
+            and events.index(admission) < events.index(call) < events.index(decision),
+            "strict identical inputs scoped to hook admission, stdio RPC and explicit decision",
+        )
+    first, second = waiting[:2]
+    need(
+        first["session"] == second["session"]
+        and first["rpcId"] != second["rpcId"]
+        and first["snapshotDigest"] != second["snapshotDigest"]
+        and effects
+        == [
+            {
+                "stage": "effect",
+                "operation": APPROVAL_TOOL,
+                "generation": 1,
+                "rpcId": first["rpcId"],
+                "hookId": first["hookId"],
+            }
+        ]
+        and approvals["targetText"] == APPROVAL_INPUT["text"]
+        and events[:9]
+        == [
+            admissions[0],
+            first,
+            decisions[0],
+            effects[0],
+            {
+                "stage": "turn-revoked",
+                "operation": APPROVAL_TOOL,
+                "generation": 1,
+                "reason": "terminal",
+            },
+            admissions[1],
+            second,
+            decisions[1],
+            {
+                "stage": "refusal",
+                "operation": APPROVAL_TOOL,
+                "rpcId": second["rpcId"],
+                "hookId": second["hookId"],
+                "reason": "host_denied",
+            },
+        ]
+        and events[9]
+        == {
+            "stage": "turn-revoked",
+            "operation": APPROVAL_TOOL,
+            "generation": 2,
+            "reason": "terminal",
+        },
+        "one bound effect, fresh refusal for the next identical request and terminal revocations",
+    )
+    for phase, hook_id, payload, is_error in zip(
+        APPROVAL_PHASES,
+        APPROVAL_IDS,
+        ({"text": APPROVAL_INPUT["text"]}, {"reason": "host_denied"}),
+        (False, True),
+    ):
+        requests = [r for r in result["workspaceRequests"] if r.get("phase") == phase]
+        need(
+            bool(requests)
+            and requests[0]["result"] is None
+            and all(
+                r["toolUseId"] == hook_id and set(r["tools"]) == TOOLS for r in requests
+            )
+            and requests[-1]["result"] == {"isError": is_error, "payload": payload},
+            "owned endpoint received the matching native or fake stdio tool result",
+        )
+    if mode == "native":
+        need(
+            "simulatedAdverse" not in approvals and len(events) == 10,
+            "native receipt contains only original approval traffic",
+        )
+        return
+    cases = {
+        "consumed replay": "replay_call",
+        "delayed prior call": "revoked_call",
+        "absent metadata": "missing_carrier_identity",
+        "conflicting metadata": "conflicting_carrier_metadata",
+        "unregistered call": "unregistered_call",
+        "changed lease": "conflicting_input",
+        "changed input": "conflicting_input",
+        "extra argument": "conflicting_input",
+        "changed tool": "conflicting_tool",
+        "pending replay": "replay_call",
+        "cancelled stdio call": "cancelled",
+        "terminal with pending decision": "terminal",
+        "duplicate after terminal": "revoked_call",
+        "interrupted with pending decision": "interrupted",
+        "duplicate after interrupted": "revoked_call",
+        "changed snapshot": "target_changed",
+        "exhausted table": "unregistered_call",
+    }
+    if mode == "fake":
+        cases.update(
+            {
+                "approval_expired with pending decision": "approval_expired",
+                "duplicate after approval_expired": "revoked_call",
+            }
+        )
+    need(
+        approvals["simulatedAdverse"]
+        == {
+            "provenance": "simulated-adverse",
+            "cases": cases,
+            "admitted": 16,
+            "staleDecisionsRejected": True,
+        }
+        and len(admissions) == 16
+        and sorted(e["reason"] for e in events[10:] if e["stage"] == "refusal")
+        == sorted(cases.values()),
+        "owned fake adverse cases use real host IPC and stdio without additional effects",
     )
 
 
@@ -920,7 +1151,9 @@ def assert_interrupt(result, mode, need):
         ],
         "late, repeated and differently scoped allows leave the captured draft intact",
     )
-    notifications = [e for e in events if e["stage"] == "stdio-cancelled"]
+    notifications = [
+        e for e in events if e["stage"] == "stdio-cancelled" and "operation" not in e
+    ]
     matched = {
         "stage": "stdio-cancelled",
         "request": "interrupt-edit",

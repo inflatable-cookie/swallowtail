@@ -10,6 +10,10 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import {
+  APPROVAL_FILE, APPROVAL_IDS, APPROVAL_SEED, APPROVAL_TOOL, canonicalJson,
+} from "./claude-agent-sdk-trusted-lease-approval.mjs";
+import { exerciseRefusedApprovals } from "./claude-agent-sdk-trusted-lease-approval-cases.mjs";
 import { fakeQuery } from "./claude-agent-sdk-trusted-boundary-fake.mjs";
 import { createBoundaryFixture, SKILL, treeDigest } from "./claude-agent-sdk-trusted-boundary-fixture.mjs";
 import { createActionGate } from "./claude-agent-sdk-trusted-boundary-gate.mjs";
@@ -32,11 +36,13 @@ if (sdk !== undefined) {
 const root = realpathSync(rawRoot);
 const fixture = createBoundaryFixture(root, { importInstructions: false });
 const target = join(fixture.project, "draft.txt");
+const approvedTarget = join(fixture.project, APPROVAL_FILE);
 const skillPath = join(fixture.project, "system/skills", SKILL, "SKILL.md");
 const reference = `.claude/skills/${SKILL}/references/marker.md`;
 const discoveredSkill = join(".claude/skills", SKILL, "SKILL.md");
 assert.equal(realpathSync(join(fixture.project, discoveredSkill)), skillPath);
 writeFileSync(target, "fixture seed\n", { flag: "wx" });
+writeFileSync(approvedTarget, APPROVAL_SEED, { flag: "wx" });
 const skillText = `---
 name: ${SKILL}
 description: Draft and revise the synthetic leased file.
@@ -122,6 +128,7 @@ const hostArgs = [
   root, fixture.project, String(approvalServer.address().port),
 ];
 const toolNames = ["read_file", "read_reference", "replace_file", "check_draft"].map((name) => "mcp__lease__" + name);
+const boundTool = "mcp__lease__" + APPROVAL_TOOL;
 const gate = createActionGate({ projection });
 const builtin = gate.hooks.PreToolUse[0].hooks[0];
 const hooks = [];
@@ -132,8 +139,26 @@ const observedSdkRequestIdDigests = new Set();
 const observedCorrelationHooks = [];
 const observedSdkControlFrames = [];
 let phase = "lease";
+let sdkSessionId;
+let approvalTurn;
+let approvalGeneration = 0;
+const approvalTurns = [];
+const startApprovalTurns = APPROVAL_IDS.map(() => Promise.withResolvers());
+let simulatedAdverse;
 gate.hooks.PreToolUse[0].hooks[0] = async (event, id) => {
   const tool = event.tool_name;
+  if (tool === boundTool) {
+    const turn = approvalTurn;
+    // The owned endpoint emits one predetermined ID for each scripted prompt.
+    // That schedule supplies turn provenance missing from the SDK hook API.
+    let admission = "unmatched_hook";
+    if (turn && id === turn.hookId && event.tool_use_id === id && event.session_id === sdkSessionId) {
+      admission = await approvalControl("admit", { ...turn, tool: APPROVAL_TOOL }, event.tool_input);
+    }
+    const decision = admission === "admitted" && approvalTurn === turn ? "allow" : "deny";
+    hooks.push({ id, tool, decision, admission });
+    return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: decision } };
+  }
   id = event.tool_use_id ?? id;
   if (typeof id === "string" && id.length > 0) observedHookIdDigests.add(sha256(id));
   if (phase === "lease" && (tool === "Skill" || tool === "Read")) {
@@ -196,7 +221,9 @@ gate.hooks.PreToolUse[0].hooks[0] = async (event, id) => {
 
 const children = [];
 function peer(role, command, args, cwd, env) {
-  const child = spawn(command, args, { cwd, env, stdio: ["pipe", "pipe", "inherit"] });
+  const stdio = ["pipe", "pipe", "inherit"];
+  if (role === "host") stdio.push("ipc");
+  const child = spawn(command, args, { cwd, env, stdio });
   const closed = new Promise((resolve, reject) => {
     child.once("error", reject);
     child.once("close", (code, signal) => resolve({ code, signal }));
@@ -285,6 +312,66 @@ const options = {
 };
 
 const host = peer("host", process.execPath, hostArgs, options.cwd, options.env);
+const controls = new Map();
+let controlRequestId = 0;
+let simulatedWaiting;
+let fakeRpc;
+const controlFailure = Promise.withResolvers();
+host.on("message", ({ requestId, verdict, waiting }) => {
+  if (waiting) {
+    if (simulatedWaiting) {
+      simulatedWaiting.resolve(waiting);
+      simulatedWaiting = undefined;
+    } else if (approvalTurn?.hookId === waiting.hookId && approvalTurn.generation === waiting.generation) {
+      const allow = waiting.hookId === APPROVAL_IDS[0];
+      approvalControl(allow ? "allow" : "deny", waiting).then((result) => {
+        assert.equal(result, allow ? "applied" : "denied");
+      }).catch(controlFailure.reject);
+    } else {
+      controlFailure.reject(new Error("unexpected host decision scope"));
+    }
+    return;
+  }
+  controls.get(requestId)?.resolve(verdict);
+  controls.delete(requestId);
+});
+host.on("disconnect", () => {
+  for (const control of controls.values()) control.reject(new Error("host IPC closed"));
+  controls.clear();
+});
+
+function approvalControl(command, scope, args) {
+  const requestId = ++controlRequestId;
+  const response = Promise.withResolvers();
+  controls.set(requestId, response);
+  host.send({ requestId, command, scope, args }, (error) => {
+    if (error) {
+      controls.delete(requestId);
+      response.reject(error);
+    }
+  });
+  return response.promise;
+}
+
+async function beginApproval(hookId) {
+  assert(sdkSessionId && !approvalTurn);
+  const turn = { session: sha256(sdkSessionId), generation: ++approvalGeneration, hookId };
+  assert.equal(await approvalControl("begin", turn), "begun");
+  approvalTurn = turn;
+  return turn;
+}
+
+async function endApproval(reason) {
+  const turn = approvalTurn;
+  approvalTurn = undefined;
+  assert.equal(await approvalControl("end", { ...turn, reason }), "revoked");
+}
+
+async function interruptLease() {
+  if (approvalTurn) await endApproval("interrupted");
+  await handle.interrupt();
+}
+
 let stdioSocket;
 const stdioServer = createServer((socket) => {
   assert(!stdioSocket, "one MCP stdio connection");
@@ -339,9 +426,14 @@ async function simulatedQuery(child) {
   }
   await rpc("initialize", { protocolVersion: "2025-11-25" });
   const listed = await rpc("tools/list");
+  fakeRpc = { call: (params) => rpc("tools/call", params), cancel };
   return fakeQuery(undefined, {
+    sessionId: "owned-lease-session",
     tools: listed.tools.map(({ name }) => "mcp__lease__" + name),
-    call: ({ name, input }) => rpc("tools/call", { name: name.slice("mcp__lease__".length), arguments: input }),
+    call: ({ name, input, id }) => rpc("tools/call", {
+      name: name.slice("mcp__lease__".length), arguments: input,
+      ...(name === boundTool ? { _meta: { "claudecode/toolUseId": id } } : {}),
+    }),
     interrupt: async () => {
       if (notification === "early") await cancel(interrupt.scope.rpcId);
     },
@@ -379,7 +471,7 @@ async function cancelPendingEdit() {
     send("revoke", scope);
     assert.deepEqual(await receive("locally-revoked"), scope);
     interrupt.timeline.push("host-revoked", "interrupt-called");
-    const ack = handle.interrupt().then(() => {
+    const ack = interruptLease().then(() => {
       interrupt.timeline.push("interrupt-acknowledged");
     }, () => {
       interrupt.timeline.push("interrupt-rejected");
@@ -426,6 +518,10 @@ async function run() {
       yield { type: "user", message: { role: "user", content: "Exercise identical raw stdio correlation turn one." } };
       await startCorrelationTurn2.promise;
       yield { type: "user", message: { role: "user", content: "Exercise identical raw stdio correlation turn two." } };
+      for (const [index, start] of startApprovalTurns.entries()) {
+        await start.promise;
+        yield { type: "user", message: { role: "user", content: `Exercise host-bound approval turn ${index + 1}.` } };
+      }
       await startInterruptTurn.promise;
       yield { type: "user", message: { role: "user", content: "Interrupt the pending owned leased edit." } };
       await finished.promise;
@@ -437,6 +533,11 @@ async function run() {
     .sort();
   async function results() {
     for await (const message of handle) {
+      if (message.type === "system" && message.subtype === "init") {
+        assert.equal(typeof message.session_id, "string");
+        assert(!sdkSessionId || sdkSessionId === message.session_id);
+        sdkSessionId = message.session_id;
+      }
       if (message.type !== "result") continue;
       const result = { subtype: message.subtype, isError: message.is_error };
       if (phase === "lease") {
@@ -449,8 +550,32 @@ async function run() {
         startCorrelationTurn2.resolve();
       } else if (phase === "correlation-2") {
         correlationTurns.push({ phase, ...result });
-        phase = "interrupt";
-        startInterruptTurn.resolve();
+        phase = "bound-first";
+        await beginApproval(APPROVAL_IDS[0]);
+        startApprovalTurns[0].resolve();
+      } else if (phase === "bound-first" || phase === "bound-second") {
+        assert.equal(message.session_id, sdkSessionId);
+        approvalTurns.push({ phase, generation: approvalTurn.generation, ...result });
+        await endApproval("terminal");
+        if (phase === "bound-first") {
+          phase = "bound-second";
+          await beginApproval(APPROVAL_IDS[1]);
+          startApprovalTurns[1].resolve();
+        } else {
+          if (!native) {
+            simulatedAdverse = await exerciseRefusedApprovals({
+              file: approvedTarget, begin: beginApproval, end: endApproval, control: approvalControl,
+              testExpiry: !process.env.LEASE_FAKE_STDIO_CANCEL,
+              ...fakeRpc, waitForDecision() {
+                assert(!simulatedWaiting);
+                simulatedWaiting = Promise.withResolvers();
+                return simulatedWaiting.promise;
+              },
+            });
+          }
+          phase = "interrupt";
+          startInterruptTurn.resolve();
+        }
       } else {
         interrupt.terminal = result;
         return;
@@ -461,14 +586,20 @@ async function run() {
 }
 let exits;
 try {
-  await Promise.race([run(), deadline.promise]);
+  await Promise.race([run(), deadline.promise, controlFailure.promise]);
 } catch (error) {
   failure = String(error).split(root).join("<fixture>").slice(0, 2000);
 } finally {
   clearTimeout(timer);
+  // Revoke any outstanding admission before SDK teardown. The host closes
+  // its own IPC channel after observing stdio EOF and joining its calls.
+  if (approvalTurn && host.connected) {
+    await Promise.race([endApproval("interrupted").catch(() => {}), delay(1_000)]);
+  }
   finished.resolve();
   startCorrelationTurn1.resolve();
   startCorrelationTurn2.resolve();
+  for (const start of startApprovalTurns) start.resolve();
   startInterruptTurn.resolve();
   approvalSocket?.destroy();
   approvalServer.close();
@@ -503,14 +634,6 @@ try {
     interrupt.timeline.push("child-joined");
     clearTimeout(kill);
   }
-}
-
-function canonicalJson(value) {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  if (value && typeof value === "object") {
-    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
-  }
-  return JSON.stringify(value);
 }
 
 // Private verifier for host-bound tool-call correlation. Never relies on
@@ -723,14 +846,13 @@ const rawStdioFrames = events
     const matchedSdkRequestPaths = nonArgumentDigests
       .filter(({ valueSha256 }) => observedSdkRequestIdDigests.has(valueSha256))
       .map(({ path }) => path);
-    const matchedCarrierPaths = [...new Set([...matchedHookPaths, ...matchedSdkRequestPaths])].sort();
     return {
       ...frame,
-      carrierMatchesHookToolUseId: matchedHookPaths.length > 0,
+      echoesHookToolUseId: matchedHookPaths.length > 0,
       matchedHookPaths,
       carrierMatchesSdkRequestId: matchedSdkRequestPaths.length > 0,
       matchedSdkRequestPaths,
-      hasHostVerifiableCarrierIdentity: matchedCarrierPaths.length > 0,
+      registeredHostAdmission: false,
       ...(frame.probe === "hook-updated-input" ? {
         probeNonceMatched: probeDigest === correlationProbeDigest,
       } : {}),
@@ -772,9 +894,8 @@ const correlation = {
     sdkHooks: observedCorrelationHooks,
     sdkControlFrames: observedSdkControlFrames,
     stdioFrames: rawStdioFrames,
-    rawIdenticalTurnsAmbiguous: rawIdenticalFrames.length === 2
-      && rawIdenticalFrames[0].inputDigest === rawIdenticalFrames[1].inputDigest
-      && rawIdenticalFrames.every((frame) => !frame.hasHostVerifiableCarrierIdentity),
+    rawIdenticalInputDigestsMatch: rawIdenticalFrames.length === 2
+      && rawIdenticalFrames[0].inputDigest === rawIdenticalFrames[1].inputDigest,
     hookTransformAssessment: {
       mechanism: "PreToolUse.hookSpecificOutput.updatedInput",
       outcome: transformOutcome,
@@ -791,7 +912,7 @@ const correlation = {
       "host_turn_label",
       "host_generation",
     ],
-    independentlyVerifiedCarrier: observedCarrierPaths,
+    rawEchoPaths: observedCarrierPaths,
   },
   simulatedVerifier: runSimulatedCorrelationVerifier(root),
 };
@@ -802,6 +923,12 @@ console.log(JSON.stringify({
   hostPolicy: "simulated",
   cwd: relative(root, options.cwd),
   commands, hooks, callbacks, outcome, interrupt, correlation, failure, exits, events, resolution,
+  approvals: {
+    provenance: native ? "original-native" : "owned-fake",
+    turnProvenance: "scripted-prompt-and-expected-hook-id",
+    turns: approvalTurns, targetText: readFileSync(approvedTarget, "utf8"),
+    ...(simulatedAdverse ? { simulatedAdverse } : {}),
+  },
   draft: readFileSync(target, "utf8"),
   checkoutChanges: git("status", "--porcelain", "--untracked-files=all"),
   headUnchanged: git("rev-parse", "HEAD") === head,

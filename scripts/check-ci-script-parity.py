@@ -90,6 +90,24 @@ EFFIGY_ONLY: dict[str, str] = {
     "scripts/tests/claude-agent-sdk-trusted-lease.py": (
         "Leased-checkout fixture reached through validate:claude-agent-sdk-trusted-native."
     ),
+    "scripts/claude-agent-sdk-trusted-turn-isolation-adverse.mjs": (
+        "Owned-fake turn-isolation adverse cases reached through validate:claude-agent-sdk-trusted-native."
+    ),
+    "scripts/claude-agent-sdk-trusted-turn-isolation-approval.mjs": (
+        "Turn-isolation approval fixture reached through validate:claude-agent-sdk-trusted-native."
+    ),
+    "scripts/claude-agent-sdk-trusted-turn-isolation-host.mjs": (
+        "Turn-isolation host fixture reached through validate:claude-agent-sdk-trusted-native."
+    ),
+    "scripts/claude-agent-sdk-trusted-turn-isolation-proof.mjs": (
+        "Turn-isolation proof driver reached through validate:claude-agent-sdk-trusted-native."
+    ),
+    "scripts/claude-agent-sdk-trusted-turn-isolation.py": (
+        "Turn-isolation fixture reached through validate:claude-agent-sdk-trusted-native."
+    ),
+    "scripts/tests/claude-agent-sdk-trusted-turn-isolation.py": (
+        "Turn-isolation fixture reached through validate:claude-agent-sdk-trusted-native."
+    ),
     "scripts/claude-agent-sdk-trusted-boundary-fake.mjs": (
         "trusted-boundary fixture reached through validate:claude-agent-sdk-"
         "trusted-native, which the SDK240 workflow calls"

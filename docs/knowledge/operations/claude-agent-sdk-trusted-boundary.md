@@ -418,3 +418,81 @@ fake also drives delayed, replayed, malformed, cancelled, stale, expired,
 and unregistered calls through the same host and checks that they have no
 effects. Those adverse cases have separate provenance. Missing metadata,
 hook registration, or a matching result cannot qualify the native case.
+
+The paired #463 hosted [Linux x64 job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51244712330/job/158289377106)
+and [Darwin arm64 job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51244712330/job/158289377500)
+both passed at checkout `67287d3563f2c9d5d99dc7ad0c0d5bdb688cea57` with zero
+failures. Both archive SHA-256 digests matched the forge metadata.
+
+| Platform | Archive ID | Archive SHA-256 | `result.json` SHA-256 | Native lease `stdout.json` SHA-256 |
+| --- | --- | --- | --- | --- |
+| Linux x64 | `17626890223` | `41ef318f3d7eef1e7a9dffd9a66171feefc224125de8a1596cd92b93fd530401` | `435b3c508af0f0696aedb9052cc8ddc18457e8d508d21450544bc76108a4a508` | `64a4d83ce45b0c273dde37c5ebc16f5c2cea3dab5956d42f4dda5247e5df10bf` |
+| Darwin arm64 | `17625179550` | `38ce0967c2ef2bb75c94e3384fd717b3101e84d862801cdfb3a0bcf76b2d859d` | `acb826b3c4f2d7f0dbda073b3e2577db16103952afa4034989ae86be21d254b3` | `2482a03c6d8008f0392428556fed56defea8cfae28ec3de64a3a12f0714a3050` |
+
+### One-prompt-per-query turn isolation with native resume
+
+Task 464 resolves #463's scripted turn provenance in a separate isolated
+experiment (`scripts/claude-agent-sdk-trusted-turn-isolation*`) while keeping
+the existing single-query lease controls intact. It uses the same exclusive
+committed synthetic checkout, immutable projection, and pinned SDK `0.3.337` /
+native `2.1.337` pair, with explicit session persistence (`persistSession: true`)
+under the isolated `CLAUDE_CONFIG_DIR`.
+
+Each user prompt runs in its own single-prompt SDK `query()` bound to an
+immutable host generation:
+
+- **No preannounced hook IDs or active-turn lookup.** The host mints a
+  monotonic generation number before opening each query. That generation is
+  captured immutably in the query's `PreToolUse` hook closure and enforced
+  server-side on a dedicated per-generation private control channel and a
+  fresh per-generation stdio MCP carrier.
+- **Revoke and join before opening the successor.** Before generation `g + 1`
+  can open, the host revokes generation `g`, destroys its private control and
+  stdio sockets, closes its listeners, and waits for generation `g`'s native
+  peer exit and host join record. Attempting to open a successor while a
+  predecessor is active fails with `predecessor_active`.
+- **Native conversation resume only.** Generation 1 seeds the session with
+  `persistSession: true` and no `--resume` flag. Successor generations pass
+  `persistSession: true` and `resume: sessionId` (verified on native spawn
+  arguments) with only the new prompt and no manual history replay. Both
+  `system/init` and `result` must keep the exact same session identity.
+- **Preserved #463 approval invariants.** One-use host approvals remain bound
+  to `(session, generation, lease, tool, hookId, rpcId, inputDigest,
+  snapshotDigest)` with strict `additionalProperties: false` schemas, no
+  authority through metadata, and session-lifetime `hookId` tombstones
+  (capacity 16) for cross-generation replay resistance.
+
+The isolated sequence exercises an approved draft (generation 1), a fresh
+approved revision via resumed context (generation 2, verifying the owned
+endpoint sees prior context once and the new prompt), a resumed denial
+(generation 3), a resumed cross-generation reused-ID refusal (generation 4),
+and a missing-resume-state probe (generation 5, failing safely with zero
+endpoint requests and zero effects). While generation 2 is open, the driver
+also probes generation 1's retained hook closure and closed control/stdio
+ports (`staleFirstGenChecks`, labelled `simulated-adverse`). In owned-fake
+mode, a separate `simulated-adverse` suite exercises predecessor-active
+refusal, stale stdio destruction on revocation, cross-generation consumed and
+revoked replays, malformed metadata/arguments, cancellation, stale decisions,
+changed root (before admission and while pending), changed snapshot, and
+table exhaustion against the real host process.
+
+- **Costs.** Each user prompt incurs one native CLI process spawn/teardown,
+  one fresh stdio MCP server initialize/`tools/list` handshake, and disk I/O
+  for reading and appending persisted session state.
+- **Persistence requirements.** Native resume requires `persistSession: true`
+  with a writable isolated `CLAUDE_CONFIG_DIR` retained across turns of the
+  same session (`projects/` and `sessions/`). Deleting or omitting that state
+  causes resume to fail closed rather than silently starting a new session.
+- **Cleanup.** Each generation revokes authority, closes its private control
+  and stdio servers, and joins its native peer before opening the next
+  generation. After the final generation and host shutdown, the driver deletes
+  the persisted session directories under `CLAUDE_CONFIG_DIR` and verifies
+  zero remaining session files.
+- **Limits.** This is an isolated feasibility test only: it makes no change
+  to prepared defaults, public API, or the account gate. Dummy-key resume
+  does not establish account continuity. The host still depends on frozen
+  native `2.1.337` echoing `tool_use_id` in undocumented
+  `_meta["claudecode/toolUseId"]` to select a registered admission, and host
+  approval decisions remain simulated. Original `0.3.337` / `2.1.337`
+  observations run only through the existing disposable hosted loopback
+  workflow (`sdk240-trusted-native.yml`).

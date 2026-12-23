@@ -361,14 +361,17 @@ messages. Permission, usage and terminal retain their own existing sources.
 Reasoning, input fragments and result content stay inside the adapter.
 
 Correlate stream fragments by the SDK session, message ID and block index.
-Only a started, open text block may contribute a fragment. A completed
+While a message stream is open, a delta or stop must name a started
+block and a new assistant snapshot must match the open message ID. Only
+a started, open text block may contribute a fragment. A completed
 snapshot emits the unseen suffix of an exact visible prefix, or emits the
 whole text once when no partial text was observed. Divergence, ambiguous
 correlation and malformed active-stream records fail closed. Unknown
 active semantic events fail closed with a fixed code. Discard foreign
 sessions, child streams, replay records, repeated envelope IDs, and text
-arriving after block/message closure or cancellation. A successful result
-requires every stream that emitted text to have a matching snapshot.
+arriving after block/message closure or cancellation. When the terminal
+projection sets `isError` to `false`, the projector requires a matching
+snapshot for every stream that emitted text unless the turn was cancelled.
 Tool and terminal records retain their existing authority and are settled
 once.
 
@@ -376,11 +379,12 @@ The projector retains at most 128 assistant messages, 64 blocks per
 message, 4,096 admitted records and 64 KiB of visible UTF-8 per turn.
 Each output record is bounded by the same text budget. The projector
 holds the final non-whitespace scalar until a later fragment or snapshot
-so whitespace deltas can join adjacent text. A successful result with
-only unmatched whitespace fails closed. Truncation keeps a valid prefix. Bounded session-level replay guards retain only opaque
-identities. Turn boundaries clear all content correlation. This uses the
-qualified session iterator's result boundary, which orders the previous
-turn's SDK messages before any later turn's stream start.
+so whitespace deltas can join adjacent text. The same result check
+refuses unmatched whitespace. Truncation keeps a valid prefix. Bounded
+session-level replay guards retain only opaque identities. Turn boundaries
+clear all content correlation. The qualified session iterator's result
+boundary orders the previous turn's SDK messages before any later turn's
+stream start.
 
 ## Unknown And Newer Events
 

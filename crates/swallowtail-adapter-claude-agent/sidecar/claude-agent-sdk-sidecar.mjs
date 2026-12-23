@@ -1583,7 +1583,10 @@ class IncrementalAssistantText {
   }
 
   cancel() {
-    if (this.#turn) this.#turn.cancelled = true;
+    if (this.#turn) {
+      this.#turn.cancelled = true;
+      this.#turn.stream = null;
+    }
   }
 
   allowsOutput() {
@@ -1616,16 +1619,17 @@ class IncrementalAssistantText {
         return this.#snapshot(message.message);
       case "user":
         return this.#toolResults(message);
-      case "result":
-        if (message.is_error === false && !turn.cancelled) {
-          for (const { blocks } of turn.messages.values()) {
-            for (const block of blocks.values()) {
-              if (block.visible && !block.snapshot) incrementalDrift();
-            }
+      case "result": {
+        const projected = projectMessage(message);
+        if (projected === "unknown" || projected[0].isError || turn.cancelled) return projected;
+        for (const { blocks } of turn.messages.values()) {
+          for (const block of blocks.values()) {
+            if (block.visible && !block.snapshot) incrementalDrift();
           }
         }
-        if (!turn.cancelled && turn.pendingText && message.is_error === false) incrementalDrift();
-        return projectMessage(message);
+        if (turn.pendingText) incrementalDrift();
+        return projected;
+      }
       default:
         return "unknown";
     }
@@ -1676,7 +1680,8 @@ class IncrementalAssistantText {
       message.blocks.set(index, started);
       return started.kind === "text" ? this.#append(started, part.text) : [];
     }
-    if (!block || block.stopped || block.snapshot) return [];
+    if (!block) incrementalDrift();
+    if (block.stopped || block.snapshot) return [];
     if (event.type === "content_block_stop") {
       block.stopped = true;
       return [];
@@ -1714,6 +1719,8 @@ class IncrementalAssistantText {
     const id = snapshot?.id;
     if (!incrementalId(id)) incrementalDrift();
     if (this.#retiredMessages.has(id)) return [];
+    const stream = this.#turn.stream;
+    if (stream !== null && stream !== id) incrementalDrift();
     const parts = snapshot.content;
     if (!Array.isArray(parts) || parts.length > MAX_INCREMENTAL_BLOCKS) incrementalDrift();
     const message = this.#message(id);

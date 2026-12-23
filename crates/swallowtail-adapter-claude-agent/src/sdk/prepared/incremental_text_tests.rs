@@ -214,8 +214,17 @@ fn fallback_bounds_and_cancelled_fragments_are_turn_scoped() {
 }
 
 #[test]
-fn malformed_unknown_and_divergent_active_text_fail_closed() {
-    for scenario in ["malformed", "unknown", "divergent"] {
+fn invalid_active_text_fails_closed() {
+    for (scenario, expected_text) in [
+        ("malformed", ""),
+        ("unknown", ""),
+        ("divergent", "prefi"),
+        ("missing-snapshot", "prefi"),
+        ("pending-whitespace", ""),
+        ("unstarted-delta", ""),
+        ("unstarted-stop", ""),
+        ("cross-message-snapshot", "prefi"),
+    ] {
         let fixture = Fixture::new("incremental-text", SDK);
         let mut session =
             block_on(selected(&fixture).open_session(fixture.services.clone())).unwrap();
@@ -227,11 +236,21 @@ fn malformed_unknown_and_divergent_active_text_fail_closed() {
                 visible.push_str(item.content().unwrap().as_str());
             }
         }
-        assert_eq!(visible, if scenario == "divergent" { "prefi" } else { "" });
-        assert!(matches!(
-            status(&mut *turn),
-            TerminalStatus::RuntimeFailed(_)
-        ));
+        assert_eq!(visible, expected_text, "{scenario}");
+        let TerminalStatus::RuntimeFailed(diagnostic) = status(&mut *turn) else {
+            panic!("{scenario} should fail on sidecar protocol drift");
+        };
+        assert_eq!(
+            diagnostic.code(),
+            "swallowtail.claude-agent.sdk.sidecar_terminated",
+            "{scenario}"
+        );
+        assert!(
+            diagnostic
+                .message()
+                .contains("sidecar_terminated: unknown_message"),
+            "{scenario}"
+        );
         let _ = block_on(turn.close());
         fixture.close(session);
     }

@@ -402,12 +402,31 @@ function incrementalTextSession(prompt, options) {
         yield start(id);
         yield block(0, text("prefix"));
         yield snapshot(id, text("conflict"));
+      } else if (scenario === "missing-snapshot") {
+        yield start(id);
+        yield block(0, text("prefix"));
+        yield stop(0);
+        yield partial({ type: "message_stop" });
+      } else if (scenario === "pending-whitespace") {
+        yield snapshot(id, text(" \n\t"));
+      } else if (scenario === "unstarted-delta") {
+        yield start(id);
+        yield delta(0, "uncorrelated");
+      } else if (scenario === "unstarted-stop") {
+        yield start(id);
+        yield stop(0);
+      } else if (scenario === "cross-message-snapshot") {
+        yield start(id);
+        yield block(0, text("prefix"));
+        yield snapshot("other-message", text("out-of-order text"));
       } else if (scenario === "cancel") {
         yield start(id);
         yield block(0, text("before interrupt"));
         await waitFor("cancelled");
         yield delta(0, "late cancelled text");
         yield snapshot(id, text("before interrupt and late cancelled text"));
+        yield partial({ type: "message_stop" });
+        yield snapshot(id + "-late", text("late cancelled snapshot"));
         yield envelope(resultMessage({
           subtype: "error_during_execution", isError: true, terminalReason: "aborted_streaming",
         }));
@@ -467,6 +486,8 @@ function incrementalTextSession(prompt, options) {
         yield partial({ type: "message_stop" });
       }
       const result = envelope(resultMessage());
+      if (scenario === "missing-snapshot") delete result.is_error;
+      if (scenario === "pending-whitespace") result.is_error = "false";
       yield result;
       yield result;
     }

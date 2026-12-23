@@ -248,26 +248,45 @@ options.mcpServers.lease = {
 };
 
 async function simulatedQuery(child) {
-  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  const pending = new Map();
+  createInterface({ input: child.stdout }).on("line", (line) => {
+    const response = JSON.parse(line);
+    const reply = pending.get(response.id);
+    assert(reply, "response belongs to an outstanding fixture RPC");
+    pending.delete(response.id);
+    if (response.error) reply.reject(new Error(response.error.message));
+    else reply.resolve(response.result);
+  }).once("close", () => {
+    for (const reply of pending.values()) reply.reject(new Error("fixture stdio closed"));
+    pending.clear();
+  });
   let id = 0;
   const notification = process.env.LEASE_FAKE_STDIO_CANCEL ?? "early";
   const send = (message) => child.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n");
-  const cancel = () => send({ method: "notifications/cancelled", params: { requestId: id } });
+  async function cancel(requestId) {
+    send({ method: "notifications/cancelled", params: { requestId } });
+    // The reply proves the host read the preceding notification on this
+    // stream. A write alone does not order it against loopback approval.
+    assert.deepEqual(await rpc("ping"), {});
+  }
   async function rpc(method, params) {
-    send({ id: ++id, method, params });
-    const { value } = await lines.next();
-    const response = JSON.parse(value);
-    assert.equal(response.id, id);
-    if (notification === "late" && params?.arguments?.request === "interrupt-edit") cancel();
-    return response.result;
+    const requestId = ++id;
+    const reply = Promise.withResolvers();
+    pending.set(requestId, reply);
+    send({ id: requestId, method, params });
+    const result = await reply.promise;
+    if (notification === "late" && params?.arguments?.request === "interrupt-edit") {
+      await cancel(requestId);
+    }
+    return result;
   }
   await rpc("initialize", { protocolVersion: "2025-11-25" });
   const listed = await rpc("tools/list");
   return fakeQuery(undefined, {
     tools: listed.tools.map(({ name }) => "mcp__lease__" + name),
     call: ({ name, input }) => rpc("tools/call", { name: name.slice("mcp__lease__".length), arguments: input }),
-    interrupt: () => {
-      if (notification === "early") cancel();
+    interrupt: async () => {
+      if (notification === "early") await cancel(interrupt.scope.rpcId);
     },
   });
 }
@@ -305,9 +324,10 @@ async function cancelPendingEdit() {
     }, () => {
       interrupt.timeline.push("interrupt-rejected");
     });
-    // A peer may wait for tool completion before acknowledging. Release the
-    // revoked call after a bounded observation window if acknowledgement stalls.
-    await Promise.race([ack, delay(3_000, undefined, { ref: false })]);
+    // The owned peer acknowledges delivery explicitly. An original peer
+    // may wait for tool completion before acknowledging the interrupt.
+    if (native) await Promise.race([ack, delay(3_000, undefined, { ref: false })]);
+    else await ack;
     for (const [label, answer] of [
       ["late-allow", scope],
       ["repeated-allow", scope],

@@ -200,8 +200,11 @@ accepted only with the matching interrupt acknowledgement and
 `error_during_execution` result. The host must exit cleanly.
 
 The owned fakes send a matching MCP cancellation during the call, after it
-settles, and omit it entirely. Local revocation preserves the draft and CLI
-record in all three cases.
+settles, and omit it entirely. For the first two cases, the fake sends a
+ping after the notification and waits for the host's reply on the same
+stdio stream. That reply establishes delivery independently of traffic on
+the approval connection. Local revocation preserves the draft and CLI record
+in all three cases.
 Original propagation requires evidence from the frozen SDK `0.3.337` /
 native `2.1.337` pair in the hosted loopback workflow. An acknowledged
 original interrupt with no matching notification establishes SDK interrupt
@@ -210,13 +213,22 @@ call settled proves delivery of the notification without demonstrating
 cancellation of outstanding host work. The host revokes its own approval
 authority before asking the SDK to interrupt.
 
-The [first Linux original job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51217307970/job/158198382005)
-at checkout `f25458a8e437df6ac98a9904ca4212c501faf774` recorded the SDK's
-successful interrupt response, an `error_during_execution` terminal, and an
-MCP cancellation for request 30 after the host journaled the refusal.
-The draft and CLI record stayed at the successful control. The receipt
-failed its clean native exit assertion and had no host EOF or join record.
-Archive `17614277621` matched SHA-256
-`63df7e75b45706de6281e1b2a3ac5dfd2b80ee5ec2c1214a698033c10c4c7138`.
-Its `result.json` SHA-256 was
-`51c880b4adf009732f21870f4a86c1bb99989fa60f6eb3d9187fcd3c43dbb1cc`.
+The first [Linux](https://github.com/inflatable-cookie/swallowtail/actions/runs/51217307970/job/158198382005)
+and [Darwin](https://github.com/inflatable-cookie/swallowtail/actions/runs/51217307970/job/158198381375)
+original jobs at checkout `f25458a8e437df6ac98a9904ca4212c501faf774` recorded
+the SDK's successful interrupt response, an `error_during_execution` terminal,
+and an MCP cancellation for request 30 after the host journaled the refusal.
+The approved draft and single CLI invocation were preserved on both
+platforms. Both jobs failed their clean native exit assertion and had no
+host EOF or join record. The archive hashes matched forge metadata.
+
+| Platform | Archive ID | Archive SHA-256 | `result.json` SHA-256 |
+| --- | --- | --- | --- |
+| Linux x64 | `17614277621` | `63df7e75b45706de6281e1b2a3ac5dfd2b80ee5ec2c1214a698033c10c4c7138` | `51c880b4adf009732f21870f4a86c1bb99989fa60f6eb3d9187fcd3c43dbb1cc` |
+| Darwin arm64 | `17614922274` | `8f4db75765f258d38c085dd4e5f4498514bef7d18768f083332c2cdd4317bc25` | `0b9ddda7b5fe24ca5b385a50ad3ce63159603f359d3df969ce06897fd960cf1e` |
+
+The [next Ubuntu job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51219741676/job/158206543877)
+at checkout `23c86a15929ff81db5d4c16ac57f9d295c4da841` stopped in the owned
+fake. It observed the notification after the refusal because writing to
+stdio could race with settling approval on loopback. It did not reach the
+original SDK step.

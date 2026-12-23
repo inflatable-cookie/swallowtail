@@ -158,7 +158,7 @@ export function fakeQuery(mutation, carrier) {
       initializationResult: async () => ({ commands: listed.map((name) => ({ name })) }),
       async interrupt() {
         interrupted = true;
-        carrier.interrupt();
+        await carrier.interrupt();
       },
       close: async () => {},
     };

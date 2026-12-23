@@ -272,6 +272,8 @@ for await (const line of input) {
       serverInfo: { name: "lease", version: "1" } });
   } else if (method === "tools/list") {
     send(id, { tools });
+  } else if (method === "ping") {
+    send(id, {});
   } else if (method === "tools/call" && !active.has(id)) {
     const controller = new AbortController();
     const request = params.arguments?.request;

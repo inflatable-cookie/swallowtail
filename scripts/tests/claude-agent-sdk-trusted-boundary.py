@@ -170,12 +170,13 @@ class BoundaryTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "disposable GitHub workflow"):
                     T.case(root, root, root, NODE, "allow", boundary_mode="native")
 
-    def test_target_pair_is_the_frozen_current_identity(self):
-        plan = T.qualification_plan(T.CURRENT_SCOPE)
-        rows = [
-            (row["sdk_version"], row["native_version"]) for row in plan["artifacts"]
-        ]
-        self.assertEqual(rows[-1], (B.SDK_VERSION, "2.1.337"))
+    def test_target_pair_preserves_the_frozen_boundary_identity(self):
+        row = T.boundary_artifact()
+        self.assertEqual(
+            (row["sdk_version"], row["native_version"]), (B.SDK_VERSION, "2.1.337")
+        )
+        self.assertNotIn(row, T.qualification_plan(T.CURRENT_SCOPE)["artifacts"])
+        self.assertEqual(T.qualification_cases(T.CURRENT_SCOPE, B.SDK_VERSION), [])
 
 
 if __name__ == "__main__":

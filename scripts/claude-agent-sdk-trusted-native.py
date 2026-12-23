@@ -20,9 +20,14 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "crates/swallowtail-adapter-claude-agent/tests/fixtures"
 PLAN = FIXTURES / "claude-agent-sdk-native-proof/probe-plan.json"
 PLAN_SHA = "e177a8267f37f8269533ce82fa20ddd89c1784bc0e37cbcf0efdaa15f1e29502"
-CURRENT = FIXTURES / "claude-agent-sdk-0.3.337"
-CURRENT_SHA = "0482a258aa5e9caab8ccb82c3031de6846f4da9b380cc8259a9d48d35d0285eb"
+CURRENT = FIXTURES / "claude-agent-sdk-0.3.356"
+CURRENT_SHA = "fdaf60e3d7d0d3152cf01b7ca95eeebafaa82a3c9376a4b2a272ef0430a3f434"
 CURRENT_SCOPE = "prepared-lifecycle"
+RESUME_CONTROLS = ("0.3.341", "0.3.348", "0.3.356")
+BOUNDARY_IDENTITY = FIXTURES / "claude-agent-sdk-0.3.337/identity.json"
+BOUNDARY_IDENTITY_SHA = (
+    "0482a258aa5e9caab8ccb82c3031de6846f4da9b380cc8259a9d48d35d0285eb"
+)
 CASES = ("allow", "deny", "user-deny", "managed-deny", "cancel", "error")
 WORKSPACE_CASES = ("allow", "deny", "sibling", "restricted")
 WORKSPACE_WORKFLOW = (
@@ -259,13 +264,20 @@ class Peer(http.server.BaseHTTPRequestHandler):
             self.send_error(413)
             return
         body = json.loads(self.rfile.read(length))
-        self.server.requests.append(
-            {
-                "path": self.path,
-                "model": body.get("model"),
-                "messageRoles": [m.get("role") for m in body.get("messages", [])],
-            }
-        )
+        request = {
+            "path": self.path,
+            "model": body.get("model"),
+            "messageRoles": [m.get("role") for m in body.get("messages", [])],
+        }
+        if self.server.case == "resume-control":
+            messages = json.dumps(body.get("messages", []))
+            phase = self.server.resume_phase
+            request.update(
+                phase=phase.read_text() if phase.exists() else "seed",
+                hasSeed="Retain the owned seed transcript marker." in messages,
+                hasPrompt="Report the owned resumed turn." in messages,
+            )
+        self.server.requests.append(request)
         if "count_tokens" in self.path:
             data = b'{"input_tokens":16}'
             self.send_response(200)
@@ -286,10 +298,16 @@ class Peer(http.server.BaseHTTPRequestHandler):
         )
         if self.server.case in ("cancel", "deadline") and not next_turn:
             self.server.stopping.wait(4)
-        continued = next_turn or any(
-            isinstance(message.get("content"), list)
-            and any(part.get("type") == "tool_result" for part in message["content"])
-            for message in body.get("messages", [])
+        continued = (
+            self.server.case == "resume-control"
+            or next_turn
+            or any(
+                isinstance(message.get("content"), list)
+                and any(
+                    part.get("type") == "tool_result" for part in message["content"]
+                )
+                for message in body.get("messages", [])
+            )
         )
         mcp = self.server.case.startswith("mcp-")
         scripted_reply = getattr(self.server, "scripted_reply", None)
@@ -457,6 +475,7 @@ def case(
     )
     server.stopping = threading.Event()
     server.next_turn_marker = root / "next-turn-ready"
+    server.resume_phase = root / "resume-phase"
     thread = threading.Thread(target=server.serve_forever)
     thread.start()
     environment = {
@@ -491,6 +510,8 @@ def case(
         "node": str(node),
         "observer": str(ROOT / "scripts/claude-agent-sdk-trusted-sidecar.mjs"),
         "observation": str(root / "observation.json"),
+        "seedObservation": str(root / "seed-observation.json"),
+        "resumePhase": str(server.resume_phase),
         "ownedFake": owned_fake,
     }
     config_path = root / "case.json"
@@ -609,6 +630,10 @@ def case(
                 ),
                 {},
             )
+        if name == "resume-control":
+            seed_observation = root / "seed-observation.json"
+            if seed_observation.is_file():
+                result["seedObservation"] = json.loads(seed_observation.read_bytes())
         result["driverWaitCode"] = code
         result["driverStderr"] = (root / "stderr.txt").read_text(errors="replace")[
             :32768
@@ -945,13 +970,18 @@ def qualification_plan(scope):
     raise ValueError("unknown trusted proof scope")
 
 
-def qualification_cases(scope, target, version):
+def boundary_artifact():
+    plan = json.loads(checked(BOUNDARY_IDENTITY.read_bytes(), BOUNDARY_IDENTITY_SHA))
+    return next(
+        row for row in plan["artifacts"] if row["sdk_version"] == BOUNDARY.SDK_VERSION
+    )
+
+
+def qualification_cases(scope, version=None):
     if scope == CURRENT_SCOPE:
-        mcp_cases = [("prepared", name, False) for name in ("mcp-allow", "mcp-deny")]
-        if target == "linux-x64":
-            # Run 47849203293 settled the other nine cases per pair on Linux.
-            return mcp_cases
-        cases = (
+        if version == BOUNDARY.SDK_VERSION:
+            return []
+        return (
             [
                 ("prepared", name, False)
                 for name in (
@@ -960,19 +990,18 @@ def qualification_cases(scope, target, version):
                     "user-deny",
                     "managed-deny",
                     "error",
+                    "mcp-allow",
+                    "mcp-deny",
                 )
             ]
-            + mcp_cases
             + [("prepared", name, True) for name in ("deadline", "cancel", "next-turn")]
             + [("sdk-options", "selected-user-deny", False)]
+            + (
+                [("prepared", "resume-control", False)]
+                if version in RESUME_CONTROLS
+                else []
+            )
         )
-        # Darwin job 146816088998 retained these passing observations before
-        # an empty observer file stopped the .325 deny case.
-        if version in ("0.3.323", "0.3.324"):
-            return []
-        if version == "0.3.325":
-            return cases[1:]
-        return cases
     if scope == "historical-lifecycle":
         return [("prepared", n, True) for n in ("deadline", "cancel", "next-turn")]
     return (
@@ -980,6 +1009,82 @@ def qualification_cases(scope, target, version):
         + [("shipped-sidecar", n, False) for n in CASES]
         + [("prepared", n, False) for n in CASES + ("deadline",)]
     )
+
+
+def assert_resume_control(result):
+    if result.get("driverWaitCode") != 0:
+        raise ValueError("resume control driver failed: " + result["driverStderr"])
+    resumed = result["resumedTurn"]
+    if (
+        result.get("terminalStatus") != "Completed"
+        or resumed.get("refusal")
+        != "swallowtail.claude-agent.sdk.resume_account_mismatch"
+    ):
+        raise ValueError(
+            "owned-key resume must refuse at the prepared first-turn check"
+        )
+    checkpoints = (result["seedObservation"], result)
+    init_before_user = []
+    for index, (checkpoint, turn) in enumerate(zip(checkpoints, (result, resumed))):
+        events = checkpoint["events"]
+        spawns = [event for event in events if event["event"] == "spawn"]
+        opens = [
+            i
+            for i, event in enumerate(events)
+            if event.get("command") == "open" and event.get("success") is True
+        ]
+        frames = [
+            i for i, event in enumerate(events) if event["event"] == "native_user_frame"
+        ]
+        inits = [
+            i
+            for i, event in enumerate(events)
+            if event["event"] == "native_init"
+            and event.get("ownedApiKeySource") is True
+        ]
+        args = spawns[0]["args"] if len(spawns) == 1 else []
+        flags = {arg.partition("=")[0] for arg in args}
+        stream_flags = set(zip(args, args[1:]))
+        resumes = [
+            arg
+            for arg in args
+            if arg.startswith("--resume=") and len(arg) > len("--resume=")
+        ]
+        if (
+            not args
+            or len(resumes) != index
+            or not {
+                ("--input-format", "stream-json"),
+                ("--output-format", "stream-json"),
+            }
+            <= stream_flags
+            or flags & {"--allow-account-switch", "--fork-session"}
+            or "CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG" in spawns[0]["envKeys"]
+            or len(opens) != 1
+            or len(frames) != 1
+            or len(inits) != 1
+            or opens[0] >= frames[0]
+            or checkpoint.get("allWaited") is not True
+            or checkpoint.get("children") != 1
+            or turn.get("driverWaitObserved") is not True
+        ):
+            raise ValueError("prepared stream-json seed/resume lifecycle")
+        init_before_user.append(inits[0] < frames[0])
+    requests = result["requests"]
+    if any(row["phase"] == "open" for row in requests) or not any(
+        row["phase"] == "seed" and row["hasSeed"] and not row["hasPrompt"]
+        for row in requests
+    ):
+        raise ValueError("seed/resume dispatch ordering at owned peer")
+    return {
+        "classification": "adapter-refused-owned-api-key-on-first-turn",
+        "refusal": resumed["refusal"],
+        "requests": requests,
+        "seedInitBeforeUserFrame": init_before_user[0],
+        "resumeInitBeforeUserFrame": init_before_user[1],
+        "nativeWaitObserved": True,
+        "driverWaitObserved": True,
+    }
 
 
 def assert_current_prepared(result, row):
@@ -1158,7 +1263,7 @@ def boundary_originals(manifest, results, failures, work):
     results["boundary"] = {
         "sdkVersion": row["sdk_version"],
         "nativeVersion": row["native_version"],
-        "identitySha256": CURRENT_SHA,
+        "identitySha256": BOUNDARY_IDENTITY_SHA,
         "wrapperTarballSha256": row["wrapper_tarball_sha256"],
         "nativeSha256": row["binary_sha256"],
         "cases": [],
@@ -1293,7 +1398,7 @@ def originals(work, inside=False):
         lease_originals(manifest, results, failures, work)
     for row in manifest["tuples"]:
         version = row["sdk_version"]
-        for driver, name, lifecycle in qualification_cases(scope, target, version):
+        for driver, name, lifecycle in qualification_cases(scope, version):
             result = {"case": name, "lifecycle": lifecycle}
             try:
                 result = case(
@@ -1307,9 +1412,14 @@ def originals(work, inside=False):
                     version=version,
                     lifecycle=lifecycle,
                 )
-                assert_case(result, version, driver)
-                if scope == CURRENT_SCOPE and driver == "prepared":
-                    assert_current_prepared(result, row)
+                if name == "resume-control":
+                    # Retain peer observations even when the control fails.
+                    result["resumeControl"] = {"requests": result["requests"]}
+                    result["resumeControl"] = assert_resume_control(result)
+                else:
+                    assert_case(result, version, driver)
+                    if scope == CURRENT_SCOPE and driver == "prepared":
+                        assert_current_prepared(result, row)
             except (OSError, RuntimeError, ValueError) as error:
                 failures.append((version, driver, name, str(error)[:4096]))
             result.update(
@@ -1338,6 +1448,7 @@ def originals(work, inside=False):
                         "sessionCleanupDiagnostic",
                         "driverWaitObserved",
                         "effect",
+                        "resumeControl",
                     )
                     if key in result
                 }
@@ -1375,7 +1486,7 @@ def prepare(work, target, scope):
     artifacts = plan["artifacts"]
     if scope == CURRENT_SCOPE:
         historical = qualification_plan("full")
-        artifacts = [*historical["artifacts"][:1], *artifacts]
+        artifacts = [historical["artifacts"][0], boundary_artifact(), *artifacts]
     for row in artifacts:
         base = work / row["sdk_version"]
         base.mkdir()

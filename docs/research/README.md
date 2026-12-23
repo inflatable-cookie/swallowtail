@@ -26,6 +26,7 @@ alongside the original links; they do not change the recorded findings.
 
 ## Research Records
 
+- [516 Claude Agent SDK 0.3.356 identity](./516-claude-agent-sdk-0-3-356-identity.md) — freezes the current SDK/native hops and examines the account evidence available on prepared stream-json.
 - [515 Codex native workspace context and approval evidence](./515-codex-native-workspace-context.md) — records exact offline Darwin skill discovery, invalidation and instruction provenance, and traces the local command and patch executors behind Contract 013.
 - [514 Claude Agent SDK Trusted Subscription Preflight Classifier](./514-claude-agent-sdk-trusted-subscription-preflight-classifier.md) — prepared-launch auth evidence, native resume protections, and the private open/resume classifier for provider-backed plan auth independent of same-account credits
 - [513 Codex App-Server 0.179.0 Currentness Qualification](./513-codex-app-server-0-179-0-identity.md) — freezes nine published app-server hops, offline lifecycle evidence and the tag-only 0.177.2 exclusion.

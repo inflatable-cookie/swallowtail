@@ -29,7 +29,7 @@ fn package_claim_qualifies_each_published_sdk_hop_in_the_maintained_segment() {
     );
     assert_eq!(claim.latest_qualified(), &version(CLAUDE_AGENT_SDK_VERSION));
     assert_eq!(claim.milestones().len(), 2);
-    for pair in ClaudeAgentSdkPackageNativePair::MAINTAINED {
+    for &pair in ClaudeAgentSdkPackageNativePair::maintained() {
         let patch = pair
             .package_version()
             .strip_prefix("0.3.")
@@ -52,6 +52,10 @@ fn package_claim_qualifies_each_published_sdk_hop_in_the_maintained_segment() {
     for rejected in [
         "0.3.283",
         "0.3.338",
+        "0.3.342",
+        "0.3.343",
+        "0.3.344",
+        "0.3.357",
         "0.3.259-rc.1",
         "0.3.297",
         "0.3.298",
@@ -63,7 +67,7 @@ fn package_claim_qualifies_each_published_sdk_hop_in_the_maintained_segment() {
             "unqualified point {rejected} must be rejected"
         );
     }
-    assert_eq!(claim.exclusions().count(), 4);
+    assert_eq!(claim.exclusions().count(), 8);
     assert!(claude_agent_sdk_package_binding(CLAUDE_AGENT_SDK_VERSION).is_some());
     for value in ["", " 0.3.270", "latest", "0.3.270 "] {
         assert!(claude_agent_sdk_package_binding(value).is_none());
@@ -83,7 +87,7 @@ fn native_and_node_axes_stay_separate_from_the_wrapper_axis() {
         &version(CLAUDE_AGENT_SDK_NATIVE_VERSION)
     );
     assert_eq!(native.milestones().len(), 2);
-    for patch in ClaudeAgentSdkPackageNativePair::MAINTAINED
+    for patch in ClaudeAgentSdkPackageNativePair::maintained()
         .iter()
         .map(|pair| {
             pair.native_version()
@@ -97,11 +101,12 @@ fn native_and_node_axes_stay_separate_from_the_wrapper_axis() {
     // The Claude Code routes sit on the same native version family. Their
     // qualification never transfers here and this one never transfers back.
     for rejected in [
-        "2.1.283", "2.1.338", "2.1.297", "2.1.298", "2.1.313", "2.1.320", "0.3.293",
+        "2.1.283", "2.1.338", "2.1.297", "2.1.298", "2.1.313", "2.1.320", "2.1.342", "2.1.343",
+        "2.1.344", "2.1.357", "0.3.293",
     ] {
         assert!(!native.permits(&version(rejected)));
     }
-    assert_eq!(native.exclusions().count(), 4);
+    assert_eq!(native.exclusions().count(), 8);
     assert!(claude_agent_sdk_native_binding(CLAUDE_AGENT_SDK_NATIVE_VERSION).is_some());
     assert!(claude_agent_sdk_native_binding("2.1").is_none());
 
@@ -140,7 +145,7 @@ fn native_and_node_axes_stay_separate_from_the_wrapper_axis() {
 
 #[test]
 fn package_and_native_points_keep_the_published_coupling() {
-    for pair in ClaudeAgentSdkPackageNativePair::MAINTAINED {
+    for &pair in ClaudeAgentSdkPackageNativePair::maintained() {
         let package = pair.package_version();
         let native = pair.native_version();
         assert!(super::package_native_pair_matches(package, native));
@@ -157,12 +162,12 @@ fn package_and_native_points_keep_the_published_coupling() {
         let native = format!("2.1.{patch}");
         assert!(super::package_native_pair_matches(&package, &native));
         assert!(
-            !ClaudeAgentSdkPackageNativePair::MAINTAINED
+            !ClaudeAgentSdkPackageNativePair::maintained()
                 .iter()
                 .any(|pair| pair.package_version() == package)
         );
         assert!(
-            !ClaudeAgentSdkPackageNativePair::MAINTAINED
+            !ClaudeAgentSdkPackageNativePair::maintained()
                 .iter()
                 .any(|pair| pair.native_version() == native)
         );
@@ -182,7 +187,7 @@ fn default_pair_and_previous_ten_pairs_remain_unchanged() {
         ClaudeAgentSdkPackageNativePair::DEFAULT.native_version(),
         "2.1.293"
     );
-    for (patch, pair) in ClaudeAgentSdkPackageNativePair::MAINTAINED[..10]
+    for (patch, pair) in ClaudeAgentSdkPackageNativePair::maintained()[..10]
         .iter()
         .enumerate()
     {
@@ -266,28 +271,34 @@ fn managed_denial_revision_starts_at_the_proved_native_hop() {
 
 #[test]
 fn the_maintained_table_names_every_pair_once_in_publication_order() {
-    let packages: Vec<&str> = ClaudeAgentSdkPackageNativePair::MAINTAINED
+    let packages: Vec<&str> = ClaudeAgentSdkPackageNativePair::maintained()
         .iter()
         .map(|pair| pair.package_version())
         .collect();
-    assert_eq!(packages.len(), 50, "the maintained window has 50 pairs");
+    assert_eq!(packages.len(), 65, "the maintained window has 65 pairs");
+    let released: [ClaudeAgentSdkPackageNativePair; 50] =
+        ClaudeAgentSdkPackageNativePair::MAINTAINED;
+    assert_eq!(
+        released.as_slice(),
+        &ClaudeAgentSdkPackageNativePair::maintained()[..50]
+    );
     let mut sorted = packages.clone();
     sorted.sort_unstable();
     sorted.dedup();
     assert_eq!(sorted.len(), packages.len(), "no pair repeats");
     assert_eq!(
-        ClaudeAgentSdkPackageNativePair::MAINTAINED[0].package_version(),
+        ClaudeAgentSdkPackageNativePair::maintained()[0].package_version(),
         "0.3.284"
     );
     assert_eq!(
-        ClaudeAgentSdkPackageNativePair::MAINTAINED[49].package_version(),
-        "0.3.337"
+        ClaudeAgentSdkPackageNativePair::maintained()[64].package_version(),
+        "0.3.356"
     );
 }
 
 #[test]
 fn exact_version_lookups_name_only_maintained_pairs() {
-    for pair in ClaudeAgentSdkPackageNativePair::MAINTAINED {
+    for &pair in ClaudeAgentSdkPackageNativePair::maintained() {
         assert_eq!(
             ClaudeAgentSdkPackageNativePair::from_package_version(pair.package_version()),
             Some(pair)

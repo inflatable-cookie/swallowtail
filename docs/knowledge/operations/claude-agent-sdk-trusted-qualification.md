@@ -1,7 +1,8 @@
 # SDK disposable trusted-runner qualification
 
-The [0.3.337 originals](#sdk-0337-originals) qualify 15 additional
-package/native pairs through `0.3.337`/`2.1.337` on Linux x64 and Darwin arm64.
+The [0.3.356 originals](#sdk-03356-originals) qualify the 15 published
+package/native pairs after `0.3.337` through `0.3.356`/`2.1.356` on Linux x64
+and Darwin arm64 for the restricted route.
 
 For the earlier qualification through 0.3.322/2.1.322, Linux x64 and Darwin
 arm64 each passed 100 original cases at
@@ -177,3 +178,40 @@ The authenticated Bovine registered-tool tuple remains scoped to the
 accepted [Research 301](../../research/301-claude-sdk-registered-tool-live-acceptance.md)
 observation. Requalifying it on 0.3.337 requires a separately authorized
 live run.
+
+## SDK 0.3.356 originals
+
+[Research 516](../../research/516-claude-agent-sdk-0-3-356-identity.md) binds
+the 15 published pairs after `0.3.337`. The runner retains the separate `.317`
+workspace and `.337` boundary controls on their frozen identities.
+
+The first [Linux x64 job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51185623377/job/158091237805)
+ran checkout `0c3dc70260e4c88e3c92373394012a22f314feec` against Node
+`22.23.3` in the Trixie network-none container. All 165 restricted
+lifecycle cases passed. The job failed its three supplemental resume cases
+(`.341`, `.348`, `.356`) because the fixture expected completion after
+the prepared adapter's first-turn check returned `resume_account_mismatch`.
+The peer uses a dummy API key and provides no plan-account continuity evidence.
+Artifact `17599669606` has SHA-256
+`600f50a31b02aee62ef043c7f9cd10871c292e664345b540756112a74f647eaa`.
+
+The corrected [Linux x64 job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51190327382/job/158107448737)
+passed 165 restricted lifecycle cases and three owned API-key resume controls at
+`eb6ac4ae537afe13c804cfd13c0f46fdb7118dcc`. All 150 prepared lifecycle
+cases observed native and driver waits with root-only degraded cleanup.
+The [receipt](claude-agent-sdk-trusted-qualification.json) binds the exact
+identity, Node, runner image and artifact. The
+[intermediate Linux job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51188122314/job/158099868699)
+recorded the refusals and waits while failing an assertion that incorrectly
+expected the SDK to emit the resume flag and ID as separate arguments.
+
+The [Darwin arm64 job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51188122314/job/158099867916)
+ran checkout `ed503872a6a1c88cbf455ef417d34875d045deea` and passed the same
+165 restricted lifecycle cases and 150 prepared waits. It failed the same
+split-argument assertion as the intermediate Linux job. Its artifact records
+the actual resume argument, native user frame and init order, typed adapter
+refusal and waits for all three supplemental controls. The failed controls
+lack retained peer request observations. Later implementation changes
+affect the fixture's argument assertion and evidence collection. The
+prepared adapter and shipped sidecar are byte-identical across these proof
+checkouts.

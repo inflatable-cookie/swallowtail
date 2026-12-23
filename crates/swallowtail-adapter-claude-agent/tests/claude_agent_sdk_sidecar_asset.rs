@@ -58,9 +58,9 @@ fn for_each_parallel<T: Sync>(items: &[T], work: impl Fn(usize, &T) + Sync) {
 
 #[test]
 fn all_maintained_pairs_flow_from_prepared_plan_into_the_shipped_sidecar() {
-    assert_eq!(ClaudeAgentSdkPackageNativePair::MAINTAINED.len(), 50);
+    assert_eq!(ClaudeAgentSdkPackageNativePair::maintained().len(), 65);
     for_each_parallel(
-        &ClaudeAgentSdkPackageNativePair::MAINTAINED[..12],
+        &ClaudeAgentSdkPackageNativePair::maintained()[..12],
         |index, &pair| {
             let host_id = swallowtail_core::ExecutionHostId::new(format!(
                 "claude-agent-sdk.fixture.pair-{index}"
@@ -179,16 +179,18 @@ fn retained_v2_pairs_bind_through_the_prepared_facade_and_sidecar() {
 #[test]
 fn new_qualified_pairs_bind_through_the_prepared_facade_and_sidecar() {
     assert_pair_bindings("0.3.323", "0.3.337");
+    assert_pair_bindings("0.3.339", "0.3.356");
 }
 
 fn assert_pair_bindings(first: &str, last: &str) {
-    let pairs = ClaudeAgentSdkPackageNativePair::MAINTAINED;
+    let pairs = ClaudeAgentSdkPackageNativePair::maintained();
     let first = ClaudeAgentSdkPackageNativePair::from_package_version(first)
         .expect("first retained pair is maintained");
     let last = ClaudeAgentSdkPackageNativePair::from_package_version(last)
         .expect("last retained pair is maintained");
     let selected: Vec<_> = pairs
-        .into_iter()
+        .iter()
+        .copied()
         .filter(|pair| (first..=last).contains(pair))
         .collect();
     for_each_parallel(&selected, |_, &pair| {

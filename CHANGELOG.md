@@ -8,6 +8,7 @@ annotated Git tags from the canonical repository.
 ### Changed
 
 - Qualify Codex app-server and its lifecycle through `0.179.0`, excluding tag-only `0.177.2` (Research 513).
+- Extend the restricted Claude Agent SDK package and native windows through `0.3.356`/`2.1.356`, with exact published pairs and explicit gaps (Research 516).
 
 ## [0.10.0] - 2026-12-12
 

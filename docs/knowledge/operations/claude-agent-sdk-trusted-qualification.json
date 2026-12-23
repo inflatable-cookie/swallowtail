@@ -512,5 +512,143 @@
       "wrapperIntegrityMatchesFrozenArtifact": true,
       "githubTag": "v0.3.337"
     }
+  },
+  "currentnessThrough356": {
+    "scope": "Restricted lifecycle and owned API-key resume controls. The resume controls carry no provider-backed account evidence.",
+    "identitySha256": "fdaf60e3d7d0d3152cf01b7ca95eeebafaa82a3c9376a4b2a272ef0430a3f434",
+    "platforms": [
+      {
+        "checkout": "eb6ac4ae537afe13c804cfd13c0f46fdb7118dcc",
+        "workflowContext": "e10b070a24121c26a4ade49763cf28e61f03de0c",
+        "platform": "linux-x64",
+        "hostImage": [
+          "ubuntu26",
+          "20261214.36.1"
+        ],
+        "host": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+        "caseOs": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.41",
+        "node": {
+          "archiveSha256": "df450af89261115ef9f9e3830c3eeb2cc9213b63c720b1af623cb5dcbe2e02de",
+          "binarySha256": "fde6a4bf8d0562f7751d1a2d6cb9b417c4cfe107bbcb0aa3e9a24e125e348f48",
+          "version": "22.23.3"
+        },
+        "restrictedCasesPassed": 165,
+        "preparedCleanup": {
+          "RootCompleted": 150
+        },
+        "preparedTerminal": {
+          "Completed": 105,
+          "ProviderFailed": 15,
+          "TimedOut": 15,
+          "Cancelled": 15
+        },
+        "evidenceBytes": 1402334,
+        "runId": 51190327382,
+        "jobId": 158107448737,
+        "artifactId": 17602433050,
+        "artifactSha256": "8254be1efe24503aa2b7c113b27ec33191455d993a64a1447d87b451beb1de3c",
+        "archiveBytes": 534564,
+        "resumeControls": {
+          "0.3.341": {
+            "refusal": "swallowtail.claude-agent.sdk.resume_account_mismatch",
+            "beforePromptRequests": 0,
+            "resumedRequestsWithHistoryAndPrompt": 1,
+            "nativeInitBeforePromptFrame": false,
+            "nativeWaitObserved": true,
+            "driverWaitObserved": true
+          },
+          "0.3.348": {
+            "refusal": "swallowtail.claude-agent.sdk.resume_account_mismatch",
+            "beforePromptRequests": 0,
+            "resumedRequestsWithHistoryAndPrompt": 1,
+            "nativeInitBeforePromptFrame": false,
+            "nativeWaitObserved": true,
+            "driverWaitObserved": true
+          },
+          "0.3.356": {
+            "refusal": "swallowtail.claude-agent.sdk.resume_account_mismatch",
+            "beforePromptRequests": 0,
+            "resumedRequestsWithHistoryAndPrompt": 1,
+            "nativeInitBeforePromptFrame": false,
+            "nativeWaitObserved": true,
+            "driverWaitObserved": true
+          }
+        }
+      },
+      {
+        "checkout": "ed503872a6a1c88cbf455ef417d34875d045deea",
+        "workflowContext": "8de83d6ad4f230ba3507d89ea71092d80221b1d2",
+        "platform": "darwin-arm64",
+        "hostImage": [
+          "macos15",
+          "20261215.0602.1"
+        ],
+        "host": "macOS-15.8.3-arm64-arm-64bit-Mach-O",
+        "caseOs": "macOS-15.8.3-arm64-arm-64bit-Mach-O",
+        "node": {
+          "archiveSha256": "72d5d8832b41c9d9646197af614ffd751406ea4d215060eb91b98864e1919a3e",
+          "binarySha256": "68f4d07ca49e0500cc135c7e0a445093e228e42e126ac22306d045f0a8c2636b",
+          "version": "22.23.3"
+        },
+        "restrictedCasesPassed": 165,
+        "preparedCleanup": {
+          "RootCompleted": 150
+        },
+        "preparedTerminal": {
+          "Completed": 105,
+          "ProviderFailed": 15,
+          "TimedOut": 15,
+          "Cancelled": 15
+        },
+        "evidenceBytes": 1403688,
+        "runId": 51188122314,
+        "jobId": 158099867916,
+        "artifactId": 17603159641,
+        "artifactSha256": "bf8feaaaf11d0a99393747254f80df5de80035627e38261850f34f99ae9f1012",
+        "archiveBytes": 537552,
+        "resumeControls": {
+          "0.3.341": {
+            "refusal": "swallowtail.claude-agent.sdk.resume_account_mismatch",
+            "nativeInitBeforePromptFrame": false,
+            "nativeWaitObserved": true,
+            "driverWaitObserved": true,
+            "peerObservation": "Unavailable in this failed-control receipt."
+          },
+          "0.3.348": {
+            "refusal": "swallowtail.claude-agent.sdk.resume_account_mismatch",
+            "nativeInitBeforePromptFrame": false,
+            "nativeWaitObserved": true,
+            "driverWaitObserved": true,
+            "peerObservation": "Unavailable in this failed-control receipt."
+          },
+          "0.3.356": {
+            "refusal": "swallowtail.claude-agent.sdk.resume_account_mismatch",
+            "nativeInitBeforePromptFrame": false,
+            "nativeWaitObserved": true,
+            "driverWaitObserved": true,
+            "peerObservation": "Unavailable in this failed-control receipt."
+          }
+        },
+        "failedAssertion": "The resume-control predicate expected a split resume argument. The native observation records the actual --resume=<id> argument."
+      }
+    ],
+    "earlierLinuxAttempts": [
+      {
+        "checkout": "0c3dc70260e4c88e3c92373394012a22f314feec",
+        "runId": 51185623377,
+        "jobId": 158091237805,
+        "artifactId": 17599669606,
+        "artifactSha256": "600f50a31b02aee62ef043c7f9cd10871c292e664345b540756112a74f647eaa",
+        "failedAssertion": "The resume fixture expected completion under the dummy API key."
+      },
+      {
+        "checkout": "ed503872a6a1c88cbf455ef417d34875d045deea",
+        "runId": 51188122314,
+        "jobId": 158099868699,
+        "artifactId": 17601134677,
+        "artifactSha256": "732bebe1b85c66cb53683f790cef61888c1e1ab38cdda47751cc998f60098c4d",
+        "failedAssertion": "The launch assertion expected a split resume argument. Native received a single --resume=<id> argument."
+      }
+    ]
   }
 }

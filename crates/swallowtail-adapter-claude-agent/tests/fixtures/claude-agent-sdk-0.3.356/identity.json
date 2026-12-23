@@ -1,0 +1,764 @@
+{
+  "schema": "swallowtail.claude-agent-sdk.current-identity.v1",
+  "route": "claude-agent.sdk",
+  "observed_utc": "2026-12-22T22:10:08Z",
+  "official_channel": "https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk",
+  "official_latest": "0.3.356",
+  "accepted_base": "0.3.337",
+  "unpublished_sdk_versions": [
+    "0.3.338",
+    "0.3.342",
+    "0.3.343",
+    "0.3.344"
+  ],
+  "artifacts": [
+    {
+      "sdk_version": "0.3.339",
+      "native_version": "2.1.339",
+      "published_utc": "2026-12-07T19:44:32.287Z",
+      "github_release_published_utc": "2026-12-07T21:23:11Z",
+      "wrapper_tarball_sha256": "95441fb71833399a6dfc73baf1ec629b29cfddf7fce0b32d0ef6ff8d38e058f4",
+      "wrapper_tarball_integrity": "sha512-Grlano2302wdhio70BRK/qewOllonRlMZ1xIn0ReRN9r2HaM/FjKb9GwYdbXA6zhLkonNSE5gFIO0qCwz4wbfg==",
+      "native_manifest_commit": "d95a9ebb7064f24ddbddfed2bdb20cce3a84e040",
+      "native_manifest_build_date": "2026-12-07T18:18:00Z",
+      "native_manifest_signature_enforcement": "flag",
+      "node_engine": ">=18.14.0",
+      "sdk_builtin_imports": [
+        "async_hooks",
+        "buffer",
+        "child_process",
+        "crypto",
+        "events",
+        "fs",
+        "fs/promises",
+        "module",
+        "net",
+        "node:fs",
+        "node:module",
+        "node:path",
+        "node:process",
+        "node:util",
+        "os",
+        "path",
+        "readline",
+        "string_decoder",
+        "url",
+        "util"
+      ],
+      "mcp_delivery": "initialize",
+      "platforms": {
+        "darwin-arm64": {
+          "binary_bytes": 307272432,
+          "binary_sha256": "0f3681c1426926c04e2f9355e13cf5770c77ab228842d1e6cb420c95aeda3614",
+          "archive_integrity": "sha512-XGfrRo56N33EgsYIjnmf11rvWBt0K7I3ueJQQfH/0+upc7vEk1w8Kv/rwbTxADRwzLUvMSCLSYpaRwQGWar7nw==",
+          "archive_files": 4
+        },
+        "linux-x64": {
+          "binary_bytes": 294691688,
+          "binary_sha256": "d75a18d2410ad9e4975803acf90135def745fa25a676baf84387265e82254bfe",
+          "archive_integrity": "sha512-aWVU2H0gg4BRB6Ua8KFkSioi5+PEHxzR4dLW0ko8ZROhVgSlmw3Gf8/q6kKKyAzCVI07C9Q5DsV/y8mfZXlTIA==",
+          "archive_files": 4
+        }
+      }
+    },
+    {
+      "sdk_version": "0.3.340",
+      "native_version": "2.1.340",
+      "published_utc": "2026-12-08T20:09:49.410Z",
+      "github_release_published_utc": "2026-12-08T22:05:49Z",
+      "wrapper_tarball_sha256": "323c3c55c01bec825fdec3feeabaeefb130a037ccd6893d8b9a4f670dfcbd5b5",
+      "wrapper_tarball_integrity": "sha512-OAurm24Za35oxmE1MO8K95oEn+FwNwSLLdwALM71qMyHUg5AwdZ4pOPzvwh2XfkfTKMBOP0D/lEXrOArf8BLGA==",
+      "native_manifest_commit": "4272beda8b52e7390826f4992aac9cb4dd467778",
+      "native_manifest_build_date": "2026-12-08T04:48:23Z",
+      "native_manifest_signature_enforcement": "flag",
+      "node_engine": ">=18.14.0",
+      "sdk_builtin_imports": [
+        "async_hooks",
+        "buffer",
+        "child_process",
+        "crypto",
+        "events",
+        "fs",
+        "fs/promises",
+        "module",
+        "net",
+        "node:fs",
+        "node:module",
+        "node:path",
+        "node:process",
+        "node:util",
+        "os",
+        "path",
+        "readline",
+        "string_decoder",
+        "url",
+        "util"
+      ],
+      "mcp_delivery": "initialize",
+      "platforms": {
+        "darwin-arm64": {
+          "binary_bytes": 309636336,
+          "binary_sha256": "20acc3551e32efebaca0a3baba9902a3215545fe0b50fa692de593b3fb31b91f",
+          "archive_integrity": "sha512-TSNaXqH/asaV8aNDXH9wrGMpN9USCOmX6fx0dLLOefR+EDViart0XFsmiIaca67gGZUAhieUYMq/TAI4S3VIjw==",
+          "archive_files": 4
+        },
+        "linux-x64": {
+          "binary_bytes": 296764264,
+          "binary_sha256": "cbb5466c580f0d0dbff671571eba215867736d43af8e7b894446fd4393aac5b4",
+          "archive_integrity": "sha512-iFSVt4yEaybDoc3/GvBwI39I3qyN3BVonILbKoA912GIihSeo9iC1nPL5o9ae77iH2RUKC9hNeQIKyqgfCDliQ==",
+          "archive_files": 4
+        }
+      }
+    },
+    {
+      "sdk_version": "0.3.341",
+      "native_version": "2.1.341",
+      "published_utc": "2026-12-09T18:21:44.667Z",
+      "github_release_published_utc": "2026-12-09T20:25:28Z",
+      "wrapper_tarball_sha256": "e05987035f3a12cf20f45f82e7dcbae2cc79d92fd57c49b1fc10d148a040a13a",
+      "wrapper_tarball_integrity": "sha512-9GtZkaI4F8a9l9PwbpVuVge9APCz60EfLYSHCeVH8QaBq9WYtvPlLRasBFqTrD7MetGCnQQgf0uuHCaFA0n4nA==",
+      "native_manifest_commit": "8712e182138001846793e4b2fac6b2e83460ec9a",
+      "native_manifest_build_date": "2026-12-09T16:24:49Z",
+      "native_manifest_signature_enforcement": "flag",
+      "node_engine": ">=18.14.0",
+      "sdk_builtin_imports": [
+        "async_hooks",
+        "buffer",
+        "child_process",
+        "crypto",
+        "events",
+        "fs",
+        "fs/promises",
+        "module",
+        "net",
+        "node:fs",
+        "node:module",
+        "node:path",
+        "node:process",
+        "node:util",
+        "os",
+        "path",
+        "readline",
+        "string_decoder",
+        "url",
+        "util"
+      ],
+      "mcp_delivery": "initialize",
+      "platforms": {
+        "darwin-arm64": {
+          "binary_bytes": 313691088,
+          "binary_sha256": "d8764aa714ef64a5b11dfc56015586a1c93f9d013444c721a86d9bc8b1fbebcd",
+          "archive_integrity": "sha512-xzdnjz29WjJ1CU2i7RC+CPD1bc2nATAm1nh1hSt+nRJCAFVlf/L9dmdqecDcuAvne0K2jEi1fCoD1adKdPZbfA==",
+          "archive_files": 4
+        },
+        "linux-x64": {
+          "binary_bytes": 300528488,
+          "binary_sha256": "7ed575937424744e244f16560d71438c1f4e77f3d1487b24d153d2750eb4baaa",
+          "archive_integrity": "sha512-7gEHGizE/TRsx8PBGa3IPx0ix+ClA57l/dBkz1SPRvJHsvTZE5ShvmGuyro2uHxgjh3nNZn2/BK4Y+LvwaOdfA==",
+          "archive_files": 4
+        }
+      }
+    },
+    {
+      "sdk_version": "0.3.345",
+      "native_version": "2.1.345",
+      "published_utc": "2026-12-10T19:03:29.983Z",
+      "github_release_published_utc": "2026-12-10T22:04:25Z",
+      "wrapper_tarball_sha256": "bff7cd850854d7f696b312d969ec26f6b8651c17dd443df50b22e2ab669952c7",
+      "wrapper_tarball_integrity": "sha512-Ei0IQf6mDshu2JVHuz6jMRxuNgJME8Ltr/f8vCnzNN38gFGGlIYxeRx/McYDS9fcGtPvjBwvVl9k92cukN7T0Q==",
+      "native_manifest_commit": "7167d16771ed74eb835d477bdd63ccb1682ae2d5",
+      "native_manifest_build_date": "2026-12-10T17:12:06Z",
+      "native_manifest_signature_enforcement": "flag",
+      "node_engine": ">=18.14.0",
+      "sdk_builtin_imports": [
+        "async_hooks",
+        "buffer",
+        "child_process",
+        "crypto",
+        "events",
+        "fs",
+        "fs/promises",
+        "module",
+        "net",
+        "node:fs",
+        "node:module",
+        "node:path",
+        "node:process",
+        "node:util",
+        "os",
+        "path",
+        "readline",
+        "string_decoder",
+        "url",
+        "util"
+      ],
+      "mcp_delivery": "initialize",
+      "platforms": {
+        "darwin-arm64": {
+          "binary_bytes": 317745840,
+          "binary_sha256": "5aa4a299fe6fc9d03003c1e98684b2f27ccb9ebf0f29fd0467e98eacd5ab737c",
+          "archive_integrity": "sha512-JbhBYM07Fr559YQjZ2Hqv9QwsYUsxZaCL84QqMPu+KMfX8RC9BzzbWyB2dKzp7k7nMvoZK0kjJJiTt8T0f2+yw==",
+          "archive_files": 4
+        },
+        "linux-x64": {
+          "binary_bytes": 303960936,
+          "binary_sha256": "ae700e8ead0ca546017716bb07d708b13647de63e0cb9218eed14f3ec59139d6",
+          "archive_integrity": "sha512-FWVNBftMT4ffiMJM5EcpUV/h/Z0bCEwr+1+cZqlqwFbwIwSJ0eA28GaA+bjXq4HEGlKdP/r1Wwru6nJmN5B5SQ==",
+          "archive_files": 4
+        }
+      }
+    },
+    {
+      "sdk_version": "0.3.346",
+      "native_version": "2.1.346",
+      "published_utc": "2026-12-11T18:48:29.482Z",
+      "github_release_published_utc": "2026-12-11T19:54:27Z",
+      "wrapper_tarball_sha256": "979032b723d091843355a0d6474a8526ac897cb14342855c8ed38f18adce51e8",
+      "wrapper_tarball_integrity": "sha512-WLrQu0V0WxareDXVlzk352Cv7Vmuri4GGyUIf1doTs9PfdIuk4zhbN6XzVbrNMJ0KIVIx6te/Fk0QcmPkCx0AQ==",
+      "native_manifest_commit": "196f1b6ab6d552e5b8ada44585a9356eef47b312",
+      "native_manifest_build_date": "2026-12-11T14:23:10Z",
+      "native_manifest_signature_enforcement": "flag",
+      "node_engine": ">=18.14.0",
+      "sdk_builtin_imports": [
+        "async_hooks",
+        "buffer",
+        "child_process",
+        "crypto",
+        "events",
+        "fs",
+        "fs/promises",
+        "module",
+        "net",
+        "node:fs",
+        "node:module",
+        "node:path",
+        "node:process",
+        "node:util",
+        "os",
+        "path",
+        "readline",
+        "string_decoder",
+        "url",
+        "util"
+      ],
+      "mcp_delivery": "initialize",
+      "platforms": {
+        "darwin-arm64": {
+          "binary_bytes": 319535184,
+          "binary_sha256": "65f4f3b6c732e4207d2aec33a56242f7d56174de531c76ac7ac5af402dc62136",
+          "archive_integrity": "sha512-dgpZvJPNB1QwztBSXsibH6nCFCc/XqT5+VI+GFxXle87+dU3HsWCSfA4aRPDkZnNxNBP1JQgnYJPfcNAjhmxLA==",
+          "archive_files": 4
+        },
+        "linux-x64": {
+          "binary_bytes": 305488744,
+          "binary_sha256": "b76dfbed1b73751a5485bb8d44ea15325854909ac82010a77143b6210c220d06",
+          "archive_integrity": "sha512-Ow0f4RksQnKRG1zPh9nevFpmY+fn8Z+VOaHAy6z7AB8TZF7qb0UVSaxrrpBnPcJHdigYEXNr9Q71RRjDQWZ86w==",
+          "archive_files": 4
+        }
+      }
+    },
+    {
+      "sdk_version": "0.3.347",
+      "native_version": "2.1.347",
+      "published_utc": "2026-12-14T17:04:06.446Z",
+      "github_release_published_utc": "2026-12-14T19:55:14Z",
+      "wrapper_tarball_sha256": "469f783cb737cfd21426d060fc75b6da78b5b46350eeb3f88c6bfade4ed57165",
+      "wrapper_tarball_integrity": "sha512-EaFgkFe2yIOnDzmDGwBe0CCRvssdMRg2z674/R1H/iHED3yjXQ16rnIR3IX/ReyhRnIGTzHWkJDdwweiuuIAAw==",
+      "native_manifest_commit": "e75e57a3b8cb34ede2e5d10fdf37139a7a05b283",
+      "native_manifest_build_date": "2026-12-14T08:08:12Z",
+      "native_manifest_signature_enforcement": "flag",
+      "node_engine": ">=18.14.0",
+      "sdk_builtin_imports": [
+        "async_hooks",
+        "buffer",
+        "child_process",
+        "crypto",
+        "events",
+        "fs",
+        "fs/promises",
+        "module",
+        "net",
+        "node:fs",
+        "node:module",
+        "node:path",
+        "node:process",
+        "node:util",
+        "os",
+        "path",
+        "readline",
+        "stream",
+        "string_decoder",
+        "url",
+        "util"
+      ],
+      "mcp_delivery": "initialize",
+      "platforms": {
+        "darwin-arm64": {
+          "binary_bytes": 325017088,
+          "binary_sha256": "5dc9dac5dede526b8c9fc7b8cceebc3c8b731f0bf705ba59b569897412894e57",
+          "archive_integrity": "sha512-2JT7VIgQoncL5WzW41NUqmuMfgMJfXIW36ppspvMm3s/PhyXhxYdO6YIdT9yC81lKDbVEKmH/wmJdwJquP1Opg==",
+          "archive_files": 4
+        },
+        "linux-x64": {
+          "binary_bytes": 313025280,
+          "binary_sha256": "4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9",
+          "archive_integrity": "sha512-t+CTiMVVGnQm0nxAN5Pql87Gq5HaUvlnBGCAYlbfuD9wVyn3/nPnvidKNhfmBXTupkJzzseqYrxxW/W8Jir6Rg==",
+          "archive_files": 4
+        }
+      }
+    },
+    {
+      "sdk_version": "0.3.348",
+      "native_version": "2.1.348",
+      "published_utc": "2026-12-15T17:16:04.516Z",
+      "github_release_published_utc": "2026-12-15T20:05:15Z",
+      "wrapper_tarball_sha256": "fbcf399790ed07fee449557a12030a9fcf41f9d0f7da0221bd5077cefb33f757",
+      "wrapper_tarball_integrity": "sha512-AAZP9mU9n9QK+OxT2EOkEke7tpShD+Bo/S7TA+/+7BADBv4EQw6Co5eFPvqrUNQVZjN0TZhB4+XCaZpE9Dp4zw==",
+      "native_manifest_commit": "e8a32e25ef370755723875a64d0e9df27b102102",
+      "native_manifest_build_date": "2026-12-15T05:06:15Z",
+      "native_manifest_signature_enforcement": "flag",
+      "node_engine": ">=18.14.0",
+      "sdk_builtin_imports": [
+        "async_hooks",
+        "buffer",
+        "child_process",
+        "crypto",
+        "events",
+        "fs",
+        "fs/promises",
+        "module",
+        "net",
+        "node:fs",
+        "node:module",
+        "node:path",
+        "node:process",
+        "node:util",
+        "os",
+        "path",
+        "readline",
+        "stream",
+        "string_decoder",
+        "url",
+        "util"
+      ],
+      "mcp_delivery": "initialize",
+      "platforms": {
+        "darwin-arm64": {
+          "binary_bytes": 327151168,
+          "binary_sha256": "a95db1e78c6bc8c8554f5b88f3db8876b0990f60947bfc394bfd6aab237dedfc",
+          "archive_integrity": "sha512-gfjtGlYeAXv1lqM7T3cSC0GWC3qVFdOd3nj66zCjRBo2PG40WdPZPS6aV+fJD6JdE+e8zKseI57qfVtotC1XYg==",
+          "archive_files": 4
+        },
+        "linux-x64": {
+          "binary_bytes": 314901248,
+          "binary_sha256": "4b9d91c439fe61367d06c797a894a59838b82b8b381425660361cf04cfcc5257",
+          "archive_integrity": "sha512-+ZI80H9r/FPMHdvYJXFK4pEUUFJYoiOPZoQTRuS1X5YailQn7FzvcFvdu5fHJw6OVHduPw3HE8QEPtU8a8nGZA==",
+          "archive_files": 4
+        }
+      }
+    },
+    {
+      "sdk_version": "0.3.349",
+      "native_version": "2.1.349",
+      "published_utc": "2026-12-16T15:21:18.649Z",
+      "github_release_published_utc": "2026-12-16T18:14:34Z",
+      "wrapper_tarball_sha256": "75d7542ef0022b936e1aa62105060806cf02096166faf17a950c898a6a8f0576",
+      "wrapper_tarball_integrity": "sha512-/p2ZEilHS4QD9ZdlQGJ7TDUxaVf2t0DgK4tIzIHI4U/Ei3Lup1xCjMHUh7IzlTkAoJPFoxtQVSo6A3/wkcJNeg==",
+      "native_manifest_commit": "0a2cda7a2a3c4e403a273df1018acb69e09cef04",
+      "native_manifest_build_date": "2026-12-16T03:57:42Z",
+      "native_manifest_signature_enforcement": "flag",
+      "node_engine": ">=18.14.0",
+      "sdk_builtin_imports": [
+        "async_hooks",
+        "buffer",
+        "child_process",
+        "crypto",
+        "events",
+        "fs",
+        "fs/promises",
+        "module",
+        "net",
+        "node:fs",
+        "node:module",
+        "node:path",
+        "node:process",
+        "node:util",
+        "os",
+        "path",
+        "readline",
+        "stream",
+        "string_decoder",
+        "url",
+        "util"
+      ],
+      "mcp_delivery": "initialize",
+      "platforms": {
+        "darwin-arm64": {
+          "binary_bytes": 329482240,
+          "binary_sha256": "772efbb8ed75c3506235e2fcdeb5a2cb823f8dc660971e0f9e6316b36c8b9e5f",
+          "archive_integrity": "sha512-utNk+0+yp3bZJJgCfu4OMlMQpg2NLDjtOUg1NB1zIs/b2r/oeEki89GnYPLZ02QZElQSruCrvwEnpc10tVnWug==",
+          "archive_files": 4
+        },
+        "linux-x64": {
+          "binary_bytes": 316908288,
+          "binary_sha256": "860a4ba3e232a69cc8d1df0870a9475d0b00ababbed4fad692e49f82a8c470c4",
+          "archive_integrity": "sha512-NhtT1KWaVQH+si7cjV3mX+WfpTT5j+zbfLDxgFXYkIznzvaLE+EPgpOZF22RvqCCT7t+/Mnh9ILT4hMlKpvD9w==",
+          "archive_files": 4
+        }
+      }
+    },
+    {
+      "sdk_version": "0.3.350",
+      "native_version": "2.1.350",
+      "published_utc": "2026-12-16T19:17:28.857Z",
+      "github_release_published_utc": "2026-12-16T19:44:39Z",
+      "wrapper_tarball_sha256": "162d0b4544dd77c9da1697e8c8186257c7b4227b535d0a15ea8f905e7f577eca",
+      "wrapper_tarball_integrity": "sha512-x2aY85hiT5vKUV9vBLLQfmmBXbp1Is3Egb6GWvpNZxXL0SRb121lBUECUQye1EJifbyLz71Iw3wZ7oM4CUsCfQ==",
+      "native_manifest_commit": "27c6b57d25942a24946eaf2dab4bd58e088b79c8",
+      "native_manifest_build_date": "2026-12-16T18:01:23Z",
+      "native_manifest_signature_enforcement": "flag",
+      "node_engine": ">=18.14.0",
+      "sdk_builtin_imports": [
+        "async_hooks",
+        "buffer",
+        "child_process",
+        "crypto",
+        "events",
+        "fs",
+        "fs/promises",
+        "module",
+        "net",
+        "node:fs",
+        "node:module",
+        "node:path",
+        "node:process",
+        "node:util",
+        "os",
+        "path",
+        "readline",
+        "stream",
+        "string_decoder",
+        "url",
+        "util"
+      ],
+      "mcp_delivery": "initialize",
+      "platforms": {
+        "darwin-arm64": {
+          "binary_bytes": 329482240,
+          "binary_sha256": "eb81ad4c5b05ceb6a96d090a8ca6e5fb0c70b62c40ebc867340b2959c3e9b2b3",
+          "archive_integrity": "sha512-lwIVWSAqqFKunNovjyOoc3gQra8CHMQguF3waLkuWanIGIxH58eTVjas6ZhpYjghvLwsnSfnpTXlN3tUWtvfCA==",
+          "archive_files": 4
+        },
+        "linux-x64": {
+          "binary_bytes": 316908288,
+          "binary_sha256": "0972bc6401c676049a5cf13e99fa331b4185b96d953bd3e42ea8e0f2ba98703f",
+          "archive_integrity": "sha512-j6hYUxBYq+RPTszb12FFbUg8GtfNEZPd5yAIPIPFUE1g3uuS2JFmF0wwMbc1yWbrsA9BUr2Z8KQVD07t2fEy2w==",
+          "archive_files": 4
+        }
+      }
+    },
+    {
+      "sdk_version": "0.3.351",
+      "native_version": "2.1.351",
+      "published_utc": "2026-12-16T22:48:10.364Z",
+      "github_release_published_utc": "2026-12-16T23:14:59Z",
+      "wrapper_tarball_sha256": "b3ed7b571c7ff4849e84ee72348ee5d42c2d728b09a7c3d33ec97601b7b060ae",
+      "wrapper_tarball_integrity": "sha512-ejOUE4r91ZEwT914EpRVg94TX6NRQ29+iCuRSKSvc/9BKfwW56BCCN7QGTsuJQ0rBVxQAWlKcMwbtfFeq0ISug==",
+      "native_manifest_commit": "f1393792ba7448b6d19914a4a7360999ce2d9e84",
+      "native_manifest_build_date": "2026-12-16T21:58:45Z",
+      "native_manifest_signature_enforcement": "flag",
+      "node_engine": ">=18.14.0",
+      "sdk_builtin_imports": [
+        "async_hooks",
+        "buffer",
+        "child_process",
+        "crypto",
+        "events",
+        "fs",
+        "fs/promises",
+        "module",
+        "net",
+        "node:fs",
+        "node:module",
+        "node:path",
+        "node:process",
+        "node:util",
+        "os",
+        "path",
+        "readline",
+        "stream",
+        "string_decoder",
+        "url",
+        "util"
+      ],
+      "mcp_delivery": "initialize",
+      "platforms": {
+        "darwin-arm64": {
+          "binary_bytes": 329482240,
+          "binary_sha256": "0f19a841eeb28706d4264421655fdf2a456d256ec2f3a154ee7f0bce0171634c",
+          "archive_integrity": "sha512-jmyVpa+v5MkyQmItw2Pl8MTv/Y/E0aGlUxKQEVWc2gW5x4+WiR4FMQSNyRUFxnEl5n+uC1KT+xGM8e4j/mP/sw==",
+          "archive_files": 4
+        },
+        "linux-x64": {
+          "binary_bytes": 316924672,
+          "binary_sha256": "cfd667c3c11e5d8678bc2230a69553bd3941332fb163b201dca7187584440850",
+          "archive_integrity": "sha512-FLkNYsTqRi3B8G1L06krRT3sonBG8wdZUpOYRGJCNI+0brH0AUgrCP1YS3yDbip/NCEGRGDgFIKuF2cvprRHcQ==",
+          "archive_files": 4
+        }
+      }
+    },
+    {
+      "sdk_version": "0.3.352",
+      "native_version": "2.1.352",
+      "published_utc": "2026-12-17T15:29:52.711Z",
+      "github_release_published_utc": "2026-12-17T18:34:33Z",
+      "wrapper_tarball_sha256": "0f2bb5cbd896f27b81e5487d437542e7e6a8e65f4f8c0e119092fc0a9bd96ffb",
+      "wrapper_tarball_integrity": "sha512-d6P/2pzTa4/RVYmyrPeWpa7fkroI2liXaSu48NxJlRDfC4NcCaU5rutWjGGYVRVSrwHkUukEsTehLwxA4pGF9A==",
+      "native_manifest_commit": "123a529f7471a9db5873bcac0e7d7b3e5e95eb5f",
+      "native_manifest_build_date": "2026-12-17T02:54:36Z",
+      "native_manifest_signature_enforcement": "flag",
+      "node_engine": ">=18.14.0",
+      "sdk_builtin_imports": [
+        "async_hooks",
+        "buffer",
+        "child_process",
+        "crypto",
+        "events",
+        "fs",
+        "fs/promises",
+        "module",
+        "net",
+        "node:fs",
+        "node:module",
+        "node:path",
+        "node:process",
+        "node:util",
+        "os",
+        "path",
+        "readline",
+        "stream",
+        "string_decoder",
+        "url",
+        "util"
+      ],
+      "mcp_delivery": "initialize",
+      "platforms": {
+        "darwin-arm64": {
+          "binary_bytes": 332306800,
+          "binary_sha256": "366bea1a9845844a54b928f99fb746a1c1924c3eaceac684b9f601e7a65d5148",
+          "archive_integrity": "sha512-zBR8+aMjWpYq0aJl3xFJ8yiqDPmXfaVRq7lhuUsutaXygEmOa8GqO00J/GHYuxdwNxXEPk5VlyyXUNtymM8xUg==",
+          "archive_files": 4
+        },
+        "linux-x64": {
+          "binary_bytes": 319918768,
+          "binary_sha256": "8bc94a846d365351c589c3e249b3c15de0f4fa7b17e32b903ad137d9cfdfa2fa",
+          "archive_integrity": "sha512-4sZOb2EB3hO+gFIhOHinJ2QpwdlwivA5XnTbGJycJeL8fDZxI+EmzWfc3D7Gb/CGhlvzbXCsc9apqBUigAaWWA==",
+          "archive_files": 4
+        }
+      }
+    },
+    {
+      "sdk_version": "0.3.353",
+      "native_version": "2.1.353",
+      "published_utc": "2026-12-18T17:39:32.895Z",
+      "github_release_published_utc": "2026-12-18T20:34:24Z",
+      "wrapper_tarball_sha256": "527dc148ac115408d8cfbeb6228251c518fe079b40c90867eac312afda347106",
+      "wrapper_tarball_integrity": "sha512-hdFaGUX33nWSO+jr3wkwv48JOYfmWsyetA6u6HB5P9ig925ImL1qh613YZDW0Ut/dF5Qi1MX9kyrYA5s/fJ6qw==",
+      "native_manifest_commit": "c527e08953daee386c290c6c250e73f85b9cdb09",
+      "native_manifest_build_date": "2026-12-18T06:45:32Z",
+      "native_manifest_signature_enforcement": "flag",
+      "node_engine": ">=18.14.0",
+      "sdk_builtin_imports": [
+        "async_hooks",
+        "buffer",
+        "child_process",
+        "crypto",
+        "events",
+        "fs",
+        "fs/promises",
+        "module",
+        "net",
+        "node:fs",
+        "node:module",
+        "node:path",
+        "node:process",
+        "node:util",
+        "os",
+        "path",
+        "readline",
+        "stream",
+        "string_decoder",
+        "url",
+        "util"
+      ],
+      "mcp_delivery": "initialize",
+      "platforms": {
+        "darwin-arm64": {
+          "binary_bytes": 337297328,
+          "binary_sha256": "c4b5965ddbc5a048f030e4a4ffc7afe572c85de113ecaf26f1ed1dbe2b125de5",
+          "archive_integrity": "sha512-PrZoJvdaWRwgDa/9bxAuXzeuYWcK4p833K5q9q9ESGD6MXEgEnwzNzgLdzQS6nZE+t67Dh8i6Gi2GZDd9+DlCg==",
+          "archive_files": 4
+        },
+        "linux-x64": {
+          "binary_bytes": 324371120,
+          "binary_sha256": "6c8bbf41f69362e84ab62bfc261cd6d191de8c8c004fe4c4a93774e4c08df399",
+          "archive_integrity": "sha512-AF7R6OtP+8PDb9+NomBUjWR32hPpbZyKaSDd5ZKqEbtfV8K8SAxZvKqyeOE7bfO+G9TwkNmjZDhuLjqzllS5Mw==",
+          "archive_files": 4
+        }
+      }
+    },
+    {
+      "sdk_version": "0.3.354",
+      "native_version": "2.1.354",
+      "published_utc": "2026-12-21T18:19:03.304Z",
+      "github_release_published_utc": "2026-12-21T19:34:37Z",
+      "wrapper_tarball_sha256": "9014356a67a823cc58fb6eed035388fbd9c7aa8bfa82710b715b2ed10f4d25a8",
+      "wrapper_tarball_integrity": "sha512-9lk05vJUrtQyb0O/iGxMuKXc6gOdb0oeqO1VJ5KlahWN9gez7NziMxHI4ktzptQLwPZ2GknYTCNRd4CC4BWeKg==",
+      "native_manifest_commit": "953b9dcc1f3e9f855ae1ace54305cac95e733823",
+      "native_manifest_build_date": "2026-12-21T04:14:40Z",
+      "native_manifest_signature_enforcement": "flag",
+      "node_engine": ">=18.14.0",
+      "sdk_builtin_imports": [
+        "async_hooks",
+        "buffer",
+        "child_process",
+        "crypto",
+        "events",
+        "fs",
+        "fs/promises",
+        "module",
+        "net",
+        "node:fs",
+        "node:module",
+        "node:path",
+        "node:process",
+        "node:util",
+        "os",
+        "path",
+        "readline",
+        "stream",
+        "stream/promises",
+        "string_decoder",
+        "url",
+        "util"
+      ],
+      "mcp_delivery": "initialize",
+      "platforms": {
+        "darwin-arm64": {
+          "binary_bytes": 339628400,
+          "binary_sha256": "249230c523fc20284f09e5f944511769cc4662a0e5799b37dbe545bd8d887618",
+          "archive_integrity": "sha512-wk7N+gGWy1ffNljaoHDk6VVg+xypvHz9mzkL7xy23hv6Ihs3cGQOpxGV4Gy0lwUqhKaMtLRrIuTC6QtNHhVkCg==",
+          "archive_files": 4
+        },
+        "linux-x64": {
+          "binary_bytes": 326361776,
+          "binary_sha256": "90de4f327e39b750d9592f5c5254b398f43b5dbc6faa91dc688b7006966ed7e5",
+          "archive_integrity": "sha512-Dv0LNd5ZGu7gWVYJfYfEvtZjcem+LZMc729cNMt3HazWuWOXDqkyTQ/j87IGvnTmf1CCe8P6T8AN1CRTREClcA==",
+          "archive_files": 4
+        }
+      }
+    },
+    {
+      "sdk_version": "0.3.355",
+      "native_version": "2.1.355",
+      "published_utc": "2026-12-22T05:45:37.592Z",
+      "github_release_published_utc": "2026-12-22T05:55:10Z",
+      "wrapper_tarball_sha256": "0419b3880b0f8d21e85c49b691326581dd4aa95a19034843dc7fb2cde44f9fdd",
+      "wrapper_tarball_integrity": "sha512-17eq37sz6AMnrKjmIcFA840LZX6lUFTYk2NGNtoKPH9zwTeKXs7GkROWNV7lpC8ipIfGERQ/ZhNA8YwKsyfyxQ==",
+      "native_manifest_commit": "19164ba72eec79de40fc30ae8e6ecc23bb2584a9",
+      "native_manifest_build_date": "2026-12-22T02:55:04Z",
+      "native_manifest_signature_enforcement": "flag",
+      "node_engine": ">=18.14.0",
+      "sdk_builtin_imports": [
+        "async_hooks",
+        "buffer",
+        "child_process",
+        "crypto",
+        "events",
+        "fs",
+        "fs/promises",
+        "module",
+        "net",
+        "node:fs",
+        "node:module",
+        "node:path",
+        "node:process",
+        "node:util",
+        "os",
+        "path",
+        "readline",
+        "stream",
+        "stream/promises",
+        "string_decoder",
+        "url",
+        "util"
+      ],
+      "mcp_delivery": "initialize",
+      "platforms": {
+        "darwin-arm64": {
+          "binary_bytes": 339611984,
+          "binary_sha256": "6242fc4c883d615fa49ad051efe64b5879bc8d580252cf5e85ebb6860ee64853",
+          "archive_integrity": "sha512-QSh2J//lY2glxWW7OZrlDVuOgD1uoZkofdz8qsmFEMGHgyuJzR/ulPp9qngD43EotkRbdiPqywRLHqZmBvtGjA==",
+          "archive_files": 4
+        },
+        "linux-x64": {
+          "binary_bytes": 326361776,
+          "binary_sha256": "74c5538dddbdbacc701f55ada9b49f5b28790929678fcefe7e2e0c0331e48eb2",
+          "archive_integrity": "sha512-BAY9OFThLVV2U+m1PLFkYsOiifrV83pM5zBfANZ8GPKkTyyKGG0gOb1tJLhJvYdosL0AlkjwQ8zkmdLvk8YAEg==",
+          "archive_files": 4
+        }
+      }
+    },
+    {
+      "sdk_version": "0.3.356",
+      "native_version": "2.1.356",
+      "published_utc": "2026-12-22T18:41:53.230Z",
+      "github_release_published_utc": "2026-12-22T18:44:32Z",
+      "wrapper_tarball_sha256": "804b1768c44f9023a7ed0b966f784ebc0a652a5485b88abe01415f469b01d5c8",
+      "wrapper_tarball_integrity": "sha512-bklWFtQNAgtB0ugbsD26PPWIdPSSZ/MErVbVgeQFtErEfYbBE9rl5U/Y0+9iCcBqPn7jDSUgQexOOsnXMbGa9Q==",
+      "native_manifest_commit": "b55ff562840c07769992b38a08052e3e8a139194",
+      "native_manifest_build_date": "2026-12-22T17:05:25Z",
+      "native_manifest_signature_enforcement": "flag",
+      "node_engine": ">=18.14.0",
+      "sdk_builtin_imports": [
+        "async_hooks",
+        "buffer",
+        "child_process",
+        "crypto",
+        "events",
+        "fs",
+        "fs/promises",
+        "module",
+        "net",
+        "node:fs",
+        "node:module",
+        "node:path",
+        "node:process",
+        "node:util",
+        "os",
+        "path",
+        "readline",
+        "stream",
+        "stream/promises",
+        "string_decoder",
+        "url",
+        "util"
+      ],
+      "mcp_delivery": "initialize",
+      "platforms": {
+        "darwin-arm64": {
+          "binary_bytes": 339644816,
+          "binary_sha256": "6e3536ff43e92a74117c7cd83fabdcbc48e9cabdc95eec742eb73c231e262f7d",
+          "archive_integrity": "sha512-maoAptw+c01NCOR/JxxNGipuG/nmvWhGfIse235kaOA8xrxLW7w3qIEX7oVgwfglm9fh3bZcNfNCnUjT+ZWKKA==",
+          "archive_files": 4
+        },
+        "linux-x64": {
+          "binary_bytes": 326394544,
+          "binary_sha256": "556830751c7013615cc6a1effdffc6fa8b6f7e851ac618426c58cc319fff68bc",
+          "archive_integrity": "sha512-YQTshgRMBBpErgW6Niz1q5j/a2P59CQcAkjoROyzIujxnuA1r/UVSwzCEe9+ujFWBNi++W/6E8rT/UMXYQpdoQ==",
+          "archive_files": 4
+        }
+      }
+    }
+  ]
+}

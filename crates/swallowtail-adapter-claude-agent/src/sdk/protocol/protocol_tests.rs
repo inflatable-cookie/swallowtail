@@ -119,7 +119,7 @@ fn historical_v1_corpus_identity_stays_frozen_while_sidecar_map_extends() {
     );
     assert_eq!(protocol["package_baseline"], "0.3.284");
     assert_eq!(protocol["native_baseline"], "2.1.284");
-    let maintained_pairs: Vec<_> = ClaudeAgentSdkPackageNativePair::MAINTAINED[..10]
+    let maintained_pairs: Vec<_> = ClaudeAgentSdkPackageNativePair::maintained()[..10]
         .iter()
         .map(|pair| {
             serde_json::json!({
@@ -158,7 +158,7 @@ fn historical_v1_corpus_identity_stays_frozen_while_sidecar_map_extends() {
             "sidecar source must carry {expected}"
         );
     }
-    for pair in ClaudeAgentSdkPackageNativePair::MAINTAINED {
+    for &pair in ClaudeAgentSdkPackageNativePair::maintained() {
         assert!(
             CLAUDE_AGENT_SDK_SIDECAR_SOURCE.contains(pair.package_version()),
             "sidecar pair map must retain {}",

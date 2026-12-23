@@ -183,7 +183,7 @@ fn the_plan_keeps_original_execution_disabled_behind_an_explicit_authority() {
 
 #[test]
 fn the_prepared_driver_and_sidecar_admit_only_qualified_pairs() {
-    let maintained: Vec<&str> = ClaudeAgentSdkPackageNativePair::MAINTAINED
+    let maintained: Vec<&str> = ClaudeAgentSdkPackageNativePair::maintained()
         .iter()
         .map(|pair| pair.package_version())
         .collect();
@@ -195,8 +195,8 @@ fn the_prepared_driver_and_sidecar_admit_only_qualified_pairs() {
         );
     }
 
-    // The sidecar enforces the same ceiling: the next unqualified hop fails
-    // before the SDK module loads and before any native process starts.
+    // An unpublished hop inside the window fails before the SDK module
+    // loads and before any native process starts.
     let mut sidecar = NativeProofFixture::start(&FixtureOptions::new("ok", "0.3.338", "2.1.338"));
     let cwd = sidecar.sidecar().cwd();
     let refusal = sidecar.sidecar().command(
@@ -222,10 +222,7 @@ fn the_prepared_driver_and_sidecar_admit_only_qualified_pairs() {
 fn the_prepared_driver_launch_reaches_the_real_sidecar_and_native_wire() {
     let host_id = swallowtail_core::ExecutionHostId::new("claude-agent-sdk.native-proof.driver")
         .expect("fixture host id is valid");
-    let pair = ClaudeAgentSdkPackageNativePair::MAINTAINED
-        .iter()
-        .copied()
-        .find(|pair| pair.package_version() == ACCEPTED_SDK)
+    let pair = ClaudeAgentSdkPackageNativePair::from_package_version(ACCEPTED_SDK)
         .expect("the accepted pair is maintained");
     let prepared = prepare_claude_agent_sdk_session(
         preparation(host_id.clone()).with_package_native_pair(pair),

@@ -4,8 +4,8 @@
 //! manifest, the approved Node runtime, the private sidecar wire, and the
 //! source-tagged sidecar revision. The package/native axes retain their
 //! baselines and claim IDs while extending across every published hop through
-//! `0.3.337`; the unpublished `0.3.297`, `0.3.298`, `0.3.313`, and `0.3.320` points (and
-//! their native mirrors) are explicit claim exclusions, so they assess
+//! `0.3.356`. Publications missing an exact SDK pair are explicit claim
+//! exclusions on both axes, so they assess
 //! incompatible on the claims themselves. The independent Node axis is
 //! maintained through `22.23.3` (Research 387). Wire and sidecar source stay
 //! exact. Package/native versions are checked together; no Claude Code or ACP
@@ -41,7 +41,7 @@ pub const CLAUDE_AGENT_SDK_SIDECAR_AXIS: &str = "claude-agent.sdk.sidecar";
 /// The package and native axes are independently bound in the preflight plan,
 /// while this closed set ensures that only an artifact-backed coupled pair can
 /// be selected for preparation. A pair is one row of the static
-/// [`MAINTAINED_PAIRS`](ClaudeAgentSdkPackageNativePair::MAINTAINED) table, so
+/// [maintained table](ClaudeAgentSdkPackageNativePair::maintained), so
 /// extending the window is one table row rather than one variant plus two
 /// parallel `match` blocks.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -55,10 +55,9 @@ struct PairVersions {
 
 /// Every artifact-backed coupled pair, ordered by publication.
 ///
-/// The unpublished `0.3.297`, `0.3.298`, `0.3.313`, and `0.3.320` points are
-/// absent, so they are not maintained pairs even though their patch numbers
-/// would satisfy the coupling predicate.
-const MAINTAINED_PAIRS: [PairVersions; 50] = [
+/// Unpublished SDK points are absent even when the native patch exists
+/// on another route.
+const MAINTAINED_PAIRS: [PairVersions; 65] = [
     PairVersions {
         package: "0.3.284",
         native: "2.1.284",
@@ -259,20 +258,90 @@ const MAINTAINED_PAIRS: [PairVersions; 50] = [
         package: "0.3.337",
         native: "2.1.337",
     },
+    PairVersions {
+        package: "0.3.339",
+        native: "2.1.339",
+    },
+    PairVersions {
+        package: "0.3.340",
+        native: "2.1.340",
+    },
+    PairVersions {
+        package: "0.3.341",
+        native: "2.1.341",
+    },
+    PairVersions {
+        package: "0.3.345",
+        native: "2.1.345",
+    },
+    PairVersions {
+        package: "0.3.346",
+        native: "2.1.346",
+    },
+    PairVersions {
+        package: "0.3.347",
+        native: "2.1.347",
+    },
+    PairVersions {
+        package: "0.3.348",
+        native: "2.1.348",
+    },
+    PairVersions {
+        package: "0.3.349",
+        native: "2.1.349",
+    },
+    PairVersions {
+        package: "0.3.350",
+        native: "2.1.350",
+    },
+    PairVersions {
+        package: "0.3.351",
+        native: "2.1.351",
+    },
+    PairVersions {
+        package: "0.3.352",
+        native: "2.1.352",
+    },
+    PairVersions {
+        package: "0.3.353",
+        native: "2.1.353",
+    },
+    PairVersions {
+        package: "0.3.354",
+        native: "2.1.354",
+    },
+    PairVersions {
+        package: "0.3.355",
+        native: "2.1.355",
+    },
+    PairVersions {
+        package: "0.3.356",
+        native: "2.1.356",
+    },
 ];
 
 impl ClaudeAgentSdkPackageNativePair {
     /// The unchanged default selected by [`ClaudeAgentSdkSessionPreparation`](crate::sdk::ClaudeAgentSdkSessionPreparation).
     pub const DEFAULT: Self = Self(9);
 
-    /// Every maintained coupled pair, ordered by publication. The
-    /// unpublished `0.3.297`, `0.3.298`, `0.3.313` and `0.3.320` points are absent.
-    pub const MAINTAINED: [Self; MAINTAINED_PAIRS.len()] = {
-        // Every index must fit the `u8` ordinal.
-        assert!(MAINTAINED_PAIRS.len() <= 256);
-        let mut pairs = [Self(0); MAINTAINED_PAIRS.len()];
+    /// Released array of the 50 coupled pairs through SDK `0.3.337`.
+    ///
+    /// Use [`Self::maintained`] to enumerate the current window.
+    pub const MAINTAINED: [Self; 50] = Self::pair_ids();
+
+    /// Every maintained coupled pair, ordered by publication.
+    #[must_use]
+    pub const fn maintained() -> &'static [Self] {
+        const PAIRS: [ClaudeAgentSdkPackageNativePair; MAINTAINED_PAIRS.len()] =
+            ClaudeAgentSdkPackageNativePair::pair_ids();
+        &PAIRS
+    }
+
+    const fn pair_ids<const COUNT: usize>() -> [Self; COUNT] {
+        assert!(COUNT <= MAINTAINED_PAIRS.len() && COUNT <= 256);
+        let mut pairs = [Self(0); COUNT];
         let mut index = 0;
-        while index < MAINTAINED_PAIRS.len() {
+        while index < COUNT {
             #[expect(
                 clippy::cast_possible_truncation,
                 reason = "the assertion above bounds the index below 256"
@@ -282,13 +351,14 @@ impl ClaudeAgentSdkPackageNativePair {
             index += 1;
         }
         pairs
-    };
+    }
 
     /// Returns the maintained pair that carries `package`, when one exists.
     #[must_use]
     pub fn from_package_version(package: &str) -> Option<Self> {
-        Self::MAINTAINED
-            .into_iter()
+        Self::maintained()
+            .iter()
+            .copied()
             .find(|pair| pair.package_version() == package)
     }
 
@@ -315,9 +385,13 @@ impl ClaudeAgentSdkPackageNativePair {
 const CLAUDE_AGENT_SDK_NODE_BASELINE: &str = "22.23.2";
 
 /// Unpublished stables inside the coupled package window (Research 472).
-const SDK_PACKAGE_UNPUBLISHED_GAPS: &[&str] = &["0.3.297", "0.3.298", "0.3.313", "0.3.320"];
+const SDK_PACKAGE_UNPUBLISHED_GAPS: &[&str] = &[
+    "0.3.297", "0.3.298", "0.3.313", "0.3.320", "0.3.338", "0.3.342", "0.3.343", "0.3.344",
+];
 /// Unpublished stables inside the coupled native window (Research 472).
-const SDK_NATIVE_UNPUBLISHED_GAPS: &[&str] = &["2.1.297", "2.1.298", "2.1.313", "2.1.320"];
+const SDK_NATIVE_UNPUBLISHED_GAPS: &[&str] = &[
+    "2.1.297", "2.1.298", "2.1.313", "2.1.320", "2.1.338", "2.1.342", "2.1.343", "2.1.344",
+];
 
 /// Parses one static unpublished-gap version for claim construction. The
 /// indirection keeps `InterfaceVersion::new` calls literal at their other
@@ -555,7 +629,7 @@ fn package_native_pair_matches(package: &str, native: &str) -> bool {
 }
 
 pub(crate) fn preparation_pair_is_qualified(pair: ClaudeAgentSdkPackageNativePair) -> bool {
-    if !ClaudeAgentSdkPackageNativePair::MAINTAINED.contains(&pair) {
+    if !ClaudeAgentSdkPackageNativePair::maintained().contains(&pair) {
         return false;
     }
     let Some(package) = InterfaceVersion::new(pair.package_version()).ok() else {

@@ -16,6 +16,42 @@ SPEC.loader.exec_module(T)
 
 
 class TurnIsolationTests(unittest.TestCase):
+    def test_owned_turn_progress(self):
+        with tempfile.TemporaryDirectory(prefix="trusted-turn-progress-") as temp:
+            root = Path(temp).resolve()
+            row = {
+                "sdk": str(root / "absent-sdk"),
+                "native": str(root / "absent-native"),
+            }
+            receipt = T.TURN_ISOLATION.run(
+                T.case, root, row, Path(shutil.which("node")), "fake", progress=True
+            )
+        self.assertNotIn("failure", receipt, receipt.get("failure"))
+
+        gate = next(
+            req["firstTextGate"]
+            for req in receipt["workspaceRequests"]
+            if "firstTextGate" in req
+        )
+        gate["outcome"] = "timed-out"
+        with self.assertRaisesRegex(ValueError, "first visible delta"):
+            T.TURN_ISOLATION.assert_turn_progress(receipt, "fake")
+        gate["outcome"] = "released"
+
+        events = receipt["events"]
+        first_text = next(event for event in events if event["stage"] == "sdk-text")
+        with self.assertRaisesRegex(ValueError, "exact chunk order"):
+            T.TURN_ISOLATION.assert_turn_progress(
+                {**receipt, "events": [*events, first_text]}, "fake"
+            )
+        pending = next(
+            event for event in events if event["stage"] == "awaiting-decision"
+        )
+        events.remove(pending)
+        events.insert(0, pending)
+        with self.assertRaisesRegex(ValueError, "ordered stream identity"):
+            T.TURN_ISOLATION.assert_turn_progress(receipt, "fake")
+
     def test_owned_turn_isolation_and_negative_mutations(self):
         with tempfile.TemporaryDirectory(prefix="trusted-turn-isolation-") as temp:
             root = Path(temp).resolve()

@@ -497,6 +497,47 @@ table exhaustion against the real host process.
   observations run only through the existing disposable hosted loopback
   workflow (`sdk240-trusted-native.yml`).
 
+### Incremental text and tool progress on isolated turns
+
+Task 468 adds a separate run of the #464 fixture with
+`includePartialMessages: true` on its private SDK queries. The loopback peer
+flushes the first text delta of the draft, resumed revision, and resumed
+denial, then holds the rest of that response for up to eight seconds. The
+peer releases the remaining frames only after the display projection
+acknowledges the first delta or the gate expires. Qualification requires a
+successful acknowledgement in each turn. The rest of the stream supplies
+another text fragment, a tool identity with fragmented input, and distinct
+text after the tool result.
+
+The receipt records SDK observations and host journal entries in arrival
+order. SDK partial events supply assistant text and tool identity. The host
+supplies the pending approval, decision, effect or refusal. The SDK user
+message supplies the correlated tool result, and the SDK result owns turn
+terminal. A denied call still has an SDK tool result and a terminal, with
+no host effect. The display accepts text only from active, top-level partial
+messages in its bound query and ignores complete assistant snapshots for
+display. Exact per-turn text digests and byte counts detect duplicate
+snapshots, missing fragments and replayed text on resume. The receipt keeps
+tool arguments, tool result content, and reasoning out of the display trace.
+
+Owned-fake cases exercise resumed and cancelled generations, repeated and
+foreign frames, hidden reasoning, and truncation at a valid UTF-8 boundary.
+Those cases supply fixture evidence only. The frozen originals run through
+the existing disposable hosted loopback workflow after the owned fake and
+the unmodified #464 controls.
+
+The current prepared SDK route selects `includePartialMessages: false`.
+Its sidecar maps `stream_event` to generic progress, projects assistant
+text from complete messages, and projects tool identity and result from
+assistant and user messages. Incremental display on that route would require
+an explicit partial-message profile under
+[Contract 044](../contracts/044-observable-agent-activity-and-disclosure.md),
+with turn-scoped content correlation and duplicate suppression when a
+completed snapshot arrives. Pending permission and observed effects need
+their own host evidence under the same activity identity. Registered-tool
+resume has the separate attachment and retirement prerequisites below.
+The account gate continues to refuse this selection.
+
 ### Prepared Rust registered-tool resume refusal
 
 Task 465 transfers the opening and retirement sequence to the restricted

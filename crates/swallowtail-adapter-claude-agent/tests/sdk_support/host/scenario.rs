@@ -167,6 +167,8 @@ pub(crate) enum SdkScenario {
     /// carrier tool. The turn ends only after the host answers that callback,
     /// so approval and denial both pass through the facade's callback exchange.
     RegisteredToolAdmission,
+    /// Registered admission with manually staged MCP traffic and terminals.
+    RegisteredToolInterrupt,
     /// Fills the bounded semantic event buffer to exact capacity (256) before
     /// `OutputAvailable` in `finish` overflows it.
     SemanticOverflowOnOutputAvailable,

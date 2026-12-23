@@ -53,7 +53,7 @@ fn fixture_usage(query_number: u64) -> Value {
     })
 }
 
-fn turn_ended_record(failed: bool, query_number: u64) -> Value {
+pub(super) fn turn_ended_record(failed: bool, query_number: u64) -> Value {
     let mut result_field_presence = serde_json::Map::new();
     for field in super::super::capture::SDK_RESULT_FIELD_NAMES {
         result_field_presence.insert(
@@ -320,7 +320,8 @@ fn open(scenario: SdkScenario, state: &mut ProcessState, id: &str, params: &Valu
         }
         SdkScenario::McpConnected
         | SdkScenario::McpAdmission
-        | SdkScenario::RegisteredToolAdmission => {
+        | SdkScenario::RegisteredToolAdmission
+        | SdkScenario::RegisteredToolInterrupt => {
             data["mcpServerStatus"] = mcp_status_echo(params, "connected", None);
         }
         SdkScenario::McpOptionalFail => {
@@ -531,7 +532,7 @@ fn query(scenario: SdkScenario, state: &mut ProcessState, id: &str) {
                        "toolName": "mcp__fixture__search"}),
             );
         }
-        SdkScenario::RegisteredToolAdmission => {
+        SdkScenario::RegisteredToolAdmission | SdkScenario::RegisteredToolInterrupt => {
             push(
                 state,
                 json!({"type": "callback", "id": format!("cb-{query_number}"),

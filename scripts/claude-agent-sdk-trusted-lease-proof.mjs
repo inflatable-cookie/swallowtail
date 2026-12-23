@@ -515,11 +515,11 @@ function canonicalJson(value) {
 
 // Private verifier for host-bound tool-call correlation. Never relies on
 // arrival order, current turn, argument equality, model-authored IDs alone,
-// or disclosure of any lease bearer.
+// or disclosure of any lease bearer. Turn transitions revoke prior bindings
+// explicitly; identity comes solely from the host-minted single-use handle.
 class PrivateCorrelationVerifier {
   #lease;
   #bearer;
-  #activeTurn = null;
   #bindings = new Map();
   #mintedIds = [];
 
@@ -528,15 +528,15 @@ class PrivateCorrelationVerifier {
     this.#bearer = "private-lease-bearer-" + randomBytes(24).toString("hex");
   }
 
-  beginTurn(turnId) {
+  revokeTurn(turnId) {
     for (const binding of this.#bindings.values()) {
-      if (binding.state === "active") binding.state = "revoked";
+      if (binding.turnId === turnId && binding.state === "active") {
+        binding.state = "revoked";
+      }
     }
-    this.#activeTurn = turnId;
   }
 
   registerHookAdmission({ turnId, hookToolUseId, toolName, argumentsObject, approved = true }) {
-    assert.equal(turnId, this.#activeTurn, "hook admission must belong to the active turn");
     // Opaque single-use handle; carries no bearer and grants no authority on its own.
     const carrierId = "corr-" + randomBytes(16).toString("hex");
     this.#mintedIds.push(carrierId);
@@ -553,12 +553,9 @@ class PrivateCorrelationVerifier {
     return carrierId;
   }
 
-  verifyAndConsume({ carrierId, carrierProvenance, lease, toolName, argumentsObject, claimedHookToolUseId, apply }) {
+  verifyAndConsume({ carrierId, lease, toolName, argumentsObject, claimedHookToolUseId, apply }) {
     if (!carrierId || typeof carrierId !== "string") {
       return { accepted: false, reason: "missing_carrier_identity" };
-    }
-    if (carrierProvenance !== "host-verified-carrier") {
-      return { accepted: false, reason: "unverified_model_identity" };
     }
     const binding = this.#bindings.get(carrierId);
     if (!binding) {
@@ -567,8 +564,8 @@ class PrivateCorrelationVerifier {
     if (binding.state === "consumed") {
       return { accepted: false, reason: "replay_carrier_identity" };
     }
-    if (binding.state === "revoked" || binding.turnId !== this.#activeTurn) {
-      return { accepted: false, reason: "stale_turn_carrier_identity" };
+    if (binding.state === "revoked") {
+      return { accepted: false, reason: "revoked_carrier_identity" };
     }
     const inputDigest = sha256(canonicalJson(argumentsObject));
     if (binding.lease !== lease || binding.toolName !== toolName || binding.inputDigest !== inputDigest
@@ -598,16 +595,17 @@ function runSimulatedCorrelationVerifier(baseDir) {
   const identicalArgs = {
     lease: "fixture-lease", file: "correlation-target.txt", request: "same-req", text: "same-body\n",
   };
+  const strictSchemaKeys = Object.keys(identicalArgs).sort();
   let effectCount = 0;
-  const apply = () => {
+  const applyText = (text) => () => {
     effectCount += 1;
-    writeFileSync(targetFile, identicalArgs.text);
+    writeFileSync(targetFile, text);
   };
   const cases = [];
-  const runCase = (name, invocation) => {
+  const runCase = (name, invocation, text = identicalArgs.text) => {
     const beforeCount = effectCount;
     const beforeText = readFileSync(targetFile, "utf8");
-    const verdict = verifier.verifyAndConsume({ ...invocation, apply });
+    const verdict = verifier.verifyAndConsume({ ...invocation, apply: applyText(text) });
     const afterText = readFileSync(targetFile, "utf8");
     cases.push({
       name,
@@ -619,57 +617,80 @@ function runSimulatedCorrelationVerifier(baseDir) {
     });
   };
 
-  verifier.beginTurn("sim-turn-1");
   const turn1CarrierId = verifier.registerHookAdmission({
     turnId: "sim-turn-1", hookToolUseId: "sim-tool-use-1",
     toolName: "replace_file", argumentsObject: identicalArgs,
   });
   runCase("missing-identity", {
-    carrierId: null, carrierProvenance: "none", lease: "fixture-lease",
+    carrierId: null, lease: "fixture-lease",
     toolName: "replace_file", argumentsObject: identicalArgs,
   });
 
-  // Advance to consecutive turn 2 with identical tool and identical arguments.
-  verifier.beginTurn("sim-turn-2");
+  // Revoke turn 1 explicitly and register consecutive turn 2 with identical
+  // tool and arguments.
+  verifier.revokeTurn("sim-turn-1");
   const turn2CarrierId = verifier.registerHookAdmission({
     turnId: "sim-turn-2", hookToolUseId: "sim-tool-use-2",
     toolName: "replace_file", argumentsObject: identicalArgs,
   });
   assert.notEqual(turn1CarrierId, turn2CarrierId);
 
+  // Model-authored tool_use_id is rejected by the verifier's own binding table
+  // without relying on any caller-supplied provenance label.
   runCase("model-authored-id-alone", {
-    carrierId: "sim-tool-use-2", carrierProvenance: "model-authored", lease: "fixture-lease",
+    carrierId: "sim-tool-use-2", lease: "fixture-lease",
     toolName: "replace_file", argumentsObject: identicalArgs,
   });
   runCase("delayed-old-request-next-turn", {
-    carrierId: turn1CarrierId, carrierProvenance: "host-verified-carrier", lease: "fixture-lease",
+    carrierId: turn1CarrierId, lease: "fixture-lease",
     toolName: "replace_file", argumentsObject: identicalArgs, claimedHookToolUseId: "sim-tool-use-1",
   });
   runCase("conflicting-arguments", {
-    carrierId: turn2CarrierId, carrierProvenance: "host-verified-carrier", lease: "fixture-lease",
+    carrierId: turn2CarrierId, lease: "fixture-lease",
     toolName: "replace_file", argumentsObject: { ...identicalArgs, text: "tampered\n" },
     claimedHookToolUseId: "sim-tool-use-2",
   });
   runCase("conflicting-tool", {
-    carrierId: turn2CarrierId, carrierProvenance: "host-verified-carrier", lease: "fixture-lease",
+    carrierId: turn2CarrierId, lease: "fixture-lease",
     toolName: "check_draft", argumentsObject: identicalArgs, claimedHookToolUseId: "sim-tool-use-2",
   });
   runCase("conflicting-hook-id", {
-    carrierId: turn2CarrierId, carrierProvenance: "host-verified-carrier", lease: "fixture-lease",
+    carrierId: turn2CarrierId, lease: "fixture-lease",
     toolName: "replace_file", argumentsObject: identicalArgs, claimedHookToolUseId: "sim-tool-use-1",
   });
   runCase("fresh-control", {
-    carrierId: turn2CarrierId, carrierProvenance: "host-verified-carrier", lease: "fixture-lease",
+    carrierId: turn2CarrierId, lease: "fixture-lease",
     toolName: "replace_file", argumentsObject: identicalArgs, claimedHookToolUseId: "sim-tool-use-2",
   });
   runCase("replay-consumed", {
-    carrierId: turn2CarrierId, carrierProvenance: "host-verified-carrier", lease: "fixture-lease",
+    carrierId: turn2CarrierId, lease: "fixture-lease",
     toolName: "replace_file", argumentsObject: identicalArgs, claimedHookToolUseId: "sim-tool-use-2",
   });
+
+  // Simulated hook updatedInput -> carrier-side strip -> verify -> consume once.
+  const stripArgs = { ...identicalArgs, text: "stripped-body\n" };
+  const stripCarrierId = verifier.registerHookAdmission({
+    turnId: "sim-turn-3", hookToolUseId: "sim-tool-use-3",
+    toolName: "replace_file", argumentsObject: stripArgs,
+  });
+  const transformedWireArgs = { ...stripArgs, hostCorrelationProbe: stripCarrierId };
+  const { hostCorrelationProbe: extractedCarrierId, ...strippedArgs } = transformedWireArgs;
+  const strippedSchemaPreserved = JSON.stringify(Object.keys(strippedArgs).sort())
+    === JSON.stringify(strictSchemaKeys);
+  assert(strippedSchemaPreserved, "carrier-side strip restores strict schema keys");
+  runCase("hook-transform-strip-verify", {
+    carrierId: extractedCarrierId, lease: "fixture-lease",
+    toolName: "replace_file", argumentsObject: strippedArgs, claimedHookToolUseId: "sim-tool-use-3",
+  }, stripArgs.text);
+  runCase("hook-transform-strip-replay", {
+    carrierId: extractedCarrierId, lease: "fixture-lease",
+    toolName: "replace_file", argumentsObject: strippedArgs, claimedHookToolUseId: "sim-tool-use-3",
+  }, stripArgs.text);
 
   const summary = {
     provenance: "simulated-adverse",
     distinctCarrierIdsAcrossIdenticalTurns: turn1CarrierId !== turn2CarrierId,
+    strippedSchemaPreserved,
     effectCount,
     targetText: readFileSync(targetFile, "utf8"),
     cases,
@@ -692,20 +713,40 @@ const rawStdioFrames = events
     const matchedSdkRequestPaths = nonArgumentDigests
       .filter(({ valueSha256 }) => observedSdkRequestIdDigests.has(valueSha256))
       .map(({ path }) => path);
+    const matchedCarrierPaths = [...new Set([...matchedHookPaths, ...matchedSdkRequestPaths])].sort();
     return {
       ...frame,
       carrierMatchesHookToolUseId: matchedHookPaths.length > 0,
       matchedHookPaths,
       carrierMatchesSdkRequestId: matchedSdkRequestPaths.length > 0,
       matchedSdkRequestPaths,
-      hasHostVerifiableCarrierIdentity: false,
+      hasHostVerifiableCarrierIdentity: matchedCarrierPaths.length > 0,
       ...(frame.probe === "hook-updated-input" ? {
         probeNonceMatched: probeDigest === correlationProbeDigest,
       } : {}),
     };
   });
 const rawIdenticalFrames = rawStdioFrames.filter((frame) => frame.probe === "raw-identical");
+const observedCarrierPaths = [...new Set(
+  rawIdenticalFrames.flatMap((frame) => [...frame.matchedHookPaths, ...frame.matchedSdkRequestPaths]),
+)].sort();
 const transformFrame = rawStdioFrames.find((frame) => frame.probe === "hook-updated-input") ?? null;
+const transformObserved = transformFrame ? {
+  reachedStdio: true,
+  extraKeyPresent: transformFrame.extraKeyPresent,
+  probeNonceMatched: transformFrame.probeNonceMatched,
+  violatedStrictSchema: transformFrame.violatedStrictSchema,
+} : {
+  reachedStdio: false,
+  extraKeyPresent: false,
+  probeNonceMatched: false,
+  violatedStrictSchema: false,
+};
+const transformOutcome = !transformObserved.reachedStdio
+  ? "not_forwarded_or_refused"
+  : transformObserved.extraKeyPresent
+    ? "forwarded_mutating_arguments"
+    : "stripped_before_stdio";
 const correlation = {
   observed: {
     provenance: native ? "original-native" : "simulated",
@@ -726,19 +767,10 @@ const correlation = {
       && rawIdenticalFrames.every((frame) => !frame.hasHostVerifiableCarrierIdentity),
     hookTransformAssessment: {
       mechanism: "PreToolUse.hookSpecificOutput.updatedInput",
+      outcome: transformOutcome,
       exposesBearerOrAuthority: false,
-      preservesProductSchema: false,
-      observed: transformFrame ? {
-        reachedStdio: true,
-        extraKeyPresent: transformFrame.extraKeyPresent,
-        probeNonceMatched: transformFrame.probeNonceMatched,
-        violatedStrictSchema: transformFrame.violatedStrictSchema,
-      } : {
-        reachedStdio: false,
-        extraKeyPresent: false,
-        probeNonceMatched: false,
-        violatedStrictSchema: false,
-      },
+      preservesProductSchema: transformObserved.reachedStdio ? !transformObserved.violatedStrictSchema : null,
+      observed: transformObserved,
     },
   },
   syntheticVsCarrier: {
@@ -749,7 +781,7 @@ const correlation = {
       "host_turn_label",
       "host_generation",
     ],
-    independentlyVerifiedCarrier: [],
+    independentlyVerifiedCarrier: observedCarrierPaths,
   },
   simulatedVerifier: runSimulatedCorrelationVerifier(root),
 };

@@ -639,32 +639,45 @@ def assert_correlation(result, mode, need):
         and raw_frames[0]["inputDigest"] == raw_frames[1]["inputDigest"]
         and all(
             not frame["hasHostVerifiableCarrierIdentity"]
+            and not frame["carrierMatchesHookToolUseId"]
+            and not frame["carrierMatchesSdkRequestId"]
+            and frame["matchedHookPaths"] == []
+            and frame["matchedSdkRequestPaths"] == []
             and frame["rpcIdType"] in ("number", "string")
             for frame in raw_frames
         )
         and observed["rawIdenticalTurnsAmbiguous"] is True,
-        "raw identical calls across consecutive turns lack host-verifiable carrier identity",
+        "raw identical calls across consecutive turns echo no hook or SDK control ID on stdio",
     )
-    if mode != "native":
-        need(
-            all(
-                not frame["carrierMatchesHookToolUseId"]
-                and not frame["carrierMatchesSdkRequestId"]
-                for frame in raw_frames
-            ),
-            "simulated MCP 2025-11-25 stdio frames echo neither tool_use_id nor SDK request_id",
-        )
 
     assessment = observed["hookTransformAssessment"]
+    transform_obs = assessment["observed"]
     need(
         assessment["mechanism"] == "PreToolUse.hookSpecificOutput.updatedInput"
         and assessment["exposesBearerOrAuthority"] is False
-        and assessment["preservesProductSchema"] is False,
-        "hook updatedInput assessment records non-bearer nonce and product schema mutation",
+        and isinstance(transform_obs.get("reachedStdio"), bool)
+        and isinstance(transform_obs.get("extraKeyPresent"), bool)
+        and isinstance(transform_obs.get("probeNonceMatched"), bool)
+        and isinstance(transform_obs.get("violatedStrictSchema"), bool),
+        "hook updatedInput observation structure",
+    )
+    if not transform_obs["reachedStdio"]:
+        expected_outcome = "not_forwarded_or_refused"
+        expected_preserves = None
+    elif transform_obs["extraKeyPresent"]:
+        expected_outcome = "forwarded_mutating_arguments"
+        expected_preserves = not transform_obs["violatedStrictSchema"]
+    else:
+        expected_outcome = "stripped_before_stdio"
+        expected_preserves = not transform_obs["violatedStrictSchema"]
+    need(
+        assessment["outcome"] == expected_outcome
+        and assessment["preservesProductSchema"] is expected_preserves,
+        "hook updatedInput assessment matches observed stdio outcome",
     )
     if mode != "native":
         need(
-            assessment["observed"]
+            transform_obs
             == {
                 "reachedStdio": True,
                 "extraKeyPresent": True,
@@ -672,13 +685,6 @@ def assert_correlation(result, mode, need):
                 "violatedStrictSchema": True,
             },
             "simulated PreToolUse updatedInput probe mutates strict product arguments",
-        )
-    else:
-        need(
-            isinstance(assessment["observed"].get("reachedStdio"), bool)
-            and isinstance(assessment["observed"].get("extraKeyPresent"), bool)
-            and isinstance(assessment["observed"].get("violatedStrictSchema"), bool),
-            "native PreToolUse updatedInput probe observation recorded",
         )
 
     need(
@@ -718,18 +724,19 @@ def assert_correlation(result, mode, need):
     need(
         sim["provenance"] == "simulated-adverse"
         and sim["distinctCarrierIdsAcrossIdenticalTurns"] is True
+        and sim["strippedSchemaPreserved"] is True
         and sim["bearerDisclosed"] is False
-        and sim["effectCount"] == 1
-        and sim["targetText"] == "same-body\n",
-        "simulated private verifier provenance, non-disclosure and single fresh effect",
+        and sim["effectCount"] == 2
+        and sim["targetText"] == "stripped-body\n",
+        "simulated private verifier provenance, non-disclosure and fresh effects",
     )
     expected_cases = [
         ("missing-identity", False, "missing_carrier_identity", False, 0, True),
-        ("model-authored-id-alone", False, "unverified_model_identity", False, 0, True),
+        ("model-authored-id-alone", False, "unknown_carrier_identity", False, 0, True),
         (
             "delayed-old-request-next-turn",
             False,
-            "stale_turn_carrier_identity",
+            "revoked_carrier_identity",
             False,
             0,
             True,
@@ -746,6 +753,15 @@ def assert_correlation(result, mode, need):
         ("conflicting-hook-id", False, "conflicting_carrier_identity", False, 0, True),
         ("fresh-control", True, None, True, 1, False),
         ("replay-consumed", False, "replay_carrier_identity", False, 1, True),
+        ("hook-transform-strip-verify", True, None, True, 2, False),
+        (
+            "hook-transform-strip-replay",
+            False,
+            "replay_carrier_identity",
+            False,
+            2,
+            True,
+        ),
     ]
     need(
         [

@@ -13,6 +13,9 @@ on:
       - 'scripts/run-claude-agent-sdk-trusted-native.sh'
       - 'config/pins.env'
       - '.github/workflows/sdk240-trusted-native.yml'
+concurrency:
+  group: sdk240-trusted-native-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:

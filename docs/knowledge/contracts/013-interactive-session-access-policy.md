@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-12-22
+Updated: 2026-12-23
 
 ## Purpose
 
@@ -537,6 +537,77 @@ When opted in:
   stdin write follow afterward, and does not alter ordinary streaming, cleanup,
   cancellation, or subsequent turn reuse when no failure or invalidation
   occurs.
+
+### Codex post-resume dynamic-tool editing boundary
+
+On exact qualified `0.179.0` local `codex.app-server` (`openai/codex`
+`rust-v0.179.0`, commit `def35dcf1e9d26e96d542cbe87d9db15d088cb6b`, Darwin
+arm64 binary SHA-256
+`dff4bebb18d09865a49a8175b4872cbeebeef752e60cdce0d061fa94ad5ab7bf`):
+
+- **Persistence and fresh-process restoration.** `thread/start` validates
+  `ThreadStartParams.dynamicTools`
+  ([`validate_dynamic_tools`](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server/src/request_processors/thread_processor.rs#L419-L560))
+  and persists them in `CreateThreadParams.dynamic_tools` ->
+  `SessionMeta.dynamic_tools`
+  ([`session.rs`](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/core/src/session/session.rs#L1292),
+  [`protocol.rs`](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/protocol/src/protocol.rs#L3683),
+  [`recorder.rs`](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/rollout/src/recorder.rs#L985-L989)).
+  Core-internal `Op::ReplaceDynamicTools` (`RolloutItem::DynamicToolsUpdated`)
+  and compaction (`compacted.resume_metadata.dynamic_tools`) are not exposed
+  over app-server JSON-RPC. `ThreadStartParams.isolatedDynamicTools` requires
+  an ephemeral thread (`SessionIsolation::Explicit`) and `thread/resume`
+  refuses it
+  ([`thread_processor.rs`](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server/src/request_processors/thread_processor.rs#L5030-L5033)).
+  On fresh-process `thread/resume`, `ThreadResumeParams` carries no
+  `dynamicTools` field (nor do `ThreadForkParams` or
+  `ThreadSettingsUpdateParams`); `thread_resume_inner` loads
+  `InitialHistory::Resumed` and `Session::new` copies
+  `initial_history.get_dynamic_tools()` (`latest_dynamic_tools`) into
+  `state.persisted_dynamic_tools` and `state.session_configuration.dynamic_tools`
+  ([`thread_processor.rs`](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server/src/request_processors/thread_processor.rs#L4295-L4315),
+  [`session.rs`](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/core/src/session/session.rs#L1808-L1815),
+  [`history/src/lib.rs`](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/history/src/lib.rs#L780-L782)).
+- **Missing provider capability.** `ThreadResumeResponse`,
+  `ThreadReadResponse`, `ThreadListResponse`, `ThreadForkResponse`, and
+  `Thread` expose zero dynamic-tool fields (no names, descriptions,
+  `inputSchema`, `outputSchema`, `deferLoading`, namespaces, digest, revision,
+  or count;
+  [`ThreadResumeResponse`](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server/src/request_processors/thread_processor.rs#L4868-L4890)).
+  `DynamicToolCallParams` (`item/tool/call`) carries only `threadId`, `turnId`,
+  `callId`, `tool`, `arguments`, optional `namespace`, and optional
+  `resultFormat`. `Thread.path` is `[UNSTABLE]`, nullable, and points to
+  provider-private storage that cannot prove live
+  `session_configuration.dynamic_tools`.
+- **Session memory vs persisted definitions vs proven host authority.**
+  Provider session memory (`session_configuration.dynamic_tools`) and persisted
+  rollout definitions (`SessionMeta.dynamic_tools` / `DynamicToolsUpdated` /
+  compaction metadata) are invisible over `0.179.0` RPC and never constitute
+  proven host authority. Swallowtail cannot validate provider-retained
+  definitions on `0.179.0` and must not silently rebind or accept unsolicited
+  `item/tool/call` requests for former dynamic tools.
+- **Testable rebinding contract.** Safely rebinding provider-retained dynamic
+  tools on `thread/resume` without redeclaration requires provider-attested
+  full active tool definitions on `thread/resume` (or atomic redeclaration on
+  `ThreadResumeParams`), exact identity agreement across session, thread, root,
+  lease, host, provider, model, policy, and full tool-definition identity
+  (`type`, `name`, `description`, `inputSchema`, `outputSchema`,
+  `deferLoading`, namespace/set), plus fresh host authorization with zero
+  approval carryover. Altered, omitted, unknown, stale, or ambiguous
+  definitions must fail closed; any subsequent discovery, root, thread, or
+  lease drift revokes rebinding immediately. Read-only versus bounded
+  semantics, default guards, and MP-06 `Unverified` refusal remain unchanged.
+- **Smallest supported `0.179.0` continuation.** Tool-free `resume_session`
+  (`thread/resume` with `excludeTurns: true`) preserves the actual conversation
+  with no history replay and no silent new thread. When the original session
+  opted into `with_user_input_exchange()`, the resumed tool-free session can
+  continue exchanging typed user-input questions (`item/tool/requestUserInput`
+  -> `CallbackRequestKind::HarnessUserInput`) under fresh host replies, while
+  still refusing dynamic-tool redeclaration
+  (`swallowtail.codex.preparation.resume_tools_unsupported`) and unsolicited
+  former tool calls
+  (`swallowtail.codex.app_server.callback_tool_undeclared`). Question exchange
+  grants no file-editing authority.
 
 ### Other provider mappings
 

@@ -36,6 +36,8 @@ use swallowtail_testkit::{FakeTaskService, ScriptedProcess, ScriptedProcessServi
 
 #[path = "authoring_peer.rs"]
 mod peer;
+#[path = "post_resume_editing.rs"]
+mod post_resume_editing;
 
 const MODEL: &str = "fixture-selected-model";
 const THREAD: &str = "fixture-authoring-thread";

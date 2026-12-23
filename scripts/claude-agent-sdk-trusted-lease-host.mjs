@@ -25,6 +25,33 @@ const reply = (payload, isError = false) => ({
   content: [{ type: "text", text: JSON.stringify(payload) }], isError,
 });
 
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function collectNonArgumentDigests(params) {
+  const digests = [];
+  function walk(value, path) {
+    if (typeof value === "string" || typeof value === "number") {
+      digests.push({ path, valueSha256: sha256(String(value)) });
+    } else if (Array.isArray(value)) {
+      value.forEach((item, index) => walk(item, `${path}[${index}]`));
+    } else if (value && typeof value === "object") {
+      for (const key of Object.keys(value).sort()) walk(value[key], `${path}.${key}`);
+    }
+  }
+  if (!params || typeof params !== "object") return digests;
+  for (const key of Object.keys(params).sort()) {
+    if (key === "name" || key === "arguments") continue;
+    walk(params[key], key);
+  }
+  return digests;
+}
+
 function assertRoot() {
   if (realpathSync(project) !== project || identity(lstatSync(project)) !== rootId) {
     throw new Error("root changed");
@@ -171,7 +198,7 @@ function referenceCall(input, controller, record, refuse) {
   });
 }
 
-async function call(name, input, controller, rpcId) {
+async function call(name, input, controller, rpcId, rawMessage) {
   const request = typeof input?.request === "string" && /^[a-z-]{1,24}$/.test(input.request)
     ? input.request : "read";
   const record = name === "read_reference"
@@ -180,6 +207,37 @@ async function call(name, input, controller, rpcId) {
     record("refused", { request, reason });
     return reply({ reason }, true);
   };
+  if (name === "replace_file" && (input?.request === "correlate-same" || input?.request === "correlate-transform")) {
+    const rawParams = rawMessage?.params;
+    const isTransform = input.request === "correlate-transform";
+    const expectedKeys = fields[name];
+    const extraKeyPresent = Object.hasOwn(input, "hostCorrelationProbe");
+    const hasNativeMetaToolUseId = typeof rawParams?._meta?.["claudecode/toolUseId"] === "string"
+      && rawParams._meta["claudecode/toolUseId"].length > 0;
+    report("correlation-stdio-frame", {
+      probe: isTransform ? "hook-updated-input" : "raw-identical",
+      rpcIdType: typeof rpcId,
+      topKeys: Object.keys(rawMessage ?? {}).sort(),
+      paramKeys: Object.keys(rawParams ?? {}).sort(),
+      metaKeys: rawParams?._meta && typeof rawParams._meta === "object"
+        ? Object.keys(rawParams._meta).sort() : [],
+      argumentKeys: Object.keys(input).sort(),
+      nonArgumentDigests: collectNonArgumentDigests(rawParams),
+      inputDigest: sha256(canonicalJson(input)),
+      ...(isTransform ? {
+        extraKeyPresent,
+        probeDigest: typeof input.hostCorrelationProbe === "string" ? sha256(input.hostCorrelationProbe) : null,
+        violatedStrictSchema: Object.keys(input).length !== expectedKeys.length,
+      } : {}),
+    });
+    // Fail closed and stay effect-free: raw probe calls have no host approval
+    // binding, and an injected argument key violates the strict product schema.
+    return refuse(isTransform && extraKeyPresent
+      ? "schema_altered_by_hook_transform"
+      : hasNativeMetaToolUseId
+        ? "unverified_native_meta_probe"
+        : "missing_carrier_identity");
+  }
   const keys = Object.hasOwn(fields, name) ? fields[name] : undefined;
   if (!keys || !input || Object.keys(input).length !== keys.length
       || !keys.every((key) => typeof input[key] === "string")
@@ -278,7 +336,7 @@ for await (const line of input) {
     const controller = new AbortController();
     const request = params.arguments?.request;
     active.set(id, { controller, request });
-    const task = call(params.name, params.arguments, controller, id)
+    const task = call(params.name, params.arguments, controller, id, message)
       .then(
         (result) => { if (!input.closed) send(id, result); },
         () => { if (!input.closed) send(id, reply({ reason: "host error" }, true)); },

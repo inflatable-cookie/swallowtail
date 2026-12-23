@@ -277,3 +277,96 @@ before later effect or successful result delivery, independent of provider
 notification. A cooperative host must enforce the check at the effect
 boundary. An action already applied cannot be undone by interrupt. This
 proof supplies no native notification or propagation claim.
+
+### Tool-call identity across the hook and stdio boundary
+
+Task 462 closes the correlation question exposed by #460 before modifying the
+prepared bridge. Under the supported SDK `0.3.337` declarations (`PreToolUse`,
+`CanUseTool`, `McpStdioServerConfig`) and MCP `2025-11-25` `tools/call`, no
+declared carrier field binds a hook or permission request to one specific
+`tools/call` on a session-lived stdio server:
+
+- `PreToolUse` and `CanUseTool` receive the model/endpoint-authored
+  `tool_use_id`/`toolUseID` and the SDK `control_request.request_id`, never
+  the MCP `tools/call` JSON-RPC `id`.
+- `McpStdioServerConfig` and MCP `2025-11-25` `tools/call` declare no
+  host-verifiable correlation field on `params` or `params._meta`.
+- In #459, `turn: "interrupt-turn"` and `toolCall: "lease-interrupt-edit"`
+  were host-synthesized from the model-authored `arguments.request` value,
+  not independently verified carrier evidence.
+
+The extended #459 isolated leased fixture adds two consecutive correlation
+turns before the interrupt turn. Both turns request `mcp__lease__replace_file`
+with identical arguments. The fixture separates synthetic IDs
+(`endpoint_tool_use_id`, `arguments.request`, `arguments.lease`,
+`host_turn_label`, `host_generation`) from independently verified carrier
+evidence, and records sanitized `PreToolUse` event keys, native
+`control_request` keys (when running the frozen original pair), and stdio
+`tools/call` envelope, `params`, and `_meta` keys with hashed non-argument
+digest checks against observed hook `tool_use_id` and SDK `request_id`.
+`hasHostVerifiableCarrierIdentity` and `independentlyVerifiedCarrier` are
+derived from those matched non-argument paths in every mode.
+
+**Observed native frames (Linux x64).** The hosted
+[Linux original job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51235868060/job/158260595116)
+at checkout `77a4b22933c4a31ef5e7ddfc47c5d73cf9b8775f` (artifact `17622343994`,
+archive SHA-256
+`691dcb21f27e9d78c85b04b28cdb68e9f6b9ff2e5e9ded2c38ec76471fdc3545`,
+`result.json` SHA-256
+`ab157911ddc5a110b643b19e7886f18febc3b77b4adf080b00490bfab3eea869`) falsified
+the absent-carrier assumption on frozen `0.3.337` / `2.1.337`:
+
+- On all three correlation stdio `tools/call` frames, frozen native `2.1.337`
+  sent `params._meta` with keys `["claudecode/toolUseId", "progressToken"]`.
+  `_meta["claudecode/toolUseId"]` matched the exact `tool_use_id` observed in
+  `PreToolUse` and `control_request` (`hook_callback`), while
+  `control_request.request_id` never appeared on stdio.
+- `_meta["claudecode/toolUseId"]` is **undocumented native metadata** (not
+  declared in SDK `0.3.337` or MCP `2025-11-25`) carrying the
+  model/endpoint-authored `tool_use_id` outside `params.arguments`. A host
+  relying on it can preserve strict `additionalProperties: false` product
+  schemas without disclosing a bearer, provided it pins the behavior to
+  observed native versions, enforces per-session `tool_use_id` uniqueness at
+  hook/permission admission (rejecting duplicates before admission), binds
+  `(lease, turn, toolName, canonicalInputDigest, one-use state)`, and fails
+  closed whenever `_meta["claudecode/toolUseId"]` is absent.
+- The owned fake simulates standard MCP `2025-11-25` without
+  `_meta["claudecode/toolUseId"]` as the executable negative control
+  (`missing_carrier_identity`, effect-free). On native `2.1.337`, the fixture
+  pins `_meta.claudecode/toolUseId` presence and refuses the unbound raw
+  probes effect-free (`unverified_native_meta_probe`).
+
+**Hook `updatedInput` assessment.** In the same Linux original job, frozen
+native `2.1.337` forwarded the non-reserved `hostCorrelationProbe` key from
+`PreToolUse.hookSpecificOutput.updatedInput` into stdio `tools/call`
+`params.arguments` with the exact host-minted nonce
+(`outcome: "forwarded_mutating_arguments"`, `extraKeyPresent: true`,
+`probeNonceMatched: true`, `violatedStrictSchema: true`, refused effect-free
+as `schema_altered_by_hook_transform`). Without carrier-side stripping,
+`updatedInput` mutates strict `additionalProperties: false` product schemas on
+the wire and remains subject to native `2.1.300+` reserved-key refusal. A
+carrier-side strip of a non-reserved key preserves the strict product schema
+on the host side (exercised end-to-end in the simulated verifier below),
+subject to non-disclosure of `updatedInput` to the model.
+
+**Simulated private verifier.** Kept separate from session/native observations
+under `correlation.simulatedVerifier` (`provenance: "simulated-adverse"`), a
+private verifier binds each host-minted one-use non-bearer handle to the
+lease, tool name, canonical argument digest, and observed hook ID, and rejects
+duplicate `hookToolUseId` registrations within a session. It never relies on
+arrival order, current turn, argument equality, model-authored IDs alone, or
+bearer disclosure; turn transition or interrupt acts only as an explicit
+revocation input on prior bindings, never as the identity signal. On a
+dedicated `correlation-target.txt`, it refuses missing identity, a
+model-authored `tool_use_id` alone (rejected by the verifier's own binding
+table as `unknown_carrier_identity`), a delayed revoked request arriving
+during an identical consecutive turn, conflicting arguments, tool name, or
+hook ID, and post-consume replay—all effect-free—while admitting one fresh
+control and one simulated hook-transform strip-and-verify control.
+
+**Scope.** Local validation runs owned fakes only. Frozen original `0.3.337` /
+`2.1.337` observations run only through the existing hosted disposable
+loopback workflow (`sdk240-trusted-native.yml`); Linux x64 is recorded above
+and Darwin arm64 confirmation runs on the pinned assertion head. The #449,
+#452, and #459 lease, reference, and pending-interrupt proofs are preserved,
+and public, prepared bridge, and production routes remain unchanged.

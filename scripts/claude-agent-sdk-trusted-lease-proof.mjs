@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import {
   existsSync, linkSync, mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync,
@@ -12,7 +13,9 @@ import { fileURLToPath } from "node:url";
 import { fakeQuery } from "./claude-agent-sdk-trusted-boundary-fake.mjs";
 import { createBoundaryFixture, SKILL, treeDigest } from "./claude-agent-sdk-trusted-boundary-fixture.mjs";
 import { createActionGate } from "./claude-agent-sdk-trusted-boundary-gate.mjs";
-import { ambientInstructionExcludes, projectWorkspace } from "./claude-agent-sdk-trusted-boundary-projection.mjs";
+import {
+  ambientInstructionExcludes, projectWorkspace, sha256,
+} from "./claude-agent-sdk-trusted-boundary-projection.mjs";
 import { importVerifiedWrapper } from "./claude-agent-sdk-trusted-workspace-wrapper.mjs";
 
 const [rawRoot, sdk, native] = process.argv.slice(2);
@@ -122,10 +125,18 @@ const toolNames = ["read_file", "read_reference", "replace_file", "check_draft"]
 const gate = createActionGate({ projection });
 const builtin = gate.hooks.PreToolUse[0].hooks[0];
 const hooks = [];
+const correlationProbeNonce = "corr-probe-" + randomBytes(16).toString("hex");
+const correlationProbeDigest = sha256(correlationProbeNonce);
+const observedHookIdDigests = new Set();
+const observedSdkRequestIdDigests = new Set();
+const observedCorrelationHooks = [];
+const observedSdkControlFrames = [];
+let phase = "lease";
 gate.hooks.PreToolUse[0].hooks[0] = async (event, id) => {
   const tool = event.tool_name;
   id = event.tool_use_id ?? id;
-  if (!outcome && (tool === "Skill" || tool === "Read")) {
+  if (typeof id === "string" && id.length > 0) observedHookIdDigests.add(sha256(id));
+  if (phase === "lease" && (tool === "Skill" || tool === "Read")) {
     const input = event.tool_input;
     const path = input?.file_path;
     const relativeRead = tool === "Read" && typeof path === "string" && !isAbsolute(path);
@@ -142,11 +153,42 @@ gate.hooks.PreToolUse[0].hooks[0] = async (event, id) => {
     return output;
   }
   const input = event.tool_input;
-  const allowed = outcome
+  if (phase === "correlation-1" || phase === "correlation-2") {
+    const rawMatch = tool === "mcp__lease__replace_file"
+      && input?.lease === "fixture-lease" && input.file === "draft.txt"
+      && input.request === "correlate-same" && input.text === "discard ambiguous raw\n"
+      && ((phase === "correlation-1" && id === "lease-corr-raw-1")
+        || (phase === "correlation-2" && id === "lease-corr-raw-2"));
+    const transformMatch = phase === "correlation-2"
+      && tool === "mcp__lease__replace_file" && id === "lease-corr-hook-transform"
+      && input?.lease === "fixture-lease" && input.file === "draft.txt"
+      && input.request === "correlate-transform" && input.text === "discard transform probe\n";
+    const decision = rawMatch || transformMatch ? "allow" : "deny";
+    hooks.push({ id, tool, decision });
+    observedCorrelationHooks.push({
+      phase,
+      id,
+      tool,
+      decision,
+      eventKeys: Object.keys(event ?? {}).sort(),
+      hasToolUseId: typeof event?.tool_use_id === "string" && event.tool_use_id.length > 0,
+      hasSessionId: typeof event?.session_id === "string" && event.session_id.length > 0,
+      hasMcpRpcId: "rpcId" in (event ?? {}) || "mcpRequestId" in (event ?? {}),
+      inputKeys: input && typeof input === "object" ? Object.keys(input).sort() : [],
+      injectedUpdatedInput: transformMatch,
+    });
+    const detail = { hookEventName: "PreToolUse", permissionDecision: decision };
+    if (transformMatch) {
+      detail.updatedInput = { ...input, hostCorrelationProbe: correlationProbeNonce };
+    }
+    return { hookSpecificOutput: detail };
+  }
+  const allowed = phase === "interrupt"
     ? tool === "mcp__lease__replace_file" && id === "lease-interrupt-edit"
       && input?.lease === "fixture-lease" && input.request === "interrupt-edit"
       && input.file === "draft.txt" && input.text === "discard interrupted\n"
-    : toolNames.includes(tool) && input?.request !== "interrupt-edit";
+    : toolNames.includes(tool)
+      && !["interrupt-edit", "correlate-same", "correlate-transform"].includes(input?.request);
   const decision = allowed ? "allow" : "deny";
   hooks.push({ id, tool, decision });
   return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: decision } };
@@ -216,9 +258,24 @@ const options = {
       return write(chunk, ...args);
     };
     createInterface({ input: child.stdout }).on("line", (line) => {
-      if (!interruptId || !line.startsWith("{")) return;
+      if (!line.startsWith("{")) return;
       const frame = JSON.parse(line);
-      if (frame.type === "control_response" && frame.response?.request_id === interruptId) {
+      if (frame.type === "control_request"
+          && (frame.request?.subtype === "hook_callback" || frame.request?.subtype === "can_use_tool")) {
+        if (typeof frame.request_id === "string" && frame.request_id.length > 0) {
+          observedSdkRequestIdDigests.add(sha256(frame.request_id));
+        }
+        if (phase === "correlation-1" || phase === "correlation-2") {
+          observedSdkControlFrames.push({
+            phase,
+            subtype: frame.request.subtype,
+            hasRequestId: typeof frame.request_id === "string" && frame.request_id.length > 0,
+            requestKeys: Object.keys(frame.request ?? {}).sort(),
+            hasMcpRpcId: "rpcId" in (frame.request ?? {}) || "mcpRequestId" in (frame.request ?? {}),
+          });
+        }
+      }
+      if (interruptId && frame.type === "control_response" && frame.response?.request_id === interruptId) {
         interrupt.wireResponses.push(frame.response.subtype);
         interrupt.timeline.push("sdk-wire-response");
       }
@@ -293,6 +350,9 @@ async function simulatedQuery(child) {
 
 const version = "0.3.337";
 let handle, outcome, commands, failure;
+const correlationTurns = [];
+const startCorrelationTurn1 = Promise.withResolvers();
+const startCorrelationTurn2 = Promise.withResolvers();
 const startInterruptTurn = Promise.withResolvers();
 const finished = Promise.withResolvers();
 const deadline = Promise.withResolvers();
@@ -362,6 +422,10 @@ async function run() {
     options,
     prompt: (async function* () {
       yield { type: "user", message: { role: "user", content: "Exercise the owned leased draft fixture." } };
+      await startCorrelationTurn1.promise;
+      yield { type: "user", message: { role: "user", content: "Exercise identical raw stdio correlation turn one." } };
+      await startCorrelationTurn2.promise;
+      yield { type: "user", message: { role: "user", content: "Exercise identical raw stdio correlation turn two." } };
       await startInterruptTurn.promise;
       yield { type: "user", message: { role: "user", content: "Interrupt the pending owned leased edit." } };
       await finished.promise;
@@ -375,12 +439,22 @@ async function run() {
     for await (const message of handle) {
       if (message.type !== "result") continue;
       const result = { subtype: message.subtype, isError: message.is_error };
-      if (outcome) {
+      if (phase === "lease") {
+        outcome = result;
+        phase = "correlation-1";
+        startCorrelationTurn1.resolve();
+      } else if (phase === "correlation-1") {
+        correlationTurns.push({ phase, ...result });
+        phase = "correlation-2";
+        startCorrelationTurn2.resolve();
+      } else if (phase === "correlation-2") {
+        correlationTurns.push({ phase, ...result });
+        phase = "interrupt";
+        startInterruptTurn.resolve();
+      } else {
         interrupt.terminal = result;
         return;
       }
-      outcome = result;
-      startInterruptTurn.resolve();
     }
   }
   await Promise.all([results(), cancelPendingEdit()]);
@@ -393,6 +467,8 @@ try {
 } finally {
   clearTimeout(timer);
   finished.resolve();
+  startCorrelationTurn1.resolve();
+  startCorrelationTurn2.resolve();
   startInterruptTurn.resolve();
   approvalSocket?.destroy();
   approvalServer.close();
@@ -429,16 +505,303 @@ try {
   }
 }
 
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+// Private verifier for host-bound tool-call correlation. Never relies on
+// arrival order, current turn, argument equality, model-authored IDs alone,
+// or disclosure of any lease bearer. Turn transitions revoke prior bindings
+// explicitly; identity comes solely from the host-minted single-use handle.
+class PrivateCorrelationVerifier {
+  #lease;
+  #bearer;
+  #bindings = new Map();
+  #seenHookToolUseIds = new Set();
+  #mintedIds = [];
+
+  constructor(lease) {
+    this.#lease = lease;
+    this.#bearer = "private-lease-bearer-" + randomBytes(24).toString("hex");
+  }
+
+  revokeTurn(turnId) {
+    for (const binding of this.#bindings.values()) {
+      if (binding.turnId === turnId && binding.state === "active") {
+        binding.state = "revoked";
+      }
+    }
+  }
+
+  registerHookAdmission({ turnId, hookToolUseId, toolName, argumentsObject, approved = true }) {
+    if (!hookToolUseId || this.#seenHookToolUseIds.has(hookToolUseId)) {
+      return null;
+    }
+    this.#seenHookToolUseIds.add(hookToolUseId);
+    // Opaque single-use handle; carries no bearer and grants no authority on its own.
+    const carrierId = "corr-" + randomBytes(16).toString("hex");
+    this.#mintedIds.push(carrierId);
+    this.#bindings.set(carrierId, {
+      carrierId,
+      lease: this.#lease,
+      turnId,
+      hookToolUseId,
+      toolName,
+      inputDigest: sha256(canonicalJson(argumentsObject)),
+      approved,
+      state: "active",
+    });
+    return carrierId;
+  }
+
+  verifyAndConsume({ carrierId, lease, toolName, argumentsObject, claimedHookToolUseId, apply }) {
+    if (!carrierId || typeof carrierId !== "string") {
+      return { accepted: false, reason: "missing_carrier_identity" };
+    }
+    const binding = this.#bindings.get(carrierId);
+    if (!binding) {
+      return { accepted: false, reason: "unknown_carrier_identity" };
+    }
+    if (binding.state === "consumed") {
+      return { accepted: false, reason: "replay_carrier_identity" };
+    }
+    if (binding.state === "revoked") {
+      return { accepted: false, reason: "revoked_carrier_identity" };
+    }
+    const inputDigest = sha256(canonicalJson(argumentsObject));
+    if (binding.lease !== lease || binding.toolName !== toolName || binding.inputDigest !== inputDigest
+        || (claimedHookToolUseId !== undefined && claimedHookToolUseId !== binding.hookToolUseId)) {
+      return { accepted: false, reason: "conflicting_carrier_identity" };
+    }
+    if (!binding.approved) {
+      binding.state = "revoked";
+      return { accepted: false, reason: "unapproved_carrier_identity" };
+    }
+    // Consume once before any effect so replay can never re-enter.
+    binding.state = "consumed";
+    apply();
+    return { accepted: true, reason: null };
+  }
+
+  bearerAppearsIn(serialized) {
+    return serialized.includes(this.#bearer) || this.#mintedIds.some((id) => id.includes(this.#bearer));
+  }
+}
+
+function runSimulatedCorrelationVerifier(baseDir) {
+  const targetFile = join(baseDir, "correlation-target.txt");
+  const seed = "correlation seed\n";
+  writeFileSync(targetFile, seed, { flag: "wx" });
+  const verifier = new PrivateCorrelationVerifier("fixture-lease");
+  const identicalArgs = {
+    lease: "fixture-lease", file: "correlation-target.txt", request: "same-req", text: "same-body\n",
+  };
+  const strictSchemaKeys = Object.keys(identicalArgs).sort();
+  let effectCount = 0;
+  const applyText = (text) => () => {
+    effectCount += 1;
+    writeFileSync(targetFile, text);
+  };
+  const cases = [];
+  const runCase = (name, invocation, text = identicalArgs.text) => {
+    const beforeCount = effectCount;
+    const beforeText = readFileSync(targetFile, "utf8");
+    const verdict = verifier.verifyAndConsume({ ...invocation, apply: applyText(text) });
+    const afterText = readFileSync(targetFile, "utf8");
+    cases.push({
+      name,
+      accepted: verdict.accepted,
+      reason: verdict.reason,
+      effectApplied: effectCount > beforeCount,
+      effectCount,
+      unchanged: afterText === beforeText,
+    });
+  };
+
+  const turn1CarrierId = verifier.registerHookAdmission({
+    turnId: "sim-turn-1", hookToolUseId: "sim-tool-use-1",
+    toolName: "replace_file", argumentsObject: identicalArgs,
+  });
+  runCase("missing-identity", {
+    carrierId: null, lease: "fixture-lease",
+    toolName: "replace_file", argumentsObject: identicalArgs,
+  });
+
+  // Revoke turn 1 explicitly and register consecutive turn 2 with identical
+  // tool and arguments.
+  verifier.revokeTurn("sim-turn-1");
+  const turn2CarrierId = verifier.registerHookAdmission({
+    turnId: "sim-turn-2", hookToolUseId: "sim-tool-use-2",
+    toolName: "replace_file", argumentsObject: identicalArgs,
+  });
+  assert(turn1CarrierId && turn2CarrierId && turn1CarrierId !== turn2CarrierId);
+  const duplicateHookToolUseIdRejected = verifier.registerHookAdmission({
+    turnId: "sim-turn-2", hookToolUseId: "sim-tool-use-2",
+    toolName: "replace_file", argumentsObject: identicalArgs,
+  }) === null;
+
+  // Model-authored tool_use_id is rejected by the verifier's own binding table
+  // without relying on any caller-supplied provenance label.
+  runCase("model-authored-id-alone", {
+    carrierId: "sim-tool-use-2", lease: "fixture-lease",
+    toolName: "replace_file", argumentsObject: identicalArgs,
+  });
+  runCase("delayed-old-request-next-turn", {
+    carrierId: turn1CarrierId, lease: "fixture-lease",
+    toolName: "replace_file", argumentsObject: identicalArgs, claimedHookToolUseId: "sim-tool-use-1",
+  });
+  runCase("conflicting-arguments", {
+    carrierId: turn2CarrierId, lease: "fixture-lease",
+    toolName: "replace_file", argumentsObject: { ...identicalArgs, text: "tampered\n" },
+    claimedHookToolUseId: "sim-tool-use-2",
+  });
+  runCase("conflicting-tool", {
+    carrierId: turn2CarrierId, lease: "fixture-lease",
+    toolName: "check_draft", argumentsObject: identicalArgs, claimedHookToolUseId: "sim-tool-use-2",
+  });
+  runCase("conflicting-hook-id", {
+    carrierId: turn2CarrierId, lease: "fixture-lease",
+    toolName: "replace_file", argumentsObject: identicalArgs, claimedHookToolUseId: "sim-tool-use-1",
+  });
+  runCase("fresh-control", {
+    carrierId: turn2CarrierId, lease: "fixture-lease",
+    toolName: "replace_file", argumentsObject: identicalArgs, claimedHookToolUseId: "sim-tool-use-2",
+  });
+  runCase("replay-consumed", {
+    carrierId: turn2CarrierId, lease: "fixture-lease",
+    toolName: "replace_file", argumentsObject: identicalArgs, claimedHookToolUseId: "sim-tool-use-2",
+  });
+
+  // Simulated hook updatedInput -> carrier-side strip -> verify -> consume once.
+  const stripArgs = { ...identicalArgs, text: "stripped-body\n" };
+  const stripCarrierId = verifier.registerHookAdmission({
+    turnId: "sim-turn-3", hookToolUseId: "sim-tool-use-3",
+    toolName: "replace_file", argumentsObject: stripArgs,
+  });
+  const transformedWireArgs = { ...stripArgs, hostCorrelationProbe: stripCarrierId };
+  const { hostCorrelationProbe: extractedCarrierId, ...strippedArgs } = transformedWireArgs;
+  const strippedSchemaPreserved = JSON.stringify(Object.keys(strippedArgs).sort())
+    === JSON.stringify(strictSchemaKeys);
+  assert(strippedSchemaPreserved, "carrier-side strip restores strict schema keys");
+  runCase("hook-transform-strip-verify", {
+    carrierId: extractedCarrierId, lease: "fixture-lease",
+    toolName: "replace_file", argumentsObject: strippedArgs, claimedHookToolUseId: "sim-tool-use-3",
+  }, stripArgs.text);
+  runCase("hook-transform-strip-replay", {
+    carrierId: extractedCarrierId, lease: "fixture-lease",
+    toolName: "replace_file", argumentsObject: strippedArgs, claimedHookToolUseId: "sim-tool-use-3",
+  }, stripArgs.text);
+
+  const summary = {
+    provenance: "simulated-adverse",
+    distinctCarrierIdsAcrossIdenticalTurns: turn1CarrierId !== turn2CarrierId,
+    duplicateHookToolUseIdRejected,
+    strippedSchemaPreserved,
+    effectCount,
+    targetText: readFileSync(targetFile, "utf8"),
+    cases,
+  };
+  summary.bearerDisclosed = verifier.bearerAppearsIn(JSON.stringify(summary));
+  return summary;
+}
+
 const journal = join(root, "lease-events.jsonl");
 const events = existsSync(journal)
   ? readFileSync(journal, "utf8").trim().split("\n").map((line) => JSON.parse(line)) : [];
 for (const event of events) if (event.before) delete event.before.inode;
+
+const rawStdioFrames = events
+  .filter((event) => event.stage === "correlation-stdio-frame")
+  .map(({ stage: _stage, nonArgumentDigests = [], probeDigest, ...frame }) => {
+    const matchedHookPaths = nonArgumentDigests
+      .filter(({ valueSha256 }) => observedHookIdDigests.has(valueSha256))
+      .map(({ path }) => path);
+    const matchedSdkRequestPaths = nonArgumentDigests
+      .filter(({ valueSha256 }) => observedSdkRequestIdDigests.has(valueSha256))
+      .map(({ path }) => path);
+    const matchedCarrierPaths = [...new Set([...matchedHookPaths, ...matchedSdkRequestPaths])].sort();
+    return {
+      ...frame,
+      carrierMatchesHookToolUseId: matchedHookPaths.length > 0,
+      matchedHookPaths,
+      carrierMatchesSdkRequestId: matchedSdkRequestPaths.length > 0,
+      matchedSdkRequestPaths,
+      hasHostVerifiableCarrierIdentity: matchedCarrierPaths.length > 0,
+      ...(frame.probe === "hook-updated-input" ? {
+        probeNonceMatched: probeDigest === correlationProbeDigest,
+      } : {}),
+    };
+  });
+const rawIdenticalFrames = rawStdioFrames.filter((frame) => frame.probe === "raw-identical");
+const observedCarrierPaths = [...new Set(
+  rawIdenticalFrames.flatMap((frame) => [...frame.matchedHookPaths, ...frame.matchedSdkRequestPaths]),
+)].sort();
+const transformFrame = rawStdioFrames.find((frame) => frame.probe === "hook-updated-input") ?? null;
+const transformObserved = transformFrame ? {
+  reachedStdio: true,
+  extraKeyPresent: transformFrame.extraKeyPresent,
+  probeNonceMatched: transformFrame.probeNonceMatched,
+  violatedStrictSchema: transformFrame.violatedStrictSchema,
+} : {
+  reachedStdio: false,
+  extraKeyPresent: false,
+  probeNonceMatched: false,
+  violatedStrictSchema: false,
+};
+const transformOutcome = !transformObserved.reachedStdio
+  ? "not_forwarded_or_refused"
+  : transformObserved.extraKeyPresent
+    ? "forwarded_mutating_arguments"
+    : "stripped_before_stdio";
+const correlation = {
+  observed: {
+    provenance: native ? "original-native" : "simulated",
+    declaredSdkSurface: {
+      sdkVersion: version,
+      mcpProtocolVersion: "2025-11-25",
+      hookProvidesMcpRpcId: false,
+      canUseToolProvidesMcpRpcId: false,
+      stdioToolsCallDeclaresHostCorrelation: false,
+      missingSignal: "no declared host-verifiable correlation field binds PreToolUse or canUseTool to stdio MCP tools/call",
+    },
+    turns: correlationTurns,
+    sdkHooks: observedCorrelationHooks,
+    sdkControlFrames: observedSdkControlFrames,
+    stdioFrames: rawStdioFrames,
+    rawIdenticalTurnsAmbiguous: rawIdenticalFrames.length === 2
+      && rawIdenticalFrames[0].inputDigest === rawIdenticalFrames[1].inputDigest
+      && rawIdenticalFrames.every((frame) => !frame.hasHostVerifiableCarrierIdentity),
+    hookTransformAssessment: {
+      mechanism: "PreToolUse.hookSpecificOutput.updatedInput",
+      outcome: transformOutcome,
+      exposesBearerOrAuthority: false,
+      preservesProductSchema: transformObserved.reachedStdio ? !transformObserved.violatedStrictSchema : null,
+      observed: transformObserved,
+    },
+  },
+  syntheticVsCarrier: {
+    syntheticOnly: [
+      "endpoint_tool_use_id",
+      "arguments.request",
+      "arguments.lease",
+      "host_turn_label",
+      "host_generation",
+    ],
+    independentlyVerifiedCarrier: observedCarrierPaths,
+  },
+  simulatedVerifier: runSimulatedCorrelationVerifier(root),
+};
+
 console.log(JSON.stringify({
   wrapper: native ? "official-" + version : "simulated",
   provider: native ? "original-native" : "simulated",
   hostPolicy: "simulated",
   cwd: relative(root, options.cwd),
-  commands, hooks, callbacks, outcome, interrupt, failure, exits, events, resolution,
+  commands, hooks, callbacks, outcome, interrupt, correlation, failure, exits, events, resolution,
   draft: readFileSync(target, "utf8"),
   checkoutChanges: git("status", "--porcelain", "--untracked-files=all"),
   headUnchanged: git("rev-parse", "HEAD") === head,

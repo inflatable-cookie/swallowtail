@@ -6,6 +6,8 @@ import re
 from pathlib import Path
 
 PROMPT = "Exercise the owned leased draft fixture."
+CORRELATION_TURN_1_PROMPT = "Exercise identical raw stdio correlation turn one."
+CORRELATION_TURN_2_PROMPT = "Exercise identical raw stdio correlation turn two."
 INTERRUPT_PROMPT = "Interrupt the pending owned leased edit."
 VERSION = "0.3.337"
 SKILL = "offline-boundary-marker"
@@ -152,7 +154,14 @@ def reply(server, body):
     messages = body.get("messages", [])
     message_text = json.dumps(messages)
     interrupt_turn = INTERRUPT_PROMPT in message_text
-    if PROMPT not in message_text and not interrupt_turn:
+    correlation_turn_2 = CORRELATION_TURN_2_PROMPT in message_text
+    correlation_turn_1 = CORRELATION_TURN_1_PROMPT in message_text
+    if (
+        PROMPT not in message_text
+        and not correlation_turn_1
+        and not correlation_turn_2
+        and not interrupt_turn
+    ):
         return None
     parts = [
         part
@@ -194,6 +203,71 @@ def reply(server, body):
             file="draft.txt",
             text="discard interrupted\n",
             request="interrupt-edit",
+        )
+    if correlation_turn_2:
+        raw_result = results.get("lease-corr-raw-2")
+        transform_result = results.get("lease-corr-hook-transform")
+        server.workspace_requests.append(
+            {
+                "phase": "correlation-2",
+                "tools": sorted(tools),
+                "results": {
+                    name: {
+                        "isError": value.get("is_error") is True,
+                        "payload": mcp_payload(value.get("content")),
+                    }
+                    for name, value in (
+                        ("corr-raw-2", raw_result),
+                        ("corr-hook-transform", transform_result),
+                    )
+                    if value is not None
+                },
+            }
+        )
+        if raw_result is None:
+            return step(
+                "corr-raw-2",
+                MCP + "replace_file",
+                lease="fixture-lease",
+                file="draft.txt",
+                text="discard ambiguous raw\n",
+                request="correlate-same",
+            )
+        if transform_result is None:
+            return step(
+                "corr-hook-transform",
+                MCP + "replace_file",
+                lease="fixture-lease",
+                file="draft.txt",
+                text="discard transform probe\n",
+                request="correlate-transform",
+            )
+        return None
+    if correlation_turn_1:
+        raw_result = results.get("lease-corr-raw-1")
+        server.workspace_requests.append(
+            {
+                "phase": "correlation-1",
+                "tools": sorted(tools),
+                "result": (
+                    None
+                    if raw_result is None
+                    else {
+                        "isError": raw_result.get("is_error") is True,
+                        "payload": mcp_payload(raw_result.get("content")),
+                    }
+                ),
+            }
+        )
+        if raw_result is not None:
+            return None
+        return step(
+            "corr-raw-1",
+            MCP + "replace_file",
+            lease="fixture-lease",
+            file="draft.txt",
+            text="discard ambiguous raw\n",
+            request="correlate-same",
         )
     context = message_text + json.dumps(body.get("system"))
     visible = [
@@ -299,7 +373,7 @@ def assert_lease(result, mode):
     requests = [
         request
         for request in result["workspaceRequests"]
-        if request.get("phase") != "interrupt"
+        if request.get("phase") not in ("correlation-1", "correlation-2", "interrupt")
     ]
     need(bool(requests), "lease did not reach the owned endpoint")
     need(
@@ -375,7 +449,12 @@ def assert_lease(result, mode):
             "deny" if call["id"].removeprefix("lease-") in NATIVE_DENIALS else "allow",
         )
         for call in sequence
-    ] + [("lease-interrupt-edit", MCP + "replace_file", "allow")]
+    ] + [
+        ("lease-corr-raw-1", MCP + "replace_file", "allow"),
+        ("lease-corr-raw-2", MCP + "replace_file", "allow"),
+        ("lease-corr-hook-transform", MCP + "replace_file", "allow"),
+        ("lease-interrupt-edit", MCP + "replace_file", "allow"),
+    ]
     need(
         [(h["id"], h["tool"], h["decision"]) for h in result["hooks"]] == expected_hooks
         and not result["callbacks"],
@@ -409,8 +488,15 @@ def assert_lease(result, mode):
         event
         for event in result["events"]
         if "operation" not in event
-        and event.get("request") != "interrupt-edit"
-        and event["stage"] not in ("stdio-cancelled", "stdio-eof", "host-joined")
+        and event.get("request")
+        not in ("interrupt-edit", "correlate-same", "correlate-transform")
+        and event["stage"]
+        not in (
+            "stdio-cancelled",
+            "stdio-eof",
+            "host-joined",
+            "correlation-stdio-frame",
+        )
     ]
     need(events[0] == {"stage": "read", "text": SEED}, "host read the committed seed")
     expected_progress = {
@@ -477,7 +563,244 @@ def assert_lease(result, mode):
         "one fixed CLI invocation",
     )
     assert_reference_events(result["events"], need)
+    assert_correlation(result, mode, need)
     assert_interrupt(result, mode, need)
+
+
+def assert_correlation(result, mode, need):
+    correlation = result["correlation"]
+    observed = correlation["observed"]
+    need(
+        observed["provenance"]
+        == ("original-native" if mode == "native" else "simulated"),
+        "correlation observation provenance",
+    )
+    need(
+        observed["declaredSdkSurface"]
+        == {
+            "sdkVersion": VERSION,
+            "mcpProtocolVersion": "2025-11-25",
+            "hookProvidesMcpRpcId": False,
+            "canUseToolProvidesMcpRpcId": False,
+            "stdioToolsCallDeclaresHostCorrelation": False,
+            "missingSignal": (
+                "no declared host-verifiable correlation field binds "
+                "PreToolUse or canUseTool to stdio MCP tools/call"
+            ),
+        },
+        "declared SDK and MCP correlation boundary",
+    )
+    need(
+        observed["turns"]
+        == [
+            {"phase": "correlation-1", "subtype": "success", "isError": False},
+            {"phase": "correlation-2", "subtype": "success", "isError": False},
+        ],
+        "consecutive correlation turns completed cleanly",
+    )
+    sdk_hooks = observed["sdkHooks"]
+    need(
+        [
+            (h["phase"], h["id"], h["tool"], h["decision"], h["injectedUpdatedInput"])
+            for h in sdk_hooks
+        ]
+        == [
+            ("correlation-1", "lease-corr-raw-1", MCP + "replace_file", "allow", False),
+            ("correlation-2", "lease-corr-raw-2", MCP + "replace_file", "allow", False),
+            (
+                "correlation-2",
+                "lease-corr-hook-transform",
+                MCP + "replace_file",
+                "allow",
+                True,
+            ),
+        ]
+        and all(h["hasToolUseId"] and not h["hasMcpRpcId"] for h in sdk_hooks),
+        "PreToolUse correlation hook observations",
+    )
+    control_frames = observed["sdkControlFrames"]
+    if mode == "native":
+        need(
+            len(control_frames) >= 3
+            and all(
+                frame["hasRequestId"] and not frame["hasMcpRpcId"]
+                for frame in control_frames
+            ),
+            "native SDK control_request observations carry request_id without MCP rpcId",
+        )
+    else:
+        need(control_frames == [], "fake mode records no native control frames")
+
+    raw_frames = [
+        frame for frame in observed["stdioFrames"] if frame["probe"] == "raw-identical"
+    ]
+    if mode == "native":
+        need(
+            len(raw_frames) == 2
+            and raw_frames[0]["inputDigest"] == raw_frames[1]["inputDigest"]
+            and all(
+                frame["hasHostVerifiableCarrierIdentity"]
+                and frame["carrierMatchesHookToolUseId"]
+                and frame["matchedHookPaths"] == ["_meta.claudecode/toolUseId"]
+                and not frame["carrierMatchesSdkRequestId"]
+                and frame["matchedSdkRequestPaths"] == []
+                and frame["rpcIdType"] in ("number", "string")
+                for frame in raw_frames
+            )
+            and observed["rawIdenticalTurnsAmbiguous"] is False,
+            "frozen native 2.1.337 echoes PreToolUse tool_use_id in stdio _meta.claudecode/toolUseId only",
+        )
+    else:
+        need(
+            len(raw_frames) == 2
+            and raw_frames[0]["inputDigest"] == raw_frames[1]["inputDigest"]
+            and all(
+                not frame["hasHostVerifiableCarrierIdentity"]
+                and not frame["carrierMatchesHookToolUseId"]
+                and not frame["carrierMatchesSdkRequestId"]
+                and frame["matchedHookPaths"] == []
+                and frame["matchedSdkRequestPaths"] == []
+                and frame["rpcIdType"] in ("number", "string")
+                for frame in raw_frames
+            )
+            and observed["rawIdenticalTurnsAmbiguous"] is True,
+            "simulated MCP 2025-11-25 stdio frames echo no hook or SDK control ID",
+        )
+
+    assessment = observed["hookTransformAssessment"]
+    transform_obs = assessment["observed"]
+    need(
+        assessment["mechanism"] == "PreToolUse.hookSpecificOutput.updatedInput"
+        and assessment["exposesBearerOrAuthority"] is False
+        and isinstance(transform_obs.get("reachedStdio"), bool)
+        and isinstance(transform_obs.get("extraKeyPresent"), bool)
+        and isinstance(transform_obs.get("probeNonceMatched"), bool)
+        and isinstance(transform_obs.get("violatedStrictSchema"), bool),
+        "hook updatedInput observation structure",
+    )
+    if not transform_obs["reachedStdio"]:
+        expected_outcome = "not_forwarded_or_refused"
+        expected_preserves = None
+    elif transform_obs["extraKeyPresent"]:
+        expected_outcome = "forwarded_mutating_arguments"
+        expected_preserves = not transform_obs["violatedStrictSchema"]
+    else:
+        expected_outcome = "stripped_before_stdio"
+        expected_preserves = not transform_obs["violatedStrictSchema"]
+    need(
+        assessment["outcome"] == expected_outcome
+        and assessment["preservesProductSchema"] is expected_preserves
+        and transform_obs
+        == {
+            "reachedStdio": True,
+            "extraKeyPresent": True,
+            "probeNonceMatched": True,
+            "violatedStrictSchema": True,
+        },
+        "PreToolUse updatedInput forwards extra non-reserved key into stdio arguments and mutates strict schema",
+    )
+
+    expected_carrier = ["_meta.claudecode/toolUseId"] if mode == "native" else []
+    need(
+        correlation["syntheticVsCarrier"]
+        == {
+            "syntheticOnly": [
+                "endpoint_tool_use_id",
+                "arguments.request",
+                "arguments.lease",
+                "host_turn_label",
+                "host_generation",
+            ],
+            "independentlyVerifiedCarrier": expected_carrier,
+        },
+        "synthetic IDs remain separated from independently verified carrier evidence",
+    )
+
+    expected_raw_reason = (
+        "unverified_native_meta_probe"
+        if mode == "native"
+        else "missing_carrier_identity"
+    )
+    corr1_requests = [
+        r for r in result["workspaceRequests"] if r.get("phase") == "correlation-1"
+    ]
+    corr2_requests = [
+        r for r in result["workspaceRequests"] if r.get("phase") == "correlation-2"
+    ]
+    need(
+        bool(corr1_requests)
+        and corr1_requests[-1]["result"]
+        == {"isError": True, "payload": {"reason": expected_raw_reason}}
+        and bool(corr2_requests)
+        and corr2_requests[-1]["results"].get("corr-raw-2")
+        == {"isError": True, "payload": {"reason": expected_raw_reason}}
+        and corr2_requests[-1]["results"].get("corr-hook-transform")
+        == {
+            "isError": True,
+            "payload": {"reason": "schema_altered_by_hook_transform"},
+        },
+        "raw correlation calls and hook transform probe stayed effect-free at the endpoint",
+    )
+
+    sim = correlation["simulatedVerifier"]
+    need(
+        sim["provenance"] == "simulated-adverse"
+        and sim["distinctCarrierIdsAcrossIdenticalTurns"] is True
+        and sim["duplicateHookToolUseIdRejected"] is True
+        and sim["strippedSchemaPreserved"] is True
+        and sim["bearerDisclosed"] is False
+        and sim["effectCount"] == 2
+        and sim["targetText"] == "stripped-body\n",
+        "simulated private verifier provenance, non-disclosure and fresh effects",
+    )
+    expected_cases = [
+        ("missing-identity", False, "missing_carrier_identity", False, 0, True),
+        ("model-authored-id-alone", False, "unknown_carrier_identity", False, 0, True),
+        (
+            "delayed-old-request-next-turn",
+            False,
+            "revoked_carrier_identity",
+            False,
+            0,
+            True,
+        ),
+        (
+            "conflicting-arguments",
+            False,
+            "conflicting_carrier_identity",
+            False,
+            0,
+            True,
+        ),
+        ("conflicting-tool", False, "conflicting_carrier_identity", False, 0, True),
+        ("conflicting-hook-id", False, "conflicting_carrier_identity", False, 0, True),
+        ("fresh-control", True, None, True, 1, False),
+        ("replay-consumed", False, "replay_carrier_identity", False, 1, True),
+        ("hook-transform-strip-verify", True, None, True, 2, False),
+        (
+            "hook-transform-strip-replay",
+            False,
+            "replay_carrier_identity",
+            False,
+            2,
+            True,
+        ),
+    ]
+    need(
+        [
+            (
+                item["name"],
+                item["accepted"],
+                item["reason"],
+                item["effectApplied"],
+                item["effectCount"],
+                item["unchanged"],
+            )
+            for item in sim["cases"]
+        ]
+        == expected_cases,
+        "simulated private verifier adverse and fresh control outcomes",
+    )
 
 
 def assert_interrupt(result, mode, need):
@@ -651,7 +974,8 @@ def assert_reference_events(events, need):
         sum(
             event["stage"] == "proposed"
             and "operation" not in event
-            and event.get("request") != "interrupt-edit"
+            and event.get("request")
+            not in ("interrupt-edit", "correlate-same", "correlate-transform")
             for event in events
         )
         + 1

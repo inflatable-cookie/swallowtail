@@ -45,6 +45,12 @@ LEASE_SPEC = importlib.util.spec_from_file_location(
 )
 LEASE = importlib.util.module_from_spec(LEASE_SPEC)
 LEASE_SPEC.loader.exec_module(LEASE)
+TURN_ISOLATION_SPEC = importlib.util.spec_from_file_location(
+    "trusted_turn_isolation",
+    ROOT / "scripts/claude-agent-sdk-trusted-turn-isolation.py",
+)
+TURN_ISOLATION = importlib.util.module_from_spec(TURN_ISOLATION_SPEC)
+TURN_ISOLATION_SPEC.loader.exec_module(TURN_ISOLATION)
 
 
 def case_limits():
@@ -313,8 +319,10 @@ class Peer(http.server.BaseHTTPRequestHandler):
         scripted_reply = getattr(self.server, "scripted_reply", None)
         if scripted_reply:
             content = scripted_reply(self.server, body)
-            continued = content is None
-            if continued:
+            continued = content is None or (
+                isinstance(content, dict) and content.get("type") == "text"
+            )
+            if content is None:
                 content = {"type": "text", "text": "continued"}
         else:
             content = (
@@ -333,7 +341,7 @@ class Peer(http.server.BaseHTTPRequestHandler):
                 }
             )
         message = {
-            "id": "msg-owned",
+            "id": f"msg-owned-{len(self.server.requests)}",
             "type": "message",
             "role": "assistant",
             "model": body.get("model", "fixture"),
@@ -350,7 +358,7 @@ class Peer(http.server.BaseHTTPRequestHandler):
             {**content, "input": {}} if not continued else {"type": "text", "text": ""}
         )
         delta = (
-            {"type": "text_delta", "text": "continued"}
+            {"type": "text_delta", "text": content["text"]}
             if continued
             else {
                 "type": "input_json_delta",
@@ -411,17 +419,20 @@ def case(
     boundary_mode=None,
     boundary_mutation=None,
     lease_mode=None,
+    turn_isolation_mode=None,
 ):
     if expect_reuse_refusal and not owned_fake:
         raise ValueError("missing terminal fixture is owned-only")
     workspace_environment = (
         workspace_original_environment()
         if workspace_mode in ("wrapper", "native")
-        or "native" in (boundary_mode, lease_mode)
+        or "native" in (boundary_mode, lease_mode, turn_isolation_mode)
         else {}
     )
     prefix = (
-        f"lease-{lease_mode}-"
+        f"turn-isolation-{turn_isolation_mode}-"
+        if turn_isolation_mode
+        else f"lease-{lease_mode}-"
         if lease_mode
         else f"boundary-{boundary_mode}-"
         if boundary_mode
@@ -439,7 +450,7 @@ def case(
     home.mkdir()
     if not boundary_mode:
         workspace.mkdir()
-    if workspace_mode or boundary_mode or lease_mode:
+    if workspace_mode or boundary_mode or lease_mode or turn_isolation_mode:
         (root / "tmp").mkdir()
     effect = home / "owned-effect.txt"
     settings = {"permissions": {"denyInsteadOfPrompting": True}}
@@ -460,7 +471,9 @@ def case(
     server.daemon_threads = False
     server.requests, server.effect, server.case = [], effect, name
     server.scripted_reply = (
-        LEASE.reply
+        TURN_ISOLATION.reply
+        if turn_isolation_mode
+        else LEASE.reply
         if lease_mode
         else BOUNDARY.reply
         if boundary_mode
@@ -572,6 +585,15 @@ def case(
             environment["LEASE_FAKE_STDIO_CANCEL"] = "none"
         elif lease_mode == "fake-late-stdio":
             environment["LEASE_FAKE_STDIO_CANCEL"] = "late"
+    if turn_isolation_mode:
+        command = [
+            str(node),
+            str(ROOT / "scripts/claude-agent-sdk-trusted-turn-isolation-proof.mjs"),
+            str(root),
+        ]
+        if turn_isolation_mode == "native":
+            environment.update(workspace_environment)
+            command += [str(sdk), str(native)]
     if platform.system() == "Darwin":
         command = [
             "/usr/bin/sandbox-exec",
@@ -588,7 +610,9 @@ def case(
             process = subprocess.Popen(
                 command,
                 env=environment,
-                cwd=root if boundary_mode or lease_mode else workspace,
+                cwd=root
+                if boundary_mode or lease_mode or turn_isolation_mode
+                else workspace,
                 stdout=output,
                 stderr=error,
                 start_new_session=True,
@@ -652,7 +676,7 @@ def case(
             case=name,
             lifecycle=lifecycle,
         )
-        if workspace_mode or boundary_mode or lease_mode:
+        if workspace_mode or boundary_mode or lease_mode or turn_isolation_mode:
             result["workspaceRequests"] = server.workspace_requests
         return result
     finally:
@@ -1317,6 +1341,44 @@ def lease_originals(manifest, results, failures, work):
             break
 
 
+def turn_isolation_originals(manifest, results, failures, work):
+    row = next(
+        row
+        for row in manifest["tuples"]
+        if row["sdk_version"] == TURN_ISOLATION.VERSION
+    )
+    results["turnIsolation"] = {
+        "sdkVersion": row["sdk_version"],
+        "nativeVersion": row["native_version"],
+        "identitySha256": BOUNDARY_IDENTITY_SHA,
+        "wrapperTarballSha256": row["wrapper_tarball_sha256"],
+        "nativeSha256": row["binary_sha256"],
+        "cases": [],
+    }
+    for mode in ("fake", "native"):
+        try:
+            receipt = TURN_ISOLATION.run(
+                case, Path(row["root"]), row, Path(manifest["nodePath"]), mode
+            )
+        except (OSError, RuntimeError, ValueError) as error:
+            receipt = {"mode": mode, "failure": str(error)[:4096]}
+        results["turnIsolation"]["cases"].append(receipt)
+        if "failure" in receipt:
+            failures.append(
+                (
+                    TURN_ISOLATION.VERSION,
+                    "turn-isolation-" + mode,
+                    "turn-isolation",
+                    receipt["failure"],
+                )
+            )
+        results["failures"] = failures
+        (work / "result.json").write_text(json.dumps(results, indent=2) + "\n")
+        print("Turn isolation " + mode + ": " + json.dumps(receipt), flush=True)
+        if "failure" in receipt:
+            break
+
+
 def originals(work, inside=False):
     if os.environ.get("GITHUB_ACTIONS") != "true":
         raise ValueError("originals run only on disposable GitHub runners")
@@ -1402,6 +1464,7 @@ def originals(work, inside=False):
         )
         boundary_originals(manifest, results, failures, work)
         lease_originals(manifest, results, failures, work)
+        turn_isolation_originals(manifest, results, failures, work)
     for row in manifest["tuples"]:
         version = row["sdk_version"]
         for driver, name, lifecycle in qualification_cases(scope, version):
@@ -1540,7 +1603,7 @@ def main():
                 str(ROOT / f"scripts/tests/claude-agent-sdk-trusted-{name}.py"),
             ]
         )
-        for name in ("native", "boundary", "lease")
+        for name in ("native", "boundary", "lease", "turn-isolation")
     ]
     codes = [process.wait() for process in suites]
     return 1 if any(codes) else 0

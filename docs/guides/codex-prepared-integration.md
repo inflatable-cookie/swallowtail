@@ -188,6 +188,72 @@ The ChatGPT helper does not authorize the public OpenAI API or substitute one
 billing route for another. See the compile-tested example for the profile and
 status composition.
 
+## Opt In To Strict Turn Observation
+
+On the exact qualified local `codex.app-server` **0.179.0** interface, add
+`.with_strict_turn_observation()` to the `CodexSessionProfileInput` passed
+to `prepare_read_only_session` or `prepare_bounded_workspace_session`.
+Choose bounded workspace explicitly for one host-approved writable
+filesystem resource. Bounded writable preparation refuses consumer tool
+declarations. Use the read-only profile to declare consumer tools on
+`SessionOptions` at thread start. The consumer owns the authority for each
+callback effect, including any separate host-side write. Provider approval
+stays `never`. The strict option requires exact 0.179.0 at preparation and
+the effective model at open, load and resume. [Contract 013](../knowledge/contracts/013-interactive-session-access-policy.md#codex-opt-in-strict-turn-observation)
+
+Render structured activity and `OutputDelta` as provisional. On
+`Completed`, use the terminal output; verify any tool effects separately
+in the workspace. On cancellation, timeout or failure, clear provisional
+text and retain the failure and cleanup evidence. Text already delivered
+before a reroute or account invalidation can have reached the UI. A matching
+reroute suppresses subsequent substitute output, withholds terminal output,
+and issues no automatic retry. Strict observation returns typed quota, rate
+limit, entitlement, account invalidation, interrupt and protocol failures.
+Keep the terminal status, diagnostic code and failure classification. Check
+the open and resume errors separately from turn outcomes. [Contract 013](../knowledge/contracts/013-interactive-session-access-policy.md#codex-opt-in-strict-turn-observation)
+
+### Prepared Authoring Evidence And Limits
+
+The [scripted journey](../../crates/swallowtail-adapter-codex/tests/workspace_discovery/prepared_authoring.rs)
+runs on Unix with `effigy validate:current-codex-app-server`. It makes the
+following checks on one disposable Git repository and its leased view.
+
+| Operation | Evidence |
+| --- | --- |
+| Trusted access | The public prepared account and model preflight and the internal gated open consume scripted account, config and catalogue replies. Preflight returns `Unverified(UnverifiedAuthIdentityContinuity)` (MP-06); gated open refuses. Both connections join after zero thread and prompt requests. The authoring session uses a separate local unauthenticated fixture profile. |
+| Discovery and reference | A separately initialized scripted connection supplies effective config and a single canonical linked, passive repository skill. The internal component checks real leased files, the root `AGENTS.md` provenance reported by the scripted thread, and refuses a wrong root and stale snapshot. One exact host grant reads the repository guide on disk and is consumed once. The guide text informs the host-authored draft. |
+| Author and review | Bounded writable preparation with tools refuses before launch. The read-only prepared session binds the same opaque resource and carries plan activity, provisional deltas and correlated callbacks from the scripted peer. The consumer owns the separate filesystem lease, runs fixed local `wc -c draft.md`, writes and reads the draft on disk, and revises it through another callback on the same session and thread. |
+| Deny, interrupt and fail | The consumer declines an edit, cancels a pending callback via native turn interruption on scripted stdio, and rejects stale responses. A scripted account change fails the active turn and blocks another turn on that handle. A scripted reroute produces no confirmed substitute. All preserve the reviewed file contents. |
+| Resume | The prepared `resume_session` call with the issued binding and original tool declaration fails before launch with `swallowtail.codex.preparation.resume_tools_unsupported`. Preparing the same route and resource without tools allows attachment to the same scripted thread with `excludeTurns`. An attempted revision that calls the former tool fails with `swallowtail.codex.app_server.callback_tool_undeclared` and preserves the file. |
+
+Trusted ChatGPT authoring remains blocked on account, workspace and effective
+provider continuity from preflight through open, resume and turn dispatch.
+Model listing supplies catalogue evidence. Entitlement and execution remain
+unverified. The prepared facade exposes no trusted session switch or workspace
+discovery and exact-file approval workflow. Deployment needs independently
+controlled startup inputs and managed layers, effective native command and
+patch confinement, and a stable leased view with revocation enforced at use.
+The scripted skill and `AGENTS.md` rows establish provenance checks. Native
+skill invocation, reference consumption and model compliance remain unproved.
+The ordinary consumer callbacks carry only locally selected operations and
+grant no native authoring or escalation authority. See the
+[trusted preflight contract](../knowledge/contracts/013-interactive-session-access-policy.md#codex-credential-free-account-and-model-preflight)
+and [native discovery and host-read evidence](../research/515-codex-native-workspace-context.md).
+
+### Migrate From The Released Tags
+
+Keep all directly used Swallowtail crates on the same source tag or reviewed
+commit. The Swallowtail tag and the installed Codex interface version are
+separate pins.
+
+| Starting point | Migration |
+| --- | --- |
+| [`v0.7.0`](../releases/0.7.0.md) / [`v0.7.1`](../releases/0.7.1.md) | Keep the explicit `codex.app-server` prepared route. Move coordinated pins together. The 0.7.1 patch requires no source migration. |
+| [`v0.8.0`](../releases/0.8.0.md) | Codex retains its prepared surface through the route cuts. Audit the other adapters and package references in the consumer before moving the shared pins. |
+| [`v0.9.0`](../releases/0.9.0.md) | Bind the version probe and the dispatch to the same host-approved executable artifact. The local host handles this with `approve_installed_executable`; a custom `ProcessService` must implement `bind_executable` with equivalent artifact identity. Renew discovery if the target changes. Use the handle-issued `SessionResumeBinding`. When issuing one through a supported path, `new` and `resource_free` now take the issuing `PreflightPlan`; `without_model` was removed. Restore under the exact attachment plan and resource. The accepting driver reissues under that plan after checks; keep the binding returned by the attached handle. |
+| [`v0.10.0`](../releases/0.10.0.md) | Codex remains qualified through CLI 0.174.0 at this source tag. Carry forward the 0.9 executable and resume bindings and update any removed non-Codex descriptors the consumer also uses. |
+| Current main | The app-server claim reaches CLI 0.179.0 with the exclusions above. Keep ordinary sessions on their existing profiles or opt in to strict observation at the exact point. Handle provisional deltas, typed failures and the tool redeclaration refusal before adopting the authoring pattern. Treat this as pre-release evidence for a future coordinated tag. |
+
 ## Named Profiles
 
 | Prepared path | Driver | Consumer choices |

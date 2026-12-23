@@ -70,7 +70,7 @@ pub(crate) fn seed(root: &Path) -> std::io::Result<()> {
 pub(crate) struct Receipt {
     path: PathBuf,
     anchor: Option<String>,
-    text: String,
+    pub(crate) text: String,
 }
 
 pub(crate) fn expected_receipts() -> [Receipt; 3] {

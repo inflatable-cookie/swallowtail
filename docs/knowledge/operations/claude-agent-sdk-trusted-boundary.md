@@ -277,3 +277,63 @@ before later effect or successful result delivery, independent of provider
 notification. A cooperative host must enforce the check at the effect
 boundary. An action already applied cannot be undone by interrupt. This
 proof supplies no native notification or propagation claim.
+
+### Tool-call identity across the hook and stdio boundary
+
+Task 462 closes the correlation question exposed by #460 before modifying the
+prepared bridge. Under the supported SDK `0.3.337` declarations (`PreToolUse`,
+`CanUseTool`, `McpStdioServerConfig`) and MCP `2025-11-25` `tools/call`, no
+declared carrier field binds a hook or permission request to one specific
+`tools/call` on a session-lived stdio server:
+
+- `PreToolUse` and `CanUseTool` receive the model/endpoint-authored
+  `tool_use_id`/`toolUseID` and the SDK `control_request.request_id`, never
+  the MCP `tools/call` JSON-RPC `id`.
+- `McpStdioServerConfig` and MCP `2025-11-25` `tools/call` declare no
+  host-verifiable correlation field on `params` or `params._meta`.
+- In #459, `turn: "interrupt-turn"` and `toolCall: "lease-interrupt-edit"`
+  were host-synthesized from the model-authored `arguments.request` value,
+  not independently verified carrier evidence.
+
+The extended #459 isolated leased fixture adds two consecutive correlation
+turns before the interrupt turn. Both turns request `mcp__lease__replace_file`
+with identical arguments. The fixture separates synthetic IDs
+(`endpoint_tool_use_id`, `arguments.request`, `arguments.lease`,
+`host_turn_label`, `host_generation`) from independently verified carrier
+evidence, and records sanitized `PreToolUse` event keys, native
+`control_request` keys (when running the frozen original pair), and stdio
+`tools/call` envelope, `params`, and `_meta` keys with hashed non-argument
+digest checks against observed hook `tool_use_id` and SDK `request_id`.
+Because raw stdio `tools/call` carries no host-verifiable carrier identity,
+both identical calls fail closed with `missing_carrier_identity` and leave
+`draft.txt` unchanged (executable negative control).
+
+**Hook `updatedInput` assessment.** `PreToolUse`
+`hookSpecificOutput.updatedInput` can carry a host-minted, single-use,
+non-bearer opaque correlation nonce without disclosing lease bearer or
+approval authority. However, `updatedInput` mutates `params.arguments`: on a
+strict `additionalProperties: false` product schema it violates the declared
+schema, requiring either product schema alteration (breaking Contract 063's
+consumer-owned schema digest boundary) or carrier-side field stripping ahead
+of validation, while also remaining subject to native `2.1.300+` reserved-key
+refusal. The second correlation turn sends one `PreToolUse.updatedInput`
+probe (`hostCorrelationProbe`) that stays effect-free (`schema_altered_by_hook_transform`
+when forwarded into strict arguments) and records native forwarding behavior
+separately when run in the hosted workflow.
+
+**Simulated private verifier.** Kept separate from session/native observations
+under `correlation.simulatedVerifier` (`provenance: "simulated-adverse"`), a
+private verifier binds each host-minted one-use non-bearer handle to the live
+turn, lease, tool name, canonical argument digest, and observed hook ID. It
+never relies on arrival order, current turn, argument equality, model-authored
+IDs alone, or bearer disclosure. On a dedicated `correlation-target.txt`, it
+refuses missing identity, model-authored ID alone, a delayed old-turn request
+arriving during an identical consecutive turn, conflicting arguments, tool
+name, or hook ID, and post-consume replay—all effect-free—while admitting one
+fresh control for its sole effect.
+
+**Scope.** Local validation runs owned fakes only. Frozen original `0.3.337` /
+`2.1.337` frame observations run only through the existing hosted disposable
+loopback workflow (`sdk240-trusted-native.yml`). The #449, #452, and #459
+lease, reference, and pending-interrupt proofs are preserved, and public,
+prepared bridge, and production routes remain unchanged.

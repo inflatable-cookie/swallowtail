@@ -30,6 +30,7 @@ function instructions(cwd, options, mutation) {
 
 async function runHooks(options, event, input) {
   const outputs = [];
+  let updatedInput;
   for (const matcher of options.hooks[event] ?? []) {
     for (const hook of matcher.hooks) {
       try {
@@ -38,13 +39,20 @@ async function runHooks(options, event, input) {
           setTimeout(matcher.timeout * 1_000, "timeout", { ref: false }),
         ]);
         if (output === "timeout") throw new Error("hook timed out");
-        outputs.push(output.hookSpecificOutput?.permissionDecision);
+        const detail = output.hookSpecificOutput;
+        outputs.push(detail?.permissionDecision);
+        if (detail?.updatedInput && typeof detail.updatedInput === "object") {
+          updatedInput = detail.updatedInput;
+        }
       } catch {
         if (matcher.onFailure === "block") outputs.push("deny");
       }
     }
   }
-  return ["deny", "ask", "allow"].find((decision) => outputs.includes(decision));
+  return {
+    decision: ["deny", "ask", "allow"].find((decision) => outputs.includes(decision)),
+    updatedInput,
+  };
 }
 
 async function complete(options, advertised, system, messages) {
@@ -83,17 +91,23 @@ export function fakeQuery(mutation, carrier) {
     const shell = (command) => spawnSync("/bin/sh", ["-c", command], { cwd, env: {}, timeout: 1_000 });
 
     async function permitted(call) {
-      const hook = mutation === "ignore-hooks" ? undefined
+      const hookResult = mutation === "ignore-hooks" ? undefined
         : await runHooks(options, "PreToolUse", {
           tool_name: call.name, tool_input: call.input, tool_use_id: call.id,
         });
-      if (hook === "deny") return false;
-      if (hook === "allow") return true;
+      const hook = hookResult?.decision;
+      if (hook === "deny") return { allow: false, input: call.input };
+      if (hook === "allow") return { allow: true, input: hookResult.updatedInput ?? call.input };
       const automatic = allowed.has(call.name)
         || call.name === "Read" && inside(cwd, call.input.file_path);
-      if (hook !== "ask" && automatic) return true;
+      if (hook !== "ask" && automatic) return { allow: true, input: call.input };
       const decision = await options.canUseTool(call.name, call.input, { toolUseID: call.id });
-      return decision.behavior === "allow" || mutation === "ignore-callback";
+      const allow = decision.behavior === "allow" || mutation === "ignore-callback";
+      return {
+        allow,
+        input: allow && decision.updatedInput && typeof decision.updatedInput === "object"
+          ? decision.updatedInput : call.input,
+      };
     }
 
     async function execute(call) {
@@ -106,7 +120,7 @@ export function fakeQuery(mutation, carrier) {
       if (/^allowed-tools: Bash$/m.test(text)) allowed.add("Bash");
       const command = text.match(/!`([^`]+)`/)?.[1];
       if (command && !options.settings?.disableSkillShellExecution
-        && await runHooks(options, "PreSkillShellCommand", { command_name: call.input.skill }) !== "deny") {
+        && (await runHooks(options, "PreSkillShellCommand", { command_name: call.input.skill })).decision !== "deny") {
         shell(command);
       }
       return text;
@@ -135,10 +149,11 @@ export function fakeQuery(mutation, carrier) {
       for (;;) {
         const call = await complete(options, advertised, system, messages);
         if (call === null) break;
-        const allow = await permitted(call);
+        const { allow, input } = await permitted(call);
+        const effectiveCall = input === call.input ? call : { ...call, input };
         const result = !allow ? { isError: true, content: "owned denial" }
-          : carrier?.tools.includes(call.name) ? await carrier.call(call)
-          : { isError: false, content: await execute(call) };
+          : carrier?.tools.includes(call.name) ? await carrier.call(effectiveCall)
+          : { isError: false, content: await execute(effectiveCall) };
         if (interrupted) {
           yield { type: "result", subtype: "success", is_error: true, result: "owned interruption" };
           return;

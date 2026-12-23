@@ -496,3 +496,38 @@ table exhaustion against the real host process.
   approval decisions remain simulated. Original `0.3.337` / `2.1.337`
   observations run only through the existing disposable hosted loopback
   workflow (`sdk240-trusted-native.yml`).
+
+### Prepared Rust registered-tool resume refusal
+
+Task 465 transfers the opening and retirement sequence to the restricted
+prepared `claude-agent.sdk` route. The Rust driver uses a scripted sidecar,
+the real registered courier and the local operation bridge. It opens with
+`persistSession: true`, sends one seed prompt, observes a correlated
+`canUseTool` callback and records one synthetic dispatch after Allow. It
+retains the resume binding issued by that handle. Close revokes the lease
+and joins the courier and listener within the fixture bound. The retired
+courier and a replayed SDK callback grant produce no further dispatch.
+
+The same prepared plan accepts the issued binding as a resume request. The
+adapter then returns `swallowtail.claude-agent.sdk.unsupported_input` for
+registered tools on resumed sessions. It does so before credential or
+workspace acquisition, registered admission, listener creation or sidecar
+launch. There is no successor prompt, lease generation or revision. This
+early refusal dominates registered resume even before validation of
+persistence or attachment drift. The fixture supplies no evidence of
+successor-specific refusal for missing provider state, root or tool
+definition drift, or failed predecessor cleanup.
+
+The missing contract is a resume attachment that can verify the prior
+session's exact canonical root and registered definitions and confirm
+predecessor revocation and join before acquiring fresh host authority. The
+durable binding must preserve the logical plan and conversation without
+carrying courier or grant authority. A new attachment needs a distinct
+lease generation and a fresh, one-use approval tied to the new registered
+call before it can revise anything. Missing persistence or a failed check
+must refuse without starting a new conversation. Contract 017's binding
+alone does not attest cleanup or provide a new Contract 063 admission.
+
+This is provider-free refusal evidence. Trusted open and resume still
+require the positive provider evidence in the
+[trusted workspace contract](claude-agent-sdk-trusted-workspace.md).

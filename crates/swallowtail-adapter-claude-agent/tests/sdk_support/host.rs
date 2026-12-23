@@ -51,6 +51,7 @@ pub(super) struct Shared {
     pub(super) process: Mutex<ProcessState>,
     pub(super) changed: Condvar,
     pub(super) credential_acquisitions: AtomicUsize,
+    pub(super) resource_resolutions: AtomicUsize,
     pub(super) cleanup: Mutex<Vec<CleanupEvent>>,
     pub(super) cleanup_changed: Condvar,
     pub(super) time: Mutex<TimeState>,
@@ -103,6 +104,7 @@ impl SdkFixtureHost {
                 process: Mutex::new(ProcessState::default()),
                 changed: Condvar::new(),
                 credential_acquisitions: AtomicUsize::new(0),
+                resource_resolutions: AtomicUsize::new(0),
                 cleanup: Mutex::new(Vec::new()),
                 cleanup_changed: Condvar::new(),
                 time: Mutex::new(TimeState {
@@ -381,6 +383,10 @@ impl SdkFixtureHost {
 
     pub(crate) fn credential_acquisitions(&self) -> usize {
         self.shared.credential_acquisitions.load(Ordering::SeqCst)
+    }
+
+    pub(crate) fn resource_resolutions(&self) -> usize {
+        self.shared.resource_resolutions.load(Ordering::SeqCst)
     }
 
     /// Waits until `event` has been recorded, bounded so a missing effect

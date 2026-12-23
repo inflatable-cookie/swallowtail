@@ -6,6 +6,7 @@
 //! credential is used.
 
 mod interrupt;
+mod resume;
 
 use crate::host_id;
 use crate::sdk_support::{SdkFixtureHost, SdkScenario, cleanup_request, prepared_session};
@@ -22,10 +23,9 @@ use swallowtail_adapter_claude_agent::sdk::open_receipt::{
 };
 use swallowtail_adapter_claude_agent::sdk::registered_tool::CLAUDE_AGENT_SDK_REGISTERED_TOOL_SERVER;
 use swallowtail_adapter_claude_agent::sdk::{
-    ClaudeAgentSdkSessionPreparation, ClaudeAgentSdkSessionProfile,
-    prepare_claude_agent_sdk_session,
+    ClaudeAgentSdkPreparedSession, ClaudeAgentSdkSessionProfile, prepare_claude_agent_sdk_session,
 };
-use swallowtail_core::{ConfiguredInstanceId, ExecutionHostId};
+use swallowtail_core::ExecutionHostId;
 use swallowtail_host_local::{LocalHostServices, LocalProcessHost, LocalProcessLimits};
 use swallowtail_runtime::{
     AdmissionPhase, BoxFuture, CleanupOutcome, EnvironmentRef, ExecutableRef, HostServices,
@@ -923,7 +923,25 @@ fn open_route_with_scenario(
     scenario: SdkScenario,
     limits: RegisteredToolLimits,
 ) -> OpenedRoute {
-    let fixture = SdkFixtureHost::new(scenario);
+    open_route_with_profile(
+        host,
+        dispatcher,
+        admission,
+        SdkFixtureHost::new(scenario),
+        limits,
+        ClaudeAgentSdkSessionProfile::read_only(),
+    )
+    .0
+}
+
+fn open_route_with_profile(
+    host: ExecutionHostId,
+    dispatcher: Arc<dyn RegisteredToolDispatcher>,
+    admission: Arc<ScriptedAdmissionPort>,
+    fixture: SdkFixtureHost,
+    limits: RegisteredToolLimits,
+    profile: ClaudeAgentSdkSessionProfile,
+) -> (OpenedRoute, ClaudeAgentSdkPreparedSession) {
     let executable = ExecutableRef::new("fixture.registered-tool.courier").expect("executable");
     let environment = EnvironmentRef::new("fixture.registered-tool.environment").expect("env");
     let courier_binary = courier_binary();
@@ -948,25 +966,11 @@ fn open_route_with_scenario(
         limits,
     );
     let prepared = prepare_claude_agent_sdk_session(
-        ClaudeAgentSdkSessionPreparation::new(
-            ConfiguredInstanceId::new("claude-agent-sdk.fixture").expect("instance"),
-            swallowtail_core::InstanceRevision::new("fixture-revision").expect("revision"),
+        crate::sdk_support::preparation_with_deadline(
             host,
-            swallowtail_core::InstanceTargetRef::new("claude-agent-sdk.fixture.launch-recipe")
-                .expect("target"),
-            EnvironmentRef::new("claude-agent-sdk.fixture.environment").expect("environment"),
-            swallowtail_core::CredentialRef::new("claude-agent-sdk.fixture.delegated-subscription")
-                .expect("credential"),
-            swallowtail_core::AccessProfileId::new("claude-agent-sdk.fixture.subscription")
-                .expect("access"),
-            swallowtail_core::ModelRouteId::new("claude-agent-sdk.fixture.route").expect("route"),
-            swallowtail_core::ModelRouteRevision::new("fixture-route-revision").expect("revision"),
-            swallowtail_core::ModelId::new("claude-sonnet-5").expect("model"),
-            swallowtail_runtime::WorkingResourceRef::new("claude-agent-sdk.fixture.workspace")
-                .expect("workspace"),
-            swallowtail_runtime::RequestId::new("request-1").expect("request"),
             Deadline::at(MonotonicInstant::from_ticks(OPEN_DEADLINE_TICKS)),
         )
+        .with_session_profile(profile)
         .with_registered_tools(preparation, local.clone())
         .expect("openable preparation binds host-resolved courier path and env"),
         swallowtail_runtime::SessionOptions::default(),
@@ -987,14 +991,17 @@ fn open_route_with_scenario(
             .spawned_registered_courier()
             .expect("fake SDK spawned the declared courier child"),
     };
-    OpenedRoute {
-        session,
-        fixture,
-        local,
-        services,
-        courier,
-        _courier_binary: courier_binary,
-    }
+    (
+        OpenedRoute {
+            session,
+            fixture,
+            local,
+            services,
+            courier,
+            _courier_binary: courier_binary,
+        },
+        prepared,
+    )
 }
 
 fn close_route(opened: OpenedRoute) {
@@ -1015,10 +1022,19 @@ fn the_default_open_without_registered_tools_omits_mcp_servers() {
         .into_iter()
         .find(|input| input["command"] == "open")
         .expect("default open is on the wire");
-    assert!(
-        open["params"].get("mcpServers").is_none(),
-        "omission stays byte-identical: {open}"
+    for field in [
+        "mcpServers",
+        "persistSession",
+        "resume",
+        "selectedSkillBundle",
+    ] {
+        assert!(open["params"].get(field).is_none(), "default omits {field}");
+    }
+    assert_eq!(
+        open["params"]["tools"],
+        serde_json::json!(["Read", "Glob", "Grep"])
     );
+    assert_eq!(open["params"]["permissionMode"], "default");
     let _ = block_on(Box::new(session).close(cleanup_request(), cleanup_services));
 }
 
@@ -1300,9 +1316,17 @@ impl PendingCanUseTool {
 /// Starts one real turn on the registered session and returns once the SDK's
 /// `canUseTool` request for the carrier tool is pending.
 fn start_turn_awaiting_can_use_tool(opened: &mut OpenedRoute, turn_id: &str) -> PendingCanUseTool {
+    start_registered_prompt(opened, turn_id, "read the directory")
+}
+
+fn start_registered_prompt(
+    opened: &mut OpenedRoute,
+    turn_id: &str,
+    prompt: &str,
+) -> PendingCanUseTool {
     let request = TurnRequest::new(
         RuntimeTurnId::new(turn_id).expect("turn id"),
-        OperationContent::new("read the directory").expect("content"),
+        OperationContent::new(prompt).expect("content"),
     )
     .with_deadline(Deadline::at(MonotonicInstant::from_ticks(
         OPEN_DEADLINE_TICKS + TURN_DEADLINE_TICKS,

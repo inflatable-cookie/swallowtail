@@ -230,6 +230,7 @@ fn post_resume_continuation_uses_explicit_user_input_and_rejects_unsolicited_too
 fn post_resume_dynamic_tool_rebinding_contract_enforces_exact_identity_fresh_auth_and_drift_revocation()
  {
     let fixture = Fixture::at_cwd(".");
+    let other_fixture = Fixture::at_cwd(".");
     let services = fixture
         .services
         .clone()
@@ -620,6 +621,17 @@ fn post_resume_dynamic_tool_rebinding_contract_enforces_exact_identity_fresh_aut
             .await
             .unwrap();
             assert!(rebound.is_active());
+            rebound
+                .revalidate(
+                    "session-resumed-2",
+                    &discovery,
+                    &fixture.lease,
+                    host_id,
+                    &valid_response,
+                )
+                .await
+                .unwrap();
+            assert!(rebound.is_active());
 
             // Reusing the same authorization grant is rejected (no carryover).
             assert_eq!(
@@ -639,6 +651,157 @@ fn post_resume_dynamic_tool_rebinding_contract_enforces_exact_identity_fresh_aut
                 RebindRefusal::ApprovalCarryover
             );
 
+            // 5. Post-binding drift revocation: every identity or definition
+            //    drift revokes an active binding permanently (even if valid
+            //    evidence is supplied afterward).
+            let other_host = ExecutionHostId::new("host.other").unwrap();
+            let drift_cases: [(&str, &str, &ExecutionHostId, Value); 13] = [
+                ("session", "session-other", host_id, valid_response.clone()),
+                ("thread", "session-resumed-2", host_id, wrong_thread),
+                ("root", "session-resumed-2", host_id, wrong_root),
+                (
+                    "host",
+                    "session-resumed-2",
+                    &other_host,
+                    valid_response.clone(),
+                ),
+                ("provider", "session-resumed-2", host_id, wrong_provider),
+                ("model", "session-resumed-2", host_id, wrong_model),
+                ("sandbox", "session-resumed-2", host_id, wrong_sandbox),
+                ("approval", "session-resumed-2", host_id, wrong_approval),
+                (
+                    "altered-schema",
+                    "session-resumed-2",
+                    host_id,
+                    attested(json!([altered_schema])),
+                ),
+                (
+                    "omitted-field",
+                    "session-resumed-2",
+                    host_id,
+                    real_0_179_0_response,
+                ),
+                (
+                    "omitted-empty",
+                    "session-resumed-2",
+                    host_id,
+                    attested(json!([])),
+                ),
+                (
+                    "unknown-tool",
+                    "session-resumed-2",
+                    host_id,
+                    attested(json!([expected_tool, extra_tool])),
+                ),
+                (
+                    "ambiguous-tool",
+                    "session-resumed-2",
+                    host_id,
+                    attested(json!([expected_tool, expected_tool])),
+                ),
+            ];
+            for (case_name, drift_session, drift_host, drifted_evidence) in drift_cases {
+                let mut fresh_binding = ReboundDynamicTools::validate(
+                    &expected,
+                    &valid_response,
+                    &fixture.lease,
+                    host_id,
+                    &discovery,
+                    FreshHostAuthorization::fresh_with_id(
+                        &format!("drift-{case_name}"),
+                        "session-resumed-2",
+                        THREAD,
+                        1,
+                    ),
+                    &mut consumed_grants,
+                    &persisted_rollout_tools,
+                    &host_session_memory_tools,
+                )
+                .await
+                .unwrap();
+                assert!(fresh_binding.is_active(), "{case_name}");
+                assert_eq!(
+                    fresh_binding
+                        .revalidate(
+                            drift_session,
+                            &discovery,
+                            &fixture.lease,
+                            drift_host,
+                            &drifted_evidence,
+                        )
+                        .await
+                        .unwrap_err(),
+                    RebindRefusal::RevokedOnDrift,
+                    "{case_name}"
+                );
+                assert!(!fresh_binding.is_active(), "{case_name}");
+                // Once revoked, valid evidence cannot reactivate the binding.
+                assert_eq!(
+                    fresh_binding
+                        .revalidate(
+                            "session-resumed-2",
+                            &discovery,
+                            &fixture.lease,
+                            host_id,
+                            &valid_response,
+                        )
+                        .await
+                        .unwrap_err(),
+                    RebindRefusal::RevokedOnDrift,
+                    "{case_name} must stay revoked"
+                );
+            }
+
+            // Lease drift after binding also revokes permanently.
+            let mut lease_binding = ReboundDynamicTools::validate(
+                &expected,
+                &valid_response,
+                &fixture.lease,
+                host_id,
+                &discovery,
+                FreshHostAuthorization::fresh_with_id(
+                    "drift-lease",
+                    "session-resumed-2",
+                    THREAD,
+                    1,
+                ),
+                &mut consumed_grants,
+                &persisted_rollout_tools,
+                &host_session_memory_tools,
+            )
+            .await
+            .unwrap();
+            assert_eq!(
+                lease_binding
+                    .revalidate(
+                        "session-resumed-2",
+                        &discovery,
+                        &other_fixture.lease,
+                        host_id,
+                        &valid_response,
+                    )
+                    .await
+                    .unwrap_err(),
+                RebindRefusal::RevokedOnDrift,
+                "lease"
+            );
+            assert!(!lease_binding.is_active());
+            // Once revoked, valid lease cannot reactivate the binding.
+            assert_eq!(
+                lease_binding
+                    .revalidate(
+                        "session-resumed-2",
+                        &discovery,
+                        &fixture.lease,
+                        host_id,
+                        &valid_response,
+                    )
+                    .await
+                    .unwrap_err(),
+                RebindRefusal::RevokedOnDrift,
+                "lease must stay revoked"
+            );
+
             // Discovery invalidation (`skills/changed`) revokes rebinding on drift.
             discovery_peer.push_stdout(b"{\"method\":\"skills/changed\",\"params\":{}}\n".to_vec());
             discovery_rpc
@@ -647,7 +810,13 @@ fn post_resume_dynamic_tool_rebinding_contract_enforces_exact_identity_fresh_aut
                 .unwrap();
             assert_eq!(
                 rebound
-                    .revalidate(&discovery, &fixture.lease, &valid_response)
+                    .revalidate(
+                        "session-resumed-2",
+                        &discovery,
+                        &fixture.lease,
+                        host_id,
+                        &valid_response,
+                    )
                     .await
                     .unwrap_err(),
                 RebindRefusal::RevokedOnDrift
@@ -660,6 +829,7 @@ fn post_resume_dynamic_tool_rebinding_contract_enforces_exact_identity_fresh_aut
     });
 
     assert_eq!(discovery_rpc.cleanup_outcome(), CleanupOutcome::Clean);
+    other_fixture.release();
     fixture.release();
 }
 
@@ -866,8 +1036,17 @@ struct FreshHostAuthorization {
 
 impl FreshHostAuthorization {
     fn fresh(session_id: &str, thread_id: &str, generation: u64) -> Self {
+        Self::fresh_with_id(
+            &format!("auth:{session_id}:{thread_id}:{generation}"),
+            session_id,
+            thread_id,
+            generation,
+        )
+    }
+
+    fn fresh_with_id(grant_id: &str, session_id: &str, thread_id: &str, generation: u64) -> Self {
         Self {
-            grant_id: format!("auth:{session_id}:{thread_id}:{generation}"),
+            grant_id: grant_id.to_owned(),
             session_id: session_id.to_owned(),
             thread_id: thread_id.to_owned(),
             generation,
@@ -905,7 +1084,7 @@ enum RebindRefusal {
 #[derive(Debug)]
 struct ReboundDynamicTools {
     active: bool,
-    resource: WorkingResourceRef,
+    expected: RebindExpectation,
 }
 
 impl ReboundDynamicTools {
@@ -930,73 +1109,13 @@ impl ReboundDynamicTools {
         if auth.session_id != expected.session_id {
             return Err(RebindRefusal::SessionMismatch);
         }
-        if auth.thread_id != expected.thread_id
-            || resume_response
-                .get("thread")
-                .and_then(|thread| thread.get("id"))
-                .and_then(Value::as_str)
-                != Some(expected.thread_id.as_str())
-        {
+        if auth.thread_id != expected.thread_id {
             return Err(RebindRefusal::ThreadMismatch);
-        }
-        let expected_root = expected.root.to_string_lossy();
-        let response_cwd = resume_response.get("cwd").and_then(Value::as_str);
-        let response_roots = resume_response
-            .get("runtimeWorkspaceRoots")
-            .and_then(Value::as_array);
-        if response_cwd != Some(expected_root.as_ref())
-            || response_roots.is_none_or(|roots| {
-                roots.len() != 1 || roots[0].as_str() != Some(expected_root.as_ref())
-            })
-        {
-            return Err(RebindRefusal::RootMismatch);
-        }
-        if lease.reference() != &expected.resource
-            || lease.filesystem().map(|root| root.as_driver_value()) != Some(expected_root.as_ref())
-        {
-            return Err(RebindRefusal::LeaseMismatch);
-        }
-        if host_id != &expected.host_id {
-            return Err(RebindRefusal::HostMismatch);
-        }
-        if expected.driver_id != "swallowtail.codex.app-server"
-            || resume_response.get("modelProvider").and_then(Value::as_str)
-                != Some(expected.model_provider.as_str())
-        {
-            return Err(RebindRefusal::ProviderMismatch);
-        }
-        if resume_response.get("model").and_then(Value::as_str) != Some(expected.model.as_str()) {
-            return Err(RebindRefusal::ModelMismatch);
-        }
-        let expected_sandbox = match expected.policy.resource_access() {
-            Some(swallowtail_core::ResourceAccess::Read) => "readOnly",
-            _ => return Err(RebindRefusal::PolicyMismatch),
-        };
-        if resume_response
-            .get("approvalPolicy")
-            .and_then(Value::as_str)
-            != Some("never")
-            || resume_response
-                .get("sandbox")
-                .and_then(|sandbox| sandbox.get("type"))
-                .and_then(Value::as_str)
-                != Some(expected_sandbox)
-        {
-            return Err(RebindRefusal::PolicyMismatch);
         }
         if auth.generation != expected.expected_generation {
             return Err(RebindRefusal::StaleDefinition);
         }
-        // Only provider-attested active definitions on `thread/resume` satisfy
-        // the contract; persisted rollout definitions and host session memory
-        // are intentionally ignored here.
-        let Some(attested) = resume_response
-            .get("dynamicTools")
-            .and_then(Value::as_array)
-        else {
-            return Err(RebindRefusal::OmittedDefinition);
-        };
-        validate_full_tool_definitions(&expected.tools, attested)?;
+        verify_identity_and_definitions(expected, resume_response, lease, host_id)?;
         discovery
             .revalidate(deadline(), Some(resume_response))
             .await
@@ -1004,7 +1123,7 @@ impl ReboundDynamicTools {
         consumed_grants.insert(auth.grant_id);
         Ok(Self {
             active: true,
-            resource: expected.resource.clone(),
+            expected: expected.clone(),
         })
     }
 
@@ -1014,11 +1133,18 @@ impl ReboundDynamicTools {
 
     async fn revalidate(
         &mut self,
+        session_id: &str,
         discovery: &WorkspaceDiscovery<'_>,
         lease: &ResourceLease,
+        host_id: &ExecutionHostId,
         thread_evidence: &Value,
     ) -> Result<(), RebindRefusal> {
-        if !self.active || lease.reference() != &self.resource {
+        if !self.active || session_id != self.expected.session_id {
+            self.active = false;
+            return Err(RebindRefusal::RevokedOnDrift);
+        }
+        if verify_identity_and_definitions(&self.expected, thread_evidence, lease, host_id).is_err()
+        {
             self.active = false;
             return Err(RebindRefusal::RevokedOnDrift);
         }
@@ -1032,6 +1158,77 @@ impl ReboundDynamicTools {
         }
         Ok(())
     }
+}
+
+fn verify_identity_and_definitions(
+    expected: &RebindExpectation,
+    resume_response: &Value,
+    lease: &ResourceLease,
+    host_id: &ExecutionHostId,
+) -> Result<(), RebindRefusal> {
+    if resume_response
+        .get("thread")
+        .and_then(|thread| thread.get("id"))
+        .and_then(Value::as_str)
+        != Some(expected.thread_id.as_str())
+    {
+        return Err(RebindRefusal::ThreadMismatch);
+    }
+    let expected_root = expected.root.to_string_lossy();
+    let response_cwd = resume_response.get("cwd").and_then(Value::as_str);
+    let response_roots = resume_response
+        .get("runtimeWorkspaceRoots")
+        .and_then(Value::as_array);
+    if response_cwd != Some(expected_root.as_ref())
+        || response_roots.is_none_or(|roots| {
+            roots.len() != 1 || roots[0].as_str() != Some(expected_root.as_ref())
+        })
+    {
+        return Err(RebindRefusal::RootMismatch);
+    }
+    if lease.reference() != &expected.resource
+        || lease.filesystem().map(|root| root.as_driver_value()) != Some(expected_root.as_ref())
+    {
+        return Err(RebindRefusal::LeaseMismatch);
+    }
+    if host_id != &expected.host_id {
+        return Err(RebindRefusal::HostMismatch);
+    }
+    if expected.driver_id != "swallowtail.codex.app-server"
+        || resume_response.get("modelProvider").and_then(Value::as_str)
+            != Some(expected.model_provider.as_str())
+    {
+        return Err(RebindRefusal::ProviderMismatch);
+    }
+    if resume_response.get("model").and_then(Value::as_str) != Some(expected.model.as_str()) {
+        return Err(RebindRefusal::ModelMismatch);
+    }
+    let expected_sandbox = match expected.policy.resource_access() {
+        Some(swallowtail_core::ResourceAccess::Read) => "readOnly",
+        _ => return Err(RebindRefusal::PolicyMismatch),
+    };
+    if resume_response
+        .get("approvalPolicy")
+        .and_then(Value::as_str)
+        != Some("never")
+        || resume_response
+            .get("sandbox")
+            .and_then(|sandbox| sandbox.get("type"))
+            .and_then(Value::as_str)
+            != Some(expected_sandbox)
+    {
+        return Err(RebindRefusal::PolicyMismatch);
+    }
+    // Only provider-attested active definitions on `thread/resume` satisfy
+    // the contract; persisted rollout definitions and host session memory
+    // are intentionally ignored here.
+    let Some(attested) = resume_response
+        .get("dynamicTools")
+        .and_then(Value::as_array)
+    else {
+        return Err(RebindRefusal::OmittedDefinition);
+    };
+    validate_full_tool_definitions(&expected.tools, attested)
 }
 
 fn validate_full_tool_definitions(

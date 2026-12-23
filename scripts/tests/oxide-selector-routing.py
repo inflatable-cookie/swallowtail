@@ -923,7 +923,9 @@ def check_workflows():
                 "  cancel-in-progress: true\n"
             )
             if concurrency not in text:
-                fail("trusted SDK workflow lost PR-scoped concurrency or dispatch isolation")
+                fail(
+                    "trusted SDK workflow lost PR-scoped concurrency or dispatch isolation"
+                )
             pins_path = ROOT / "config" / "pins.env"
             if not pins_path.is_file():
                 fail("config/pins.env is missing")

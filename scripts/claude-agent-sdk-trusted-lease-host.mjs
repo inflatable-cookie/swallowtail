@@ -10,11 +10,13 @@ import { createInterface } from "node:readline";
 import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { sha256 } from "./claude-agent-sdk-trusted-boundary-projection.mjs";
+import { APPROVAL_FILE, APPROVAL_TOOL, canonicalJson, createLeaseApprovals } from "./claude-agent-sdk-trusted-lease-approval.mjs";
 import { readReference, referenceSnapshot, selectReference } from "./claude-agent-sdk-trusted-lease-reference.mjs";
 
 const [root, project, approvalPort] = process.argv.slice(2);
 const filename = "draft.txt";
 const target = join(project, filename);
+const approvalFile = join(project, APPROVAL_FILE);
 const outside = join(root, "outside/secret.txt");
 const journal = join(root, "lease-events.jsonl");
 const lease = "fixture-lease";
@@ -24,14 +26,6 @@ const report = (stage, details) => appendFileSync(journal, JSON.stringify({ stag
 const reply = (payload, isError = false) => ({
   content: [{ type: "text", text: JSON.stringify(payload) }], isError,
 });
-
-function canonicalJson(value) {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  if (value && typeof value === "object") {
-    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
-  }
-  return JSON.stringify(value);
-}
 
 function collectNonArgumentDigests(params) {
   const digests = [];
@@ -58,13 +52,16 @@ function assertRoot() {
   }
 }
 
-function snapshot() {
+function snapshot(file = target) {
   assertRoot();
-  const fd = openSync(target, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const stat = fstatSync(fd);
     if (!stat.isFile() || stat.nlink !== 1 || stat.size > 1024) throw new Error("unexpected file");
-    return { inode: identity(stat), text: readFileSync(fd, "utf8") };
+    const contents = readFileSync(fd);
+    return file === approvalFile
+      ? { inode: identity(stat), contentDigest: sha256(contents) }
+      : { inode: identity(stat), text: contents.toString("utf8") };
   } finally {
     closeSync(fd);
   }
@@ -74,6 +71,7 @@ const fields = {
   read_file: ["lease", "file"],
   read_reference: ["lease", "file", "request"],
   replace_file: ["lease", "file", "request", "text"],
+  [APPROVAL_TOOL]: ["lease", "file", "request", "text"],
   check_draft: ["lease", "file", "request"],
 };
 const tools = Object.keys(fields).map((name) => ({
@@ -207,6 +205,10 @@ async function call(name, input, controller, rpcId, rawMessage) {
     record("refused", { request, reason });
     return reply({ reason }, true);
   };
+  if (input?.file === APPROVAL_FILE || request === "bound-edit") {
+    report("refusal", { operation: APPROVAL_TOOL, rpcId, reason: "conflicting_tool" });
+    return reply({ reason: "conflicting_tool" }, true);
+  }
   if (name === "replace_file" && (input?.request === "correlate-same" || input?.request === "correlate-transform")) {
     const rawParams = rawMessage?.params;
     const isTransform = input.request === "correlate-transform";
@@ -292,14 +294,7 @@ function performDraft(action, refuse) {
       return reply(checked);
     }
 
-    const temporary = join(project, ".draft-next");
-    writeFileSync(temporary, action.text, { flag: "wx", mode: 0o600 });
-    try {
-      renameSync(temporary, target);
-    } catch (error) {
-      unlinkSync(temporary);
-      throw error;
-    }
+    replace(target, join(project, ".draft-next"), action.text);
     report("committed", { request, text: snapshot().text });
     return reply({ text: action.text });
   } finally {
@@ -309,6 +304,34 @@ function performDraft(action, refuse) {
     }
   }
 }
+
+function replace(file, temporary, text) {
+  writeFileSync(temporary, text, { flag: "wx", mode: 0o600 });
+  try {
+    renameSync(temporary, file);
+  } catch (error) {
+    unlinkSync(temporary);
+    throw error;
+  }
+}
+
+const approvals = createLeaseApprovals({
+  lease,
+  snapshot: () => snapshot(approvalFile),
+  apply: (text) => replace(approvalFile, join(project, ".approval-next"), text),
+  record: (stage, details) => report(stage, { operation: APPROVAL_TOOL, ...details }),
+  waiting: (scope) => process.send({ waiting: scope }),
+});
+process.on("message", ({ requestId, ...message }) => {
+  let verdict;
+  try {
+    verdict = approvals.control(message);
+  } catch {
+    verdict = "host_control_error";
+  }
+  process.send({ requestId, verdict });
+});
+process.on("disconnect", () => approvals.end("control_disconnected"));
 
 const active = new Map();
 const calls = new Set();
@@ -321,7 +344,9 @@ for await (const line of input) {
     const entry = active.get(params.requestId);
     const request = entry?.request
       ?? (interruptRpcId !== undefined && params.requestId === interruptRpcId ? "interrupt-edit" : undefined);
-    report("stdio-cancelled", { rpcId: params.requestId, request, callActive: Boolean(entry) });
+    report("stdio-cancelled", { rpcId: params.requestId, request, callActive: Boolean(entry),
+      ...(entry?.operation ? { operation: entry.operation } : {}),
+    });
     entry?.controller.abort();
   }
   if (id === undefined) continue;
@@ -332,6 +357,13 @@ for await (const line of input) {
     send(id, { tools });
   } else if (method === "ping") {
     send(id, {});
+  } else if (method === "tools/call" && params.name === APPROVAL_TOOL && !active.has(id)) {
+    const controller = new AbortController();
+    active.set(id, { controller, request: params.arguments?.request, operation: APPROVAL_TOOL });
+    approvals.dispatch(message, controller.signal, (payload, isError) => {
+      active.delete(id);
+      if (!input.closed) send(id, reply(payload, isError));
+    });
   } else if (method === "tools/call" && !active.has(id)) {
     const controller = new AbortController();
     const request = params.arguments?.request;
@@ -353,6 +385,8 @@ for await (const line of input) {
   }
 }
 report("stdio-eof", {});
+approvals.end("stdio_eof");
 for (const { controller } of active.values()) controller.abort();
 await Promise.all(calls);
 report("host-joined", {});
+if (process.connected) process.disconnect();

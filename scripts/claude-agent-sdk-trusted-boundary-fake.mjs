@@ -94,6 +94,7 @@ export function fakeQuery(mutation, carrier) {
       const hookResult = mutation === "ignore-hooks" ? undefined
         : await runHooks(options, "PreToolUse", {
           tool_name: call.name, tool_input: call.input, tool_use_id: call.id,
+          ...(carrier?.sessionId ? { session_id: carrier.sessionId } : {}),
         });
       const hook = hookResult?.decision;
       if (hook === "deny") return { allow: false, input: call.input };
@@ -137,10 +138,14 @@ export function fakeQuery(mutation, carrier) {
       }
       const loaded = instructions(cwd, options, mutation);
       const system = loaded.join("\n");
+      const sessionId = carrier?.sessionId;
+      if (sessionId) yield { type: "system", subtype: "init", session_id: sessionId };
       for await (const input of prompt) {
         const messages = [input.message];
         interrupted = false;
-        yield* turn(system, messages);
+        for await (const result of turn(system, messages)) {
+          yield sessionId ? { ...result, session_id: sessionId } : result;
+        }
         if (!carrier?.interrupt) break;
       }
     }

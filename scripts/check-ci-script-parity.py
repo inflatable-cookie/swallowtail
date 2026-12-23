@@ -63,6 +63,12 @@ EFFIGY_ONLY: dict[str, str] = {
         "SDK startup-lookup probe behind check:claude-agent-sdk-startup-lookup; "
         "no workflow runs it"
     ),
+    "scripts/claude-agent-sdk-trusted-lease-approval-cases.mjs": (
+        "Owned-fake lease approval cases reached through validate:claude-agent-sdk-trusted-native."
+    ),
+    "scripts/claude-agent-sdk-trusted-lease-approval.mjs": (
+        "Leased-checkout approval fixture reached through validate:claude-agent-sdk-trusted-native."
+    ),
     "scripts/claude-agent-sdk-trusted-lease-cli.mjs": (
         "Leased-checkout fixture reached through validate:claude-agent-sdk-trusted-native."
     ),

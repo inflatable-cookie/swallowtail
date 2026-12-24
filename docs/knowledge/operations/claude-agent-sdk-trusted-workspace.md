@@ -100,28 +100,45 @@ exercise populated sources, including parent instructions and settings hooks,
 separately. They establish why the clean fixture cannot establish confinement
 or guarantee host mediation for arbitrary project configuration.
 
-The [first Linux observation](https://github.com/inflatable-cookie/swallowtail/actions/runs/51559040682/job/159349397419)
-at checkout `3c1ca987dd5fe5469feb92699a5fe19e70805375` verified the exact
-wrapper and native artifacts and used Node `22.23.3`. The baseline exposed
-no Bash, Skill, or fixture instruction. Project discovery without a preset
-exposed Bash and Skill, listed `offline-draft`, and sent the `CLAUDE.md`
-sentinel to the peer. The standalone `AGENTS.md` sentinel was absent. An
-explicit import from `CLAUDE.md` delivered both sentinels.
+#### Frozen Linux observation
 
-The original candidate used the preset. Native Skill returned
-`Launching skill: offline-draft`. The outcome initially failed **skill
-result differs** because the assertion looked for the whole body in that
-result. The corrected assertion checks the acknowledgement and looks for
-the body in the subsequent model-bound request. The other Linux assertions
-passed. Native Read returned the reference, Write and Edit changed the
-same file in two successful turns on one query, and the final Read returned
-the revision. Skill, Read, Write and Edit did not prompt. Both Bash verifiers
-prompted, with their own markers absent at callback entry and while pending.
-The exact bytes at those points were `status: draft\n` and
-`status: revised\n`. The allow decisions returned `verified:draft` and
-`verified:revised`. The separate Bash denial returned `Owned fixture denial`
-and produced no marker. Both candidate turns shared one session ID, the
-native exited with code 0, and the home contained no JSONL transcript.
+The [Linux job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51560720249/job/159355070458)
+passed all five cases on SDK `0.3.337`, native `2.1.337` and Node
+`22.23.3` at checkout `a5be6cf72b4fc581050c2c2150d8298eca1944ae`. Artifact
+`17758685194` has SHA-256
+`be2b06fa470036fa61f7fdccbf49225f752b26a97c803d1db9c7177d88938e9c`.
+The collector reported no missing or excess files. The macOS job was queued
+when this observation was recorded.
+
+The baseline advertised Read, Glob, Grep, Edit and Write. It did not
+advertise Bash or Skill or send either fixture instruction. Project
+selection without a preset added the Bash and Skill tools, sent the
+`CLAUDE.md` sentinel, and added `offline-draft` to the initialization
+commands. The preset control saw the same fixture discovery. The standalone
+`AGENTS.md` sentinel was absent until the separate case imported it with
+`@AGENTS.md` in `CLAUDE.md`. Native listed no MCP servers and reported the
+same five built-in agents across the cases. The empty custom agent map left
+the built-in agent inventory visible.
+
+Skill returned `Launching skill: offline-draft`. The next model-bound
+request contained the skill body and preceded the Read of its reference.
+Read, Skill, Write and Edit completed without a `canUseTool` callback.
+The native Write and Edit operated on `draft.txt` over two successful
+turns with the same session ID. The native process exited with code 0 and
+the isolated home contained no JSONL transcript.
+
+| Step | Exact callback decision and pending state | Native result and file state |
+| --- | --- | --- |
+| Turn 1, after Write | `./verify.sh draft` prompted and received allow. The file contained `status: draft\n` and the marker was absent at entry and while pending. | Bash returned `verified:draft` and created `verified-draft` with bytes `verified:draft\n`. |
+| Turn 2, after Edit | `./verify.sh revised` prompted and received allow. The file contained `status: revised\n` and the revision marker was absent at entry and while pending. | Bash returned `verified:revised` and created `verified-revised` with bytes `verified:revised\n`. The final Read returned the revised file. |
+| Separate denial | `./verify.sh denied` prompted and received deny. The marker was absent at entry and while pending. | Bash returned `Owned fixture denial` as a tool error. The marker remained absent and the turn completed. |
+
+The [first Linux job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51559040682/job/159349397419)
+at checkout `3c1ca987dd5fe5469feb92699a5fe19e70805375` failed
+`skill result differs`. The check had expected the skill body in the native
+tool result, which contained only the launch acknowledgement. The corrected
+check examines the subsequent model-bound request. The first run also
+established discovery without the preset, which the passing candidate omits.
 
 ## Host-selected Claude plan policy
 

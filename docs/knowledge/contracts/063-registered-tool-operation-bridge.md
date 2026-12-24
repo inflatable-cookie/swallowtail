@@ -450,13 +450,20 @@ registered call then needs a fresh permission. The ruling changes nothing else:
 - Account checks, authentication, shipping, production MCP ownership
   (Longhorn Contract 022) and every release gate are unchanged.
 
-**First-slice availability.** The same-host first slice below is implemented on
-prepared `claude-agent.sdk` behind the explicit opt-in
+**First-slice availability.** Prepared `claude-agent.sdk` implements the same-host
+first slice behind the explicit opt-in
 `ClaudeAgentSdkSessionProfile::with_same_host_registered_tool_resume()` (and
 `ClaudeAgentSdkRegisteredOnlyBinding::with_same_host_registered_tool_resume()`),
-verified by provider-free fixtures against the real local operation bridge and
-registered courier
-([trusted boundary](../operations/claude-agent-sdk-trusted-boundary.md#registered-resume-host-prerequisites)).
+with a scripted tree-attested control using the real local bridge and courier.
+The shipped `LocalProcessHost` reports `RootOnly` even after a successful root
+wait. Its degraded close cannot issue a retirement record. No shipped
+Swallowtail host supplies the `OwnedTreeEmpty` evidence required for this slice.
+The opt-in and preflight plan express the requested behavior. A consumer can
+rule out eligibility from its known root-only host composition. The prepared
+API exposes no pre-open eligibility signal for other host compositions.
+The minimum missing host observation is the concrete, migration-resistant
+owned-tree emptiness required by Contracts 010 and 019
+([local supervisor proof](../operations/claude-agent-sdk-trusted-boundary.md#registered-resume-under-local-process-supervision)).
 The default refusal (`swallowtail.claude-agent.sdk.unsupported_input`), the
 refusal for `resume_session_at`, cross-restart refusal, and the feature-matrix
 `No` cells remain unchanged. This implementation does not authorise live

@@ -1,8 +1,8 @@
 //! Provider-free driver proofs for the `claude-agent.sdk` route.
 //!
-//! Every case runs against a fake sidecar and fake native children. No Node
-//! runtime, SDK package, downloaded binary, login, or provider turn is
-//! involved anywhere in this binary.
+//! Most cases run against a fake sidecar. The local registered-resume case
+//! runs the shipped sidecar with an owned fake SDK under Node. No official SDK
+//! package, downloaded native provider, login, or provider turn is involved.
 #![allow(
     clippy::expect_used,
     clippy::unwrap_used,

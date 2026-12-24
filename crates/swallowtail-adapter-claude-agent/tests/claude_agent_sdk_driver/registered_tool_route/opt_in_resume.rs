@@ -76,7 +76,7 @@ impl RegisteredToolDispatcher for SyntheticRevisionDispatcher {
     }
 }
 
-fn opt_in_profile() -> ClaudeAgentSdkSessionProfile {
+pub(super) fn opt_in_profile() -> ClaudeAgentSdkSessionProfile {
     ClaudeAgentSdkSessionProfile::read_only()
         .with_persist_session(true)
         .with_same_host_registered_tool_resume()

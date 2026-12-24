@@ -92,6 +92,8 @@ pub(crate) struct SanitizedWireCapture {
     pub native_exit_observed: Option<bool>,
     /// Root process exit observation from the host process handle.
     pub root_exit: Option<ProcessExit>,
+    /// Number of start requests passed to the underlying process service.
+    pub process_starts: usize,
 }
 
 /// Sanitized route-level record used by the provider-free harness proof.
@@ -183,14 +185,24 @@ pub(crate) fn captured_services_with_journal(
     journal: Option<Arc<Mutex<SanitizedCaptureJournal>>>,
 ) -> (HostServices, Arc<Mutex<SanitizedWireCapture>>) {
     let capture = Arc::new(Mutex::new(SanitizedWireCapture::default()));
-    let services = fixture
-        .services(host)
-        .with_process(Arc::new(CapturingProcessService {
-            inner: Arc::new(fixture.clone()),
-            capture: Arc::clone(&capture),
-            journal,
-        }) as Arc<dyn ProcessService>);
+    let services = fixture.services(host).with_process(capture_process(
+        Arc::new(fixture.clone()),
+        Arc::clone(&capture),
+        journal,
+    ));
     (services, capture)
+}
+
+pub(crate) fn capture_process(
+    inner: Arc<dyn ProcessService>,
+    capture: Arc<Mutex<SanitizedWireCapture>>,
+    journal: Option<Arc<Mutex<SanitizedCaptureJournal>>>,
+) -> Arc<dyn ProcessService> {
+    Arc::new(CapturingProcessService {
+        inner,
+        capture,
+        journal,
+    })
 }
 
 /// Records a route open rejection, retaining diagnostic message text only as
@@ -251,6 +263,7 @@ impl ProcessService for CapturingProcessService {
         scope: ScopeId,
         request: ProcessRequest,
     ) -> BoxFuture<'static, Result<Box<dyn ProcessHandle>, RuntimeFailure>> {
+        self.capture.lock().expect("capture lock").process_starts += 1;
         let inner = Arc::clone(&self.inner);
         let capture = Arc::clone(&self.capture);
         let journal = self.journal.as_ref().map(Arc::clone);

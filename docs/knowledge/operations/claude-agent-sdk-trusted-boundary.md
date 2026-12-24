@@ -648,3 +648,68 @@ protection, a definition of workspace identity across host lifetimes and a way
 to bind a fresh bridge generation after those checks. That stays outside the
 approved slice. In every case the conversation binding remains separate from
 ephemeral admission and any fresh one-use tool approval.
+
+### Registered resume under local process supervision
+
+Task 473 runs the prepared driver with the shipped sidecar, an owned fake SDK
+and native child, `LocalProcessHost` process supervision, and the real registered
+courier and local operation bridge. The explicitly persisted, opted-in seed
+completes a turn with one approved dispatch and issues its own Contract 017
+binding. Bounded close observes native-child exit and a successful sidecar
+root wait with `ProcessTreeCompletion::RootOnly`. The courier exits, the
+rendezvous, bridge generation and listener are gone, and the workspace and
+delegated credential leases are returned through their issuers. The adapter
+reports `Degraded` with `swallowtail.claude-agent.sdk.close_root_only_degraded`.
+Retirement stays absent. The same prepared plan and surviving host refuse the
+issued binding with
+`swallowtail.claude-agent.sdk.registered_resume_retirement_missing` before
+successor resource resolution, credential acquisition, registered admission,
+listener or process launch, or dispatch. The #471 scripted control supplies
+`OwnedTreeEmpty`, returns `Clean`, and admits a successor with fresh authority.
+
+The new registered case was run on Darwin arm64. The paired [SDK 0.3.356
+qualification receipts](claude-agent-sdk-trusted-qualification.md#sdk-03356-originals)
+independently observed root-only degraded cleanup in prepared lifecycle cases
+on Linux x64 and Darwin arm64. Those receipts exercised a different scope.
+The [common local supervisor](../../../crates/swallowtail-host-local/src/process_exit/supervision.rs)
+constructs root-only evidence on every build. The cross-platform statement
+describes the implementation.
+
+The shipped local host supports the documented restricted route with root-only
+cleanup. No shipped host can supply registered-resume retirement evidence.
+A consumer that knows it uses `LocalProcessHost` can rule out eligibility before
+open. Prepared preflight and host service presence supply no machine-readable
+tree-attestation capability or pre-open retirement check. Contract 010 requires
+an observed empty set for the exact owned tree, with exclusive ownership and
+migration denied even across session changes, descriptor closure, or
+reparenting. Contract 019 also requires a bounded join that distinguishes
+observed completion from expiry. A signal sent to a group and a successful
+root wait supply only root completion, even with independently joined courier
+and native-child handles.
+
+### Continuing-session draft and revision
+
+On ordinary macOS a consumer can request a text draft and then a text revision
+in two successive turns on one still-open restricted session. The second turn
+uses the live conversation on the same handle. This path can omit registered
+tools and provider persistence. Applying a proposal through a registered
+tool is a separate effect.
+
+The [#460 prepared interrupt proof](#prepared-rust-route-interrupt) has a
+turn-scoped callback and a session-scoped bridge lease. The registered MCP
+request still lacks a host-verifiable live runtime turn association. A
+delayed call can reach its effect after interrupt without explicit host
+revocation. The [#463 lease experiment](#one-use-approval-on-the-isolated-lease-host)
+binds one-use approval to hook identity, request, arguments and snapshot. Its
+script supplies turn provenance. The [#464 isolation experiment](#one-prompt-per-query-turn-isolation-with-native-resume)
+attributes calls to a turn through a separate one-prompt query with immutable
+generation, private control and carrier, and revoke-and-join before native
+resume. That evidence is for the isolated fixture.
+
+Registered draft and revision effects on the continuing prepared route need a
+host-verifiable binding from each MCP call to its exact live runtime turn and
+one-use approval for the call and effect. The host must enforce revocation at
+the effect and result-delivery boundaries after interrupt or terminal. The
+prepared session-scoped carrier has no such independent provenance. Using
+#464's per-query lifecycle there would need a separate design decision and
+qualification.

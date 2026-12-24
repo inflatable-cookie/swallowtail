@@ -368,8 +368,12 @@ fn unsupported_selection_and_a_mismatched_sidecar_fail_before_prompt() {
     assert!(!fixture.root().join("observations.json").exists());
 
     for echo in ["{ sidecarExtension: \"mismatch\" }", "{}"] {
-        let source = CLAUDE_AGENT_SDK_SIDECAR_SOURCE
-            .replace("{ sidecarExtension: INCREMENTAL_TEXT_V1 }", echo);
+        let source = CLAUDE_AGENT_SDK_SIDECAR_SOURCE.replace(
+            "...extensions,",
+            &format!(
+                "...Object.fromEntries(Object.entries(extensions).filter(([k]) => k !== \"sidecarExtension\")), ...{echo},"
+            ),
+        );
         assert_ne!(source, CLAUDE_AGENT_SDK_SIDECAR_SOURCE);
         let fixture = Fixture::with_sidecar("incremental-text", SDK, &source);
         let error = block_on(selected(&fixture).open_session(fixture.services.clone()))

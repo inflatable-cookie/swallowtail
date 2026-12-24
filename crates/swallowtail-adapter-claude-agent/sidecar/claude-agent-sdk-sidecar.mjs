@@ -533,25 +533,6 @@ function requireString(params, field) {
   return value;
 }
 
-/// Parses the host's admitted tool set. An unknown name, a repeat, an empty
-/// set, or a non-array fails closed before the SDK exists.
-function admittedTools(values) {
-  if (values === undefined) {
-    return DEFAULT_TOOLS;
-  }
-  if (!Array.isArray(values) || values.length === 0) {
-    throw new SidecarFailure("tools_invalid");
-  }
-  const admitted = [];
-  for (const value of values) {
-    if (typeof value !== "string" || !ADMISSIBLE_TOOLS.includes(value) || admitted.includes(value)) {
-      throw new SidecarFailure("tools_invalid");
-    }
-    admitted.push(value);
-  }
-  return admitted;
-}
-
 /// Parses the host's permission mode. An auto-approving upstream mode is
 /// refused by name, so it can never reach the SDK.
 function admittedPermissionMode(value) {
@@ -1885,21 +1866,24 @@ async function handleOpen(params) {
     "trustedProject",
   ]);
   const expectedPair = expectedPackageNativePair(params);
-  const extension = params.sidecarExtension;
-  if (extension !== undefined && (
-    extension !== INCREMENTAL_TEXT_V1 ||
-    expectedPair.sdkVersion !== "0.3.337" || expectedPair.nativeVersion !== "2.1.337"
-  )) {
-    throw new SidecarFailure("invalid_command");
+  const extensions = {};
+  for (const [key, expected] of [
+    ["sidecarExtension", INCREMENTAL_TEXT_V1],
+    ["trustedProject", TRUSTED_PROJECT_V1],
+  ]) {
+    const value = params[key];
+    if (value === undefined) continue;
+    if (
+      value !== expected ||
+      expectedPair.sdkVersion !== "0.3.337" ||
+      expectedPair.nativeVersion !== "2.1.337"
+    ) {
+      throw new SidecarFailure("invalid_command");
+    }
+    extensions[key] = value;
   }
-  const trustedProject = params.trustedProject;
-  if (trustedProject !== undefined && (
-    trustedProject !== TRUSTED_PROJECT_V1 ||
-    expectedPair.sdkVersion !== "0.3.337" || expectedPair.nativeVersion !== "2.1.337"
-  )) {
-    throw new SidecarFailure("invalid_command");
-  }
-  const trustedProjectEnabled = trustedProject === TRUSTED_PROJECT_V1;
+  const incrementalTextEnabled = extensions.sidecarExtension !== undefined;
+  const trustedProjectEnabled = extensions.trustedProject !== undefined;
   const cwd = requireString(params, "cwd");
   const model = requireString(params, "model");
   const mcpServers = admittedMcpServers(params.mcpServers);
@@ -1944,7 +1928,7 @@ async function handleOpen(params) {
 
   let query;
   try {
-    const options = {
+    query = sdk.query({
       prompt: inputStream(),
       options: {
         cwd,
@@ -1954,15 +1938,20 @@ async function handleOpen(params) {
         // Always explicit: omission would inherit `process.env` and could
         // silently select API-key authentication over the subscription.
         env: childEnvironment(),
-        settingSources: [],
-        skills: [],
+        // Trusted project selects project settings/instructions and omits the
+        // explicit empty skills list so native project skill discovery works
+        // without an SDK-generated allowedTools grant. User and local settings
+        // stay excluded, and systemPrompt stays unset (no preset).
+        ...(trustedProjectEnabled
+          ? { settingSources: ["project"] }
+          : { settingSources: [], skills: [] }),
         plugins: [],
         agents: {},
         mcpServers: sdkMcpServers(mcpServers),
         strictMcpConfig: true,
         hooks: {},
         persistSession,
-        includePartialMessages: extension === INCREMENTAL_TEXT_V1,
+        includePartialMessages: incrementalTextEnabled,
         // `tools` restricts availability; `allowedTools` is deliberately
         // never set, because it auto-allows without prompting.
         tools,
@@ -1970,33 +1959,18 @@ async function handleOpen(params) {
         permissionMode,
         canUseTool: (toolName, input) => canUseTool(toolName, input),
         spawnClaudeCodeProcess: (options) => spawnNative(options),
+        // The plain-string systemPrompt is the frozen 0.3.270 carrier for
+        // resolved text. The omitted default is empty, so this adds only the
+        // private wire label: it does not select the provider's ambient preset,
+        // load files, enable ambient skills, or merge with per-turn user text.
+        ...(selectedSkill === undefined
+          ? {}
+          : { systemPrompt: selectedSkillSystemPrompt(selectedSkill) }),
+        ...(effort === undefined ? {} : { effort }),
+        ...(resume === undefined ? {} : { resume }),
+        ...(resumeSessionAt === undefined ? {} : { resumeSessionAt }),
       },
-    };
-    if (trustedProjectEnabled) {
-      // Narrow project-only opt-in: select project settings/instructions and
-      // omit the explicit empty skills list so native project skill discovery
-      // works without an SDK-generated allowedTools grant. User and local
-      // settings stay excluded, and systemPrompt stays unset (no preset).
-      options.options.settingSources = ["project"];
-      delete options.options.skills;
-    }
-    if (selectedSkill !== undefined) {
-      // The plain-string systemPrompt is the frozen 0.3.270 carrier for
-      // resolved text. The omitted default is empty, so this adds only the
-      // private wire label: it does not select the provider's ambient preset,
-      // load files, enable ambient skills, or merge with per-turn user text.
-      options.options.systemPrompt = selectedSkillSystemPrompt(selectedSkill);
-    }
-    if (effort !== undefined) {
-      options.options.effort = effort;
-    }
-    if (resume !== undefined) {
-      options.options.resume = resume;
-    }
-    if (resumeSessionAt !== undefined) {
-      options.options.resumeSessionAt = resumeSessionAt;
-    }
-    query = sdk.query(options);
+    });
   } catch (error) {
     if (error instanceof SidecarFailure) {
       throw error;
@@ -2004,7 +1978,7 @@ async function handleOpen(params) {
     throw new SidecarFailure(resume !== undefined ? "resume_session_unknown" : "construction_failed");
   }
   state.query = query;
-  state.incrementalText = extension === undefined ? null : new IncrementalAssistantText();
+  state.incrementalText = incrementalTextEnabled ? new IncrementalAssistantText() : null;
 
   // The SDK initialize exchange is the open-time handshake. It is deliberately
   // separate from the async-generator's first system/init message, which is
@@ -2052,8 +2026,7 @@ async function handleOpen(params) {
   return {
     wire: WIRE,
     behavior: BEHAVIOR,
-    ...(extension === undefined ? {} : { sidecarExtension: INCREMENTAL_TEXT_V1 }),
-    ...(trustedProjectEnabled ? { trustedProject: TRUSTED_PROJECT_V1 } : {}),
+    ...extensions,
     sdkPackage: state.loadedSdkPackage,
     sdkVersion: state.loadedSdkVersion,
     nativeVersion,

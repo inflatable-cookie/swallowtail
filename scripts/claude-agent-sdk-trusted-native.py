@@ -57,6 +57,11 @@ PROMPT_PROVENANCE_SPEC = importlib.util.spec_from_file_location(
 )
 PROMPT_PROVENANCE = importlib.util.module_from_spec(PROMPT_PROVENANCE_SPEC)
 PROMPT_PROVENANCE_SPEC.loader.exec_module(PROMPT_PROVENANCE)
+DRAFT_SPEC = importlib.util.spec_from_file_location(
+    "trusted_draft", ROOT / "scripts/claude-agent-sdk-trusted-draft.py"
+)
+DRAFT = importlib.util.module_from_spec(DRAFT_SPEC)
+DRAFT_SPEC.loader.exec_module(DRAFT)
 
 
 def case_limits():
@@ -440,6 +445,7 @@ def case(
     turn_isolation_mode=None,
     turn_progress=False,
     prompt_provenance_mode=None,
+    draft_mode=None,
 ):
     if expect_reuse_refusal and not owned_fake:
         raise ValueError("missing terminal fixture is owned-only")
@@ -447,11 +453,19 @@ def case(
         workspace_original_environment()
         if workspace_mode in ("wrapper", "native")
         or "native"
-        in (boundary_mode, lease_mode, turn_isolation_mode, prompt_provenance_mode)
+        in (
+            boundary_mode,
+            lease_mode,
+            turn_isolation_mode,
+            prompt_provenance_mode,
+            draft_mode,
+        )
         else {}
     )
     prefix = (
-        f"prompt-provenance-{prompt_provenance_mode}-"
+        f"draft-{draft_mode}-"
+        if draft_mode
+        else f"prompt-provenance-{prompt_provenance_mode}-"
         if prompt_provenance_mode
         else f"turn-isolation-{turn_isolation_mode}-{'progress-' if turn_progress else ''}"
         if turn_isolation_mode
@@ -479,6 +493,7 @@ def case(
         or lease_mode
         or turn_isolation_mode
         or prompt_provenance_mode
+        or draft_mode
     ):
         (root / "tmp").mkdir()
     effect = home / "owned-effect.txt"
@@ -500,7 +515,9 @@ def case(
     server.daemon_threads = False
     server.requests, server.effect, server.case = [], effect, name
     server.scripted_reply = (
-        PROMPT_PROVENANCE.reply
+        DRAFT.reply
+        if draft_mode
+        else PROMPT_PROVENANCE.reply
         if prompt_provenance_mode
         else TURN_ISOLATION.reply
         if turn_isolation_mode
@@ -640,6 +657,13 @@ def case(
         if prompt_provenance_mode == "native":
             environment.update(workspace_environment)
             command += [str(sdk), str(native)]
+    if draft_mode:
+        command = [
+            str(node),
+            str(ROOT / "scripts/claude-agent-sdk-trusted-draft-proof.mjs"),
+            str(config_path),
+        ]
+        environment.update(workspace_environment)
     if platform.system() == "Darwin":
         command = [
             "/usr/bin/sandbox-exec",
@@ -648,7 +672,11 @@ def case(
             *command,
         ]
 
+    deadline_failure = None
     try:
+        if draft_mode:
+            DRAFT.setup(server, root, config)
+            config_path.write_text(json.dumps(config))
         with (
             (root / "stdout.json").open("wb") as output,
             (root / "stderr.txt").open("wb") as error,
@@ -672,12 +700,17 @@ def case(
             except subprocess.TimeoutExpired as timeout_error:
                 os.killpg(process.pid, 9)
                 code = process.wait(timeout=5)
-                raise RuntimeError(
+                diagnostic = (
                     "case deadline; actual driver wait="
                     + str(code)
                     + " stderr="
                     + (root / "stderr.txt").read_text(errors="replace")[:32768]
-                ) from timeout_error
+                )
+                if not draft_mode:
+                    raise RuntimeError(diagnostic) from timeout_error
+                # This proof needs the request and byte history even if a
+                # stalled child never emitted its summary.
+                deadline_failure = diagnostic
         output = (root / "stdout.json").read_bytes()
         if len(output) > 1048576 or (root / "stderr.txt").stat().st_size > 1048576:
             raise ValueError("case output bound")
@@ -731,8 +764,14 @@ def case(
             or lease_mode
             or turn_isolation_mode
             or prompt_provenance_mode
+            or draft_mode
         ):
             result["workspaceRequests"] = server.workspace_requests
+        if draft_mode:
+            result["gitStatus"] = DRAFT.git(workspace, config, "status", "--porcelain")
+            result["files"] = DRAFT.snapshot(workspace)
+            if deadline_failure:
+                result["failure"] = deadline_failure
         return result
     finally:
         server.stopping.set()
@@ -1487,6 +1526,59 @@ def prompt_provenance_originals(manifest, results, failures, work):
             break
 
 
+def draft_originals(manifest, results, failures, work):
+    row = next(
+        row for row in manifest["tuples"] if row["sdk_version"] == DRAFT.SDK_VERSION
+    )
+    results["draft"] = {
+        "sdkVersion": row["sdk_version"],
+        "nativeVersion": row["native_version"],
+        "identitySha256": BOUNDARY_IDENTITY_SHA,
+        "wrapperTarballSha256": row["wrapper_tarball_sha256"],
+        "nativeSha256": row["binary_sha256"],
+        "cases": [],
+    }
+    for scenario in DRAFT.CASES:
+        receipt = {"case": scenario}
+        try:
+            receipt = case(
+                Path(row["root"]),
+                Path(row["sdk"]),
+                Path(row["native"]),
+                Path(manifest["nodePath"]),
+                scenario,
+                version=DRAFT.SDK_VERSION,
+                draft_mode="native",
+            )
+            DRAFT.assert_receipt(receipt, scenario, "native")
+        except (
+            OSError,
+            RuntimeError,
+            ValueError,
+            KeyError,
+            subprocess.SubprocessError,
+        ) as error:
+            receipt["expectationFailure"] = str(error)[:4096]
+            failures.append(
+                (
+                    DRAFT.SDK_VERSION,
+                    "draft-native",
+                    scenario,
+                    receipt["expectationFailure"],
+                )
+            )
+        results["draft"]["cases"].append(receipt)
+        results["failures"] = failures
+        (work / "result.json").write_text(json.dumps(results, indent=2) + "\n")
+        print(
+            "Trusted draft "
+            + scenario
+            + ": "
+            + receipt.get("expectationFailure", "case assertions passed"),
+            flush=True,
+        )
+
+
 def originals(work, inside=False):
     if os.environ.get("GITHUB_ACTIONS") != "true":
         raise ValueError("originals run only on disposable GitHub runners")
@@ -1559,6 +1651,7 @@ def originals(work, inside=False):
     if scope == CURRENT_SCOPE:
         if target == "linux-x64" and os.listdir("/sys/class/net") != ["lo"]:
             raise ValueError("original workspace proof requires network-none")
+        draft_originals(manifest, results, failures, work)
         row = manifest["workspaceTuple"]
         results["workspace"] = {
             "sdkVersion": row["sdk_version"],
@@ -1718,6 +1811,7 @@ def main():
             "lease",
             "turn-isolation",
             "prompt-provenance",
+            "draft",
         )
     ]
     codes = [process.wait() for process in suites]

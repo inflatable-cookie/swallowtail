@@ -22,6 +22,124 @@ The offline fixture tests the following contract:
    stdio peer, and the same assertions as the fake-backed proof. Native
    discovery requires a disposable, confined environment.
 
+## Continuing native work under AmbientHost
+
+Tom clarified the ordinary trusted-workspace direction in task #484:
+“Why do we need a sandbox? Claude code can edit the files directly. We just
+need to connect to Claude code as a proxy.”
+
+The host explicitly selects `AmbientHost` and trusts the selected checkout
+and Claude's execution host. Claude uses that checkout as its real cwd and
+edits files there through native tools. The same open query can draft, run an
+approved verifier, and revise the draft. The host owns the decision on each
+request Claude sends to `canUseTool`. Native rules and permission modes can
+also decide without prompting. Under AcceptEdits, selecting native Write
+and Edit authorizes edits without a per-write approval. Bash requires its
+own explicit tool selection and remains subject to Claude's permission
+evaluation and the host's response when prompted. An approved command
+executes with the native process's access, including filesystem and process
+access beyond the cwd. [Contract 017](../contracts/017-provider-owned-session-load-replay-and-host-containment.md)
+and [Contract 023](../contracts/023-harness-operation-isolation-and-native-boundary.md)
+define the posture and the separate execution boundary.
+
+Restricted defaults stay in force unless the host opts in. Selecting project
+settings can expose permission rules, hooks, MCP configuration, agents, and
+plugins. Parent instructions have a separate search path. A host that selects
+project sources must trust those inputs and the actual ancestry. User and
+local sources remain unselected unless explicitly admitted. The ordinary
+continuing path needs no signed helper, separate draft workspace, registered
+write tool, registered-call prompt correlation, process-tree retirement gate,
+or release approval. Publication is a separate action. Disposable execution
+isolates the proof fixtures and artifacts.
+
+The existing profile supports explicitly adding Bash to a read-write lease.
+The sidecar supplies `settingSources: []` and `skills: []`, and the prepared
+native tool vocabulary has no Skill member. The trusted option would need to
+carry the host's project-source and skill-discovery selection through that
+boundary alongside its explicit Bash tool selection. Keep the selected
+permission mode and ordinary callback. The plan-auth admission below remains
+a separate condition. [Prepared profile and tool list](../../../crates/swallowtail-adapter-claude-agent/src/sdk/profile.rs)
+[Shipped sidecar](../../../crates/swallowtail-adapter-claude-agent/sidecar/claude-agent-sdk-sidecar.mjs)
+
+### Clean-checkout proof for SDK 0.3.337 and native 2.1.337
+
+The [hosted workflow](https://github.com/inflatable-cookie/swallowtail/actions/workflows/sdk240-trusted-native.yml)
+retains the `draft` receipt in `result.json`. Local runs exercise the same
+scripted requests and assertions against owned stand-ins. The original runs
+use a loopback endpoint that supplies fixed tool calls to Claude. The proof
+can establish tool execution and permission behavior for those scripted
+calls. It makes no claim about what a live model would choose.
+
+The first case reproduces the Desktop-equivalent `read_write(AcceptEdits)`
+tool and settings options. It omits Bash and Skill, sets empty setting
+sources and skills, and opens without a preset system prompt. The candidate
+selects just the project source, omits the explicit empty skills list so
+native discovery can work without an SDK-generated skill grant, and adds
+Skill and Bash to tool availability. It leaves the preset unset. A separate
+control compares discovery with the Claude Code preset. The AGENTS control tests an
+explicit `@AGENTS.md` import from `CLAUDE.md` separately from automatic loading.
+No `allowedTools` list or permission override is configured.
+
+Each case initializes a fresh synthetic Git checkout. The candidate links
+`.claude/skills` to the canonical in-checkout `system/skills`. The peer requests
+the skill, a native Read of its reference, a native Write of the draft, and a
+fixed Bash verifier. After the first result, it requests a Read and Edit of
+the same file, another verifier run, and a final Read in the same
+nonpersistent query. The receipt retains exact file contents before
+each verification and after close, verifier output, callback decisions and
+snapshots before and while permission is pending. A separate deny case
+checks that the verifier callback returns a denial and leaves no marker.
+
+The clean checkout has no project settings or settings hooks, no local
+settings or instructions, no user config or parent instruction fixture, no
+MCP file, and no plugin or custom agent directories. Strict MCP uses an
+empty SDK map. The launch supplies empty SDK hooks, plugins and agents, and
+the receipt records native MCP and agent inventories. These are controlled
+fixture inputs. The [#439 inheritance controls](claude-agent-sdk-trusted-boundary.md)
+exercise populated sources, including parent instructions and settings hooks,
+separately. They establish why the clean fixture cannot establish confinement
+or guarantee host mediation for arbitrary project configuration.
+
+#### Frozen Linux observation
+
+The [Linux job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51560720249/job/159355070458)
+passed all five cases on SDK `0.3.337`, native `2.1.337` and Node
+`22.23.3` at checkout `a5be6cf72b4fc581050c2c2150d8298eca1944ae`. Artifact
+`17758685194` has SHA-256
+`be2b06fa470036fa61f7fdccbf49225f752b26a97c803d1db9c7177d88938e9c`.
+The collector reported no missing or excess files. The macOS job was queued
+when this observation was recorded.
+
+The baseline advertised Read, Glob, Grep, Edit and Write. It did not
+advertise Bash or Skill or send either fixture instruction. Project
+selection without a preset added the Bash and Skill tools, sent the
+`CLAUDE.md` sentinel, and added `offline-draft` to the initialization
+commands. The preset control saw the same fixture discovery. The standalone
+`AGENTS.md` sentinel was absent until the separate case imported it with
+`@AGENTS.md` in `CLAUDE.md`. Native listed no MCP servers and reported the
+same five built-in agents across the cases. The empty custom agent map left
+the built-in agent inventory visible.
+
+Skill returned `Launching skill: offline-draft`. The next model-bound
+request contained the skill body and preceded the Read of its reference.
+Read, Skill, Write and Edit completed without a `canUseTool` callback.
+The native Write and Edit operated on `draft.txt` over two successful
+turns with the same session ID. The native process exited with code 0 and
+the isolated home contained no JSONL transcript.
+
+| Step | Exact callback decision and pending state | Native result and file state |
+| --- | --- | --- |
+| Turn 1, after Write | `./verify.sh draft` prompted and received allow. The file contained `status: draft\n` and the marker was absent at entry and while pending. | Bash returned `verified:draft` and created `verified-draft` with bytes `verified:draft\n`. |
+| Turn 2, after Edit | `./verify.sh revised` prompted and received allow. The file contained `status: revised\n` and the revision marker was absent at entry and while pending. | Bash returned `verified:revised` and created `verified-revised` with bytes `verified:revised\n`. The final Read returned the revised file. |
+| Separate denial | `./verify.sh denied` prompted and received deny. The marker was absent at entry and while pending. | Bash returned `Owned fixture denial` as a tool error. The marker remained absent and the turn completed. |
+
+The [first Linux job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51559040682/job/159349397419)
+at checkout `3c1ca987dd5fe5469feb92699a5fe19e70805375` failed
+`skill result differs`. The check had expected the skill body in the native
+tool result, which contained only the launch acknowledgement. The corrected
+check examines the subsequent model-bound request. The first run also
+established discovery without the preset, which the passing candidate omits.
+
 ## Host-selected Claude plan policy
 
 On 2026-12-22 Tom clarified that normal credits managed by the selected
@@ -115,7 +233,7 @@ policy provide no Swallowtail confinement evidence.
 [Capability probe](https://github.com/pingdotgg/t3code/blob/c6fab82093fe5aac415f96225959c90dfc88048d/apps/server/src/provider/ClaudeProvider.ts#L241-L306),
 [session options](https://github.com/pingdotgg/t3code/blob/c6fab82093fe5aac415f96225959c90dfc88048d/apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts#L3020-L3129).
 
-The safe candidate for integration is a fresh prepared session over a
+The confinement candidate studied in #439 uses a fresh prepared session over a
 host-owned projection of just the admitted instructions, passive skill and
 bounded references. It needs an execution boundary that prevents all
 unapproved effects, including those that precede `canUseTool`. The native
@@ -200,7 +318,7 @@ Key findings and limits:
   (`reference: true`) returned `tool_result` entries to the owned loopback
   peer without invoking `canUseTool`, even though the proof driver registers a
   `Read` handler for native cases. Only `Bash` reached the host callback. This
-  is direct evidence of the native auto-allow bypass that blocks integration.
+  precludes a per-call approval guarantee for those tools.
 - **Parent instruction escape:** User and local instruction decoys were absent
   in all four native cases. `OFFLINE_PARENT_DECOY` (`PARENT`) crossed the
   project and sibling root boundary whenever `settingSources: ["project"]` was

@@ -55,7 +55,7 @@ async function runHooks(options, event, input) {
   };
 }
 
-async function complete(options, advertised, system, messages) {
+export async function complete(options, advertised, system, messages) {
   const response = await fetch(`${options.env.ANTHROPIC_BASE_URL}/v1/messages`, {
     method: "POST",
     body: JSON.stringify({

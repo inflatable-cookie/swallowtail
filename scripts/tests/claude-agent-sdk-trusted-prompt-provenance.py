@@ -80,6 +80,12 @@ class PromptProvenanceTests(unittest.TestCase):
                 ),
             ),
             (
+                "stdio-tools-call-carried-uuid",
+                lambda r: r["causalLinkAssessment"].__setitem__(
+                    "reachedStdioToolsCall", True
+                ),
+            ),
+            (
                 "mixed-native-provenance",
                 lambda r: r.__setitem__("provenance", "original-native"),
             ),
@@ -117,6 +123,55 @@ class PromptProvenanceTests(unittest.TestCase):
             },
         )
         native_base.pop("simulatedAdverse", None)
+        native_base["causalLinkAssessment"]["hostSuppliedUuidObservedOnNativeStdin"] = (
+            True
+        )
+        native_base["observations"]["stdinUserFrames"] = [
+            {
+                "phase": "prompt-1",
+                "keys": ["message", "parent_tool_use_id", "session_id", "type", "uuid"],
+                "hasUuid": True,
+                "matchedPromptUuidPaths": [
+                    {"path": "uuid", "matchedPrompt": "prompt-1"}
+                ],
+            },
+            {
+                "phase": "prompt-2",
+                "keys": ["message", "parent_tool_use_id", "session_id", "type", "uuid"],
+                "hasUuid": True,
+                "matchedPromptUuidPaths": [
+                    {"path": "uuid", "matchedPrompt": "prompt-2"}
+                ],
+            },
+        ]
+        native_base["observations"]["sdkControlFrames"] = [
+            {
+                "phase": "prompt-1",
+                "subtype": "hook_callback",
+                "requestKeys": ["callback_id", "input", "subtype", "tool_use_id"],
+                "inputKeys": [
+                    "hook_event_name",
+                    "session_id",
+                    "tool_input",
+                    "tool_name",
+                    "tool_use_id",
+                ],
+                "matchedPromptUuidPaths": [],
+            },
+            {
+                "phase": "prompt-2",
+                "subtype": "hook_callback",
+                "requestKeys": ["callback_id", "input", "subtype", "tool_use_id"],
+                "inputKeys": [
+                    "hook_event_name",
+                    "session_id",
+                    "tool_input",
+                    "tool_name",
+                    "tool_use_id",
+                ],
+                "matchedPromptUuidPaths": [],
+            },
+        ]
         T.PROMPT_PROVENANCE.assert_prompt_provenance(native_base, "native")
 
         for label, mutate in (
@@ -129,6 +184,28 @@ class PromptProvenanceTests(unittest.TestCase):
             (
                 "native-used-resume-flag",
                 lambda r: r["spawnObserved"].__setitem__("hasResumeFlag", True),
+            ),
+            (
+                "native-missing-no-session-persistence-flag",
+                lambda r: r["spawnObserved"].__setitem__(
+                    "hasNoSessionPersistenceFlag", False
+                ),
+            ),
+            (
+                "native-dropped-stdin-uuid",
+                lambda r: r["observations"]["stdinUserFrames"][1].__setitem__(
+                    "hasUuid", False
+                ),
+            ),
+            (
+                "native-missing-stdin-uuid-flag",
+                lambda r: r["causalLinkAssessment"].__setitem__(
+                    "hostSuppliedUuidObservedOnNativeStdin", False
+                ),
+            ),
+            (
+                "native-missing-hook-callback-frames",
+                lambda r: r["observations"].__setitem__("sdkControlFrames", []),
             ),
             (
                 "native-missing-declaration-inspection",

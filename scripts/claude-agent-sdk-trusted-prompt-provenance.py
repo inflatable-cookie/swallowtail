@@ -270,7 +270,8 @@ def assert_prompt_provenance(result, mode):
     )
 
     # PreToolUse observations and causal link assessment.
-    pre_hooks = result.get("observations", {}).get("preToolUseHooks", [])
+    obs = result.get("observations", {})
+    pre_hooks = obs.get("preToolUseHooks", [])
     target_hooks = [h for h in pre_hooks if h.get("tool") == MCP + APPROVAL_TOOL]
     need(
         len(target_hooks) == 2,
@@ -278,17 +279,23 @@ def assert_prompt_provenance(result, mode):
     )
     assessment = result.get("causalLinkAssessment", {})
     need(
-        assessment.get("hostSuppliedUuidSentOnSdkUserMessage") is True,
-        "host-supplied SDKUserMessage uuid must be sent",
+        assessment.get("hostSuppliedUuidYieldedOnSdkUserMessage") is True,
+        "host-supplied SDKUserMessage uuid must be yielded for both prompts",
     )
     need(
         assessment.get("supportedPreEffectCausalLinkObserved") is False
         and assessment.get("reachedPreToolUseHook") is False
         and assessment.get("reachedCanUseTool") is False
         and assessment.get("reachedControlRequest") is False
+        and assessment.get("reachedStdioToolsCall") is False
         and assessment.get("outcome") == "refused_missing_prompt_provenance",
         "expected absence of pre-effect prompt provenance on 0.3.337/2.1.337",
     )
+    for call in obs.get("stdioToolCalls", []):
+        need(
+            call.get("matchedPromptUuidPaths") == [],
+            "stdio tools/call frames must not carry prompt UUID in absence mode",
+        )
     for hook in target_hooks:
         need(
             hook.get("decision") == "deny"
@@ -305,8 +312,30 @@ def assert_prompt_provenance(result, mode):
         )
         spawn_obs = result.get("spawnObserved") or {}
         need(
-            spawn_obs.get("hasResumeFlag") is False,
-            "native continuing query must not pass --resume",
+            spawn_obs.get("hasResumeFlag") is False
+            and spawn_obs.get("hasNoSessionPersistenceFlag") is True,
+            "native continuing query must pass --no-session-persistence and not --resume",
+        )
+        stdin_frames = obs.get("stdinUserFrames", [])
+        observed_stdin_prompts = {
+            match.get("matchedPrompt")
+            for frame in stdin_frames
+            if frame.get("hasUuid") is True
+            for match in frame.get("matchedPromptUuidPaths", [])
+        }
+        need(
+            assessment.get("hostSuppliedUuidObservedOnNativeStdin") is True
+            and observed_stdin_prompts >= {"prompt-1", "prompt-2"},
+            "native stdin user frames must observe host-supplied UUIDs for both prompts",
+        )
+        hook_callbacks = [
+            frame
+            for frame in obs.get("sdkControlFrames", [])
+            if frame.get("subtype") == "hook_callback"
+        ]
+        need(
+            len(hook_callbacks) >= 2,
+            "native control_request stream must capture hook_callback frames",
         )
         need(
             result.get("sdkExit") == {"code": 0, "signal": None},

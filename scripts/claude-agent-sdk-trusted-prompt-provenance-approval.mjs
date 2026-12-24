@@ -17,6 +17,32 @@ export function canonicalJson(value) {
   return JSON.stringify(value);
 }
 
+export function findPromptUuidPaths(value, promptHashes, prefix = "", depth = 0, out = []) {
+  if (depth > 8 || value === null || value === undefined || !promptHashes) return out;
+  if (typeof value === "string") {
+    if (value.length >= 16 && value.length <= 128) {
+      const digest = sha256(value);
+      for (const [label, expected] of Object.entries(promptHashes)) {
+        if (digest === expected) out.push({ path: prefix || "$", matchedPrompt: label });
+      }
+    }
+    return out;
+  }
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) {
+      findPromptUuidPaths(value[i], promptHashes, `${prefix}[${i}]`, depth + 1, out);
+    }
+    return out;
+  }
+  if (typeof value === "object") {
+    for (const key of Object.keys(value).sort()) {
+      const next = prefix ? `${prefix}.${key}` : key;
+      findPromptUuidPaths(value[key], promptHashes, next, depth + 1, out);
+    }
+  }
+  return out;
+}
+
 const metaKey = "claudecode/toolUseId";
 const inputKeys = ["lease", "file", "request", "text"];
 const approvalLifetimeMs = 12_000;

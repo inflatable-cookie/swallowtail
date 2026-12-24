@@ -20,8 +20,8 @@ import {
 } from "./claude-agent-sdk-trusted-boundary-projection.mjs";
 import { exercisePromptProvenanceAdverse } from "./claude-agent-sdk-trusted-prompt-provenance-adverse.mjs";
 import {
-  PROVENANCE_ADVERSE_FILE, PROVENANCE_APPROVAL_TOOL, PROVENANCE_DRAFT_FILE,
-  PROVENANCE_DRAFT_SEED, PROVENANCE_READ_TOOL,
+  findPromptUuidPaths, PROVENANCE_ADVERSE_FILE, PROVENANCE_APPROVAL_TOOL,
+  PROVENANCE_DRAFT_FILE, PROVENANCE_DRAFT_SEED, PROVENANCE_READ_TOOL,
 } from "./claude-agent-sdk-trusted-prompt-provenance-approval.mjs";
 import { importVerifiedWrapper } from "./claude-agent-sdk-trusted-workspace-wrapper.mjs";
 
@@ -167,32 +167,6 @@ function inspectFrozenDeclarations(sdkPath, expectedDtsSha) {
     resultErrorDeclaresUuid: hasField(resultError, uuidRe),
     resultErrorDeclaresUserMessageUuid: hasField(resultError, promptIdRe),
   };
-}
-
-function findPromptUuidPaths(value, promptHashes, prefix = "", depth = 0, out = []) {
-  if (depth > 8 || value === null || value === undefined) return out;
-  if (typeof value === "string") {
-    if (value.length >= 16 && value.length <= 128) {
-      const digest = sha256(value);
-      for (const [label, expected] of Object.entries(promptHashes)) {
-        if (digest === expected) out.push({ path: prefix || "$", matchedPrompt: label });
-      }
-    }
-    return out;
-  }
-  if (Array.isArray(value)) {
-    for (let i = 0; i < value.length; i += 1) {
-      findPromptUuidPaths(value[i], promptHashes, `${prefix}[${i}]`, depth + 1, out);
-    }
-    return out;
-  }
-  if (typeof value === "object") {
-    for (const key of Object.keys(value).sort()) {
-      const next = prefix ? `${prefix}.${key}` : key;
-      findPromptUuidPaths(value[key], promptHashes, next, depth + 1, out);
-    }
-  }
-  return out;
 }
 
 const prompt1Uuid = randomUUID();
@@ -385,6 +359,7 @@ let handle = null;
 let failure = null;
 let declarationInspection = null;
 let simulatedAdverse = null;
+const yieldedPromptUuids = [];
 const promptResults = [];
 const startRevision = Promise.withResolvers();
 const finished = Promise.withResolvers();
@@ -405,6 +380,7 @@ async function ensureSessionBound(sessionId) {
 
 async function run() {
   const stdioPort = await hostReady.promise;
+  assert.equal(await hostControl("set-prompt-hashes", promptHashes), "registered");
   let queryFn;
   if (native) {
     const inventory = JSON.parse(readFileSync(new URL(
@@ -596,6 +572,7 @@ async function run() {
   handle = queryFn({
     options,
     prompt: (async function* () {
+      yieldedPromptUuids.push("prompt-1");
       yield {
         type: "user",
         uuid: prompt1Uuid,
@@ -604,6 +581,7 @@ async function run() {
         message: { role: "user", content: PROPOSAL_PROMPT },
       };
       await startRevision.promise;
+      yieldedPromptUuids.push("prompt-2");
       yield {
         type: "user",
         uuid: prompt2Uuid,
@@ -727,14 +705,30 @@ const journal = existsSync(journalPath)
 const persistence = inspectPersistence();
 const draftPreserved = readFileSync(draftFile, "utf8") === PROVENANCE_DRAFT_SEED;
 const draftEffects = journal.filter((e) => e.stage === "effect" && e.file === PROVENANCE_DRAFT_FILE);
-const stdioCalls = journal.filter((e) => e.stage === "stdio-call");
+const stdioCalls = journal.filter((e) => e.stage === "stdio-call" && e.file !== PROVENANCE_ADVERSE_FILE);
+const stdioReplies = journal.filter((e) => e.stage === "stdio-reply" && e.file !== PROVENANCE_ADVERSE_FILE);
+const successfulToolReplies = stdioReplies.filter((e) => e.isError === false).length;
 
 const reachedPreToolUseHook = observations.preToolUseHooks.some((h) => h.matchedPromptUuidPaths.length > 0);
 const reachedCanUseTool = observations.canUseToolCalls.some((c) => c.matchedPromptUuidPaths.length > 0);
 const reachedControlRequest = observations.sdkControlFrames.some((f) => f.matchedPromptUuidPaths.length > 0);
+const reachedStdioToolsCall = stdioCalls.some(
+  (call) => Array.isArray(call.matchedPromptUuidPaths) && call.matchedPromptUuidPaths.length > 0,
+);
 const reachedUserPromptSubmit = observations.userPromptSubmitHooks.some((h) => h.matchedPromptUuidPaths.length > 0);
 const reachedSdkStreamFrames = observations.sdkStreamFrames.some((f) => f.matchedPromptUuidPaths.length > 0);
-const supportedPreEffectCausalLinkObserved = reachedPreToolUseHook || reachedCanUseTool || reachedControlRequest;
+const supportedPreEffectCausalLinkObserved = reachedPreToolUseHook
+  || reachedCanUseTool
+  || reachedControlRequest
+  || reachedStdioToolsCall;
+const stdinObservedPrompts = new Set(
+  observations.stdinUserFrames.flatMap((frame) => (
+    frame.hasUuid ? frame.matchedPromptUuidPaths.map((m) => m.matchedPrompt) : []
+  )),
+);
+const hostSuppliedUuidObservedOnNativeStdin = native
+  ? stdinObservedPrompts.has("prompt-1") && stdinObservedPrompts.has("prompt-2")
+  : null;
 
 const receipt = {
   wrapper: native ? `official-${VERSION}` : "simulated",
@@ -756,7 +750,7 @@ const receipt = {
   projectionUnchanged: treeDigest(projection.root) === projectionBefore,
   draftPreserved,
   effectCount: draftEffects.length,
-  successfulToolReplies: 0,
+  successfulToolReplies,
   sessionHash: sdkSessionId ? sha256(sdkSessionId) : null,
   spawnObserved,
   declarationInspection,
@@ -764,14 +758,17 @@ const receipt = {
   observations: {
     ...observations,
     stdioToolCalls: stdioCalls,
+    stdioToolReplies: stdioReplies,
   },
   causalLinkAssessment: {
-    hostSuppliedUuidSentOnSdkUserMessage: true,
+    hostSuppliedUuidYieldedOnSdkUserMessage:
+      yieldedPromptUuids.includes("prompt-1") && yieldedPromptUuids.includes("prompt-2"),
+    hostSuppliedUuidObservedOnNativeStdin,
     reachedUserPromptSubmitHook: reachedUserPromptSubmit,
     reachedPreToolUseHook,
     reachedCanUseTool,
     reachedControlRequest,
-    reachedStdioToolsCall: false,
+    reachedStdioToolsCall,
     reachedSdkStreamFrames,
     supportedPreEffectCausalLinkObserved,
     outcome: supportedPreEffectCausalLinkObserved

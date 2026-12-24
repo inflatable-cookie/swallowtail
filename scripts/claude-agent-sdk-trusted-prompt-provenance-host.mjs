@@ -12,8 +12,8 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { sha256 } from "./claude-agent-sdk-trusted-boundary-projection.mjs";
 import {
-  createPromptProvenanceApprovals, PROVENANCE_ADVERSE_FILE, PROVENANCE_APPROVAL_TOOL,
-  PROVENANCE_DRAFT_FILE, PROVENANCE_LEASE, PROVENANCE_READ_TOOL,
+  createPromptProvenanceApprovals, findPromptUuidPaths, PROVENANCE_ADVERSE_FILE,
+  PROVENANCE_APPROVAL_TOOL, PROVENANCE_DRAFT_FILE, PROVENANCE_LEASE, PROVENANCE_READ_TOOL,
 } from "./claude-agent-sdk-trusted-prompt-provenance-approval.mjs";
 
 const [root, project] = process.argv.slice(2);
@@ -99,6 +99,7 @@ const approvals = createPromptProvenanceApprovals({
 
 const activeCalls = new Map();
 const stdioSockets = new Set();
+let promptHashes = {};
 
 function handleStdioSocket(socket) {
   stdioSockets.add(socket);
@@ -137,38 +138,47 @@ function handleStdioSocket(socket) {
       const name = message.params?.name;
       const args = message.params?.arguments ?? {};
       const meta = message.params?._meta;
+      const targetFile = typeof args?.file === "string" ? args.file : null;
+      const matchedPromptUuidPaths = findPromptUuidPaths(message.params, promptHashes);
       report("stdio-call", {
         rpcId: message.id,
         tool: name,
+        file: targetFile,
         metaKeys: meta && typeof meta === "object" ? Object.keys(meta).sort() : [],
         argKeys: args && typeof args === "object" ? Object.keys(args).sort() : [],
         hasToolUseIdMeta: typeof meta?.["claudecode/toolUseId"] === "string",
+        matchedPromptUuidPaths,
       });
+      const replyAndRecord = (payload, isError = false) => {
+        report("stdio-reply", {
+          rpcId: message.id,
+          tool: name,
+          file: targetFile,
+          isError: Boolean(isError),
+        });
+        send({ jsonrpc: "2.0", id: message.id, result: reply(payload, isError) });
+      };
       if (name === PROVENANCE_READ_TOOL) {
         if (args.lease !== PROVENANCE_LEASE || !allowedFiles.includes(args.file)) {
-          send({ jsonrpc: "2.0", id: message.id, result: reply({ reason: "invalid_read" }, true) });
+          replyAndRecord({ reason: "invalid_read" }, true);
           return;
         }
         try {
-          send({
-            jsonrpc: "2.0",
-            id: message.id,
-            result: reply({ text: snapshot(args.file).text }),
-          });
+          replyAndRecord({ text: snapshot(args.file).text }, false);
         } catch {
-          send({ jsonrpc: "2.0", id: message.id, result: reply({ reason: "read_failed" }, true) });
+          replyAndRecord({ reason: "read_failed" }, true);
         }
         return;
       }
       if (name !== PROVENANCE_APPROVAL_TOOL) {
-        send({ jsonrpc: "2.0", id: message.id, result: reply({ reason: "unknown_tool" }, true) });
+        replyAndRecord({ reason: "unknown_tool" }, true);
         return;
       }
       const controller = new AbortController();
       activeCalls.set(message.id, controller);
       const finish = (payload, isError = false) => {
         activeCalls.delete(message.id);
-        send({ jsonrpc: "2.0", id: message.id, result: reply(payload, isError) });
+        replyAndRecord(payload, isError);
       };
       approvals.dispatch(message, controller.signal, finish);
     }
@@ -198,6 +208,11 @@ async function shutdown() {
 process.on("message", async (message) => {
   const { requestId, command, scope, args } = message ?? {};
   try {
+    if (command === "set-prompt-hashes") {
+      promptHashes = scope && typeof scope === "object" ? { ...scope } : {};
+      if (process.connected) process.send({ requestId, verdict: "registered" });
+      return;
+    }
     if (command === "shutdown") {
       await shutdown();
       if (process.connected) process.send({ requestId, verdict: "shutdown" });

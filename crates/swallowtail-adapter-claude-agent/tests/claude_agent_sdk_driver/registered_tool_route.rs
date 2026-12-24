@@ -2,10 +2,12 @@
 //!
 //! The fake sidecar observes the reserved courier declaration. The real Card
 //! 116 proxy and courier carry one mediated call into
-//! `RegisteredToolDispatcher::dispatch`. No live Claude, Node SDK, or
-//! credential is used.
+//! `RegisteredToolDispatcher::dispatch`. The local registered-resume case
+//! uses the shipped sidecar with an owned fake SDK.
 
 mod interrupt;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod local_resume;
 #[cfg(unix)]
 mod opt_in_resume;
 mod resume;
@@ -1360,8 +1362,17 @@ fn start_registered_prompt(
     .with_deadline(Deadline::at(MonotonicInstant::from_ticks(
         OPEN_DEADLINE_TICKS + TURN_DEADLINE_TICKS,
     )));
-    let mut turn = block_on(opened.session.start_turn(request, opened.services.clone()))
-        .expect("registered session starts a turn");
+    start_registered_turn(&mut opened.session, request, opened.services.clone())
+}
+
+fn start_registered_turn(
+    session: &mut dyn InteractiveSessionHandle,
+    request: TurnRequest,
+    services: HostServices,
+) -> PendingCanUseTool {
+    let turn_id = request.turn_id().clone();
+    let mut turn =
+        block_on(session.start_turn(request, services)).expect("registered session starts a turn");
     let mut callbacks = turn.take_callbacks().expect("turn exposes tool admission");
     let mut requests = callbacks
         .take_requests()
@@ -1382,7 +1393,7 @@ fn start_registered_prompt(
         turn,
         callbacks,
         request,
-        turn_id: RuntimeTurnId::new(turn_id).expect("turn id"),
+        turn_id,
     }
 }
 

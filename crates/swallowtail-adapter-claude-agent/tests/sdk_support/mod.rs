@@ -32,7 +32,8 @@ pub(crate) use cancel::{drop_within, poll_once};
 )]
 pub(crate) use capture::{
     SDK_RESULT_FIELD_NAMES, SanitizedCaptureJournal, SanitizedHarnessRecord, SanitizedWireCapture,
-    captured_services, captured_services_with_journal, record_open_failure, record_success,
+    capture_process, captured_services, captured_services_with_journal, record_open_failure,
+    record_success,
 };
 #[allow(
     unused_imports,

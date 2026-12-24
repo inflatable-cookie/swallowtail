@@ -56,8 +56,8 @@ impl Root {
 }
 
 /// Records the exact lease and directory from the real local resource port.
-struct Workspace {
-    host: LocalProcessHost,
+pub(super) struct Workspace {
+    host: Arc<LocalProcessHost>,
     path: PathBuf,
     issued: Arc<Mutex<Option<(ResourceLease, Root)>>>,
     released: Arc<Mutex<Option<ResourceLease>>>,
@@ -65,14 +65,26 @@ struct Workspace {
 
 impl Workspace {
     fn new(reference: WorkingResourceRef, path: PathBuf) -> Self {
+        let host = LocalProcessHost::builder(LocalProcessLimits::default())
+            .approve_working_resource(reference, &path)
+            .build();
+        Self::observing(Arc::new(host), path)
+    }
+
+    pub(super) fn observing(host: Arc<LocalProcessHost>, path: PathBuf) -> Self {
         Self {
-            host: LocalProcessHost::builder(LocalProcessLimits::default())
-                .approve_working_resource(reference, &path)
-                .build(),
+            host,
             path,
             issued: Arc::default(),
             released: Arc::default(),
         }
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    pub(super) fn assert_released(&self) {
+        let issued = self.issued.lock().unwrap();
+        let (lease, _) = issued.as_ref().expect("predecessor acquired resource");
+        assert_eq!(self.released.lock().unwrap().as_ref(), Some(lease));
     }
 }
 

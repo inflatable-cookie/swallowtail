@@ -682,7 +682,24 @@ one-use approval for each call. Missing, degraded, or failed cleanup, host
 restart, drift, missing persistence, and stale or concurrent replay fail closed.
 A binding retains the provider conversation identity and carries no authority
 to restore an old courier or approval.
-[Prepared Rust proof](../knowledge/operations/claude-agent-sdk-trusted-boundary.md#registered-resume-host-prerequisites)
+
+With the shipped `LocalProcessHost`, including the ordinary macOS Desktop
+composition, successful root-only close returns
+`swallowtail.claude-agent.sdk.close_root_only_degraded`. An opted-in resume
+with the issued binding then returns
+`swallowtail.claude-agent.sdk.registered_resume_retirement_missing` before
+successor host work. Consumers selecting that concrete host can rule out
+registered resume before open. The prepared API offers no pre-open eligibility
+query. [Local supervisor proof](../knowledge/operations/claude-agent-sdk-trusted-boundary.md#registered-resume-under-local-process-supervision)
+
+For a draft and revision on ordinary macOS, keep one prepared restricted
+session open. Request a text proposal, let the turn finish, then submit the
+revision as the next turn on the same handle. Present the revised text for
+review. This flow can omit registered tools and persistence. A proposal is
+assistant text. Applying it through a registered action requires fresh host
+approval for the exact call and verified live-turn provenance at the effect
+boundary. The isolated turn proofs are feasibility evidence for that
+provenance. [Continuing-session limits](../knowledge/operations/claude-agent-sdk-trusted-boundary.md#continuing-session-draft-and-revision)
 
 Resume derives `cwd` only from the current host-resolved working-resource
 lease. The sidecar checks the first-party backend through `accountInfo()`.

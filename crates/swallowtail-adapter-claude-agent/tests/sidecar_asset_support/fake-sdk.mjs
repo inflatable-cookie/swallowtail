@@ -16,6 +16,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { createInterface } from "node:readline";
 
 const OBSERVATIONS = process.env.FAKE_SDK_OBSERVATIONS;
 const TEMP_OBSERVATIONS = `${OBSERVATIONS}.${process.pid}.tmp`;
@@ -539,7 +540,7 @@ export function query({ prompt, options }) {
   if (SCENARIO === "bash") {
     return bashSession(prompt, options, child);
   }
-  if (SCENARIO === "mcp") {
+  if (SCENARIO === "mcp" || SCENARIO === "registered-resume") {
     return mcpSession(prompt, options, child);
   }
 
@@ -1062,9 +1063,40 @@ function mcpStatusRows(options) {
   return rows;
 }
 
-/// One admitted MCP tool and one undeclared sibling. The sibling is offered
-/// through `canUseTool` so a deny that never hits the fake server is visible.
+async function connectRegisteredCourier(server) {
+  const courier = spawn(server.command, server.args, {
+    env: server.env,
+    stdio: ["pipe", "pipe", "inherit"],
+  });
+  const exited = new Promise((resolve) => {
+    courier.once("error", () => resolve(false));
+    courier.once("close", (code, signal) => resolve(code === 0 && signal === null));
+  });
+  const lines = createInterface({ input: courier.stdout })[Symbol.asyncIterator]();
+  const send = (request) => courier.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...request }) + "\n");
+  async function request(id, method, params) {
+    send({ id, method, params });
+    const line = await lines.next();
+    if (line.done) throw new Error("registered courier stopped before replying");
+    const reply = JSON.parse(line.value);
+    if (reply.id !== id || reply.error) throw new Error("registered courier request failed");
+    return reply.result;
+  }
+  const initialized = await request(1, "initialize", { protocolVersion: "2025-11-25" });
+  if (initialized.protocolVersion !== "2025-11-25") throw new Error("courier protocol mismatch");
+  send({ method: "notifications/initialized" });
+  return {
+    request,
+    close: () => courier.stdin.end(),
+    exited,
+  };
+}
+
 function mcpSession(prompt, options, child) {
+  const registeredServer = "swallowtail-registered-tools";
+  const registered = SCENARIO === "registered-resume";
+  let connecting;
+  let courier;
   async function admit(name, input) {
     const decision = await options.canUseTool(name, input);
     observed.admissions[name] = decision;
@@ -1082,9 +1114,25 @@ function mcpSession(prompt, options, child) {
         yield initMessage(options);
       }
       void message;
-      await admit("mcp__fixture__search", { query: "alpha" });
-      await admit("mcp__fixture__echo", { text: "nope" });
+      if (registered) {
+        const name = `mcp__${registeredServer}__desktop_reconcile`;
+        const input = { path: "workspace/directory-1" };
+        const decision = await options.canUseTool(name, input);
+        if (decision.behavior !== "allow") throw new Error("registered call was not allowed");
+        observed.registeredResult = await courier.request(2, "tools/call", {
+          name: "desktop/reconcile",
+          arguments: decision.updatedInput,
+        });
+        record();
+      } else {
+        await admit("mcp__fixture__search", { query: "alpha" });
+        await admit("mcp__fixture__echo", { text: "nope" });
+      }
       yield resultMessage();
+    }
+    if (courier) {
+      observed.registeredCourierExited = await courier.exited;
+      record();
     }
   }
 
@@ -1103,6 +1151,11 @@ function mcpSession(prompt, options, child) {
   };
   iterator.mcpServerStatus = async () => {
     observeControl("mcpServerStatus");
+    if (registered) {
+      connecting ??= connectRegisteredCourier(options.mcpServers[registeredServer]);
+      courier = await connecting;
+      return [{ name: registeredServer, status: "connected" }];
+    }
     return mcpStatusRows(options);
   };
   iterator.interrupt = async () => ({ received: true });
@@ -1114,6 +1167,7 @@ function mcpSession(prompt, options, child) {
   iterator.close = () => {
     observed.closeCalls += 1;
     record();
+    courier?.close();
     void child;
   };
   return iterator;

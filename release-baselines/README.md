@@ -31,6 +31,12 @@ their tags.
 Do not recreate `public-api-unreleased`. Additive API lands in
 `public-api-<current>`.
 
+The current-source gate for `with_incremental_text` uses the working
+`public-api-0.10.0/swallowtail-adapter-claude-agent.txt`. When preparing the
+next candidate, restore that file byte-for-byte from `v0.10.0` before
+generating the candidate baseline, as required by
+[Contract 036](../docs/knowledge/contracts/036-crate-release-and-compatibility-boundary.md#public-api-and-documentation).
+
 Every version-labelled file records the immutable tagged source for its own
 version. Compare it with the tag named by that version, never with a moving
 branch.

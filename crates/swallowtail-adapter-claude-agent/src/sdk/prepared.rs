@@ -8,9 +8,6 @@
 //! binding, but never turns listing metadata into authority.
 
 mod build;
-#[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::expect_used, reason = "proof assertions")]
-mod incremental_text_tests;
 
 use super::driver::{ClaudeAgentSdkDriver, ClaudeAgentSdkSessionHandle};
 use super::mcp::{ClaudeAgentSdkMcpBinding, ClaudeAgentSdkMcpServer};
@@ -113,6 +110,18 @@ impl ClaudeAgentSdkSessionPreparation {
     #[must_use]
     pub const fn with_package_native_pair(mut self, pair: ClaudeAgentSdkPackageNativePair) -> Self {
         self.package_native_pair = pair;
+        self
+    }
+
+    /// Opts into incremental assistant text for this prepared session.
+    ///
+    /// Select SDK `0.3.337` with native `2.1.337` using
+    /// [`Self::with_package_native_pair`]. Preparation rejects other pairs,
+    /// and open verifies the bound sidecar extension before the first prompt.
+    /// Without this option, text arrives with complete assistant messages.
+    #[must_use]
+    pub const fn with_incremental_text(mut self) -> Self {
+        self.incremental_text = true;
         self
     }
 

@@ -540,12 +540,12 @@ complete assistant snapshot and terminal. The resumed revision displayed
 | --- | --- | --- | --- | --- |
 | Linux x64 | `17636151569` | `b5498cbbaef2a4fb318c32b51fabff61a63b3f1b8afe5e3d39842bb937e77715` | `9830ab8ffa9783db90d6115e807f4ddbc16c84a39416772d14bdd3819092f9fb` | `729d3fe413bf906b92596d548ff53f2fb22d77d24b5a3584ea2018c2194495ab` |
 
-The public prepared SDK route selects `includePartialMessages: false`.
-The private prepared-driver proof of the independently versioned text
-extension is described in
+The public prepared route defaults to `includePartialMessages: false`.
+The exact pair can opt into the text extension under
 [Contract 044](../contracts/044-observable-agent-activity-and-disclosure.md#prepared-claude-sdk-incremental-text).
-This proof uses an owned SDK fake. The hosted loopback evidence above
-continues to own the original SDK and native observations.
+The public preparation proof uses the shipped sidecar and an owned SDK fake.
+The hosted loopback evidence above records the original SDK and native
+observations.
 
 ### Prepared Rust registered-tool resume refusal
 

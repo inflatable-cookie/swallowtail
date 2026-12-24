@@ -12,6 +12,8 @@
     reason = "tests assert by panicking"
 )]
 
+#[path = "sidecar_asset_support/incremental_text.rs"]
+mod incremental_text;
 #[allow(
     dead_code,
     reason = "shared test support: each test target compiles it and uses a subset"

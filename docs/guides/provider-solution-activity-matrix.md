@@ -17,7 +17,8 @@ The CSV holds one row per production route and operation shape, plus one per
 auxiliary hosted catalogue identity when one exists. Read the row set, its
 `activity_profile` split and the route identities from the CSV rather than from
 counts quoted here. Route QA pins the totals and fails when the rows drift from
-the [route inventory](../knowledge/architecture/route-dispositions.md).
+the [route inventory](provider-solution-feature-matrix.csv), read through
+[`route_inventory.py`](../../scripts/provider_route_matrix/route_inventory.py).
 
 Three kinds of row exist:
 
@@ -202,4 +203,5 @@ Every row links:
 These links make positive and negative cells auditable without downstream
 provider-native parsing. Route QA checks row order, value vocabulary, counts,
 operation applicability, file references, and production plus auxiliary route
-identity coverage against the route inventory.
+identity coverage against the [route inventory](provider-solution-feature-matrix.csv),
+read through [`route_inventory.py`](../../scripts/provider_route_matrix/route_inventory.py).

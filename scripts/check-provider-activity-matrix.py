@@ -91,6 +91,8 @@ TOPOLOGY_COLUMNS = {
     "provider_collaboration_actions",
     "operator_control",
 }
+TOPOLOGY_CAPABILITY_COLUMNS = TOPOLOGY_COLUMNS - {"operator_control"}
+NEGATIVE_TOPOLOGY_VALUES = {"unavailable", "not-applicable"}
 
 ALLOWED = {
     "route_scope": {"production", "auxiliary"},
@@ -400,12 +402,25 @@ def main() -> None:
                 f"expected={expected_topology}, actual={actual_topology}"
             )
 
+    topology_capable = sum(
+        1
+        for row in rows
+        if any(
+            row[column] not in NEGATIVE_TOPOLOGY_VALUES
+            for column in TOPOLOGY_CAPABILITY_COLUMNS
+        )
+    )
+    operator_control = sum(
+        1 for row in rows if row["operator_control"] not in NEGATIVE_TOPOLOGY_VALUES
+    )
+
     print(
         "provider activity matrix passed: "
         f"{len(rows)} operations, {counts['available']} available, "
         f"{counts['unavailable']} unavailable, {counts['not-applicable']} not-applicable, "
         f"{len(production)} production routes, {len(auxiliary)} auxiliary catalogues, "
-        "4 topology-capable operations, 0 operator-control operations"
+        f"{topology_capable} topology-capable operations, "
+        f"{operator_control} operator-control operations"
     )
 
 

@@ -113,7 +113,8 @@ class PromptProvenanceTests(unittest.TestCase):
                 "sdkUserMessageFound": True,
                 "sdkUserMessageDeclaresUuid": True,
                 "baseHookInputFound": True,
-                "baseHookInputDeclaresUuidOrPromptId": False,
+                "baseHookInputDeclaresUserMessageUuid": False,
+                "baseHookInputDeclaresPromptId": True,
                 "preToolUseHookInputFound": True,
                 "preToolUseHookInputDeclaresUuidOrPromptId": False,
                 "userPromptSubmitHookInputFound": True,
@@ -126,6 +127,11 @@ class PromptProvenanceTests(unittest.TestCase):
         native_base["causalLinkAssessment"]["hostSuppliedUuidObservedOnNativeStdin"] = (
             True
         )
+        native_base["causalLinkAssessment"]["reachedSdkStreamFrames"] = True
+        for hook in native_base["observations"]["preToolUseHooks"]:
+            hook["observedPromptIdField"] = "prompt_id"
+            hook["observedPromptUuidPresent"] = True
+            hook["admission"] = "unknown_prompt_uuid"
         native_base["observations"]["stdinUserFrames"] = [
             {
                 "phase": "prompt-1",

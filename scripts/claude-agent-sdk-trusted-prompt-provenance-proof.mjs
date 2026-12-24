@@ -144,7 +144,9 @@ function inspectFrozenDeclarations(sdkPath, expectedDtsSha) {
   const assistantMsg = extractDeclarationBlock(text, "SDKAssistantMessage");
   const resultSuccess = extractDeclarationBlock(text, "SDKResultSuccess");
   const resultError = extractDeclarationBlock(text, "SDKResultError");
-  const promptIdRe = /\b(?:user_message_uuid|user_message_uuids|prompt_uuid|prompt_id|turn_id)\s*\??\s*:/;
+  const userMsgUuidRe = /\b(?:user_message_uuid|user_message_uuids)\s*\??\s*:/;
+  const promptIdRe = /\b(?:prompt_id|prompt_uuid|turn_id)\s*\??\s*:/;
+  const anyPromptRefRe = /\b(?:user_message_uuid|user_message_uuids|prompt_uuid|prompt_id|turn_id)\s*\??\s*:/;
   const uuidRe = /\buuid\s*\??\s*:/;
   return {
     provenance: "frozen-0.3.337-sdk-dts",
@@ -152,20 +154,21 @@ function inspectFrozenDeclarations(sdkPath, expectedDtsSha) {
     sdkUserMessageFound: Boolean(userMsg),
     sdkUserMessageDeclaresUuid: hasField(userMsg, uuidRe),
     baseHookInputFound: Boolean(baseHook),
-    baseHookInputDeclaresUuidOrPromptId: hasField(baseHook, uuidRe) || hasField(baseHook, promptIdRe),
+    baseHookInputDeclaresUserMessageUuid: hasField(baseHook, uuidRe) || hasField(baseHook, userMsgUuidRe),
+    baseHookInputDeclaresPromptId: hasField(baseHook, promptIdRe),
     preToolUseHookInputFound: Boolean(preToolHook),
-    preToolUseHookInputDeclaresUuidOrPromptId: hasField(preToolHook, uuidRe) || hasField(preToolHook, promptIdRe),
+    preToolUseHookInputDeclaresUuidOrPromptId: hasField(preToolHook, uuidRe) || hasField(preToolHook, anyPromptRefRe),
     userPromptSubmitHookInputFound: Boolean(promptSubmitHook),
     userPromptSubmitHookInputDeclaresUuidOrPromptId: hasField(promptSubmitHook, uuidRe)
-      || hasField(promptSubmitHook, promptIdRe),
+      || hasField(promptSubmitHook, anyPromptRefRe),
     canUseToolFound: Boolean(canUseTool),
-    canUseToolOptionsDeclaresPromptId: hasField(canUseTool, uuidRe) || hasField(canUseTool, promptIdRe),
+    canUseToolOptionsDeclaresPromptId: hasField(canUseTool, uuidRe) || hasField(canUseTool, anyPromptRefRe),
     assistantMessageDeclaresUuid: hasField(assistantMsg, uuidRe),
-    assistantMessageDeclaresUserMessageUuid: hasField(assistantMsg, promptIdRe),
+    assistantMessageDeclaresUserMessageUuid: hasField(assistantMsg, userMsgUuidRe),
     resultSuccessDeclaresUuid: hasField(resultSuccess, uuidRe),
-    resultSuccessDeclaresUserMessageUuid: hasField(resultSuccess, promptIdRe),
+    resultSuccessDeclaresUserMessageUuid: hasField(resultSuccess, userMsgUuidRe),
     resultErrorDeclaresUuid: hasField(resultError, uuidRe),
-    resultErrorDeclaresUserMessageUuid: hasField(resultError, promptIdRe),
+    resultErrorDeclaresUserMessageUuid: hasField(resultError, userMsgUuidRe),
   };
 }
 
@@ -434,6 +437,8 @@ async function run() {
             eventKeys: Object.keys(event ?? {}).sort(),
             optionKeys: Object.keys(hookOptions ?? {}).sort(),
             hasToolUseIdArg: toolUseID !== undefined,
+            promptIdHash: typeof event?.prompt_id === "string" && event.prompt_id.length > 0
+              ? sha256(event.prompt_id) : null,
             matchedPromptUuidPaths: findPromptUuidPaths({ event, toolUseID, hookOptions }, promptHashes),
           });
           return {};
@@ -452,13 +457,15 @@ async function run() {
           }
           // Check ONLY explicit prompt-identity fields on the hook event itself.
           // Never use preannounced tool IDs, active-turn lookup, or arrival order.
-          const observedPromptUuid = typeof event?.user_message_uuid === "string"
-            ? event.user_message_uuid
-            : typeof event?.prompt_uuid === "string"
-              ? event.prompt_uuid
-              : typeof event?.prompt_id === "string"
-                ? event.prompt_id
-                : null;
+          let observedPromptIdField = null;
+          let observedPromptUuid = null;
+          for (const field of ["user_message_uuid", "prompt_uuid", "prompt_id"]) {
+            if (typeof event?.[field] === "string" && event[field].length > 0) {
+              observedPromptIdField = field;
+              observedPromptUuid = event[field];
+              break;
+            }
+          }
           let admission = "non_target_tool";
           let decision = "deny";
           if (tool === boundTool) {
@@ -477,7 +484,10 @@ async function run() {
             hasSessionId: typeof event?.session_id === "string" && event.session_id.length > 0,
             eventKeys: Object.keys(event ?? {}).sort(),
             optionKeys: Object.keys(hookOptions ?? {}).sort(),
+            promptIdHash: typeof event?.prompt_id === "string" && event.prompt_id.length > 0
+              ? sha256(event.prompt_id) : null,
             matchedPromptUuidPaths: matchedPaths,
+            observedPromptIdField,
             observedPromptUuidPresent: observedPromptUuid !== null,
             admission,
             decision,

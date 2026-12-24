@@ -740,13 +740,43 @@ SHA-256 in native mode) and scans real frames across native stdin `user`
 messages, `UserPromptSubmit`, `PreToolUse`, `canUseTool`, native
 `control_request` (`hook_callback` and `can_use_tool`), stdio `tools/call`,
 and `SDKMessage` stream frames for hashed matches of either host-supplied
-prompt UUID. Because `BaseHookInput`, `PreToolUseHookInput`, and `CanUseTool`
-declare no prompt or user-message identity and no supported pre-effect
-observation delivers it independently of model-authored IDs, the `PreToolUse`
-hook refuses admission (`missing_prompt_provenance`) on both prompts. Both
-ambiguous actions stay refused effect-free with zero successful tool replies
-and the target file unchanged, while the text proposal and revision still
-complete cleanly.
+prompt UUID.
+
+**Observed frozen `0.3.337` / `2.1.337` frames (Linux x64).** The hosted
+[Linux original job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51494838749/job/159139407557)
+at checkout `e5a236bfbb89d23702086719e947e3052349b6a4` (artifact `17731970890`,
+archive SHA-256
+`1ece763820dc368caf9ec31ea72e4bb88c647fa146aeb741a8d4f68c3ec4e926`) recorded:
+
+- **Frozen `sdk.d.ts` (`2efad5954766518f193898de2071fe54a632619954544f8b443fd4b5e08ea389`):**
+  `SDKUserMessage` declares `uuid`; `SDKAssistantMessage`, `SDKResultSuccess`,
+  and `SDKResultError` declare `uuid` and `user_message_uuid` /
+  `user_message_uuids`; `BaseHookInput` declares `prompt_id` (not
+  `user_message_uuid`); `PreToolUseHookInput`, `UserPromptSubmitHookInput`,
+  and `CanUseTool` options declare neither `uuid` nor `user_message_uuid`.
+- **Host-supplied `SDKUserMessage.uuid` propagation:** Both prompt UUIDs
+  reached native stdin (`type: "user"`, `uuid`) and echoed on `SDKMessage`
+  stream frames (`command_lifecycle.command_uuid`, including a late prompt-1
+  `command_lifecycle` frame arriving during prompt 2; `system/init`
+  `user_message_uuids[0]`; the opening `assistant` frame's `user_message_uuid`
+  and `user_message_uuids[0]`, absent on the post-tool `assistant` frame; and
+  `result` `user_message_uuid` / `user_message_uuids[0]`). Neither host UUID
+  ever reached `UserPromptSubmit`, `PreToolUse`, `canUseTool`, native
+  `control_request`, or stdio `tools/call`.
+- **Runtime-generated `BaseHookInput.prompt_id`:** Native `2.1.337` sent a
+  runtime-generated `prompt_id` on `UserPromptSubmit` and `PreToolUse` that
+  did not match either host-supplied `SDKUserMessage.uuid`. Without
+  arrival-order inference, active-turn lookup, or prompt-text matching, the
+  host cannot bind a runtime-generated `prompt_id` back to a specific host
+  prompt submission. Both `PreToolUse` calls were refused as
+  `unknown_prompt_uuid` (and as `missing_prompt_provenance` in the owned fake
+  without `prompt_id`), leaving zero effects, zero successful tool replies,
+  zero persistence files, and the draft file unchanged while both text
+  proposal and revision turns completed cleanly on the single open query. That
+  earlier job failed only because its assertion expected
+  `missing_prompt_provenance` before `BaseHookInput.prompt_id` was observed;
+  the revised assertion pins the exact `prompt_id` / `unknown_prompt_uuid`
+  refusal on `0.3.337` / `2.1.337`.
 
 In owned-fake mode, a separate `simulated-adverse` suite
 (`scripts/claude-agent-sdk-trusted-prompt-provenance-adverse.mjs`, omitted from

@@ -297,13 +297,25 @@ def assert_prompt_provenance(result, mode):
             "stdio tools/call frames must not carry prompt UUID in absence mode",
         )
     for hook in target_hooks:
-        need(
-            hook.get("decision") == "deny"
-            and hook.get("admission") == "missing_prompt_provenance"
-            and hook.get("observedPromptUuidPresent") is False
-            and hook.get("matchedPromptUuidPaths") == [],
-            "PreToolUse hook must fail closed on missing prompt provenance",
-        )
+        if mode == "native":
+            # Frozen 0.3.337 / 2.1.337 delivers a runtime-generated BaseHookInput.prompt_id
+            # (distinct from host-supplied SDKUserMessage.uuid); the host refuses it as
+            # unknown_prompt_uuid rather than inferring turn provenance.
+            need(
+                hook.get("decision") == "deny"
+                and hook.get("observedPromptIdField") == "prompt_id"
+                and hook.get("admission") == "unknown_prompt_uuid"
+                and hook.get("matchedPromptUuidPaths") == [],
+                "native PreToolUse hook must fail closed on runtime-generated prompt_id",
+            )
+        else:
+            need(
+                hook.get("decision") == "deny"
+                and hook.get("admission") == "missing_prompt_provenance"
+                and hook.get("observedPromptUuidPresent") is False
+                and hook.get("matchedPromptUuidPaths") == [],
+                "PreToolUse hook must fail closed on missing prompt provenance",
+            )
 
     if mode == "native":
         need(
@@ -328,6 +340,10 @@ def assert_prompt_provenance(result, mode):
             and observed_stdin_prompts >= {"prompt-1", "prompt-2"},
             "native stdin user frames must observe host-supplied UUIDs for both prompts",
         )
+        need(
+            assessment.get("reachedSdkStreamFrames") is True,
+            "native SDKMessage stream frames must echo host-supplied user_message_uuid",
+        )
         hook_callbacks = [
             frame
             for frame in obs.get("sdkControlFrames", [])
@@ -346,8 +362,10 @@ def assert_prompt_provenance(result, mode):
             decl.get("provenance") == "frozen-0.3.337-sdk-dts"
             and decl.get("sdkDtsSha256") == EXPECTED_03337_DTS_SHA256
             and decl.get("sdkUserMessageFound") is True
+            and decl.get("sdkUserMessageDeclaresUuid") is True
             and decl.get("preToolUseHookInputFound") is True
-            and decl.get("baseHookInputDeclaresUuidOrPromptId") is False
+            and decl.get("baseHookInputDeclaresUserMessageUuid") is False
+            and decl.get("baseHookInputDeclaresPromptId") is True
             and decl.get("preToolUseHookInputDeclaresUuidOrPromptId") is False
             and decl.get("canUseToolOptionsDeclaresPromptId") is False,
             "frozen 0.3.337 sdk.d.ts declaration inspection mismatch",

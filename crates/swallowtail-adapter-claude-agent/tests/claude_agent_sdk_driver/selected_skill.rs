@@ -16,7 +16,8 @@ use swallowtail_adapter_claude_agent::sdk::registered_tool::{
     project_claude_agent_sdk_registered_tool_with_selected_skill,
 };
 use swallowtail_adapter_claude_agent::sdk::{
-    ClaudeAgentSdkSelectedSkillBinding, ClaudeAgentSdkSessionProfile,
+    ClaudeAgentSdkPackageNativePair, ClaudeAgentSdkSelectedSkillBinding,
+    ClaudeAgentSdkSessionPreparation, ClaudeAgentSdkSessionProfile,
     prepare_claude_agent_sdk_session,
 };
 use swallowtail_core::{ExecutionHostId, ResourceAccess, SessionAccessPolicy, SessionRef};
@@ -166,6 +167,40 @@ fn a_resolved_bundle_crosses_as_one_distinct_labelled_input() {
             .filter(|input| input["command"] == "query")
             .all(|input| input["params"].get("text").is_some())
     );
+}
+
+#[test]
+fn selected_skill_binding_preserves_both_native_opt_ins_in_either_order() {
+    let host = host_id("claude-agent-sdk.fixture.selected-skill-selections");
+    for binding_first in [false, true] {
+        let bundle = resolved_bundle();
+        let binding =
+            ClaudeAgentSdkSessionProfile::read_only().with_selected_skill_bundle(bundle.clone());
+        let input = preparation(host.clone()).with_package_native_pair(
+            ClaudeAgentSdkPackageNativePair::from_package_version("0.3.337").unwrap(),
+        );
+        let select = |input: ClaudeAgentSdkSessionPreparation| {
+            input.with_incremental_text().with_trusted_project()
+        };
+        let input = if binding_first {
+            select(input.with_selected_skill_binding(binding))
+        } else {
+            select(input).with_selected_skill_binding(binding)
+        };
+        let prepared = prepare_claude_agent_sdk_session(input, Default::default()).unwrap();
+        assert_eq!(prepared.selected_skill_bundle(), Some(&bundle));
+        for version in [
+            "claude-agent.sdk.incremental-text-v1",
+            "claude-agent.sdk.trusted-project-v1",
+        ] {
+            assert!(
+                prepared
+                    .plan()
+                    .interface_versions()
+                    .any(|binding| binding.version().as_str() == version)
+            );
+        }
+    }
 }
 
 #[test]

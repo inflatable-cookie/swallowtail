@@ -19,7 +19,11 @@
 //! open, so no write ever reaches a read-only working resource.
 
 use super::prepared::preparation_failure;
-use swallowtail_core::{Diagnostic, ResourceAccess};
+use std::num::NonZeroU32;
+use swallowtail_core::{
+    Diagnostic, HarnessConfigurationPosture, HarnessConfigurationSource, HarnessRpcPolicy,
+    HarnessSchedulingBounds, ResourceAccess, SessionProviderStatePolicy,
+};
 use swallowtail_runtime::{PreparationFailure, PreparationStage, RegisteredToolPreparation};
 
 /// One tool this route can admit on a prepared SDK sidecar session.
@@ -509,6 +513,31 @@ impl ClaudeAgentSdkSessionProfile {
             ResourceAccess::ReadWrite
         } else {
             ResourceAccess::Read
+        }
+    }
+
+    pub(crate) fn configuration_policy(&self) -> (HarnessConfigurationPosture, HarnessRpcPolicy) {
+        let one = NonZeroU32::MIN;
+        let restrictive =
+            HarnessRpcPolicy::restrictive(HarnessSchedulingBounds::new(one, one, one, one));
+        if self.trusted_project {
+            (
+                HarnessConfigurationPosture::Ambient,
+                restrictive.with_configuration_sources([
+                    HarnessConfigurationSource::Skills,
+                    HarnessConfigurationSource::ContextFiles,
+                ]),
+            )
+        } else {
+            (HarnessConfigurationPosture::ProviderSuppressed, restrictive)
+        }
+    }
+
+    pub(crate) const fn provider_state_policy(&self) -> SessionProviderStatePolicy {
+        if self.persist_session() {
+            SessionProviderStatePolicy::DurableProviderSessionPreserved
+        } else {
+            SessionProviderStatePolicy::Prohibited
         }
     }
 

@@ -4,7 +4,8 @@ use futures_util::StreamExt;
 use serde_json::{Value, json};
 use swallowtail_adapter_claude_agent::sdk::{
     CLAUDE_AGENT_SDK_SIDECAR_SOURCE, ClaudeAgentSdkPermissionMode, ClaudeAgentSdkPreparedSession,
-    ClaudeAgentSdkSessionProfile, ClaudeAgentSdkTool, prepare_claude_agent_sdk_session,
+    ClaudeAgentSdkSessionPreparation, ClaudeAgentSdkSessionProfile, ClaudeAgentSdkTool,
+    prepare_claude_agent_sdk_session,
 };
 use swallowtail_core::{
     HarnessConfigurationPosture, HarnessConfigurationSource, HarnessIsolation, ResourceAccess,
@@ -37,6 +38,69 @@ fn prepare_trusted(
         SessionOptions::default(),
     )
     .unwrap()
+}
+
+#[test]
+fn independently_selected_extensions_survive_profile_replacement_in_either_order() {
+    for (incremental, trusted) in [(false, false), (true, false), (false, true), (true, true)] {
+        let fixture = Fixture::new("trusted-project", SDK);
+        let profile = ClaudeAgentSdkSessionProfile::read_only()
+            .with_permission_mode(ClaudeAgentSdkPermissionMode::Plan);
+        let replacement = prepare_claude_agent_sdk_session(
+            fixture
+                .preparation(SDK)
+                .with_session_profile(profile)
+                .with_incremental_text()
+                .with_trusted_project(),
+            SessionOptions::default(),
+        )
+        .unwrap()
+        .session_profile();
+        let select = |mut input: ClaudeAgentSdkSessionPreparation| {
+            if incremental {
+                input = input.with_incremental_text();
+            }
+            if trusted {
+                input = input.with_trusted_project();
+            }
+            input
+        };
+        let before = select(fixture.preparation(SDK).with_session_profile(replacement));
+        let after = select(fixture.preparation(SDK)).with_session_profile(replacement);
+        for input in [before, after] {
+            let prepared =
+                prepare_claude_agent_sdk_session(input, SessionOptions::default()).unwrap();
+            for (axis, expected) in [
+                (
+                    INCREMENTAL_TEXT_AXIS,
+                    incremental.then_some("claude-agent.sdk.incremental-text-v1"),
+                ),
+                (
+                    TRUSTED_PROJECT_AXIS,
+                    trusted.then_some(TRUSTED_PROJECT_VERSION),
+                ),
+            ] {
+                let binding = prepared
+                    .plan()
+                    .interface_versions()
+                    .find(|binding| binding.axis().as_str() == axis);
+                assert_eq!(binding.map(|binding| binding.version().as_str()), expected);
+            }
+            let session = block_on(prepared.open_session(fixture.services.clone())).unwrap();
+            let options = &observed(&fixture)["options"];
+            assert_eq!(options["permissionMode"], "plan");
+            assert_eq!(options["includePartialMessages"], incremental);
+            assert_eq!(
+                options["settingSources"],
+                if trusted {
+                    json!(["project"])
+                } else {
+                    json!([])
+                }
+            );
+            fixture.close(session);
+        }
+    }
 }
 
 #[test]

@@ -54,8 +54,6 @@ pub struct ClaudeAgentSdkSessionPreparation {
     pub(crate) mcp_servers: Vec<ClaudeAgentSdkMcpServer>,
     pub(crate) registered_tools: Option<ClaudeAgentSdkRegisteredToolBinding>,
     pub(crate) selected_skill: Option<swallowtail_runtime::ResolvedSkillBundle>,
-    pub(crate) incremental_text: bool,
-    pub(crate) trusted_project: bool,
     pub(crate) package_native_pair: ClaudeAgentSdkPackageNativePair,
 }
 
@@ -100,8 +98,6 @@ impl ClaudeAgentSdkSessionPreparation {
             mcp_servers: Vec::new(),
             registered_tools: None,
             selected_skill: None,
-            incremental_text: false,
-            trusted_project: false,
             package_native_pair: ClaudeAgentSdkPackageNativePair::DEFAULT,
         }
     }
@@ -123,7 +119,7 @@ impl ClaudeAgentSdkSessionPreparation {
     /// Without this option, text arrives with complete assistant messages.
     #[must_use]
     pub const fn with_incremental_text(mut self) -> Self {
-        self.incremental_text = true;
+        self.profile.incremental_text = true;
         self
     }
 
@@ -144,7 +140,7 @@ impl ClaudeAgentSdkSessionPreparation {
     /// before the first prompt.
     #[must_use]
     pub const fn with_trusted_project(mut self) -> Self {
-        self.trusted_project = true;
+        self.profile.trusted_project = true;
         self
     }
 
@@ -156,7 +152,10 @@ impl ClaudeAgentSdkSessionPreparation {
     /// working-resource lease into the plan, and the host's own lease must
     /// match it before the sidecar starts.
     #[must_use]
-    pub const fn with_session_profile(mut self, profile: ClaudeAgentSdkSessionProfile) -> Self {
+    pub const fn with_session_profile(mut self, mut profile: ClaudeAgentSdkSessionProfile) -> Self {
+        // The preparation opts into these independently of the supplied profile.
+        profile.incremental_text = self.profile.incremental_text;
+        profile.trusted_project = self.profile.trusted_project;
         self.profile = profile;
         self
     }
@@ -164,7 +163,7 @@ impl ClaudeAgentSdkSessionPreparation {
     /// Binds declared stdio MCP servers alongside the Copy session profile.
     #[must_use]
     pub fn with_mcp_binding(mut self, binding: ClaudeAgentSdkMcpBinding) -> Self {
-        self.profile = binding.session_profile();
+        self = self.with_session_profile(binding.session_profile());
         self.mcp_servers = binding.servers().to_vec();
         self
     }
@@ -190,7 +189,7 @@ impl ClaudeAgentSdkSessionPreparation {
         mut self,
         binding: ClaudeAgentSdkSelectedSkillBinding,
     ) -> Self {
-        self.profile = binding.session_profile();
+        self = self.with_session_profile(binding.session_profile());
         self.selected_skill = Some(binding.bundle().clone());
         self
     }
@@ -269,7 +268,7 @@ impl ClaudeAgentSdkSessionPreparation {
                 "Claude Agent SDK registered-only preparation admits only its selected carrier tools",
             ));
         }
-        self.profile = binding.session_profile();
+        self = self.with_session_profile(binding.session_profile());
         self.registered_tools = Some(binding.into_registered());
         Ok(self)
     }

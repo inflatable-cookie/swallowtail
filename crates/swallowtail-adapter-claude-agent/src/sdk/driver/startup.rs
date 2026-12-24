@@ -13,7 +13,7 @@ use crate::sdk::profile::{
 use crate::sdk::selected_skill::render_bundle;
 use crate::sdk::selection::{
     CLAUDE_AGENT_SDK_NATIVE_AXIS, CLAUDE_AGENT_SDK_NODE_AXIS, CLAUDE_AGENT_SDK_PACKAGE_AXIS,
-    CLAUDE_AGENT_SDK_WIRE_AXIS,
+    CLAUDE_AGENT_SDK_WIRE_AXIS, INCREMENTAL_TEXT_V1, TRUSTED_PROJECT_V1,
 };
 use crate::sdk::wire::ClaudeAgentSdkCommand;
 use crate::sdk::{CLAUDE_AGENT_SDK_BEHAVIOR, CLAUDE_AGENT_SDK_PACKAGE, CLAUDE_AGENT_SDK_WIRE};
@@ -429,11 +429,10 @@ async fn start(
         "tools": tools,
         "permissionMode": profile.permission_mode().as_str(),
     });
-    if profile.incremental_text {
-        params["sidecarExtension"] = json!(crate::sdk::selection::INCREMENTAL_TEXT_V1);
-    }
-    if profile.trusted_project {
-        params["trustedProject"] = json!(crate::sdk::selection::TRUSTED_PROJECT_V1);
+    for (field, version) in extension_fields(profile) {
+        if let Some(version) = version {
+            params[field] = json!(version);
+        }
     }
     if profile.persist_session() {
         params["persistSession"] = json!(true);
@@ -512,6 +511,21 @@ fn bound_version(plan: &PreflightPlan, axis: &str) -> String {
         .to_owned()
 }
 
+fn extension_fields(
+    profile: ClaudeAgentSdkSessionProfile,
+) -> [(&'static str, Option<&'static str>); 2] {
+    [
+        (
+            "sidecarExtension",
+            profile.incremental_text.then_some(INCREMENTAL_TEXT_V1),
+        ),
+        (
+            "trustedProject",
+            profile.trusted_project.then_some(TRUSTED_PROJECT_V1),
+        ),
+    ]
+}
+
 struct Expectation<'a> {
     cwd: &'a str,
     requested_model: &'a str,
@@ -545,16 +559,12 @@ fn readiness(
             && text(data, "nodeVersion").is_some()
             && text(data, "cwd") == Some(expected.cwd)
             && text(data, "requestedModel") == Some(expected.requested_model)
-            && (if expected.profile.incremental_text {
-                text(data, "sidecarExtension") == Some(crate::sdk::selection::INCREMENTAL_TEXT_V1)
-            } else {
-                data.get("sidecarExtension").is_none()
-            })
-            && (if expected.profile.trusted_project {
-                text(data, "trustedProject") == Some(crate::sdk::selection::TRUSTED_PROJECT_V1)
-            } else {
-                data.get("trustedProject").is_none()
-            })
+            && extension_fields(expected.profile).into_iter().all(
+                |(field, version)| match version {
+                    Some(version) => text(data, field) == Some(version),
+                    None => data.get(field).is_none(),
+                },
+            )
             && tools_match(data, &expected.admitted_tools)
             && text(data, "permissionMode") == Some(expected.profile.permission_mode().as_str())
             && effort_matches(data, expected.profile)

@@ -15,8 +15,8 @@ use swallowtail_adapter_claude_agent::sdk::registered_tool::{
     CLAUDE_AGENT_SDK_REGISTERED_TOOL_SERVER, ClaudeAgentSdkRegisteredOnlyBinding,
 };
 use swallowtail_adapter_claude_agent::sdk::{
-    ClaudeAgentSdkMcpServer, ClaudeAgentSdkPermissionMode, ClaudeAgentSdkSessionProfile,
-    prepare_claude_agent_sdk_session,
+    ClaudeAgentSdkMcpServer, ClaudeAgentSdkPackageNativePair, ClaudeAgentSdkPermissionMode,
+    ClaudeAgentSdkSessionProfile, prepare_claude_agent_sdk_session,
 };
 use swallowtail_core::{
     AccessProfileId, Capability, CapabilityConstraint, ConfiguredInstanceId, CredentialRef,
@@ -216,6 +216,60 @@ fn consumer_mcp_cannot_share_a_registered_only_session() {
         failure.diagnostic().safe().code(),
         "swallowtail.claude-agent.sdk.profile.registered_only_mcp_conflict"
     );
+}
+
+#[test]
+fn registered_only_keeps_incremental_text_and_rejects_trusted_project_in_either_order() {
+    for binding_first in [false, true] {
+        for trusted in [false, true] {
+            let host = host_id("claude-agent-sdk.fixture.registered-only-selection");
+            let binding = ClaudeAgentSdkRegisteredOnlyBinding::new(
+                registered_preparation(host.clone()),
+                ResourceAccess::Read,
+                ClaudeAgentSdkPermissionMode::Default,
+            )
+            .expect("registered-only construction qualifies");
+            let input = preparation(host).with_package_native_pair(
+                ClaudeAgentSdkPackageNativePair::from_package_version("0.3.337").unwrap(),
+            );
+            let select = |input: ClaudeAgentSdkSessionPreparation| {
+                let input = input.with_incremental_text();
+                if trusted {
+                    input.with_trusted_project()
+                } else {
+                    input
+                }
+            };
+            let input = if binding_first {
+                select(input.with_registered_only_binding(binding).unwrap())
+            } else {
+                select(input).with_registered_only_binding(binding).unwrap()
+            };
+            let prepared = prepare_claude_agent_sdk_session(
+                input,
+                swallowtail_runtime::SessionOptions::default(),
+            );
+            if trusted {
+                let Err(failure) = prepared else {
+                    panic!("registered-only must refuse native trusted-project selection");
+                };
+                assert_eq!(
+                    failure.diagnostic().safe().code(),
+                    "swallowtail.claude-agent.sdk.profile.registered_only_trusted_project_conflict",
+                );
+            } else {
+                let prepared = prepared.unwrap();
+                assert!(prepared.session_profile().is_registered_only());
+                assert!(
+                    prepared
+                        .plan()
+                        .interface_versions()
+                        .any(|binding| binding.version().as_str()
+                            == "claude-agent.sdk.incremental-text-v1")
+                );
+            }
+        }
+    }
 }
 
 #[test]

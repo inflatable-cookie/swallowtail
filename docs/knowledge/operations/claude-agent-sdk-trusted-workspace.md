@@ -155,8 +155,9 @@ import and links each of `.claude/skills/offline-draft` and
 `.agents/skills/offline-draft` to `../../system/skills/offline-draft`.
 The receipt checks the link text and resolved identities before open and
 after close. The endpoint checks which tools and instruction sentinels
-Claude sends, and checks that the initialization inventory lists the skill
-once with the trusted selection.
+Claude sends. The fixture observer checks that native initialization lists
+the skill once with the trusted selection. The public turn surface supplies
+the consumer's events and permission callbacks.
 
 The endpoint scripts a native Skill call and looks for the skill body and
 literal `../../fixture.json` in the subsequent model-bound request. The

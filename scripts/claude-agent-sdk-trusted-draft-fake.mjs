@@ -106,8 +106,8 @@ export function query({ prompt, options }) {
         const result = JSON.parse(line).fixtureResult;
         if (result) console.log(JSON.stringify(result));
       });`, "--", JSON.stringify(init),
-      "--setting-sources", options.settingSources.join(","), "--tools", options.tools.join(","),
-      "--permission-mode", options.permissionMode, "--permission-prompt-tool", "stdio",
+      `--setting-sources=${options.settingSources.join(",")}`, `--tools=${options.tools.join(",")}`,
+      "--permission-mode", options.permissionMode, "--permission-prompt-tool=stdio",
       "--no-session-persistence"],
   });
   const fixture = fakeDraftQuery({ prompt, options: { ...options,

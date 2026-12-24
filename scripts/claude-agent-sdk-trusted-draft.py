@@ -169,6 +169,7 @@ def setup_prepared(server, root, config):
                         **file,
                         "old_string": "status: draft",
                         "new_string": "status: revised",
+                        "replace_all": False,
                     },
                 ),
                 ("verify-revised", "Bash", prepared_verifier("revised")),
@@ -546,11 +547,13 @@ def assert_prepared(receipt, scenario, mode):
     args = spawn[0]["args"] if spawn else []
 
     def flag(name):
-        return (
-            args[args.index(name) + 1]
-            if name in args and args.index(name) + 1 < len(args)
-            else None
-        )
+        for index, arg in enumerate(args):
+            key, separator, value = arg.partition("=")
+            if key == name:
+                if separator:
+                    return value
+                return args[index + 1] if index + 1 < len(args) else None
+        return None
 
     explicit = {*TOOLS, "Bash", "Skill"} if trusted else set(TOOLS)
     require(set((flag("--tools") or "").split(",")) == explicit, "exact selected tools")

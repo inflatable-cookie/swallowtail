@@ -129,6 +129,18 @@ EFFIGY_ONLY: dict[str, str] = {
     "scripts/tests/claude-agent-sdk-trusted-prompt-provenance.py": (
         "Prompt-provenance fixture reached through validate:claude-agent-sdk-trusted-native."
     ),
+    "scripts/claude-agent-sdk-trusted-draft.py": (
+        "Trusted draft endpoint reached through validate:claude-agent-sdk-trusted-native."
+    ),
+    "scripts/claude-agent-sdk-trusted-draft-proof.mjs": (
+        "Trusted draft query reached through validate:claude-agent-sdk-trusted-native."
+    ),
+    "scripts/claude-agent-sdk-trusted-draft-fake.mjs": (
+        "Trusted draft stand-in reached through validate:claude-agent-sdk-trusted-native."
+    ),
+    "scripts/tests/claude-agent-sdk-trusted-draft.py": (
+        "Trusted draft fixture test reached through validate:claude-agent-sdk-trusted-native."
+    ),
     "scripts/claude-agent-sdk-trusted-boundary-fake.mjs": (
         "trusted-boundary fixture reached through validate:claude-agent-sdk-"
         "trusted-native, which the SDK240 workflow calls"

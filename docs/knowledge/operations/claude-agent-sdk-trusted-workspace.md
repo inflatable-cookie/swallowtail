@@ -22,6 +22,75 @@ The offline fixture tests the following contract:
    stdio peer, and the same assertions as the fake-backed proof. Native
    discovery requires a disposable, confined environment.
 
+## Continuing native work under AmbientHost
+
+Tom clarified the ordinary trusted-workspace direction in task #484:
+“Why do we need a sandbox? Claude code can edit the files directly. We just
+need to connect to Claude code as a proxy.”
+
+The host explicitly selects `AmbientHost` and trusts the selected checkout
+and Claude's execution host. Claude uses that checkout as its real cwd and
+edits files there through native tools. The same open query can draft, run an
+approved verifier, and revise the draft. The host owns the decision on each
+request Claude sends to `canUseTool`. Native rules and permission modes can
+also decide without prompting. Under AcceptEdits, selecting native Write
+and Edit authorizes edits without a per-write approval. Bash requires its
+own explicit tool selection and remains subject to Claude's permission
+evaluation and the host's response when prompted. An approved command
+executes with the native process's access, including filesystem and process
+access beyond the cwd. [Contract 017](../contracts/017-provider-owned-session-load-replay-and-host-containment.md)
+and [Contract 023](../contracts/023-harness-operation-isolation-and-native-boundary.md)
+define the posture and the separate execution boundary.
+
+Restricted defaults stay in force unless the host opts in. Selecting project
+settings can expose permission rules, hooks, MCP configuration, agents, and
+plugins. Parent instructions have a separate search path. A host that selects
+project sources must trust those inputs and the actual ancestry. User and
+local sources remain unselected unless explicitly admitted. The ordinary
+continuing path needs no signed helper, separate draft workspace, registered
+write tool, registered-call prompt correlation, process-tree retirement gate,
+or release approval. Publication is a separate action. Disposable execution
+isolates the proof fixtures and artifacts. The product posture is AmbientHost.
+
+### Clean-checkout proof for SDK 0.3.337 and native 2.1.337
+
+The [hosted workflow](https://github.com/inflatable-cookie/swallowtail/actions/workflows/sdk240-trusted-native.yml)
+retains the `draft` receipt in `result.json`. Local runs exercise the same
+scripted requests and assertions against owned stand-ins. The original runs
+use a loopback endpoint that supplies fixed tool calls to Claude. The proof
+can establish tool execution and permission behavior for those scripted
+calls. It makes no claim about what a live model would choose.
+
+The first case reproduces the Desktop-equivalent `read_write(AcceptEdits)`
+tool and settings options. It omits Bash and Skill, sets empty setting
+sources and skills, and opens without a preset system prompt. The candidate
+selects just the project source, omits the explicit empty skills list so
+native discovery can work without an SDK-generated skill grant, and adds
+Skill and Bash to tool availability. A separate no-preset control tests the
+effect of selecting the Claude Code preset. The AGENTS control tests an
+explicit `@AGENTS.md` import from `CLAUDE.md` separately from automatic loading.
+No `allowedTools` list or permission override is configured.
+
+Each case initializes a fresh synthetic Git checkout. The candidate links
+`.claude/skills` to the canonical in-checkout `system/skills`. The peer requests
+the skill, a native Read of its reference, a native Write of the draft, and a
+fixed Bash verifier. After the first result, it requests a Read and Edit of
+the same file, another verifier run, and a final Read in the same
+nonpersistent query. The receipt retains exact file contents before
+each verification and after close, verifier output, callback decisions and
+snapshots before and while permission is pending. A separate deny case
+checks that the verifier callback returns a denial and leaves no marker.
+
+The clean checkout has no project settings or settings hooks, no local
+settings or instructions, no user config or parent instruction fixture, no
+MCP file, and no plugin or custom agent directories. Strict MCP uses an
+empty SDK map. The launch supplies empty SDK hooks, plugins and agents, and
+the receipt records native MCP and agent inventories. These are controlled
+fixture inputs. The [#439 inheritance controls](claude-agent-sdk-trusted-boundary.md)
+exercise populated sources, including parent instructions and settings hooks,
+separately. They establish why the clean fixture cannot establish confinement
+or guarantee host mediation for arbitrary project configuration.
+
 ## Host-selected Claude plan policy
 
 On 2026-12-22 Tom clarified that normal credits managed by the selected
@@ -115,7 +184,7 @@ policy provide no Swallowtail confinement evidence.
 [Capability probe](https://github.com/pingdotgg/t3code/blob/c6fab82093fe5aac415f96225959c90dfc88048d/apps/server/src/provider/ClaudeProvider.ts#L241-L306),
 [session options](https://github.com/pingdotgg/t3code/blob/c6fab82093fe5aac415f96225959c90dfc88048d/apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts#L3020-L3129).
 
-The safe candidate for integration is a fresh prepared session over a
+The confinement candidate studied in #439 uses a fresh prepared session over a
 host-owned projection of just the admitted instructions, passive skill and
 bounded references. It needs an execution boundary that prevents all
 unapproved effects, including those that precede `canUseTool`. The native
@@ -200,7 +269,7 @@ Key findings and limits:
   (`reference: true`) returned `tool_result` entries to the owned loopback
   peer without invoking `canUseTool`, even though the proof driver registers a
   `Read` handler for native cases. Only `Bash` reached the host callback. This
-  is direct evidence of the native auto-allow bypass that blocks integration.
+  precludes a per-call approval guarantee for those tools.
 - **Parent instruction escape:** User and local instruction decoys were absent
   in all four native cases. `OFFLINE_PARENT_DECOY` (`PARENT`) crossed the
   project and sibling root boundary whenever `settingSources: ["project"]` was

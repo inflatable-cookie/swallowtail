@@ -1,10 +1,10 @@
 use super::SDK_DRIVER_ID;
 use crate::sdk::failure::{failure, unsupported};
+use crate::sdk::profile::ClaudeAgentSdkSessionProfile;
 use swallowtail_core::{
     CancellationScope, Capability, CapabilityConstraint, CredentialMechanism, DriverRole,
-    HarnessBackgroundAction, HarnessConfigurationPosture, HarnessConfigurationSource,
-    HarnessIsolation, HostServiceKind, InstanceOwnership, PreflightPlan, ResourceRepresentation,
-    SessionAccessPolicy, SessionProviderStatePolicy,
+    HarnessBackgroundAction, HarnessConfigurationSource, HarnessIsolation, HostServiceKind,
+    InstanceOwnership, PreflightPlan, ResourceRepresentation, SessionAccessPolicy,
 };
 use swallowtail_runtime::{
     HostServices, OpenSessionRequest, ResumeSessionRequest, RuntimeFailure, TurnRequest,
@@ -15,7 +15,7 @@ pub(crate) const ACCESS_NAMESPACE: &str = "claude/delegated-subscription-auth";
 pub(crate) const ENDPOINT_AUDIENCE: &str = "claude-agent-sdk";
 
 pub(super) fn validate_session_profile_shape(
-    profile: crate::sdk::profile::ClaudeAgentSdkSessionProfile,
+    profile: ClaudeAgentSdkSessionProfile,
     registered: Option<&crate::sdk::registered_tool::ClaudeAgentSdkRegisteredToolBinding>,
     mcp_servers: &[crate::sdk::mcp::ClaudeAgentSdkMcpServer],
 ) -> Result<(), RuntimeFailure> {
@@ -34,7 +34,7 @@ pub(super) fn validate_open(
     request: &OpenSessionRequest,
     services: &HostServices,
     credential: &swallowtail_core::CredentialRef,
-    profile: crate::sdk::profile::ClaudeAgentSdkSessionProfile,
+    profile: ClaudeAgentSdkSessionProfile,
 ) -> Result<(), RuntimeFailure> {
     // A platform that cannot prove descendant-tree ownership is unsupported
     // for this route, not best-effort.
@@ -44,11 +44,7 @@ pub(super) fn validate_open(
     if plan.driver_identity().id().as_str() != SDK_DRIVER_ID {
         return Err(plan_mismatch("driver"));
     }
-    crate::sdk::selection::validate_claude_agent_sdk_plan_versions(
-        plan,
-        profile.incremental_text,
-        profile.trusted_project,
-    )?;
+    crate::sdk::selection::validate_claude_agent_sdk_plan_versions(plan, profile)?;
     services.require_execution_host(plan.execution_host_id())?;
     for (service, present) in [
         (HostServiceKind::Task, services.task().is_some()),
@@ -82,7 +78,7 @@ pub(super) fn validate_open(
     {
         return Err(plan_mismatch("access profile"));
     }
-    validate_configuration_posture(plan, profile.trusted_project)?;
+    validate_configuration_policy(plan, profile)?;
     if plan.requirements().driver_role() != DriverRole::InteractiveSession {
         return Err(plan_mismatch("driver role"));
     }
@@ -100,12 +96,7 @@ pub(super) fn validate_open(
     {
         return Err(plan_mismatch("ambient resource access"));
     }
-    let expected_provider_state_policy = if profile.persist_session() {
-        SessionProviderStatePolicy::DurableProviderSessionPreserved
-    } else {
-        SessionProviderStatePolicy::Prohibited
-    };
-    if request.provider_state_policy() != Some(expected_provider_state_policy) {
+    if request.provider_state_policy() != Some(profile.provider_state_policy()) {
         return Err(plan_mismatch("provider-state policy"));
     }
     if request.working_resource().is_none() {
@@ -151,7 +142,7 @@ pub(super) fn validate_resume(
     request: &ResumeSessionRequest,
     services: &HostServices,
     credential: &swallowtail_core::CredentialRef,
-    profile: crate::sdk::profile::ClaudeAgentSdkSessionProfile,
+    profile: ClaudeAgentSdkSessionProfile,
     resume_session_at: Option<&str>,
 ) -> Result<(), RuntimeFailure> {
     if !profile.persist_session() {
@@ -200,15 +191,11 @@ pub(super) fn validate_turn(request: &TurnRequest) -> Result<(), RuntimeFailure>
     Ok(())
 }
 
-fn validate_configuration_posture(
+fn validate_configuration_policy(
     plan: &PreflightPlan,
-    trusted_project: bool,
+    profile: ClaudeAgentSdkSessionProfile,
 ) -> Result<(), RuntimeFailure> {
-    let expected_posture = if trusted_project {
-        HarnessConfigurationPosture::Ambient
-    } else {
-        HarnessConfigurationPosture::ProviderSuppressed
-    };
+    let (expected_posture, expected_policy) = profile.configuration_policy();
     if plan.harness_configuration_posture() != Some(expected_posture) {
         return Err(plan_mismatch("harness configuration posture"));
     }
@@ -216,19 +203,22 @@ fn validate_configuration_posture(
         .harness_rpc_policy()
         .ok_or_else(|| plan_mismatch("harness RPC policy"))?;
     let bounds = policy.scheduling();
-    if bounds.maximum_active_operations().get() != 1
-        || bounds.maximum_pending_steering().get() != 1
-        || bounds.maximum_pending_follow_up().get() != 1
+    let expected_bounds = expected_policy.scheduling();
+    if bounds.maximum_active_operations() != expected_bounds.maximum_active_operations()
+        || bounds.maximum_pending_steering() != expected_bounds.maximum_pending_steering()
+        || bounds.maximum_pending_follow_up() != expected_bounds.maximum_pending_follow_up()
     {
         return Err(plan_mismatch("harness scheduling policy"));
     }
-    for (source, expected) in [
-        (HarnessConfigurationSource::Extensions, false),
-        (HarnessConfigurationSource::Skills, trusted_project),
-        (HarnessConfigurationSource::PromptTemplates, false),
-        (HarnessConfigurationSource::ContextFiles, trusted_project),
+    for source in [
+        HarnessConfigurationSource::Extensions,
+        HarnessConfigurationSource::Skills,
+        HarnessConfigurationSource::PromptTemplates,
+        HarnessConfigurationSource::ContextFiles,
     ] {
-        if policy.permits_configuration_source(source) != expected {
+        if policy.permits_configuration_source(source)
+            != expected_policy.permits_configuration_source(source)
+        {
             return Err(plan_mismatch("configuration source policy"));
         }
     }
@@ -238,7 +228,9 @@ fn validate_configuration_posture(
         HarnessBackgroundAction::PackageMutation,
         HarnessBackgroundAction::AutomaticRetry,
     ] {
-        if policy.permits_background_action(action) {
+        if policy.permits_background_action(action)
+            != expected_policy.permits_background_action(action)
+        {
             return Err(plan_mismatch("disabled background action"));
         }
     }
@@ -269,9 +261,9 @@ fn validate_reasoning_plan(
 }
 
 pub(super) fn resolve_effective_profile(
-    profile: crate::sdk::profile::ClaudeAgentSdkSessionProfile,
+    profile: ClaudeAgentSdkSessionProfile,
     options: &swallowtail_runtime::SessionOptions,
-) -> Result<crate::sdk::profile::ClaudeAgentSdkSessionProfile, RuntimeFailure> {
+) -> Result<ClaudeAgentSdkSessionProfile, RuntimeFailure> {
     let Some(mode) = options.reasoning_mode() else {
         return Ok(profile);
     };

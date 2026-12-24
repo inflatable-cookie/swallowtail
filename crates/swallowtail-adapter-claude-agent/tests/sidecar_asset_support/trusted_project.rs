@@ -481,8 +481,12 @@ fn trusted_project_mismatches_and_sidecar_drift_refuse_before_prompt() {
     // 4. Sidecar dropping or altering the trustedProject echo fails open
     // closed before any prompt is sent.
     for echo in ["{ trustedProject: \"mismatch\" }", "{}"] {
-        let source =
-            CLAUDE_AGENT_SDK_SIDECAR_SOURCE.replace("{ trustedProject: TRUSTED_PROJECT_V1 }", echo);
+        let source = CLAUDE_AGENT_SDK_SIDECAR_SOURCE.replace(
+            "...extensions,",
+            &format!(
+                "...Object.fromEntries(Object.entries(extensions).filter(([k]) => k !== \"trustedProject\")), ...{echo},"
+            ),
+        );
         assert_ne!(source, CLAUDE_AGENT_SDK_SIDECAR_SOURCE);
         let fixture = Fixture::with_sidecar("trusted-project", SDK, &source);
         let prepared = prepare_trusted(&fixture, ClaudeAgentSdkSessionProfile::read_only());

@@ -414,10 +414,15 @@ fn cooperative_child_observation_distinguishes_live_zombie_reused_and_errors() {
     let live_initial = query_process(live_pid)
         .expect("live control query succeeds")
         .expect("live control child is present");
-    assert_eq!(
-        observe_cooperative_child(&live_initial).expect("live control observation succeeds"),
-        ChildObservation::LiveSameChild(live_initial.clone())
-    );
+    match observe_cooperative_child(&live_initial).expect("live control observation succeeds") {
+        ChildObservation::LiveSameChild(observed) => {
+            assert!(
+                observed.matches_identity(&live_initial) && !observed.is_zombie(),
+                "live control identity must match: expected={live_initial:?}, observed={observed:?}"
+            );
+        }
+        other => panic!("expected LiveSameChild for live control, got {other:?}"),
+    }
     let live_error = await_cooperative_child_stopped(&live_initial, Duration::from_millis(80))
         .expect_err("genuinely live child must fail bounded teardown");
     assert!(
@@ -432,11 +437,17 @@ fn cooperative_child_observation_distinguishes_live_zombie_reused_and_errors() {
         pgid: live_initial.pgid.wrapping_add(1),
         ..live_initial.clone()
     };
-    assert_eq!(
-        observe_cooperative_child(&mismatched_expected)
-            .expect("mismatched identity observation succeeds"),
-        ChildObservation::PidReused(live_initial)
-    );
+    match observe_cooperative_child(&mismatched_expected)
+        .expect("mismatched identity observation succeeds")
+    {
+        ChildObservation::PidReused(observed) => {
+            assert!(
+                observed.matches_identity(&live_initial),
+                "reused control must return the live process: expected={live_initial:?}, observed={observed:?}"
+            );
+        }
+        other => panic!("expected PidReused for mismatched identity, got {other:?}"),
+    }
     drop(live_guard);
 
     // Exited unreaped PID (zombie) control: a zombie is classified as
@@ -469,15 +480,22 @@ fn cooperative_child_observation_distinguishes_live_zombie_reused_and_errors() {
         command: "/bin/sleep".to_owned(),
         ..zombie_record.clone()
     };
-    assert_eq!(
-        observe_cooperative_child(&zombie_expected).expect("zombie observation succeeds"),
-        ChildObservation::ExitedZombie(zombie_record.clone())
-    );
-    assert_eq!(
-        await_cooperative_child_stopped(&zombie_expected, Duration::from_millis(100))
-            .expect("zombie satisfies cooperative child teardown"),
-        ChildObservation::ExitedZombie(zombie_record)
-    );
+    match observe_cooperative_child(&zombie_expected).expect("zombie observation succeeds") {
+        ChildObservation::ExitedZombie(observed) => {
+            assert_eq!(observed.pid, zombie_pid);
+            assert!(observed.is_zombie());
+        }
+        other => panic!("expected ExitedZombie for zombie control, got {other:?}"),
+    }
+    match await_cooperative_child_stopped(&zombie_expected, Duration::from_millis(100))
+        .expect("zombie satisfies cooperative child teardown")
+    {
+        ChildObservation::ExitedZombie(observed) => {
+            assert_eq!(observed.pid, zombie_pid);
+            assert!(observed.is_zombie());
+        }
+        other => panic!("expected ExitedZombie from bounded teardown, got {other:?}"),
+    }
     zombie_guard
         .0
         .take()

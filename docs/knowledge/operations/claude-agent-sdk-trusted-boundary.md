@@ -713,3 +713,99 @@ the effect and result-delivery boundaries after interrupt or terminal. The
 prepared session-scoped carrier has no such independent provenance. Using
 #464's per-query lifecycle there would need a separate design decision and
 qualification.
+
+#### Continuing-query prompt provenance experiment
+
+Task 475 tests prompt provenance on one still-open nonpersistent query
+(`persistSession: false`, two successive prompts, no restart or `--resume`) in
+a separate isolated fixture (`scripts/claude-agent-sdk-trusted-prompt-provenance*`),
+keeping all #449–#468 controls unchanged. Both prompts run on the same live
+query handle over an exclusive synthetic checkout and immutable projection,
+with one session-lived stdio MCP carrier (`mcp__lease__replace_approved` and
+`mcp__lease__read_file`), a blocking `PreToolUse` hook (`onFailure: "block"`),
+and a passive `UserPromptSubmit` observer.
+
+Each prompt yields a distinct host-minted RFC 4122 v4 `uuid` on
+`SDKUserMessage` and asks the scripted loopback endpoint for a text proposal
+(prompt 1) followed by a text revision (prompt 2) together with an
+identical-argument `replace_approved` call on both prompts. The driver uses no
+preannounced `tool_use_id`s, no active-turn lookup, and no arrival-order
+inference. Prompt 1 emits the exact proposal text; prompt 2 receives prompt 1's
+prompt and proposal text exactly once at the loopback endpoint and emits only
+new revision text without repeating prompt 1. Zero persistence files are
+created under `CLAUDE_CONFIG_DIR`.
+
+The fixture inspects frozen `0.3.337` `sdk.d.ts` declarations (verified by
+SHA-256 in native mode) and scans real frames across native stdin `user`
+messages, `UserPromptSubmit`, `PreToolUse`, `canUseTool`, native
+`control_request` (`hook_callback` and `can_use_tool`), stdio `tools/call`,
+and `SDKMessage` stream frames for hashed matches of either host-supplied
+prompt UUID.
+
+**Observed frozen `0.3.337` / `2.1.337` frames (Linux x64).** The hosted
+[Linux original job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51494838749/job/159139407557)
+at checkout `e5a236bfbb89d23702086719e947e3052349b6a4` (artifact `17731970890`,
+archive SHA-256
+`1ece763820dc368caf9ec31ea72e4bb88c647fa146aeb741a8d4f68c3ec4e926`) recorded:
+
+- **Frozen `sdk.d.ts` (`2efad5954766518f193898de2071fe54a632619954544f8b443fd4b5e08ea389`):**
+  `SDKUserMessage` declares `uuid`; `SDKAssistantMessage`, `SDKResultSuccess`,
+  and `SDKResultError` declare `uuid` and `user_message_uuid` /
+  `user_message_uuids`; `BaseHookInput` declares `prompt_id` (not
+  `user_message_uuid`); `PreToolUseHookInput`, `UserPromptSubmitHookInput`,
+  and `CanUseTool` options declare neither `uuid` nor `user_message_uuid`.
+- **Host-supplied `SDKUserMessage.uuid` propagation:** Both prompt UUIDs
+  reached native stdin (`type: "user"`, `uuid`) and echoed on `SDKMessage`
+  stream frames (`command_lifecycle.command_uuid`, including a late prompt-1
+  `command_lifecycle` frame arriving during prompt 2; `system/init`
+  `user_message_uuids[0]`; the opening `assistant` frame's `user_message_uuid`
+  and `user_message_uuids[0]`, absent on the post-tool `assistant` frame; and
+  `result` `user_message_uuid` / `user_message_uuids[0]`). Neither host UUID
+  ever reached `UserPromptSubmit`, `PreToolUse`, `canUseTool`, native
+  `control_request`, or stdio `tools/call`.
+- **Runtime-generated `BaseHookInput.prompt_id`:** Native `2.1.337` sent a
+  runtime-generated `prompt_id` on `UserPromptSubmit` and `PreToolUse` that
+  did not match either host-supplied `SDKUserMessage.uuid`. Without
+  arrival-order inference, active-turn lookup, or prompt-text matching, the
+  host cannot bind a runtime-generated `prompt_id` back to a specific host
+  prompt submission. Both `PreToolUse` calls were refused as
+  `unknown_prompt_uuid` (and as `missing_prompt_provenance` in the owned fake
+  without `prompt_id`), leaving zero effects, zero successful tool replies,
+  zero persistence files, and the draft file unchanged while both text
+  proposal and revision turns completed cleanly on the single open query. That
+  earlier job failed only because its assertion expected
+  `missing_prompt_provenance` before `BaseHookInput.prompt_id` was observed;
+  the revised assertion pins the exact `prompt_id` / `unknown_prompt_uuid`
+  refusal on `0.3.337` / `2.1.337`.
+
+In owned-fake mode, a separate `simulated-adverse` suite
+(`scripts/claude-agent-sdk-trusted-prompt-provenance-adverse.mjs`, omitted from
+native receipts) exercises the real isolated host process across ten controls:
+absence refusal, non-authority of a raw UUID or `hookId` echo on stdio, a
+hypothetical supported causal-link positive control bound to a private
+`(session, promptUuid) -> generation` table and one-use #463 approval,
+reused `promptUuid` refusal, a delayed prior hook first arriving during the
+successor with identical arguments (`prompt_revoked`), reused `hookId` across
+prompts (`duplicate_hook_id`), invented `promptUuid` (`unknown_prompt_uuid`),
+identical arguments on the successor binding to a fresh generation, interrupt
+revocation of a pending call plus late/repeated allow refusal, and
+post-terminal hook, stdio, and allow refusals.
+
+- **Smallest missing provider signal.** Enabling host-mediated actions across
+  multiple prompts on one continuing nonpersistent query requires the SDK and
+  native runtime to propagate a host-verifiable prompt or turn identity (such
+  as the host-supplied `SDKUserMessage.uuid`) into `PreToolUse` / `canUseTool`
+  / `control_request` independently of model-authored IDs, so the host can map
+  it privately to a non-revoked #463 admission without treating any echo itself
+  as authority.
+- **Alternative host-owned proposal workflow.** Without that provider signal
+  and without #471's clean process-tree retirement on `LocalProcessHost`,
+  ordinary macOS Desktop can keep continuing-session draft and revision
+  text-only on one nonpersistent query and perform any workspace apply step as
+  a separate host-owned action outside the model turn (or adopt a separately
+  qualified per-query isolation design).
+- **Scope.** Local validation runs owned fakes only; frozen `0.3.337` /
+  `2.1.337` declaration and frame observations run through the existing
+  disposable hosted loopback workflow (`sdk240-trusted-native.yml`). Scripted
+  loopback requests remain explicitly separated from SDK observations. No
+  production code, public API, activation, cleanup, or consumer policy changed.

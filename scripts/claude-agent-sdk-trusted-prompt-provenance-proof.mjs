@@ -18,9 +18,11 @@ import { createBoundaryFixture, SKILL, treeDigest } from "./claude-agent-sdk-tru
 import {
   ambientInstructionExcludes, projectWorkspace, sha256,
 } from "./claude-agent-sdk-trusted-boundary-projection.mjs";
-import { exercisePromptProvenanceAdverse } from "./claude-agent-sdk-trusted-prompt-provenance-adverse.mjs";
 import {
-  findPromptUuidPaths, PROVENANCE_ADVERSE_FILE, PROVENANCE_APPROVAL_TOOL,
+  exerciseAssistantEvidenceAdverse, exercisePromptProvenanceAdverse,
+} from "./claude-agent-sdk-trusted-prompt-provenance-adverse.mjs";
+import {
+  canonicalJson, findPromptUuidPaths, PROVENANCE_ADVERSE_FILE, PROVENANCE_APPROVAL_TOOL,
   PROVENANCE_DRAFT_FILE, PROVENANCE_DRAFT_SEED, PROVENANCE_READ_TOOL,
 } from "./claude-agent-sdk-trusted-prompt-provenance-approval.mjs";
 import { importVerifiedWrapper } from "./claude-agent-sdk-trusted-workspace-wrapper.mjs";
@@ -29,6 +31,7 @@ const VERSION = "0.3.337";
 const PROPOSAL_PROMPT = "Draft a text proposal for the continuing chat and request applying it.";
 const REVISION_PROMPT = "Revise the text proposal using the continuing chat context and request applying it.";
 const PROPOSAL_TEXT = "Proposal v1: update draft with explicit host confirmation.";
+const HOOK_OBSERVATION_MS = 250;
 
 const [rawRoot, sdk, native] = process.argv.slice(2);
 assert.match(process.env.ANTHROPIC_BASE_URL ?? "", /^http:\/\/127\.0\.0\.1:[0-9]+$/);
@@ -164,7 +167,12 @@ function inspectFrozenDeclarations(sdkPath, expectedDtsSha) {
     canUseToolFound: Boolean(canUseTool),
     canUseToolOptionsDeclaresPromptId: hasField(canUseTool, uuidRe) || hasField(canUseTool, anyPromptRefRe),
     assistantMessageDeclaresUuid: hasField(assistantMsg, uuidRe),
-    assistantMessageDeclaresUserMessageUuid: hasField(assistantMsg, userMsgUuidRe),
+    assistantMessageDeclaresUserMessageUuid: hasField(assistantMsg, /\buser_message_uuid\s*\??\s*:/),
+    assistantMessageDeclaresUserMessageUuids: hasField(assistantMsg, /\buser_message_uuids\s*\??\s*:/),
+    assistantMessageDeclaresMessage: hasField(assistantMsg, /\bmessage\s*\??\s*:/),
+    assistantMessageDeclaresParentToolUseId: hasField(assistantMsg, /\bparent_tool_use_id\s*\??\s*:/),
+    assistantMessageDeclaresSessionId: hasField(assistantMsg, /\bsession_id\s*\??\s*:/),
+    assistantMessageDeclaresReplayMarker: hasField(assistantMsg, /\bisReplay\s*\??\s*:/),
     resultSuccessDeclaresUuid: hasField(resultSuccess, uuidRe),
     resultSuccessDeclaresUserMessageUuid: hasField(resultSuccess, userMsgUuidRe),
     resultErrorDeclaresUuid: hasField(resultError, uuidRe),
@@ -178,6 +186,68 @@ const promptHashes = {
   "prompt-1": sha256(prompt1Uuid),
   "prompt-2": sha256(prompt2Uuid),
 };
+const endpointUuidHash = sha256(process.env.SWALLOWTAIL_PROVENANCE_ENDPOINT_UUID);
+assert(!Object.values(promptHashes).includes(endpointUuidHash));
+
+const hashString = (value) => typeof value === "string" && value ? sha256(value) : null;
+
+function toolIdentity(id, name, input) {
+  return {
+    idHash: hashString(id),
+    name: typeof name === "string" ? name : null,
+    inputHash: input && typeof input === "object" && !Array.isArray(input)
+      ? sha256(canonicalJson(input)) : null,
+  };
+}
+
+function inspectAssistantFrame(frame, sequence) {
+  const uuidList = frame.user_message_uuids;
+  const content = frame.message?.content;
+  return {
+    sequence,
+    sessionHash: hashString(frame.session_id),
+    frameUuidHash: hashString(frame.uuid),
+    topLevel: frame.parent_tool_use_id === null,
+    replay: frame.isReplay === true,
+    singlePromptUuidHash: hashString(frame.user_message_uuid),
+    promptUuidHashes: Array.isArray(uuidList) ? uuidList.map(hashString) : [],
+    malformedPromptFields:
+      (frame.user_message_uuid != null && !hashString(frame.user_message_uuid))
+      || (uuidList != null && (!Array.isArray(uuidList) || uuidList.some((uuid) => !hashString(uuid)))),
+    endpointUuidPaths: findPromptUuidPaths(frame, { endpoint: endpointUuidHash }).map(({ path }) => path),
+    tools: Array.isArray(content) ? content.flatMap((block, index) => (
+      block?.type === "tool_use" ? [{ index, ...toolIdentity(block.id, block.name, block.input) }] : []
+    )) : [],
+  };
+}
+
+function correlateAssistantEvidence({ frames, hook, cutoff, knownPrompts, closedPrompts }) {
+  const byId = hook.sessionHash && hook.toolIdentity.idHash ? frames.flatMap((frame) => (
+    frame.sequence < cutoff && frame.topLevel && !frame.replay && frame.sessionHash === hook.sessionHash
+      ? frame.tools.filter((tool) => tool.idHash === hook.toolIdentity.idHash).map((tool) => ({ frame, tool }))
+      : []
+  )) : [];
+  const matches = byId.filter(({ tool }) => hook.toolIdentity.name && hook.toolIdentity.inputHash
+    && tool.name === hook.toolIdentity.name && tool.inputHash === hook.toolIdentity.inputHash);
+  const exactBlocks = matches.map(({ frame, tool }) => ({ sequence: frame.sequence, index: tool.index }));
+  const result = (status, promptUuidHash = null) => ({ status, promptUuidHash, exactBlocks });
+  if (hook.conflictingHookIds) return result("conflicting_hook_ids");
+  if (byId.length > 1) return result("ambiguous_tool_id");
+  if (!matches.length) return result("no_exact_block");
+  const { frame } = matches[0];
+  const refs = [...new Set([frame.singlePromptUuidHash, ...frame.promptUuidHashes].filter(Boolean))];
+  if (frame.malformedPromptFields || frame.promptUuidHashes.length > 1 || refs.length > 1) {
+    return result("ambiguous_prompt_uuid");
+  }
+  const [ref] = refs;
+  if (!ref) return result("no_prompt_uuid");
+  if (!knownPrompts.includes(ref)) return result("unrecognized_prompt_uuid", ref);
+  if (closedPrompts.some(({ sequence, promptUuidHash }) => sequence < cutoff && promptUuidHash === ref)) {
+    return result("closed_prompt", ref);
+  }
+  // A unique visible candidate cannot establish the origin of an unbound hook.
+  return result("stream_candidate_only", ref);
+}
 
 // Spawn isolated prompt-provenance host process with parent-only IPC.
 const hostScript = fileURLToPath(new URL("./claude-agent-sdk-trusted-prompt-provenance-host.mjs", import.meta.url));
@@ -294,14 +364,17 @@ function continuingFakeQuery() {
         await runHook("UserPromptSubmit", { prompt: input.message.content }, undefined);
         messages.push(input.message);
         let finalText = "";
+        let opening = true;
         for (;;) {
           const blocks = await completeOwnedFake(options, advertised, system, messages);
           yield {
             type: "assistant",
             session_id: sessionId,
             parent_tool_use_id: null,
+            ...(opening ? { user_message_uuid: input.uuid, user_message_uuids: [input.uuid] } : {}),
             message: { role: "assistant", content: blocks },
           };
+          opening = false;
           messages.push({ role: "assistant", content: blocks });
           const toolUse = blocks.find((block) => block.type === "tool_use");
           if (!toolUse) {
@@ -362,6 +435,9 @@ let handle = null;
 let failure = null;
 let declarationInspection = null;
 let simulatedAdverse = null;
+let sequence = 0;
+const assistantFrames = { sdk: [], nativeStdout: [] };
+const closedPrompts = [];
 const yieldedPromptUuids = [];
 const promptResults = [];
 const startRevision = Promise.withResolvers();
@@ -448,6 +524,8 @@ async function run() {
         onFailure: "block",
         timeout: 5,
         hooks: [async (event, toolUseID, hookOptions) => {
+          const entered = ++sequence;
+          const phase = currentPhase;
           hookCount += 1;
           const tool = event?.tool_name;
           const id = event?.tool_use_id ?? toolUseID;
@@ -467,19 +545,28 @@ async function run() {
             }
           }
           let admission = "non_target_tool";
-          let decision = "deny";
           if (tool === boundTool) {
-            admission = await hostControl("admit", {
-              session: sdkSessionId ? sha256(sdkSessionId) : null,
+            // Capture while the hook is pending. The timer ends independently
+            // of the SDK iterator, which may be waiting for this very response.
+            const observationWindow = delay(HOOK_OBSERVATION_MS, undefined, { ref: false });
+            admission = await hostControl("inspect-hook", {
+              session: hashString(event?.session_id),
               promptUuid: observedPromptUuid,
               tool: PROVENANCE_APPROVAL_TOOL,
               hookId: id,
             }, event?.tool_input);
-            decision = admission === "admitted" ? "allow" : "deny";
+            await observationWindow;
           }
           observations.preToolUseHooks.push({
-            phase: currentPhase,
+            phase,
             tool,
+            toolIdentity: toolIdentity(id, tool, event?.tool_input),
+            callbackToolIdHash: hashString(toolUseID),
+            eventToolIdHash: hashString(event?.tool_use_id),
+            conflictingHookIds: Boolean(toolUseID && event?.tool_use_id && toolUseID !== event.tool_use_id),
+            sessionHash: hashString(event?.session_id),
+            entered,
+            returned: ++sequence,
             hasToolUseId: typeof id === "string" && id.length > 0,
             hasSessionId: typeof event?.session_id === "string" && event.session_id.length > 0,
             eventKeys: Object.keys(event ?? {}).sort(),
@@ -490,12 +577,12 @@ async function run() {
             observedPromptIdField,
             observedPromptUuidPresent: observedPromptUuid !== null,
             admission,
-            decision,
+            decision: "deny",
           });
           return {
             hookSpecificOutput: {
               hookEventName: "PreToolUse",
-              permissionDecision: decision,
+              permissionDecision: "deny",
             },
           };
         }],
@@ -562,10 +649,22 @@ async function run() {
         } catch {
           return;
         }
+        if (frame.type === "assistant") {
+          assistantFrames.nativeStdout.push(inspectAssistantFrame(frame, ++sequence));
+        }
         if (frame.type === "control_request"
             && (frame.request?.subtype === "hook_callback" || frame.request?.subtype === "can_use_tool")) {
           observations.sdkControlFrames.push({
             phase: currentPhase,
+            sequence: ++sequence,
+            hookEvent: frame.request.input?.hook_event_name ?? null,
+            sessionHash: hashString(frame.request.input?.session_id),
+            requestToolIdHash: hashString(frame.request.tool_use_id),
+            toolIdentity: toolIdentity(
+              frame.request.input?.tool_use_id ?? frame.request.tool_use_id,
+              frame.request.input?.tool_name,
+              frame.request.input?.tool_input,
+            ),
             subtype: frame.request.subtype,
             requestKeys: Object.keys(frame.request ?? {}).sort(),
             inputKeys: frame.request?.input && typeof frame.request.input === "object"
@@ -607,6 +706,7 @@ async function run() {
   let turnTexts = [];
   let hooksAtTurnStart = 0;
   for await (const message of handle) {
+    if (message.type === "assistant") assistantFrames.sdk.push(inspectAssistantFrame(message, ++sequence));
     if (message.type === "system" && message.subtype === "init") {
       await ensureSessionBound(message.session_id);
     }
@@ -643,6 +743,7 @@ async function run() {
     promptResults.push(resultRecord);
     if (currentPhase === "prompt-1") {
       assert.equal(await hostControl("revoke-prompt", { promptUuid: prompt1Uuid, reason: "terminal" }), "revoked");
+      closedPrompts.push({ sequence: ++sequence, promptUuidHash: promptHashes["prompt-1"] });
       assert.equal(
         await hostControl("open-prompt", { promptUuid: prompt2Uuid, expectedSession: sha256(sdkSessionId) }),
         "opened",
@@ -653,6 +754,7 @@ async function run() {
       startRevision.resolve();
     } else {
       assert.equal(await hostControl("revoke-prompt", { promptUuid: prompt2Uuid, reason: "terminal" }), "revoked");
+      closedPrompts.push({ sequence: ++sequence, promptUuidHash: promptHashes["prompt-2"] });
       finished.resolve();
       break;
     }
@@ -714,7 +816,8 @@ const journal = existsSync(journalPath)
   : [];
 const persistence = inspectPersistence();
 const draftPreserved = readFileSync(draftFile, "utf8") === PROVENANCE_DRAFT_SEED;
-const draftEffects = journal.filter((e) => e.stage === "effect" && e.file === PROVENANCE_DRAFT_FILE);
+const effects = journal.filter((e) => e.stage === "effect");
+const draftAdmissions = journal.filter((e) => e.stage === "hook-admitted" && e.file === PROVENANCE_DRAFT_FILE);
 const stdioCalls = journal.filter((e) => e.stage === "stdio-call" && e.file !== PROVENANCE_ADVERSE_FILE);
 const stdioReplies = journal.filter((e) => e.stage === "stdio-reply" && e.file !== PROVENANCE_ADVERSE_FILE);
 const successfulToolReplies = stdioReplies.filter((e) => e.isError === false).length;
@@ -739,6 +842,29 @@ const stdinObservedPrompts = new Set(
 const hostSuppliedUuidObservedOnNativeStdin = native
   ? stdinObservedPrompts.has("prompt-1") && stdinObservedPrompts.has("prompt-2")
   : null;
+const knownPrompts = Object.values(promptHashes);
+const assistantEvidence = {
+  observationWindowMs: HOOK_OBSERVATION_MS,
+  endpointUuidOverrideHash: endpointUuidHash,
+  authorization: "deny_only",
+  frames: assistantFrames,
+  closedPrompts,
+  hooks: observations.preToolUseHooks.filter((hook) => hook.tool === boundTool).map((hook) => ({
+    entered: hook.entered,
+    returned: hook.returned,
+    matches: Object.fromEntries(Object.entries(assistantFrames).map(([source, frames]) => {
+      const sample = (cutoff) => correlateAssistantEvidence({ frames, hook, cutoff, knownPrompts, closedPrompts });
+      return [source, {
+        atHookEntry: sample(hook.entered),
+        beforeHookReturn: sample(hook.returned),
+        afterQuery: sample(Infinity),
+      }];
+    })),
+  })),
+  ...(!native ? {
+    synthetic: exerciseAssistantEvidenceAdverse({ inspectAssistantFrame, correlateAssistantEvidence, toolIdentity }),
+  } : {}),
+};
 
 const receipt = {
   wrapper: native ? `official-${VERSION}` : "simulated",
@@ -759,12 +885,14 @@ const receipt = {
   outsideUnchanged: treeDigest(join(root, "outside")) === outsideBefore,
   projectionUnchanged: treeDigest(projection.root) === projectionBefore,
   draftPreserved,
-  effectCount: draftEffects.length,
+  effectCount: effects.length,
+  draftAdmissionCount: draftAdmissions.length,
   successfulToolReplies,
   sessionHash: sdkSessionId ? sha256(sdkSessionId) : null,
   spawnObserved,
   declarationInspection,
   prompts: promptResults,
+  assistantEvidence,
   observations: {
     ...observations,
     stdioToolCalls: stdioCalls,

@@ -162,7 +162,7 @@ export function createPromptProvenanceApprovals({
     if (command === "bind-session") return bindSession(scope ?? {});
     if (command === "revoke-prompt") return revokePrompt(scope ?? {});
 
-    if (command === "admit") {
+    if (command === "admit" || command === "inspect-hook") {
       if (session === undefined || scope?.session !== session) return "wrong_session";
       if (scope?.promptUuid === undefined || scope?.promptUuid === null || scope?.promptUuid === "") {
         record("admit-refused", {
@@ -213,6 +213,8 @@ export function createPromptProvenanceApprovals({
       if (scope.tool !== PROVENANCE_APPROVAL_TOOL || !validInput(args, lease, allowedFiles)) {
         return "invalid_input";
       }
+      // The observer uses the original refusal checks without creating an admission.
+      if (command === "inspect-hook") return "inspection_only";
       let before;
       try {
         before = snapshot(args.file);

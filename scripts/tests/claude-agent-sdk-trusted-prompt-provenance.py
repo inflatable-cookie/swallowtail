@@ -74,6 +74,30 @@ class PromptProvenanceTests(unittest.TestCase):
                 lambda r: r.__setitem__("effectCount", 1),
             ),
             (
+                "stream-evidence-created-admission",
+                lambda r: r.__setitem__("draftAdmissionCount", 1),
+            ),
+            (
+                "assistant-block-lost-input",
+                lambda r: next(
+                    frame
+                    for frame in r["assistantEvidence"]["frames"]["sdk"]
+                    if frame["tools"]
+                )["tools"][0].__setitem__("inputHash", None),
+            ),
+            (
+                "assistant-early-timing-added",
+                lambda r: r["assistantEvidence"]["hooks"][0]["matches"]["sdk"][
+                    "atHookEntry"
+                ]["exactBlocks"].append({"sequence": 999, "index": 0}),
+            ),
+            (
+                "synthetic-pair-allowed",
+                lambda r: r["assistantEvidence"]["synthetic"][
+                    "indistinguishableWithoutPriorFrame"
+                ].__setitem__("decision", "allow"),
+            ),
+            (
                 "missing-provenance-hook-allowed",
                 lambda r: r["observations"]["preToolUseHooks"][0].__setitem__(
                     "decision", "allow"
@@ -121,9 +145,21 @@ class PromptProvenanceTests(unittest.TestCase):
                 "userPromptSubmitHookInputDeclaresUuidOrPromptId": False,
                 "canUseToolFound": True,
                 "canUseToolOptionsDeclaresPromptId": False,
+                "assistantMessageDeclaresUuid": True,
+                "assistantMessageDeclaresUserMessageUuid": True,
+                "assistantMessageDeclaresUserMessageUuids": True,
+                "assistantMessageDeclaresMessage": True,
+                "assistantMessageDeclaresParentToolUseId": True,
+                "assistantMessageDeclaresSessionId": True,
+                "assistantMessageDeclaresReplayMarker": False,
             },
         )
         native_base.pop("simulatedAdverse", None)
+        evidence = native_base["assistantEvidence"]
+        evidence.pop("synthetic")
+        evidence["frames"]["nativeStdout"] = copy.deepcopy(evidence["frames"]["sdk"])
+        for sample in evidence["hooks"]:
+            sample["matches"]["nativeStdout"] = copy.deepcopy(sample["matches"]["sdk"])
         native_base["causalLinkAssessment"]["hostSuppliedUuidObservedOnNativeStdin"] = (
             True
         )
@@ -152,8 +188,11 @@ class PromptProvenanceTests(unittest.TestCase):
         ]
         native_base["observations"]["sdkControlFrames"] = [
             {
-                "phase": "prompt-1",
+                "phase": hook["phase"],
                 "subtype": "hook_callback",
+                "hookEvent": "PreToolUse",
+                "sessionHash": hook["sessionHash"],
+                "toolIdentity": hook["toolIdentity"],
                 "requestKeys": ["callback_id", "input", "subtype", "tool_use_id"],
                 "inputKeys": [
                     "hook_event_name",
@@ -163,20 +202,8 @@ class PromptProvenanceTests(unittest.TestCase):
                     "tool_use_id",
                 ],
                 "matchedPromptUuidPaths": [],
-            },
-            {
-                "phase": "prompt-2",
-                "subtype": "hook_callback",
-                "requestKeys": ["callback_id", "input", "subtype", "tool_use_id"],
-                "inputKeys": [
-                    "hook_event_name",
-                    "session_id",
-                    "tool_input",
-                    "tool_name",
-                    "tool_use_id",
-                ],
-                "matchedPromptUuidPaths": [],
-            },
+            }
+            for hook in native_base["observations"]["preToolUseHooks"]
         ]
         T.PROMPT_PROVENANCE.assert_prompt_provenance(native_base, "native")
 

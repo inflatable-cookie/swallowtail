@@ -809,3 +809,38 @@ post-terminal hook, stdio, and allow refusals.
   disposable hosted loopback workflow (`sdk240-trusted-native.yml`). Scripted
   loopback requests remain explicitly separated from SDK observations. No
   production code, public API, activation, cleanup, or consumer policy changed.
+
+#### Tool-bearing assistant frames
+
+Task 480 extends the #475 fixture with an opening tool block and a second
+tool block after the first refusal on each of two prompts. Both rounds
+use the same canonical input. The endpoint sends its own distinct UUID
+in both response-envelope fields, `user_message_uuid` and
+`user_message_uuids`. Each host submission independently mints its UUID.
+The original #475 artifact and declaration digests above remain the baseline.
+
+The receipt compares a complete `message.content[index]` tool block with the
+raw `hook_callback` and SDK `PreToolUse` callback by session, tool ID, tool
+name and canonical input digest. It records the block index, frame UUID,
+top-level prompt UUID fields, endpoint UUID paths and replay status on
+native stdout and the SDK iterator separately. The hook takes samples at
+entry and before return. A 250 ms observation timer expires independently
+of the stream and the hook always returns deny. Later frames, including
+text frames and tool frames without a prompt UUID, remain in the receipt.
+The direct-hook check uses the #475 refusal rules without creating an
+admission, and the fixture asserts zero effects.
+
+**Owned synthetic controls.** A legitimate successor callback and a
+delayed prior callback with the same tool ID, name and arguments produce
+identical host observations when the prior frame is missing. Adding an
+observed prior block with the same ID makes the visible join ambiguous.
+The controls also cover duplicate blocks and UUID references, conflicting
+UUID fields, cross-session frames, revocation, interruption, replay,
+child frames, late delivery, and UUID echoes inside the message.
+
+**Support boundary.** Even a unique, timely top-level block can provide
+stream-level correlation only. A causal link requires the hook itself
+to carry provider-bound host prompt identity or a provider-minted
+per-invocation identifier shared with that frame under a documented
+uniqueness and lifetime guarantee. The synthetic controls establish
+this limit independently of the frozen runtime's delivery order.

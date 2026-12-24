@@ -13,18 +13,31 @@ cleanup deadline. That boundary covers all post-expiry interruption, joins,
 credential release, and resource release; deadline expiry cannot be reported
 as clean.
 
-The inventory contains 54 route-operation rows:
+The CSV holds one row per production route and operation shape, plus one per
+auxiliary hosted catalogue identity when one exists. Read the row set, its
+`activity_profile` split and the route identities from the CSV rather than from
+counts quoted here. Route QA pins the totals and fails when the rows drift from
+the [route inventory](../knowledge/architecture/route-dispositions.md).
 
-- 35 ordinary structured-run or interactive-session profiles with
-  `available` activity
-- 19 catalogue, inventory, provider-session-management, or
-  serving operations where ordinary agent activity is `not-applicable`
-- all 32 production route identities
-- two auxiliary hosted catalogue identities
+Three kinds of row exist:
 
-There is no unexplained whole-operation `unavailable` result. An
-`unavailable` feature cell means the operation is usable but its exact
-prepared activity profile does not promise that activity.
+- `available` — an ordinary structured-run or interactive-session profile with
+  inspectable activity
+- `not-applicable` — a catalogue, inventory, provider-session-management, or
+  serving operation outside ordinary agent activity
+- `unavailable` — a whole operation that exposes no portable activity; every
+  activity cell is `unavailable` and unknown events fail closed
+
+Each whole-operation `unavailable` row has a reason owned elsewhere:
+
+- `openai-compatible.chat` structured runs return ordered text events only
+  ([text direct route profiles](observable-activity.md#text-direct-route-profiles))
+- `opencode.acp` has no qualified release, so preparation fails closed
+  ([route matrix](provider-route-matrix.md))
+
+Any other `unavailable` result in a row marked `available` means the operation
+is usable but its exact prepared activity profile does not promise that
+activity.
 
 The sections below define every column and every allowed value. Read them as
 the legend for the CSV; the CSV itself is machine-read and deliberately terse.
@@ -45,6 +58,8 @@ streaming deltas. A direct-inference final answer may have many updates while
 
 - `available` — inspectable semantic activity exists for this operation
 - `not-applicable` — the operation is not an ordinary agent run or turn
+- `unavailable` — the operation is usable, or fails closed at preparation, and
+  promises no portable activity
 
 Content and feature columns use:
 
@@ -71,8 +86,9 @@ snapshots through
 `ObservableActivityTaskListSnapshots(ActivityKindClass::Plan | Task)`.
 This avoids adding another matrix column dominated by permanent negative
 cells. Inspect the prepared profile when a sidebar checklist is mandatory.
-Current positive projections are Codex app-server plan updates, Codex exec
-todo-list items, and ACP plan updates from Cursor and Grok Build. Other routes retain their existing plan or task activity without
+Current positive projections are Codex app-server plan updates and Codex exec
+todo-list items. Generic ACP routes do not project plan updates into a
+checklist. Other routes retain their existing plan or task activity without
 parsing opaque display text into a checklist.
 
 ## Child Topology And Control
@@ -186,4 +202,4 @@ Every row links:
 These links make positive and negative cells auditable without downstream
 provider-native parsing. Route QA checks row order, value vocabulary, counts,
 operation applicability, file references, and production plus auxiliary route
-identity coverage.
+identity coverage against the route inventory.

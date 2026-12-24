@@ -1271,7 +1271,7 @@ Frozen declaration source and the field-by-field boundary are retained in
 | --- | --- |
 | [v0.7.0](../releases/0.7.0.md) | Select the SDK/native pair with `ClaudeAgentSdkPackageNativePair::from_package_version` or `from_versions`. Registered-tool wiring accepts the courier service port. |
 | [v0.10.0](../releases/0.10.0.md) | Use `claude-agent.sdk` for Claude. The generic Claude ACP route is gone, and the direct Claude Code routes were cut earlier. The tag qualifies the SDK/native pair through `0.3.337` / `2.1.337` with named gaps. |
-| Current source | Explicitly select `0.3.337` / `2.1.337` and `with_incremental_text()` for the tested continuing text path, or `with_trusted_project()` for explicit native project instructions and skills on a trusted checkout. Ship the matching sidecar with the consumer's source revision. Adoption from a release needs a future source tag that includes this API and asset. |
+| [0.11.0 candidate](../releases/0.11.0.md) | Explicitly select `0.3.337` / `2.1.337` and `with_incremental_text()` for the tested continuing text path, or `with_trusted_project()` for explicit native project instructions and skills on a trusted checkout. Ship the matching sidecar with the consumer's source revision. The tag is pending, so `v0.10.0` does not include this API or asset. |
 
 Each opened provider session owns its conversation. Keep the same open
 handle for in-memory revision. To retain provider state after close, select

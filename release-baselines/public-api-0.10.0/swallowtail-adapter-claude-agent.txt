@@ -128,7 +128,6 @@ pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkRegisteredOnlyBindin
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkRegisteredOnlyBinding::with_host<H>(self, H) -> Self where H: swallowtail_runtime::registered_tool::courier::RegisteredToolCourierService + 'static
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkRegisteredOnlyBinding::with_permission_mode(self, swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkPermissionMode) -> Self
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkRegisteredOnlyBinding::with_persist_session(self, bool) -> Self
-pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkRegisteredOnlyBinding::with_same_host_registered_tool_resume(self) -> Self
 pub struct swallowtail_adapter_claude_agent::sdk::registered_tool::ClaudeAgentSdkRegisteredTool
 impl swallowtail_adapter_claude_agent::sdk::registered_tool::ClaudeAgentSdkRegisteredTool
 pub fn swallowtail_adapter_claude_agent::sdk::registered_tool::ClaudeAgentSdkRegisteredTool::carrier_tool_name(&self) -> &str
@@ -348,7 +347,6 @@ pub const swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkPackageNativePair
 pub const swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkPackageNativePair::MAINTAINED: [Self; 50]
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkPackageNativePair::from_package_version(&str) -> core::option::Option<Self>
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkPackageNativePair::from_versions(&str, &str) -> core::option::Option<Self>
-pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkPackageNativePair::maintained() -> &'static [Self]
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkPackageNativePair::native_version(self) -> &'static str
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkPackageNativePair::package_version(self) -> &'static str
 pub struct swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkPreparedSession
@@ -379,7 +377,6 @@ pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkRegisteredOnlyBindin
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkRegisteredOnlyBinding::with_host<H>(self, H) -> Self where H: swallowtail_runtime::registered_tool::courier::RegisteredToolCourierService + 'static
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkRegisteredOnlyBinding::with_permission_mode(self, swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkPermissionMode) -> Self
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkRegisteredOnlyBinding::with_persist_session(self, bool) -> Self
-pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkRegisteredOnlyBinding::with_same_host_registered_tool_resume(self) -> Self
 pub struct swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSelectedSkillBinding
 impl swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSelectedSkillBinding
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSelectedSkillBinding::bundle(&self) -> &swallowtail_runtime::registered_tool::selected_skill_resolution::ResolvedSkillBundle
@@ -420,7 +417,6 @@ pub struct swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionPreparati
 impl swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionPreparation
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionPreparation::from_admitted(&swallowtail_core::connection_lifecycle::records::AdmittedInstanceRecord, swallowtail_core::runtime_identity::InstanceRevision, swallowtail_core::runtime_identity::ExecutionHostId, swallowtail_core::runtime_identity::AccessProfileId, swallowtail_core::runtime_identity::ModelRouteId, swallowtail_core::runtime_identity::ModelRouteRevision, swallowtail_core::model::ModelId, swallowtail_runtime::host_reference::WorkingResourceRef, swallowtail_runtime::identity::RequestId, swallowtail_runtime::time::Deadline) -> core::result::Result<Self, swallowtail_runtime::preparation::PreparationFailure>
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionPreparation::new(swallowtail_core::runtime_identity::ConfiguredInstanceId, swallowtail_core::runtime_identity::InstanceRevision, swallowtail_core::runtime_identity::ExecutionHostId, swallowtail_core::runtime_identity::InstanceTargetRef, swallowtail_runtime::host_reference::EnvironmentRef, swallowtail_core::runtime_identity::CredentialRef, swallowtail_core::runtime_identity::AccessProfileId, swallowtail_core::runtime_identity::ModelRouteId, swallowtail_core::runtime_identity::ModelRouteRevision, swallowtail_core::model::ModelId, swallowtail_runtime::host_reference::WorkingResourceRef, swallowtail_runtime::identity::RequestId, swallowtail_runtime::time::Deadline) -> Self
-pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionPreparation::with_incremental_text(self) -> Self
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionPreparation::with_mcp_binding(self, swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkMcpBinding) -> Self
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionPreparation::with_package_native_pair(self, swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkPackageNativePair) -> Self
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionPreparation::with_registered_only<H>(self, swallowtail_runtime::registered_tool::preparation::RegisteredToolPreparation, H, swallowtail_core::session_access::ResourceAccess) -> core::result::Result<Self, swallowtail_runtime::preparation::PreparationFailure> where H: swallowtail_runtime::registered_tool::courier::RegisteredToolCourierService + 'static
@@ -430,7 +426,6 @@ pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionPreparation::
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionPreparation::with_selected_skill_binding(self, swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSelectedSkillBinding) -> Self
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionPreparation::with_selected_skill_bundle(self, swallowtail_runtime::registered_tool::selected_skill_resolution::ResolvedSkillBundle) -> Self
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionPreparation::with_session_profile(self, swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile) -> Self
-pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionPreparation::with_trusted_project(self) -> Self
 pub struct swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile
 impl swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile::admits(&self, swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTool) -> bool
@@ -445,13 +440,11 @@ pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile::qual
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile::read_only() -> Self
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile::read_write(swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkPermissionMode) -> Self
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile::resource_access(&self) -> swallowtail_core::session_access::ResourceAccess
-pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile::same_host_registered_tool_resume(&self) -> bool
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile::tools(&self) -> impl core::iter::traits::iterator::Iterator<Item = swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTool> + '_
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile::with_effort(self, swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkEffort) -> Self
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile::with_mcp_servers(self, impl core::iter::traits::collect::IntoIterator<Item = swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkMcpServer>) -> core::result::Result<swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkMcpBinding, swallowtail_runtime::preparation::PreparationFailure>
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile::with_permission_mode(self, swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkPermissionMode) -> Self
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile::with_persist_session(self, bool) -> Self
-pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile::with_same_host_registered_tool_resume(self) -> Self
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile::with_selected_skill_bundle(self, swallowtail_runtime::registered_tool::selected_skill_resolution::ResolvedSkillBundle) -> swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSelectedSkillBinding
 impl core::default::Default for swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile::default() -> Self

@@ -3,7 +3,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import csv
+import importlib.util
+import io
 import os
 import subprocess
 import sys
@@ -13,8 +16,10 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ROUTE_MATRIX = REPO_ROOT / "docs/guides/provider-route-matrix.md"
 FEATURE_MATRIX = REPO_ROOT / "docs/guides/provider-solution-feature-matrix.csv"
+ACTIVITY_MATRIX = REPO_ROOT / "docs/guides/provider-solution-activity-matrix.csv"
 CROSS_CHECK = REPO_ROOT / "scripts/provider_route_matrix/cross_classification.py"
 ROUTE_INVENTORY = REPO_ROOT / "scripts/provider_route_matrix/route_inventory.py"
+ACTIVITY_CHECK = REPO_ROOT / "scripts/check-provider-activity-matrix.py"
 
 
 def check_lifecycle_version_drift(fixture_dir: Path) -> None:
@@ -83,6 +88,88 @@ def check_lifecycle_version_drift(fixture_dir: Path) -> None:
             )
 
 
+def check_activity_summary(fixture_dir: Path) -> None:
+    """Prove the activity summary counts validated data and rejects stale topology."""
+    result = subprocess.run(
+        [sys.executable, "-B", str(ACTIVITY_CHECK)],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    expected_summary = "2 topology-capable operations, 0 operator-control operations"
+    if result.returncode != 0 or expected_summary not in result.stdout:
+        raise SystemExit(
+            "activity matrix check did not report the current topology summary; "
+            f"exit={result.returncode}, stdout={result.stdout!r}, "
+            f"stderr={result.stderr!r}"
+        )
+
+    with ACTIVITY_MATRIX.open(newline="", encoding="utf-8") as source:
+        reader = csv.DictReader(source)
+        headers = reader.fieldnames
+        rows = list(reader)
+    if headers is None:
+        raise SystemExit("activity matrix has no header")
+
+    target = next(
+        row
+        for row in rows
+        if row["route_id"] == "codex.exec"
+        and row["operation_shape"] == "structured-run"
+    )
+    for column in (
+        "subagent_observation",
+        "subagent_parentage",
+        "child_activity_attribution",
+        "provider_collaboration_actions",
+        "operator_control",
+    ):
+        target[column] = "unavailable"
+    fixture_matrix = fixture_dir / "activity-matrix.csv"
+    with fixture_matrix.open("w", newline="", encoding="utf-8") as output:
+        writer = csv.DictWriter(output, fieldnames=headers)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    spec = importlib.util.spec_from_file_location(
+        "provider_activity_matrix_check", ACTIVITY_CHECK
+    )
+    if spec is None or spec.loader is None:
+        raise SystemExit("could not load the provider activity matrix check")
+    activity_check = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(activity_check)
+    activity_check.MATRIX = fixture_matrix
+
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            activity_check.main()
+    except SystemExit as error:
+        expected_rejection = "child-topology truth changed"
+        if expected_rejection not in str(error):
+            raise SystemExit(
+                "changed activity topology did not reject stale expected inventory; "
+                f"error={error}"
+            ) from error
+    else:
+        raise SystemExit(
+            "changed activity topology did not reject stale expected inventory"
+        )
+
+    activity_check.POSITIVE_TOPOLOGY.pop(("codex.exec", "structured-run"))
+    changed_output = io.StringIO()
+    with contextlib.redirect_stdout(changed_output):
+        activity_check.main()
+    expected_changed_summary = (
+        "1 topology-capable operations, 0 operator-control operations"
+    )
+    if expected_changed_summary not in changed_output.getvalue():
+        raise SystemExit(
+            "activity matrix check did not derive counts from changed validation data; "
+            f"stdout={changed_output.getvalue()!r}"
+        )
+
+
 def main() -> None:
     with FEATURE_MATRIX.open(newline="", encoding="utf-8") as source:
         reader = csv.DictReader(source)
@@ -111,6 +198,7 @@ def main() -> None:
             check=False,
         )
         check_lifecycle_version_drift(Path(fixture_dir))
+        check_activity_summary(Path(fixture_dir))
 
     expected_error = "claude-agent.sdk registered_tools has invalid feature value 'Yse'"
     if result.returncode == 0 or expected_error not in result.stderr:
@@ -120,7 +208,7 @@ def main() -> None:
         )
     print(
         "provider route matrix vocabulary fixture rejected the registered_tools typo "
-        "and lifecycle version drift"
+        "and lifecycle version drift, and proved the activity summary counts"
     )
 
 

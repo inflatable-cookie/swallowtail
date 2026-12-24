@@ -2,11 +2,22 @@
 
 The explicit native project posture targets qualified local
 `codex.app-server` **0.179.0**. A host-approved canonical checkout is the cwd
-and sole declared runtime workspace root. The current profile requires local
-unauthenticated access and a null native account observation before thread
-open or resume. This selects Codex's normal project
+and sole declared runtime workspace root. This selects Codex's normal project
 instructions and skills. The host reviews and authorizes the checkout and
 the native launch configuration before starting app-server.
+
+The local unauthenticated profile requires two observations before thread
+open or resume. `account/read` must report an explicit null account with no
+user or workspace identity. `getAuthStatus` must report an explicit null
+auth method and token. Both must report `requiresOpenaiAuth: true`, because
+Codex can return a null account for header-based auth and masks the auth
+method when the provider does not require OpenAI auth. Missing, conflicting,
+masked or authenticated evidence refuses the launch. The RPCs request no
+token or explicit refresh. The host still owns startup inputs and network
+authority, and a pump-observed account change invalidates the launch or
+session. These observations establish no atomic account continuity.
+[Account projection](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/model-provider/src/provider.rs#L710-L750).
+[Auth status projection](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server/src/request_processors/account_processor.rs#L1141-L1212).
 
 The plan binds `Ambient` configuration, `AmbientHost` isolation, a read-write
 filesystem lease, ambient host network authority and disabled external search.
@@ -55,7 +66,10 @@ requests a fresh check whose accept runs an inert marker command. It then
 revises the draft in the same conversation. It exercises integer and string
 request IDs, stale, cancelled and resolved callbacks, wrong root, thread and
 turn requests, and replay-free resume under the same plan. The peer owns
-those effects.
+those effects. A separate scripted launch replays the pinned header-auth
+shape with a null account and proves refusal before thread creation and a
+joined app-server. Missing and masked auth observations use the same refusal
+path.
 
 The [pinned native startup fixture](../../../crates/swallowtail-adapter-codex/tests/workspace_discovery/native.rs)
 uses the Research 515 independent offline guard and the exact Darwin arm64

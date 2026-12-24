@@ -147,17 +147,7 @@ impl CodexAppServerDriver {
                 .session_access_policy()
                 .is_some_and(crate::session_access::is_trusted_project)
             {
-                let account = connection
-                    .request("account/read", serde_json::json!({"refreshToken": false}))
-                    .await?;
-                if account.get("account") != Some(&Value::Null)
-                    || connection.account_update_snapshot().generation != 0
-                {
-                    return Err(failure(
-                        "swallowtail.codex.app_server.trusted_project_account_unverified",
-                        "Codex native trusted project launch requires an unauthenticated account observation",
-                    ));
-                }
+                verify_native_unauthenticated(&connection).await?;
             }
             Ok(())
         };
@@ -394,6 +384,45 @@ fn model_metadata(model: &Value) -> Result<ModelMetadata, RuntimeFailure> {
         .map_err(|_| malformed_response())?
         .with_default(is_default)
         .with_reasoning(reasoning))
+}
+
+async fn verify_native_unauthenticated(connection: &RpcConnection) -> Result<(), RuntimeFailure> {
+    let unverified = || {
+        failure(
+            "swallowtail.codex.app_server.trusted_project_account_unverified",
+            "Codex native trusted project launch requires unambiguous unauthenticated observations",
+        )
+    };
+    let account = connection
+        .request("account/read", serde_json::json!({"refreshToken": false}))
+        .await?;
+    if account.get("account") != Some(&Value::Null)
+        || account.get("requiresOpenaiAuth").and_then(Value::as_bool) != Some(true)
+        || account.get("userId").is_some_and(|value| !value.is_null())
+        || account
+            .get("workspaceRouting")
+            .is_some_and(|value| !value.is_null())
+        || connection.account_update_snapshot().generation != 0
+    {
+        return Err(unverified());
+    }
+
+    // Pinned 0.179.0 hides Headers auth in account/read. getAuthStatus
+    // reports the mode when requiresOpenaiAuth is true and masks it otherwise.
+    let auth = connection
+        .request(
+            "getAuthStatus",
+            serde_json::json!({"includeToken": false, "refreshToken": false}),
+        )
+        .await?;
+    if auth.get("authMethod") != Some(&Value::Null)
+        || auth.get("authToken") != Some(&Value::Null)
+        || auth.get("requiresOpenaiAuth").and_then(Value::as_bool) != Some(true)
+        || connection.account_update_snapshot().generation != 0
+    {
+        return Err(unverified());
+    }
+    Ok(())
 }
 
 pub(crate) async fn close_connection(

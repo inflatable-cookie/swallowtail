@@ -191,7 +191,8 @@ status composition.
 ## Native Trusted Project
 
 Choose `prepare_trusted_project_session(input, approval)` on the exact
-qualified **0.179.0** app-server with local unauthenticated access. Approve a
+qualified **0.179.0** app-server with local unauthenticated access. Startup
+requires unmasked account and auth-status observations from Codex. Approve a
 stable canonical checkout through the host's read-write working-resource
 service. Review user, project and managed settings, including hooks, native
 extensions and command rules, before launch. Codex uses its own project

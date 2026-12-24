@@ -267,6 +267,7 @@ fn prepared_native_project_drafts_checks_and_revises_in_one_conversation() {
             "initialize",
             "initialized",
             "account/read",
+            "getAuthStatus",
             "thread/read",
             "thread/resume"
         ]
@@ -275,7 +276,13 @@ fn prepared_native_project_drafts_checks_and_revises_in_one_conversation() {
     assert_eq!(resumed.wait_calls(), 1);
     assert_eq!(
         peer::methods(&relocated),
-        ["initialize", "initialized", "account/read", "thread/read"]
+        [
+            "initialize",
+            "initialized",
+            "account/read",
+            "getAuthStatus",
+            "thread/read"
+        ]
     );
     assert_eq!(relocated.wait_calls(), 1);
     fixture.release();
@@ -334,6 +341,80 @@ fn prepared_native_project_refuses_wider_and_mismatched_requests() {
     }
 }
 
+#[test]
+fn prepared_native_project_refuses_headers_and_unproven_auth_before_thread_start() {
+    for auth in [
+        json!({"authMethod":"headers","authToken":null,"requiresOpenaiAuth":true}),
+        json!({"authToken":null,"requiresOpenaiAuth":true}),
+        json!({"authMethod":null,"authToken":null,"requiresOpenaiAuth":false}),
+        json!({"authMethod":null,"authToken":null}),
+    ] {
+        let fixture = Fixture::at_cwd(".");
+        let native = peer::scripted(move |request, process| {
+            match request["method"].as_str() {
+                Some("initialize") => peer::reply(
+                    process,
+                    request,
+                    json!({"userAgent":"codex-app-server/0.179.0"}),
+                ),
+                Some("initialized") => {}
+                Some("account/read") => {
+                    assert_eq!(request["params"], json!({"refreshToken":false}));
+                    // The pinned account/read shape for externally supplied headers.
+                    peer::reply(
+                        process,
+                        request,
+                        json!({
+                            "account":null,"userId":null,"workspaceRouting":null,"requiresOpenaiAuth":true
+                        }),
+                    );
+                }
+                Some("getAuthStatus") => {
+                    assert_eq!(
+                        request["params"],
+                        json!({"includeToken":false,"refreshToken":false})
+                    );
+                    peer::reply(process, request, auth.clone());
+                }
+                _ => panic!("native launch sent an RPC beyond the account gate"),
+            }
+        });
+        let services = fixture
+            .services
+            .clone()
+            .with_process(Arc::new(ScriptedProcessService::with_processes([
+                version_probe(),
+                native.clone(),
+            ])))
+            .with_task(Arc::new(FakeTaskService::threaded()));
+        block_on(async {
+            let integration = prepare(&services, false).await;
+            let prepared = integration
+                .prepare_trusted_project_session(profile_input(&fixture, false), GRANT)
+                .unwrap();
+            let failure = prepared
+                .open_session(services)
+                .await
+                .err()
+                .expect("must refuse before thread/start");
+            assert_eq!(
+                failure.diagnostic().code(),
+                "swallowtail.codex.app_server.trusted_project_account_unverified"
+            );
+            assert_eq!(
+                failure.cleanup(),
+                Some(&swallowtail_runtime::CleanupOutcome::Clean)
+            );
+        });
+        assert_eq!(
+            peer::methods(&native),
+            ["initialize", "initialized", "account/read", "getAuthStatus"]
+        );
+        assert_eq!(native.wait_calls(), 1);
+        fixture.release();
+    }
+}
+
 fn scripted_peer(
     fixture: &Fixture,
     resume: bool,
@@ -355,6 +436,15 @@ fn scripted_peer(
                     process,
                     request,
                     json!({"account":null,"requiresOpenaiAuth":true}),
+                );
+            }
+
+            Some("getAuthStatus") => {
+                assert_eq!(params, &json!({"includeToken":false,"refreshToken":false}));
+                peer::reply(
+                    process,
+                    request,
+                    json!({"authMethod":null,"authToken":null,"requiresOpenaiAuth":true}),
                 );
             }
 

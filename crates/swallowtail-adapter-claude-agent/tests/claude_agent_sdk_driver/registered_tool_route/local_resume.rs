@@ -22,7 +22,8 @@ use swallowtail_adapter_claude_agent::sdk::{
 use swallowtail_host_local::{LocalExecutableLaunch, LocalProcessHost, LocalProcessLimits};
 use swallowtail_runtime::{
     CleanupOutcome, Deadline, EnvironmentRef, ExecutableRef, InteractiveSessionHandle, ProcessExit,
-    RequestId, RuntimeTurnId, SessionCleanupRequest, SessionOptions, WorkingResourceRef,
+    ProcessTreeCompletion, RequestId, RuntimeTurnId, SessionCleanupRequest, SessionOptions,
+    WorkingResourceRef,
 };
 use swallowtail_testkit::{ScratchDir, ScriptedAdmissionPort, fixture_admission};
 
@@ -133,8 +134,12 @@ fn local_supervisor_root_completion_cannot_retire_registered_session() {
     );
     {
         let wire = capture.lock().unwrap();
-        // The capture forwards the actual LocalProcessHost wait unchanged.
-        assert_eq!(wire.root_exit, Some(ProcessExit::new(true, Some(0))));
+        // The host can force-stop the group after the close response but
+        // before the sidecar exits on its own. Either status confirms root exit.
+        assert_eq!(
+            wire.root_exit.map(ProcessExit::tree_completion),
+            Some(ProcessTreeCompletion::RootOnly)
+        );
         assert_eq!(wire.native_exit_observed, Some(true));
         assert_eq!(wire.native_join.as_deref(), Some("exited"));
     }

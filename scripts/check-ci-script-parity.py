@@ -111,6 +111,24 @@ EFFIGY_ONLY: dict[str, str] = {
     "scripts/tests/claude-agent-sdk-trusted-turn-isolation.py": (
         "Turn-isolation fixture reached through validate:claude-agent-sdk-trusted-native."
     ),
+    "scripts/claude-agent-sdk-trusted-prompt-provenance-adverse.mjs": (
+        "Owned-fake prompt-provenance adverse cases reached through validate:claude-agent-sdk-trusted-native."
+    ),
+    "scripts/claude-agent-sdk-trusted-prompt-provenance-approval.mjs": (
+        "Prompt-provenance approval fixture reached through validate:claude-agent-sdk-trusted-native."
+    ),
+    "scripts/claude-agent-sdk-trusted-prompt-provenance-host.mjs": (
+        "Prompt-provenance host fixture reached through validate:claude-agent-sdk-trusted-native."
+    ),
+    "scripts/claude-agent-sdk-trusted-prompt-provenance-proof.mjs": (
+        "Prompt-provenance proof driver reached through validate:claude-agent-sdk-trusted-native."
+    ),
+    "scripts/claude-agent-sdk-trusted-prompt-provenance.py": (
+        "Prompt-provenance fixture reached through validate:claude-agent-sdk-trusted-native."
+    ),
+    "scripts/tests/claude-agent-sdk-trusted-prompt-provenance.py": (
+        "Prompt-provenance fixture reached through validate:claude-agent-sdk-trusted-native."
+    ),
     "scripts/claude-agent-sdk-trusted-boundary-fake.mjs": (
         "trusted-boundary fixture reached through validate:claude-agent-sdk-"
         "trusted-native, which the SDK240 workflow calls"

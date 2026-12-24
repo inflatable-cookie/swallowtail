@@ -51,6 +51,12 @@ TURN_ISOLATION_SPEC = importlib.util.spec_from_file_location(
 )
 TURN_ISOLATION = importlib.util.module_from_spec(TURN_ISOLATION_SPEC)
 TURN_ISOLATION_SPEC.loader.exec_module(TURN_ISOLATION)
+PROMPT_PROVENANCE_SPEC = importlib.util.spec_from_file_location(
+    "trusted_prompt_provenance",
+    ROOT / "scripts/claude-agent-sdk-trusted-prompt-provenance.py",
+)
+PROMPT_PROVENANCE = importlib.util.module_from_spec(PROMPT_PROVENANCE_SPEC)
+PROMPT_PROVENANCE_SPEC.loader.exec_module(PROMPT_PROVENANCE)
 
 
 def case_limits():
@@ -431,17 +437,21 @@ def case(
     lease_mode=None,
     turn_isolation_mode=None,
     turn_progress=False,
+    prompt_provenance_mode=None,
 ):
     if expect_reuse_refusal and not owned_fake:
         raise ValueError("missing terminal fixture is owned-only")
     workspace_environment = (
         workspace_original_environment()
         if workspace_mode in ("wrapper", "native")
-        or "native" in (boundary_mode, lease_mode, turn_isolation_mode)
+        or "native"
+        in (boundary_mode, lease_mode, turn_isolation_mode, prompt_provenance_mode)
         else {}
     )
     prefix = (
-        f"turn-isolation-{turn_isolation_mode}-{'progress-' if turn_progress else ''}"
+        f"prompt-provenance-{prompt_provenance_mode}-"
+        if prompt_provenance_mode
+        else f"turn-isolation-{turn_isolation_mode}-{'progress-' if turn_progress else ''}"
         if turn_isolation_mode
         else f"lease-{lease_mode}-"
         if lease_mode
@@ -461,7 +471,13 @@ def case(
     home.mkdir()
     if not boundary_mode:
         workspace.mkdir()
-    if workspace_mode or boundary_mode or lease_mode or turn_isolation_mode:
+    if (
+        workspace_mode
+        or boundary_mode
+        or lease_mode
+        or turn_isolation_mode
+        or prompt_provenance_mode
+    ):
         (root / "tmp").mkdir()
     effect = home / "owned-effect.txt"
     settings = {"permissions": {"denyInsteadOfPrompting": True}}
@@ -482,7 +498,9 @@ def case(
     server.daemon_threads = False
     server.requests, server.effect, server.case = [], effect, name
     server.scripted_reply = (
-        TURN_ISOLATION.reply
+        PROMPT_PROVENANCE.reply
+        if prompt_provenance_mode
+        else TURN_ISOLATION.reply
         if turn_isolation_mode
         else LEASE.reply
         if lease_mode
@@ -608,6 +626,15 @@ def case(
         if turn_isolation_mode == "native":
             environment.update(workspace_environment)
             command += [str(sdk), str(native)]
+    if prompt_provenance_mode:
+        command = [
+            str(node),
+            str(ROOT / "scripts/claude-agent-sdk-trusted-prompt-provenance-proof.mjs"),
+            str(root),
+        ]
+        if prompt_provenance_mode == "native":
+            environment.update(workspace_environment)
+            command += [str(sdk), str(native)]
     if platform.system() == "Darwin":
         command = [
             "/usr/bin/sandbox-exec",
@@ -625,7 +652,10 @@ def case(
                 command,
                 env=environment,
                 cwd=root
-                if boundary_mode or lease_mode or turn_isolation_mode
+                if boundary_mode
+                or lease_mode
+                or turn_isolation_mode
+                or prompt_provenance_mode
                 else workspace,
                 stdout=output,
                 stderr=error,
@@ -690,7 +720,13 @@ def case(
             case=name,
             lifecycle=lifecycle,
         )
-        if workspace_mode or boundary_mode or lease_mode or turn_isolation_mode:
+        if (
+            workspace_mode
+            or boundary_mode
+            or lease_mode
+            or turn_isolation_mode
+            or prompt_provenance_mode
+        ):
             result["workspaceRequests"] = server.workspace_requests
         return result
     finally:
@@ -1404,6 +1440,48 @@ def turn_isolation_originals(manifest, results, failures, work):
             break
 
 
+def prompt_provenance_originals(manifest, results, failures, work):
+    row = next(
+        row
+        for row in manifest["tuples"]
+        if row["sdk_version"] == PROMPT_PROVENANCE.VERSION
+    )
+    results["promptProvenance"] = {
+        "sdkVersion": row["sdk_version"],
+        "nativeVersion": row["native_version"],
+        "identitySha256": BOUNDARY_IDENTITY_SHA,
+        "wrapperTarballSha256": row["wrapper_tarball_sha256"],
+        "nativeSha256": row["binary_sha256"],
+        "cases": [],
+    }
+    for mode in ("fake", "native"):
+        try:
+            receipt = PROMPT_PROVENANCE.run(
+                case,
+                Path(row["root"]),
+                row,
+                Path(manifest["nodePath"]),
+                mode,
+            )
+        except (OSError, RuntimeError, ValueError) as error:
+            receipt = {"mode": mode, "failure": str(error)[:4096]}
+        results["promptProvenance"]["cases"].append(receipt)
+        if "failure" in receipt:
+            failures.append(
+                (
+                    PROMPT_PROVENANCE.VERSION,
+                    "prompt-provenance-" + mode,
+                    "prompt-provenance",
+                    receipt["failure"],
+                )
+            )
+        results["failures"] = failures
+        (work / "result.json").write_text(json.dumps(results, indent=2) + "\n")
+        print("Prompt provenance " + mode + ": " + json.dumps(receipt), flush=True)
+        if "failure" in receipt:
+            break
+
+
 def originals(work, inside=False):
     if os.environ.get("GITHUB_ACTIONS") != "true":
         raise ValueError("originals run only on disposable GitHub runners")
@@ -1490,6 +1568,7 @@ def originals(work, inside=False):
         boundary_originals(manifest, results, failures, work)
         lease_originals(manifest, results, failures, work)
         turn_isolation_originals(manifest, results, failures, work)
+        prompt_provenance_originals(manifest, results, failures, work)
     for row in manifest["tuples"]:
         version = row["sdk_version"]
         for driver, name, lifecycle in qualification_cases(scope, version):
@@ -1628,7 +1707,13 @@ def main():
                 str(ROOT / f"scripts/tests/claude-agent-sdk-trusted-{name}.py"),
             ]
         )
-        for name in ("native", "boundary", "lease", "turn-isolation")
+        for name in (
+            "native",
+            "boundary",
+            "lease",
+            "turn-isolation",
+            "prompt-provenance",
+        )
     ]
     codes = [process.wait() for process in suites]
     return 1 if any(codes) else 0

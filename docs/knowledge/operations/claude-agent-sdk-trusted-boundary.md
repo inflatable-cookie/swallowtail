@@ -695,6 +695,16 @@ uses the live conversation on the same handle. This path can omit registered
 tools and provider persistence. Applying a proposal through a registered
 tool is a separate effect.
 
+Task 481 exercises this through public preparation and the shipped Node
+sidecar on `LocalProcessHost`, using an owned fake SDK and the
+`0.3.337` / `2.1.337` incremental-text selection. The fixture observes one
+query receiving each new prompt once, text before the gated snapshot, and
+no duplicated output or late cancelled text in the next turn. The
+nonpersistent handle issues no resume binding. Close observes the sidecar
+root and its direct synthetic child and releases the leases within the
+deadline. The host reports root-only degraded cleanup. This proof covers
+the prepared text path with no tool calls. [Driver test](../../../crates/swallowtail-adapter-claude-agent/tests/claude_agent_sdk_driver/continuing_draft.rs)
+
 The [#460 prepared interrupt proof](#prepared-rust-route-interrupt) has a
 turn-scoped callback and a session-scoped bridge lease. The registered MCP
 request still lacks a host-verifiable live runtime turn association. A

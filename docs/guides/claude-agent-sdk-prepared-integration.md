@@ -364,6 +364,37 @@ defines the extension check and output bounds. The public integration test
 uses the shipped Node sidecar and an owned fake SDK that releases the first
 snapshot only after the consumer observes a text delta.
 
+### Continue a draft on one open handle
+
+On macOS, use the read-only profile and keep the session open across the
+draft and revision. Start the draft with its own turn ID. Drain its events,
+observe its terminal outcome, and close the turn. Then call `start_turn` with
+a fresh turn ID and just the revision instruction. Keep one output buffer
+per turn and append each `OutputDelta` once. The SDK query carries the live
+conversation. The consumer sends neither the previous prompt nor the previous
+answer again.
+
+The [local continuing draft test](../../crates/swallowtail-adapter-claude-agent/tests/claude_agent_sdk_driver/continuing_draft.rs)
+runs that sequence through public preparation, the shipped Node sidecar and
+`LocalProcessHost` with an owned fake SDK and a synthetic workspace. The
+fake holds each complete snapshot until the consumer has received text. It
+replays old frames and emits late frames during and after cancellation.
+The consumer sees only the expected text in each turn and can start a fresh
+turn on the same handle after cancellation settles. After a cancel request,
+drain the events, read the terminal, and close the turn before starting its
+successor.
+
+The profile exposes `Read`, `Glob` and `Grep` under `default`. The
+fixture makes zero tool calls and observes an unchanged workspace. Empty
+native admission without registered tools is refused with
+`swallowtail.claude-agent.sdk.profile.tool_set_empty`. The fixture sends
+`persistSession: false`, receives no public provider session reference or
+resume binding, and performs no provider login or native provider launch.
+Close the session explicitly with a deadline. The test sees the sidecar root
+and its direct synthetic child exit and the leases release. Treat the
+resulting `close_root_only_degraded` as root completion with descendant
+cleanup unconfirmed. See [Close And The Descendant Tree](#close-and-the-descendant-tree).
+
 ## What Open Verifies
 
 Open first constructs the SDK query, performs its bounded initialize exchange,
@@ -713,15 +744,6 @@ with the issued binding then returns
 successor host work. Consumers selecting that concrete host can rule out
 registered resume before open. The prepared API offers no pre-open eligibility
 query. [Local supervisor proof](../knowledge/operations/claude-agent-sdk-trusted-boundary.md#registered-resume-under-local-process-supervision)
-
-For a draft and revision on ordinary macOS, keep one prepared restricted
-session open. Request a text proposal, let the turn finish, then submit the
-revision as the next turn on the same handle. Present the revised text for
-review. This flow can omit registered tools and persistence. A proposal is
-assistant text. Applying it through a registered action requires fresh host
-approval for the exact call and verified live-turn provenance at the effect
-boundary. The isolated turn proofs are feasibility evidence for that
-provenance. [Continuing-session limits](../knowledge/operations/claude-agent-sdk-trusted-boundary.md#continuing-session-draft-and-revision)
 
 Resume derives `cwd` only from the current host-resolved working-resource
 lease. The sidecar checks the first-party backend through `accountInfo()`.
@@ -1169,6 +1191,66 @@ those counts or from the result's model/window maximum.
 
 Frozen declaration source and the field-by-field boundary are retained in
 [Research 368](../research/368-claude-agent-sdk-usage-and-context-evidence.md).
+
+## Adoption From v0.7.0
+
+| Source | Consumer change |
+| --- | --- |
+| [v0.7.0](../releases/0.7.0.md) | Select the SDK/native pair with `ClaudeAgentSdkPackageNativePair::from_package_version` or `from_versions`. Registered-tool wiring accepts the courier service port. |
+| [v0.10.0](../releases/0.10.0.md) | Use `claude-agent.sdk` for Claude. The generic Claude ACP route is gone, and the direct Claude Code routes were cut earlier. The tag qualifies the SDK/native pair through `0.3.337` / `2.1.337` with named gaps. |
+| Current source | Explicitly select `0.3.337` / `2.1.337` and `with_incremental_text()` for the tested continuing text path. Ship the matching sidecar with the consumer's source revision. Adoption from a release needs a future source tag that includes this API and asset. |
+
+Each opened provider session owns its conversation. Keep the same open
+handle for in-memory revision. To retain provider state after close, select
+persistence before open and retain the exact plan-bound resume binding
+issued by that session. Opening a fresh session or changing providers
+starts an independent conversation. The local supervisor cannot retire
+an opted-in registered session for same-host resume. Replay, fork and
+provider-session management are outside this route. See
+[Resume And Session Listing](#resume-and-session-listing).
+
+### Draft authoring with repo skills and a verifier
+
+A text draft and revision can be reviewed in the app. An authoring flow also
+needs a verified draft artifact. A candidate is one continuing query with
+admitted repo instructions and passive skills, a disposable writable draft
+workspace, and a host-owned verifier with a fixed executable, arguments and
+cwd. Keep the live workspace and publication outside that boundary. Present
+the verified artifact and its diff for separate user acceptance before any
+apply or publication step. The isolated leased-checkout experiment exercised
+draft, revision and a fixed `check-draft` command on synthetic files.
+[Leased checkout evidence](../knowledge/operations/claude-agent-sdk-trusted-boundary.md#leased-checkout-experiment)
+
+The shipped restricted profile disables native settings and skills. Explicit
+selected-skill bundles carry resolved text and references. The isolated
+native projection proved repo instruction and skill discovery, and showed
+that native Skill and Read can skip the permission callback. Project hooks
+can run outside the tool gate, and the local working-resource lease gives a
+cwd without enforcing filesystem or process confinement. Before activating
+authoring, the host needs an immutable admitted instruction and skill
+projection, confinement of draft and verifier I/O to the disposable scope,
+and enforcement for native actions that bypass callbacks.
+[Native boundary evidence](../knowledge/operations/claude-agent-sdk-trusted-boundary.md#observations)
+
+For registered actions, #475 observed a runtime hook `prompt_id` that did
+not match the host prompt UUID. In #480, opening assistant tool blocks
+correlated with denied callbacks, but later blocks lacked the top-level
+prompt UUID and an indistinguishable late callback carried no effect
+authority. A tool block or proposal can be displayed on that evidence.
+Execution needs its own host-verifiable live-turn binding and fresh one-use
+approval for the exact call. These results cover the tested registered MCP
+path. Native tool admission has the separate callback and confinement limits
+above. Cancel or terminal must revoke pending authority at the effect and
+result boundaries. Before accepting a verified draft, the host needs to
+confirm that cancelled or late writers cannot change it. Text-frame
+isolation and root-only close do not establish that property.
+[Continuing action evidence](../knowledge/operations/claude-agent-sdk-trusted-boundary.md#tool-bearing-assistant-frames)
+
+Trusted activation also requires verified native plan auth before the first
+prompt, continuity during the query, and an original-account match before
+sending a resumed prompt. Those checks are still missing on the prepared
+path. The local text proof uses synthetic inputs and carries no activation
+authority. [Trusted workspace policy](#trusted-workspace-opt-in-policy)
 
 ## Normal Path
 

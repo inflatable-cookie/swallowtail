@@ -13,6 +13,8 @@ mod opt_in_resume;
 mod resume;
 #[cfg(unix)]
 mod resume_prerequisites;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(super) use resume_prerequisites::Workspace;
 
 use crate::host_id;
 use crate::sdk_support::{SdkFixtureHost, SdkScenario, cleanup_request, prepared_session};

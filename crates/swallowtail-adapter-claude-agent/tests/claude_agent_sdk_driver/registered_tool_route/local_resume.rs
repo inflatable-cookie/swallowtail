@@ -1,5 +1,6 @@
 //! Registered resume with the ordinary local process supervisor.
 
+use super::super::local_sidecar::with_sidecar;
 use super::opt_in_resume::opt_in_profile;
 use super::resume_prerequisites::Workspace;
 use super::{CountingDispatcher, courier_binary, preparation_for, start_registered_turn};
@@ -9,17 +10,16 @@ use crate::sdk_support::{
     turn_request,
 };
 use futures_executor::block_on;
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use swallowtail_adapter_claude_agent::sdk::{
-    CLAUDE_AGENT_SDK_SIDECAR_SOURCE, ClaudeAgentSdkPackageNativePair,
-    prepare_claude_agent_sdk_session,
+    ClaudeAgentSdkPackageNativePair, prepare_claude_agent_sdk_session,
 };
-use swallowtail_host_local::{LocalExecutableLaunch, LocalProcessHost, LocalProcessLimits};
+use swallowtail_host_local::{LocalProcessHost, LocalProcessLimits};
 use swallowtail_runtime::{
     CleanupOutcome, Deadline, EnvironmentRef, ExecutableRef, InteractiveSessionHandle, ProcessExit,
     ProcessTreeCompletion, RequestId, RuntimeTurnId, SessionCleanupRequest, SessionOptions,
@@ -53,7 +53,8 @@ fn local_supervisor_root_completion_cannot_retire_registered_session() {
         .with_registered_tool_dispatcher(Arc::new(CountingDispatcher {
             calls: Arc::clone(&calls),
         }));
-    let local = with_sidecar(local, &root).build_services(host.clone());
+    let local =
+        with_sidecar(local, &root, SDK_VERSION, "registered-resume").build_services(host.clone());
     let workspace = Arc::new(Workspace::observing(
         Arc::clone(local.process_host()),
         workspace_root,
@@ -192,69 +193,4 @@ fn local_supervisor_root_completion_cannot_retire_registered_session() {
     assert_eq!(local.registered_tool_lease_count(), 0);
     assert_eq!(local.operation_bridge_listener_count(), 0);
     local.shutdown_task_reapers().unwrap();
-}
-
-fn with_sidecar(
-    builder: swallowtail_host_local::LocalProcessHostBuilder,
-    root: &Path,
-) -> swallowtail_host_local::LocalProcessHostBuilder {
-    let node = node_executable();
-    let entry = root.join("sidecar.mjs");
-    fs::write(&entry, CLAUDE_AGENT_SDK_SIDECAR_SOURCE).unwrap();
-    let sdk = root.join("fake-sdk.mjs");
-    fs::write(
-        &sdk,
-        include_str!("../../sidecar_asset_support/fake-sdk.mjs"),
-    )
-    .unwrap();
-    fs::write(
-        root.join("package.json"),
-        json!({"name": "@anthropic-ai/claude-agent-sdk", "version": SDK_VERSION}).to_string(),
-    )
-    .unwrap();
-    let manifest = root.join("manifest.json");
-    fs::write(&manifest, br#"{"version":"2.1.356"}"#).unwrap();
-
-    builder
-        .approve_executable_launch(
-            ExecutableRef::new("claude-agent-sdk.fixture.launch-recipe").unwrap(),
-            LocalExecutableLaunch::interpreted_script(&node, entry),
-        )
-        .approve_environment(
-            EnvironmentRef::new("claude-agent-sdk.fixture.environment").unwrap(),
-            [
-                (
-                    "CLAUDE_AGENT_SDK_SIDECAR_SDK_MODULE".into(),
-                    sdk.into_os_string(),
-                ),
-                (
-                    "CLAUDE_AGENT_SDK_SIDECAR_NATIVE_BINARY".into(),
-                    node.into_os_string(),
-                ),
-                (
-                    "CLAUDE_AGENT_SDK_SIDECAR_MANIFEST".into(),
-                    manifest.into_os_string(),
-                ),
-                (
-                    "FAKE_SDK_OBSERVATIONS".into(),
-                    root.join("observations.json").into_os_string(),
-                ),
-                ("FAKE_SDK_SCENARIO".into(), "registered-resume".into()),
-            ],
-        )
-}
-
-fn node_executable() -> PathBuf {
-    let node =
-        std::env::var_os("SWALLOWTAIL_CLAUDE_AGENT_SDK_NODE").unwrap_or_else(|| "node".into());
-    let path = Path::new(&node);
-    if path.components().count() > 1 {
-        return path.canonicalize().expect("configured Node executable");
-    }
-    std::env::split_paths(&std::env::var_os("PATH").expect("driver PATH"))
-        .map(|directory| directory.join(&node))
-        .find(|candidate| candidate.is_file())
-        .expect("Node executable on PATH")
-        .canonicalize()
-        .unwrap()
 }

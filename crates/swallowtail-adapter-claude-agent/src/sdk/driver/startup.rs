@@ -13,7 +13,7 @@ use crate::sdk::profile::{
 use crate::sdk::selected_skill::render_bundle;
 use crate::sdk::selection::{
     CLAUDE_AGENT_SDK_NATIVE_AXIS, CLAUDE_AGENT_SDK_NODE_AXIS, CLAUDE_AGENT_SDK_PACKAGE_AXIS,
-    CLAUDE_AGENT_SDK_WIRE_AXIS, INCREMENTAL_TEXT, TRUSTED_PROJECT,
+    CLAUDE_AGENT_SDK_WIRE_AXIS, INCREMENTAL_TEXT_V1, TRUSTED_PROJECT_V1,
 };
 use crate::sdk::wire::ClaudeAgentSdkCommand;
 use crate::sdk::{CLAUDE_AGENT_SDK_BEHAVIOR, CLAUDE_AGENT_SDK_PACKAGE, CLAUDE_AGENT_SDK_WIRE};
@@ -517,11 +517,11 @@ fn extension_fields(
     [
         (
             "sidecarExtension",
-            profile.incremental_text.then_some(INCREMENTAL_TEXT.version),
+            profile.incremental_text.then_some(INCREMENTAL_TEXT_V1),
         ),
         (
             "trustedProject",
-            profile.trusted_project.then_some(TRUSTED_PROJECT.version),
+            profile.trusted_project.then_some(TRUSTED_PROJECT_V1),
         ),
     ]
 }

@@ -572,55 +572,57 @@ pub fn claude_agent_sdk_wire_claim() -> InterfaceCompatibilityClaim {
     )
 }
 
-pub(super) const INCREMENTAL_TEXT: ExtensionIdentity = ExtensionIdentity {
-    axis: "claude-agent.sdk.sidecar-extension",
-    version: "claude-agent.sdk.incremental-text-v1",
-    claim_id: "claude-agent.sdk.sidecar-extension-v1",
-};
+pub(super) const INCREMENTAL_TEXT_V1: &str = "claude-agent.sdk.incremental-text-v1";
+pub(super) const TRUSTED_PROJECT_V1: &str = "claude-agent.sdk.trusted-project-v1";
 
-pub(super) const TRUSTED_PROJECT: ExtensionIdentity = ExtensionIdentity {
-    axis: "claude-agent.sdk.trusted-project-extension",
-    version: "claude-agent.sdk.trusted-project-v1",
-    claim_id: "claude-agent.sdk.trusted-project-v1",
-};
+#[expect(clippy::expect_used, reason = "static extension identity")]
+pub(super) fn incremental_text() -> ExtensionIdentity {
+    ExtensionIdentity {
+        axis: InterfaceVersionAxis::new("claude-agent.sdk.sidecar-extension")
+            .expect("static extension axis"),
+        version: InterfaceVersion::new(INCREMENTAL_TEXT_V1).expect("static extension version"),
+        claim_id: "claude-agent.sdk.sidecar-extension-v1",
+    }
+}
+
+#[expect(clippy::expect_used, reason = "static extension identity")]
+pub(super) fn trusted_project() -> ExtensionIdentity {
+    ExtensionIdentity {
+        axis: InterfaceVersionAxis::new("claude-agent.sdk.trusted-project-extension")
+            .expect("static extension axis"),
+        version: InterfaceVersion::new(TRUSTED_PROJECT_V1).expect("static extension version"),
+        claim_id: TRUSTED_PROJECT_V1,
+    }
+}
 
 pub(super) struct ExtensionIdentity {
-    axis: &'static str,
-    pub(super) version: &'static str,
+    axis: InterfaceVersionAxis,
+    version: InterfaceVersion,
     claim_id: &'static str,
 }
 
 impl ExtensionIdentity {
-    #[expect(clippy::expect_used, reason = "static extension identity")]
-    fn binding(&self) -> InterfaceVersionBinding {
-        InterfaceVersionBinding::new(
-            InterfaceVersionAxis::new(self.axis).expect("static extension axis"),
-            InterfaceVersion::new(self.version).expect("static extension version"),
-        )
-    }
-
     pub(super) fn bind(
-        &self,
+        self,
         descriptor: DriverDescriptor,
         versions: &mut Vec<InterfaceVersionBinding>,
     ) -> DriverDescriptor {
-        let binding = self.binding();
         let claim = claim(
             self.claim_id,
-            binding.axis().clone(),
+            self.axis.clone(),
             InterfaceVersionScheme::Opaque,
-            binding.version().clone(),
+            self.version.clone(),
         );
-        versions.push(binding);
+        versions.push(InterfaceVersionBinding::new(self.axis, self.version));
         descriptor.with_interface_compatibility(claim)
     }
 
     fn matches(&self, plan: &PreflightPlan, selected: bool, qualified_pair: bool) -> bool {
-        let expected = selected.then(|| self.binding());
         let actual = plan
             .interface_versions()
-            .find(|binding| binding.axis().as_str() == self.axis);
-        (!selected || qualified_pair) && actual == expected.as_ref()
+            .find(|binding| binding.axis() == &self.axis)
+            .map(InterfaceVersionBinding::version);
+        (!selected || qualified_pair) && actual == selected.then_some(&self.version)
     }
 }
 
@@ -677,13 +679,13 @@ pub(crate) fn validate_claude_agent_sdk_plan_versions(
         ));
     }
     let qualified_pair = extension_pair(package.version().as_str(), native.version().as_str());
-    if !INCREMENTAL_TEXT.matches(plan, profile.incremental_text, qualified_pair) {
+    if !incremental_text().matches(plan, profile.incremental_text, qualified_pair) {
         return Err(failure(
             "swallowtail.claude-agent.sdk.version_incompatible",
             "Claude Agent SDK incremental text requires the bound sidecar extension and exact package/native pair",
         ));
     }
-    if !TRUSTED_PROJECT.matches(plan, profile.trusted_project, qualified_pair) {
+    if !trusted_project().matches(plan, profile.trusted_project, qualified_pair) {
         return Err(failure(
             "swallowtail.claude-agent.sdk.version_incompatible",
             "Claude Agent SDK trusted-project selection requires the bound sidecar extension and exact package/native pair",

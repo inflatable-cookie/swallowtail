@@ -3,10 +3,10 @@
 
 use super::super::driver::{ACCESS_NAMESPACE, ENDPOINT_AUDIENCE};
 use super::super::selection::{
-    INCREMENTAL_TEXT, TRUSTED_PROJECT, claude_agent_sdk_native_binding,
-    claude_agent_sdk_node_binding, claude_agent_sdk_package_binding,
-    claude_agent_sdk_sidecar_binding, claude_agent_sdk_wire_binding, extension_pair,
-    preparation_pair_is_qualified,
+    claude_agent_sdk_native_binding, claude_agent_sdk_node_binding,
+    claude_agent_sdk_package_binding, claude_agent_sdk_sidecar_binding,
+    claude_agent_sdk_wire_binding, extension_pair, incremental_text, preparation_pair_is_qualified,
+    trusted_project,
 };
 use super::super::{
     CLAUDE_AGENT_SDK_NODE_RUNTIME, CLAUDE_AGENT_SDK_SIDECAR_SOURCE_TAG, CLAUDE_AGENT_SDK_WIRE,
@@ -144,10 +144,10 @@ pub(super) fn prepare(
     let (configuration_posture, rpc_policy) = input.profile.configuration_policy();
     let mut descriptor = super::super::claude_agent_sdk_descriptor();
     if input.profile.incremental_text {
-        descriptor = INCREMENTAL_TEXT.bind(descriptor, &mut versions);
+        descriptor = incremental_text().bind(descriptor, &mut versions);
     }
     if input.profile.trusted_project {
-        descriptor = TRUSTED_PROJECT.bind(descriptor, &mut versions);
+        descriptor = trusted_project().bind(descriptor, &mut versions);
     }
     let instance = ConfiguredInstanceBuilder {
         id: input.instance_id.clone(),

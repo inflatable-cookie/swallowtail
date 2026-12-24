@@ -206,8 +206,11 @@ fn spawn_cooperative_child_and_hold() {
         .arg("30")
         .spawn()
         .expect("fixture spawns a cooperative child");
-    std::fs::write("cooperative-child.pid", child.id().to_string())
-        .expect("fixture records cooperative child pid");
+    let pid_text = child.id().to_string();
+    std::fs::write("cooperative-child.pid.tmp", &pid_text)
+        .expect("fixture stages cooperative child pid");
+    std::fs::rename("cooperative-child.pid.tmp", "cooperative-child.pid")
+        .expect("fixture publishes cooperative child pid");
     hold_forever();
 }
 

@@ -357,9 +357,16 @@ fn watcher_cleanup_stops_cooperative_child_processes() {
         );
         std::thread::sleep(Duration::from_millis(10));
     };
+    let initial = query_process(pid)
+        .expect("ps observation succeeds before watcher cleanup")
+        .expect("cooperative child is present before watcher cleanup");
     assert!(
-        process_is_alive(pid),
-        "cooperative child is live before watcher cleanup"
+        !initial.is_zombie(),
+        "cooperative child must be live before watcher cleanup: {initial:?}"
+    );
+    assert!(
+        initial.command.ends_with("sleep"),
+        "cooperative child identity must be sleep before watcher cleanup: {initial:?}"
     );
 
     let (snapshots, cleanup) =
@@ -367,17 +374,333 @@ fn watcher_cleanup_stops_cooperative_child_processes() {
             .expect("watcher cleanup joins the managed process group");
     assert_eq!(cleanup, CleanupOutcome::Clean);
     assert_eq!(snapshots[0].phase(), WatcherLifecyclePhase::Joined);
+    await_cooperative_child_stopped(&initial, Duration::from_secs(2))
+        .expect("cooperative child is stopped with the owned process group");
+}
+
+#[cfg(unix)]
+#[test]
+fn cooperative_child_observation_distinguishes_live_zombie_reused_and_errors() {
+    use nix::sys::signal::{Signal, kill};
+    use nix::unistd::Pid;
+    use std::process::{Child, Command, Stdio};
+    use std::time::{Duration, Instant};
+
+    struct ChildGuard(Option<Child>);
+
+    impl Drop for ChildGuard {
+        fn drop(&mut self) {
+            if let Some(mut child) = self.0.take() {
+                if let Ok(pid) = i32::try_from(child.id()) {
+                    let _ = kill(Pid::from_raw(pid), Signal::SIGKILL);
+                }
+                let _ = child.wait();
+            }
+        }
+    }
+
+    // Negative control: a genuinely live child stays LiveSameChild and fails
+    // bounded teardown with diagnostic details.
+    let live_guard = ChildGuard(Some(
+        Command::new("/bin/sleep")
+            .arg("30")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("live control child starts"),
+    ));
+    let live_pid = live_guard.0.as_ref().expect("live control child").id();
+    let live_initial = query_process(live_pid)
+        .expect("live control query succeeds")
+        .expect("live control child is present");
+    match observe_cooperative_child(&live_initial).expect("live control observation succeeds") {
+        ChildObservation::LiveSameChild(observed) => {
+            assert!(
+                observed.matches_identity(&live_initial) && !observed.is_zombie(),
+                "live control identity must match: expected={live_initial:?}, observed={observed:?}"
+            );
+        }
+        other => panic!("expected LiveSameChild for live control, got {other:?}"),
+    }
+    let live_error = await_cooperative_child_stopped(&live_initial, Duration::from_millis(80))
+        .expect_err("genuinely live child must fail bounded teardown");
     assert!(
-        !process_is_alive(pid),
-        "cooperative child is stopped with the owned process group"
+        live_error.message.contains(&live_pid.to_string())
+            && live_error.message.contains("remained live"),
+        "failure diagnostic must report the live child: {live_error:?}"
+    );
+
+    // PID-reuse / identity-mismatch control: a live process at the same PID
+    // with a different PGID or start time is classified as PidReused, not live.
+    let mismatched_expected = ObservedProcess {
+        pgid: live_initial.pgid.wrapping_add(1),
+        ..live_initial.clone()
+    };
+    match observe_cooperative_child(&mismatched_expected)
+        .expect("mismatched identity observation succeeds")
+    {
+        ChildObservation::PidReused(observed) => {
+            assert!(
+                observed.matches_identity(&live_initial),
+                "reused control must return the live process: expected={live_initial:?}, observed={observed:?}"
+            );
+        }
+        other => panic!("expected PidReused for mismatched identity, got {other:?}"),
+    }
+    drop(live_guard);
+
+    // Exited unreaped PID (zombie) control: a zombie is classified as
+    // ExitedZombie (not live) and succeeds immediately, then becomes Absent
+    // once reaped.
+    let mut zombie_guard = ChildGuard(Some(
+        Command::new("/usr/bin/true")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("zombie control child starts"),
+    ));
+    let zombie_pid = zombie_guard.0.as_ref().expect("zombie control child").id();
+    let zombie_deadline = Instant::now() + Duration::from_secs(2);
+    let zombie_record = loop {
+        if let Some(record) = query_process(zombie_pid).expect("zombie query succeeds")
+            && record.is_zombie()
+        {
+            break record;
+        }
+        assert!(
+            Instant::now() < zombie_deadline,
+            "zombie control child {zombie_pid} did not enter zombie state"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    let zombie_expected = ObservedProcess {
+        stat: "S".to_owned(),
+        command: "/bin/sleep".to_owned(),
+        ..zombie_record.clone()
+    };
+    match observe_cooperative_child(&zombie_expected).expect("zombie observation succeeds") {
+        ChildObservation::ExitedZombie(observed) => {
+            assert_eq!(observed.pid, zombie_pid);
+            assert!(observed.is_zombie());
+        }
+        other => panic!("expected ExitedZombie for zombie control, got {other:?}"),
+    }
+    match await_cooperative_child_stopped(&zombie_expected, Duration::from_millis(100))
+        .expect("zombie satisfies cooperative child teardown")
+    {
+        ChildObservation::ExitedZombie(observed) => {
+            assert_eq!(observed.pid, zombie_pid);
+            assert!(observed.is_zombie());
+        }
+        other => panic!("expected ExitedZombie from bounded teardown, got {other:?}"),
+    }
+    zombie_guard
+        .0
+        .take()
+        .expect("zombie control child")
+        .wait()
+        .expect("zombie control child reaps");
+    assert_eq!(
+        observe_cooperative_child(&zombie_expected).expect("reaped observation succeeds"),
+        ChildObservation::Absent
+    );
+
+    // Observation error control: a failing ps invocation is an error, never
+    // silently treated as process disappearance.
+    let missing_binary = query_process_with("/nonexistent/swallowtail-ps", std::process::id())
+        .expect_err("missing ps binary must return an observation error");
+    assert!(
+        missing_binary.message.contains("failed to invoke"),
+        "observation error diagnostic must report spawn failure: {missing_binary:?}"
+    );
+    let malformed = parse_ps_row("12345 1 1 S+ incomplete")
+        .expect_err("malformed ps row must return an observation error");
+    assert!(
+        malformed.message.contains("missing expected columns"),
+        "malformed row diagnostic must explain parse failure: {malformed:?}"
     );
 }
 
 #[cfg(unix)]
-fn process_is_alive(pid: u32) -> bool {
-    std::process::Command::new("/bin/ps")
-        .args(["-p", &pid.to_string(), "-o", "pid="])
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct ObservedProcess {
+    pid: u32,
+    ppid: u32,
+    pgid: u32,
+    stat: String,
+    lstart: String,
+    command: String,
+}
+
+#[cfg(unix)]
+impl ObservedProcess {
+    fn is_zombie(&self) -> bool {
+        self.stat.starts_with('Z')
+    }
+
+    fn matches_identity(&self, expected: &Self) -> bool {
+        self.pid == expected.pid
+            && self.pgid == expected.pgid
+            && self.lstart == expected.lstart
+            && self.command == expected.command
+    }
+}
+
+#[cfg(unix)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum ChildObservation {
+    Absent,
+    ExitedZombie(ObservedProcess),
+    PidReused(ObservedProcess),
+    LiveSameChild(ObservedProcess),
+}
+
+#[cfg(unix)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct ProcessObservationError {
+    message: String,
+}
+
+#[cfg(unix)]
+impl ProcessObservationError {
+    fn new(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+        }
+    }
+}
+
+#[cfg(unix)]
+fn query_process(pid: u32) -> Result<Option<ObservedProcess>, ProcessObservationError> {
+    query_process_with("/bin/ps", pid)
+}
+
+#[cfg(unix)]
+fn query_process_with(
+    ps_binary: &str,
+    pid: u32,
+) -> Result<Option<ObservedProcess>, ProcessObservationError> {
+    let output = std::process::Command::new(ps_binary)
+        .env("LC_ALL", "C")
+        .args([
+            "-p",
+            &pid.to_string(),
+            "-o",
+            "pid=,ppid=,pgid=,stat=,lstart=,comm=",
+        ])
         .output()
-        .map(|output| output.status.success() && !output.stdout.iter().all(u8::is_ascii_whitespace))
-        .unwrap_or(false)
+        .map_err(|error| {
+            ProcessObservationError::new(format!(
+                "failed to invoke {ps_binary} for pid {pid}: {error}"
+            ))
+        })?;
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    if output.status.success() {
+        return parse_ps_row(&stdout).map(Some);
+    }
+    if output.status.code() == Some(1) && stdout.trim().is_empty() && stderr.trim().is_empty() {
+        return Ok(None);
+    }
+    Err(ProcessObservationError::new(format!(
+        "{ps_binary} -p {pid} failed with status {:?} (stdout={:?}, stderr={:?})",
+        output.status.code(),
+        stdout.trim(),
+        stderr.trim()
+    )))
+}
+
+#[cfg(unix)]
+fn parse_ps_row(stdout: &str) -> Result<ObservedProcess, ProcessObservationError> {
+    let mut lines = stdout
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty());
+    let Some(line) = lines.next() else {
+        return Err(ProcessObservationError::new(
+            "ps succeeded without emitting a process row",
+        ));
+    };
+    if lines.next().is_some() {
+        return Err(ProcessObservationError::new(format!(
+            "ps emitted multiple rows for a single pid: {stdout:?}"
+        )));
+    }
+    let mut rest = line;
+    let mut fields = Vec::with_capacity(9);
+    for _ in 0..9 {
+        rest = rest.trim_start();
+        let Some(end) = rest.find(char::is_whitespace) else {
+            return Err(ProcessObservationError::new(format!(
+                "ps row missing expected columns: {line:?}"
+            )));
+        };
+        fields.push(&rest[..end]);
+        rest = &rest[end..];
+    }
+    let command = rest.trim();
+    if command.is_empty() {
+        return Err(ProcessObservationError::new(format!(
+            "ps row missing command column: {line:?}"
+        )));
+    }
+    let pid = fields[0].parse::<u32>().map_err(|error| {
+        ProcessObservationError::new(format!("invalid ps pid {:?}: {error}", fields[0]))
+    })?;
+    let ppid = fields[1].parse::<u32>().map_err(|error| {
+        ProcessObservationError::new(format!("invalid ps ppid {:?}: {error}", fields[1]))
+    })?;
+    let pgid = fields[2].parse::<u32>().map_err(|error| {
+        ProcessObservationError::new(format!("invalid ps pgid {:?}: {error}", fields[2]))
+    })?;
+    Ok(ObservedProcess {
+        pid,
+        ppid,
+        pgid,
+        stat: fields[3].to_owned(),
+        lstart: fields[4..9].join(" "),
+        command: command.to_owned(),
+    })
+}
+
+#[cfg(unix)]
+fn observe_cooperative_child(
+    expected: &ObservedProcess,
+) -> Result<ChildObservation, ProcessObservationError> {
+    match query_process(expected.pid)? {
+        None => Ok(ChildObservation::Absent),
+        Some(record) if record.is_zombie() => Ok(ChildObservation::ExitedZombie(record)),
+        Some(record) if !record.matches_identity(expected) => {
+            Ok(ChildObservation::PidReused(record))
+        }
+        Some(record) => Ok(ChildObservation::LiveSameChild(record)),
+    }
+}
+
+#[cfg(unix)]
+fn await_cooperative_child_stopped(
+    expected: &ObservedProcess,
+    bound: Duration,
+) -> Result<ChildObservation, ProcessObservationError> {
+    let started = std::time::Instant::now();
+    let deadline = started + bound;
+    let mut polls = 0_u32;
+    loop {
+        polls = polls.saturating_add(1);
+        match observe_cooperative_child(expected)? {
+            ChildObservation::LiveSameChild(record) => {
+                if std::time::Instant::now() >= deadline {
+                    return Err(ProcessObservationError::new(format!(
+                        "cooperative child {} remained live after {:?} ({polls} polls); expected={expected:?}, observed={record:?}",
+                        expected.pid,
+                        started.elapsed()
+                    )));
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            stopped => return Ok(stopped),
+        }
+    }
 }

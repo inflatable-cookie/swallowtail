@@ -809,3 +809,73 @@ post-terminal hook, stdio, and allow refusals.
   disposable hosted loopback workflow (`sdk240-trusted-native.yml`). Scripted
   loopback requests remain explicitly separated from SDK observations. No
   production code, public API, activation, cleanup, or consumer policy changed.
+
+#### Tool-bearing assistant frames
+
+Task 480 extends the #475 fixture with an opening tool block and a second
+tool block after the first refusal on each of two prompts. Both rounds
+use the same canonical input. The endpoint sends its own distinct UUID
+in both response-envelope fields, `user_message_uuid` and
+`user_message_uuids`. Each host submission independently mints its UUID.
+The original #475 observation above and the paired reruns at
+`cedff77ef9440725cf22b17217c8911a6a8698ab` are the baseline.
+Both archives contain the direct-hook `prompt_id` / `unknown_prompt_uuid`
+refusal and the same frozen declaration digest.
+[Linux](https://github.com/inflatable-cookie/swallowtail/actions/runs/51496922509/job/159145942223)
+[macOS](https://github.com/inflatable-cookie/swallowtail/actions/runs/51496922509/job/159145942663)
+
+| #475 archive | Artifact | Verified SHA-256 |
+| --- | --- | --- |
+| Linux x64 | `17731184416` | `591e36bafe43de6a840f0aaaf85f9a6fe89bed8ee2e35e4202fcde07026eff77` |
+| macOS arm64 | `17733020342` | `d7325c414a594d91d46721402f07459adca95d943d3d8dd7a3be91cbd25f9dc9` |
+
+The receipt compares a complete `message.content[index]` tool block with the
+raw `hook_callback` and SDK `PreToolUse` callback by session, tool ID, tool
+name and canonical input digest. It records the block index, UUID digests,
+endpoint UUID paths and replay status on
+native stdout and the SDK iterator separately. The hook samples host
+visibility at entry and before return. A 250 ms observation timer expires
+independently of the stream and the hook always returns deny. Later frames, including
+text frames and tool frames without a prompt UUID, remain in the receipt.
+The direct-hook check uses the #475 refusal rules without creating an
+admission. The synthetic direct-hook control that reaches the host decision
+boundary also receives a denial. The fixture asserts zero effects.
+
+**Frozen Linux x64 observation.** Hosted checkout
+`b69756b99e0700346ed10c054e20b19bfe4f3ffd` ran SDK `0.3.337` and native
+`2.1.337` with the same wrapper, binary and declaration digests as the
+#475 Linux rerun. Artifact `17731689657` has verified SHA-256
+`af9566c6194e8b1479b8ab2e01a0aac2f5fe0a49a4e504007c2ace903dbcc677`.
+[Hosted Linux job](https://github.com/inflatable-cookie/swallowtail/actions/runs/51499796608/job/159155349735)
+
+- On both prompts, the complete opening `tool_use` block was visible at
+  index 0 on native stdout and the SDK iterator before the matching raw
+  `hook_callback` and SDK `PreToolUse` entry. The ID, tool name and canonical
+  input matched in all three surfaces. Top-level `user_message_uuid` and
+  `user_message_uuids[0]` carried the corresponding host stdin UUID.
+- Both later tool blocks matched their callbacks before hook entry and
+  carried neither top-level prompt UUID field. The final text frames also
+  lacked the fields. The endpoint's competing UUID survived under
+  `message.user_message_uuid` and `message.user_message_uuids[0]` on
+  every assistant frame. It never supplied the top-level value.
+- The frozen `SDKAssistantMessage` declaration includes `message`,
+  `uuid`, `session_id`, `parent_tool_use_id` and both prompt UUID fields.
+  It has no `isReplay` field. Each prompt's runtime `prompt_id` matched
+  between `UserPromptSubmit` and both `PreToolUse` calls without matching
+  the host UUID. All four hooks returned deny with `unknown_prompt_uuid`.
+  There were zero admissions, stdio tool calls, effects or persistence files.
+
+**Owned synthetic controls.** A legitimate successor callback and a
+delayed prior callback with the same tool ID, name and arguments produce
+identical host observations when the prior frame is missing. Adding an
+observed prior block with the same ID makes the visible join ambiguous.
+The controls also cover duplicate blocks and UUID references, conflicting
+UUID fields, cross-session frames, revocation, interruption, replay,
+child frames, late delivery, and UUID echoes inside the message.
+
+**Support boundary.** Even a unique, timely top-level block can provide
+stream-level correlation only. A causal link requires the hook itself
+to carry provider-bound host prompt identity or a provider-minted
+per-invocation identifier shared with that frame under a documented
+uniqueness and lifetime guarantee. The synthetic controls establish
+this limit independently of the frozen runtime's delivery order.

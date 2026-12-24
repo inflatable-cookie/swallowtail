@@ -358,6 +358,8 @@ class Peer(http.server.BaseHTTPRequestHandler):
             "stop_sequence": None,
             "usage": {"input_tokens": 16, "output_tokens": 4},
         }
+        if scripted_reply is PROMPT_PROVENANCE.reply:
+            message.update(PROMPT_PROVENANCE.ENDPOINT_UUID_FIELDS)
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
@@ -627,6 +629,9 @@ def case(
             environment.update(workspace_environment)
             command += [str(sdk), str(native)]
     if prompt_provenance_mode:
+        environment["SWALLOWTAIL_PROVENANCE_ENDPOINT_UUID"] = (
+            PROMPT_PROVENANCE.ENDPOINT_UUID
+        )
         command = [
             str(node),
             str(ROOT / "scripts/claude-agent-sdk-trusted-prompt-provenance-proof.mjs"),

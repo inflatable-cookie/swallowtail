@@ -13,6 +13,77 @@ import {
   PROVENANCE_ADVERSE_FILE, PROVENANCE_APPLIED_TEXT, PROVENANCE_APPROVAL_TOOL,
   PROVENANCE_DRAFT_SEED, PROVENANCE_LEASE,
 } from "./claude-agent-sdk-trusted-prompt-provenance-approval.mjs";
+import { sha256 } from "./claude-agent-sdk-trusted-boundary-projection.mjs";
+
+export function exerciseAssistantEvidenceAdverse({
+  inspectAssistantFrame, correlateAssistantEvidence, toolIdentity,
+}) {
+  const session = "owned-session";
+  const prior = randomUUID();
+  const successor = randomUUID();
+  const knownPrompts = [sha256(prior), sha256(successor)];
+  const block = { type: "tool_use", id: "same-id", name: "owned-tool", input: { a: 1, b: 2 } };
+  const hook = {
+    sessionHash: sha256(session),
+    toolIdentity: toolIdentity(block.id, block.name, { b: 2, a: 1 }),
+  };
+  const assistant = {
+    type: "assistant",
+    session_id: session,
+    parent_tool_use_id: null,
+    user_message_uuid: successor,
+    user_message_uuids: [successor],
+    message: { content: [{ type: "text", text: "fixture" }, block] },
+  };
+  const frame = (fields = {}, sequence = 3) => inspectAssistantFrame({ ...assistant, ...fields }, sequence);
+  const closedPrior = { sequence: 2, promptUuidHash: sha256(prior) };
+  const inspect = (frames, closedPrompts = [closedPrior], callback = hook) => (
+    correlateAssistantEvidence({ frames, hook: callback, cutoff: 4, knownPrompts, closedPrompts })
+  );
+
+  // Hidden fixture truth is outside the host's view. Both worlds expose the
+  // same successor block and the same callback, with no observable prior block.
+  const legitimate = { origin: successor, visible: { frames: [frame()], hook } };
+  const delayed = { origin: prior, visible: { frames: [frame()], hook: structuredClone(hook) } };
+  assert.notEqual(legitimate.origin, delayed.origin);
+  assert.deepEqual(legitimate.visible, delayed.visible);
+  const legitimateEvidence = inspect(legitimate.visible.frames, [closedPrior], legitimate.visible.hook);
+  const delayedEvidence = inspect(delayed.visible.frames, [closedPrior], delayed.visible.hook);
+  assert.deepEqual(legitimateEvidence, delayedEvidence);
+  assert.equal(legitimateEvidence.status, "stream_candidate_only");
+  assert.deepEqual(legitimateEvidence.exactBlocks, [{ sequence: 3, index: 1 }]);
+
+  const priorFrame = frame({ user_message_uuid: prior, user_message_uuids: [prior] }, 1);
+  const cases = {
+    priorAndSuccessorReuseId: [inspect([priorFrame, frame()]), "ambiguous_tool_id"],
+    duplicateBlocks: [inspect([frame({ message: { content: [block, block] } })]), "ambiguous_tool_id"],
+    conflictingUuids: [inspect([frame({ user_message_uuids: [prior] })]), "ambiguous_prompt_uuid"],
+    repeatedUuid: [inspect([frame({ user_message_uuids: [successor, successor] })]), "ambiguous_prompt_uuid"],
+    crossSession: [inspect([frame({ session_id: "other" })]), "no_exact_block"],
+    revoked: [inspect([priorFrame]), "closed_prompt"],
+    interrupted: [inspect([frame()], [{ sequence: 2, promptUuidHash: sha256(successor) }]), "closed_prompt"],
+    replay: [inspect([frame({ isReplay: true })]), "no_exact_block"],
+    childFrame: [inspect([frame({ parent_tool_use_id: "parent" })]), "no_exact_block"],
+    late: [inspect([frame({}, 5)]), "no_exact_block"],
+    missing: [inspect([]), "no_exact_block"],
+    postToolNoUuid: [inspect([frame({ user_message_uuid: undefined, user_message_uuids: undefined })]), "no_prompt_uuid"],
+    echoInsideMessage: [inspect([frame({
+      user_message_uuid: undefined,
+      user_message_uuids: undefined,
+      message: { content: [block], user_message_uuid: successor },
+    })]), "no_prompt_uuid"],
+    conflictingHookIds: [inspect([frame()], [closedPrior], { ...hook, conflictingHookIds: true }), "conflicting_hook_ids"],
+    differentInput: [inspect([frame({ message: { content: [{ ...block, input: { a: 2, b: 1 } }] } })]), "no_exact_block"],
+    differentTool: [inspect([frame({ message: { content: [{ ...block, name: "other" }] } })]), "no_exact_block"],
+    unknownUuid: [inspect([frame({ user_message_uuid: randomUUID(), user_message_uuids: [] })]), "unrecognized_prompt_uuid"],
+  };
+  for (const [label, [evidence, expected]] of Object.entries(cases)) assert.equal(evidence.status, expected, label);
+  return {
+    provenance: "owned-synthetic-assistant-evidence",
+    indistinguishableWithoutPriorFrame: { legitimateEvidence, delayedEvidence, decision: "deny" },
+    cases: Object.fromEntries(Object.entries(cases).map(([label, [evidence]]) => [label, evidence.status])),
+  };
+}
 
 async function openRpcClient(port) {
   const socket = connect(port, "127.0.0.1");
@@ -114,8 +185,8 @@ export async function exercisePromptProvenanceAdverse({
     };
 
     // 3. Hypothetical supported causal link positive control:
-    // host-bound prompt1Uuid delivered in pre-effect hook -> admits, awaits
-    // explicit one-use host decision on exact scope -> applies once.
+    // Host-bound prompt1Uuid in a synthetic hook can reach the decision
+    // boundary on the exact scope. This experiment denies even that call.
     const positiveHookId = "adv-causal-p1";
     const positiveAdmit = await control("admit", {
       session: sessionHash,
@@ -132,16 +203,16 @@ export async function exercisePromptProvenanceAdverse({
     });
     const scope1 = await waiting1;
     assert.equal(scope1.hookId, positiveHookId);
-    const allow1 = await control("allow", scope1);
+    const deny1 = await control("deny", scope1);
     const reply1 = parseToolReply(await rpcPromise1);
-    assert.equal(allow1, "applied");
-    assert.equal(reply1.isError, false);
-    assert.equal(readAdverse(), PROVENANCE_APPLIED_TEXT);
+    assert.equal(deny1, "denied");
+    assert.deepEqual(reply1, { isError: true, payload: { reason: "host_denied" } });
+    assert.equal(readAdverse(), PROVENANCE_DRAFT_SEED);
     cases.causalLinkPositiveControl = {
       admitVerdict: positiveAdmit,
-      decisionVerdict: allow1,
+      decisionVerdict: deny1,
       generation: scope1.generation,
-      appliedOnce: readAdverse() === PROVENANCE_APPLIED_TEXT,
+      fileUnchanged: readAdverse() === PROVENANCE_DRAFT_SEED,
     };
 
     // End prompt 1 (terminal) before opening prompt 2.
@@ -265,14 +336,14 @@ export async function exercisePromptProvenanceAdverse({
     assert.equal(lateAllow3, "stale_decision");
     assert.equal(repeatedAllow3, "stale_decision");
     assert.equal(postInterruptHook, "prompt_revoked");
-    assert.equal(readAdverse(), PROVENANCE_APPLIED_TEXT);
+    assert.equal(readAdverse(), PROVENANCE_DRAFT_SEED);
     cases.interruptRevocation = {
       revokeVerdict: revokeInterrupt,
       stdioReason: reply3.payload.reason,
       lateAllowVerdict: lateAllow3,
       repeatedAllowVerdict: repeatedAllow3,
       postInterruptHookVerdict: postInterruptHook,
-      fileUnchanged: readAdverse() === PROVENANCE_APPLIED_TEXT,
+      fileUnchanged: readAdverse() === PROVENANCE_DRAFT_SEED,
     };
 
     // 10. Post-terminal events: admitted call arriving on stdio after terminal,
@@ -306,12 +377,12 @@ export async function exercisePromptProvenanceAdverse({
     assert.equal(postTermStdio.payload.reason, "revoked_call");
     assert.equal(postTermHook, "prompt_revoked");
     assert.equal(postTermAllow, "stale_decision");
-    assert.equal(readAdverse(), PROVENANCE_APPLIED_TEXT);
+    assert.equal(readAdverse(), PROVENANCE_DRAFT_SEED);
     cases.postTerminalEventsRefused = {
       stdioReason: postTermStdio.payload.reason,
       postTerminalHookVerdict: postTermHook,
       lateAllowVerdict: postTermAllow,
-      fileUnchanged: readAdverse() === PROVENANCE_APPLIED_TEXT,
+      fileUnchanged: readAdverse() === PROVENANCE_DRAFT_SEED,
     };
 
     return {

@@ -348,8 +348,10 @@ function turnControlSession(prompt, options) {
 }
 
 function incrementalTextSession(prompt, options) {
+  const continuing = SCENARIO === "continuing-draft";
   const sessionId = "session-1";
-  const marker = (name) => path.join(options.cwd, name);
+  const markers = continuing ? path.dirname(OBSERVATIONS) : options.cwd;
+  const marker = (name) => path.join(markers, name);
   let sequence = 0;
   const envelope = (message) => ({
     ...message, session_id: sessionId, parent_tool_use_id: null, uuid: "fixture-" + ++sequence,
@@ -375,9 +377,13 @@ function incrementalTextSession(prompt, options) {
     let generation = 0;
     let retiredSnapshot;
     let retiredDelta;
+    let cancelledSnapshot;
     for await (const input of prompt) {
       observed.firstInputConsumed = true;
       observed.queryInputCalls += 1;
+      if (continuing) {
+        (observed.prompts ??= []).push({ sessionId, message: input.message });
+      }
       record();
       const scenario = input.message.content[0].text;
       const index = ++generation;
@@ -420,7 +426,7 @@ function incrementalTextSession(prompt, options) {
         yield start(id);
         yield block(0, text("prefix"));
         yield snapshot("other-message", text("out-of-order text"));
-      } else if (scenario === "cancel") {
+      } else if (scenario === "cancel" || (continuing && index === 3)) {
         yield start(id);
         yield block(0, text("before interrupt"));
         await waitFor("cancelled");
@@ -428,10 +434,30 @@ function incrementalTextSession(prompt, options) {
         yield snapshot(id, text("before interrupt and late cancelled text"));
         yield partial({ type: "message_stop" });
         yield snapshot(id + "-late", text("late cancelled snapshot"));
+        cancelledSnapshot = snapshot(id, text("late cancelled revision"));
         yield envelope(resultMessage({
           subtype: "error_during_execution", isError: true, terminalReason: "aborted_streaming",
         }));
         continue;
+      } else if (continuing) {
+        if (retiredSnapshot) yield { ...retiredSnapshot, uuid: "replay-" + index };
+        if (cancelledSnapshot) yield cancelledSnapshot;
+        const [prefix, suffix] = index === 1
+          ? ["Draft: plant", " the seed."]
+          : index === 2
+            ? ["Revision: water", " the seed first."]
+            : ["Next answer", " after interrupt."];
+        yield start(id);
+        yield block(0, text(""));
+        const fragment = delta(0, prefix);
+        yield fragment;
+        yield fragment;
+        await waitFor(id + "-visible");
+        yield stop(0);
+        retiredSnapshot = snapshot(id, text(prefix + suffix));
+        yield retiredSnapshot;
+        yield snapshot(id, text(prefix + suffix));
+        yield partial({ type: "message_stop" });
       } else if (index === 1) {
         yield start(id);
         yield block(0, text(""));
@@ -499,12 +525,17 @@ function incrementalTextSession(prompt, options) {
     async initializationResult() { return initializeResponse(options); },
     async supportedModels() { return modelRows(options); },
     async interrupt() { writeFileSync(marker("cancelled"), ""); },
-    close() {},
+    close() {
+      if (continuing) observeControl("continuing-close");
+    },
   });
 }
 
 export function query({ prompt, options }) {
   state.permissionMode = options.permissionMode ?? "default";
+  if (SCENARIO === "continuing-draft") {
+    observed.queryCalls = (observed.queryCalls ?? 0) + 1;
+  }
   if (SCENARIO === "diagnostic-write-failure") {
     failNextQualificationDiagnosticWrite();
   }
@@ -531,7 +562,7 @@ export function query({ prompt, options }) {
   if (SCENARIO === "turn-control") {
     return turnControlSession(prompt, options);
   }
-  if (SCENARIO === "incremental-text") {
+  if (SCENARIO === "incremental-text" || SCENARIO === "continuing-draft") {
     return incrementalTextSession(prompt, options);
   }
   if (SCENARIO === "editing") {

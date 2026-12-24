@@ -56,7 +56,7 @@ impl Root {
 }
 
 /// Records the exact lease and directory from the real local resource port.
-pub(super) struct Workspace {
+pub(in crate::claude_agent_sdk_driver) struct Workspace {
     host: Arc<LocalProcessHost>,
     path: PathBuf,
     issued: Arc<Mutex<Option<(ResourceLease, Root)>>>,
@@ -71,7 +71,10 @@ impl Workspace {
         Self::observing(Arc::new(host), path)
     }
 
-    pub(super) fn observing(host: Arc<LocalProcessHost>, path: PathBuf) -> Self {
+    pub(in crate::claude_agent_sdk_driver) fn observing(
+        host: Arc<LocalProcessHost>,
+        path: PathBuf,
+    ) -> Self {
         Self {
             host,
             path,
@@ -81,7 +84,7 @@ impl Workspace {
     }
 
     #[cfg(any(target_os = "linux", target_os = "macos"))]
-    pub(super) fn assert_released(&self) {
+    pub(in crate::claude_agent_sdk_driver) fn assert_released(&self) {
         let issued = self.issued.lock().unwrap();
         let (lease, _) = issued.as_ref().expect("predecessor acquired resource");
         assert_eq!(self.released.lock().unwrap().as_ref(), Some(lease));

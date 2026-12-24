@@ -430,6 +430,7 @@ pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionPreparation::
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionPreparation::with_selected_skill_binding(self, swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSelectedSkillBinding) -> Self
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionPreparation::with_selected_skill_bundle(self, swallowtail_runtime::registered_tool::selected_skill_resolution::ResolvedSkillBundle) -> Self
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionPreparation::with_session_profile(self, swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile) -> Self
+pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionPreparation::with_trusted_project(self) -> Self
 pub struct swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile
 impl swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile::admits(&self, swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTool) -> bool

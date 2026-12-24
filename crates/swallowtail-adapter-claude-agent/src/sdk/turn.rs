@@ -194,11 +194,12 @@ impl SdkActiveTurn {
         // when it races the turn's end.
         match crate::sdk::profile::ClaudeAgentSdkTool::parse(tool_name) {
             None => {
-                if !self
-                    .admitted_mcp_tools
-                    .iter()
-                    .any(|admitted| admitted == tool_name)
-                {
+                let admitted_extra = (self.profile.trusted_project && tool_name == "Skill")
+                    || self
+                        .admitted_mcp_tools
+                        .iter()
+                        .any(|admitted| admitted == tool_name);
+                if !admitted_extra {
                     return Err(failure(
                         "swallowtail.claude-agent.sdk.admission_tool_unadmitted",
                         "Claude Agent SDK sidecar requested admission for a tool outside the admitted set",

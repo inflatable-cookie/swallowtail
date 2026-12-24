@@ -364,6 +364,70 @@ defines the extension check and output bounds. The public integration test
 uses the shipped Node sidecar and an owned fake SDK that releases the first
 snapshot only after the consumer observes a text delta.
 
+## Trusted Project Selection
+
+By default, the prepared route binds
+`HarnessConfigurationPosture::ProviderSuppressed`, passes
+`settingSources: []` and `skills: []`, and withholds native `Skill`. To let
+Claude discover a trusted local checkout's project instructions and local
+skills natively, opt in with `with_trusted_project()` on SDK `0.3.337` and
+native `2.1.337`:
+
+```rust
+use swallowtail_adapter_claude_agent::sdk::{
+    ClaudeAgentSdkPackageNativePair, ClaudeAgentSdkPermissionMode,
+    ClaudeAgentSdkSessionProfile, ClaudeAgentSdkTool,
+    prepare_claude_agent_sdk_session,
+};
+use swallowtail_runtime::SessionOptions;
+
+let pair = ClaudeAgentSdkPackageNativePair::from_package_version("0.3.337")
+    .expect("qualified SDK 0.3.337 / native 2.1.337 pair");
+let profile = ClaudeAgentSdkSessionProfile::new(
+    [
+        ClaudeAgentSdkTool::Read,
+        ClaudeAgentSdkTool::Glob,
+        ClaudeAgentSdkTool::Grep,
+        ClaudeAgentSdkTool::Edit,
+        ClaudeAgentSdkTool::Write,
+        ClaudeAgentSdkTool::MultiEdit,
+        ClaudeAgentSdkTool::Bash,
+    ],
+    ClaudeAgentSdkPermissionMode::AcceptEdits,
+)?;
+let prepared = prepare_claude_agent_sdk_session(
+    preparation
+        .with_package_native_pair(pair)
+        .with_session_profile(profile)
+        .with_trusted_project(),
+    SessionOptions::default(),
+)?;
+```
+
+`with_trusted_project()` binds `HarnessConfigurationPosture::Ambient` under
+[Contract 033](../knowledge/contracts/033-harness-configuration-posture.md),
+admits `Skills` and `ContextFiles` in `HarnessRpcPolicy` (keeping
+`Extensions`, `PromptTemplates`, and all background actions disabled), keeps
+`AmbientHost` filesystem isolation distinct, and binds sidecar extension
+`claude-agent.sdk.trusted-project-v1`. On the sidecar it passes
+`settingSources: ["project"]`, omits `skills` (no explicit `skills: []` and
+no SDK-generated `allowedTools`), leaves `systemPrompt` unset (no preset),
+and adds native `Skill` to `tools` without changing `ClaudeAgentSdkTool`.
+Existing `read_write(AcceptEdits)` still excludes `Bash`; `Bash` stays
+independently explicit via `ClaudeAgentSdkSessionProfile::new` with normal
+`canUseTool` forwarding. Built-in agent inventory remains distinct from
+callable `Agent` / `Task` (`Task` stays disallowed), and native project
+discovery stays separate from `with_selected_skill_bundle()`.
+
+Selecting `settingSources: ["project"]` trusts the selected checkout and its
+ancestry, including project `CLAUDE.md` (and any symlink or `@` import it
+uses), ancestor instructions, `.claude/skills` and relative references, and
+project settings such as settings hooks and permission rules. User and local
+settings remain unselected, and account controls, managed policy, and the
+plan-auth admission limits in
+[Trusted workspace contract](../knowledge/operations/claude-agent-sdk-trusted-workspace.md#prepared-with_trusted_project-contract)
+are unchanged.
+
 ### Continue a draft on one open handle
 
 On macOS, use the read-only profile and keep the session open across the
@@ -1198,7 +1262,7 @@ Frozen declaration source and the field-by-field boundary are retained in
 | --- | --- |
 | [v0.7.0](../releases/0.7.0.md) | Select the SDK/native pair with `ClaudeAgentSdkPackageNativePair::from_package_version` or `from_versions`. Registered-tool wiring accepts the courier service port. |
 | [v0.10.0](../releases/0.10.0.md) | Use `claude-agent.sdk` for Claude. The generic Claude ACP route is gone, and the direct Claude Code routes were cut earlier. The tag qualifies the SDK/native pair through `0.3.337` / `2.1.337` with named gaps. |
-| Current source | Explicitly select `0.3.337` / `2.1.337` and `with_incremental_text()` for the tested continuing text path. Ship the matching sidecar with the consumer's source revision. Adoption from a release needs a future source tag that includes this API and asset. |
+| Current source | Explicitly select `0.3.337` / `2.1.337` and `with_incremental_text()` for the tested continuing text path, or `with_trusted_project()` for explicit native project instructions and skills on a trusted checkout. Ship the matching sidecar with the consumer's source revision. Adoption from a release needs a future source tag that includes this API and asset. |
 
 Each opened provider session owns its conversation. Keep the same open
 handle for in-memory revision. To retain provider state after close, select

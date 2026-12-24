@@ -6,7 +6,8 @@ use super::super::selection::{
     claude_agent_sdk_native_binding, claude_agent_sdk_node_binding,
     claude_agent_sdk_package_binding, claude_agent_sdk_sidecar_binding,
     claude_agent_sdk_wire_binding, incremental_text_binding, incremental_text_claim,
-    incremental_text_pair, preparation_pair_is_qualified,
+    incremental_text_pair, preparation_pair_is_qualified, trusted_project_binding,
+    trusted_project_claim, trusted_project_pair,
 };
 use super::super::{
     CLAUDE_AGENT_SDK_NODE_RUNTIME, CLAUDE_AGENT_SDK_SIDECAR_SOURCE_TAG, CLAUDE_AGENT_SDK_WIRE,
@@ -18,10 +19,11 @@ use swallowtail_core::{
     CapabilityConstraint, CapabilityProfile, CapabilityRequirement, ConfiguredInstanceBuilder,
     CredentialMechanism, CredentialState, DriverRole, EndpointAudience, EndpointAuthorization,
     EntitlementMetering, EntitlementState, ExecutionLayer, ExtensionNamespace,
-    HarnessConfigurationPosture, HarnessIsolation, HarnessRpcPolicy, HarnessSchedulingBounds,
-    HostServiceKind, InstanceOwnership, InstancePolicyId, OperationRequirements, OperationShape,
-    ProtocolFacadeId, ResourceAccess, ResourceRepresentation, RuntimeReadiness,
-    SessionAccessPolicy, SessionProviderStatePolicy, SupportAuthority,
+    HarnessConfigurationPosture, HarnessConfigurationSource, HarnessIsolation, HarnessRpcPolicy,
+    HarnessSchedulingBounds, HostServiceKind, InstanceOwnership, InstancePolicyId,
+    OperationRequirements, OperationShape, ProtocolFacadeId, ResourceAccess,
+    ResourceRepresentation, RuntimeReadiness, SessionAccessPolicy, SessionProviderStatePolicy,
+    SupportAuthority,
 };
 use swallowtail_runtime::{OpenSessionRequest, PreparationFailure, SessionOptions};
 
@@ -57,6 +59,7 @@ pub(super) fn prepare(
         }
         input.profile = input.profile.with_effort(parsed);
     }
+    input.profile.trusted_project = input.trusted_project;
     if let Some((code, message)) = crate::sdk::profile::registered_only_shape_error(
         &input.profile,
         input.registered_tools.is_some(),
@@ -86,6 +89,18 @@ pub(super) fn prepare(
             swallowtail_runtime::PreparationStage::Preflight,
             "swallowtail.claude-agent.sdk.preparation.incremental_text_unsupported",
             "Claude Agent SDK incremental text requires SDK 0.3.337 with native 2.1.337",
+        ));
+    }
+    if input.trusted_project
+        && !trusted_project_pair(
+            package_native_pair.package_version(),
+            package_native_pair.native_version(),
+        )
+    {
+        return Err(preparation_failure(
+            swallowtail_runtime::PreparationStage::Preflight,
+            "swallowtail.claude-agent.sdk.preparation.trusted_project_unsupported",
+            "Claude Agent SDK trusted-project selection requires SDK 0.3.337 with native 2.1.337",
         ));
     }
     input.profile.incremental_text = input.incremental_text;
@@ -138,12 +153,28 @@ pub(super) fn prepare(
         .collect::<Option<Vec<_>>>()
         .expect("static SDK sidecar version bindings are valid");
     let one = NonZeroU32::new(1).expect("one is non-zero");
-    let rpc_policy =
-        HarnessRpcPolicy::restrictive(HarnessSchedulingBounds::new(one, one, one, one));
+    let configuration_posture = if input.profile.trusted_project {
+        HarnessConfigurationPosture::Ambient
+    } else {
+        HarnessConfigurationPosture::ProviderSuppressed
+    };
+    let rpc_policy = if input.profile.trusted_project {
+        HarnessRpcPolicy::restrictive(HarnessSchedulingBounds::new(one, one, one, one))
+            .with_configuration_sources([
+                HarnessConfigurationSource::Skills,
+                HarnessConfigurationSource::ContextFiles,
+            ])
+    } else {
+        HarnessRpcPolicy::restrictive(HarnessSchedulingBounds::new(one, one, one, one))
+    };
     let mut descriptor = super::super::claude_agent_sdk_descriptor();
     if input.profile.incremental_text {
         versions.push(incremental_text_binding());
         descriptor = descriptor.with_interface_compatibility(incremental_text_claim());
+    }
+    if input.profile.trusted_project {
+        versions.push(trusted_project_binding());
+        descriptor = descriptor.with_interface_compatibility(trusted_project_claim());
     }
     let instance = ConfiguredInstanceBuilder {
         id: input.instance_id.clone(),
@@ -156,13 +187,16 @@ pub(super) fn prepare(
         support_authority: SupportAuthority::IntegrationMaintainerSupported,
         protocol_facade_id: ProtocolFacadeId::new("claude-agent-sdk-jsonl-v1")
             .expect("static facade is valid"),
-        policy_id: InstancePolicyId::new(instance_policy_id(resource_access))
-            .expect("static policy is valid"),
+        policy_id: InstancePolicyId::new(instance_policy_id(
+            resource_access,
+            input.profile.trusted_project,
+        ))
+        .expect("static policy is valid"),
         capabilities: capabilities.clone(),
     }
     .build()
     .with_interface_versions(versions.clone())
-    .with_harness_configuration_posture(HarnessConfigurationPosture::ProviderSuppressed)
+    .with_harness_configuration_posture(configuration_posture)
     .with_harness_rpc_policy(rpc_policy.clone());
     let route = swallowtail_core::ModelRoute::new(
         input.route_id,
@@ -217,7 +251,7 @@ pub(super) fn prepare(
     .with_host_services(services)
     .with_capabilities(capability_requirements)
     .with_harness_isolation(HarnessIsolation::AmbientHost)
-    .with_harness_configuration_posture(HarnessConfigurationPosture::ProviderSuppressed)
+    .with_harness_configuration_posture(configuration_posture)
     .with_interface_versions(versions)
     .with_harness_rpc_policy(rpc_policy)
     .with_session_access_policy(SessionAccessPolicy::ambient_harness(resource_access))
@@ -251,11 +285,17 @@ pub(super) fn prepare(
     ))
 }
 
-/// The instance policy the admitted tool set implies. A read-only profile
-/// keeps the exact `v0.4.0` identifier, so the default plan is unchanged.
-const fn instance_policy_id(resource_access: ResourceAccess) -> &'static str {
-    match resource_access {
-        ResourceAccess::ReadWrite => "claude-agent-sdk-ambient-read-write",
-        _ => "claude-agent-sdk-ambient-read",
+/// The instance policy the admitted tool set and configuration selection imply.
+/// A restricted read-only profile keeps the exact `v0.4.0` identifier, so the
+/// default plan is unchanged.
+const fn instance_policy_id(
+    resource_access: ResourceAccess,
+    trusted_project: bool,
+) -> &'static str {
+    match (resource_access, trusted_project) {
+        (ResourceAccess::ReadWrite, true) => "claude-agent-sdk-trusted-project-read-write",
+        (_, true) => "claude-agent-sdk-trusted-project-read",
+        (ResourceAccess::ReadWrite, false) => "claude-agent-sdk-ambient-read-write",
+        (_, false) => "claude-agent-sdk-ambient-read",
     }
 }

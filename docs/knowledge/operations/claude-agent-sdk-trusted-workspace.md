@@ -61,6 +61,63 @@ permission mode and ordinary callback. The plan-auth admission below remains
 a separate condition. [Prepared profile and tool list](../../../crates/swallowtail-adapter-claude-agent/src/sdk/profile.rs)
 [Shipped sidecar](../../../crates/swallowtail-adapter-claude-agent/sidecar/claude-agent-sdk-sidecar.mjs)
 
+## Prepared `with_trusted_project()` contract
+
+`ClaudeAgentSdkSessionPreparation::with_trusted_project()` is the single
+additive opt-in for native trusted-project selection on the prepared
+`claude-agent.sdk` route. It is restricted to the exact evidenced pair — SDK
+`0.3.337` with native `2.1.337` — and binds the versioned sidecar extension
+`claude-agent.sdk.trusted-project-v1` on axis
+`claude-agent.sdk.trusted-project-extension`. Preparation rejects any other
+pair (`swallowtail.claude-agent.sdk.preparation.trusted_project_unsupported`)
+and rejects registered-only profiles
+(`swallowtail.claude-agent.sdk.profile.registered_only_trusted_project_conflict`)
+before any host or sidecar effect.
+
+Under [Contract 033](../contracts/033-harness-configuration-posture.md),
+opting into `with_trusted_project()` explicitly binds
+`HarnessConfigurationPosture::Ambient` (never `ProviderSuppressed`, with no
+fallback between postures) on the configured instance, preflight plan, and
+runtime request agreement, and uses distinct instance policy IDs
+(`claude-agent-sdk-trusted-project-read` and
+`claude-agent-sdk-trusted-project-read-write`). `HarnessRpcPolicy` admits
+only `HarnessConfigurationSource::Skills` and
+`HarnessConfigurationSource::ContextFiles`, leaving `Extensions`,
+`PromptTemplates`, and all background actions disabled. `AmbientHost`
+filesystem isolation stays a separate, orthogonal record. Any mismatch
+between plan, request, driver profile, sidecar echo, or resume binding fails
+closed before any prompt is sent.
+
+Exact sidecar and SDK option mapping when `with_trusted_project()` is set:
+
+- `settingSources: ["project"]` (user and local sources remain unselected)
+- `skills` omitted (so native project skill discovery works without an
+  SDK-generated `--allowedTools=Skill(...)` grant)
+- `systemPrompt` left unset (no Claude Code preset); distinct from
+  `with_selected_skill_bundle()`, which injects a labelled plain-string
+  `<swallowtail-selected-skill-bundle>` envelope without enabling project
+  settings or native `Skill` discovery
+- `tools` adds `"Skill"` alongside the profile's admitted native tools
+  without modifying the public `ClaudeAgentSdkTool` enum; `allowedTools` is
+  never set
+- `read_write(AcceptEdits)` still excludes `Bash`; `Bash` stays
+  independently explicit via `ClaudeAgentSdkSessionProfile::new` with normal
+  `canUseTool` forwarding; `bypassPermissions`, `auto`, and `dontAsk` stay
+  rejected
+- `plugins: []`, `agents: {}`, `hooks: {}`, `strictMcpConfig: true`, and
+  explicit non-secret `env` remain in force; built-in agent inventory
+  reported during initialization remains distinct from callable `Agent` /
+  `Task` (`Task` stays in `disallowedTools`)
+
+Full project trust applies: selecting `settingSources: ["project"]` exposes
+the checkout's `CLAUDE.md` (including whatever symlink or `@` import the
+checkout uses, without assuming an `@` import is required), ancestor
+instructions, `.claude/skills` and relative references, and project settings
+(including settings hooks, permission rules, and project-declared MCP,
+plugins, or agents if present). Account controls, first-party auth routing,
+managed policy, and the unchanged trusted plan-auth admission limits below
+remain in force.
+
 ### Clean-checkout proof for SDK 0.3.337 and native 2.1.337
 
 The [hosted workflow](https://github.com/inflatable-cookie/swallowtail/actions/workflows/sdk240-trusted-native.yml)
@@ -107,8 +164,9 @@ passed all five cases on SDK `0.3.337`, native `2.1.337` and Node
 `22.23.3` at checkout `a5be6cf72b4fc581050c2c2150d8298eca1944ae`. Artifact
 `17758685194` has SHA-256
 `be2b06fa470036fa61f7fdccbf49225f752b26a97c803d1db9c7177d88938e9c`.
-The collector reported no missing or excess files. The macOS job was queued
-when this observation was recorded.
+The collector reported no missing or excess files. Paired workflow run
+`51562462555` subsequently verified both the Linux and macOS frozen jobs on
+merge `aba78abb2`.
 
 The baseline advertised Read, Glob, Grep, Edit and Write. It did not
 advertise Bash or Skill or send either fixture instruction. Project

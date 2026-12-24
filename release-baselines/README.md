@@ -31,7 +31,8 @@ their tags.
 Do not recreate `public-api-unreleased`. Additive API lands in
 `public-api-<current>`.
 
-The current-source gate for `with_incremental_text` uses the working
+The current-source gate for `with_incremental_text` and
+`with_trusted_project` uses the working
 `public-api-0.10.0/swallowtail-adapter-claude-agent.txt`. When preparing the
 next candidate, restore that file byte-for-byte from `v0.10.0` before
 generating the candidate baseline, as required by

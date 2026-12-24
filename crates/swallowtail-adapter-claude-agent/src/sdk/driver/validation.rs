@@ -44,7 +44,11 @@ pub(super) fn validate_open(
     if plan.driver_identity().id().as_str() != SDK_DRIVER_ID {
         return Err(plan_mismatch("driver"));
     }
-    crate::sdk::selection::validate_claude_agent_sdk_plan_versions(plan, profile.incremental_text)?;
+    crate::sdk::selection::validate_claude_agent_sdk_plan_versions(
+        plan,
+        profile.incremental_text,
+        profile.trusted_project,
+    )?;
     services.require_execution_host(plan.execution_host_id())?;
     for (service, present) in [
         (HostServiceKind::Task, services.task().is_some()),
@@ -78,7 +82,7 @@ pub(super) fn validate_open(
     {
         return Err(plan_mismatch("access profile"));
     }
-    validate_suppression(plan)?;
+    validate_configuration_posture(plan, profile.trusted_project)?;
     if plan.requirements().driver_role() != DriverRole::InteractiveSession {
         return Err(plan_mismatch("driver role"));
     }
@@ -196,9 +200,16 @@ pub(super) fn validate_turn(request: &TurnRequest) -> Result<(), RuntimeFailure>
     Ok(())
 }
 
-fn validate_suppression(plan: &PreflightPlan) -> Result<(), RuntimeFailure> {
-    if plan.harness_configuration_posture() != Some(HarnessConfigurationPosture::ProviderSuppressed)
-    {
+fn validate_configuration_posture(
+    plan: &PreflightPlan,
+    trusted_project: bool,
+) -> Result<(), RuntimeFailure> {
+    let expected_posture = if trusted_project {
+        HarnessConfigurationPosture::Ambient
+    } else {
+        HarnessConfigurationPosture::ProviderSuppressed
+    };
+    if plan.harness_configuration_posture() != Some(expected_posture) {
         return Err(plan_mismatch("harness configuration posture"));
     }
     let policy = plan
@@ -211,14 +222,14 @@ fn validate_suppression(plan: &PreflightPlan) -> Result<(), RuntimeFailure> {
     {
         return Err(plan_mismatch("harness scheduling policy"));
     }
-    for source in [
-        HarnessConfigurationSource::Extensions,
-        HarnessConfigurationSource::Skills,
-        HarnessConfigurationSource::PromptTemplates,
-        HarnessConfigurationSource::ContextFiles,
+    for (source, expected) in [
+        (HarnessConfigurationSource::Extensions, false),
+        (HarnessConfigurationSource::Skills, trusted_project),
+        (HarnessConfigurationSource::PromptTemplates, false),
+        (HarnessConfigurationSource::ContextFiles, trusted_project),
     ] {
-        if policy.permits_configuration_source(source) {
-            return Err(plan_mismatch("disabled configuration source"));
+        if policy.permits_configuration_source(source) != expected {
+            return Err(plan_mismatch("configuration source policy"));
         }
     }
     for action in [

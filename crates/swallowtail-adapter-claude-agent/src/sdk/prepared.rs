@@ -55,6 +55,7 @@ pub struct ClaudeAgentSdkSessionPreparation {
     pub(crate) registered_tools: Option<ClaudeAgentSdkRegisteredToolBinding>,
     pub(crate) selected_skill: Option<swallowtail_runtime::ResolvedSkillBundle>,
     pub(crate) incremental_text: bool,
+    pub(crate) trusted_project: bool,
     pub(crate) package_native_pair: ClaudeAgentSdkPackageNativePair,
 }
 
@@ -100,6 +101,7 @@ impl ClaudeAgentSdkSessionPreparation {
             registered_tools: None,
             selected_skill: None,
             incremental_text: false,
+            trusted_project: false,
             package_native_pair: ClaudeAgentSdkPackageNativePair::DEFAULT,
         }
     }
@@ -122,6 +124,27 @@ impl ClaudeAgentSdkSessionPreparation {
     #[must_use]
     pub const fn with_incremental_text(mut self) -> Self {
         self.incremental_text = true;
+        self
+    }
+
+    /// Opts into explicit native trusted-project selection for this prepared
+    /// session.
+    ///
+    /// Select SDK `0.3.337` with native `2.1.337` using
+    /// [`Self::with_package_native_pair`]. Preparation binds
+    /// [`swallowtail_core::HarnessConfigurationPosture::Ambient`], admits
+    /// project context files and skills (`settingSources: ["project"]`,
+    /// omitted `skills`, no preset system prompt, and native `Skill` tool
+    /// admission), and binds the matching sidecar extension. User and local
+    /// settings remain unselected, `allowedTools` remains unset, existing
+    /// profiles keep their own tool sets (`Bash` stays explicit via
+    /// [`ClaudeAgentSdkSessionProfile::new`]), and `AmbientHost` filesystem
+    /// posture remains separate. Preparation rejects other pairs and
+    /// registered-only profiles, and open verifies the bound sidecar extension
+    /// before the first prompt.
+    #[must_use]
+    pub const fn with_trusted_project(mut self) -> Self {
+        self.trusted_project = true;
         self
     }
 

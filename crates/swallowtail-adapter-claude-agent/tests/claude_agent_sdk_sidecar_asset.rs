@@ -20,6 +20,8 @@ mod incremental_text;
 )]
 mod sdk_support;
 mod sidecar_asset_support;
+#[path = "sidecar_asset_support/trusted_project.rs"]
+mod trusted_project;
 #[path = "sidecar_asset_support/turn_control.rs"]
 mod turn_control;
 

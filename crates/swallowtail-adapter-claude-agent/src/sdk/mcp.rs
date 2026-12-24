@@ -474,6 +474,9 @@ pub(crate) fn admitted_open_tool_names(
         .tools()
         .map(|tool| tool.as_str().to_owned())
         .collect();
+    if profile.trusted_project {
+        names.push("Skill".to_owned());
+    }
     names.extend(
         servers
             .iter()

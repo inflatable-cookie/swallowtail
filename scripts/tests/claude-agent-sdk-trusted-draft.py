@@ -2,6 +2,7 @@
 
 import copy
 import importlib.util
+import json
 import shutil
 import tempfile
 import unittest
@@ -17,6 +18,61 @@ D = T.DRAFT
 
 
 class DraftTests(unittest.TestCase):
+    def test_prepared_owned_cases_and_receipt_mutations(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            node = Path(shutil.which("node")).resolve()
+            sdk = root / "sdk.mjs"
+            fake = ROOT / "scripts/claude-agent-sdk-trusted-draft-fake.mjs"
+            sdk.write_text(f"export {{ query }} from {json.dumps(fake.as_uri())};\n")
+            (root / "package.json").write_text(
+                json.dumps(
+                    {"name": "@anthropic-ai/claude-agent-sdk", "version": D.SDK_VERSION}
+                )
+            )
+            (root / "manifest.json").write_text('{"version":"2.1.337"}')
+            for scenario in D.PREPARED_CASES:
+                receipt = T.case(
+                    root,
+                    sdk,
+                    node,
+                    node,
+                    scenario,
+                    owned_fake=True,
+                    version=D.SDK_VERSION,
+                    draft_mode="prepared-fake",
+                    prepared=True,
+                )
+                D.assert_prepared(receipt, scenario, "fake")
+            for change, diagnostic in (
+                (lambda r: r["layoutAfter"].pop("CLAUDE.md"), "link layout"),
+                (
+                    lambda r: r["workspaceRequests"][0].update(
+                        decoySentinels=["AGENTS"]
+                    ),
+                    "decoy",
+                ),
+                (
+                    lambda r: r.update(
+                        scriptedReadPath="/workspace/.claude/fixture.json"
+                    ),
+                    "canonical",
+                ),
+                (lambda r: r["nextTurn"]["callbacks"].clear(), "callback sequence"),
+                (
+                    lambda r: r["files"].update(
+                        {"verified-draft": "verified:draft\n" * 2}
+                    ),
+                    "effect counts",
+                ),
+                (lambda r: r["transcripts"].append("replay.jsonl"), "prompt replay"),
+            ):
+                with self.subTest(diagnostic=diagnostic):
+                    altered = copy.deepcopy(receipt)
+                    change(altered)
+                    with self.assertRaisesRegex(ValueError, diagnostic):
+                        D.assert_prepared(altered, "trusted-draft", "fake")
+
     def test_deadline_preserves_partial_evidence(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp).resolve()

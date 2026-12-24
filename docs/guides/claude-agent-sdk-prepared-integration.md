@@ -428,6 +428,15 @@ plan-auth admission limits in
 [Trusted workspace contract](../knowledge/operations/claude-agent-sdk-trusted-workspace.md#prepared-with_trusted_project-contract)
 are unchanged.
 
+For an in-place draft on an explicitly trusted checkout, use the profile
+above and keep the prepared session open across both turns. The
+[consumer procedure](../knowledge/operations/claude-agent-sdk-trusted-workspace.md#using-the-public-prepared-route)
+covers the callback exchange and fresh Bash decisions. The
+[checkout proof](../knowledge/operations/claude-agent-sdk-trusted-workspace.md#public-prepared-consumer-checkout-proof)
+covers linked instructions and skills, a scripted native Read of the
+reference, a denied command with no effect, and separately approved
+verification before and after revision.
+
 ### Continue a draft on one open handle
 
 On macOS, use the read-only profile and keep the session open across the

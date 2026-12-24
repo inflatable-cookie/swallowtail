@@ -53,7 +53,12 @@ function observeResumeInput(stream) {
     while ((end = pending.indexOf("\n")) !== -1) {
       const line = pending.slice(0, end);
       pending = pending.slice(end + 1);
-      if (JSON.parse(line).type === "user") events.push({event:"native_user_frame"});
+      const record = JSON.parse(line);
+      if (record.type === "user") {
+        events.push(config.preparedDraft
+          ? { event: "native_user_frame", prompt: record.message?.content }
+          : { event: "native_user_frame" });
+      }
     }
     if (pending.length > 1048576) pending = "";
     return write.call(this, chunk, ...args);
@@ -63,12 +68,30 @@ function observeResumeInput(stream) {
 const originalSpawn = cp.spawn;
 cp.spawn = (command, args, options) => {
   if (command !== config.native) throw new Error("unexpected sidecar child");
-  events.push({ event: "spawn", command, args, envKeys: Object.keys(options.env).sort() });
+  events.push({ event: "spawn", command, args, envKeys: Object.keys(options.env).sort(),
+    ...(config.preparedDraft ? { cwd: options.cwd } : {}) });
   const child = originalSpawn(command, args, { ...options, env: { ...options.env,
     ANTHROPIC_API_KEY: "owned-fixture-key",
     ANTHROPIC_BASE_URL: config.environment.ANTHROPIC_BASE_URL,
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1" } });
   if (config.case.startsWith("mcp-")) observeNativeOutput(child.stdout, observeMcpStatus);
+  if (config.preparedDraft) {
+    observeResumeInput(child.stdin);
+    observeNativeOutput(child.stdout, (record) => {
+      const commands = record.response?.response?.commands;
+      if (Array.isArray(commands)) {
+        events.push({ event: "native_commands", commands: commands.map(({ name }) => name) });
+      }
+      if (record.type === "system" && record.subtype === "init") {
+        events.push({ event: "native_init", commands: record.slash_commands ?? [],
+          session: record.session_id });
+      }
+      if (record.type === "result") {
+        events.push({ event: "native_result", session: record.session_id,
+          subtype: record.subtype, isError: record.is_error });
+      }
+    });
+  }
   if (config.case === "resume-control") {
     observeResumeInput(child.stdin);
     observeNativeOutput(child.stdout, (record) => {

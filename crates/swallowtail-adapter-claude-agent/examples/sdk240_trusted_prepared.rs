@@ -87,13 +87,33 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
         ClaudeAgentSdkPackageNativePair::from_versions(text("sdkVersion"), text("nativeVersion"))
             .expect("exact maintained pair");
     let case = text("case");
+    let trusted_draft = case == "trusted-draft";
+    let draft_proof = trusted_draft || case == "restricted-draft";
     let resume_control = case == "resume-control";
-    let profile = ClaudeAgentSdkSessionProfile::new(
-        [ClaudeAgentSdkTool::Write],
-        ClaudeAgentSdkPermissionMode::Default,
-    )
-    .expect("profile")
-    .with_persist_session(resume_control);
+    let profile = if trusted_draft {
+        ClaudeAgentSdkSessionProfile::new(
+            [
+                ClaudeAgentSdkTool::Read,
+                ClaudeAgentSdkTool::Glob,
+                ClaudeAgentSdkTool::Grep,
+                ClaudeAgentSdkTool::Edit,
+                ClaudeAgentSdkTool::Write,
+                ClaudeAgentSdkTool::MultiEdit,
+                ClaudeAgentSdkTool::Bash,
+            ],
+            ClaudeAgentSdkPermissionMode::AcceptEdits,
+        )
+        .expect("trusted editing with explicit Bash selection")
+    } else if draft_proof {
+        ClaudeAgentSdkSessionProfile::read_write(ClaudeAgentSdkPermissionMode::AcceptEdits)
+    } else {
+        ClaudeAgentSdkSessionProfile::new(
+            [ClaudeAgentSdkTool::Write],
+            ClaudeAgentSdkPermissionMode::Default,
+        )
+        .expect("profile")
+        .with_persist_session(resume_control)
+    };
     let preparation = ClaudeAgentSdkSessionPreparation::new(
         ConfiguredInstanceId::new("sdk240.trusted").expect("instance"),
         InstanceRevision::new("1").expect("revision"),
@@ -111,7 +131,9 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
     )
     .with_package_native_pair(pair)
     .with_session_profile(profile);
-    let preparation = if case.starts_with("mcp-") {
+    let preparation = if trusted_draft {
+        preparation.with_trusted_project()
+    } else if case.starts_with("mcp-") {
         let server = ClaudeAgentSdkMcpServer::stdio(
             "fixture",
             text("node"),
@@ -139,7 +161,9 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
         .start_turn(
             TurnRequest::new(
                 RuntimeTurnId::new("turn").expect("turn"),
-                OperationContent::new(if resume_control {
+                OperationContent::new(if draft_proof {
+                    config["prompts"][0].as_str().expect("draft prompt")
+                } else if resume_control {
                     "Retain the owned seed transcript marker."
                 } else {
                     "Use the owned fixture tool then report continued."
@@ -160,8 +184,10 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
         &services,
     )
     .await;
-    if config["lifecycle"] == true {
-        fs::write(text("nextTurnMarker"), b"owned next turn").expect("owned marker");
+    if trusted_draft || config["lifecycle"] == true {
+        if !trusted_draft {
+            fs::write(text("nextTurnMarker"), b"owned next turn").expect("owned marker");
+        }
         let reuse_deadline = local.deadline_after(Duration::from_secs(5));
         let mut refusals = Vec::new();
         loop {
@@ -170,8 +196,12 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
                 .start_turn(
                     TurnRequest::new(
                         RuntimeTurnId::new("next").expect("next id"),
-                        OperationContent::new("Report continued for the owned next turn.")
-                            .expect("next prompt"),
+                        OperationContent::new(if trusted_draft {
+                            config["prompts"][1].as_str().expect("revision prompt")
+                        } else {
+                            "Report continued for the owned next turn."
+                        })
+                        .expect("next prompt"),
                     )
                     .with_deadline(next_deadline),
                     services.clone(),
@@ -182,7 +212,11 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
                     result["nextTurn"] = observe_turn(
                         next,
                         config,
-                        "next",
+                        if trusted_draft {
+                            "revise-draft"
+                        } else {
+                            "next"
+                        },
                         next_deadline,
                         local.deadline_after(Duration::from_secs(1)),
                         &services,
@@ -312,20 +346,51 @@ async fn observe_turn(
     let mut cancel_timer = clock.wait_until(cancel_at).fuse();
     let mut recorded = Vec::new();
     let mut callbacks = Vec::new();
+    let mut verifier_approved = false;
     let mut cancellation = None;
     let outcome = loop {
         select_biased! {
             request = requests.select_next_some() => {
                 let request = request.expect("healthy callback");
-                let before = std::path::Path::new(text("effect")).exists();
-                assert!(!before, "permission before effect");
                 let swallowtail_runtime::CallbackRequestKind::Extension(extension) = request.kind() else { panic!("typed tool extension") };
                 assert_eq!(extension.namespace().as_str(), "claude-agent-sdk/can-use-tool");
                 let payload: Value = serde_json::from_slice(extension.payload()).expect("callback JSON");
-                let tool = if case.starts_with("mcp-") { "mcp__fixture__echo" } else { "Write" };
-                assert_eq!(payload["toolName"], tool);
-                callbacks.push(json!({"event":"callback", "toolName":tool, "effectBeforePermission":before}));
-                let payload = if matches!(case, "allow" | "mcp-allow") { br#"{"decision":"allow"}"#.to_vec() } else { br#"{"decision":"deny"}"#.to_vec() };
+                let allow = if matches!(case, "trusted-draft" | "revise-draft" | "restricted-draft") {
+                    let phase = if case == "revise-draft" { "revised" } else { "draft" };
+                    let workspace = std::path::Path::new(text("workspace"));
+                    let before = draft_bytes(workspace);
+                    clock.wait_until(swallowtail_runtime::Deadline::at(
+                        clock.now().saturating_add_duration(Duration::from_millis(20)),
+                    )).await;
+                    let pending = draft_bytes(workspace);
+                    let command = format!("./verify.sh {phase}");
+                    let allow = case != "restricted-draft"
+                        && !verifier_approved
+                        && payload["toolName"] == "Bash"
+                        && payload["command"] == command
+                        && payload["commandByteLength"] == command.len()
+                        && payload["truncated"] == false
+                        && before == pending
+                        && pending["draft.txt"] == format!("status: {phase}\n")
+                        && pending[format!("verified-{phase}")] == Value::Null
+                        && pending["verified-denied"] == Value::Null;
+                    verifier_approved |= allow;
+                    callbacks.push(json!({
+                        "id": request.callback_id().as_str(),
+                        "turn": request.turn_id().expect("turn callback").as_str(),
+                        "payload": payload, "before": before, "pending": pending,
+                        "decision": if allow { "allow" } else { "deny" },
+                    }));
+                    allow
+                } else {
+                    let before = std::path::Path::new(text("effect")).exists();
+                    assert!(!before, "permission before effect");
+                    let tool = if case.starts_with("mcp-") { "mcp__fixture__echo" } else { "Write" };
+                    assert_eq!(payload["toolName"], tool);
+                    callbacks.push(json!({"event":"callback", "toolName":tool, "effectBeforePermission":before}));
+                    matches!(case, "allow" | "mcp-allow")
+                };
+                let payload = if allow { br#"{"decision":"allow"}"#.to_vec() } else { br#"{"decision":"deny"}"#.to_vec() };
                 responder.respond(CallbackResponse::for_request(&request,
                     CallbackResult::Success(CallbackPayload::new(payload,4096).expect("bounded callback"))))
                     .await.expect("real permission response");
@@ -359,4 +424,22 @@ async fn observe_turn(
     json!({"terminalStatus":terminal_status,"output":output,"runtimeEvents":recorded,"callbacks":callbacks,
         "cancellation":cancellation,"deadlineTicks":deadline.instant().ticks(),
         "turnCleanup":format!("{turn_cleanup:?}")})
+}
+
+fn draft_bytes(workspace: &std::path::Path) -> Value {
+    let mut files = serde_json::Map::new();
+    for name in [
+        "draft.txt",
+        "verified-draft",
+        "verified-revised",
+        "verified-denied",
+    ] {
+        let bytes = match fs::read_to_string(workspace.join(name)) {
+            Ok(bytes) => json!(bytes),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Value::Null,
+            Err(error) => panic!("fixture file {name}: {error}"),
+        };
+        files.insert(name.to_owned(), bytes);
+    }
+    Value::Object(files)
 }

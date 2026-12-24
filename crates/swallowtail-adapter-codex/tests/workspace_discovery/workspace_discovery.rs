@@ -29,7 +29,7 @@ use swallowtail_testkit::{FakeClock, ScratchDir, ScriptedProcess};
 const SKILL: &str = "fixture-authoring";
 const REFERENCE: &str = "references/guide.md";
 #[path = "prepared_authoring.rs"]
-mod prepared_authoring;
+pub(super) mod prepared_authoring;
 #[path = "reference_cases.rs"]
 mod reference_cases;
 

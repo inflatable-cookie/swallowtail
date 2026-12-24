@@ -224,8 +224,8 @@ input_callback_no_cells = {
     ]
     if row[feature] == "No"
 }
-if len(input_callback_no_cells) != 64:
-    raise SystemExit("input/callback inventory must contain exactly 64 No cells")
+if len(input_callback_no_cells) != 63:
+    raise SystemExit("input/callback inventory must contain exactly 63 No cells")
 owned_opencode_inputs = {
     (feature, "opencode.http")
     for feature in ("attachments", "permission_exchange", "question_exchange")
@@ -267,7 +267,7 @@ if classification_counts != Counter(
     {
         "non_authoritative_cost_evidence": 2,
         "upstream_unsupported": 84,
-        "contract_or_corpus_required": 35,
+        "contract_or_corpus_required": 34,
         "missing_shared_contract_or_currentness_evidence": 10,
         "exact_release_only": 8,
         "selected_surface_absence": 112,

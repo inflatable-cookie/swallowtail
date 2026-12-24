@@ -140,10 +140,28 @@ impl CodexAppServerDriver {
                 &mut controls,
             )
             .await?;
-        if let Err(error) = controls
-            .run(connection.initialize(bound.experimental_api))
-            .await
-        {
+        let initialize = async {
+            connection.initialize(bound.experimental_api).await?;
+            if plan
+                .requirements()
+                .session_access_policy()
+                .is_some_and(crate::session_access::is_trusted_project)
+            {
+                let account = connection
+                    .request("account/read", serde_json::json!({"refreshToken": false}))
+                    .await?;
+                if account.get("account") != Some(&Value::Null)
+                    || connection.account_update_snapshot().generation != 0
+                {
+                    return Err(failure(
+                        "swallowtail.codex.app_server.trusted_project_account_unverified",
+                        "Codex native trusted project launch requires an unauthenticated account observation",
+                    ));
+                }
+            }
+            Ok(())
+        };
+        if let Err(error) = controls.run(initialize).await {
             let cleanup = task
                 .close_bounded(
                     close_budget(services, None),

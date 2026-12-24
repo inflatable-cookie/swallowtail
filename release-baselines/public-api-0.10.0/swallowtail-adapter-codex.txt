@@ -259,6 +259,8 @@ pub fn swallowtail_adapter_codex::CodexPreparedIntegration::prepare_session_reco
 impl swallowtail_adapter_codex::CodexPreparedIntegration
 pub fn swallowtail_adapter_codex::CodexPreparedIntegration::prepare_structured_exec(&self, swallowtail_adapter_codex::CodexExecProfileInput) -> core::result::Result<swallowtail_adapter_codex::CodexPreparedExec, swallowtail_runtime::preparation::PreparationFailure>
 impl swallowtail_adapter_codex::CodexPreparedIntegration
+pub fn swallowtail_adapter_codex::CodexPreparedIntegration::prepare_trusted_project_session(&self, swallowtail_adapter_codex::CodexSessionProfileInput, swallowtail_core::session_access::ProviderApprovalPolicy) -> core::result::Result<swallowtail_adapter_codex::CodexPreparedTrustedProjectSession, swallowtail_runtime::preparation::PreparationFailure>
+impl swallowtail_adapter_codex::CodexPreparedIntegration
 pub fn swallowtail_adapter_codex::CodexPreparedIntegration::prepare_working_state_restoration(&self, swallowtail_adapter_codex::CodexSessionReconciliationInput) -> core::result::Result<swallowtail_runtime::working_state_restoration::PreparedWorkingStateRestoration, swallowtail_runtime::preparation::PreparationFailure>
 pub struct swallowtail_adapter_codex::CodexPreparedRestore
 impl swallowtail_adapter_codex::CodexPreparedRestore
@@ -335,6 +337,12 @@ pub fn swallowtail_adapter_codex::CodexPreparedSessionReconciliation::reconcile(
 impl swallowtail_runtime::working_state_restoration::WorkingStateRestorationOperation for swallowtail_adapter_codex::CodexPreparedSessionReconciliation
 pub fn swallowtail_adapter_codex::CodexPreparedSessionReconciliation::method(&self) -> swallowtail_runtime::working_state_restoration::WorkingStateRestorationMethod
 pub fn swallowtail_adapter_codex::CodexPreparedSessionReconciliation::restore(alloc::boxed::Box<Self>, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'static, core::result::Result<swallowtail_runtime::working_state_restoration::WorkingStateRestorationOutcome, swallowtail_runtime::failure::RuntimeFailure>>
+pub struct swallowtail_adapter_codex::CodexPreparedTrustedProjectSession
+impl swallowtail_adapter_codex::CodexPreparedTrustedProjectSession
+pub fn swallowtail_adapter_codex::CodexPreparedTrustedProjectSession::open_session(&self, swallowtail_runtime::host_registry::HostServices) -> swallowtail_adapter_codex::CodexPreparedSessionFuture
+pub const fn swallowtail_adapter_codex::CodexPreparedTrustedProjectSession::plan(&self) -> &swallowtail_core::preflight::PreflightPlan
+pub const fn swallowtail_adapter_codex::CodexPreparedTrustedProjectSession::request(&self) -> &swallowtail_runtime::roles::sessions::OpenSessionRequest
+pub fn swallowtail_adapter_codex::CodexPreparedTrustedProjectSession::resume_session(&self, swallowtail_runtime::identity::RequestId, swallowtail_runtime::session_binding::SessionResumeBinding, swallowtail_runtime::host_registry::HostServices) -> core::result::Result<swallowtail_adapter_codex::CodexPreparedSessionFuture, swallowtail_runtime::preparation::PreparationFailure>
 pub struct swallowtail_adapter_codex::CodexRegisteredToolBinding
 impl swallowtail_adapter_codex::CodexRegisteredToolBinding
 pub fn swallowtail_adapter_codex::CodexRegisteredToolBinding::declarations(&self) -> &[swallowtail_runtime::session_options::ToolDeclaration]

@@ -62,6 +62,9 @@ impl PendingSessionOpen {
         if let Err(error) = validate_thread_history_bounds(&response) {
             return Err(error.with_cleanup(self.abort().await));
         }
+        if let Err(error) = self.access.verify_thread(&response) {
+            return Err(error.with_cleanup(self.abort().await));
+        }
         let provider_id = response
             .get("thread")
             .and_then(|thread| thread.get("id"))
@@ -94,7 +97,8 @@ impl PendingSessionOpen {
             Ok(binding) => binding,
             Err(error) => return Err(error.with_cleanup(self.abort().await)),
         };
-        let turn_observation = if self.strict_turn_observation {
+        let strict = self.strict_turn_observation || self.access.trusted_root().is_some();
+        let turn_observation = if strict {
             let expected_model = match plan.model_id() {
                 Some(model) => model.as_str(),
                 None => {
@@ -115,9 +119,16 @@ impl PendingSessionOpen {
         } else {
             TurnObservationMode::Standard
         };
-        let account_guard = self
-            .strict_turn_observation
-            .then(|| self.connection.account_update_snapshot());
+        let account_guard = strict.then(|| self.connection.account_update_snapshot());
+        if self.access.trusted_root().is_some()
+            && account_guard.is_some_and(|snapshot| snapshot.generation != 0)
+        {
+            return Err(failure(
+                "swallowtail.codex.app_server.trusted_project_account_unverified",
+                "Codex native account changed before the trusted project could attach",
+            )
+            .with_cleanup(self.abort().await));
+        }
         let runtime = self
             .session_input
             .into_runtime(

@@ -24,6 +24,7 @@ struct PendingCallback {
 enum PendingCallbackKind {
     DynamicTool,
     UserInput(HarnessUserInputRequest),
+    NativeCommand(crate::native_command_approval::Decisions),
 }
 
 struct CallbackState {
@@ -33,6 +34,8 @@ struct CallbackState {
     /// callback is answered or abandoned, so the set is bounded by the pending
     /// callbacks (at most `CALLBACK_CAPACITY`) rather than the session length.
     provider_call_ids: BTreeSet<String>,
+    approval_items: BTreeSet<String>,
+    approval_requests: BTreeSet<swallowtail_core::ProviderRequestRef>,
     abandoned_provider_requests: Vec<Value>,
     closed: bool,
     waiter: Option<Waker>,
@@ -48,6 +51,8 @@ impl CallbackHub {
             requests: VecDeque::new(),
             pending: BTreeMap::new(),
             provider_call_ids: BTreeSet::new(),
+            approval_items: BTreeSet::new(),
+            approval_requests: BTreeSet::new(),
             abandoned_provider_requests: Vec::new(),
             closed: false,
             waiter: None,
@@ -93,6 +98,39 @@ impl CallbackHub {
         )
     }
 
+    pub(crate) fn enqueue_native_command(
+        &self,
+        request: CallbackRequest,
+        provider_request_id: Value,
+        item_id: String,
+        decisions: crate::native_command_approval::Decisions,
+    ) -> Result<(), RuntimeFailure> {
+        self.enqueue(
+            request,
+            provider_request_id,
+            item_id,
+            PendingCallbackKind::NativeCommand(decisions),
+            "Codex app-server reused a command approval item or request id",
+        )
+    }
+
+    pub(crate) fn resolve_native_command(&self, provider_request_id: &Value) {
+        let mut state = self.state.lock_unpoisoned();
+        let id = state.pending.iter().find_map(|(id, pending)| {
+            (pending.provider_request_id == *provider_request_id
+                && matches!(pending.kind, PendingCallbackKind::NativeCommand(_)))
+            .then(|| id.clone())
+        });
+        if let Some(id) = id
+            && let Some(pending) = state.pending.remove(&id)
+        {
+            state.provider_call_ids.remove(&pending.provider_call_id);
+            state
+                .requests
+                .retain(|request| request.callback_id() != &id);
+        }
+    }
+
     fn enqueue(
         &self,
         request: CallbackRequest,
@@ -110,6 +148,24 @@ impl CallbackHub {
                 "swallowtail.codex.app_server.callback_capacity_exceeded",
                 "Codex app-server exceeded the bounded callback capacity",
             ));
+        }
+        if matches!(kind, PendingCallbackKind::NativeCommand(_)) {
+            // Keep the turn's consumed identities as well as its pending callbacks.
+            if state.approval_items.len() >= CALLBACK_CAPACITY {
+                return Err(failure(
+                    "swallowtail.codex.app_server.callback_capacity_exceeded",
+                    "Codex app-server exceeded the turn's native approval capacity",
+                ));
+            }
+            let identity = crate::turn_state::canonical_provider_request_id(&provider_request_id)?;
+            if !state.approval_items.insert(provider_call_id.clone())
+                || !state.approval_requests.insert(identity)
+            {
+                return Err(failure(
+                    "swallowtail.codex.app_server.callback_provider_id_reused",
+                    duplicate_message,
+                ));
+            }
         }
         if !state.provider_call_ids.insert(provider_call_id.clone()) {
             return Err(failure(
@@ -254,6 +310,10 @@ fn provider_result(
     result: &CallbackResult,
 ) -> Result<(Value, bool), RuntimeFailure> {
     match pending {
+        PendingCallbackKind::NativeCommand(decisions) => Ok((
+            crate::native_command_approval::response(*decisions, result)?,
+            false,
+        )),
         PendingCallbackKind::UserInput(request) => {
             Ok((crate::user_input::response(request, result)?, false))
         }

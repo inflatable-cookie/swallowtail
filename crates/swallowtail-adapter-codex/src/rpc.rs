@@ -227,13 +227,25 @@ impl RpcConnection {
         self.dispatch_request(method, params).await?.await
     }
 
+    pub(crate) async fn start_native_turn(
+        &self,
+        params: Value,
+        turn: Arc<ActiveTurn>,
+    ) -> Result<Value, RuntimeFailure> {
+        let id = self.next_id.fetch_add(1, Ordering::SeqCst);
+        self.dispatch_request_with_id(id, "turn/start", params, Some(turn))
+            .await?
+            .await
+    }
+
     pub(crate) async fn dispatch_request(
         &self,
         method: &str,
         params: Value,
     ) -> Result<ResponseFuture, RuntimeFailure> {
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
-        self.dispatch_request_with_id(id, method, params).await
+        self.dispatch_request_with_id(id, method, params, None)
+            .await
     }
 
     async fn request_with_id(
@@ -242,7 +254,7 @@ impl RpcConnection {
         method: &str,
         params: Value,
     ) -> Result<Value, RuntimeFailure> {
-        self.dispatch_request_with_id(id, method, params)
+        self.dispatch_request_with_id(id, method, params, None)
             .await?
             .await
     }
@@ -252,8 +264,9 @@ impl RpcConnection {
         id: u64,
         method: &str,
         params: Value,
+        native_start: Option<Arc<ActiveTurn>>,
     ) -> Result<ResponseFuture, RuntimeFailure> {
-        let (sender, response) = response_channel();
+        let (sender, response) = response_channel(native_start);
         {
             let mut pending = self.pending.lock_unpoisoned();
             if self.closed.load(Ordering::SeqCst) {
@@ -539,11 +552,22 @@ struct ResponseState {
     waiter: Option<Waker>,
 }
 
-struct ResponseSender(Arc<Mutex<ResponseState>>);
+struct ResponseSender {
+    state: Arc<Mutex<ResponseState>>,
+    native_start: Option<Arc<ActiveTurn>>,
+}
 
 impl ResponseSender {
     fn complete(self, result: Result<Value, RuntimeFailure>) {
-        let mut state = self.0.lock_unpoisoned();
+        // Bind the native turn from its own response on the pump. The next
+        // frame may be an approval before the async caller sees this response.
+        let result = result.and_then(|response| {
+            if let Some(turn) = self.native_start {
+                turn.confirm_native_start(&response)?;
+            }
+            Ok(response)
+        });
+        let mut state = self.state.lock_unpoisoned();
         state.result = Some(result);
         if let Some(waiter) = state.waiter.take() {
             waiter.wake();
@@ -567,12 +591,18 @@ impl Future for ResponseFuture {
     }
 }
 
-fn response_channel() -> (ResponseSender, ResponseFuture) {
+fn response_channel(native_start: Option<Arc<ActiveTurn>>) -> (ResponseSender, ResponseFuture) {
     let state = Arc::new(Mutex::new(ResponseState {
         result: None,
         waiter: None,
     }));
-    (ResponseSender(Arc::clone(&state)), ResponseFuture(state))
+    (
+        ResponseSender {
+            state: Arc::clone(&state),
+            native_start,
+        },
+        ResponseFuture(state),
+    )
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -669,6 +699,7 @@ mod tests {
             "thread-1".to_owned(),
             Arc::downgrade(&connection),
             crate::turn_state::TurnObservationMode::Standard,
+            None,
         )
         .expect("active turn constructs");
         turn.set_provider_id("provider-turn-1")

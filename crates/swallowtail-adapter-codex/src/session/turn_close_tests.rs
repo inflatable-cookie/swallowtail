@@ -59,6 +59,7 @@ fn a_refused_interrupt_releases_the_deadline_watcher_and_reports_cleanup_failure
         "thread-close".to_owned(),
         Arc::downgrade(&connection),
         crate::turn_state::TurnObservationMode::Standard,
+        None,
     )
     .expect("turn state is valid");
     let handle = CodexTurnHandle {
@@ -129,6 +130,7 @@ fn an_acknowledged_interrupt_without_turn_completed_releases_the_deadline_watche
         "thread-close-ok".to_owned(),
         Arc::downgrade(&connection),
         crate::turn_state::TurnObservationMode::Standard,
+        None,
     )
     .expect("turn state is valid");
     let handle = CodexTurnHandle {

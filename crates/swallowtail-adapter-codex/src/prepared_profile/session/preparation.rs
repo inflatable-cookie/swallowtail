@@ -1,4 +1,6 @@
-use super::{CodexPreparedSession, lifecycle_management_instance};
+use super::{
+    CodexPreparedSession, CodexPreparedTrustedProjectSession, lifecycle_management_instance,
+};
 use crate::prepared_profile::CodexPreparedSessionKind;
 use crate::prepared_profile::activity_profile::app_server_activity_profile;
 use crate::prepared_profile::input::{CodexSessionProfileInput, CodexSessionProfileParts};
@@ -15,10 +17,10 @@ use crate::{CodexPreparedDriver, CodexPreparedIntegration, codex_bounded_workspa
 use swallowtail_core::Diagnostic;
 use swallowtail_core::{
     Capability, CapabilityProfile, CapabilityRequirement, DriverRole, HarnessConfigurationPosture,
-    HostServiceKind, OperationShape, SessionProviderStatePolicy,
+    HostServiceKind, OperationShape, ProviderApprovalPolicy, SessionProviderStatePolicy,
 };
 use swallowtail_runtime::{
-    OpenSessionRequest, PreparationFailure, PreparationStage, RuntimeFailure,
+    OpenSessionRequest, PreparationFailure, PreparationStage, ResolvedSkillBundle, RuntimeFailure,
 };
 
 /// Reports one adapter qualification failure as a preparation failure.
@@ -29,17 +31,63 @@ fn adapter_failure(error: &RuntimeFailure) -> PreparationFailure {
     )
 }
 
-#[expect(
-    clippy::expect_used,
-    reason = "invariant established by validation earlier on this path"
-)]
-pub(super) fn prepare_session(
+struct SessionPreparation {
+    strict_turn_observation: bool,
+    registered: Option<CodexRegisteredToolBinding>,
+    selected_skill: Option<ResolvedSkillBundle>,
+    evidence: CodexPreparedEvidence,
+    request: OpenSessionRequest,
+}
+
+enum SessionPosture {
+    Standard(CodexPreparedSessionKind),
+    Native(ProviderApprovalPolicy),
+}
+
+pub(super) fn prepare_standard_session(
     prepared: &CodexPreparedIntegration,
     kind: CodexPreparedSessionKind,
     input: CodexSessionProfileInput,
 ) -> Result<CodexPreparedSession, PreparationFailure> {
+    let session = prepare_session(prepared, SessionPosture::Standard(kind), input)?;
+    Ok(CodexPreparedSession {
+        kind,
+        strict_turn_observation: session.strict_turn_observation,
+        registered: session.registered,
+        selected_skill: session.selected_skill,
+        evidence: session.evidence,
+        request: session.request,
+        management_instance: lifecycle_management_instance(prepared),
+    })
+}
+
+pub(super) fn prepare_native_session(
+    prepared: &CodexPreparedIntegration,
+    input: CodexSessionProfileInput,
+    approval: ProviderApprovalPolicy,
+) -> Result<CodexPreparedTrustedProjectSession, PreparationFailure> {
+    let session = prepare_session(prepared, SessionPosture::Native(approval), input)?;
+    Ok(CodexPreparedTrustedProjectSession {
+        evidence: session.evidence,
+        request: session.request,
+    })
+}
+
+#[expect(
+    clippy::expect_used,
+    reason = "invariant established by validation earlier on this path"
+)]
+fn prepare_session(
+    prepared: &CodexPreparedIntegration,
+    posture: SessionPosture,
+    input: CodexSessionProfileInput,
+) -> Result<SessionPreparation, PreparationFailure> {
     require_driver(prepared, CodexPreparedDriver::AppServer)?;
-    if kind == CodexPreparedSessionKind::BoundedWorkspace && !supports_workspace_roots(prepared) {
+    if matches!(
+        posture,
+        SessionPosture::Standard(CodexPreparedSessionKind::BoundedWorkspace)
+    ) && !supports_workspace_roots(prepared)
+    {
         return Err(failure(
             "swallowtail.codex.preparation.workspace_version_unsupported",
             "Prepared Codex version does not support bounded workspace roots",
@@ -57,6 +105,29 @@ pub(super) fn prepare_session(
         registered_tools,
         selected_skill,
     } = parts;
+    let native = matches!(posture, SessionPosture::Native(_));
+    if native
+        && prepared.access_profile().credential_mechanism()
+            != &swallowtail_core::CredentialMechanism::LocalUnauthenticated
+    {
+        return Err(failure(
+            "swallowtail.codex.preparation.trusted_project_account_unverified",
+            "Native trusted project preparation requires local unauthenticated access; MP-06 remains open",
+        ));
+    }
+    let strict_turn_observation = strict_turn_observation || native;
+    if native
+        && (options.tools().len() != 0
+            || options.idioms().is_some()
+            || registered_tools.is_some()
+            || selected_skill.is_some()
+            || user_input_exchange)
+    {
+        return Err(failure(
+            "swallowtail.codex.preparation.trusted_project_options_unsupported",
+            "Native Codex trusted project preparation requires native tools and skills",
+        ));
+    }
     if strict_turn_observation && !supports_strict_turn_observation(prepared) {
         return Err(failure(
             "swallowtail.codex.preparation.turn_observation_version_unsupported",
@@ -92,8 +163,18 @@ pub(super) fn prepare_session(
             "Prepared Codex version does not support harness mode selection",
         ));
     }
-    let (mut capability_requirements, mut extension_namespaces, access_policy) =
-        session_capabilities(kind, &options, user_input_exchange)?;
+    let (mut capability_requirements, mut extension_namespaces, access_policy) = match posture {
+        SessionPosture::Standard(kind) => {
+            session_capabilities(kind, &options, user_input_exchange)?
+        }
+        SessionPosture::Native(approval) => (
+            super::super::session_capabilities::common_session_capabilities(&options)?,
+            std::collections::BTreeSet::new(),
+            crate::session_access::trusted_project_policy(approval),
+        ),
+    };
+    let writable_resource =
+        access_policy.resource_access() == Some(swallowtail_core::ResourceAccess::ReadWrite);
     let activity_profile = app_server_activity_profile(prepared)?;
     capability_requirements.extend([
         CapabilityRequirement::new(Capability::StreamingEvents, []),
@@ -101,7 +182,7 @@ pub(super) fn prepare_session(
             .capability_requirement()
             .expect("available Codex activity profile has a capability requirement"),
     ]);
-    if kind == CodexPreparedSessionKind::BoundedWorkspace {
+    if writable_resource {
         capability_requirements.push(codex_bounded_workspace_capability());
     }
     extension_namespaces.extend(
@@ -125,7 +206,7 @@ pub(super) fn prepare_session(
         HostServiceKind::Time,
         HostServiceKind::Process,
     ];
-    if kind == CodexPreparedSessionKind::BoundedWorkspace {
+    if writable_resource {
         host_services.push(HostServiceKind::WorkingResource);
     }
     let requirements = requirements(
@@ -150,8 +231,7 @@ pub(super) fn prepare_session(
     )?;
     let request = OpenSessionRequest::from_plan(&plan, request_id, working_resource, deadline)?
         .with_options(options);
-    Ok(CodexPreparedSession {
-        kind,
+    Ok(SessionPreparation {
         strict_turn_observation,
         registered,
         selected_skill,
@@ -161,6 +241,5 @@ pub(super) fn prepare_session(
             activity_profile,
         )?,
         request,
-        management_instance: lifecycle_management_instance(prepared),
     })
 }

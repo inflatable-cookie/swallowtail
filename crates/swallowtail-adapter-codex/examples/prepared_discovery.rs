@@ -11,17 +11,18 @@ use swallowtail_adapter_codex::{
     CodexExecProfileInput, CodexModelSelection, CodexPreparationInput, CodexPreparationProbe,
     CodexPreparedArchive, CodexPreparedCatalogue, CodexPreparedDelete, CodexPreparedDriver,
     CodexPreparedExec, CodexPreparedIntegration, CodexPreparedRestore, CodexPreparedSession,
-    CodexPreparedSessionCatalogue, CodexPreparedSessionImport, CodexSessionCatalogueInput,
-    CodexSessionManagementInput, CodexSessionProfileInput,
+    CodexPreparedSessionCatalogue, CodexPreparedSessionImport, CodexPreparedTrustedProjectSession,
+    CodexSessionCatalogueInput, CodexSessionManagementInput, CodexSessionProfileInput,
     codex_chatgpt_subscription_access_profile, prepare_codex,
 };
 use swallowtail_core::{
     AccessStatus, ConfiguredInstanceId, ExecutionHostId, ExternalNetworkPolicy,
     ExternalSearchPolicy, InstanceRevision, ModelCatalogEntry, ModelId, ModelRouteId,
-    ModelRouteRevision, ProviderSessionCatalogueBounds,
+    ModelRouteRevision, ProviderApprovalPolicy, ProviderSessionCatalogueBounds,
 };
 use swallowtail_runtime::{
-    Deadline, DiscoveryCancellation, EnvironmentRef, HostServices, InstalledExecutableTarget,
+    CallbackPayload, CallbackRequest, CallbackResponse, CallbackResult, Deadline,
+    DiscoveryCancellation, EnvironmentRef, HostServices, InstalledExecutableTarget,
     InteractiveSessionHandle, LoadedSession, OperationContent, PreparationFailure,
     PreparedAccessEvidence, ProviderSessionCandidate, ProviderSessionCatalogueId,
     ProviderSessionCatalogueOutcome, ProviderSessionImportOutcome,
@@ -70,6 +71,35 @@ fn prepare_read_only_session(
         None,
         SessionOptions::default(),
     ))
+}
+
+fn prepare_native_project(
+    prepared_local_unauthenticated: &CodexPreparedIntegration,
+    model: CodexModelSelection,
+    approved_checkout: WorkingResourceRef,
+    approval: ProviderApprovalPolicy,
+) -> Result<CodexPreparedTrustedProjectSession, PreparationFailure> {
+    prepared_local_unauthenticated.prepare_trusted_project_session(
+        CodexSessionProfileInput::new(
+            RequestId::new("native-codex-session").expect("valid request id"),
+            model,
+            approved_checkout,
+            None,
+            SessionOptions::default(),
+        ),
+        approval,
+    )
+}
+
+// Call after displaying the provider's command and receiving a decline.
+fn decline_native_command(request: &CallbackRequest) -> CallbackResponse {
+    CallbackResponse::for_request(
+        request,
+        CallbackResult::Success(
+            CallbackPayload::new(br#"{"decision":"decline"}"#.to_vec(), 64)
+                .expect("bounded static decision"),
+        ),
+    )
 }
 
 fn prepare_thread_catalogue(
@@ -204,6 +234,8 @@ async fn execute_archive(
 fn main() {
     let _ = prepare_installed_codex;
     let _ = prepare_read_only_session;
+    let _ = prepare_native_project;
+    let _ = decline_native_command;
     let _ = prepare_thread_catalogue;
     let _ = list_threads;
     let _ = prepare_thread_import;

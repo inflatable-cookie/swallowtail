@@ -503,3 +503,62 @@ fn write(path: &Path, text: &str) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, text).unwrap();
 }
+
+#[test]
+fn public_trusted_project_opens_pinned_native_checkout_without_a_turn() {
+    use super::workspace_discovery::prepared_authoring::prepare_target;
+    use crate::{CODEX_CLI_AXIS, CodexModelSelection, CodexSessionProfileInput};
+    use swallowtail_core::{
+        InterfaceVersionAxis, ModelId, ModelRouteId, ModelRouteRevision, ProviderApprovalPolicy,
+    };
+    use swallowtail_runtime::{EnvironmentRef, RequestId, SessionCleanupRequest, SessionOptions};
+
+    let Some(artifact) = pinned_artifact(VERSION_0179, ARTIFACT_0179, DIGEST_0179) else {
+        return;
+    };
+    let workspace = Workspace::new();
+    let resource = WorkingResourceRef::new("fixture.repo").unwrap();
+    let (builder, target) = LocalProcessHost::builder(LocalProcessLimits::default())
+        .approve_working_resource(resource.clone(), &workspace.repo)
+        .approve_environment(EnvironmentRef::new("fixture-isolated-stdio").unwrap(), [])
+        .approve_installed_executable_launch(
+            ExecutableRef::new("fixture.seatbelt").unwrap(),
+            InterfaceVersionAxis::new(CODEX_CLI_AXIS).unwrap(),
+            workspace.launch(&artifact),
+        );
+    let host = builder.build_services(ExecutionHostId::new("native-project-fixture").unwrap());
+    let services = host.services();
+    block_on(async {
+        let integration = prepare_target(services, false, target, deadline(services, 20)).await;
+        for approval in [
+            ProviderApprovalPolicy::Never,
+            ProviderApprovalPolicy::ConsumerMediated,
+        ] {
+            let request = CodexSessionProfileInput::new(
+                RequestId::new(format!("native-project-{approval:?}")).unwrap(),
+                CodexModelSelection::new(
+                    ModelRouteId::new("fixture.native-project").unwrap(),
+                    ModelRouteRevision::new("1").unwrap(),
+                    ModelId::new(MODEL).unwrap(),
+                ),
+                resource.clone(),
+                None,
+                SessionOptions::default(),
+            );
+            let prepared = integration
+                .prepare_trusted_project_session(request, approval)
+                .unwrap();
+            let session = prepared.open_session(services.clone()).await.unwrap();
+            assert_eq!(
+                session
+                    .close(
+                        SessionCleanupRequest::new(deadline(services, 10)),
+                        services.clone()
+                    )
+                    .await,
+                CleanupOutcome::Clean
+            );
+        }
+    });
+    assert!(!workspace.root.join("mcp.marker").exists());
+}

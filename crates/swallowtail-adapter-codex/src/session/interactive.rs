@@ -120,6 +120,7 @@ impl InteractiveSessionHandle for CodexSessionHandle {
                 provider_thread_id.clone(),
                 Arc::downgrade(&self.connection),
                 self.runtime.turn_observation.clone(),
+                self.access.trusted_root().map(str::to_owned),
             ) {
                 Ok(parts) => parts,
                 Err(error) => {
@@ -157,13 +158,26 @@ impl InteractiveSessionHandle for CodexSessionHandle {
                     .expect("static turn/start parameters are an object")
                     .insert("collaborationMode".to_owned(), mode.clone());
             }
+            if let Some(root) = self.access.trusted_root() {
+                params["environments"] = serde_json::json!([{
+                    "environmentId": "local",
+                    "cwd": root,
+                    "runtimeWorkspaceRoots": [root]
+                }]);
+            }
             if let Some(policy) = &self.runtime.turn_sandbox_policy {
                 params
                     .as_object_mut()
                     .expect("static turn/start parameters are an object")
                     .insert("sandboxPolicy".to_owned(), policy.clone());
             }
-            let response = self.connection.request("turn/start", params).await;
+            let response = if self.access.trusted_root().is_some() {
+                self.connection
+                    .start_native_turn(params, Arc::clone(&turn))
+                    .await
+            } else {
+                self.connection.request("turn/start", params).await
+            };
             let response = match response {
                 Ok(response) => response,
                 Err(error) => {

@@ -23,7 +23,7 @@ pub use provider_session_import::{
     CodexPreparedSessionCatalogue, CodexPreparedSessionHistory, CodexPreparedSessionImport,
     CodexPreparedSessionReconciliation,
 };
-pub use session::CodexPreparedSession;
+pub use session::{CodexPreparedSession, CodexPreparedTrustedProjectSession};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 /// Access posture selected for a prepared Codex app-server session.

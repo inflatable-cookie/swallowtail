@@ -26,6 +26,31 @@ pub(super) fn session_capabilities(
     ),
     PreparationFailure,
 > {
+    let capabilities = common_session_capabilities(options)?;
+    let mut access_policy = match kind {
+        CodexPreparedSessionKind::ReadOnly => SessionAccessPolicy::read_only(),
+        CodexPreparedSessionKind::BoundedWorkspace => codex_bounded_workspace_access_policy(),
+    };
+    if user_input_exchange {
+        let provider_requests = match kind {
+            CodexPreparedSessionKind::ReadOnly => {
+                ProviderRequestPolicy::exchange([codex_user_input_request_extension()])
+            }
+            CodexPreparedSessionKind::BoundedWorkspace => {
+                ProviderRequestPolicy::observe_and_exchange(
+                    [codex_approval_request_extension()],
+                    [codex_user_input_request_extension()],
+                )
+            }
+        };
+        access_policy = access_policy.with_provider_requests(provider_requests);
+    }
+    Ok((capabilities, BTreeSet::new(), access_policy))
+}
+
+pub(super) fn common_session_capabilities(
+    options: &SessionOptions,
+) -> Result<Vec<CapabilityRequirement>, PreparationFailure> {
     let mut capabilities = vec![
         CapabilityRequirement::new(Capability::InteractiveSession, []),
         CapabilityRequirement::new(
@@ -60,25 +85,7 @@ pub(super) fn session_capabilities(
     if !tools.is_empty() {
         capabilities.push(tool_capability(tools)?);
     }
-    let mut access_policy = match kind {
-        CodexPreparedSessionKind::ReadOnly => SessionAccessPolicy::read_only(),
-        CodexPreparedSessionKind::BoundedWorkspace => codex_bounded_workspace_access_policy(),
-    };
-    if user_input_exchange {
-        let provider_requests = match kind {
-            CodexPreparedSessionKind::ReadOnly => {
-                ProviderRequestPolicy::exchange([codex_user_input_request_extension()])
-            }
-            CodexPreparedSessionKind::BoundedWorkspace => {
-                ProviderRequestPolicy::observe_and_exchange(
-                    [codex_approval_request_extension()],
-                    [codex_user_input_request_extension()],
-                )
-            }
-        };
-        access_policy = access_policy.with_provider_requests(provider_requests);
-    }
-    Ok((capabilities, BTreeSet::new(), access_policy))
+    Ok(capabilities)
 }
 
 #[expect(

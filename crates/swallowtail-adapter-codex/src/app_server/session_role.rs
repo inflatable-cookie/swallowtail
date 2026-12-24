@@ -7,7 +7,7 @@ use crate::chatgpt_preflight::{
     SessionPreflightContext, enforce_session_preflight_gate, validate_exact_preflight_version,
 };
 use crate::rpc::failure;
-use crate::session_access::CodexSessionAccess;
+use crate::session_access::{CodexSessionAccess, is_trusted_project};
 use crate::session_input::CodexSessionInput;
 use crate::session_open::PendingSessionOpen;
 use crate::turn_state::validate_exact_turn_observation_version;
@@ -18,6 +18,29 @@ use swallowtail_runtime::{
     LoadSessionRequest, LoadedSession, OpenSessionRequest, ResumeSessionRequest, RuntimeFailure,
     validate_session_plan_agreement,
 };
+impl CodexAppServerDriver {
+    fn validate_native_options(
+        &self,
+        plan: &PreflightPlan,
+        access: &swallowtail_core::SessionAccessPolicy,
+        options: &swallowtail_runtime::SessionOptions,
+    ) -> Result<(), RuntimeFailure> {
+        if !is_trusted_project(access) {
+            return Ok(());
+        }
+        if options.tools().len() != 0
+            || options.idioms().is_some()
+            || self.registered.is_some()
+            || self.selected_skill.is_some()
+        {
+            return Err(unsupported(
+                "injected tools or skills on native trusted projects",
+            ));
+        }
+        validate_exact_turn_observation_version(plan)
+    }
+}
+
 impl InteractiveSessionDriver for CodexAppServerDriver {
     fn open_session(
         &self,
@@ -30,6 +53,7 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
             validate_session_plan_agreement(&plan, request.plan_agreement())?;
             let behavior = self.validate_plan(&plan)?;
             validate_workspace_behavior(&behavior, request.access_policy())?;
+            self.validate_native_options(&plan, request.access_policy(), request.options())?;
             if self.trusted_chatgpt_gate.is_some() {
                 validate_exact_preflight_version(&plan)?;
             }
@@ -158,6 +182,7 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
             require_continuity_capabilities(&plan, Capability::LoadSession)?;
             let behavior = self.validate_plan(&plan)?;
             validate_workspace_behavior(&behavior, request.access_policy())?;
+            self.validate_native_options(&plan, request.access_policy(), request.options())?;
             if self.trusted_chatgpt_gate.is_some() {
                 validate_exact_preflight_version(&plan)?;
             }
@@ -260,7 +285,16 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
             });
             access.apply_thread(&mut params);
             session_input.apply_resume(&mut params);
-            let response = connection.request("thread/resume", params).await;
+            let response = match access
+                .verify_retained_checkout(
+                    &connection,
+                    request.provider_session_ref().as_provider_value(),
+                )
+                .await
+            {
+                Ok(()) => connection.request("thread/resume", params).await,
+                Err(error) => Err(error),
+            };
             PendingSessionOpen::new(
                 request.request_id().clone(),
                 connection,
@@ -290,6 +324,7 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
             validate_session_plan_agreement(&plan, request.plan_agreement())?;
             let behavior = self.validate_plan(&plan)?;
             validate_workspace_behavior(&behavior, request.access_policy())?;
+            self.validate_native_options(&plan, request.access_policy(), request.options())?;
             if self.trusted_chatgpt_gate.is_some() {
                 validate_exact_preflight_version(&plan)?;
             }
@@ -394,7 +429,16 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
             }
             access.apply_thread(&mut params);
             session_input.apply_resume(&mut params);
-            let response = connection.request("thread/resume", params).await;
+            let response = match access
+                .verify_retained_checkout(
+                    &connection,
+                    request.provider_session_ref().as_provider_value(),
+                )
+                .await
+            {
+                Ok(()) => connection.request("thread/resume", params).await,
+                Err(error) => Err(error),
+            };
             PendingSessionOpen::new(
                 request.request_id().clone(),
                 connection,

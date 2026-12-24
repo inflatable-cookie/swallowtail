@@ -32,7 +32,8 @@
 )]
 
 use swallowtail_adapter_claude_agent::sdk::{
-    ClaudeAgentSdkPreparedSession, ClaudeAgentSdkSessionPreparation,
+    ClaudeAgentSdkPackageNativePair, ClaudeAgentSdkPermissionMode, ClaudeAgentSdkPreparedSession,
+    ClaudeAgentSdkSessionPreparation, ClaudeAgentSdkSessionProfile, ClaudeAgentSdkTool,
     prepare_claude_agent_sdk_session,
 };
 use swallowtail_runtime::{
@@ -47,6 +48,32 @@ fn prepare_session(
     // This layer admits no session options: model, effort, thinking, resume,
     // and fork are later layers.
     prepare_claude_agent_sdk_session(input, SessionOptions::default())
+}
+
+fn prepare_trusted_project_session(
+    input: ClaudeAgentSdkSessionPreparation,
+) -> Result<ClaudeAgentSdkPreparedSession, PreparationFailure> {
+    let pair = ClaudeAgentSdkPackageNativePair::from_package_version("0.3.337")
+        .expect("qualified SDK 0.3.337 / native 2.1.337 pair");
+    let profile = ClaudeAgentSdkSessionProfile::new(
+        [
+            ClaudeAgentSdkTool::Read,
+            ClaudeAgentSdkTool::Glob,
+            ClaudeAgentSdkTool::Grep,
+            ClaudeAgentSdkTool::Edit,
+            ClaudeAgentSdkTool::Write,
+            ClaudeAgentSdkTool::MultiEdit,
+            ClaudeAgentSdkTool::Bash,
+        ],
+        ClaudeAgentSdkPermissionMode::AcceptEdits,
+    )?;
+    prepare_claude_agent_sdk_session(
+        input
+            .with_package_native_pair(pair)
+            .with_session_profile(profile)
+            .with_trusted_project(),
+        SessionOptions::default(),
+    )
 }
 
 async fn open_and_prompt(

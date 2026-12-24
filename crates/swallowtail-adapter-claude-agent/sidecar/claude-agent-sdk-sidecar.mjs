@@ -170,6 +170,7 @@ const MODEL_QUALIFICATION_SOURCE = "sdk.query";
 // is never passed as `allowedTools`, which auto-allows a tool without
 // prompting and would bypass the host's per-use admission decision.
 const ADMISSIBLE_TOOLS = ["Read", "Glob", "Grep", "Edit", "Write", "MultiEdit", "Bash"];
+const TRUSTED_PROJECT_SKILL_TOOL = "Skill";
 const DEFAULT_TOOLS = ["Read", "Glob", "Grep"];
 // Never available on this route, whatever the host admits. Anything
 // admissible but not admitted is added to this list at open.
@@ -663,11 +664,14 @@ function admittedMcpServers(value) {
   return servers;
 }
 
-function admittedToolsWithMcp(values, servers) {
+function admittedToolsWithMcp(values, servers, trustedProject = false) {
   const mcpTools = new Set(servers.flatMap((server) => server.admitted));
   if (values === undefined) {
     if (mcpTools.size > 0) {
       throw new SidecarFailure("mcp_server_undeclared");
+    }
+    if (trustedProject) {
+      throw new SidecarFailure("tools_invalid");
     }
     return DEFAULT_TOOLS;
   }
@@ -681,13 +685,20 @@ function admittedToolsWithMcp(values, servers) {
     if (typeof value !== "string" || admitted.includes(value)) {
       throw new SidecarFailure("tools_invalid");
     }
-    if (ADMISSIBLE_TOOLS.includes(value) || mcpTools.has(value)) {
+    if (
+      ADMISSIBLE_TOOLS.includes(value) ||
+      (trustedProject && value === TRUSTED_PROJECT_SKILL_TOOL) ||
+      mcpTools.has(value)
+    ) {
       admitted.push(value);
       continue;
     }
     if (value.startsWith("mcp__")) {
       throw new SidecarFailure("mcp_server_undeclared");
     }
+    throw new SidecarFailure("tools_invalid");
+  }
+  if (trustedProject && !admitted.includes(TRUSTED_PROJECT_SKILL_TOOL)) {
     throw new SidecarFailure("tools_invalid");
   }
   return admitted;
@@ -1537,6 +1548,7 @@ function projectMessage(message) {
 // assistant records can be block-sized, including while a message is open.
 // No native event shape escapes this projector.
 const INCREMENTAL_TEXT_V1 = "claude-agent.sdk.incremental-text-v1";
+const TRUSTED_PROJECT_V1 = "claude-agent.sdk.trusted-project-v1";
 const MAX_INCREMENTAL_TURN_RECORDS = 4096;
 const MAX_INCREMENTAL_SESSION_IDENTITIES = 65536;
 const MAX_INCREMENTAL_MESSAGES = 128;
@@ -1870,6 +1882,7 @@ async function handleOpen(params) {
     "mcpServers",
     "selectedSkillBundle",
     "sidecarExtension",
+    "trustedProject",
   ]);
   const expectedPair = expectedPackageNativePair(params);
   const extension = params.sidecarExtension;
@@ -1879,10 +1892,18 @@ async function handleOpen(params) {
   )) {
     throw new SidecarFailure("invalid_command");
   }
+  const trustedProject = params.trustedProject;
+  if (trustedProject !== undefined && (
+    trustedProject !== TRUSTED_PROJECT_V1 ||
+    expectedPair.sdkVersion !== "0.3.337" || expectedPair.nativeVersion !== "2.1.337"
+  )) {
+    throw new SidecarFailure("invalid_command");
+  }
+  const trustedProjectEnabled = trustedProject === TRUSTED_PROJECT_V1;
   const cwd = requireString(params, "cwd");
   const model = requireString(params, "model");
   const mcpServers = admittedMcpServers(params.mcpServers);
-  const tools = admittedToolsWithMcp(params.tools, mcpServers);
+  const tools = admittedToolsWithMcp(params.tools, mcpServers, trustedProjectEnabled);
   const permissionMode = admittedPermissionMode(params.permissionMode);
   const effort = admittedEffort(params.effort);
   const persistSession = params.persistSession === undefined ? false : params.persistSession;
@@ -1951,6 +1972,14 @@ async function handleOpen(params) {
         spawnClaudeCodeProcess: (options) => spawnNative(options),
       },
     };
+    if (trustedProjectEnabled) {
+      // Narrow project-only opt-in: select project settings/instructions and
+      // omit the explicit empty skills list so native project skill discovery
+      // works without an SDK-generated allowedTools grant. User and local
+      // settings stay excluded, and systemPrompt stays unset (no preset).
+      options.options.settingSources = ["project"];
+      delete options.options.skills;
+    }
     if (selectedSkill !== undefined) {
       // The plain-string systemPrompt is the frozen 0.3.270 carrier for
       // resolved text. The omitted default is empty, so this adds only the
@@ -2024,6 +2053,7 @@ async function handleOpen(params) {
     wire: WIRE,
     behavior: BEHAVIOR,
     ...(extension === undefined ? {} : { sidecarExtension: INCREMENTAL_TEXT_V1 }),
+    ...(trustedProjectEnabled ? { trustedProject: TRUSTED_PROJECT_V1 } : {}),
     sdkPackage: state.loadedSdkPackage,
     sdkVersion: state.loadedSdkVersion,
     nativeVersion,

@@ -149,6 +149,18 @@ fn empty_native_admission_without_the_registered_only_binding_still_fails() {
         mixed.0,
         "swallowtail.claude-agent.sdk.profile.registered_only_mcp_conflict"
     );
+    let mut trusted_registered = ClaudeAgentSdkSessionProfile::registered_only(
+        ResourceAccess::Read,
+        ClaudeAgentSdkPermissionMode::Default,
+    );
+    trusted_registered.trusted_project = true;
+    let conflict =
+        crate::sdk::profile::registered_only_shape_error(&trusted_registered, true, false)
+            .expect("trusted project cannot share registered-only");
+    assert_eq!(
+        conflict.0,
+        "swallowtail.claude-agent.sdk.profile.registered_only_trusted_project_conflict"
+    );
 }
 
 #[test]

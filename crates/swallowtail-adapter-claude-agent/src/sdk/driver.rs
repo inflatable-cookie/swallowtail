@@ -598,6 +598,14 @@ impl ClaudeAgentSdkDriver {
                         );
                         registered_issuer = Some(issuer);
                         registered_attachment = Some(attachment);
+                    } else if resume.resume_binding().export_persisted(&plan).is_err() {
+                        return Err(open_rejection(
+                            OpenFailure::admission(failure(
+                                "swallowtail.claude-agent.sdk.resume_binding_mismatch",
+                                "Claude Agent SDK resume binding does not match the prepared route, configuration posture, or interface versions",
+                            )),
+                            ClaudeAgentSdkFailedOpenCleanup::not_acquired(),
+                        ));
                     }
                 }
             }

@@ -571,6 +571,9 @@ export function query({ prompt, options }) {
   if (SCENARIO === "bash") {
     return bashSession(prompt, options, child);
   }
+  if (SCENARIO === "trusted-project") {
+    return trustedProjectSession(prompt, options, child);
+  }
   if (SCENARIO === "mcp" || SCENARIO === "registered-resume") {
     return mcpSession(prompt, options, child);
   }
@@ -896,6 +899,81 @@ function bashSession(prompt, options, child) {
         description: "d".repeat(180),
       });
       yield resultMessage();
+    }
+  }
+
+  const iterator = messages();
+  iterator.accountInfo = async () => {
+    observeControl("accountInfo");
+    return accountInfo();
+  };
+  iterator.initializationResult = async () => {
+    observeControl("initializationResult");
+    return initializeResponse(options);
+  };
+  iterator.supportedModels = async () => {
+    observeControl("supportedModels");
+    return modelRows(options);
+  };
+  iterator.mcpServerStatus = async () => {
+    observeControl("mcpServerStatus");
+    return mcpStatusRows(options);
+  };
+  iterator.interrupt = async () => ({ received: true });
+  iterator.setPermissionMode = async (mode) => {
+    state.permissionMode = mode;
+    observed.permissionModes.push(mode);
+    record();
+  };
+  iterator.close = () => {
+    observed.closeCalls += 1;
+    record();
+    void child;
+  };
+  return iterator;
+}
+
+/// Exercises trusted-project native option observation plus Skill, Bash, and
+/// unadmitted-tool callback mediation through the shipped Node sidecar.
+function trustedProjectSession(prompt, options, child) {
+  async function admit(key, name, input) {
+    const decision = await options.canUseTool(name, input);
+    observed.admissions[key] = {
+      behavior: decision.behavior,
+      inputUnchanged:
+        decision.behavior === "allow" &&
+        JSON.stringify(decision.updatedInput) === JSON.stringify(input),
+    };
+    record();
+  }
+
+  async function* messages() {
+    let first = true;
+    for await (const message of prompt) {
+      observed.firstInputConsumed = true;
+      observed.queryInputCalls += 1;
+      record();
+      if (first) {
+        first = false;
+        yield initMessage(options);
+      }
+      void message;
+      await admit("skill", "Skill", { skill: "offline-draft" });
+      await admit("bashAllow", "Bash", {
+        command: "echo verify",
+        description: "run owned verifier",
+      });
+      await admit("bashDeny", "Bash", {
+        command: "echo denied",
+        description: "denied owned verifier",
+      });
+      await admit("taskUnadmitted", "Task", { prompt: "disallowed subagent" });
+      yield {
+        ...resultMessage(),
+        session_id: options.resume ?? "session-1",
+        parent_tool_use_id: null,
+        uuid: `trusted-result-${observed.queryInputCalls}`,
+      };
     }
   }
 

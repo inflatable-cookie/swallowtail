@@ -219,6 +219,7 @@ pub struct ClaudeAgentSdkSessionProfile {
     persist_session: bool,
     same_host_registered_tool_resume: bool,
     pub(crate) incremental_text: bool,
+    pub(crate) trusted_project: bool,
     explicit_resource_access: Option<ResourceAccess>,
 }
 
@@ -242,6 +243,7 @@ impl ClaudeAgentSdkSessionProfile {
             persist_session: false,
             same_host_registered_tool_resume: false,
             incremental_text: false,
+            trusted_project: false,
             explicit_resource_access: None,
         }
     }
@@ -261,6 +263,7 @@ impl ClaudeAgentSdkSessionProfile {
             persist_session: false,
             same_host_registered_tool_resume: false,
             incremental_text: false,
+            trusted_project: false,
             explicit_resource_access: None,
         }
     }
@@ -284,6 +287,7 @@ impl ClaudeAgentSdkSessionProfile {
             persist_session: false,
             same_host_registered_tool_resume: false,
             incremental_text: false,
+            trusted_project: false,
             explicit_resource_access: Some(resource_access),
         }
     }
@@ -319,6 +323,7 @@ impl ClaudeAgentSdkSessionProfile {
             persist_session: false,
             same_host_registered_tool_resume: false,
             incremental_text: false,
+            trusted_project: false,
             explicit_resource_access: None,
         })
     }
@@ -547,6 +552,12 @@ pub(crate) const fn registered_only_shape_error(
         }
     }
     if profile.is_registered_only() {
+        if profile.trusted_project {
+            return Some((
+                "swallowtail.claude-agent.sdk.profile.registered_only_trusted_project_conflict",
+                "Claude Agent SDK registered-only preparation admits only its selected carrier tools and cannot enable native trusted-project selection",
+            ));
+        }
         if !has_registered {
             return Some((
                 "swallowtail.claude-agent.sdk.profile.registered_only_unbound",

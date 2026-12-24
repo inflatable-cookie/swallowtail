@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+import contextlib
 import hashlib
 import http.server
 import importlib.util
@@ -447,6 +448,13 @@ def case(
     prompt_provenance_mode=None,
     draft_mode=None,
 ):
+    prepared_draft = draft_mode in ("prepared-fake", "prepared-native")
+    if prepared_draft and (
+        not prepared or owned_fake != (draft_mode == "prepared-fake")
+    ):
+        raise ValueError(
+            "prepared draft requires the matching consumer and evidence source"
+        )
     if expect_reuse_refusal and not owned_fake:
         raise ValueError("missing terminal fixture is owned-only")
     workspace_environment = (
@@ -460,6 +468,7 @@ def case(
             prompt_provenance_mode,
             draft_mode,
         )
+        or draft_mode == "prepared-native"
         else {}
     )
     prefix = (
@@ -515,7 +524,9 @@ def case(
     server.daemon_threads = False
     server.requests, server.effect, server.case = [], effect, name
     server.scripted_reply = (
-        DRAFT.reply
+        DRAFT.prepared_reply
+        if prepared_draft
+        else DRAFT.reply
         if draft_mode
         else PROMPT_PROVENANCE.reply
         if prompt_provenance_mode
@@ -657,7 +668,7 @@ def case(
         if prompt_provenance_mode == "native":
             environment.update(workspace_environment)
             command += [str(sdk), str(native)]
-    if draft_mode:
+    if draft_mode and not prepared_draft:
         command = [
             str(node),
             str(ROOT / "scripts/claude-agent-sdk-trusted-draft-proof.mjs"),
@@ -675,7 +686,11 @@ def case(
     deadline_failure = None
     try:
         if draft_mode:
-            DRAFT.setup(server, root, config)
+            if prepared_draft:
+                DRAFT.setup_prepared(server, root, config)
+                layout_before, skill_base = DRAFT.prepared_layout(workspace)
+            else:
+                DRAFT.setup(server, root, config)
             config_path.write_text(json.dumps(config))
         with (
             (root / "stdout.json").open("wb") as output,
@@ -711,6 +726,10 @@ def case(
                 # This proof needs the request and byte history even if a
                 # stalled child never emitted its summary.
                 deadline_failure = diagnostic
+            if prepared_draft and code != 0:
+                # A driver fault can leave its observer or fixture child alive.
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(process.pid, 9)
         output = (root / "stdout.json").read_bytes()
         if len(output) > 1048576 or (root / "stderr.txt").stat().st_size > 1048576:
             raise ValueError("case output bound")
@@ -772,6 +791,17 @@ def case(
             result["files"] = DRAFT.snapshot(workspace)
             if deadline_failure:
                 result["failure"] = deadline_failure
+        if prepared_draft:
+            result.update(
+                provider="simulated" if owned_fake else "original-native",
+                layoutBefore=layout_before,
+                layoutAfter=DRAFT.prepared_layout(workspace)[0],
+                canonicalSkillBase=skill_base,
+                scriptedReadPath=str(server.draft_reference),
+                transcripts=sorted(
+                    str(path.relative_to(home)) for path in home.rglob("*.jsonl")
+                ),
+            )
         return result
     finally:
         server.stopping.set()
@@ -1575,6 +1605,47 @@ def draft_originals(manifest, results, failures, work):
             + scenario
             + ": "
             + receipt.get("expectationFailure", "case assertions passed"),
+            flush=True,
+        )
+    prepared = results["preparedDraft"] = {
+        **{key: value for key, value in results["draft"].items() if key != "cases"},
+        "cases": [],
+    }
+    for scenario in DRAFT.PREPARED_CASES:
+        receipt = {"case": scenario}
+        try:
+            receipt = case(
+                Path(row["root"]),
+                Path(row["sdk"]),
+                Path(row["native"]),
+                Path(manifest["nodePath"]),
+                scenario,
+                version=DRAFT.SDK_VERSION,
+                draft_mode="prepared-native",
+                prepared=True,
+            )
+            DRAFT.assert_prepared(receipt, scenario, "native")
+        except (
+            OSError,
+            RuntimeError,
+            ValueError,
+            KeyError,
+            subprocess.SubprocessError,
+        ) as error:
+            receipt["expectationFailure"] = str(error)[:4096]
+            failures.append(
+                (
+                    DRAFT.SDK_VERSION,
+                    "prepared-draft",
+                    scenario,
+                    receipt["expectationFailure"],
+                )
+            )
+        prepared["cases"].append(receipt)
+        results["failures"] = failures
+        (work / "result.json").write_text(json.dumps(results, indent=2) + "\n")
+        print(
+            f"Prepared draft {scenario}: {receipt.get('expectationFailure', 'case assertions passed')}",
             flush=True,
         )
 

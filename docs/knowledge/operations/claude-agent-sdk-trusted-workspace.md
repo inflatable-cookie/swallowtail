@@ -52,14 +52,9 @@ write tool, registered-call prompt correlation, process-tree retirement gate,
 or release approval. Publication is a separate action. Disposable execution
 isolates the proof fixtures and artifacts.
 
-The existing profile supports explicitly adding Bash to a read-write lease.
-The sidecar supplies `settingSources: []` and `skills: []`, and the prepared
-native tool vocabulary has no Skill member. The trusted option would need to
-carry the host's project-source and skill-discovery selection through that
-boundary alongside its explicit Bash tool selection. Keep the selected
-permission mode and ordinary callback. The plan-auth admission below remains
-a separate condition. [Prepared profile and tool list](../../../crates/swallowtail-adapter-claude-agent/src/sdk/profile.rs)
-[Shipped sidecar](../../../crates/swallowtail-adapter-claude-agent/sidecar/claude-agent-sdk-sidecar.mjs)
+The restricted profile uses `settingSources: []` and `skills: []`.
+The opt-in below carries project-source and skill discovery through the same
+prepared route. The plan-auth admission below remains a separate condition.
 
 ## Prepared `with_trusted_project()` contract
 
@@ -118,7 +113,74 @@ plugins, or agents if present). Account controls, first-party auth routing,
 managed policy, and the unchanged trusted plan-auth admission limits below
 remain in force.
 
-### Clean-checkout proof for SDK 0.3.337 and native 2.1.337
+### Using the public prepared route
+
+1. Provision the shipped sidecar, SDK `0.3.337`, and native `2.1.337` through
+   the host's approved launch and environment. Give the prepared session a
+   read-write working resource for the canonical checkout root. Review the
+   checkout, its ancestors, and administrative configuration for native
+   permission rules or active extensions before opting in.
+2. Construct `ClaudeAgentSdkSessionProfile::new` with `Read`, `Glob`, `Grep`,
+   `Edit`, `Write`, `MultiEdit`, and `Bash` under
+   `ClaudeAgentSdkPermissionMode::AcceptEdits` for this flow. Set the exact
+   pair and profile on `ClaudeAgentSdkSessionPreparation`, call
+   `with_trusted_project()`, and pass it to `prepare_claude_agent_sdk_session`.
+   Open the prepared session once. The sidecar adds native `Skill` to the
+   selection. The restricted comparison uses `read_write(AcceptEdits)` and
+   omits `with_trusted_project()`.
+3. Start each operation with a fresh `TurnRequest` and deadline. Drain its
+   events and `take_callbacks()` exchange while awaiting the terminal
+   outcome. Respond on `claude-agent-sdk/can-use-tool` using the callback
+   identity for that turn. For Bash, check the entire bounded command view,
+   including the byte length and truncation flag. The fixture approves
+   `./verify.sh draft` or `./verify.sh revised` once in its corresponding
+   turn, checks the expected file bytes before responding, and denies
+   every other request. The result returns to the native tool use.
+4. Close the turn and start the revision on that same session with a new
+   turn identity and permission exchange. Close the session and inspect the
+   host cleanup outcome. This example keeps session persistence off.
+
+The bounded command view does not carry every native Bash input. The callback
+policy in this example covers only its known verifier and fixture. Native
+permission rules may decide before a callback, and `AcceptEdits` authorizes
+the selected edit tools through the SDK's own evaluation. Selecting this
+preparation does not establish first-party plan provenance or containment.
+[Prepared consumer example](../../../crates/swallowtail-adapter-claude-agent/examples/sdk240_trusted_prepared.rs)
+
+### Public prepared-consumer checkout proof
+
+The `preparedDraft` receipt in the trusted-original workflow compares two
+fresh Git checkouts. Each links root `CLAUDE.md` to `AGENTS.md` without an
+import and links each of `.claude/skills/offline-draft` and
+`.agents/skills/offline-draft` to `../../system/skills/offline-draft`.
+The receipt checks the link text and resolved identities before open and
+after close. The endpoint checks which tools and instruction sentinels
+Claude sends, and checks that the initialization inventory lists the skill
+once with the trusted selection.
+
+The endpoint scripts a native Skill call and looks for the skill body and
+literal `../../fixture.json` in the subsequent model-bound request. The
+endpoint chooses the Read path by resolving that literal against the
+fixture's canonical skill directory. It sends the exact absolute
+`system/fixture.json` path in the native Read and checks the correlated
+result for the canonical sentinel and the requests for absence of both
+alias-directory decoys. The receipt records any skill base Claude exposes
+separately. This proves native delivery from the selected path. Autonomous
+skill invocation and autonomous relative-path resolution are outside the
+scripted run.
+
+In the trusted case the endpoint scripts native Write, Bash denial, and
+permitted verification on the first turn, then Read, Edit, a new Bash
+verification, and a final Read on the second. The receipt checks the
+consumer callback decisions, effects while decisions are pending, final
+bytes and effect counts, ordered bounded events, one native process and
+session, two prompt frames, and absence of a persisted transcript. The
+restricted case checks project discovery and checkout effects stay absent.
+Owned SDK stand-ins run first and exercise the public consumer and shipped
+sidecar. Original SDK and CLI execution uses the existing hosted boundary
+with a loopback endpoint and a synthetic key. [Hosted workflow](https://github.com/inflatable-cookie/swallowtail/actions/workflows/sdk240-trusted-native.yml)
+
+### Earlier direct SDK checkout proof for SDK 0.3.337 and native 2.1.337
 
 The [hosted workflow](https://github.com/inflatable-cookie/swallowtail/actions/workflows/sdk240-trusted-native.yml)
 retains the `draft` receipt in `result.json`. Local runs exercise the same

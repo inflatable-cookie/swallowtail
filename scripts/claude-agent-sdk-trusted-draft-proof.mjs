@@ -37,7 +37,7 @@ if (!ownedFake) {
 }
 
 const baseline = scenario === "baseline";
-const preset = !baseline && scenario !== "no-preset";
+const preset = scenario === "preset-control";
 const sources = Object.fromEntries(Object.entries({
   projectSettings: join(cwd, ".claude/settings.json"),
   localSettings: join(cwd, ".claude/settings.local.json"),

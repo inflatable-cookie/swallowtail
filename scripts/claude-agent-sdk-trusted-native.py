@@ -672,6 +672,7 @@ def case(
             *command,
         ]
 
+    deadline_failure = None
     try:
         if draft_mode:
             DRAFT.setup(server, root, config)
@@ -699,12 +700,17 @@ def case(
             except subprocess.TimeoutExpired as timeout_error:
                 os.killpg(process.pid, 9)
                 code = process.wait(timeout=5)
-                raise RuntimeError(
+                diagnostic = (
                     "case deadline; actual driver wait="
                     + str(code)
                     + " stderr="
                     + (root / "stderr.txt").read_text(errors="replace")[:32768]
-                ) from timeout_error
+                )
+                if not draft_mode:
+                    raise RuntimeError(diagnostic) from timeout_error
+                # This proof needs the request and byte history even if a
+                # stalled child never emitted its summary.
+                deadline_failure = diagnostic
         output = (root / "stdout.json").read_bytes()
         if len(output) > 1048576 or (root / "stderr.txt").stat().st_size > 1048576:
             raise ValueError("case output bound")
@@ -764,6 +770,8 @@ def case(
         if draft_mode:
             result["gitStatus"] = DRAFT.git(workspace, config, "status", "--porcelain")
             result["files"] = DRAFT.snapshot(workspace)
+            if deadline_failure:
+                result["failure"] = deadline_failure
         return result
     finally:
         server.stopping.set()
@@ -1543,7 +1551,13 @@ def draft_originals(manifest, results, failures, work):
                 draft_mode="native",
             )
             DRAFT.assert_receipt(receipt, scenario, "native")
-        except (OSError, RuntimeError, ValueError, KeyError) as error:
+        except (
+            OSError,
+            RuntimeError,
+            ValueError,
+            KeyError,
+            subprocess.SubprocessError,
+        ) as error:
             receipt["expectationFailure"] = str(error)[:4096]
             failures.append(
                 (

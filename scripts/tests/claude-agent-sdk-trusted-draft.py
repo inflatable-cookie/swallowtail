@@ -17,6 +17,24 @@ D = T.DRAFT
 
 
 class DraftTests(unittest.TestCase):
+    def test_deadline_preserves_partial_evidence(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            result = T.case(
+                root,
+                root / "absent-sdk.mjs",
+                root / "absent-native",
+                Path(shutil.which("node")).resolve(),
+                "trusted",
+                owned_fake=True,
+                version=D.SDK_VERSION,
+                draft_mode="fake",
+                bound=0.001,
+            )
+            self.assertIn("case deadline", result["failure"])
+            self.assertIn("workspaceRequests", result)
+            self.assertIsNone(result["files"]["draft.txt"])
+
     def test_owned_cases_and_receipt_mutations(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp).resolve()
@@ -36,6 +54,13 @@ class DraftTests(unittest.TestCase):
                     D.assert_receipt(receipt, scenario, "fake")
                     receipts[scenario] = receipt
             for scenario, change, diagnostic in (
+                (
+                    "trusted",
+                    lambda r: [
+                        row.update(skillBody=False) for row in r["workspaceRequests"]
+                    ],
+                    "skill body missing",
+                ),
                 ("trusted", lambda r: r["callbacks"].pop(), "callback sequence"),
                 (
                     "trusted",

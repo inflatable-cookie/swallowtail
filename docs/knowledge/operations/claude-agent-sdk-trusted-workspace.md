@@ -50,7 +50,16 @@ local sources remain unselected unless explicitly admitted. The ordinary
 continuing path needs no signed helper, separate draft workspace, registered
 write tool, registered-call prompt correlation, process-tree retirement gate,
 or release approval. Publication is a separate action. Disposable execution
-isolates the proof fixtures and artifacts. The product posture is AmbientHost.
+isolates the proof fixtures and artifacts.
+
+The existing profile supports explicitly adding Bash to a read-write lease.
+The sidecar supplies `settingSources: []` and `skills: []`, and the prepared
+native tool vocabulary has no Skill member. The trusted option would need to
+carry the host's project-source and skill-discovery selection through that
+boundary alongside its explicit Bash tool selection. Keep the selected
+permission mode and ordinary callback. The plan-auth admission below remains
+a separate condition. [Prepared profile and tool list](../../../crates/swallowtail-adapter-claude-agent/src/sdk/profile.rs)
+[Shipped sidecar](../../../crates/swallowtail-adapter-claude-agent/sidecar/claude-agent-sdk-sidecar.mjs)
 
 ### Clean-checkout proof for SDK 0.3.337 and native 2.1.337
 
@@ -66,8 +75,8 @@ tool and settings options. It omits Bash and Skill, sets empty setting
 sources and skills, and opens without a preset system prompt. The candidate
 selects just the project source, omits the explicit empty skills list so
 native discovery can work without an SDK-generated skill grant, and adds
-Skill and Bash to tool availability. A separate no-preset control tests the
-effect of selecting the Claude Code preset. The AGENTS control tests an
+Skill and Bash to tool availability. It leaves the preset unset. A separate
+control compares discovery with the Claude Code preset. The AGENTS control tests an
 explicit `@AGENTS.md` import from `CLAUDE.md` separately from automatic loading.
 No `allowedTools` list or permission override is configured.
 
@@ -90,6 +99,29 @@ fixture inputs. The [#439 inheritance controls](claude-agent-sdk-trusted-boundar
 exercise populated sources, including parent instructions and settings hooks,
 separately. They establish why the clean fixture cannot establish confinement
 or guarantee host mediation for arbitrary project configuration.
+
+The [first Linux observation](https://github.com/inflatable-cookie/swallowtail/actions/runs/51559040682/job/159349397419)
+at checkout `3c1ca987dd5fe5469feb92699a5fe19e70805375` verified the exact
+wrapper and native artifacts and used Node `22.23.3`. The baseline exposed
+no Bash, Skill, or fixture instruction. Project discovery without a preset
+exposed Bash and Skill, listed `offline-draft`, and sent the `CLAUDE.md`
+sentinel to the peer. The standalone `AGENTS.md` sentinel was absent. An
+explicit import from `CLAUDE.md` delivered both sentinels.
+
+The original candidate used the preset. Native Skill returned
+`Launching skill: offline-draft`. The outcome initially failed **skill
+result differs** because the assertion looked for the whole body in that
+result. The corrected assertion checks the acknowledgement and looks for
+the body in the subsequent model-bound request. The other Linux assertions
+passed. Native Read returned the reference, Write and Edit changed the
+same file in two successful turns on one query, and the final Read returned
+the revision. Skill, Read, Write and Edit did not prompt. Both Bash verifiers
+prompted, with their own markers absent at callback entry and while pending.
+The exact bytes at those points were `status: draft\n` and
+`status: revised\n`. The allow decisions returned `verified:draft` and
+`verified:revised`. The separate Bash denial returned `Owned fixture denial`
+and produced no marker. Both candidate turns shared one session ID, the
+native exited with code 0, and the home contained no JSONL transcript.
 
 ## Host-selected Claude plan policy
 

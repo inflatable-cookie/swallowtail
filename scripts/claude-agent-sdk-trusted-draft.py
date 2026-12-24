@@ -4,7 +4,7 @@ import json
 import subprocess
 
 SDK_VERSION = "0.3.337"
-CASES = ("baseline", "no-preset", "trusted", "deny", "agents-import")
+CASES = ("baseline", "preset-control", "trusted", "deny", "agents-import")
 TOOLS = ["Read", "Glob", "Grep", "Edit", "Write", "MultiEdit"]
 SKILL = "offline-draft"
 DRAFT = "status: draft\n"
@@ -171,6 +171,7 @@ def reply(server, body):
             "instructions": [
                 key for key in ("claude", "agents") if SENTINELS[key] in context
             ],
+            "skillBody": SENTINELS["skill"] in context,
             "tools": sorted(tools),
             "results": results,
             "files": snapshot(server.draft_project),
@@ -246,11 +247,19 @@ def assert_receipt(result, scenario, mode):
         )
     if scenario == "agents-import":
         require({"claude", "agents"} <= visible, "explicit AGENTS.md import missing")
+    if scenario == "preset-control":
+        require("claude" in visible and listed, "preset discovery control failed")
     if scenario == "trusted":
         require("claude" in visible, "direct CLAUDE.md discovery missing")
         require(listed, "linked project skill missing from initialization")
+        require(
+            any(
+                row["skillBody"] and "owned-484-skill" in row["results"] for row in rows
+            ),
+            "launched skill body missing from the model-bound context",
+        )
         expected = {
-            "skill": SENTINELS["skill"],
+            "skill": "Launching skill: " + SKILL,
             "reference": SENTINELS["reference"],
             "write": None,
             "verify-draft": "verified:draft",
@@ -296,8 +305,8 @@ def assert_receipt(result, scenario, mode):
             "unexpected Git worktree changes",
         )
         expected_callbacks = [
-            ("Bash", command("draft"), "allow"),
-            ("Bash", command("revised"), "allow"),
+            ("Bash", command("draft"), "allow", 1),
+            ("Bash", command("revised"), "allow", 2),
         ]
     else:
         require(
@@ -312,7 +321,7 @@ def assert_receipt(result, scenario, mode):
             script_results.get("verify-denied", {}).get("error") is True,
             "denied verification did not return an error",
         )
-        expected_callbacks = [("Bash", command("denied"), "deny")]
+        expected_callbacks = [("Bash", command("denied"), "deny", 1)]
     # Skill may prompt on this option set; the callback may allow only the exact skill.
     skill_calls = [row for row in callbacks if row["tool"] == "Skill"]
     require(
@@ -322,11 +331,12 @@ def assert_receipt(result, scenario, mode):
             and len(skill_calls) == 1
             and skill_calls[0]["selector"] == SKILL
             and skill_calls[0]["decision"] == "allow"
+            and skill_calls[0]["turn"] == 1
         ),
         "unexpected Skill callback",
     )
     actual = [
-        (row["tool"], row["selector"], row["decision"])
+        (row["tool"], row["selector"], row["decision"], row["turn"])
         for row in callbacks
         if row["tool"] != "Skill"
     ]

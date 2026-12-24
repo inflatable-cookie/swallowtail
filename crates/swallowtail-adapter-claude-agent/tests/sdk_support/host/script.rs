@@ -335,6 +335,11 @@ fn open(scenario: SdkScenario, state: &mut ProcessState, id: &str, params: &Valu
         .and_then(Value::as_str)
         .map(str::to_owned);
     state.open_cwd = params["cwd"].as_str().map(str::to_owned);
+    state.open_resuming = params.get("resume").is_some();
+    state.open_resume_id = params
+        .get("resume")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
     if let Some(effort) = state.open_effort.as_deref() {
         data["requestedEffort"] = json!(effort);
     }
@@ -407,7 +412,9 @@ fn query(scenario: SdkScenario, state: &mut ProcessState, id: &str) {
         );
         return;
     }
-    if matches!(scenario, SdkScenario::ResumeSessionUnknown) {
+    if matches!(scenario, SdkScenario::ResumeSessionUnknown)
+        || (state.open_resuming && state.missing_resume_state)
+    {
         push(
             state,
             json!({"type": "response", "id": id, "command": "query", "success": false,
@@ -461,20 +468,31 @@ fn query(scenario: SdkScenario, state: &mut ProcessState, id: &str) {
         json!(["interrupt_receipt_v1"])
     };
     let effort = state.open_effort.as_deref().map(|effort| json!(effort));
+    let session_id = state
+        .custom_session_id
+        .as_deref()
+        .or(if state.open_resuming {
+            state.open_resume_id.as_deref()
+        } else {
+            None
+        })
+        .unwrap_or("session-1");
     let mut init = json!({"accepted": true,
         "readiness": "confirmed",
         "cwd": state.open_cwd.as_deref().unwrap_or(FIXTURE_CWD),
         "requestedModel": FIXTURE_MODEL,
         "model": effective_model,
-        "sessionId": "session-1",
+        "sessionId": session_id,
         "capabilities": capabilities});
-    if matches!(
-        scenario,
-        SdkScenario::ResumeComplete
-            | SdkScenario::ResumeCwdMismatch
-            | SdkScenario::ResumeSessionUnknown
-            | SdkScenario::ResumeBoundaryRejected
-    ) {
+    if state.open_resuming
+        || matches!(
+            scenario,
+            SdkScenario::ResumeComplete
+                | SdkScenario::ResumeCwdMismatch
+                | SdkScenario::ResumeSessionUnknown
+                | SdkScenario::ResumeBoundaryRejected
+        )
+    {
         init["account"] = json!({"apiProvider": "firstParty"});
         init["accountVerified"] = json!(true);
     }

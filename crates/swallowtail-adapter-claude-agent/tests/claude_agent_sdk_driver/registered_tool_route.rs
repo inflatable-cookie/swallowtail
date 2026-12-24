@@ -6,6 +6,8 @@
 //! credential is used.
 
 mod interrupt;
+#[cfg(unix)]
+mod opt_in_resume;
 mod resume;
 #[cfg(unix)]
 mod resume_prerequisites;

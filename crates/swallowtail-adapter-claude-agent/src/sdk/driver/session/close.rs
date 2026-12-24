@@ -26,11 +26,26 @@
 //! an observed survivor or unconfirmed root exit is failure.
 
 use crate::sdk::close::ClaudeAgentSdkCloseState;
+use crate::sdk::driver::registered_resume::{
+    HostIssuerIdentity, RegisteredAttachmentIdentity, RetiredRegisteredSession, RootIdentity,
+    retire_verified,
+};
 use crate::sdk::guardian::{CleanupReport, Cooperative, Owned, SessionGuardian};
 use swallowtail_core::SafeDiagnostic;
 use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::DeadlineBound;
-use swallowtail_runtime::{CleanupOutcome, Deadline, HostServices};
+use swallowtail_runtime::{
+    CleanupOutcome, Deadline, HostServices, ProcessTreeCompletion, RegisteredToolLeaseGeneration,
+    SessionResumeBinding,
+};
+
+pub(super) struct PendingRetirement {
+    issuer: HostIssuerIdentity,
+    binding: SessionResumeBinding,
+    attachment: RegisteredAttachmentIdentity,
+    root: RootIdentity,
+    generation: RegisteredToolLeaseGeneration,
+}
 
 /// Takes everything the session still owns and hands it to the guardian.
 ///
@@ -42,8 +57,10 @@ pub(super) fn activate(
     session: &mut super::ClaudeAgentSdkSessionHandle,
     deadline: Deadline,
     cooperative_close: bool,
-) -> Option<SessionGuardian> {
-    let guardian = session.close_guardian.take()?;
+) -> (Option<SessionGuardian>, Option<PendingRetirement>) {
+    let Some(guardian) = session.close_guardian.take() else {
+        return (None, None);
+    };
     let active = session.active.lock_unpoisoned().take();
     // Closing the session ends any live turn first. The turn must
     // reach its terminal outcome before its host-deadline task can be
@@ -70,6 +87,26 @@ pub(super) fn activate(
             "Claude Agent SDK sidecar session closed while a turn was active",
         ));
     }
+    let mut registered_resume = session.registered_resume.take();
+    let active_guard = registered_resume
+        .as_mut()
+        .and_then(|state| state.active_guard.take());
+    let pending_retirement = if cooperative_close
+        && session.readiness.readiness_state() == "confirmed"
+        && session.first_turn_rejection.is_none()
+        && let Some(binding) = session.resume_binding.clone()
+        && let Some(state) = registered_resume
+    {
+        Some(PendingRetirement {
+            issuer: state.issuer,
+            binding,
+            attachment: state.attachment,
+            root: state.root,
+            generation: state.generation,
+        })
+    } else {
+        None
+    };
     let mut owned = Owned {
         connection: Some(session.connection.clone()),
         process: Some(session.connection.process()),
@@ -86,6 +123,7 @@ pub(super) fn activate(
         } else {
             swallowtail_runtime::RegisteredToolCleanupCause::ProviderFailure
         }),
+        active_guard,
     };
     drop(session.registered.take());
     if let Some(mut active) = active
@@ -102,7 +140,7 @@ pub(super) fn activate(
         Cooperative::None
     };
     guardian.activate(owned, cooperative, deadline);
-    Some(guardian)
+    (Some(guardian), pending_retirement)
 }
 
 /// Waits for the activated guardian inside the caller's one cleanup deadline.
@@ -112,6 +150,7 @@ pub(super) fn activate(
 )]
 pub(super) async fn settle(
     guardian: Option<SessionGuardian>,
+    pending_retirement: Option<PendingRetirement>,
     services: &HostServices,
     deadline: Deadline,
 ) -> CleanupOutcome {
@@ -128,7 +167,25 @@ pub(super) async fn settle(
         deadline,
     );
     match guardian.settle(&bounded).await {
-        Some(report) => decide(&report),
+        Some(mut report) => {
+            let outcome = decide(&report);
+            let active_guard = report.active_guard.take();
+            if is_verified_clean_retirement(&report, &outcome)
+                && let (Some(guard), Some(pending)) = (active_guard, pending_retirement)
+            {
+                retire_verified(
+                    guard,
+                    RetiredRegisteredSession {
+                        issuer: pending.issuer,
+                        binding: pending.binding,
+                        attachment: pending.attachment,
+                        root: pending.root,
+                        predecessor_generation: pending.generation,
+                    },
+                );
+            }
+            outcome
+        }
         // The guardian was accepted for reaping and still owns the process,
         // the pump, and both leases. Ownership transfer is not cleanup.
         None => CleanupOutcome::Failed(SafeDiagnostic::new(
@@ -136,6 +193,22 @@ pub(super) async fn settle(
             "Claude Agent SDK sidecar cleanup did not complete inside the caller cleanup deadline",
         )),
     }
+}
+
+fn is_verified_clean_retirement(report: &CleanupReport, outcome: &CleanupOutcome) -> bool {
+    *outcome == CleanupOutcome::Clean
+        && report.pump_joined
+        && report.root_exit == Some(ProcessTreeCompletion::OwnedTreeEmpty)
+        && report.cooperative_failure.is_none()
+        && report.registered == Some(CleanupOutcome::Clean)
+        && matches!(
+            report.resource,
+            CleanupOutcome::Clean | CleanupOutcome::NotApplicable
+        )
+        && matches!(
+            report.credential,
+            CleanupOutcome::Clean | CleanupOutcome::NotApplicable
+        )
 }
 
 /// Projects one finished ordered continuation onto the contract outcome.
@@ -154,9 +227,16 @@ fn decide(report: &CleanupReport) -> CleanupOutcome {
         .cooperative_failure
         .clone()
         .map_or(CleanupOutcome::NotApplicable, CleanupOutcome::Failed);
+    let registered = report
+        .registered
+        .clone()
+        .unwrap_or(CleanupOutcome::NotApplicable);
     let outcome = CleanupOutcome::merge(
         CleanupOutcome::merge(
-            CleanupOutcome::merge(state.cleanup_outcome(), cooperative),
+            CleanupOutcome::merge(
+                CleanupOutcome::merge(state.cleanup_outcome(), cooperative),
+                registered,
+            ),
             report.resource.clone(),
         ),
         report.credential.clone(),

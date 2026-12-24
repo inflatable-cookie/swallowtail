@@ -70,6 +70,7 @@ pub struct ClaudeAgentSdkSessionHandle {
     pub(super) permission_mode: ClaudeAgentSdkPermissionMode,
     pub(super) first_turn_rejection: Option<ClaudeAgentSdkFailureCode>,
     pub(super) registered: Option<super::registered::ClaudeAgentSdkRegisteredToolSession>,
+    pub(super) registered_resume: Option<super::registered_resume::RegisteredResumeSessionState>,
 }
 
 impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
@@ -217,6 +218,17 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
                             Ok(binding) => binding,
                             Err(error) => return Err(self.reject_turn(&turn, error)),
                         };
+                        if let Some(resume_state) = self.registered_resume.as_mut()
+                            && resume_state.active_guard.is_none()
+                        {
+                            match super::registered_resume::register_active_seed(
+                                &resume_state.issuer,
+                                &provider_session_ref,
+                            ) {
+                                Ok(guard) => resume_state.active_guard = Some(guard),
+                                Err(error) => return Err(self.reject_turn(&turn, error)),
+                            }
+                        }
                         self.provider_session_ref = Some(provider_session_ref);
                         self.resume_binding = Some(binding);
                     }
@@ -285,7 +297,7 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
         // lease here, before the public cleanup future exists at all, so the
         // runtime refusing that future or the caller dropping it cannot strand
         // any of them.
-        let guardian = close::activate(&mut self, deadline, true);
+        let (guardian, pending_retirement) = close::activate(&mut self, deadline, true);
         let settle_services = services.clone();
         // One deadline, applied by the shared cleanup bound and again inside
         // every stage so no single stage can consume the whole budget.
@@ -293,7 +305,9 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
             execution_host_id,
             request,
             services,
-            Box::pin(async move { close::settle(guardian, &settle_services, deadline).await }),
+            Box::pin(async move {
+                close::settle(guardian, pending_retirement, &settle_services, deadline).await
+            }),
         )
     }
 }

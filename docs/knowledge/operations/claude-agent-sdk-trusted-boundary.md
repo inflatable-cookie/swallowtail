@@ -614,13 +614,37 @@ continuity.
 
 [Contract 063](../contracts/063-registered-tool-operation-bridge.md#opt-in-claude-registered-resume--2026-12-23)
 records Tom's 2026-12-23 approval of an opt-in resume path and its first slice.
-That slice uses the process-local witness: a joined close correlated and
-consumed once while the issuing host survives. This evidence still leaves
-public resume refusing, so the approval is authority to implement, not
-availability. Resume after restart would need independently verifiable durable
-evidence of retirement, an owner that can establish there is no live
-predecessor, durable replay protection, a definition of workspace identity
-across host lifetimes and a way to bind a fresh bridge generation after those
-checks. That stays outside the approved slice. In every case the conversation
-binding remains separate from ephemeral admission and any fresh one-use tool
-approval.
+Task 471 implements that same-host slice on prepared `claude-agent.sdk` behind
+`ClaudeAgentSdkSessionProfile::with_same_host_registered_tool_resume()` (and
+`ClaudeAgentSdkRegisteredOnlyBinding::with_same_host_registered_tool_resume()`).
+Default `resume_session` and all `resume_session_at` calls with registered tools
+still refuse with `swallowtail.claude-agent.sdk.unsupported_input` before any
+host or sidecar work.
+
+When opted in with explicit persistence and a qualified registered-tool binding,
+clean close (`CleanupOutcome::Clean`, `OwnedTreeEmpty`, joined pump, clean
+registered bridge teardown, and released leases) records one bounded,
+process-local, single-use retirement entry bound to the surviving bridge and
+workspace issuers, the exact issued `SessionResumeBinding`, logical
+`PreflightPlan`, policy, complete `RegisteredToolSelection`, and open canonical
+root directory `(dev, ino)` (at most 64 open directory handles in one host
+process until consumed, evicted FIFO, or pruned after their host dies). Opt-in
+`resume_session` atomically consumes that entry, verifies a distinct bridge
+lease generation before provider work, spawns a fresh courier, sends only the
+new prompt on the same provider session, and requires a fresh one-use
+`canUseTool` approval and live admission check for each call. A successor that
+closes without a confirmed first turn consumes the predecessor record and mints
+no new one. Pending, degraded, or failed cleanup, durable bindings alone after
+host restart, replaced issuers, independent conversation mismatch,
+plan/policy/schema or root drift, missing provider persistence, and stale or
+concurrent replays all fail closed with zero leaked leases or listeners.
+
+This remains provider-free evidence using a scripted sidecar peer, the real
+local bridge, and the real courier; it makes no claim of trusted account
+activation, native original launch, or restart-surviving resume. Resume after
+restart would need independently verifiable durable evidence of retirement, an
+owner that can establish there is no live predecessor, durable replay
+protection, a definition of workspace identity across host lifetimes and a way
+to bind a fresh bridge generation after those checks. That stays outside the
+approved slice. In every case the conversation binding remains separate from
+ephemeral admission and any fresh one-use tool approval.

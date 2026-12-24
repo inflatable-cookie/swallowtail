@@ -4,7 +4,8 @@ Status: active; MCP-registration-server role withdrawn from production
 2026-09-22 (Longhorn Contract 022 `agent-control` is the production MCP);
 host-mediated route-native tool mediation remains production-capable;
 consumer-supplied streamable-HTTP placement admitted 2026-09-24;
-opt-in Claude registered resume approved 2026-12-23, not yet available;
+opt-in same-host Claude registered resume implemented on prepared
+`claude-agent.sdk` (2026-12-23, provider-free proof; default refusal preserved);
 implementation pending cards 114-117
 Owner: Tom
 Created: 2026-09-07
@@ -449,14 +450,18 @@ registered call then needs a fresh permission. The ruling changes nothing else:
 - Account checks, authentication, shipping, production MCP ownership
   (Longhorn Contract 022) and every release gate are unchanged.
 
-**Authority is not availability.** This is authority to implement. No resume
-path exists yet; the refusal holds, and the feature matrix does not claim the
-cell, until a task lands the first slice below and passes its checks. The
-availability change then updates this section and the
-[trusted boundary](../operations/claude-agent-sdk-trusted-boundary.md#registered-resume-host-prerequisites)
-in the same change. The ruling does not authorise live provider turns, paid
-spend, credentials, a release or any consumer edit; those keep their own
-operator authority.
+**First-slice availability.** The same-host first slice below is implemented on
+prepared `claude-agent.sdk` behind the explicit opt-in
+`ClaudeAgentSdkSessionProfile::with_same_host_registered_tool_resume()` (and
+`ClaudeAgentSdkRegisteredOnlyBinding::with_same_host_registered_tool_resume()`),
+verified by provider-free fixtures against the real local operation bridge and
+registered courier
+([trusted boundary](../operations/claude-agent-sdk-trusted-boundary.md#registered-resume-host-prerequisites)).
+The default refusal (`swallowtail.claude-agent.sdk.unsupported_input`), the
+refusal for `resume_session_at`, cross-restart refusal, and the feature-matrix
+`No` cells remain unchanged. This implementation does not authorise live
+provider turns, paid spend, credentials, a release or any consumer edit; those
+keep their own operator authority.
 
 **First slice.** The slice is engineering scope drawn from tasks 465 and 466.
 The same-host limit is a scoping choice, not part of Tom's ruling. A test must

@@ -32,6 +32,7 @@ mod descriptor;
 mod handle;
 mod launch;
 pub(in crate::sdk) mod registered;
+pub(in crate::sdk) mod registered_resume;
 mod session;
 mod startup;
 mod validation;
@@ -192,6 +193,8 @@ pub(super) struct PendingSession {
     /// activating it at close cannot fail while the session holds live state.
     pub(super) close_guardian: Option<crate::sdk::guardian::SessionGuardian>,
     pub(super) registered: Option<registered::ClaudeAgentSdkRegisteredToolSession>,
+    pub(super) observed_root: Option<registered_resume::RootIdentity>,
+    pub(super) registered_resume: Option<registered_resume::RegisteredResumeSessionState>,
 }
 
 impl PendingSession {
@@ -234,6 +237,7 @@ impl PendingSession {
             permission_mode,
             first_turn_rejection: None,
             registered: self.registered.take(),
+            registered_resume: self.registered_resume.take(),
         }
     }
 }
@@ -476,6 +480,9 @@ impl ClaudeAgentSdkDriver {
         start: SessionStart,
     ) -> BoxFuture<'_, Result<ClaudeAgentSdkSessionHandle, ClaudeAgentSdkOpenRejection>> {
         Box::pin(async move {
+            let mut claimed_retirement = None;
+            let mut registered_issuer = None;
+            let mut registered_attachment = None;
             match &start {
                 SessionStart::Fresh => {
                     validate_session_profile_shape(
@@ -486,12 +493,38 @@ impl ClaudeAgentSdkDriver {
                     .map_err(OpenFailure::admission)?;
                     validate_open(&plan, &request, &services, &self.credential, self.profile)
                         .map_err(OpenFailure::admission)?;
+                    if let Some(registered_binding) = &self.registered
+                        && self.profile.same_host_registered_tool_resume()
+                    {
+                        let effective_profile =
+                            resolve_effective_profile(self.profile, request.options())
+                                .map_err(OpenFailure::admission)?;
+                        registered_issuer = Some(
+                            registered_resume::HostIssuerIdentity::from_services(
+                                plan.execution_host_id(),
+                                &services,
+                            )
+                            .map_err(OpenFailure::admission)?,
+                        );
+                        registered_attachment =
+                            Some(registered_resume::RegisteredAttachmentIdentity {
+                                plan: plan.clone(),
+                                access_policy: request.access_policy().clone(),
+                                profile: effective_profile,
+                                mcp_servers: self.mcp_servers.clone(),
+                                selection: registered_binding.selection().clone(),
+                                limits: registered_binding.preparation().limits(),
+                            });
+                    }
                 }
                 SessionStart::Resume {
                     binding,
                     resume_session_at,
                 } => {
-                    if self.registered.is_some() {
+                    if self.registered.is_some()
+                        && (!self.profile.same_host_registered_tool_resume()
+                            || resume_session_at.is_some())
+                    {
                         return Err(open_rejection(
                             OpenFailure::admission(unsupported(
                                 "registered tools on resumed sessions",
@@ -542,6 +575,30 @@ impl ClaudeAgentSdkDriver {
                         resume_session_at.as_deref(),
                     )
                     .map_err(OpenFailure::admission)?;
+                    if let Some(registered_binding) = &self.registered {
+                        let effective_profile =
+                            resolve_effective_profile(self.profile, request.options())
+                                .map_err(OpenFailure::admission)?;
+                        let issuer = registered_resume::HostIssuerIdentity::from_services(
+                            plan.execution_host_id(),
+                            &services,
+                        )
+                        .map_err(OpenFailure::admission)?;
+                        let attachment = registered_resume::RegisteredAttachmentIdentity {
+                            plan: plan.clone(),
+                            access_policy: request.access_policy().clone(),
+                            profile: effective_profile,
+                            mcp_servers: self.mcp_servers.clone(),
+                            selection: registered_binding.selection().clone(),
+                            limits: registered_binding.preparation().limits(),
+                        };
+                        claimed_retirement = Some(
+                            registered_resume::claim_for_resume(&issuer, binding, &attachment)
+                                .map_err(OpenFailure::admission)?,
+                        );
+                        registered_issuer = Some(issuer);
+                        registered_attachment = Some(attachment);
+                    }
                 }
             }
             let deadline = request.deadline().expect("validated open deadline");
@@ -609,6 +666,9 @@ impl ClaudeAgentSdkDriver {
                         pump_scope: session_scope,
                         close_guardian,
                     },
+                    claimed_retirement.take(),
+                    registered_issuer.take(),
+                    registered_attachment.take(),
                 ))
                 .await;
             match opened {
@@ -710,6 +770,9 @@ impl ClaudeAgentSdkDriver {
         guard: &OpenGuard,
         lease: crate::sdk::guardian::RecordingLease,
         reservations: Reservations,
+        mut claimed_retirement: Option<registered_resume::ClaimedRetirement>,
+        registered_issuer: Option<registered_resume::HostIssuerIdentity>,
+        registered_attachment: Option<registered_resume::RegisteredAttachmentIdentity>,
     ) -> Result<(PendingSession, startup::SessionReadiness), OpenFailure> {
         // Held for exactly this future's lifetime, including an early return or
         let _recording = lease;
@@ -727,16 +790,35 @@ impl ClaudeAgentSdkDriver {
                 },
                 services,
                 guard,
+                claimed_retirement
+                    .as_ref()
+                    .map(|claimed| &claimed.predecessor_root),
             )
             .await
             .map_err(OpenFailure::admission)?;
         let mut registered_pending = None;
         let mut registered_courier = None;
+        let mut registered_generation = None;
         if let Some(binding) = &self.registered {
             let pending_registered =
                 registered::prepare_registered(binding, plan, request, &pending.services)
                     .await
                     .map_err(OpenFailure::registered_admission)?;
+            let generation = pending_registered
+                .lease_generation()
+                .expect("prepared registered open holds a lease generation");
+            if let Some(claimed) = &claimed_retirement
+                && generation == claimed.predecessor_generation
+            {
+                if let Some(lease) = pending_registered.into_unclaimed_lease() {
+                    guard.ledger().record_registered(lease);
+                }
+                return Err(OpenFailure::registered_admission(failure(
+                    "swallowtail.claude-agent.sdk.registered_resume_generation_reused",
+                    "Claude Agent SDK registered-tool resume requires a distinct bridge lease generation",
+                )));
+            }
+            registered_generation = Some(generation);
             registered_courier = Some(pending_registered.declaration());
             registered_pending = Some(pending_registered);
         }
@@ -767,19 +849,28 @@ impl ClaudeAgentSdkDriver {
             SessionStart::Resume {
                 binding,
                 resume_session_at,
-            } => {
-                startup::resume(
-                    &pending.connection,
-                    plan,
-                    &pending.leased_cwd,
-                    effective_profile,
-                    &self.mcp_servers,
-                    None,
-                    binding.provider_session_ref(),
-                    resume_session_at.as_deref(),
-                )
-                .await?
-            }
+            } => match startup::resume(
+                &pending.connection,
+                plan,
+                &pending.leased_cwd,
+                effective_profile,
+                &self.mcp_servers,
+                registered_courier,
+                binding.provider_session_ref(),
+                resume_session_at.as_deref(),
+            )
+            .await
+            {
+                Ok(readiness) => readiness,
+                Err(error) => {
+                    if let Some(pending_registered) = registered_pending.take()
+                        && let Some(lease) = pending_registered.into_unclaimed_lease()
+                    {
+                        guard.ledger().record_registered(lease);
+                    }
+                    return Err(error);
+                }
+            },
         };
         if let Some(mut pending_registered) = registered_pending.take() {
             if let Err(error) = pending_registered.wait_until_ready() {
@@ -789,6 +880,22 @@ impl ClaudeAgentSdkDriver {
                 return Err(OpenFailure::after_readiness(error));
             }
             pending.registered = Some(pending_registered.claim());
+            if let (Some(issuer), Some(attachment), Some(root), Some(generation)) = (
+                registered_issuer,
+                registered_attachment,
+                pending.observed_root.take(),
+                registered_generation,
+            ) {
+                pending.registered_resume = Some(registered_resume::RegisteredResumeSessionState {
+                    issuer,
+                    attachment,
+                    root,
+                    generation,
+                    active_guard: claimed_retirement
+                        .take()
+                        .map(|claimed| claimed.active_guard),
+                });
+            }
         }
         Ok((pending, readiness))
     }
@@ -821,6 +928,7 @@ impl ClaudeAgentSdkDriver {
                 },
                 services,
                 guard,
+                None,
             )
             .await?;
         let listing =

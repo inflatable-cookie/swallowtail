@@ -37,6 +37,12 @@ impl PendingRegisteredOpen {
         self.declaration.clone()
     }
 
+    pub(in crate::sdk) fn lease_generation(
+        &self,
+    ) -> Option<swallowtail_runtime::RegisteredToolLeaseGeneration> {
+        self.lease.as_ref().map(|lease| lease.generation())
+    }
+
     #[expect(
         clippy::expect_used,
         reason = "invariant established by validation earlier on this path"

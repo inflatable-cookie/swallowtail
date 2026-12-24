@@ -93,6 +93,10 @@ pub(super) struct ProcessState {
     pub(super) process_hold_released: bool,
     pub(super) open_effort: Option<String>,
     pub(super) open_cwd: Option<String>,
+    pub(super) open_resuming: bool,
+    pub(super) open_resume_id: Option<String>,
+    pub(super) custom_session_id: Option<String>,
+    pub(super) missing_resume_state: bool,
     /// Courier responses the fake SDK received for each allowed canUseTool.
     pub(super) registered_results: Vec<String>,
 }
@@ -157,6 +161,27 @@ impl SdkFixtureHost {
     /// today; the fixture exists so the only path to `Clean` stays proved.
     pub(crate) fn attesting_empty_owned_tree(mut self) -> Self {
         self.attests_empty_owned_tree = true;
+        self
+    }
+
+    /// Overrides the provider session ID reported in first-turn `system/init`.
+    pub(crate) fn with_session_id(self, session_id: impl Into<String>) -> Self {
+        self.shared
+            .process
+            .lock()
+            .expect("SDK fixture state lock poisoned")
+            .custom_session_id = Some(session_id.into());
+        self
+    }
+
+    /// Rejects the first turn of a resumed session with `resume_session_unknown`
+    /// to model missing persisted provider session state.
+    pub(crate) fn with_missing_resume_state(self) -> Self {
+        self.shared
+            .process
+            .lock()
+            .expect("SDK fixture state lock poisoned")
+            .missing_resume_state = true;
         self
     }
 

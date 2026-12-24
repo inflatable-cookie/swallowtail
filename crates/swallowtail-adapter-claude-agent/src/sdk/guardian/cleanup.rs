@@ -47,6 +47,8 @@ pub(crate) struct Owned {
     pub(crate) credential: Option<CredentialLease>,
     pub(crate) registered: Option<RegisteredToolBridgeLease>,
     pub(crate) registered_cause: Option<RegisteredToolCleanupCause>,
+    pub(in crate::sdk) active_guard:
+        Option<crate::sdk::driver::registered_resume::ActiveSessionGuard>,
 }
 
 impl Owned {
@@ -60,6 +62,7 @@ impl Owned {
             credential: self.credential.take(),
             registered: self.registered.take(),
             registered_cause: self.registered_cause.take(),
+            active_guard: self.active_guard.take(),
         }
     }
 }
@@ -79,6 +82,10 @@ pub(crate) struct CleanupReport {
     /// What the registered-tool bridge lease close observed, present only
     /// when a registered lease was owned.
     pub(crate) registered: Option<CleanupOutcome>,
+    /// Active registered-resume slot guard returned to close settlement so
+    /// verified clean cleanup can atomically transition it to retired.
+    pub(in crate::sdk) active_guard:
+        Option<crate::sdk::driver::registered_resume::ActiveSessionGuard>,
 }
 
 /// Whether the guardian first tries the sidecar's own cooperative close.
@@ -163,6 +170,7 @@ pub(crate) async fn run(
         resource,
         credential,
         registered,
+        active_guard: owned.active_guard.take(),
     }
 }
 

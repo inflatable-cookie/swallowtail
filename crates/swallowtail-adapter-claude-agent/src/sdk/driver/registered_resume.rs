@@ -699,7 +699,18 @@ mod tests {
         let root_path = scratch.path().join("workspace");
         std::fs::create_dir(&root_path).unwrap();
         let host = ExecutionHostId::new("test.registered-resume.non-consuming").unwrap();
-        let (attachment, working_resource, access_policy) = test_attachment(&host);
+        let (mut attachment, working_resource, access_policy) = test_attachment(&host);
+        let pair =
+            crate::sdk::ClaudeAgentSdkPackageNativePair::from_package_version("0.3.337").unwrap();
+        let prepare = |input| {
+            crate::sdk::prepare_claude_agent_sdk_session(
+                input,
+                swallowtail_runtime::SessionOptions::default(),
+            )
+            .unwrap()
+        };
+        let input = || crate::sdk_support::preparation(host.clone()).with_package_native_pair(pair);
+        attachment.plan = prepare(input()).plan().clone();
         let local = LocalProcessHost::builder(LocalProcessLimits::default())
             .with_registered_tool_dispatcher(Arc::new(NoopDispatcher))
             .build_services(host.clone());
@@ -725,13 +736,9 @@ mod tests {
             },
         );
 
-        let mut alt_prep = crate::sdk_support::preparation(host.clone());
+        let mut alt_prep = input();
         alt_prep.instance_revision = InstanceRevision::new("rev-other").unwrap();
-        let alt_prepared = crate::sdk::prepare_claude_agent_sdk_session(
-            alt_prep,
-            swallowtail_runtime::SessionOptions::default(),
-        )
-        .unwrap();
+        let alt_prepared = prepare(alt_prep);
         let alt_binding = SessionResumeBinding::new(
             alt_prepared.plan(),
             session_ref,
@@ -747,17 +754,22 @@ mod tests {
             "swallowtail.claude-agent.sdk.registered_resume_conversation_mismatch"
         );
 
-        let mut alt_attachment = attachment.clone();
-        alt_attachment.plan = alt_prepared.plan().clone();
-        let plan_err = claim_for_resume(&issuer, &binding, &alt_attachment)
-            .err()
-            .expect("drifted plan must fail");
-        assert_eq!(
-            plan_err.diagnostic().code(),
-            "swallowtail.claude-agent.sdk.registered_resume_plan_mismatch"
-        );
+        // The genuine issued binding cannot adopt an incremental-text plan
+        // for the same package/native pair after the predecessor retired.
+        let incremental = prepare(input().with_incremental_text());
+        for prepared in [alt_prepared, incremental] {
+            let mut alt_attachment = attachment.clone();
+            alt_attachment.plan = prepared.plan().clone();
+            let plan_err = claim_for_resume(&issuer, &binding, &alt_attachment)
+                .err()
+                .expect("drifted plan must fail");
+            assert_eq!(
+                plan_err.diagnostic().code(),
+                "swallowtail.claude-agent.sdk.registered_resume_plan_mismatch"
+            );
+        }
 
-        // Neither mismatch consumed the retired record: legitimate claim succeeds once.
+        // The rejected attempts did not consume the retired record.
         let claimed = claim_for_resume(&issuer, &binding, &attachment)
             .expect("legitimate binding still claims after mismatches");
         drop(claimed);

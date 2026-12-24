@@ -39,6 +39,14 @@ production routes from auxiliary catalogue branches.
 streaming deltas. A direct-inference final answer may have many updates while
 `assistant_intermediate` remains `unavailable`.
 
+The Claude Agent SDK sidecar has two text timings within its interactive
+session row. The default emits text from complete assistant messages.
+Explicit preparation on SDK `0.3.337` with native `2.1.337` can emit
+incremental `OutputDelta` through the `claude-agent.sdk.incremental-text-v1`
+extension. Both profiles carry provider-unspecified assistant text, so the
+assistant phase and tool disclosure cells apply to both. See
+[Contract 044](../knowledge/contracts/044-observable-agent-activity-and-disclosure.md#prepared-claude-sdk-incremental-text).
+
 ## Activity And Content Values
 
 `activity_profile` uses:

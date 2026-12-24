@@ -1,21 +1,28 @@
-use super::{ClaudeAgentSdkPreparedSession, prepare_claude_agent_sdk_session};
-use crate::sdk::CLAUDE_AGENT_SDK_SIDECAR_SOURCE;
 use crate::sidecar_asset_support::{SidecarProcess, real_driver::Fixture};
 use futures_executor::block_on;
 use futures_util::StreamExt;
 use serde_json::{Value, json};
+use swallowtail_adapter_claude_agent::sdk::{
+    CLAUDE_AGENT_SDK_SIDECAR_SOURCE, ClaudeAgentSdkPreparedSession, ClaudeAgentSdkSessionProfile,
+    prepare_claude_agent_sdk_session,
+};
+use swallowtail_core::SessionProviderStatePolicy;
 use swallowtail_runtime::{
     ActivityKind, ActivityLifecyclePhase, ActivityStatus, BoxEventStream, CallbackPayload,
-    CallbackRequestKind, CallbackResponse, CallbackResult, ProviderObservation, RuntimeEvent,
-    RuntimeEventKind, SessionOptions, TerminalStatus, TokenUsage, TurnHandle,
+    CallbackRequestKind, CallbackResponse, CallbackResult, ProviderObservation, RequestId,
+    RuntimeEvent, RuntimeEventKind, SessionOptions, TerminalStatus, TokenUsage, TurnHandle,
 };
 
 const SDK: &str = "0.3.337";
+const EXTENSION_AXIS: &str = "claude-agent.sdk.sidecar-extension";
+const EXTENSION_VERSION: &str = "claude-agent.sdk.incremental-text-v1";
 
 fn selected(fixture: &Fixture) -> ClaudeAgentSdkPreparedSession {
-    let mut input = fixture.preparation(SDK);
-    input.incremental_text = true;
-    prepare_claude_agent_sdk_session(input, SessionOptions::default()).unwrap()
+    prepare_claude_agent_sdk_session(
+        fixture.preparation(SDK).with_incremental_text(),
+        SessionOptions::default(),
+    )
+    .unwrap()
 }
 
 fn event(stream: &mut BoxEventStream) -> Option<RuntimeEvent> {
@@ -61,20 +68,33 @@ fn gated_text_tool_denial_and_next_turn_use_the_real_prepared_route() {
     let selected_versions = versions(&selected);
     let restricted_versions = versions(&restricted);
     assert_eq!(selected_versions.len(), restricted_versions.len() + 1);
-    assert!(selected_versions.contains(&crate::sdk::selection::incremental_text_binding()));
+    assert!(selected_versions.iter().any(|binding| {
+        binding.axis().as_str() == EXTENSION_AXIS && binding.version().as_str() == EXTENSION_VERSION
+    }));
     assert!(
         restricted_versions
             .iter()
             .all(|binding| selected_versions.contains(binding))
     );
 
-    for (plan, active) in [(selected.plan(), false), (restricted.plan(), true)] {
-        assert!(
-            crate::sdk::selection::validate_claude_agent_sdk_plan_versions(plan, active).is_err()
+    for (driver_input, plan_input) in [(&selected, &restricted), (&restricted, &selected)] {
+        let driver = driver_input.low_level_driver();
+        let Err(error) = block_on(driver.open_route_session(
+            plan_input.plan().clone(),
+            plan_input.request().clone(),
+            fixture.services.clone(),
+        )) else {
+            panic!("profile and plan must agree on incremental text");
+        };
+        assert_eq!(
+            error.diagnostic().code(),
+            "swallowtail.claude-agent.sdk.version_incompatible"
         );
+        assert!(!fixture.root().join("observations.json").exists());
     }
 
     let mut session = block_on(selected.open_session(fixture.services.clone())).unwrap();
+    assert!(session.resume_binding().is_none());
     let observed = options(&fixture);
     assert_eq!(observed["options"]["includePartialMessages"], true);
     assert_eq!(observed["options"]["settingSources"], json!([]));
@@ -179,6 +199,65 @@ fn gated_text_tool_denial_and_next_turn_use_the_real_prepared_route() {
 }
 
 #[test]
+fn incremental_text_keeps_explicit_persistence_and_existing_resume_binding() {
+    let fixture = Fixture::new("incremental-text", SDK);
+    let persistent = || {
+        prepare_claude_agent_sdk_session(
+            fixture
+                .preparation(SDK)
+                .with_incremental_text()
+                .with_session_profile(
+                    ClaudeAgentSdkSessionProfile::read_only().with_persist_session(true),
+                ),
+            SessionOptions::default(),
+        )
+        .unwrap()
+    };
+    let prepared = persistent();
+    assert_eq!(
+        prepared.request().provider_state_policy(),
+        Some(SessionProviderStatePolicy::DurableProviderSessionPreserved)
+    );
+    let mut session = block_on(prepared.open_session(fixture.services.clone())).unwrap();
+    assert_eq!(options(&fixture)["options"]["persistSession"], true);
+    assert_eq!(options(&fixture)["options"]["includePartialMessages"], true);
+    let mut turn = fixture.start(&mut *session, "persistent", "fallback");
+    assert_eq!(output(&mut turn.take_events().unwrap()), "complete only");
+    assert_eq!(status(&mut *turn), TerminalStatus::Completed);
+    let _ = block_on(turn.close());
+    let binding = session
+        .resume_binding()
+        .expect("persistent session issued a binding")
+        .clone();
+    fixture.close(session);
+
+    let prepared = persistent();
+    let mut resumed = block_on(
+        prepared
+            .resume_session(
+                RequestId::new("resume-incremental").unwrap(),
+                binding.clone(),
+                fixture.services.clone(),
+            )
+            .unwrap(),
+    )
+    .unwrap();
+    let observed = options(&fixture);
+    assert_eq!(observed["options"]["persistSession"], true);
+    assert_eq!(observed["options"]["includePartialMessages"], true);
+    assert_eq!(
+        observed["options"]["resume"],
+        binding.provider_session_ref().as_provider_value()
+    );
+    assert_eq!(observed["queryInputCalls"], 0);
+    let mut turn = fixture.start(&mut resumed, "resumed", "fallback");
+    assert_eq!(output(&mut turn.take_events().unwrap()), "complete only");
+    assert_eq!(status(&mut *turn), TerminalStatus::Completed);
+    let _ = block_on(turn.close());
+    fixture.close(Box::new(resumed));
+}
+
+#[test]
 fn fallback_bounds_and_cancelled_fragments_are_turn_scoped() {
     let fixture = Fixture::new("incremental-text", SDK);
     let mut session = block_on(selected(&fixture).open_session(fixture.services.clone())).unwrap();
@@ -273,28 +352,33 @@ fn unsupported_selection_and_a_mismatched_sidecar_fail_before_prompt() {
     assert_eq!(response["success"], false);
     assert!(!raw.sdk_was_constructed());
 
-    let source = CLAUDE_AGENT_SDK_SIDECAR_SOURCE.replace(
-        "{ sidecarExtension: INCREMENTAL_TEXT_V1 }",
-        "{ sidecarExtension: \"mismatch\" }",
-    );
-    assert_ne!(source, CLAUDE_AGENT_SDK_SIDECAR_SOURCE);
-    let fixture = Fixture::with_sidecar("incremental-text", SDK, &source);
-    let mut input = fixture.preparation("0.3.356");
-    input.incremental_text = true;
-    let failure = prepare_claude_agent_sdk_session(input, SessionOptions::default())
+    let fixture = Fixture::new("incremental-text", SDK);
+    for sdk in ["0.3.293", "0.3.356"] {
+        let failure = prepare_claude_agent_sdk_session(
+            fixture.preparation(sdk).with_incremental_text(),
+            SessionOptions::default(),
+        )
         .err()
         .unwrap();
-    assert_eq!(
-        failure.diagnostic().safe().code(),
-        "swallowtail.claude-agent.sdk.preparation.incremental_text_unsupported"
-    );
+        assert_eq!(
+            failure.diagnostic().safe().code(),
+            "swallowtail.claude-agent.sdk.preparation.incremental_text_unsupported"
+        );
+    }
     assert!(!fixture.root().join("observations.json").exists());
-    let error = block_on(selected(&fixture).open_session(fixture.services.clone()))
-        .err()
-        .unwrap();
-    assert_eq!(
-        error.diagnostic().code(),
-        "swallowtail.claude-agent.sdk.open_mismatch"
-    );
-    assert_eq!(options(&fixture)["queryInputCalls"], 0);
+
+    for echo in ["{ sidecarExtension: \"mismatch\" }", "{}"] {
+        let source = CLAUDE_AGENT_SDK_SIDECAR_SOURCE
+            .replace("{ sidecarExtension: INCREMENTAL_TEXT_V1 }", echo);
+        assert_ne!(source, CLAUDE_AGENT_SDK_SIDECAR_SOURCE);
+        let fixture = Fixture::with_sidecar("incremental-text", SDK, &source);
+        let error = block_on(selected(&fixture).open_session(fixture.services.clone()))
+            .err()
+            .unwrap();
+        assert_eq!(
+            error.diagnostic().code(),
+            "swallowtail.claude-agent.sdk.open_mismatch"
+        );
+        assert_eq!(options(&fixture)["queryInputCalls"], 0);
+    }
 }

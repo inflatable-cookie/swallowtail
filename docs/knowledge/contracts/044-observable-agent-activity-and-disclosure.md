@@ -343,14 +343,15 @@ and render only the events actually supplied.
 
 ### Prepared Claude SDK incremental text
 
-The private `claude-agent.sdk` evaluation selects
+`ClaudeAgentSdkSessionPreparation::with_incremental_text()` selects
 `includePartialMessages: true` only on SDK `0.3.337` with native `2.1.337`.
-The prepared profile and plan bind the exact
-`claude-agent.sdk.incremental-text-v1` sidecar extension. Open sends and
-verifies that identity before the first prompt. The default omits the
-extension and keeps complete-message output. The public selector and
-consumer qualification require a separately authorized API baseline.
-The base wire and provider version claims retain their released meanings.
+Preparation binds an immutable session profile and the exact
+`claude-agent.sdk.incremental-text-v1` sidecar extension in the plan. An
+unsupported pair fails preparation. Open refuses a profile and plan that
+disagree or a sidecar that omits or changes the required extension identity
+before the first prompt. The default omits the extension and delivers text
+with complete assistant messages. The base wire and provider version claims
+retain their released meanings.
 
 The sidecar projects only top-level assistant text on the active turn,
 using the existing `OutputDelta` channel. The SDK does not classify these

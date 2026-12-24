@@ -330,17 +330,39 @@ acceptance remains exact to `0.3.259`/`2.1.259`.
 
 ## Assistant Text Timing
 
-The public prepared route emits output as complete SDK assistant messages
-arrive. The `StreamingEvents` capability describes ordered delivery.
-It gives no first-fragment guarantee.
+By default, output arrives with complete SDK assistant messages. Opt into
+incremental text with SDK `0.3.337` and native `2.1.337` on the shipped
+sidecar. Apply the option to the application's `ClaudeAgentSdkSessionPreparation`.
 
-An internal proof selects incremental text for SDK `0.3.337` with native
-`2.1.337` using the independently versioned sidecar extension defined in
-[Contract 044](../knowledge/contracts/044-observable-agent-activity-and-disclosure.md#prepared-claude-sdk-incremental-text).
-The owned SDK fixture waits for the Rust consumer to observe text before
-it releases the snapshot. The proof exercises a tool refusal, a second
-turn, and the default complete-message behavior. Consumer selection
-requires a public preparation option and its authorized API baseline.
+```rust
+use swallowtail_adapter_claude_agent::sdk::{
+    ClaudeAgentSdkPackageNativePair, prepare_claude_agent_sdk_session,
+};
+use swallowtail_runtime::SessionOptions;
+
+let pair = ClaudeAgentSdkPackageNativePair::from_package_version("0.3.337")
+    .expect("qualified SDK 0.3.337 / native 2.1.337 pair");
+let prepared = prepare_claude_agent_sdk_session(
+    preparation.with_package_native_pair(pair).with_incremental_text(),
+    SessionOptions::default(),
+)?;
+let mut session = prepared.open_session(host_services.clone()).await?;
+let mut turn = session.start_turn(turn_request, host_services.clone()).await?;
+let mut events = turn.take_events().expect("new turn owns its event stream");
+```
+
+Consume `RuntimeEventKind::OutputDelta` from `events` in order. A complete
+message supplies any unseen text after partial output and supplies the
+whole text when the SDK emits no fragments. The existing callback exchange
+still handles tool admission. The option is fixed by preparation, and
+persistence still requires `with_persist_session(true)` on the session
+profile. Same-host registered-tool resume requires the predecessor's exact
+plan, including its text selection.
+
+[Contract 044](../knowledge/contracts/044-observable-agent-activity-and-disclosure.md#prepared-claude-sdk-incremental-text)
+defines the extension check and output bounds. The public integration test
+uses the shipped Node sidecar and an owned fake SDK that releases the first
+snapshot only after the consumer observes a text delta.
 
 ## What Open Verifies
 

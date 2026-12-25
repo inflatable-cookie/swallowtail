@@ -272,6 +272,15 @@ including continuation on credits or a stop during a turn, retry or resume.
 Swallowtail adds no balance query, consent prompt, credit purchase or
 activation, settings mutation, or account, model or route fallback.
 
+On 2026-12-24 Tom clarified the scope, as relayed by a planning thread:
+“Agreed on keeping native choices and transparency.” The product target is
+Claude's native sign-in choices with clear billing. This plan policy applies
+when the host explicitly selects it. It is not a mandate for every session.
+Each sign-in choice stays a separate configured instance and access profile,
+with no silent substitution, under [Contract 017](../contracts/017-provider-owned-session-load-replay-and-host-containment.md#delegated-authentication-and-sign-in).
+Current source adds no other working auth profile. The clarification grants no
+credential custody, fallback, provider contact or distribution claim.
+
 The host supplies the workspace root, action policy and current scoped
 delegated lease under [Contract 017's delegated authentication boundary](../contracts/017-provider-owned-session-load-replay-and-host-containment.md#delegated-authentication-and-sign-in).
 The lease's scope, reference and audience authorize use of harness-owned

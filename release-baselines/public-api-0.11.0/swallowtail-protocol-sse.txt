@@ -1,0 +1,20 @@
+pub mod swallowtail_protocol_sse
+pub enum swallowtail_protocol_sse::FramingError
+pub swallowtail_protocol_sse::FramingError::BufferLimitExceeded
+pub swallowtail_protocol_sse::FramingError::IncompleteRecord
+pub swallowtail_protocol_sse::FramingError::RecordLimitExceeded
+impl core::error::Error for swallowtail_protocol_sse::FramingError
+impl core::fmt::Display for swallowtail_protocol_sse::FramingError
+pub fn swallowtail_protocol_sse::FramingError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum swallowtail_protocol_sse::RecordLimit
+pub swallowtail_protocol_sse::RecordLimit::Body(usize)
+pub swallowtail_protocol_sse::RecordLimit::Wire(usize)
+pub struct swallowtail_protocol_sse::SseFramer
+impl swallowtail_protocol_sse::SseFramer
+pub fn swallowtail_protocol_sse::SseFramer::finish(&self) -> core::result::Result<(), swallowtail_protocol_sse::FramingError>
+pub fn swallowtail_protocol_sse::SseFramer::new(swallowtail_protocol_sse::RecordLimit) -> Self
+pub fn swallowtail_protocol_sse::SseFramer::next_record(&mut self, &mut &[u8]) -> core::result::Result<core::option::Option<alloc::vec::Vec<u8>>, swallowtail_protocol_sse::FramingError>
+impl core::fmt::Debug for swallowtail_protocol_sse::SseFramer
+pub fn swallowtail_protocol_sse::SseFramer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl zeroize::Zeroize for swallowtail_protocol_sse::SseFramer
+pub fn swallowtail_protocol_sse::SseFramer::zeroize(&mut self)

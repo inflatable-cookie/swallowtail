@@ -975,6 +975,19 @@ function boundedCapabilities(values) {
   return capabilities;
 }
 
+/// Reports whether the launch snapshot named an API-key source. The label
+/// itself is withheld, and no result is evidence of effective billing.
+function apiKeySourceEvidence(account) {
+  if (!Object.hasOwn(account, "apiKeySource")) {
+    return "not_reported";
+  }
+  const source = account.apiKeySource;
+  if (typeof source !== "string" || source.trim().length === 0) {
+    return "malformed";
+  }
+  return source === "none" ? "none" : "named";
+}
+
 /// Projects readiness provenance labels only. No email, organization, token,
 /// or raw account value ever crosses this wire. Subscription fields are
 /// observations, not gates.
@@ -991,6 +1004,7 @@ function accountProjection(account, resuming = false) {
       typeof account?.tokenSource === "string" && account.tokenSource.length > 0,
     apiKeySourcePresent:
       typeof account?.apiKeySource === "string" && account.apiKeySource.length > 0,
+    apiKeySourceEvidence: apiKeySourceEvidence(account),
   };
 }
 

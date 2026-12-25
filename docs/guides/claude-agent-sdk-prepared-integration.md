@@ -88,7 +88,8 @@ Swallowtail never holds the subscription credential.
    and passes no credential over the sidecar wire.
 4. The current prepared open requires `apiProvider: "firstParty"`. The
    sidecar projects `subscriptionTypePresent`, `tokenSourcePresent`, and
-   `apiKeySourcePresent` as observational booleans. A delegated-cloud label
+   `apiKeySourcePresent` as observational booleans, plus one closed
+   key-source tag. A delegated-cloud label
    fails its provider check. The wire refuses account identity fields.
 
 Two mechanical rules make this checkable rather than reviewable. The sidecar
@@ -98,6 +99,26 @@ messages, and any reference to them fails the build's identity test. And
 `Options.env` is always set explicitly, because omitting it inherits the
 parent environment and would silently switch the access profile if
 `ANTHROPIC_API_KEY` were present.
+
+## Inspect Auth Before Prompting
+
+`ClaudeAgentSdkSessionHandle::auth_evidence()` reports what this launch showed
+about its auth. Call it after open or resume and before `start_turn`. It sends
+nothing.
+
+- `instance_id()` and `access_profile_id()` name the profile you selected.
+- `api_key_source()` is what the launch reported: `NotReported`,
+  `NoneReported`, `Named` or `Inconclusive`.
+- `effective_metering()` is `EntitlementMetering::Unknown` in every case. The
+  maintained SDK pairs have no supported pre-prompt billing signal.
+
+Show billing as unknown. A missing key is not proof of plan billing. If your
+policy requires plan auth, `Named` is a reason to close the session without
+prompting. Swallowtail applies no such policy itself. The
+[prepared example](../../crates/swallowtail-adapter-claude-agent/examples/prepared_claude_agent_sdk.rs)
+shows that check, and the
+[evidence contract](../knowledge/operations/claude-agent-sdk-trusted-workspace.md#pre-prompt-auth-evidence-contract)
+defines each value and its limits.
 
 ## Supported Platforms
 

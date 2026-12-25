@@ -173,7 +173,11 @@ pub fn codex_app_server_descriptor() -> DriverDescriptor {
         ],
     )
     .with_discovery_actions([swallowtail_core::DiscoveryAction::Probe])
-    .with_extension_namespaces(codex_provider_request_extensions())
+    .with_extension_namespaces(
+        codex_provider_request_extensions()
+            .into_iter()
+            .chain([crate::native_command_approval::namespace()]),
+    )
     .with_interface_compatibility(codex_app_server_claim())
 }
 

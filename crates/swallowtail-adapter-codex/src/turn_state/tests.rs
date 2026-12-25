@@ -497,6 +497,7 @@ fn turn(name: &str, root_thread: &str) -> (Arc<ActiveTurn>, BoxEventStream) {
         root_thread.to_owned(),
         Weak::<RpcConnection>::new(),
         super::TurnObservationMode::Standard,
+        None,
     )
     .expect("turn state is valid");
     (turn, events)
@@ -565,6 +566,7 @@ fn strict_turn(
         super::TurnObservationMode::Strict {
             expected_model: expected_model.to_owned(),
         },
+        None,
     )
     .expect("strict turn state is valid");
     (turn, events, terminal)

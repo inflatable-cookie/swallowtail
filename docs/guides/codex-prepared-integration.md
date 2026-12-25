@@ -188,6 +188,32 @@ The ChatGPT helper does not authorize the public OpenAI API or substitute one
 billing route for another. See the compile-tested example for the profile and
 status composition.
 
+## Native Trusted Project
+
+Choose `prepare_trusted_project_session(input, approval)` on the exact
+qualified **0.179.0** app-server with local unauthenticated access. Startup
+requires unmasked account and auth-status observations from Codex. Approve a
+stable canonical checkout through the host's read-write working-resource
+service. Review user, project and managed settings, including hooks, native
+extensions and command rules, before launch. Codex uses its own project
+instructions and skills in that checkout. The expanded plan records ambient
+configuration and host authority. [Native posture and evidence](../knowledge/operations/codex-trusted-project.md)
+
+Pass `ProviderApprovalPolicy::Never` for an ordinary native session.
+`ConsumerMediated` exposes initial local command callbacks on the
+`codex.app-server/provider-request/native-command-approval-v1` extension.
+Display the command as provider-supplied text alongside the checkout and
+the ambient authority disclosure. Use only a decision offered in the
+callback. Send `{"decision":"accept"}`, `{"decision":"decline"}` or
+`{"decision":"cancel"}` as `CallbackResult::Success` for that live request.
+Native policy can execute a command or edit without issuing a callback.
+
+Render provisional output until terminal settlement. Retain the handle's
+resume binding and use the same prepared posture and stable host resource
+for replay-free resume. Each pending decision expires on resolution, turn
+close or cancellation. Keep authenticated ChatGPT verification on the
+separate credential-free preflight, which still reports MP-06. [Consumer example](../../crates/swallowtail-adapter-codex/examples/prepared_discovery.rs)
+
 ## Opt In To Strict Turn Observation
 
 On the exact qualified local `codex.app-server` **0.179.0** interface, add
@@ -236,8 +262,8 @@ expose zero dynamic-tool fields over RPC; Swallowtail therefore cannot validate
 provider-retained definitions or safely rebind them without redeclaration.
 See [Contract 013](../knowledge/contracts/013-interactive-session-access-policy.md#codex-post-resume-dynamic-tool-editing-boundary).
 Model listing supplies catalogue evidence. Entitlement and execution remain
-unverified. The prepared facade exposes no trusted session switch or workspace
-discovery and exact-file approval workflow. Deployment needs independently
+unverified. The bounded workspace discovery and exact-file approval workflow stays
+internal. Deployment needs independently
 controlled startup inputs and managed layers, effective native command and
 patch confinement, and a stable leased view with revocation enforced at use.
 The scripted skill and `AGENTS.md` rows establish provenance checks. Native

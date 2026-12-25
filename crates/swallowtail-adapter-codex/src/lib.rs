@@ -35,6 +35,7 @@ mod exec_pump;
 mod exec_validation;
 mod limits;
 mod model_verbosity;
+mod native_command_approval;
 mod prepared;
 mod prepared_profile;
 mod process_close;
@@ -87,9 +88,9 @@ pub use prepared_profile::{
     CodexPreparedDelete, CodexPreparedEvidence, CodexPreparedExec, CodexPreparedRestore,
     CodexPreparedSession, CodexPreparedSessionCatalogue, CodexPreparedSessionFuture,
     CodexPreparedSessionHistory, CodexPreparedSessionImport, CodexPreparedSessionKind,
-    CodexPreparedSessionLoadFuture, CodexPreparedSessionReconciliation, CodexSessionCatalogueInput,
-    CodexSessionHistoryInput, CodexSessionManagementInput, CodexSessionProfileInput,
-    CodexSessionReconciliationInput,
+    CodexPreparedSessionLoadFuture, CodexPreparedSessionReconciliation,
+    CodexPreparedTrustedProjectSession, CodexSessionCatalogueInput, CodexSessionHistoryInput,
+    CodexSessionManagementInput, CodexSessionProfileInput, CodexSessionReconciliationInput,
 };
 pub use registered_tools::{
     CODEX_REGISTERED_TOOL_NAME_SEPARATOR, CODEX_REGISTERED_TOOL_ROUTE, CodexRegisteredToolBinding,

@@ -159,6 +159,8 @@ impl RpcConnection {
                 return Err(crate::turn_state::unexpected_terminal_notification());
             }
             turn.handle_notification(method, &params)?;
+            self.reject_abandoned_callbacks(turn.abandon_invalidated_native_approvals())
+                .await?;
             if turn.is_finished() {
                 if self.strict_turn_observation()
                     && method == "turn/completed"

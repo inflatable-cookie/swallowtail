@@ -53,6 +53,8 @@ impl Future for TurnFinishedFuture {
 pub(crate) struct ActiveTurn {
     runtime_id: RuntimeTurnId,
     provider_thread_id: String,
+    native_approval_root: Option<String>,
+    native_start_confirmed: AtomicBool,
     provider_id: Mutex<Option<String>>,
     observation: TurnObservationMode,
     strict_evidence: Mutex<observation::StrictTurnEvidence>,
@@ -90,6 +92,7 @@ impl ActiveTurn {
         provider_thread_id: String,
         connection: Weak<RpcConnection>,
         observation: TurnObservationMode,
+        native_approval_root: Option<String>,
     ) -> Result<
         (
             Arc<Self>,
@@ -111,6 +114,8 @@ impl ActiveTurn {
                 )),
                 runtime_id,
                 provider_thread_id,
+                native_approval_root,
+                native_start_confirmed: AtomicBool::new(false),
                 admitted_child_threads: Mutex::new(BTreeSet::new()),
                 active_child_turns: Mutex::new(BTreeMap::new()),
                 provider_id: Mutex::new(None),
@@ -157,6 +162,17 @@ impl ActiveTurn {
         Ok(())
     }
 
+    pub(crate) fn confirm_native_start(&self, response: &Value) -> Result<(), RuntimeFailure> {
+        let id = required_text(
+            response.get("turn").ok_or_else(malformed_notification)?,
+            "id",
+        )?;
+        swallowtail_core::TurnRef::new(id).map_err(|_| malformed_notification())?;
+        self.set_provider_id(id)?;
+        self.native_start_confirmed.store(true, Ordering::SeqCst);
+        Ok(())
+    }
+
     pub(crate) fn mark_cancelled(&self) {
         self.cancelled.store(true, Ordering::SeqCst);
         self.callbacks.abandon(CallbackAbandonment::TurnCancelled);
@@ -183,6 +199,17 @@ impl ActiveTurn {
 
     pub(crate) fn finished_future(&self) -> TurnFinishedFuture {
         TurnFinishedFuture(Arc::clone(&self.finish_signal))
+    }
+
+    pub(crate) fn abandon_invalidated_native_approvals(&self) -> Vec<Value> {
+        if self.native_approval_root.is_some()
+            && self.strict_evidence.lock_unpoisoned().suppresses_output()
+        {
+            self.callbacks.abandon(CallbackAbandonment::TurnTerminated);
+            self.take_abandoned_provider_requests()
+        } else {
+            Vec::new()
+        }
     }
 
     pub(crate) fn take_abandoned_provider_requests(&self) -> Vec<Value> {

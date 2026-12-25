@@ -34,6 +34,8 @@ use swallowtail_runtime::{
 };
 use swallowtail_testkit::{FakeTaskService, ScriptedProcess, ScriptedProcessService};
 
+#[path = "native_authoring.rs"]
+mod native_authoring;
 #[path = "authoring_peer.rs"]
 mod peer;
 #[path = "post_resume_editing.rs"]
@@ -307,6 +309,17 @@ async fn prove_trusted_refusal(
     open: &ScriptedProcess,
 ) {
     let integration = prepare(services, true).await;
+    let native_refusal = integration
+        .prepare_trusted_project_session(
+            profile_input(fixture, false),
+            swallowtail_core::ProviderApprovalPolicy::ConsumerMediated,
+        )
+        .unwrap_err();
+    assert_eq!(
+        native_refusal.diagnostic().safe().code(),
+        "swallowtail.codex.preparation.trusted_project_account_unverified"
+    );
+
     let outcome = integration
         .preflight_chatgpt_model(
             CodexChatgptPreflightRequest::new(
@@ -371,6 +384,24 @@ fn version_probe() -> ScriptedProcess {
 }
 
 async fn prepare(services: &HostServices, trusted: bool) -> CodexPreparedIntegration {
+    prepare_target(
+        services,
+        trusted,
+        InstalledExecutableTarget::new(
+            ExecutableRef::new("fixture-codex").unwrap(),
+            InterfaceVersionAxis::new(CODEX_CLI_AXIS).unwrap(),
+        ),
+        deadline(),
+    )
+    .await
+}
+
+pub(in crate::app_server_suite) async fn prepare_target(
+    services: &HostServices,
+    trusted: bool,
+    target: InstalledExecutableTarget,
+    probe_deadline: swallowtail_runtime::Deadline,
+) -> CodexPreparedIntegration {
     let (name, profile) = if trusted {
         let profile = codex_chatgpt_subscription_access_profile(
             AccessProfileId::new("fixture.subscription").unwrap(),
@@ -401,10 +432,7 @@ async fn prepare(services: &HostServices, trusted: bool) -> CodexPreparedIntegra
             ConfiguredInstanceId::new(name).unwrap(),
             InstanceRevision::new("1").unwrap(),
             services.execution_host_id().clone(),
-            InstalledExecutableTarget::new(
-                ExecutableRef::new("fixture-codex").unwrap(),
-                InterfaceVersionAxis::new(CODEX_CLI_AXIS).unwrap(),
-            ),
+            target,
             EnvironmentRef::new("fixture-isolated-stdio").unwrap(),
             profile,
             PreparedAccessEvidence::caller_asserted(status),
@@ -412,7 +440,7 @@ async fn prepare(services: &HostServices, trusted: bool) -> CodexPreparedIntegra
         CodexPreparationProbe::new(
             RequestId::new(name).unwrap(),
             ScopeId::new(name).unwrap(),
-            deadline(),
+            probe_deadline,
             DiscoveryCancellation::new(),
         ),
         services.clone(),

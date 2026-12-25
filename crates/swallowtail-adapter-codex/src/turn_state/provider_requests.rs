@@ -5,13 +5,15 @@ use super::{
 use crate::rpc::failure;
 use crate::session_access::provider_request_namespace;
 use serde_json::Value;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU64, Ordering};
 use swallowtail_core::sync::MutexExt as _;
 use swallowtail_core::{ProviderExtension, ProviderRequestHandling};
 use swallowtail_runtime::{
     CallbackId, CallbackPayload, CallbackRequest, ProviderRequestObservation, RuntimeEvent,
     RuntimeEventKind, RuntimeFailure,
 };
+
+static NEXT_APPROVAL: AtomicU64 = AtomicU64::new(0);
 
 impl ActiveTurn {
     pub(crate) fn handle_tool_call(
@@ -127,6 +129,68 @@ impl ActiveTurn {
         self.emit(RuntimeEventKind::Activity(request_activity), None)
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "static callback prefix and integer identity"
+    )]
+    fn handle_native_command(
+        &self,
+        provider_request_id: &Value,
+        params: &Value,
+        root: &str,
+    ) -> Result<ProviderRequestDisposition, RuntimeFailure> {
+        // An approval cannot establish turn identity or survive invalidation.
+        if self.is_stopping()
+            || !self.native_start_confirmed.load(Ordering::SeqCst)
+            || self.strict_evidence.lock_unpoisoned().suppresses_output()
+            || !self
+                .provider_id
+                .lock_unpoisoned()
+                .as_deref()
+                .is_some_and(|id| params.get("turnId").and_then(Value::as_str) == Some(id))
+        {
+            return Err(failure(
+                "swallowtail.codex.app_server.native_approval_turn_mismatch",
+                "Codex command approval requires a confirmed active turn",
+            ));
+        }
+        self.verify_provider_request(params)?;
+        let provider_ref = canonical_provider_request_id(provider_request_id)?;
+        let (item, disclosure, decisions) = crate::native_command_approval::project(params, root)?;
+        let id = NEXT_APPROVAL.fetch_add(1, Ordering::Relaxed);
+        let callback_id = CallbackId::new(format!("codex-native-command:{id}"))
+            .expect("valid native approval callback id");
+        let sequence = self.sequence.fetch_add(1, Ordering::SeqCst);
+        let namespace = crate::native_command_approval::namespace();
+        let request = CallbackRequest::extension(
+            callback_id.clone(),
+            self.runtime_id.clone(),
+            sequence,
+            self.deadline,
+            ProviderExtension::new(namespace.clone(), disclosure.to_string().into_bytes()),
+            MAX_CALLBACK_ARGUMENT_BYTES,
+        )
+        .map_err(|_| malformed_notification())?
+        .with_provider_request_ref(provider_ref.clone());
+        let request_activity = self.activity.lock_unpoisoned().provider_request_started(
+            provider_ref,
+            Some(item),
+            namespace.as_str(),
+        )?;
+        self.callbacks.enqueue_native_command(
+            request,
+            provider_request_id.clone(),
+            item.to_owned(),
+            decisions,
+        )?;
+        self.events.send(RuntimeEvent::new(
+            sequence,
+            RuntimeEventKind::CallbackRequested(callback_id),
+        ))?;
+        self.emit(RuntimeEventKind::Activity(request_activity), None)?;
+        Ok(ProviderRequestDisposition::Exchange)
+    }
+
     pub(crate) fn handle_provider_request(
         &self,
         provider_request_id: &Value,
@@ -134,6 +198,15 @@ impl ActiveTurn {
         params: &Value,
         callback_id: CallbackId,
     ) -> Result<ProviderRequestDisposition, RuntimeFailure> {
+        if method == crate::native_command_approval::METHOD
+            && let Some(root) = &self.native_approval_root
+            && self
+                .provider_requests
+                .handling_for(&crate::native_command_approval::namespace())
+                == ProviderRequestHandling::Exchange
+        {
+            return self.handle_native_command(provider_request_id, params, root);
+        }
         let namespace = provider_request_namespace(method).ok_or_else(|| {
             failure(
                 "swallowtail.codex.app_server.callback_unsupported",

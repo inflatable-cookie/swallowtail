@@ -286,7 +286,7 @@ impl crate::CodexPreparedIntegration {
         &self,
         input: super::input::CodexSessionProfileInput,
     ) -> Result<CodexPreparedSession, PreparationFailure> {
-        preparation::prepare_session(self, CodexPreparedSessionKind::ReadOnly, input)
+        preparation::prepare_standard_session(self, CodexPreparedSessionKind::ReadOnly, input)
     }
 
     /// Prepares an app-server session admitted to one bounded writable workspace.
@@ -294,6 +294,83 @@ impl crate::CodexPreparedIntegration {
         &self,
         input: super::input::CodexSessionProfileInput,
     ) -> Result<CodexPreparedSession, PreparationFailure> {
-        preparation::prepare_session(self, CodexPreparedSessionKind::BoundedWorkspace, input)
+        preparation::prepare_standard_session(
+            self,
+            CodexPreparedSessionKind::BoundedWorkspace,
+            input,
+        )
+    }
+}
+
+/// Prepared native Codex session with an explicitly trusted checkout and ambient host authority.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CodexPreparedTrustedProjectSession {
+    evidence: CodexPreparedEvidence,
+    request: OpenSessionRequest,
+}
+
+impl CodexPreparedTrustedProjectSession {
+    /// Returns the exact plan, including the expanded ambient access and callback policies.
+    #[must_use]
+    pub const fn plan(&self) -> &PreflightPlan {
+        self.evidence.plan()
+    }
+
+    /// Returns the prepared open request and its bound resource reference.
+    #[must_use]
+    pub const fn request(&self) -> &OpenSessionRequest {
+        &self.request
+    }
+
+    /// Opens a new thread in the host's approved canonical checkout.
+    pub fn open_session(&self, services: HostServices) -> CodexPreparedSessionFuture {
+        let driver = CodexAppServerDriver::new(self.evidence.environment().clone());
+        let plan = self.plan().clone();
+        let request = self.request.clone();
+        Box::pin(async move { driver.open_session(plan, request, services).await })
+    }
+
+    /// Resumes a thread issued under this exact plan and stable working-resource reference.
+    #[expect(
+        clippy::expect_used,
+        reason = "native preparation always binds a working resource"
+    )]
+    pub fn resume_session(
+        &self,
+        request_id: swallowtail_runtime::RequestId,
+        binding: SessionResumeBinding,
+        services: HostServices,
+    ) -> Result<CodexPreparedSessionFuture, PreparationFailure> {
+        let request = swallowtail_runtime::ResumeSessionRequest::from_plan(
+            self.plan(),
+            request_id,
+            binding,
+            self.request
+                .working_resource()
+                .expect("trusted project resource")
+                .clone(),
+            self.request.deadline(),
+        )?
+        .with_options(self.request.options().clone());
+        let driver = CodexAppServerDriver::new(self.evidence.environment().clone());
+        let plan = self.plan().clone();
+        Ok(Box::pin(async move {
+            driver.resume_session(plan, request, services).await
+        }))
+    }
+}
+
+impl crate::CodexPreparedIntegration {
+    /// Prepares native project context on qualified app-server 0.179.0.
+    ///
+    /// The caller approves the checkout and inherited launch configuration. The plan
+    /// claims ambient host authority. Select `Never` for ordinary native work or
+    /// `ConsumerMediated` for initial local command decisions.
+    pub fn prepare_trusted_project_session(
+        &self,
+        input: super::input::CodexSessionProfileInput,
+        approval: swallowtail_core::ProviderApprovalPolicy,
+    ) -> Result<CodexPreparedTrustedProjectSession, PreparationFailure> {
+        preparation::prepare_native_session(self, input, approval)
     }
 }

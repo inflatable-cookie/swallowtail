@@ -1,9 +1,9 @@
 use serde_json::Value;
 use std::sync::Arc;
 use swallowtail_core::{
-    Capability, CapabilityConstraint, CapabilityRequirement, ExtensionNamespace, PreflightPlan,
-    ProviderApprovalPolicy, ProviderRequestHandling, ProviderRequestPolicy, ResourceAccess,
-    ResourceRepresentation, SessionAccessPolicy,
+    Capability, CapabilityConstraint, CapabilityRequirement, ExtensionNamespace, HarnessIsolation,
+    PreflightPlan, ProviderApprovalPolicy, ProviderRequestHandling, ProviderRequestPolicy,
+    ResourceAccess, ResourceRepresentation, SessionAccessPolicy,
 };
 use swallowtail_runtime::{
     CleanupOutcome, HostServices, ResourceLease, RuntimeFailure, ScopeId, WorkingResourceRef,
@@ -14,7 +14,7 @@ const APPROVAL_EXTENSION: &str = "codex.app-server/provider-request/approval-v1"
 const USER_INPUT_EXTENSION: &str = "codex.app-server/provider-request/user-input-v1";
 
 #[must_use]
-/// Returns the extension namespace for Codex approval callbacks.
+/// Returns the extension namespace for Codex approval observations.
 #[expect(
     clippy::expect_used,
     reason = "constructor input is a static literal that always satisfies its checks"
@@ -34,12 +34,31 @@ pub fn codex_user_input_request_extension() -> ExtensionNamespace {
 }
 
 #[must_use]
-/// Returns all Codex provider-request extension namespaces.
+/// Returns the namespaces for Codex approval observation and typed user input.
 pub fn codex_provider_request_extensions() -> [ExtensionNamespace; 2] {
     [
         codex_approval_request_extension(),
         codex_user_input_request_extension(),
     ]
+}
+
+pub(crate) fn trusted_project_policy(approval: ProviderApprovalPolicy) -> SessionAccessPolicy {
+    match approval {
+        ProviderApprovalPolicy::Never => {
+            SessionAccessPolicy::ambient_harness(ResourceAccess::ReadWrite)
+        }
+        ProviderApprovalPolicy::ConsumerMediated => {
+            SessionAccessPolicy::ambient_harness_with_consumer_mediated_requests(
+                ResourceAccess::ReadWrite,
+                [crate::native_command_approval::namespace()],
+            )
+        }
+    }
+}
+
+pub(crate) fn is_trusted_project(policy: &SessionAccessPolicy) -> bool {
+    policy.harness_isolation() == Some(HarnessIsolation::AmbientHost)
+        && policy.resource_access() == Some(ResourceAccess::ReadWrite)
 }
 
 pub(crate) fn provider_request_namespace(method: &str) -> Option<ExtensionNamespace> {
@@ -92,15 +111,28 @@ impl CodexSessionAccess {
         services: &HostServices,
     ) -> Result<Self, RuntimeFailure> {
         validate_session_access_plan(plan, policy)?;
-        if policy.approval_policy() != ProviderApprovalPolicy::Never {
-            return Err(unsupported("provider approval policy"));
+        let trusted = is_trusted_project(policy);
+        if trusted {
+            crate::turn_state::validate_exact_turn_observation_version(plan)?;
+            if plan.credential_mechanism()
+                != &swallowtail_core::CredentialMechanism::LocalUnauthenticated
+            {
+                return Err(unsupported("authenticated trusted project access"));
+            }
+            if *policy != trusted_project_policy(policy.approval_policy()) {
+                return Err(unsupported("native trusted project policy"));
+            }
+        } else {
+            if policy.approval_policy() != ProviderApprovalPolicy::Never {
+                return Err(unsupported("provider approval policy"));
+            }
+            if policy.external_network() != swallowtail_core::ExternalNetworkPolicy::Denied
+                || policy.external_search() != swallowtail_core::ExternalSearchPolicy::Disabled
+            {
+                return Err(unsupported("provider network or external search"));
+            }
+            validate_provider_requests(policy.provider_requests())?;
         }
-        if policy.external_network() != swallowtail_core::ExternalNetworkPolicy::Denied
-            || policy.external_search() != swallowtail_core::ExternalSearchPolicy::Disabled
-        {
-            return Err(unsupported("provider network or external search"));
-        }
-        validate_provider_requests(policy.provider_requests())?;
 
         if policy.resource_access() == Some(ResourceAccess::Read) {
             return Ok(Self {
@@ -147,6 +179,17 @@ impl CodexSessionAccess {
             .expect("validated filesystem lease exposes a root")
             .as_driver_value()
             .to_owned();
+        if trusted {
+            let root = std::path::Path::new(&writable_root);
+            let canonical = root.canonicalize().ok();
+            if !canonical
+                .as_deref()
+                .is_some_and(|path| path.as_os_str() == root.as_os_str() && path.is_dir())
+            {
+                return Err(unsupported("noncanonical trusted checkout")
+                    .with_cleanup(service.release(lease).await));
+            }
+        }
         Ok(Self {
             working_resource: lease.reference().clone(),
             writable_root: Some(writable_root),
@@ -165,10 +208,22 @@ impl CodexSessionAccess {
         let object = params
             .as_object_mut()
             .expect("static thread parameters are an object");
-        object.insert(
-            "approvalPolicy".to_owned(),
-            Value::String("never".to_owned()),
-        );
+        object.insert("approvalPolicy".to_owned(), self.approval_policy_wire());
+        if is_trusted_project(&self.policy) {
+            object.insert("approvalsReviewer".to_owned(), serde_json::json!("user"));
+            object.insert(
+                "config".to_owned(),
+                serde_json::json!({
+                    "web_search": "disabled",
+                    "sandbox_workspace_write": {
+                        "writable_roots": [],
+                        "network_access": false,
+                        "exclude_slash_tmp": true,
+                        "exclude_tmpdir_env_var": true
+                    }
+                }),
+            );
+        }
         match &self.writable_root {
             None => {
                 object.insert("sandbox".to_owned(), Value::String("read-only".to_owned()));
@@ -184,6 +239,77 @@ impl CodexSessionAccess {
                     Value::Array(vec![Value::String(root.clone())]),
                 );
             }
+        }
+    }
+
+    fn approval_policy_wire(&self) -> Value {
+        if self.policy.approval_policy() == ProviderApprovalPolicy::ConsumerMediated {
+            serde_json::json!({"granular": {
+                "sandbox_approval": false,
+                "rules": false,
+                "skill_approval": false,
+                "request_permissions": false,
+                "mcp_elicitations": false
+            }})
+        } else {
+            serde_json::json!("never")
+        }
+    }
+
+    pub(crate) fn trusted_root(&self) -> Option<&str> {
+        self.writable_root
+            .as_deref()
+            .filter(|_| is_trusted_project(&self.policy))
+    }
+
+    pub(crate) async fn verify_retained_checkout(
+        &self,
+        connection: &crate::rpc::RpcConnection,
+        thread_id: &str,
+    ) -> Result<(), RuntimeFailure> {
+        let Some(root) = self.trusted_root() else {
+            return Ok(());
+        };
+        let response = connection
+            .request(
+                "thread/read",
+                serde_json::json!({
+                    "threadId": thread_id, "includeTurns": false
+                }),
+            )
+            .await?;
+        if response["thread"]["id"] == thread_id && response["thread"]["cwd"] == root {
+            Ok(())
+        } else {
+            Err(failure(
+                "swallowtail.codex.app_server.trusted_project_retained_root_mismatch",
+                "Retained Codex thread does not match the leased trusted checkout",
+            ))
+        }
+    }
+
+    pub(crate) fn verify_thread(&self, response: &Value) -> Result<(), RuntimeFailure> {
+        let Some(root) = self.trusted_root() else {
+            return Ok(());
+        };
+        let sandbox = &response["sandbox"];
+        let mut expected = self.turn_sandbox_policy().unwrap_or_default();
+        // The pinned legacy projection omits cwd from its additional writable roots.
+        if sandbox["writableRoots"] == serde_json::json!([]) {
+            expected["writableRoots"] = serde_json::json!([]);
+        }
+        if response["cwd"] == root
+            && response["runtimeWorkspaceRoots"] == serde_json::json!([root])
+            && response["approvalPolicy"] == self.approval_policy_wire()
+            && response["approvalsReviewer"] == "user"
+            && *sandbox == expected
+        {
+            Ok(())
+        } else {
+            Err(failure(
+                "swallowtail.codex.app_server.trusted_project_policy_drift",
+                "Codex thread did not echo its trusted project root and native policy",
+            ))
         }
     }
 

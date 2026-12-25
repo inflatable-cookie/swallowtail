@@ -125,7 +125,6 @@ input_callback_classifications = {
     ("consumer_tool_exchange", "gemini-cli.acp"): "composite_partial_only",
     ("permission_exchange", "gemini-cli.acp"): "contract_or_corpus_required",
     ("external_search", "gemini-cli.acp"): "contract_or_corpus_required",
-    ("permission_exchange", "codex.app-server; codex.exec"): "contract_or_corpus_required",
     ("consumer_tool_exchange", "opencode.http"): "contract_or_corpus_required",
     ("external_search", "opencode.http"): "contract_or_corpus_required",
     ("attachments", "grok-build.acp"): "contract_or_corpus_required",

@@ -189,6 +189,11 @@ For Codex app-server, the initial exact mapping is:
 
 ### Codex command and file approval target
 
+The separate [native trusted-project posture](../operations/codex-trusted-project.md)
+binds ambient authority and supports initial local command decisions on exact
+`0.179.0`. The bounded approval prohibition below governs both existing
+provider-enforced profiles.
+
 Tom's target is trusted repository authoring through both Claude Agent SDK and
 ChatGPT-backed Codex app-server. The Codex profiles above keep approval at
 `never`. Their fake app-server fixtures exercise refusal, cancellation,
@@ -446,9 +451,10 @@ and sandbox policy separately.
 The component creates no provider trust and grants no capability. The host
 must independently confine native filesystem and process access and keep the
 leased discovery inputs stable across checks and use. Filesystem snapshots
-and RPC listings cannot enforce either boundary. Trusted session enablement
-still requires executor containment evidence. Existing selected bundles and
-session paths retain their existing authority.
+and RPC listings cannot enforce either boundary. Bounded trusted session enablement
+still requires executor containment evidence. The separate ambient
+[trusted-project posture](../operations/codex-trusted-project.md) uses native
+project context under explicit host trust.
 
 ### Codex opt-in strict turn observation
 

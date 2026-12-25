@@ -200,7 +200,9 @@ pub(super) fn authoring(
     (process, observed)
 }
 
-fn scripted(respond: impl Fn(&Value, &ScriptedProcess) + Send + Sync + 'static) -> ScriptedProcess {
+pub(super) fn scripted(
+    respond: impl Fn(&Value, &ScriptedProcess) + Send + Sync + 'static,
+) -> ScriptedProcess {
     ScriptedProcess::new()
         .with_open_output()
         .with_close_output_on_stop()
@@ -210,11 +212,11 @@ fn scripted(respond: impl Fn(&Value, &ScriptedProcess) + Send + Sync + 'static) 
         })
 }
 
-fn push(process: &ScriptedProcess, frame: Value) {
+pub(super) fn push(process: &ScriptedProcess, frame: Value) {
     process.push_stdout(format!("{frame}\n").into_bytes());
 }
 
-fn reply(process: &ScriptedProcess, request: &Value, result: Value) {
+pub(super) fn reply(process: &ScriptedProcess, request: &Value, result: Value) {
     push(process, json!({"id": request["id"], "result": result}));
 }
 
@@ -240,7 +242,7 @@ fn delta(process: &ScriptedProcess, turn: &str, text: &str) {
     );
 }
 
-fn finish(process: &ScriptedProcess, turn: &str, text: &str) {
+pub(super) fn finish(process: &ScriptedProcess, turn: &str, text: &str) {
     push(
         process,
         json!({
@@ -252,7 +254,7 @@ fn finish(process: &ScriptedProcess, turn: &str, text: &str) {
     terminal(process, turn, "completed");
 }
 
-fn terminal(process: &ScriptedProcess, turn: &str, status: &str) {
+pub(super) fn terminal(process: &ScriptedProcess, turn: &str, status: &str) {
     push(
         process,
         json!({

@@ -43,6 +43,9 @@ impl ActiveTurn {
                         "Codex app-server event belongs to a different provider session",
                     ));
                 }
+                if let Some(id) = params.get("requestId") {
+                    self.callbacks.resolve_native_command(id);
+                }
             } else {
                 activity_owner = self.verify_activity_owner(params)?;
             }
@@ -231,7 +234,19 @@ impl ActiveTurn {
 
     fn handle_strict_account_updated(&self, params: &Value) -> Result<(), RuntimeFailure> {
         match observation::classify_active_account_update(params) {
+            Ok(observation::ActiveAccountUpdate::ReverifyBeforeNextTurn)
+                if self.native_approval_root.is_none() =>
+            {
+                self.emit(RuntimeEventKind::ProgressSnapshot, None)
+            }
             Ok(observation::ActiveAccountUpdate::ReverifyBeforeNextTurn) => {
+                self.strict_evidence
+                    .lock_unpoisoned()
+                    .record_account_invalidation(swallowtail_core::SafeDiagnostic::new(
+                        "swallowtail.codex.app_server.trusted_project_account_unverified",
+                        "Codex native account changed during the trusted project turn",
+                    ));
+                self.clear_buffered_output();
                 self.emit(RuntimeEventKind::ProgressSnapshot, None)
             }
             Ok(observation::ActiveAccountUpdate::Invalidated(diagnostic)) => {

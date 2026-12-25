@@ -5,16 +5,18 @@ annotated Git tags from the canonical repository.
 
 ## [Unreleased]
 
-## [0.11.0] - 2026-12-24
+## [0.11.0] - 2026-12-25
 
 See the [0.11.0 release notes](docs/releases/0.11.0.md) for compatibility, adoption, and rollback.
 
 ### Added
 - Add opt-in same-host registered-tool resume to `claude-agent.sdk` (`with_same_host_registered_tool_resume`). It needs verified owned-tree cleanup, which no shipped host supplies, so the shipped `LocalProcessHost` still refuses ([Contract 063](docs/knowledge/contracts/063-registered-tool-operation-bridge.md)).
 - Add opt-in incremental assistant text (`with_incremental_text`) and native trusted-project selection (`with_trusted_project`) to `claude-agent.sdk`, on exact SDK `0.3.337` / native `2.1.337` only.
+- Add `ClaudeAgentSdkSessionHandle::auth_evidence()`, a local launch snapshot separating the host-selected profile, whether this launch named an API-key source (`ClaudeAgentSdkApiKeySource`), and effective billing (`EntitlementMetering::Unknown` on every maintained SDK pair because no supported pre-prompt billing signal exists).
 - Add `ClaudeAgentSdkPackageNativePair::maintained()`, which lists every current pair. `MAINTAINED` keeps its released fifty.
 - Add a credential-free Codex ChatGPT account and model preflight (`preflight_chatgpt_model`) on exact app-server `0.179.0`. A passing check returns `Unverified`.
 - Add opt-in strict Codex turn observation (`with_strict_turn_observation`) on exact app-server `0.179.0`.
+- Add opt-in native trusted-project preparation (`CodexPreparedIntegration::prepare_trusted_project_session`) on exact local `codex.app-server` `0.179.0` for local unauthenticated access only, supporting `ProviderApprovalPolicy::Never` or `ConsumerMediated` initial local command callbacks after unmasked null account and auth-status startup checks. Test-only fixtures (`#811`) also verify synthetic managed ChatGPT sign-in refusal at those gates without activating signed-in native sessions.
 
 ### Changed
 - Qualify Codex app-server and its lifecycle through `0.179.0`, excluding tag-only `0.177.2` (Research 513).

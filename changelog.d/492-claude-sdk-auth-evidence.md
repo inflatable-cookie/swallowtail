@@ -1,1 +1,0 @@
-- Add `ClaudeAgentSdkSessionHandle::auth_evidence()`. A host can read the selected profile and whether this launch named an API-key source before sending a prompt. Effective billing is reported as unknown because the maintained SDK pairs have no supported pre-prompt billing signal.

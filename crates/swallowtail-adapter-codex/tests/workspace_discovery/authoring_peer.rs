@@ -3,6 +3,35 @@ use serde_json::{Value, json};
 use std::sync::{Arc, OnceLock};
 use swallowtail_testkit::ScriptedProcess;
 
+pub(super) const ACCOUNT_DETAILS: [&str; 4] = [
+    "authoring-fixture@example.invalid",
+    "authoring-fixture-person",
+    "authoring-fixture-workspace",
+    "Authoring Fixture Workspace",
+];
+
+pub(super) fn chatgpt_account() -> Value {
+    let [email, person, workspace, name] = ACCOUNT_DETAILS;
+    json!({
+        "account": {"type": "chatgpt", "email": email, "planType": "team", "workspaceName": name},
+        "userId": person,
+        "requiresOpenaiAuth": true,
+        "workspaceRouting": {
+            "chatgptAccountId": workspace,
+            "backendOrigin": "https://chatgpt.com",
+            "accountRoutingOverride": "NO_CONSTRAINT"
+        }
+    })
+}
+
+pub(super) fn auth_status(method: Option<&str>) -> Value {
+    json!({"authMethod": method, "authToken": null, "requiresOpenaiAuth": true})
+}
+
+pub(super) fn unauthenticated_account() -> Value {
+    json!({"account": null, "userId": null, "workspaceRouting": null, "requiresOpenaiAuth": true})
+}
+
 pub(super) fn preflight() -> ScriptedProcess {
     scripted(|request, process| {
         let params = &request["params"];
@@ -24,20 +53,11 @@ pub(super) fn preflight() -> ScriptedProcess {
                     params,
                     &json!({"includeToken": false, "refreshToken": false})
                 );
-                json!({"authMethod": "chatgpt", "authToken": null, "requiresOpenaiAuth": true})
+                auth_status(Some("chatgpt"))
             }
             "account/read" => {
                 assert_eq!(params, &json!({"refreshToken": false}));
-                json!({
-                    "account": {"type": "chatgpt", "planType": "team"},
-                    "userId": "fixture-user",
-                    "requiresOpenaiAuth": true,
-                    "workspaceRouting": {
-                        "chatgptAccountId": "fixture-workspace",
-                        "backendOrigin": "https://chatgpt.com",
-                        "accountRoutingOverride": "NO_CONSTRAINT"
-                    }
-                })
+                chatgpt_account()
             }
             "model/list" => json!({"data": [{
                 "id": MODEL, "model": MODEL, "displayName": "Fixture model", "description": "",

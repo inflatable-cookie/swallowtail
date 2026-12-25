@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-12-23
+Updated: 2026-12-25
 
 ## Purpose
 
@@ -191,8 +191,10 @@ For Codex app-server, the initial exact mapping is:
 
 The separate [native trusted-project posture](../operations/codex-trusted-project.md)
 binds ambient authority and supports initial local command decisions on exact
-`0.179.0`. The bounded approval prohibition below governs both existing
-provider-enforced profiles.
+`0.179.0`, including both the local unauthenticated path and the separately
+opted-in ordinary signed-in ChatGPT path approved by Tom on 2026-12-25. The
+bounded approval prohibition below governs both existing provider-enforced
+profiles.
 
 Tom's target is trusted repository authoring through both Claude Agent SDK and
 ChatGPT-backed Codex app-server. The Codex profiles above keep approval at
@@ -367,19 +369,42 @@ Rules and boundaries:
   equivalent would need to attest and enforce those same properties for the
   actual process and request lifetime. Matching login constraints, pinned
   identity, observed plan and model listing still leave the gate unverified.
-- **No public always-failing session mode.** While MP-06 remains unprovable,
-  Swallowtail exposes no public trusted ChatGPT session-open mode. The
-  production behavior in this slice is the public read-only preflight
-  (`preflight_chatgpt_model`) and continuous pump-level tracking in
-  `RpcConnection`. Preflight returns a bounded typed `Unverified` outcome
-  carrying only truthful non-PII observed evidence and naming the MP-06
-  blocker, closes and joins the connection, and produces zero `thread/start`,
-  `thread/resume`, or `turn/start` effects. Refusal, cancellation, and deadline
-  paths likewise close and join the connection with zero prompt effects.
-  Session-open/resume gating, turn-start account guards, and client-side resume
-  drift checks remain test-only scaffolding (`#[cfg(test)]`) pending upstream
-  MP-06 closure and are not connected to production session open, resume, or
-  turn dispatch.
+- **No public always-failing verified session mode.** While MP-06 remains
+  unprovable, Swallowtail exposes no public *verified* trusted ChatGPT
+  session-open mode. That prohibition governs the stricter verified
+  subscription route, which remains unchanged: the production behavior on the
+  verified path is the public read-only preflight (`preflight_chatgpt_model`)
+  and continuous pump-level tracking in `RpcConnection`. Preflight returns a
+  bounded typed `Unverified` outcome carrying only truthful non-PII observed
+  evidence and naming the MP-06 blocker, closes and joins the connection, and
+  produces zero `thread/start`, `thread/resume`, or `turn/start` effects.
+  Refusal, cancellation, and deadline paths likewise close and join the
+  connection with zero prompt effects. Session-open/resume gating, turn-start
+  account guards, and client-side resume drift checks for the verified route
+  remain test-only scaffolding (`#[cfg(test)]`) pending upstream MP-06 closure
+  and are not connected to production verified session open, resume, or turn
+  dispatch.
+- **Approved ordinary signed-in native project route (2026-12-25).** Tom
+  answered “Yes” on 2026-12-25 to “Do you approve this ordinary signed-in Codex
+  route?”. This authorizes a separate, explicitly opted-in ordinary signed-in
+  native trusted-project session path on exact qualified `codex.app-server`
+  `0.179.0` using an existing first-party Codex-managed ChatGPT login, native
+  project context and initial local command approvals under
+  [Contract 017](017-provider-owned-session-load-replay-and-host-containment.md)
+  and [Contract 033](033-harness-configuration-posture.md). It must require
+  first-party effective config and endpoint, coherent unmasked account and
+  managed auth observations, recheck before open, resume and turn dispatch,
+  bind host, instance, root, profile, observed identity and workspace to the
+  attachment, refuse conflicting auth, silent fallback and observable drift
+  (including expiring stale grants while pending), perform no token requests,
+  credential custody, explicit refresh, login or account switch, and surface
+  truthful redacted observations with explicitly unknown account continuity,
+  entitlement and effective metering before any prompt. It leaves the stricter
+  verified subscription route (`preflight_chatgpt_model` returning MP-06
+  `Unverified` with zero thread/turn effects), the local unauthenticated
+  native path, and all defaults unchanged, and carries no release approval.
+  Operational details live in
+  [codex-trusted-project.md](../operations/codex-trusted-project.md).
 
 ### Codex native workspace discovery
 

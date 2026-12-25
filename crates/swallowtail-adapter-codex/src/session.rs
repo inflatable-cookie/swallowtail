@@ -1,4 +1,5 @@
 use crate::chatgpt_preflight::AccountUpdateSnapshot;
+use crate::native_sign_in::SignedInTurnGuard;
 use crate::process_close::AppServerTask;
 use crate::registered_tools::CodexRegisteredTurn;
 use crate::rpc::RpcConnection;
@@ -227,6 +228,7 @@ pub(crate) struct CodexSessionHandle {
     runtime: CodexSessionRuntime,
     access: CodexSessionAccess,
     account_guard: Option<AccountUpdateSnapshot>,
+    signed_in_guard: Option<SignedInTurnGuard>,
 }
 
 impl CodexSessionHandle {
@@ -249,11 +251,17 @@ impl CodexSessionHandle {
             runtime,
             access,
             account_guard: None,
+            signed_in_guard: None,
         }
     }
 
     pub(crate) fn with_account_guard(mut self, baseline: AccountUpdateSnapshot) -> Self {
         self.account_guard = Some(baseline);
+        self
+    }
+
+    pub(crate) fn with_signed_in_guard(mut self, guard: SignedInTurnGuard) -> Self {
+        self.signed_in_guard = Some(guard);
         self
     }
 }

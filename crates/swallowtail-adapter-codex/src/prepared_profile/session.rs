@@ -1,6 +1,10 @@
 use super::plan::{CodexPreparedEvidence, failure};
-use super::{CodexPreparedSessionFuture, CodexPreparedSessionKind, CodexPreparedSessionLoadFuture};
+use super::{
+    CodexPreparedSessionFuture, CodexPreparedSessionKind, CodexPreparedSessionLoadFuture,
+    CodexPreparedSignedInSessionFuture,
+};
 use crate::CodexAppServerDriver;
+use crate::chatgpt_preflight::CodexAccountFingerprint;
 use crate::registered_tools::CodexRegisteredToolBinding;
 use swallowtail_core::{PreflightPlan, ProviderSessionBindingOrigin};
 use swallowtail_runtime::{
@@ -372,5 +376,90 @@ impl crate::CodexPreparedIntegration {
         approval: swallowtail_core::ProviderApprovalPolicy,
     ) -> Result<CodexPreparedTrustedProjectSession, PreparationFailure> {
         preparation::prepare_native_session(self, input, approval)
+    }
+
+    /// Prepares an ordinary signed-in native project session on qualified
+    /// app-server 0.179.0 using an existing first-party Codex-managed ChatGPT
+    /// login.
+    ///
+    /// Requires the explicit ChatGPT subscription access profile and approves
+    /// the canonical checkout and inherited launch configuration under ambient
+    /// host authority. Account continuity (MP-06), model entitlement, and
+    /// effective metering remain explicitly unknown and are disclosed on the
+    /// attached session handle before any prompt is dispatched.
+    pub fn prepare_signed_in_trusted_project_session(
+        &self,
+        input: super::input::CodexSessionProfileInput,
+        approval: swallowtail_core::ProviderApprovalPolicy,
+    ) -> Result<CodexPreparedSignedInTrustedProjectSession, PreparationFailure> {
+        preparation::prepare_native_signed_in_session(self, input, approval)
+    }
+}
+
+/// Prepared ordinary signed-in native Codex session with an explicitly trusted
+/// checkout, existing Codex-managed ChatGPT login, and ambient host authority.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CodexPreparedSignedInTrustedProjectSession {
+    evidence: CodexPreparedEvidence,
+    request: OpenSessionRequest,
+}
+
+impl CodexPreparedSignedInTrustedProjectSession {
+    /// Returns the exact plan, including the expanded ambient access and callback policies.
+    #[must_use]
+    pub const fn plan(&self) -> &PreflightPlan {
+        self.evidence.plan()
+    }
+
+    /// Returns the prepared open request and its bound resource reference.
+    #[must_use]
+    pub const fn request(&self) -> &OpenSessionRequest {
+        &self.request
+    }
+
+    /// Opens a new signed-in thread in the host's approved canonical checkout
+    /// after verifying first-party config and coherent unmasked managed auth.
+    pub fn open_session(&self, services: HostServices) -> CodexPreparedSignedInSessionFuture {
+        let driver = CodexAppServerDriver::new(self.evidence.environment().clone());
+        let plan = self.plan().clone();
+        let request = self.request.clone();
+        Box::pin(async move {
+            driver
+                .open_signed_in_trusted_project_session(plan, request, services)
+                .await
+        })
+    }
+
+    /// Resumes a signed-in thread issued under this exact plan, stable working
+    /// resource, and observed account/workspace fingerprint.
+    #[expect(
+        clippy::expect_used,
+        reason = "native preparation always binds a working resource"
+    )]
+    pub fn resume_session(
+        &self,
+        request_id: swallowtail_runtime::RequestId,
+        binding: SessionResumeBinding,
+        expected_account: CodexAccountFingerprint,
+        services: HostServices,
+    ) -> Result<CodexPreparedSignedInSessionFuture, PreparationFailure> {
+        let request = swallowtail_runtime::ResumeSessionRequest::from_plan(
+            self.plan(),
+            request_id,
+            binding,
+            self.request
+                .working_resource()
+                .expect("trusted project resource")
+                .clone(),
+            self.request.deadline(),
+        )?
+        .with_options(self.request.options().clone());
+        let driver = CodexAppServerDriver::new(self.evidence.environment().clone());
+        let plan = self.plan().clone();
+        Ok(Box::pin(async move {
+            driver
+                .resume_signed_in_trusted_project_session(plan, request, expected_account, services)
+                .await
+        }))
     }
 }

@@ -8,11 +8,13 @@
     reason = "examples are illustrative programs, not documented API"
 )]
 use swallowtail_adapter_codex::{
-    CodexExecProfileInput, CodexModelSelection, CodexPreparationInput, CodexPreparationProbe,
-    CodexPreparedArchive, CodexPreparedCatalogue, CodexPreparedDelete, CodexPreparedDriver,
-    CodexPreparedExec, CodexPreparedIntegration, CodexPreparedRestore, CodexPreparedSession,
-    CodexPreparedSessionCatalogue, CodexPreparedSessionImport, CodexPreparedTrustedProjectSession,
+    CodexAccountFingerprint, CodexExecProfileInput, CodexModelSelection, CodexPreparationInput,
+    CodexPreparationProbe, CodexPreparedArchive, CodexPreparedCatalogue, CodexPreparedDelete,
+    CodexPreparedDriver, CodexPreparedExec, CodexPreparedIntegration, CodexPreparedRestore,
+    CodexPreparedSession, CodexPreparedSessionCatalogue, CodexPreparedSessionImport,
+    CodexPreparedSignedInTrustedProjectSession, CodexPreparedTrustedProjectSession,
     CodexSessionCatalogueInput, CodexSessionManagementInput, CodexSessionProfileInput,
+    CodexSignedInAuthEvidence, CodexSignedInTrustedProjectSessionHandle,
     codex_chatgpt_subscription_access_profile, prepare_codex,
 };
 use swallowtail_core::{
@@ -89,6 +91,60 @@ fn prepare_native_project(
         ),
         approval,
     )
+}
+
+fn prepare_signed_in_native_project(
+    prepared_chatgpt_subscription: &CodexPreparedIntegration,
+    model: CodexModelSelection,
+    approved_checkout: WorkingResourceRef,
+    approval: ProviderApprovalPolicy,
+) -> Result<CodexPreparedSignedInTrustedProjectSession, PreparationFailure> {
+    prepared_chatgpt_subscription.prepare_signed_in_trusted_project_session(
+        CodexSessionProfileInput::new(
+            RequestId::new("signed-in-native-codex-session").expect("valid request id"),
+            model,
+            approved_checkout,
+            None,
+            SessionOptions::default(),
+        ),
+        approval,
+    )
+}
+
+async fn open_signed_in_native_project(
+    session: &CodexPreparedSignedInTrustedProjectSession,
+    services: HostServices,
+) -> Result<
+    (
+        CodexSignedInTrustedProjectSessionHandle,
+        CodexSignedInAuthEvidence,
+    ),
+    RuntimeFailure,
+> {
+    let handle = session.open_session(services).await?;
+    // Inspect redacted auth observations and explicit unknowns before prompting.
+    let evidence = handle.auth_evidence().clone();
+    let _continuity_verified = evidence.account_continuity_verified();
+    let _entitlement_proven = evidence.proves_entitlement_or_execution();
+    let _effective_metering = evidence.effective_metering();
+    Ok((handle, evidence))
+}
+
+async fn resume_signed_in_native_project(
+    session: &CodexPreparedSignedInTrustedProjectSession,
+    binding: swallowtail_runtime::SessionResumeBinding,
+    expected_account: CodexAccountFingerprint,
+    services: HostServices,
+) -> Result<CodexSignedInTrustedProjectSessionHandle, RuntimeFailure> {
+    session
+        .resume_session(
+            RequestId::new("signed-in-native-codex-resume").expect("valid request id"),
+            binding,
+            expected_account,
+            services,
+        )
+        .map_err(|failure| RuntimeFailure::new(failure.diagnostic().safe().clone()))?
+        .await
 }
 
 // Call after displaying the provider's command and receiving a decline.
@@ -235,6 +291,9 @@ fn main() {
     let _ = prepare_installed_codex;
     let _ = prepare_read_only_session;
     let _ = prepare_native_project;
+    let _ = prepare_signed_in_native_project;
+    let _ = open_signed_in_native_project;
+    let _ = resume_signed_in_native_project;
     let _ = decline_native_command;
     let _ = prepare_thread_catalogue;
     let _ = list_threads;

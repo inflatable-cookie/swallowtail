@@ -36,6 +36,7 @@ mod exec_validation;
 mod limits;
 mod model_verbosity;
 mod native_command_approval;
+mod native_sign_in;
 mod prepared;
 mod prepared_profile;
 mod process_close;
@@ -79,6 +80,7 @@ pub use chatgpt_preflight::{
 };
 pub use exec::{CodexExecDriver, codex_exec_descriptor};
 pub use model_verbosity::CodexModelVerbosity;
+pub use native_sign_in::{CodexSignedInAuthEvidence, CodexSignedInTrustedProjectSessionHandle};
 pub use prepared::{
     CodexPreparationInput, CodexPreparationProbe, CodexPreparedDriver, CodexPreparedIntegration,
     prepare_codex,
@@ -89,6 +91,7 @@ pub use prepared_profile::{
     CodexPreparedSession, CodexPreparedSessionCatalogue, CodexPreparedSessionFuture,
     CodexPreparedSessionHistory, CodexPreparedSessionImport, CodexPreparedSessionKind,
     CodexPreparedSessionLoadFuture, CodexPreparedSessionReconciliation,
+    CodexPreparedSignedInSessionFuture, CodexPreparedSignedInTrustedProjectSession,
     CodexPreparedTrustedProjectSession, CodexSessionCatalogueInput, CodexSessionHistoryInput,
     CodexSessionManagementInput, CodexSessionProfileInput, CodexSessionReconciliationInput,
 };

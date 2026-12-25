@@ -89,6 +89,12 @@ pub fn codex_bounded_workspace_capability() -> CapabilityRequirement {
     )
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum NativeAuthMode {
+    Unauthenticated,
+    OrdinarySignedIn,
+}
+
 pub(crate) struct CodexSessionAccess {
     working_resource: WorkingResourceRef,
     writable_root: Option<String>,
@@ -99,10 +105,6 @@ pub(crate) struct CodexSessionAccess {
 }
 
 impl CodexSessionAccess {
-    #[expect(
-        clippy::expect_used,
-        reason = "invariant established by validation earlier on this path"
-    )]
     pub(crate) async fn prepare(
         plan: &PreflightPlan,
         policy: &SessionAccessPolicy,
@@ -110,14 +112,48 @@ impl CodexSessionAccess {
         scope: ScopeId,
         services: &HostServices,
     ) -> Result<Self, RuntimeFailure> {
+        Self::prepare_with_native_auth(
+            plan,
+            policy,
+            working_resource,
+            scope,
+            services,
+            NativeAuthMode::Unauthenticated,
+        )
+        .await
+    }
+
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
+    pub(crate) async fn prepare_with_native_auth(
+        plan: &PreflightPlan,
+        policy: &SessionAccessPolicy,
+        working_resource: &WorkingResourceRef,
+        scope: ScopeId,
+        services: &HostServices,
+        native_auth: NativeAuthMode,
+    ) -> Result<Self, RuntimeFailure> {
         validate_session_access_plan(plan, policy)?;
         let trusted = is_trusted_project(policy);
         if trusted {
             crate::turn_state::validate_exact_turn_observation_version(plan)?;
-            if plan.credential_mechanism()
-                != &swallowtail_core::CredentialMechanism::LocalUnauthenticated
-            {
-                return Err(unsupported("authenticated trusted project access"));
+            match native_auth {
+                NativeAuthMode::Unauthenticated => {
+                    if plan.credential_mechanism()
+                        != &swallowtail_core::CredentialMechanism::LocalUnauthenticated
+                    {
+                        return Err(unsupported("authenticated trusted project access"));
+                    }
+                }
+                NativeAuthMode::OrdinarySignedIn => {
+                    if plan.credential_mechanism()
+                        != &swallowtail_core::CredentialMechanism::InteractiveOauth
+                    {
+                        return Err(unsupported("non-ChatGPT signed-in trusted project access"));
+                    }
+                }
             }
             if *policy != trusted_project_policy(policy.approval_policy()) {
                 return Err(unsupported("native trusted project policy"));

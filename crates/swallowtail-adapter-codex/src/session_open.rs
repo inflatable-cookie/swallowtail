@@ -1,4 +1,9 @@
 use crate::app_server::cancel_connection;
+use crate::chatgpt_preflight::evaluate::{AccountUpdateSnapshot, VerifiedAccountObservation};
+use crate::native_sign_in::{
+    CodexSignedInAuthEvidence, CodexSignedInTrustedProjectSessionHandle, SignedInTurnGuard,
+    verify_signed_in_thread_provider,
+};
 use crate::process_close::{AppServerTask, close_budget};
 use crate::rpc::{RpcConnection, failure};
 use crate::session::CodexSessionHandle;
@@ -45,16 +50,52 @@ impl PendingSessionOpen {
         }
     }
 
-    #[expect(
-        clippy::expect_used,
-        reason = "invariant established by validation earlier on this path"
-    )]
     pub(crate) async fn finish(
         self,
         plan: &PreflightPlan,
         response: Result<Value, RuntimeFailure>,
         expected_provider_id: Option<&str>,
     ) -> Result<Box<dyn InteractiveSessionHandle>, RuntimeFailure> {
+        let handle = self
+            .finish_inner(plan, response, expected_provider_id, None)
+            .await?;
+        Ok(Box::new(handle))
+    }
+
+    pub(crate) async fn finish_signed_in(
+        self,
+        plan: &PreflightPlan,
+        response: Result<Value, RuntimeFailure>,
+        expected_provider_id: Option<&str>,
+        observed: VerifiedAccountObservation,
+        verified_snapshot: AccountUpdateSnapshot,
+    ) -> Result<CodexSignedInTrustedProjectSessionHandle, RuntimeFailure> {
+        let working_resource = self.access.working_resource().clone();
+        let evidence = CodexSignedInAuthEvidence::new(plan, working_resource, &observed);
+        let handle = self
+            .finish_inner(
+                plan,
+                response,
+                expected_provider_id,
+                Some((observed, verified_snapshot)),
+            )
+            .await?;
+        Ok(CodexSignedInTrustedProjectSessionHandle::new(
+            handle, evidence,
+        ))
+    }
+
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
+    async fn finish_inner(
+        self,
+        plan: &PreflightPlan,
+        response: Result<Value, RuntimeFailure>,
+        expected_provider_id: Option<&str>,
+        signed_in: Option<(VerifiedAccountObservation, AccountUpdateSnapshot)>,
+    ) -> Result<CodexSessionHandle, RuntimeFailure> {
         let response = match response {
             Ok(response) => response,
             Err(error) => return Err(error.with_cleanup(self.abort().await)),
@@ -63,6 +104,11 @@ impl PendingSessionOpen {
             return Err(error.with_cleanup(self.abort().await));
         }
         if let Err(error) = self.access.verify_thread(&response) {
+            return Err(error.with_cleanup(self.abort().await));
+        }
+        if signed_in.is_some()
+            && let Err(error) = verify_signed_in_thread_provider(&response)
+        {
             return Err(error.with_cleanup(self.abort().await));
         }
         let provider_id = response
@@ -120,15 +166,40 @@ impl PendingSessionOpen {
             TurnObservationMode::Standard
         };
         let account_guard = strict.then(|| self.connection.account_update_snapshot());
-        if self.access.trusted_root().is_some()
-            && account_guard.is_some_and(|snapshot| snapshot.generation != 0)
-        {
-            return Err(failure(
-                "swallowtail.codex.app_server.trusted_project_account_unverified",
-                "Codex native account changed before the trusted project could attach",
-            )
-            .with_cleanup(self.abort().await));
-        }
+        let signed_in_guard = if let Some((observed, verified_snapshot)) = signed_in {
+            let current =
+                account_guard.unwrap_or_else(|| self.connection.account_update_snapshot());
+            if current.invalidated.is_some() || current.generation != verified_snapshot.generation {
+                return Err(failure(
+                    "swallowtail.codex.preflight.account_changed",
+                    "Codex signed-in account changed before the trusted project could attach",
+                )
+                .with_cleanup(self.abort().await));
+            }
+            let Some(root) = self.access.trusted_root().map(str::to_owned) else {
+                return Err(failure(
+                    "swallowtail.codex.app_server.session_access_unsupported",
+                    "Codex signed-in trusted project session requires a canonical trusted root",
+                )
+                .with_cleanup(self.abort().await));
+            };
+            Some(SignedInTurnGuard {
+                root,
+                fingerprint: observed.fingerprint,
+                plan: observed.plan,
+            })
+        } else {
+            if self.access.trusted_root().is_some()
+                && account_guard.is_some_and(|snapshot| snapshot.generation != 0)
+            {
+                return Err(failure(
+                    "swallowtail.codex.app_server.trusted_project_account_unverified",
+                    "Codex native account changed before the trusted project could attach",
+                )
+                .with_cleanup(self.abort().await));
+            }
+            None
+        };
         let runtime = self
             .session_input
             .into_runtime(
@@ -149,7 +220,10 @@ impl PendingSessionOpen {
         if let Some(baseline) = account_guard {
             handle = handle.with_account_guard(baseline);
         }
-        Ok(Box::new(handle))
+        if let Some(guard) = signed_in_guard {
+            handle = handle.with_signed_in_guard(guard);
+        }
+        Ok(handle)
     }
 
     pub(crate) async fn finish_loaded(

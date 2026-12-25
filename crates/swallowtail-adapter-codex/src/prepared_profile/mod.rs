@@ -23,7 +23,10 @@ pub use provider_session_import::{
     CodexPreparedSessionCatalogue, CodexPreparedSessionHistory, CodexPreparedSessionImport,
     CodexPreparedSessionReconciliation,
 };
-pub use session::{CodexPreparedSession, CodexPreparedTrustedProjectSession};
+pub use session::{
+    CodexPreparedSession, CodexPreparedSignedInTrustedProjectSession,
+    CodexPreparedTrustedProjectSession,
+};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 /// Access posture selected for a prepared Codex app-server session.
@@ -37,5 +40,10 @@ pub enum CodexPreparedSessionKind {
 /// Future returned when a prepared Codex session opens or resumes.
 pub type CodexPreparedSessionFuture =
     BoxFuture<'static, Result<Box<dyn InteractiveSessionHandle>, RuntimeFailure>>;
+/// Future returned when an ordinary signed-in native Codex session opens or resumes.
+pub type CodexPreparedSignedInSessionFuture = BoxFuture<
+    'static,
+    Result<crate::native_sign_in::CodexSignedInTrustedProjectSessionHandle, RuntimeFailure>,
+>;
 /// Future returned when a prepared Codex session loads with replay.
 pub type CodexPreparedSessionLoadFuture = BoxFuture<'static, Result<LoadedSession, RuntimeFailure>>;

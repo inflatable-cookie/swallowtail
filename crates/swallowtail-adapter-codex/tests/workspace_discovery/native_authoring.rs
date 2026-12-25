@@ -19,6 +19,8 @@ use swallowtail_testkit::{FakeTaskService, ScriptedProcess, ScriptedProcessServi
 
 #[path = "native_sign_in.rs"]
 mod native_sign_in;
+#[path = "native_signed_in_session.rs"]
+mod native_signed_in_session;
 
 const GRANT: ProviderApprovalPolicy = ProviderApprovalPolicy::ConsumerMediated;
 const NEVER: ProviderApprovalPolicy = ProviderApprovalPolicy::Never;

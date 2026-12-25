@@ -6,8 +6,9 @@ and sole declared runtime workspace root. This selects Codex's normal project
 instructions and skills. The host reviews and authorizes the checkout and
 the native launch configuration before starting app-server.
 
-Public native preparation requires the `LocalUnauthenticated` credential
-mechanism. A ChatGPT subscription access profile is refused at preparation.
+Public unauthenticated native preparation (`prepare_trusted_project_session`)
+requires the `LocalUnauthenticated` credential mechanism. A ChatGPT
+subscription access profile is refused on that unauthenticated path.
 After initialization, both open and resume first require `account/read` to
 report an explicit null account, with user ID and workspace routing absent or
 null. Only then does the adapter call `getAuthStatus`, which must report an
@@ -65,36 +66,96 @@ the pinned discovery observations and the command, patch and retry source
 traces. Bounded approval still needs executor-bound one-action evidence in
 Contract 013. MP-06 still blocks a verified ChatGPT plan route.
 
-## Operator decision for ordinary native sign-in
+## Operator ruling for ordinary native sign-in (2026-12-25)
 
-The smallest contract decision is whether to admit a distinct host-approved
-native posture for existing Codex-managed ChatGPT sign-in on the first-party
-route with explicit disclosure of what is known. `getAuthStatus` reporting
-`chatgpt` is an observation of the credential source at that instant.
-`account/read` reports the account shape and plan at a separate instant,
-and that shape is shared by several credential sources. Effective provider
-and endpoint configuration, observed plan and catalog visibility are
-separate from account continuity, entitlement, execution and metering.
-`SubscriptionAllowance` is the configured metering posture for preflight.
-The replies establish no effective charge or allowance. The decision would
-need to permit the disclosed unknowns for open, resume and turn dispatch
-and specify which observations qualify the managed source and first-party
-provider and endpoint. Conflicting, masked or drifted observations would
-still refuse. Exact host and checkout binding, approvals and cleanup would
-remain required. The decision would cover existing sign-in under Contract
-017. Launching login or switching accounts requires separate authority.
+Tom answered “Yes” on 2026-12-25 to “Do you approve this ordinary signed-in
+Codex route?”. That ruling authorizes a distinct, explicitly opted-in native
+trusted-project path (`prepare_signed_in_trusted_project_session`) on exact
+qualified local `codex.app-server` **0.179.0** for an existing first-party
+Codex-managed ChatGPT sign-in, while leaving the stricter verified MP-06
+subscription route, the `LocalUnauthenticated` native path, and all defaults
+unchanged. This ruling grants no release approval, no login or account-switch
+authority, and no verified continuity, entitlement, or billing claim.
 
-Verified MP-06 requires a credential-free provider binding from one snapshot
-of managed auth mode, stable person, selected workspace and effective
-provider route. It must reject stale or mismatched bindings before open,
-resume and prompt dispatch, including after refresh, relogin or workspace
-switch. An execution host would need to attest and enforce equivalent
-properties for the process and request lifetime. Any stronger plan or
-metering claim needs evidence of entitlement or effective charging tied to
+The ordinary signed-in native posture reuses the same ambient host authority,
+canonical trusted checkout, native project instructions and skills, direct
+edits, and initial local command approval exchange under
+[Contract 017](../contracts/017-provider-owned-session-load-replay-and-host-containment.md)
+and [Contract 033](../contracts/033-harness-configuration-posture.md). It
+requires:
+
+- **Explicit ChatGPT subscription profile selection.** Preparation requires
+  `InteractiveOauth`, `SubscriptionAllowance`, the `codex` endpoint audience,
+  `ProviderSupported` authority, and no credential reference. Local
+  unauthenticated, API-key, or alternate profiles are refused with no silent
+  fallback.
+- **First-party config and coherent unmasked managed auth.** Before open
+  (`thread/start`), before resume (`thread/read` and `thread/resume`), and
+  before every turn dispatch (`turn/start`), the adapter runs `config/read`
+  (`includeLayers: false`, bound checkout `cwd`), `getAuthStatus`
+  (`includeToken: false`, `refreshToken: false`), and `account/read`
+  (`refreshToken: false`). Effective `model_provider` must be first-party
+  OpenAI with no endpoint URL override (`openai_base_url`,
+  `model_providers.openai.base_url`, or non-default `chatgpt_base_url`).
+  `getAuthStatus` must report unmasked `requiresOpenaiAuth: true` and
+  `authMethod: "chatgpt"`. `account/read` must report `requiresOpenaiAuth: true`,
+  a ChatGPT account, a non-empty `userId`, and `workspaceRouting.chatgptAccountId`
+  for workspace and unknown plans. Missing, mixed, masked, external-token,
+  API-key, non-OpenAI, or redirected observations fail closed with joined
+  cleanup.
+- **Attachment binding and drift refusal.** The opened or resumed session binds
+  execution host, configured instance, canonical root, access profile, observed
+  redacted account/workspace fingerprint, and observed plan. Resume requires
+  both the exact `SessionResumeBinding` (verifying its issued attachment
+  fingerprint, including access profile, credential mechanism, endpoint
+  audience, and revisions) and the expected `CodexAccountFingerprint`; on
+  resume, `plan` is re-observed from `account/read` and pinned for subsequent
+  turns on that handle. `thread/start` and `thread/resume` must echo the
+  bound checkout, native policy, model, and first-party `modelProvider`. Any
+  observable drift before open, resume, or dispatch — or `account/updated` or
+  `model/rerouted` while a turn or command approval is active — fails closed
+  and immediately expires pending approval grants.
+- **No secrets or raw identifiers; explicit unknowns before prompt.** The
+  handle exposes `auth_evidence()` (`CodexSignedInAuthEvidence`) before any
+  prompt is sent. It reports only redacted/opaque observations (host, instance,
+  profile, working resource, SHA-256 account/workspace fingerprint, observed
+  plan, and effective provider) and explicitly reports
+  `account_continuity_verified() == false`,
+  `proves_entitlement_or_execution() == false`, and
+  `effective_metering() == EntitlementMetering::Unknown`. No balance gate,
+  token request, credential custody, explicit refresh, login, account switch,
+  or silent fallback is performed.
+
+Verified MP-06 remains unchanged: it requires a credential-free provider
+binding from one snapshot of managed auth mode, stable person, selected
+workspace and effective provider route. It must reject stale or mismatched
+bindings before open, resume and prompt dispatch, including after refresh,
+relogin or workspace switch. An execution host would need to attest and enforce
+equivalent properties for the process and request lifetime. Any stronger plan
+or metering claim needs evidence of entitlement or effective charging tied to
 that binding. The [MP-06 contract](../contracts/013-interactive-session-access-policy.md#codex-credential-free-account-and-model-preflight)
-owns the upstream evidence and the current read-only preflight boundary.
+owns the upstream evidence and the read-only preflight boundary, which continues
+to return `Unverified` with zero thread or turn effects.
 
 ## Executable evidence
+
+The [signed-in native session fixture](../../../crates/swallowtail-adapter-codex/tests/workspace_discovery/native_signed_in_session.rs)
+exercises the public `prepare_signed_in_trusted_project_session` path through
+the real prepared driver on one disposable Git checkout with a scripted
+`0.179.0` peer. It verifies that `prepare_trusted_project_session` still
+refuses ChatGPT profiles and `preflight_chatgpt_model` still returns MP-06
+`Unverified` with zero thread or turn effects. On the opted-in signed-in path,
+it checks redacted pre-prompt `auth_evidence()` (explicit unknown continuity,
+entitlement, and effective metering), native project context, direct draft
+creation, denied CLI approval without effect, fresh approval and verification,
+revision, turn interruption with expired pending grant, and replay-free resume
+with fresh authority. Separate negative tests cover wrong profiles and
+versions, default low-level refusal, missing/mixed/masked/redirected auth,
+wrong provider/model/root, resume account/workspace drift, pre-dispatch drift,
+while-pending `account/updated` and `model/rerouted` grant expiration,
+redaction, and joined cleanup. This scripted proof stays distinct from both
+offline native startup and live provider activation; it performs no live login,
+no real account call, and establishes no Codex executor or billing behavior.
 
 The [sign-in fixture](../../../crates/swallowtail-adapter-codex/tests/workspace_discovery/native_sign_in.rs)
 uses synthetic `0.179.0` replies through public preparation. A managed

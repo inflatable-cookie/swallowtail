@@ -1,5 +1,6 @@
 use super::{
-    CodexPreparedSession, CodexPreparedTrustedProjectSession, lifecycle_management_instance,
+    CodexPreparedSession, CodexPreparedSignedInTrustedProjectSession,
+    CodexPreparedTrustedProjectSession, lifecycle_management_instance,
 };
 use crate::prepared_profile::CodexPreparedSessionKind;
 use crate::prepared_profile::activity_profile::app_server_activity_profile;
@@ -42,6 +43,7 @@ struct SessionPreparation {
 enum SessionPosture {
     Standard(CodexPreparedSessionKind),
     Native(ProviderApprovalPolicy),
+    NativeSignedIn(ProviderApprovalPolicy),
 }
 
 pub(super) fn prepare_standard_session(
@@ -68,6 +70,18 @@ pub(super) fn prepare_native_session(
 ) -> Result<CodexPreparedTrustedProjectSession, PreparationFailure> {
     let session = prepare_session(prepared, SessionPosture::Native(approval), input)?;
     Ok(CodexPreparedTrustedProjectSession {
+        evidence: session.evidence,
+        request: session.request,
+    })
+}
+
+pub(super) fn prepare_native_signed_in_session(
+    prepared: &CodexPreparedIntegration,
+    input: CodexSessionProfileInput,
+    approval: ProviderApprovalPolicy,
+) -> Result<CodexPreparedSignedInTrustedProjectSession, PreparationFailure> {
+    let session = prepare_session(prepared, SessionPosture::NativeSignedIn(approval), input)?;
+    Ok(CodexPreparedSignedInTrustedProjectSession {
         evidence: session.evidence,
         request: session.request,
     })
@@ -105,14 +119,25 @@ fn prepare_session(
         registered_tools,
         selected_skill,
     } = parts;
-    let native = matches!(posture, SessionPosture::Native(_));
-    if native
+    let native = matches!(
+        posture,
+        SessionPosture::Native(_) | SessionPosture::NativeSignedIn(_)
+    );
+    if matches!(posture, SessionPosture::Native(_))
         && prepared.access_profile().credential_mechanism()
             != &swallowtail_core::CredentialMechanism::LocalUnauthenticated
     {
         return Err(failure(
             "swallowtail.codex.preparation.trusted_project_account_unverified",
             "Native trusted project preparation requires local unauthenticated access; MP-06 remains open",
+        ));
+    }
+    if matches!(posture, SessionPosture::NativeSignedIn(_))
+        && !crate::native_sign_in::is_ordinary_signed_in_profile(prepared.access_profile())
+    {
+        return Err(failure(
+            "swallowtail.codex.preparation.signed_in_trusted_project_profile_unsupported",
+            "Ordinary signed-in native trusted project preparation requires an explicit ChatGPT subscription access profile",
         ));
     }
     let strict_turn_observation = strict_turn_observation || native;
@@ -167,7 +192,7 @@ fn prepare_session(
         SessionPosture::Standard(kind) => {
             session_capabilities(kind, &options, user_input_exchange)?
         }
-        SessionPosture::Native(approval) => (
+        SessionPosture::Native(approval) | SessionPosture::NativeSignedIn(approval) => (
             super::super::session_capabilities::common_session_capabilities(&options)?,
             std::collections::BTreeSet::new(),
             crate::session_access::trusted_project_policy(approval),

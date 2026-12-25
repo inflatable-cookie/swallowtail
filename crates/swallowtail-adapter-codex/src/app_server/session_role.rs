@@ -1,13 +1,18 @@
 use super::continuity::{
-    INITIALIZE_TIMED_OUT, InitBound, require_continuity_capabilities, scope,
+    INITIALIZE_TIMED_OUT, InitBound, cancel_connection, require_continuity_capabilities, scope,
     supports_exclude_turns, unsupported, validate_attachment_binding,
 };
 use super::{CodexAppServerDriver, validate_session_deadline, validate_workspace_behavior};
 use crate::chatgpt_preflight::{
-    SessionPreflightContext, enforce_session_preflight_gate, validate_exact_preflight_version,
+    CodexAccountFingerprint, SessionPreflightContext, enforce_session_preflight_gate,
+    validate_exact_preflight_version,
 };
+use crate::native_sign_in::{
+    CodexSignedInTrustedProjectSessionHandle, verify_ordinary_signed_in_account,
+};
+use crate::process_close::close_budget;
 use crate::rpc::failure;
-use crate::session_access::{CodexSessionAccess, is_trusted_project};
+use crate::session_access::{CodexSessionAccess, NativeAuthMode, is_trusted_project};
 use crate::session_input::CodexSessionInput;
 use crate::session_open::PendingSessionOpen;
 use crate::turn_state::validate_exact_turn_observation_version;
@@ -38,6 +43,225 @@ impl CodexAppServerDriver {
             ));
         }
         validate_exact_turn_observation_version(plan)
+    }
+
+    pub(crate) async fn open_signed_in_trusted_project_session(
+        &self,
+        plan: PreflightPlan,
+        request: OpenSessionRequest,
+        services: HostServices,
+    ) -> Result<CodexSignedInTrustedProjectSessionHandle, RuntimeFailure> {
+        validate_session_deadline(request.deadline().is_some())?;
+        validate_session_plan_agreement(&plan, request.plan_agreement())?;
+        let behavior = self.validate_plan(&plan)?;
+        validate_workspace_behavior(&behavior, request.access_policy())?;
+        self.validate_native_options(&plan, request.access_policy(), request.options())?;
+        let session_input = CodexSessionInput::for_open(&plan, request.options(), &services)?;
+        let deadline_planned = plan
+            .requirements()
+            .host_services()
+            .any(|service| service == HostServiceKind::Time);
+        let model = plan.model_id().ok_or_else(|| {
+            failure(
+                "swallowtail.codex.app_server.model_missing",
+                "Codex app-server session requires a preflight-bound model",
+            )
+        })?;
+        let scope = scope("session", request.request_id());
+        let access = CodexSessionAccess::prepare_with_native_auth(
+            &plan,
+            request.access_policy(),
+            request
+                .working_resource()
+                .ok_or_else(|| unsupported("a resource-free session"))?,
+            scope.clone(),
+            &services,
+            NativeAuthMode::OrdinarySignedIn,
+        )
+        .await?;
+        let root = access
+            .trusted_root()
+            .ok_or_else(|| unsupported("non-trusted signed-in native session"))?
+            .to_owned();
+        let connection = self
+            .start_connection(
+                &plan,
+                behavior,
+                scope,
+                Some(access.working_resource().clone()),
+                &services,
+                InitBound {
+                    experimental_api: true,
+                    cancellation: None,
+                    deadline: None,
+                    timed_out: INITIALIZE_TIMED_OUT,
+                },
+            )
+            .await;
+        let (connection, task) = match connection {
+            Ok(connection) => connection,
+            Err(error) => return Err(error.with_cleanup(access.release().await)),
+        };
+        let (observed, verified_snapshot) =
+            match verify_ordinary_signed_in_account(&connection, &root, None).await {
+                Ok(verified) => verified,
+                Err(error) => {
+                    let process_cleanup = cancel_connection(
+                        &connection,
+                        task,
+                        close_budget(&services, None),
+                        "swallowtail.codex.app_server.cancel_cleanup_failed",
+                        "Codex app-server cancellation cleanup failed",
+                    )
+                    .await;
+                    return Err(error.with_cleanup(process_cleanup.merge(access.release().await)));
+                }
+            };
+        let mut params = serde_json::json!({"model": model.as_str()});
+        access.apply_thread(&mut params);
+        session_input.apply_open(&mut params);
+        let response = connection.request("thread/start", params).await;
+        PendingSessionOpen::new(
+            request.request_id().clone(),
+            connection,
+            task,
+            session_input,
+            deadline_planned,
+            access,
+            true,
+        )
+        .finish_signed_in(&plan, response, None, observed, verified_snapshot)
+        .await
+    }
+
+    pub(crate) async fn resume_signed_in_trusted_project_session(
+        &self,
+        plan: PreflightPlan,
+        request: ResumeSessionRequest,
+        expected_account: CodexAccountFingerprint,
+        services: HostServices,
+    ) -> Result<CodexSignedInTrustedProjectSessionHandle, RuntimeFailure> {
+        validate_session_deadline(request.deadline().is_some())?;
+        validate_session_plan_agreement(&plan, request.plan_agreement())?;
+        let behavior = self.validate_plan(&plan)?;
+        validate_workspace_behavior(&behavior, request.access_policy())?;
+        self.validate_native_options(&plan, request.access_policy(), request.options())?;
+        self.refuse_registered_continuation()?;
+        self.refuse_selected_skill_continuation()?;
+        let session_input = CodexSessionInput::for_resume(&plan, request.options(), &services)?;
+        require_continuity_capabilities(&plan, Capability::Resume)?;
+        validate_attachment_binding(
+            &plan,
+            request.resume_binding(),
+            request.working_resource(),
+            request.access_policy(),
+        )?;
+        if request.resume_binding().export_persisted(&plan).is_err() {
+            return Err(failure(
+                "swallowtail.codex.app_server.resume_binding_mismatch",
+                "Codex app-server resume binding does not match the signed-in attachment profile",
+            ));
+        }
+        let deadline_planned = plan
+            .requirements()
+            .host_services()
+            .any(|service| service == HostServiceKind::Time);
+        let model = plan.model_id().ok_or_else(|| {
+            failure(
+                "swallowtail.codex.app_server.model_missing",
+                "Codex app-server session requires a preflight-bound model",
+            )
+        })?;
+        let scope = scope("resume", request.request_id());
+        let access = CodexSessionAccess::prepare_with_native_auth(
+            &plan,
+            request.access_policy(),
+            request.working_resource(),
+            scope.clone(),
+            &services,
+            NativeAuthMode::OrdinarySignedIn,
+        )
+        .await?;
+        let root = access
+            .trusted_root()
+            .ok_or_else(|| unsupported("non-trusted signed-in native session"))?
+            .to_owned();
+        let exclude_turns = supports_exclude_turns(&plan)?;
+        let connection = self
+            .start_connection(
+                &plan,
+                behavior,
+                scope,
+                Some(access.working_resource().clone()),
+                &services,
+                InitBound {
+                    experimental_api: true,
+                    cancellation: None,
+                    deadline: None,
+                    timed_out: INITIALIZE_TIMED_OUT,
+                },
+            )
+            .await;
+        let (connection, task) = match connection {
+            Ok(connection) => connection,
+            Err(error) => return Err(error.with_cleanup(access.release().await)),
+        };
+        let (observed, verified_snapshot) = match verify_ordinary_signed_in_account(
+            &connection,
+            &root,
+            Some((&expected_account, None)),
+        )
+        .await
+        {
+            Ok(verified) => verified,
+            Err(error) => {
+                let process_cleanup = cancel_connection(
+                    &connection,
+                    task,
+                    close_budget(&services, None),
+                    "swallowtail.codex.app_server.cancel_cleanup_failed",
+                    "Codex app-server cancellation cleanup failed",
+                )
+                .await;
+                return Err(error.with_cleanup(process_cleanup.merge(access.release().await)));
+            }
+        };
+        let mut params = serde_json::json!({
+            "threadId": request.provider_session_ref().as_provider_value(),
+            "model": model.as_str()
+        });
+        if exclude_turns {
+            params["excludeTurns"] = Value::Bool(true);
+        }
+        access.apply_thread(&mut params);
+        session_input.apply_resume(&mut params);
+        let response = match access
+            .verify_retained_checkout(
+                &connection,
+                request.provider_session_ref().as_provider_value(),
+            )
+            .await
+        {
+            Ok(()) => connection.request("thread/resume", params).await,
+            Err(error) => Err(error),
+        };
+        PendingSessionOpen::new(
+            request.request_id().clone(),
+            connection,
+            task,
+            session_input,
+            deadline_planned,
+            access,
+            true,
+        )
+        .finish_signed_in(
+            &plan,
+            response,
+            Some(request.provider_session_ref().as_provider_value()),
+            observed,
+            verified_snapshot,
+        )
+        .await
     }
 }
 

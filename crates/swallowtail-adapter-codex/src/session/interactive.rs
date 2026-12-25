@@ -1,5 +1,6 @@
 use super::{CodexSessionHandle, CodexTurnHandle, TurnCancellation};
 use crate::chatgpt_preflight::{AccountGuardOutcome, check_account_guard};
+use crate::native_sign_in::verify_ordinary_signed_in_account;
 use crate::process_close::close_budget;
 use crate::registered_tools::CodexRegisteredTurn;
 use crate::rpc::{RpcConnection, failure};
@@ -76,7 +77,21 @@ impl InteractiveSessionHandle for CodexSessionHandle {
         Box::pin(async move {
             services.require_execution_host(self.resume_binding.execution_host_id())?;
             validate_turn_request(&request, self.runtime.deadline_planned, &services)?;
-            if let Some(baseline) = self.account_guard {
+            if let Some(guard) = self.signed_in_guard.clone() {
+                if let Some(baseline) = self.account_guard
+                    && let AccountGuardOutcome::Invalidated(refusal) =
+                        check_account_guard(baseline, self.connection.account_update_snapshot())
+                {
+                    return Err(failure(refusal.diagnostic_code(), refusal.summary()));
+                }
+                let (_observed, verified_snapshot) = verify_ordinary_signed_in_account(
+                    &self.connection,
+                    &guard.root,
+                    Some((&guard.fingerprint, Some(guard.plan))),
+                )
+                .await?;
+                self.account_guard = Some(verified_snapshot);
+            } else if let Some(baseline) = self.account_guard {
                 match check_account_guard(baseline, self.connection.account_update_snapshot()) {
                     AccountGuardOutcome::Clear => {}
                     AccountGuardOutcome::ReverifyRequired => {

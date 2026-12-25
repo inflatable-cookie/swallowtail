@@ -191,13 +191,30 @@ status composition.
 ## Native Trusted Project
 
 Choose `prepare_trusted_project_session(input, approval)` on the exact
-qualified **0.179.0** app-server with local unauthenticated access. Startup
-requires unmasked account and auth-status observations from Codex. Approve a
-stable canonical checkout through the host's read-write working-resource
-service. Review user, project and managed settings, including hooks, native
-extensions and command rules, before launch. Codex uses its own project
-instructions and skills in that checkout. The expanded plan records ambient
-configuration and host authority. [Native posture and evidence](../knowledge/operations/codex-trusted-project.md)
+qualified **0.179.0** app-server with local unauthenticated access, or
+explicitly opt into `prepare_signed_in_trusted_project_session(input, approval)`
+with `codex_chatgpt_subscription_access_profile` for an existing first-party
+Codex-managed ChatGPT login. Startup requires unmasked account and auth-status
+observations from Codex (plus first-party `config/read` provider/endpoint
+checks on the signed-in path, rechecked before open, resume, and every turn
+dispatch). Approve a stable canonical checkout through the host's read-write
+working-resource service. Review user, project and managed settings, including
+hooks, native extensions and command rules, before launch. Codex uses its own
+project instructions and skills in that checkout. The expanded plan records
+ambient configuration and host authority. [Native posture and evidence](../knowledge/operations/codex-trusted-project.md)
+
+On the ordinary signed-in path, `open_session` and `resume_session` return
+`CodexSignedInTrustedProjectSessionHandle`. Inspect `auth_evidence()`
+(`CodexSignedInAuthEvidence`) before any prompt: it surfaces redacted
+attachment-bound observations (host, instance, profile, working resource,
+SHA-256 account/workspace fingerprint, observed plan, and effective provider)
+and explicitly reports `account_continuity_verified() == false`,
+`proves_entitlement_or_execution() == false`, and
+`effective_metering() == EntitlementMetering::Unknown`. Resume requires both
+the exact `SessionResumeBinding` and the expected `CodexAccountFingerprint`.
+Any observable config, auth, account, workspace, root, or model drift before
+open, resume, or dispatch — or `account/updated` / `model/rerouted` while a
+turn or approval is pending — fails closed and expires pending grants.
 
 Pass `ProviderApprovalPolicy::Never` for an ordinary native session.
 `ConsumerMediated` exposes initial local command callbacks on the
@@ -211,8 +228,9 @@ Native policy can execute a command or edit without issuing a callback.
 Render provisional output until terminal settlement. Retain the handle's
 resume binding and use the same prepared posture and stable host resource
 for replay-free resume. Each pending decision expires on resolution, turn
-close or cancellation. Keep authenticated ChatGPT verification on the
-separate credential-free preflight, which still reports MP-06. [Consumer example](../../crates/swallowtail-adapter-codex/examples/prepared_discovery.rs)
+close, drift, or cancellation. The stricter verified ChatGPT route remains on
+the separate credential-free preflight (`preflight_chatgpt_model`), which
+still reports MP-06 `Unverified` with zero thread or turn effects. [Consumer example](../../crates/swallowtail-adapter-codex/examples/prepared_discovery.rs)
 
 ## Opt In To Strict Turn Observation
 
@@ -298,6 +316,8 @@ separate pins.
 | `prepare_bounded_workspace_session_import` | app-server | the same explicit candidate and future session inputs plus bounded-workspace selection |
 | `prepare_read_only_session` | app-server | model route, model, working resource, instructions, reasoning, plan mode, tools, optional resolved selected-skill bundle, optional typed user-input exchange |
 | `prepare_bounded_workspace_session` | app-server | the same session inputs plus explicit writable-profile selection and an optional resolved selected-skill bundle |
+| `prepare_trusted_project_session` | app-server | exact `0.179.0` local unauthenticated native trusted checkout with `Never` or `ConsumerMediated` initial local command approval |
+| `prepare_signed_in_trusted_project_session` | app-server | exact `0.179.0` ordinary signed-in native trusted checkout using existing Codex-managed ChatGPT login, `Never` or `ConsumerMediated` initial local command approval, and pre-prompt redacted auth evidence with explicit unknown continuity, entitlement, and effective metering |
 | `prepare_archive_session` | app-server | request identity, inactive management binding, optional deadline, explicit unverified-newer acceptance |
 | `prepare_restore_session` | app-server | request identity, inactive management binding, optional deadline, explicit unverified-newer acceptance |
 | `prepare_delete_session` | app-server | request identity, inactive management binding, optional deadline, explicit unverified-newer acceptance |
@@ -334,6 +354,8 @@ Prepared profiles expose only the runtime role they implement:
 | `CodexPreparedSession` | `open_session(services)` |
 | `CodexPreparedSession` | `load_session(request_id, imported_binding, services)` |
 | `CodexPreparedSession` | `resume_session(request_id, binding, services)` |
+| `CodexPreparedTrustedProjectSession` | `open_session(services)` and `resume_session(request_id, binding, services)` |
+| `CodexPreparedSignedInTrustedProjectSession` | `open_session(services)` and `resume_session(request_id, binding, expected_account, services)` returning `CodexSignedInTrustedProjectSessionHandle` with pre-prompt `auth_evidence()` |
 | `CodexPreparedArchive` | `execute(services)` |
 | `CodexPreparedRestore` | `execute(services)` |
 | `CodexPreparedDelete` | `execute(services)` |

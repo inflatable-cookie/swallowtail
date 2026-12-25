@@ -424,7 +424,9 @@ pub(crate) fn check_account_guard(
         }
         None => {}
     }
-    if current.reverify_required || current.generation != baseline.generation {
+    if current.generation != baseline.generation
+        || (current.reverify_required && !baseline.reverify_required)
+    {
         return AccountGuardOutcome::ReverifyRequired;
     }
     AccountGuardOutcome::Clear

@@ -42,7 +42,7 @@ use swallowtail_runtime::{
 /// Internal trusted ChatGPT preflight gate for session open/load/resume.
 ///
 /// Kept crate-private because MP-06 prevents proving atomic same-account
-/// continuity on Codex `0.179.0`, so no public always-failing session mode is
+/// continuity on Codex `0.179.0`, so no public verified session mode is
 /// exposed.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct TrustedChatgptGate {

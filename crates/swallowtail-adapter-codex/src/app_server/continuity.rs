@@ -146,6 +146,8 @@ impl CodexAppServerDriver {
                 .requirements()
                 .session_access_policy()
                 .is_some_and(crate::session_access::is_trusted_project)
+                && plan.credential_mechanism()
+                    == &swallowtail_core::CredentialMechanism::LocalUnauthenticated
             {
                 verify_native_unauthenticated(&connection).await?;
             }

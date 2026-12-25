@@ -4,6 +4,10 @@ Release notes describe candidate or tagged source compatibility. They do not
 authorize registry, tag, push, GitHub Release, workflow, consumer, or provider
 mutations.
 
+## Candidate
+
+- [Swallowtail 0.11.0](0.11.0.md) — source-only pre-1.0 minor candidate with 17 packages and 16 production routes; tag pending
+
 ## Current Tagged Release
 
 - [Swallowtail 0.10.0](0.10.0.md) — tagged `v0.10.0` at `1b387a18`; tag object

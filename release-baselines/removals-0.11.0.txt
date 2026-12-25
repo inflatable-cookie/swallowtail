@@ -1,0 +1,3 @@
+# Reviewed removals from tagged v0.10.0 on the 0.11 line (Contract 036).
+# Route and package sets match v0.10.0.
+# No public API item is removed; additions are recorded in public-api-0.11.0.

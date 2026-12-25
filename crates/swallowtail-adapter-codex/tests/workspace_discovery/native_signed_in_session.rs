@@ -5,7 +5,8 @@ use super::{
 use crate::{
     CODEX_CLI_AXIS, CodexAccountFingerprint, CodexAccountPlan, CodexChatgptPreflightOutcome,
     CodexChatgptPreflightRequest, CodexPreflightBlocker, CodexPreparationInput,
-    CodexPreparationProbe, CodexPreparedDriver, prepare_codex,
+    CodexPreparationProbe, CodexPreparedDriver, CodexPreparedIntegration,
+    codex_chatgpt_subscription_access_profile, prepare_codex,
 };
 use futures_executor::block_on;
 use futures_util::StreamExt;
@@ -1126,6 +1127,288 @@ fn signed_in_native_dispatch_refuses_pre_turn_drift_and_expires_pending_grants_o
         assert_eq!(peer_proc.wait_calls(), 1);
         fixture.release();
     }
+}
+
+async fn prepare_with_instance_and_profile(
+    services: &swallowtail_runtime::HostServices,
+    instance_id: &str,
+    profile: AccessProfile,
+) -> CodexPreparedIntegration {
+    let status = AccessStatus::new(
+        profile.id().clone(),
+        CredentialState::Ready,
+        EntitlementState::Available,
+        EndpointAuthorization::Allowed,
+        RuntimeReadiness::Ready,
+        profile.support_authority(),
+    );
+    prepare_codex(
+        CodexPreparationInput::new(
+            CodexPreparedDriver::AppServer,
+            ConfiguredInstanceId::new(instance_id).unwrap(),
+            InstanceRevision::new("1").unwrap(),
+            services.execution_host_id().clone(),
+            InstalledExecutableTarget::new(
+                ExecutableRef::new("fixture.codex").unwrap(),
+                InterfaceVersionAxis::new(CODEX_CLI_AXIS).unwrap(),
+            ),
+            EnvironmentRef::new("fixture-isolated-stdio").unwrap(),
+            profile,
+            PreparedAccessEvidence::caller_asserted(status),
+        ),
+        CodexPreparationProbe::new(
+            RequestId::new("prepare-cross-profile").unwrap(),
+            ScopeId::new("prepare-cross-profile").unwrap(),
+            super::super::deadline(),
+            DiscoveryCancellation::new(),
+        ),
+        services.clone(),
+    )
+    .await
+    .unwrap()
+}
+
+#[test]
+fn signed_in_native_resume_refuses_unauthenticated_and_cross_profile_bindings() {
+    let fixture = Fixture::at_cwd(".");
+    let unauth_seed = super::scripted_peer(&fixture, false, None);
+    let signed_in_seed = signed_in_journey_peer(&fixture, false);
+    let processes = Arc::new(ScriptedProcessService::with_processes([
+        version_probe(),
+        unauth_seed.clone(),
+        version_probe(),
+        signed_in_seed.clone(),
+        version_probe(),
+    ]));
+    let services = fixture
+        .services
+        .clone()
+        .with_process(processes.clone())
+        .with_task(Arc::new(FakeTaskService::threaded()));
+
+    block_on(async {
+        let shared_instance = "fixture.shared-instance";
+        let unauth_profile = AccessProfile::new(
+            AccessProfileId::new("fixture.local-unauth").unwrap(),
+            CredentialMechanism::LocalUnauthenticated,
+            EntitlementMetering::LocalCompute,
+            EndpointAudience::new("fixture-peer").unwrap(),
+            SupportAuthority::IntegrationMaintainerSupported,
+        );
+        let unauth_integration =
+            prepare_with_instance_and_profile(&services, shared_instance, unauth_profile).await;
+        let unauth_prepared = unauth_integration
+            .prepare_trusted_project_session(profile_input(&fixture, false), GRANT)
+            .unwrap();
+        let unauth_session = unauth_prepared
+            .open_session(services.clone())
+            .await
+            .unwrap();
+        let unauth_binding = unauth_session.resume_binding().unwrap().clone();
+        unauth_seed.close_output();
+        close(unauth_session, &services).await;
+
+        let profile_a = codex_chatgpt_subscription_access_profile(
+            AccessProfileId::new("fixture.chatgpt.profile-a").unwrap(),
+        );
+        let integration_a =
+            prepare_with_instance_and_profile(&services, shared_instance, profile_a).await;
+        let prepared_a = integration_a
+            .prepare_signed_in_trusted_project_session(profile_input(&fixture, false), GRANT)
+            .unwrap();
+        let session_a = prepared_a.open_session(services.clone()).await.unwrap();
+        let binding_a = session_a.resume_binding().unwrap().clone();
+        let fingerprint = session_a.auth_evidence().fingerprint().clone();
+        signed_in_seed.close_output();
+        close(Box::new(session_a), &services).await;
+
+        let profile_b = codex_chatgpt_subscription_access_profile(
+            AccessProfileId::new("fixture.chatgpt.profile-b").unwrap(),
+        );
+        let integration_b =
+            prepare_with_instance_and_profile(&services, shared_instance, profile_b).await;
+        let prepared_b = integration_b
+            .prepare_signed_in_trusted_project_session(profile_input(&fixture, false), GRANT)
+            .unwrap();
+
+        assert_eq!(processes.start_count(), 5);
+
+        // Resuming a LocalUnauthenticated binding (same instance/host/model/resource/policy)
+        // on the signed-in path must fail closed before process start.
+        let unauth_err = prepared_a
+            .resume_session(
+                RequestId::new("resume-from-unauth").unwrap(),
+                unauth_binding,
+                fingerprint.clone(),
+                services.clone(),
+            )
+            .unwrap()
+            .await
+            .err()
+            .unwrap();
+        assert_eq!(
+            unauth_err.diagnostic().code(),
+            "swallowtail.codex.app_server.resume_binding_mismatch"
+        );
+        assert_eq!(processes.start_count(), 5);
+
+        // Resuming a binding issued under a different AccessProfileId (same instance/host/
+        // model/resource/policy) must also fail closed before process start.
+        let cross_profile_err = prepared_b
+            .resume_session(
+                RequestId::new("resume-from-profile-a").unwrap(),
+                binding_a,
+                fingerprint,
+                services.clone(),
+            )
+            .unwrap()
+            .await
+            .err()
+            .unwrap();
+        assert_eq!(
+            cross_profile_err.diagnostic().code(),
+            "swallowtail.codex.app_server.resume_binding_mismatch"
+        );
+        assert_eq!(processes.start_count(), 5);
+    });
+
+    fixture.release();
+}
+
+#[test]
+fn signed_in_native_workspace_routing_ready_reverification_and_bound() {
+    // Part 1: Startup workspaceRoutingReady during open retries and succeeds when identity
+    // matches, and a follow-up turn after a mid-turn workspaceRoutingReady re-verifies and
+    // completes cleanly.
+    let fixture = Fixture::at_cwd(".");
+    let root = fixture.root.clone();
+    let account_reads = Arc::new(AtomicUsize::new(0));
+    let account_reads_for_peer = Arc::clone(&account_reads);
+    let routing_peer = peer::scripted(move |request, process| match request["method"].as_str() {
+        Some("initialize") => peer::reply(
+            process,
+            request,
+            json!({"userAgent": "codex-app-server/0.179.0"}),
+        ),
+        Some("initialized") => {}
+        Some("config/read") => peer::reply(process, request, first_party_config()),
+        Some("getAuthStatus") => peer::reply(process, request, peer::auth_status(Some("chatgpt"))),
+        Some("account/read") => {
+            let n = account_reads_for_peer.fetch_add(1, Ordering::SeqCst);
+            if n == 0 {
+                peer::push(
+                    process,
+                    json!({
+                        "method": "account/updated",
+                        "params": {"authMode": "chatgpt", "planType": "team", "reason": "workspaceRoutingReady"}
+                    }),
+                );
+            }
+            peer::reply(process, request, peer::chatgpt_account());
+        }
+        Some("thread/start") => peer::reply(process, request, thread_reply(&root)),
+        Some("turn/start") => {
+            let turn = request["params"]["input"][0]["text"].as_str().unwrap();
+            peer::reply(process, request, json!({"turn": {"id": turn}}));
+            if turn == "first-routing-ready" {
+                peer::push(
+                    process,
+                    json!({
+                        "method": "account/updated",
+                        "params": {"authMode": "chatgpt", "planType": "team", "reason": "workspaceRoutingReady"}
+                    }),
+                );
+                peer::finish(process, turn, "Unconfirmed output");
+            } else {
+                peer::finish(process, turn, "Confirmed after re-verification.");
+            }
+        }
+        other => panic!("unexpected RPC {other:?}"),
+    });
+
+    // Part 2: Repeated workspaceRoutingReady exceeding MAX_ROUTING_READY_REVERIFICATIONS
+    // fails closed with account_changed before thread/start.
+    let exhausted_peer = peer::scripted(move |request, process| {
+        let result = match request["method"].as_str() {
+            Some("initialize") => json!({"userAgent": "codex-app-server/0.179.0"}),
+            Some("initialized") => return,
+            Some("config/read") => first_party_config(),
+            Some("getAuthStatus") => peer::auth_status(Some("chatgpt")),
+            Some("account/read") => {
+                peer::push(
+                    process,
+                    json!({
+                        "method": "account/updated",
+                        "params": {"authMode": "chatgpt", "planType": "team", "reason": "workspaceRoutingReady"}
+                    }),
+                );
+                peer::chatgpt_account()
+            }
+            other => panic!("exhausted routing re-verification should stop before {other:?}"),
+        };
+        peer::reply(process, request, result);
+    });
+
+    let processes = Arc::new(ScriptedProcessService::with_processes([
+        version_probe(),
+        routing_peer.clone(),
+        exhausted_peer.clone(),
+    ]));
+    let services = fixture
+        .services
+        .clone()
+        .with_process(processes.clone())
+        .with_task(Arc::new(FakeTaskService::threaded()));
+
+    block_on(async {
+        let integration = prepare(&services, true).await;
+        let prepared = integration
+            .prepare_signed_in_trusted_project_session(profile_input(&fixture, false), GRANT)
+            .unwrap();
+
+        let mut session = prepared.open_session(services.clone()).await.unwrap();
+        assert_eq!(account_reads.load(Ordering::SeqCst), 2);
+
+        let first = session
+            .start_turn(turn_request("first-routing-ready"), services.clone())
+            .await
+            .unwrap();
+        let (first_outcome, _) = settle(first).await;
+        assert!(matches!(
+            first_outcome.status(),
+            TerminalStatus::ProviderFailed(_)
+        ));
+        assert!(first_outcome.output().is_none());
+
+        // Follow-up turn re-verifies via config/read + getAuthStatus + account/read
+        // and succeeds once the same bound account/plan is confirmed.
+        let second = session
+            .start_turn(turn_request("after-routing-ready"), services.clone())
+            .await
+            .unwrap();
+        let (second_outcome, _) = settle(second).await;
+        assert_eq!(second_outcome.status(), &TerminalStatus::Completed);
+        assert_eq!(
+            second_outcome.output().unwrap().as_str(),
+            "Confirmed after re-verification."
+        );
+        routing_peer.close_output();
+        close(Box::new(session), &services).await;
+
+        let exhausted_err = prepared.open_session(services).await.err().unwrap();
+        assert_eq!(
+            exhausted_err.diagnostic().code(),
+            "swallowtail.codex.preflight.account_changed"
+        );
+        assert_redacted(&format!("{exhausted_err:?}"), &fixture.root);
+        assert_eq!(exhausted_err.cleanup(), Some(&CleanupOutcome::Clean));
+    });
+
+    assert_eq!(routing_peer.wait_calls(), 1);
+    assert_eq!(exhausted_peer.force_stop_calls(), 1);
+    assert_eq!(exhausted_peer.wait_calls(), 1);
+    assert!(peer::turns(&exhausted_peer).is_empty());
+    fixture.release();
 }
 
 fn thread_reply(root: &std::path::Path) -> Value {

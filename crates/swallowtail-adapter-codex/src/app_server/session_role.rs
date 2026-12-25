@@ -156,6 +156,12 @@ impl CodexAppServerDriver {
             request.working_resource(),
             request.access_policy(),
         )?;
+        if request.resume_binding().export_persisted(&plan).is_err() {
+            return Err(failure(
+                "swallowtail.codex.app_server.resume_binding_mismatch",
+                "Codex app-server resume binding does not match the signed-in attachment profile",
+            ));
+        }
         let deadline_planned = plan
             .requirements()
             .host_services()

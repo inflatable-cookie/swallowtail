@@ -106,8 +106,11 @@ requires:
 - **Attachment binding and drift refusal.** The opened or resumed session binds
   execution host, configured instance, canonical root, access profile, observed
   redacted account/workspace fingerprint, and observed plan. Resume requires
-  both the exact `SessionResumeBinding` and the expected
-  `CodexAccountFingerprint`. `thread/start` and `thread/resume` must echo the
+  both the exact `SessionResumeBinding` (verifying its issued attachment
+  fingerprint, including access profile, credential mechanism, endpoint
+  audience, and revisions) and the expected `CodexAccountFingerprint`; on
+  resume, `plan` is re-observed from `account/read` and pinned for subsequent
+  turns on that handle. `thread/start` and `thread/resume` must echo the
   bound checkout, native policy, model, and first-party `modelProvider`. Any
   observable drift before open, resume, or dispatch — or `account/updated` or
   `model/rerouted` while a turn or command approval is active — fails closed

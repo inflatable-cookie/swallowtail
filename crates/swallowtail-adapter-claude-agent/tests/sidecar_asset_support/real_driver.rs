@@ -104,7 +104,7 @@ impl Fixture {
         fs::write(self.root().join(marker), "").unwrap();
     }
 
-    fn deadline(&self) -> Deadline {
+    pub(crate) fn deadline(&self) -> Deadline {
         let now = self.services.time().unwrap().now();
         Deadline::at(now.saturating_add_duration(Duration::from_secs(15)))
     }

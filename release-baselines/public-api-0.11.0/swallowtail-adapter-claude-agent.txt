@@ -192,6 +192,11 @@ pub const fn swallowtail_adapter_claude_agent::sdk::registered_tool::claude_agen
 pub fn swallowtail_adapter_claude_agent::sdk::registered_tool::project_claude_agent_sdk_registered_tool(&swallowtail_runtime::consumer_route_projection::applicability::ConsumerRouteApplicability, &swallowtail_adapter_claude_agent::sdk::registered_tool::ClaudeAgentSdkRegisteredToolCarrier, &swallowtail_runtime::registered_tool::readiness::RegisteredToolReadiness) -> core::result::Result<swallowtail_runtime::consumer_route_projection::contribution::ConsumerRouteProjectionContribution, swallowtail_runtime::consumer_route_projection::failure::ConsumerRouteProjectionFailure>
 pub fn swallowtail_adapter_claude_agent::sdk::registered_tool::project_claude_agent_sdk_registered_tool_with_selected_skill(&swallowtail_runtime::consumer_route_projection::applicability::ConsumerRouteApplicability, &swallowtail_adapter_claude_agent::sdk::registered_tool::ClaudeAgentSdkRegisteredToolCarrier, &swallowtail_runtime::registered_tool::readiness::RegisteredToolReadiness, core::option::Option<&swallowtail_runtime::registered_tool::selected_skill_resolution::ResolvedSkillBundle>) -> core::result::Result<swallowtail_runtime::consumer_route_projection::contribution::ConsumerRouteProjectionContribution, swallowtail_runtime::consumer_route_projection::failure::ConsumerRouteProjectionFailure>
 pub fn swallowtail_adapter_claude_agent::sdk::registered_tool::project_claude_agent_sdk_registered_tool_with_selected_skill_from_source(&swallowtail_runtime::consumer_route_projection::applicability::ConsumerRouteApplicability, swallowtail_runtime::consumer_route_projection::identity::ConsumerRouteProjectionSourceId, &swallowtail_adapter_claude_agent::sdk::registered_tool::ClaudeAgentSdkRegisteredToolCarrier, &swallowtail_runtime::registered_tool::readiness::RegisteredToolReadiness, core::option::Option<&swallowtail_runtime::registered_tool::selected_skill_resolution::ResolvedSkillBundle>) -> core::result::Result<swallowtail_runtime::consumer_route_projection::contribution::ConsumerRouteProjectionContribution, swallowtail_runtime::consumer_route_projection::failure::ConsumerRouteProjectionFailure>
+#[non_exhaustive] pub enum swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkApiKeySource
+pub swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkApiKeySource::Inconclusive
+pub swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkApiKeySource::Named
+pub swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkApiKeySource::NoneReported
+pub swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkApiKeySource::NotReported
 pub enum swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkEffort
 pub swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkEffort::High
 pub swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkEffort::Low
@@ -284,6 +289,12 @@ impl swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTool
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTool::as_str(self) -> &'static str
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTool::mutates_working_resource(self) -> bool
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTool::parse(&str) -> core::option::Option<Self>
+pub struct swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkAuthEvidence
+impl swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkAuthEvidence
+pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkAuthEvidence::access_profile_id(&self) -> &swallowtail_core::runtime_identity::AccessProfileId
+pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkAuthEvidence::api_key_source(&self) -> swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkApiKeySource
+pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkAuthEvidence::effective_metering(&self) -> swallowtail_core::access::EntitlementMetering
+pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkAuthEvidence::instance_id(&self) -> &swallowtail_core::runtime_identity::ConfiguredInstanceId
 pub struct swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkDriver
 impl swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkDriver
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkDriver::list_sessions(&self, swallowtail_core::preflight::PreflightPlan, swallowtail_runtime::identity::RequestId, swallowtail_runtime::host_reference::WorkingResourceRef, swallowtail_runtime::time::Deadline, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<alloc::vec::Vec<swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionListing>, swallowtail_runtime::failure::RuntimeFailure>>
@@ -386,6 +397,7 @@ pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSelectedSkillB
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSelectedSkillBinding::session_profile(&self) -> swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile
 pub struct swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle
 impl swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle
+pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle::auth_evidence(&self) -> swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkAuthEvidence
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle::effective_model(&self) -> &str
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle::effort(&self) -> swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkEffortOutcome
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle::mcp_server_status(&self) -> &[swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkMcpServerStatus]

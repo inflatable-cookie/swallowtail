@@ -13,6 +13,7 @@
 mod activity;
 mod addable;
 mod asset;
+mod auth_evidence;
 mod close;
 mod connection;
 mod driver;
@@ -42,6 +43,7 @@ pub use asset::{
     CLAUDE_AGENT_SDK_SIDECAR_ENTRY_FILE, CLAUDE_AGENT_SDK_SIDECAR_SOURCE,
     CLAUDE_AGENT_SDK_SIDECAR_SOURCE_TAG,
 };
+pub use auth_evidence::{ClaudeAgentSdkApiKeySource, ClaudeAgentSdkAuthEvidence};
 pub use driver::{ClaudeAgentSdkDriver, ClaudeAgentSdkSessionHandle, claude_agent_sdk_descriptor};
 pub use mcp::{
     ClaudeAgentSdkMcpBinding, ClaudeAgentSdkMcpServer, ClaudeAgentSdkMcpServerStatus,

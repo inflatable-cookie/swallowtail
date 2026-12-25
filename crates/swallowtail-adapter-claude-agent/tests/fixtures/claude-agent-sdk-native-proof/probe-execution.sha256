@@ -1,3 +1,3 @@
-a3be3267ad62b760b9cb5c1ffec08221da00f301a7804a267e39708618234f3b  crates/swallowtail-adapter-claude-agent/tests/native_proof_support/probe-runner.mjs
-3fdcd23fd67b92d2937695004db7bc411d76994f18e975fd5b3de9048c7a14e7  crates/swallowtail-adapter-claude-agent/tests/fixtures/claude-agent-sdk-native-proof/probe-admission.json
+d353561690b4a5e579a95e7130fdd08644f5df1c4f0f3c1a70f5673e00225c8c  crates/swallowtail-adapter-claude-agent/tests/native_proof_support/probe-runner.mjs
+c4839c3a50ed92a05525a51389097e38f17a3961ce3a1865537f12eeb6aa741a  crates/swallowtail-adapter-claude-agent/tests/fixtures/claude-agent-sdk-native-proof/probe-admission.json
 e177a8267f37f8269533ce82fa20ddd89c1784bc0e37cbcf0efdaa15f1e29502  crates/swallowtail-adapter-claude-agent/tests/fixtures/claude-agent-sdk-native-proof/probe-plan.json

@@ -32,14 +32,15 @@
 )]
 
 use swallowtail_adapter_claude_agent::sdk::{
-    ClaudeAgentSdkPackageNativePair, ClaudeAgentSdkPermissionMode, ClaudeAgentSdkPreparedSession,
+    ClaudeAgentSdkApiKeySource, ClaudeAgentSdkAuthEvidence, ClaudeAgentSdkPackageNativePair,
+    ClaudeAgentSdkPermissionMode, ClaudeAgentSdkPreparedSession, ClaudeAgentSdkSessionHandle,
     ClaudeAgentSdkSessionPreparation, ClaudeAgentSdkSessionProfile, ClaudeAgentSdkTool,
     prepare_claude_agent_sdk_session,
 };
 use swallowtail_runtime::{
-    CallbackResponse, CleanupOutcome, HostServices, OperationContent, PreparationFailure,
-    RuntimeFailure, RuntimeTurnId, SessionCleanupRequest, SessionOptions, TerminalOutcome,
-    TurnRequest,
+    CallbackResponse, CleanupOutcome, HostServices, InteractiveSessionHandle, OperationContent,
+    PreparationFailure, RuntimeFailure, RuntimeTurnId, SessionCleanupRequest, SessionOptions,
+    TerminalOutcome, TurnRequest,
 };
 
 fn prepare_session(
@@ -74,6 +75,23 @@ fn prepare_trusted_project_session(
             .with_trusted_project(),
         SessionOptions::default(),
     )
+}
+
+/// Opens a session and closes it unprompted when the launch named an API-key source.
+/// Billing stays unknown on the session this returns, so an application that
+/// shows billing must say so.
+async fn open_unless_key_source_named(
+    prepared: &ClaudeAgentSdkPreparedSession,
+    services: HostServices,
+    cleanup: SessionCleanupRequest,
+) -> Result<Result<ClaudeAgentSdkSessionHandle, ClaudeAgentSdkAuthEvidence>, RuntimeFailure> {
+    let session = prepared.open_route_session(services.clone()).await?;
+    let evidence = session.auth_evidence();
+    if evidence.api_key_source() == ClaudeAgentSdkApiKeySource::Named {
+        let _ = Box::new(session).close(cleanup, services).await;
+        return Ok(Err(evidence));
+    }
+    Ok(Ok(session))
 }
 
 async fn open_and_prompt(

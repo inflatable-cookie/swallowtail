@@ -27,6 +27,12 @@ const MODEL_EVIDENCE_VALUE = process.env.FAKE_SDK_MODEL_EVIDENCE_VALUE;
 // against the filesystem itself.
 const SCENARIO = process.env.FAKE_SDK_SCENARIO ?? "read-only";
 
+// `auth-evidence:<json>` supplies the account snapshot per launch kind and,
+// optionally, the first-turn init key source.
+const AUTH_EVIDENCE = SCENARIO.startsWith("auth-evidence:")
+  ? JSON.parse(SCENARIO.slice("auth-evidence:".length))
+  : null;
+
 const observed = {
   options: null,
   controlCalls: [],
@@ -112,6 +118,9 @@ function initMessage(options) {
   } else if (SCENARIO === "resume-account-mismatch") {
     message.apiKeySource = "ANTHROPIC_API_KEY";
   }
+  if (AUTH_EVIDENCE?.init !== undefined) {
+    message.apiKeySource = AUTH_EVIDENCE.init;
+  }
   if (SCENARIO === "effort-confirmed") {
     message.effort = options.effort;
   }
@@ -119,6 +128,9 @@ function initMessage(options) {
 }
 
 function accountInfo() {
+  if (AUTH_EVIDENCE) {
+    return observed.options?.resume === undefined ? AUTH_EVIDENCE.open : AUTH_EVIDENCE.resume;
+  }
   if (SCENARIO === "account-not-first-party") {
     return { apiProvider: "bedrock", subscriptionType: "max" };
   }

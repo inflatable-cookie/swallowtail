@@ -357,6 +357,18 @@ impl ClaudeAgentSdkSessionHandle {
         self.readiness.readiness_state()
     }
 
+    /// Returns what this launch showed about its auth before any prompt.
+    ///
+    /// Effective billing is reported as unknown. The snapshot was taken when
+    /// this session opened or resumed; reading it does no provider work.
+    #[must_use]
+    pub fn auth_evidence(&self) -> crate::sdk::auth_evidence::ClaudeAgentSdkAuthEvidence {
+        crate::sdk::auth_evidence::ClaudeAgentSdkAuthEvidence::new(
+            &self.plan,
+            self.readiness.api_key_source(),
+        )
+    }
+
     /// Returns the bounded model list reported by `Query.supportedModels` at
     /// open. An empty list means the SDK supplied no usable catalogue.
     #[must_use]

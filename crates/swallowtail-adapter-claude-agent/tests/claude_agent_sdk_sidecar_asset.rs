@@ -12,6 +12,8 @@
     reason = "tests assert by panicking"
 )]
 
+#[path = "sidecar_asset_support/auth_evidence.rs"]
+mod auth_evidence;
 #[path = "sidecar_asset_support/incremental_text.rs"]
 mod incremental_text;
 #[allow(

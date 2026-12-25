@@ -1,3 +1,4 @@
+use crate::sdk::auth_evidence::ClaudeAgentSdkApiKeySource;
 use crate::sdk::connection::SdkConnection;
 use crate::sdk::failure::{command_rejected, failure};
 use crate::sdk::mcp::{
@@ -56,6 +57,7 @@ pub(crate) struct SessionReadiness {
     resuming: bool,
     expected_provider_session_ref: Option<SessionRef>,
     provider_session_ref: Option<SessionRef>,
+    api_key_source: ClaudeAgentSdkApiKeySource,
     mcp_server_status: Vec<ClaudeAgentSdkMcpServerStatus>,
     admitted_mcp_tools: Vec<String>,
 }
@@ -103,6 +105,10 @@ impl SessionReadiness {
     /// The effective permission mode the sidecar confirmed at open.
     pub(crate) const fn permission_mode(&self) -> ClaudeAgentSdkPermissionMode {
         self.permission_mode
+    }
+
+    pub(crate) const fn api_key_source(&self) -> ClaudeAgentSdkApiKeySource {
+        self.api_key_source
     }
 
     pub(crate) fn mcp_server_status(&self) -> &[ClaudeAgentSdkMcpServerStatus] {
@@ -603,7 +609,7 @@ fn readiness(
                 "Claude Agent SDK sidecar Node runtime was older than the qualified point",
             )
         })?;
-    account_ready(data, expected.resuming)?;
+    let api_key_source = account_ready(data, expected.resuming)?;
     let mcp_server_status = mcp_server_status(data, expected.mcp_servers)?;
     Ok(SessionReadiness {
         // Capabilities are runtime evidence from first-turn system/init, not
@@ -625,6 +631,7 @@ fn readiness(
         resuming: expected.resuming,
         expected_provider_session_ref: expected.expected_provider_session_ref.cloned(),
         provider_session_ref: None,
+        api_key_source,
         mcp_server_status,
         admitted_mcp_tools: admitted_open_mcp_tool_names(expected.mcp_servers),
     })
@@ -639,8 +646,12 @@ fn selected_skill_matches(data: &Value, expected: Option<&Value>) -> bool {
 
 /// Accepts only a first-party session. An API-key or delegated cloud
 /// provenance label fails closed rather than silently running the route on a
-/// different access profile. Subscription evidence remains observational.
-fn account_ready(data: &Value, resuming: bool) -> Result<(), RuntimeFailure> {
+/// different access profile. Subscription and key-source evidence remain
+/// observational.
+fn account_ready(
+    data: &Value,
+    resuming: bool,
+) -> Result<ClaudeAgentSdkApiKeySource, RuntimeFailure> {
     let account = data.get("account").ok_or_else(|| {
         if resuming {
             resume_account_mismatch()
@@ -667,7 +678,10 @@ fn account_ready(data: &Value, resuming: bool) -> Result<(), RuntimeFailure> {
             account_mismatch()
         });
     }
-    Ok(())
+    Ok(ClaudeAgentSdkApiKeySource::from_wire(text(
+        account,
+        "apiKeySourceEvidence",
+    )))
 }
 
 fn supported_models(data: &Value) -> Result<Vec<String>, RuntimeFailure> {

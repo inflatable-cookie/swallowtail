@@ -317,6 +317,50 @@ The trusted workspace gate needs a positive pre-prompt source, pre-dispatch
 resume continuity, and enforcement during automatic steps and retries.
 [Current SDK account evidence](../../research/516-claude-agent-sdk-0-3-356-identity.md#account-evidence-on-the-prepared-path)
 
+## Pre-prompt auth evidence contract
+
+`ClaudeAgentSdkSessionHandle::auth_evidence()` lets a host inspect a launched
+session before its first prompt. Open, open with receipt, and resume all
+return that handle for every selected profile and maintained pair. The call
+is local. It sends nothing to the sidecar or provider.
+
+The record keeps three facts apart:
+
+| Fact | Accessor | Source and limit |
+| --- | --- | --- |
+| Selected profile | `instance_id()`, `access_profile_id()` | The host's own prepared plan. It says what was selected, not what Claude used. |
+| Observed auth | `api_key_source()` | Whether this launch's `accountInfo()` snapshot named an API-key source, as a closed enum. An open session has also passed the first-party backend check. |
+| Effective billing | `effective_metering()` | `EntitlementMetering::Unknown` in every case through SDK `0.3.356` / native `2.1.356`. |
+
+| `ClaudeAgentSdkApiKeySource` | Meaning |
+| --- | --- |
+| `NotReported` | The snapshot had no key source field. |
+| `NoneReported` | The snapshot said `none`. The SDK uses that for bearer-token and third-party auth too, so it is not evidence of plan auth. |
+| `Named` | The snapshot named a key source. The label is withheld and not interpreted, so legacy and unrecognized labels land here too. A host that requires plan auth has grounds to close before prompting. |
+| `Inconclusive` | The value was malformed, or the sidecar supplied no usable evidence. |
+
+Rules:
+
+- No supported pre-prompt surface identifies billing. First-party backend
+  covers plan and Console auth, plan and token labels are open strings, and
+  key absence proves nothing. A named key source is only a label. It does not bind
+  the auth or billing of a later request.
+- Plan and token labels do not cross into the record. When one accompanies a
+  named key source, `Named` stands and billing stays unknown.
+- The record is a launch snapshot. It is never re-read or updated, including
+  after first-turn `system/init`. Resume takes a new snapshot and makes no
+  claim about the original account.
+- Evidence comes only from the handle's own launch. No API accepts evidence
+  from another session or instance.
+- The record changes no admission. Non-first-party and identity-bearing
+  results still refuse at open. The host decides whether a named key source or
+  unknown billing is acceptable. There is no balance check or fallback.
+- Raw labels, account identity, tokens and credential references never enter
+  the record or its debug output.
+
+This record does not satisfy the trusted admission gate above, which still
+needs a positive plan source.
+
 ## Evidence and limits
 
 On the studied SDK `0.3.337` / native `2.1.337` pair, included-only enforcement

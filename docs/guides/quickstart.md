@@ -24,8 +24,7 @@ the executable and the access; Swallowtail verifies and uses them.
 ## 2. Add The Dependencies
 
 Use one install identity for every Swallowtail dependency: the same Git URL
-and exact tag as the README install block. This guide shows the `v0.11.0` candidate tag, which is not yet available.
-Until it is tagged, use `v0.10.0`. Keep only the packages your code imports directly:
+and exact tag as the README install block. This guide shows the current `v0.11.0` tag. Keep only the packages your code imports directly:
 
 ```toml
 [dependencies]

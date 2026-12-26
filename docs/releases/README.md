@@ -4,19 +4,19 @@ Release notes describe candidate or tagged source compatibility. They do not
 authorize registry, tag, push, GitHub Release, workflow, consumer, or provider
 mutations.
 
-## Candidate
-
-- [Swallowtail 0.11.0](0.11.0.md) — source-only pre-1.0 minor candidate with 17 packages and 16 production routes; tag pending
-
 ## Current Tagged Release
+
+- [Swallowtail 0.11.0](0.11.0.md) — tagged `v0.11.0` at `19db33f6`; tag object
+  `0150f0b7`; tagged 2026-12-26; source-only pre-1.0 minor with 17 packages,
+  16 production routes, and unified Rust `1.97.1` floor; opt-in Claude and
+  Codex session features; post-tag source-consumer and consumer proof recorded
+
+## Tagged Releases
 
 - [Swallowtail 0.10.0](0.10.0.md) — tagged `v0.10.0` at `1b387a18`; tag object
   `08ba7103`; tagged 2026-12-12; source-only breaking pre-1.0 minor with 17
   packages, 16 production routes, and unified Rust `1.97.1` floor; cuts
   `claude-agent.acp` and `kimi-code.acp`
-
-## Tagged Releases
-
 - [Swallowtail 0.9.0](0.9.0.md) — tagged `v0.9.0` at `7b154632`; tag object
   `90d8056d`; tagged 2026-12-11; source-only breaking pre-1.0 minor with 17
   packages, 18 production routes, and unified Rust `1.97.1` floor; durable

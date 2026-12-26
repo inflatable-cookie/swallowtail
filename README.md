@@ -19,16 +19,16 @@ New here? Two short reads get you from zero to a working run:
 
 ## Release Posture
 
-`v0.10.0` is the current source tag, at
-`1b387a18709cacbae5e0ed89089e4f81a7071ab7`. See the
-[0.10.0 release notes](docs/releases/0.10.0.md). Releases are
+`v0.11.0` is the current source tag, at
+`19db33f6459b32cbb27ccbd37e88444e31bfe07b`. See the
+[0.11.0 release notes](docs/releases/0.11.0.md). Releases are
 distributed as annotated Git tags from the
 [canonical repository](https://github.com/inflatable-cookie/swallowtail).
 There is no crates.io publication, GitHub Release object, binary bundle, or
 installer in this release line.
 
-The `0.11.0` candidate has 17 packages sharing that version. They require
-Rust `1.97.1` and provide the same 16 production routes as the current tag:
+The `0.11.0` release has 17 packages sharing that version. They require
+Rust `1.97.1` and provide the same 16 production routes as `v0.10.0`:
 five specialised routes, ten generic ACP descriptors and one
 OpenAI-compatible chat route.
 
@@ -38,7 +38,7 @@ Swallowtail does not choose a provider, model, credential, endpoint, executable,
 billing arrangement, or fallback.
 
 1. Choose a route from the [production matrix](docs/guides/provider-route-matrix.md)
-   for the `0.11.0` candidate, or the [v0.7.1 route matrix](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/guides/provider-route-matrix.md)
+   for `0.11.0`, or the [v0.7.1 route matrix](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/guides/provider-route-matrix.md)
    for routes cut since.
 2. Read its canonical guide through the
    [integration guide map](docs/guides/integration-guide-map.md).
@@ -52,7 +52,7 @@ management, and other portable features without hiding route differences.
 
 ## Install From The Source Tag
 
-Once tagged, use the same Git URL and exact tag for every direct Swallowtail dependency. Until then, use `v0.10.0`.
+Use the same Git URL and exact tag for every direct Swallowtail dependency.
 
 <!-- source-install:start -->
 ```toml
@@ -142,7 +142,7 @@ Before 1.0:
   identity, or weakening lifecycle and authority truth is breaking
 
 See [Contract 036](docs/knowledge/contracts/036-crate-release-and-compatibility-boundary.md)
-and the [0.11.0 candidate notes](docs/releases/0.11.0.md).
+and the [0.11.0 release notes](docs/releases/0.11.0.md).
 
 ## Development
 

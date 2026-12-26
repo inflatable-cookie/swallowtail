@@ -151,7 +151,7 @@ an unlisted drop fails and so does a stale row. The route matrix, consumer
 front door and public-API gates share this rule. Public items inside a kept
 package stay reviewed through the exact `public-api-<current>` diff.
 
-The workspace is on the 0.11 line. [`v0.10.0`](../../releases/0.10.0.md) is
+The workspace is on the 0.11 line. [`v0.11.0`](../../releases/0.11.0.md) is
 the newest source tag, and its baselines stay as tagged.
 
 ## Rust And Target Support
@@ -553,6 +553,26 @@ The qualifying canonical hosted `main` push CI run was `48157091781`; all 12
 jobs passed at the authorised source commit. Post-tag `git ls-remote --tags`
 verified the tag object and peeled commit. The source identities are recorded
 in the [release note](../../releases/0.8.0.md).
+
+Authority does not cover registry publication, a GitHub Release object,
+consumer repins, new provider claims, or live work.
+
+## Approved v0.11.0 Tag Authority
+
+Tom answered “Go for it” on 2026-12-26 to annotated `v0.11.0` creation and
+push at exactly `19db33f6459b32cbb27ccbd37e88444e31bfe07b`. Authority covers
+local annotated tag creation and its push to `git@github.com:inflatable-cookie/swallowtail.git`
+at that commit. The tag object is `0150f0b76f6887bece0689ec084623d436b4cce9`.
+
+The qualifying hosted run was `workflow_dispatch` CI `51848773338` at
+`5e679e14a619b6b06c863572398ba616da890585`, whose tree
+(`a529c31b635bfb0ff22ad38e491419ee7f55d765`) is identical to the tagged
+commit's; every job it ran passed. Post-tag verification (task `#500`)
+confirmed the remote tag object and peeled commit, passed
+`effigy package:source-consumer` and `effigy proof:consumers` from a clean
+checkout of the tag, and separately resolved `tag = "v0.11.0"` from the GitHub
+URL in a throwaway external crate. The release note records the exact coverage
+and limits. The tag was not moved or recreated.
 
 Authority does not cover registry publication, a GitHub Release object,
 consumer repins, new provider claims, or live work.

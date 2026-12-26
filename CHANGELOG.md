@@ -5,7 +5,7 @@ annotated Git tags from the canonical repository.
 
 ## [Unreleased]
 
-## [0.11.0] - 2026-12-25
+## [0.11.0] - 2026-12-26
 
 See the [0.11.0 release notes](docs/releases/0.11.0.md) for compatibility, adoption, and rollback.
 

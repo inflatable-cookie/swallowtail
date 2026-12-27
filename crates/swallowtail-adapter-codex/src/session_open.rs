@@ -214,6 +214,10 @@ impl PendingSessionOpen {
         }
         if let Some(guard) = signed_in_guard {
             handle = handle.with_signed_in_guard(guard);
+            #[cfg(unix)]
+            {
+                handle = handle.with_instruction_sources(response["instructionSources"].clone());
+            }
         }
         Ok(handle)
     }

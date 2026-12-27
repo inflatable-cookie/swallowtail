@@ -19,6 +19,8 @@ use swallowtail_adapter_codex::{
     codex_chatgpt_subscription_access_profile, codex_native_command_approval_extension,
     prepare_codex,
 };
+#[cfg(unix)]
+use swallowtail_adapter_codex::{CodexNativeDiscoveryEvidence, CodexNativeDiscoveryRequest};
 use swallowtail_core::{
     AccessStatus, ConfiguredInstanceId, ExecutionHostId, ExternalNetworkPolicy,
     ExternalSearchPolicy, InstanceRevision, ModelCatalogEntry, ModelId, ModelRouteId,
@@ -130,6 +132,53 @@ async fn open_signed_in_native_project(
     let _entitlement_proven = evidence.proves_entitlement_or_execution();
     let _effective_metering = evidence.effective_metering();
     Ok((handle, evidence))
+}
+
+fn prepare_signed_in_read_only_native_project(
+    prepared_chatgpt_subscription: &CodexPreparedIntegration,
+    model: CodexModelSelection,
+    approved_checkout: WorkingResourceRef,
+) -> Result<CodexPreparedSignedInTrustedProjectSession, PreparationFailure> {
+    prepared_chatgpt_subscription.prepare_signed_in_read_only_trusted_project_session(
+        CodexSessionProfileInput::new(
+            RequestId::new("signed-in-read-only-codex-session").expect("valid request id"),
+            model,
+            approved_checkout,
+            None,
+            SessionOptions::default(),
+        ),
+    )
+}
+
+// Works for both signed-in modes. Account evidence stays a separate claim.
+#[cfg(unix)]
+async fn inspect_native_context(
+    handle: &mut CodexSignedInTrustedProjectSessionHandle,
+    deadline: Deadline,
+    services: HostServices,
+) -> Result<CodexNativeDiscoveryEvidence, RuntimeFailure> {
+    let request = CodexNativeDiscoveryRequest::new(deadline)
+        .with_skill("project-authoring", ["references/guide.md"]);
+    let evidence = handle
+        .discover_native_context(request, services.clone())
+        .await?;
+    for source in evidence.instruction_sources() {
+        println!("Codex loaded {}", source.display());
+    }
+    for skill in evidence.skills() {
+        println!(
+            "{} is enabled at {}",
+            skill.name(),
+            skill.descriptor().display()
+        );
+    }
+    assert!(!evidence.model_invocation_verified());
+    assert!(!handle.auth_evidence().account_continuity_verified());
+    // Repeat before relying on evidence that was shown earlier.
+    handle
+        .revalidate_native_context(&evidence, deadline, services)
+        .await?;
+    Ok(evidence)
 }
 
 async fn resume_signed_in_native_project(
@@ -300,7 +349,10 @@ fn main() {
     let _ = prepare_read_only_session;
     let _ = prepare_native_project;
     let _ = prepare_signed_in_native_project;
+    let _ = prepare_signed_in_read_only_native_project;
     let _ = open_signed_in_native_project;
+    #[cfg(unix)]
+    let _ = inspect_native_context;
     let _ = resume_signed_in_native_project;
     let _ = decline_native_command;
     let _ = prepare_thread_catalogue;

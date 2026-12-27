@@ -391,6 +391,14 @@ impl RpcConnection {
         Ok(())
     }
 
+    #[cfg(unix)]
+    pub(crate) fn has_active_turn(&self) -> bool {
+        self.active_turn
+            .lock_unpoisoned()
+            .as_ref()
+            .is_some_and(|turn| !turn.is_finished())
+    }
+
     pub(crate) fn clear_active_turn(&self, turn: &Arc<ActiveTurn>) {
         let mut active = self.active_turn.lock_unpoisoned();
         if active

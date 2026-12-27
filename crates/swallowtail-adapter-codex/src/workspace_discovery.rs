@@ -11,7 +11,13 @@ use swallowtail_runtime::{
 };
 
 mod files;
+mod native_context;
 mod protocol;
+
+pub(crate) use native_context::AttachedCheckout;
+pub use native_context::{
+    CodexNativeDiscoveryEvidence, CodexNativeDiscoveryRequest, CodexNativeSkillEvidence,
+};
 
 #[cfg(test)]
 #[path = "../tests/workspace_discovery/approved_references.rs"]
@@ -26,6 +32,9 @@ const MAX_REFERENCES: usize = 128;
 pub(crate) enum SkillLocation {
     Repository,
     SystemLink,
+    /// A repository directory or one direct link to a canonical directory
+    /// anywhere in the checkout.
+    Checkout,
 }
 
 /// A host selection, independent of the rows supplied by the server.
@@ -48,6 +57,25 @@ pub(crate) struct WorkspaceBinding<'a> {
     pub(crate) cwd: &'a Path,
     pub(crate) skills: &'a [SelectedSkill<'a>],
     pub(crate) reviewed_config: &'a Value,
+}
+
+impl<'a> WorkspaceBinding<'a> {
+    const fn files(&self) -> FileScope<'a> {
+        FileScope {
+            lease: self.lease,
+            root: self.root,
+            cwd: self.cwd,
+            skills: self.skills,
+        }
+    }
+}
+
+/// Leased paths whose files one capture may read.
+struct FileScope<'a> {
+    lease: &'a ResourceLease,
+    root: &'a Path,
+    cwd: &'a Path,
+    skills: &'a [SelectedSkill<'a>],
 }
 
 pub(crate) struct WorkspaceDiscovery<'a> {
@@ -156,7 +184,7 @@ impl<'a> WorkspaceDiscovery<'a> {
         deadline: &DeadlineBound,
     ) -> Result<Snapshot, RuntimeFailure> {
         let generation = connection.skills_generation().ok_or_else(stale)?;
-        let before = files::capture(connection.services(), binding).await?;
+        let before = files::capture(connection.services(), &binding.files()).await?;
         if expected.is_some_and(|expected| expected != &before) {
             return Err(stale());
         }
@@ -177,7 +205,7 @@ impl<'a> WorkspaceDiscovery<'a> {
             )
             .await?;
         let descriptions = protocol::check_list(binding.cwd, &before.descriptors, &list)?;
-        let after = files::capture(connection.services(), binding).await?;
+        let after = files::capture(connection.services(), &binding.files()).await?;
         if Some(generation) != connection.skills_generation() || before != after {
             return Err(stale());
         }
@@ -189,7 +217,7 @@ impl<'a> WorkspaceDiscovery<'a> {
     }
 }
 
-fn stale() -> RuntimeFailure {
+pub(crate) fn stale() -> RuntimeFailure {
     failure(
         "swallowtail.codex.workspace_discovery.stale",
         "Codex workspace evidence changed or was invalidated",
@@ -210,7 +238,7 @@ fn skill_metadata_refused() -> RuntimeFailure {
     )
 }
 
-fn deadline_refused() -> RuntimeFailure {
+pub(crate) fn deadline_refused() -> RuntimeFailure {
     failure(
         "swallowtail.codex.workspace_discovery.deadline",
         "Codex workspace discovery requires an unexpired host deadline",

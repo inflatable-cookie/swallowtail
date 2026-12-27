@@ -259,6 +259,43 @@ close, drift, or cancellation. The stricter verified ChatGPT route remains on
 the separate credential-free preflight (`preflight_chatgpt_model`), which
 still reports MP-06 `Unverified` with zero thread or turn effects. [Consumer example](../../crates/swallowtail-adapter-codex/examples/prepared_discovery.rs)
 
+### Inspect Native Instructions And Skills
+
+On Unix hosts, both signed-in modes can show which project context Codex
+found. Call `discover_native_context(request, services)` on the attached
+handle, before a prompt or between turns. Nothing runs unless you call it.
+
+1. Build a `CodexNativeDiscoveryRequest` with a deadline.
+2. Name each skill to verify with `with_skill(name, references)`. References
+   are files inside that skill's directory.
+3. Pass the session's host services, including its working-resource I/O
+   service. This approves bounded reads of the root instruction file and the
+   named skill files.
+
+`CodexNativeDiscoveryEvidence` returns checkout-relative instruction files,
+the named skills that are enabled, and a count of other listed skills. Show
+it as what Codex discovered. `model_invocation_verified()` is always `false`,
+and `auth_evidence()` still owns the separate account unknowns.
+
+Call `revalidate_native_context` before relying on earlier evidence. Discover
+again after a refusal or a resume. A refused call returns no partial result
+and leaves the session open. Codes start with
+`swallowtail.codex.workspace_discovery.`; account drift keeps its
+`swallowtail.codex.preflight.` code.
+
+| Code suffix | What to do |
+| --- | --- |
+| `trust` | Have the user trust this exact checkout path in Codex |
+| `instructions` | Reopen the session. Its loaded files no longer match the checkout |
+| `skill_missing`, `skill_disabled`, `skill_ambiguous`, `skill_foreign` | Fix the skill in the checkout or Codex, or stop selecting it |
+| `skill_metadata` | Stop selecting the skill. Its extra metadata is not supported |
+| `stale` | Discover again |
+| `turn_active` | Wait for the turn to settle |
+| `config`, `list`, `path`, `deadline` | Treat the evidence as unavailable |
+
+Discovery covers the checkout root. Nested `AGENTS.override.md` files are not
+reported. [Checks and limits](../knowledge/operations/codex-trusted-project.md#opt-in-instruction-and-skill-discovery-evidence)
+
 ## Opt In To Strict Turn Observation
 
 On the exact qualified local `codex.app-server` **0.179.0** interface, add
@@ -382,7 +419,7 @@ Prepared profiles expose only the runtime role they implement:
 | `CodexPreparedSession` | `load_session(request_id, imported_binding, services)` |
 | `CodexPreparedSession` | `resume_session(request_id, binding, services)` |
 | `CodexPreparedTrustedProjectSession` | `open_session(services)` and `resume_session(request_id, binding, services)` |
-| `CodexPreparedSignedInTrustedProjectSession` | `open_session(services)` and `resume_session(request_id, binding, expected_account, services)` returning `CodexSignedInTrustedProjectSessionHandle` with pre-prompt `auth_evidence()` |
+| `CodexPreparedSignedInTrustedProjectSession` | `open_session(services)` and `resume_session(request_id, binding, expected_account, services)` returning `CodexSignedInTrustedProjectSessionHandle` with pre-prompt `auth_evidence()` and opt-in `discover_native_context(request, services)` |
 | `CodexPreparedArchive` | `execute(services)` |
 | `CodexPreparedRestore` | `execute(services)` |
 | `CodexPreparedDelete` | `execute(services)` |

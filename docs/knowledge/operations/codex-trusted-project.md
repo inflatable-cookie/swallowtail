@@ -193,6 +193,44 @@ needs independent host containment and evidence of descendant enforcement
 under Contract 017. Managed sign-in, provider state, and network remain
 ambient host authority. The stricter MP-06 route still returns `Unverified`.
 
+## Opt-in instruction and skill discovery evidence
+
+Both signed-in modes can call `discover_native_context` on the attached
+handle, before a prompt or between turns. The
+[discovery contract](../contracts/013-interactive-session-access-policy.md#opt-in-evidence-on-a-signed-in-trusted-project)
+owns the checks. The call rechecks the account, then reads configuration and
+forces one skills reload on the session's own connection. It reuses the
+instruction sources that `thread/start` or `thread/resume` reported.
+
+| Evidence | Meaning |
+| --- | --- |
+| `instruction_sources` | Checkout-relative files the thread reported loading, matched to the leased files |
+| `outside_instruction_source_observed` | One user-level source also loaded; its path stays private |
+| `skills` | Caller-named skills Codex lists as enabled, with canonical descriptor and verified references |
+| `unselected_skill_count` | Other rows Codex listed, without names or paths |
+| `model_invocation_verified` | Always `false` |
+
+`revalidate_native_context` repeats the checks against the same evidence. File
+edits, link changes, trust revocation, account drift and `skills/changed`
+refuse it. The session stays usable after a discovery refusal, and its
+ordinary turn checks still apply.
+
+Limits:
+
+- The thread cwd is the checkout root. A nested `AGENTS.override.md` is
+  absent from this evidence. Showing it would need a separate nested thread.
+- Trust must be recorded under the exact checkout path. A linked worktree
+  that inherits trust from another path is refused.
+- The effective trust value does not show who recorded it.
+- Instruction paths date from attachment. File fingerprints date from
+  discovery, so an edit between the two is not detectable.
+- Lease revocation is seen only when the host refuses a file read. Discovery
+  with no instruction file and no selected skill performs no read.
+- Skills with `agents/openai.yaml`, tool dependencies, interface or plugin
+  metadata are refused. A list-level load error refuses the whole result.
+- Discovery is unavailable on the local unauthenticated native path and on
+  non-Unix hosts.
+
 ## Executable evidence
 
 The [external-consumer native command approval fixture](../../../crates/swallowtail-adapter-codex/tests/app_server_native_command_approval.rs)
@@ -238,6 +276,14 @@ and observes a provider file-change event after a scripted edit. The
 0.179.0 Darwin arm64 artifact matching Research 515 generated the JSON
 schema used to check the read-only wire fields. The artifact ran offline
 for schema extraction. This supplies no native turn-execution evidence.
+
+The [discovery evidence fixture](../../../crates/swallowtail-adapter-codex/tests/workspace_discovery/native_context_evidence.rs)
+drives the public call in both signed-in modes against an owned scripted
+peer and real leased files. It covers root and override instructions, linked
+and plain skills, ambiguous, foreign, disabled and missing skills, wrong
+roots, untrusted omission, revocation, drift, fresh resume and unchanged
+defaults. The native wire shapes come from Research 515. It runs no native
+Codex process.
 
 The [sign-in fixture](../../../crates/swallowtail-adapter-codex/tests/workspace_discovery/native_sign_in.rs)
 uses synthetic `0.179.0` replies through public preparation. A managed

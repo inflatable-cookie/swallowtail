@@ -1,6 +1,5 @@
 use super::{
-    MAX_REFERENCES, MAX_SKILLS, SkillLocation, WorkspaceBinding, path_refused,
-    skill_metadata_refused,
+    FileScope, MAX_REFERENCES, MAX_SKILLS, SkillLocation, path_refused, skill_metadata_refused,
 };
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -50,7 +49,7 @@ impl From<&Metadata> for FileStamp {
 
 pub(super) async fn capture(
     services: &HostServices,
-    binding: &WorkspaceBinding<'_>,
+    binding: &FileScope<'_>,
 ) -> Result<WorkspaceFiles, RuntimeFailure> {
     let cwd = binding
         .cwd
@@ -108,7 +107,7 @@ impl WorkspaceFiles {
 
     async fn capture_instructions(
         &mut self,
-        binding: &WorkspaceBinding<'_>,
+        binding: &FileScope<'_>,
         io: &dyn WorkingResourceIoService,
         cwd: &Path,
     ) -> Result<(), RuntimeFailure> {
@@ -135,7 +134,7 @@ impl WorkspaceFiles {
 
     async fn capture_instruction(
         &mut self,
-        binding: &WorkspaceBinding<'_>,
+        binding: &FileScope<'_>,
         io: &dyn WorkingResourceIoService,
         directory: &Path,
     ) -> Result<(), RuntimeFailure> {
@@ -155,7 +154,7 @@ impl WorkspaceFiles {
 
     async fn capture_skills(
         &mut self,
-        binding: &WorkspaceBinding<'_>,
+        binding: &FileScope<'_>,
         io: &dyn WorkingResourceIoService,
     ) -> Result<(), RuntimeFailure> {
         for skill in binding.skills {
@@ -192,6 +191,16 @@ impl WorkspaceFiles {
                     self.links.insert(entry, FileStamp::from(&metadata));
                     target
                 }
+                SkillLocation::Checkout => {
+                    let metadata = fs::symlink_metadata(&entry).map_err(|_| path_refused())?;
+                    if metadata.is_symlink() {
+                        let target = direct_link_target(&entry)?;
+                        self.links.insert(entry, FileStamp::from(&metadata));
+                        target
+                    } else {
+                        entry
+                    }
+                }
             };
             let relative = directory
                 .strip_prefix(binding.root)
@@ -221,7 +230,7 @@ impl WorkspaceFiles {
 
     async fn capture_file(
         &mut self,
-        binding: &WorkspaceBinding<'_>,
+        binding: &FileScope<'_>,
         io: &dyn WorkingResourceIoService,
         path: &Path,
     ) -> Result<(u64, bool), RuntimeFailure> {
@@ -250,6 +259,29 @@ impl WorkspaceFiles {
         );
         Ok((bytes, !value.trim().is_empty()))
     }
+}
+
+/// Resolves one link lexically. The caller checks that the result is a
+/// canonical directory inside the root, which refuses chained links.
+fn direct_link_target(entry: &Path) -> Result<PathBuf, RuntimeFailure> {
+    let link = fs::read_link(entry).map_err(|_| path_refused())?;
+    let mut target = if link.is_absolute() {
+        PathBuf::new()
+    } else {
+        entry.parent().ok_or_else(path_refused)?.to_owned()
+    };
+    for component in link.components() {
+        match component {
+            Component::ParentDir => {
+                if !target.pop() {
+                    return Err(path_refused());
+                }
+            }
+            Component::CurDir => {}
+            other => target.push(other),
+        }
+    }
+    Ok(target)
 }
 
 fn require_no_skill_metadata(directory: &Path) -> Result<(), RuntimeFailure> {

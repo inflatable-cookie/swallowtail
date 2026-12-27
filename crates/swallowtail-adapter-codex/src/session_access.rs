@@ -432,6 +432,12 @@ impl CodexSessionAccess {
                 != ProviderRequestHandling::Reject
     }
 
+    /// The leased checkout of an attached trusted project.
+    #[cfg(unix)]
+    pub(crate) fn trusted_checkout(&self) -> Option<(&ResourceLease, &str)> {
+        Some((self.lease.as_ref()?, self.trusted_root()?))
+    }
+
     pub(crate) const fn working_resource(&self) -> &WorkingResourceRef {
         &self.working_resource
     }

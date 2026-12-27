@@ -492,6 +492,37 @@ still requires executor containment evidence. The separate ambient
 [trusted-project posture](../operations/codex-trusted-project.md) uses native
 project context under explicit host trust.
 
+#### Opt-in evidence on a signed-in trusted project
+
+An attached signed-in native session on exact 0.179.0 can inspect its own
+connection through `discover_native_context`. Both read-write and read-only
+modes offer it on Unix hosts. Opening, resuming and prompting perform no
+discovery. The isolated-connection preconditions above do not hold for this
+ambient launch, so the evidence makes a narrower claim:
+
+- Reuse the leased file capture, canonical descriptor, reference, metadata
+  and invalidation rules above. The cwd is the leased checkout root.
+- Accept any direct link from `.agents/skills/<name>` to a canonical skill
+  directory inside the checkout. Refuse chained, escaped and linked targets.
+- Recheck managed sign-in, account identity and mode configuration first.
+  Require effective project trust recorded for the exact root, the `.git`
+  marker, no fallback instruction names, and an instruction limit that covers
+  the captured files. Compare no other ambient setting.
+- Require the thread's reported in-checkout instruction sources to equal the
+  captured root chain. Allow one leading `AGENTS.md` or `AGENTS.override.md`
+  source outside the checkout and disclose only that it was observed.
+- Verify only skills the caller names. Refuse a name that is missing,
+  disabled, repeated anywhere in the list, outside repository scope, or
+  reported at another path. Count other rows without naming them.
+- Refuse during an active turn. Bind evidence to the issuing connection and
+  repeat every check on revalidation. A resumed session needs new discovery.
+
+The caller passes the host services that authorize bounded reads through the
+session's lease. Evidence exposes checkout-relative paths and selected skill
+names. It exposes no setting, file text, account detail or unrelated path.
+Discovery never writes trust, injects context or gates a turn. Listing and provenance leave
+model invocation unverified.
+
 ### Codex opt-in strict turn observation
 
 On the exact qualified `0.179.0` local `codex.app-server` route, callers may

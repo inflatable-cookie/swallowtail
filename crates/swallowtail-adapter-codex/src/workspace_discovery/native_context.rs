@@ -47,9 +47,10 @@ impl CodexNativeDiscoveryRequest {
 
     /// Selects the skill at `.agents/skills/<name>` in the checkout.
     ///
-    /// The entry is a directory or one direct link to a directory in the same
-    /// checkout. `references` are files relative to the skill directory that
-    /// the host approves for a bounded read. Discovery refuses invalid values.
+    /// The entry is a directory or one link whose lexical target is a
+    /// directory in the same checkout. `references` are files relative to the
+    /// skill directory that the host approves for a bounded read. Discovery
+    /// refuses invalid values.
     #[must_use]
     pub fn with_skill<P: Into<PathBuf>>(
         mut self,
@@ -99,8 +100,9 @@ impl CodexNativeDiscoveryEvidence {
         &self.instruction_sources
     }
 
-    /// Reports whether the thread also loaded one instruction file from
-    /// outside the checkout. Its path is withheld.
+    /// Reports whether the thread also reported one instruction file at an
+    /// absolute path outside the checkout. Its path and any user or other
+    /// provenance are withheld.
     #[must_use]
     pub fn outside_instruction_source_observed(&self) -> bool {
         self.snapshot.outside_instruction_source
@@ -332,7 +334,9 @@ fn check_config(root: &Path, config: &Value, instruction_bytes: u64) -> Result<(
 }
 
 /// Matches the reported sources to the leased root chain and returns whether
-/// one user-level source precedes it.
+/// one leading file outside the checkout precedes it. A match observes only an
+/// absolute outside path whose filename is `AGENTS.md` or
+/// `AGENTS.override.md`; it does not prove user provenance.
 fn check_instruction_sources(
     root: &Path,
     expected: &[PathBuf],
@@ -361,6 +365,9 @@ fn check_instruction_sources(
     }
 }
 
+/// Recognizes one leading outside file by absolute path and instruction
+/// filename only. It does not establish that the file belongs to the user or
+/// attribute it to any other owner.
 fn is_outside_instruction_file(root: &Path, value: &Value) -> bool {
     value.as_str().map(Path::new).is_some_and(|path| {
         path.is_absolute()

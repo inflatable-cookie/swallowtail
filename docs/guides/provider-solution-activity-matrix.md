@@ -61,6 +61,12 @@ extension. Both profiles carry provider-unspecified assistant text, so the
 assistant phase and tool disclosure cells apply to both. See
 [Contract 044](../knowledge/contracts/044-observable-agent-activity-and-disclosure.md#prepared-claude-sdk-incremental-text).
 
+Its `consumer_tool_lifecycle` is `profile-dependent`: a session opened with a
+registered-tool selection reports those tools with a complete consumer-owned
+lifecycle, and a session without one reports none. The prepared session has no
+typed activity profile yet, so decide from the selection you prepared. See
+[Contract 063](../knowledge/contracts/063-registered-tool-operation-bridge.md#registered-tool-activity-ownership--2026-12-27).
+
 ## Activity And Content Values
 
 `activity_profile` uses:

@@ -228,7 +228,7 @@ route profile.
 | --- | --- | --- |
 | `codex.app-server` | interactive session | version-segmented native item lifecycle; older provider-unspecified assistant items remain identity-only |
 | `codex.exec` | structured run | completion-oriented assistant and reasoning; command, search, MCP, task, warning, collaboration, and unknown activity only where qualified |
-| `claude-agent.sdk` | interactive session | SDK sidecar assistant output and provider-owned tool lifecycle; raw sidecar wire frames excluded |
+| `claude-agent.sdk` | interactive session | SDK sidecar assistant output and tool lifecycle; tools from the session's registered selection are consumer-owned, all others provider-owned; raw sidecar wire frames excluded |
 | `pi.sdk-sidecar` | interactive session | SDK sidecar assistant output, tool lifecycle, and replay-ordered items; raw sidecar frames excluded |
 | `opencode.http` | interactive session | Owned OpenCode 2.4.5 and 2.4.6 SSE assistant output, reasoning progress and provider-owned tool lifecycle. Gateway retry evidence is a separate provider observation. |
 | `cline.acp`, `copilot-cli.acp`, `cursor-agent.acp`, `deepagents.acp`, `gemini-cli.acp`, `goose.acp`, `grok-build.acp`, `kiro.acp`, `oh-my-pi.acp` | interactive session | generic ACP v1 assistant, readable thought, provider-owned tool, and unknown activity bounded by each descriptor's wire evidence; plan and raw tool bodies excluded |

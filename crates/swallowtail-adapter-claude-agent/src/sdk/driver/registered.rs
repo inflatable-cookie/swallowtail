@@ -2,7 +2,10 @@
 
 use crate::sdk::failure::failure;
 use crate::sdk::mcp::{OpenStdioMcpServer, env_key_allowed};
-use crate::sdk::registered_tool::ClaudeAgentSdkRegisteredToolBinding;
+use crate::sdk::registered_tool::{
+    ClaudeAgentSdkRegisteredToolBinding, ClaudeAgentSdkRegisteredToolCarrier,
+};
+use std::sync::Arc;
 use swallowtail_core::{PreflightPlan, SafeDiagnostic};
 use swallowtail_runtime::{
     CleanupOutcome, HostServices, OpenSessionRequest, RegisteredToolBridgeLease,
@@ -16,9 +19,15 @@ use swallowtail_runtime::{
 /// lease only; it never holds a Swallowtail-spawned process handle.
 pub(in crate::sdk) struct ClaudeAgentSdkRegisteredToolSession {
     lease: Option<RegisteredToolBridgeLease>,
+    /// The carrier this session's own open declared to the provider.
+    carrier: Arc<ClaudeAgentSdkRegisteredToolCarrier>,
 }
 
 impl ClaudeAgentSdkRegisteredToolSession {
+    pub(in crate::sdk) fn carrier(&self) -> Arc<ClaudeAgentSdkRegisteredToolCarrier> {
+        Arc::clone(&self.carrier)
+    }
+
     pub(in crate::sdk) fn take_lease(&mut self) -> Option<RegisteredToolBridgeLease> {
         self.lease.take()
     }
@@ -29,6 +38,7 @@ pub(in crate::sdk) struct PendingRegisteredOpen {
     lease: Option<RegisteredToolBridgeLease>,
     launch: Option<Box<dyn RegisteredToolCourierLaunch>>,
     declaration: OpenStdioMcpServer,
+    carrier: Arc<ClaudeAgentSdkRegisteredToolCarrier>,
     claimed: bool,
 }
 
@@ -63,6 +73,7 @@ impl PendingRegisteredOpen {
         drop(self.launch.take());
         ClaudeAgentSdkRegisteredToolSession {
             lease: Some(self.lease.take().expect("registered lease is present")),
+            carrier: Arc::clone(&self.carrier),
         }
     }
 
@@ -194,6 +205,7 @@ pub(in crate::sdk) async fn prepare_registered(
         lease: Some(lease),
         launch: Some(launch),
         declaration,
+        carrier: Arc::new(binding.carrier().clone()),
         claimed: false,
     })
 }

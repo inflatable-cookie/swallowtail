@@ -321,7 +321,8 @@ fn open(scenario: SdkScenario, state: &mut ProcessState, id: &str, params: &Valu
         SdkScenario::McpConnected
         | SdkScenario::McpAdmission
         | SdkScenario::RegisteredToolAdmission
-        | SdkScenario::RegisteredToolInterrupt => {
+        | SdkScenario::RegisteredToolInterrupt
+        | SdkScenario::RegisteredToolStaged => {
             data["mcpServerStatus"] = mcp_status_echo(params, "connected", None);
         }
         SdkScenario::McpOptionalFail => {
@@ -568,7 +569,9 @@ fn query(scenario: SdkScenario, state: &mut ProcessState, id: &str) {
                 );
             }
         }
-        SdkScenario::InterruptRejected | SdkScenario::UnadvertisedInterruptReceipt => {}
+        SdkScenario::InterruptRejected
+        | SdkScenario::UnadvertisedInterruptReceipt
+        | SdkScenario::RegisteredToolStaged => {}
         SdkScenario::UnknownEvent => {
             push(state, json!({"type": "event", "event": "usage_report"}));
         }

@@ -8,6 +8,7 @@ use self::finished::FinishedState;
 use super::activity::SdkActivityProjection;
 use super::failure::failure;
 use super::permission::AdmissionHub;
+use super::registered_tool::ClaudeAgentSdkRegisteredToolCarrier;
 use super::wire::{ClaudeAgentSdkBashCommandView, ClaudeAgentSdkEvent};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -84,6 +85,7 @@ impl SdkActiveTurn {
         deadline: Option<Deadline>,
         profile: crate::sdk::profile::ClaudeAgentSdkSessionProfile,
         admitted_mcp_tools: Vec<String>,
+        registered: Option<Arc<ClaudeAgentSdkRegisteredToolCarrier>>,
     ) -> Result<
         (
             Arc<Self>,
@@ -100,7 +102,7 @@ impl SdkActiveTurn {
         Ok((
             Arc::new(Self {
                 connection,
-                activity: Mutex::new(SdkActivityProjection::new(runtime_id.clone())),
+                activity: Mutex::new(SdkActivityProjection::new(runtime_id.clone(), registered)),
                 runtime_id,
                 events,
                 terminal,

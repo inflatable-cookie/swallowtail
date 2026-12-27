@@ -4,8 +4,10 @@
 //! provider payloads, and paths never reach an observation.
 
 use super::failure::failure;
+use super::registered_tool::ClaudeAgentSdkRegisteredToolCarrier;
 use super::wire::ClaudeAgentSdkEvent;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use swallowtail_core::{ActivityDisclosure, ProviderActivityRef};
 use swallowtail_runtime::{
     ActivityAssistantPhase, ActivityId, ActivityKind, ActivityLabel, ActivityLifecyclePhase,
@@ -16,6 +18,9 @@ const MAXIMUM_OPEN_TOOLS: usize = 32;
 
 pub(crate) struct SdkActivityProjection {
     operation_id: ActivityOperationId,
+    /// The carrier this turn's own session opened with, when it selected
+    /// registered tools. It classifies ownership only; it admits nothing.
+    registered: Option<Arc<ClaudeAgentSdkRegisteredToolCarrier>>,
     message: Option<OpenActivity>,
     tools: BTreeMap<String, OpenActivity>,
     next_id: u64,
@@ -32,9 +37,13 @@ struct OpenActivity {
 }
 
 impl SdkActivityProjection {
-    pub(crate) fn new(turn_id: RuntimeTurnId) -> Self {
+    pub(crate) fn new(
+        turn_id: RuntimeTurnId,
+        registered: Option<Arc<ClaudeAgentSdkRegisteredToolCarrier>>,
+    ) -> Self {
         Self {
             operation_id: ActivityOperationId::Turn(turn_id),
+            registered,
             message: None,
             tools: BTreeMap::new(),
             next_id: 0,
@@ -76,7 +85,7 @@ impl SdkActivityProjection {
                 let mut activity = self.open(
                     "tool",
                     Some(call_id),
-                    ActivityKind::ProviderOwnedTool,
+                    self.tool_kind(name),
                     None,
                     ActivityDisclosure::ProviderDisplayContent,
                 )?;
@@ -119,6 +128,24 @@ impl SdkActivityProjection {
         open.into_iter()
             .map(|activity| self.observation(&activity, ActivityLifecyclePhase::Completed, status))
             .collect()
+    }
+
+    /// Classifies one started tool by exact full provider name.
+    ///
+    /// Only a name the session's own selection resolves is consumer-owned.
+    /// Native, foreign MCP, unselected, and lookalike names stay
+    /// provider-owned. The kind says who owns the tool, not that a call was
+    /// admitted, dispatched, or had an effect.
+    fn tool_kind(&self, name: &str) -> ActivityKind {
+        let registered = self
+            .registered
+            .as_ref()
+            .is_some_and(|carrier| carrier.resolve_provider_tool(name).is_some());
+        if registered {
+            ActivityKind::ConsumerOwnedTool
+        } else {
+            ActivityKind::ProviderOwnedTool
+        }
     }
 
     fn open(
@@ -182,3 +209,6 @@ fn activity_drift() -> RuntimeFailure {
         "Claude Agent SDK sidecar activity stream did not match the qualified sequence",
     )
 }
+
+#[cfg(test)]
+mod activity_tests;

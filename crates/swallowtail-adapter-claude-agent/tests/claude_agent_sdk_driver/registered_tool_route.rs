@@ -2,9 +2,11 @@
 //!
 //! The fake sidecar observes the reserved courier declaration. The real Card
 //! 116 proxy and courier carry one mediated call into
-//! `RegisteredToolDispatcher::dispatch`. The local registered-resume case
-//! uses the shipped sidecar with an owned fake SDK.
+//! `RegisteredToolDispatcher::dispatch`. The local registered-resume and activity
+//! ownership cases use the shipped sidecar with an owned fake SDK.
 
+#[cfg(unix)]
+mod activity;
 mod interrupt;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod local_resume;

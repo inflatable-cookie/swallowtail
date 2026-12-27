@@ -4,21 +4,21 @@ Release notes describe candidate or tagged source compatibility. They do not
 authorize registry, tag, push, GitHub Release, workflow, consumer, or provider
 mutations.
 
-## Candidate
-
-- [Swallowtail 0.11.2](0.11.2.md) — source-only pre-1.0 patch for Codex
-  native command approvals, explicitly selected signed-in read-only projects,
-  and opt-in project discovery evidence. Tag pending.
-
 ## Current Tagged Release
+
+- [Swallowtail 0.11.2](0.11.2.md) — tagged `v0.11.2` at `2e6f2aea`; tag object
+  `4ee8c3d1`; tagged 2026-12-27; source-only pre-1.0 patch for Codex native
+  command approvals, explicitly selected signed-in read-only projects, and
+  opt-in project discovery evidence; post-tag source-consumer and consumer
+  proof recorded
+
+## Tagged Releases
 
 - [Swallowtail 0.11.1](0.11.1.md) — tagged `v0.11.1` at `b1676062`; tag object
   `e0abd265`; tagged 2026-12-27; source-only pre-1.0 patch for Claude SDK
   registered-tool discovery and activity ownership, with 17 packages, 16
   production routes and Rust `1.97.1`; post-tag source-consumer and consumer
   proof recorded
-
-## Tagged Releases
 
 - [Swallowtail 0.11.0](0.11.0.md) — tagged `v0.11.0` at `19db33f6`; tag object
   `0150f0b7`; tagged 2026-12-26; source-only pre-1.0 minor with 17 packages,

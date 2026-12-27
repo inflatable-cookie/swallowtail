@@ -1,0 +1,2 @@
+# Reviewed removals from tagged v0.11.0 (Contract 036).
+# No route, package or public API item is removed.

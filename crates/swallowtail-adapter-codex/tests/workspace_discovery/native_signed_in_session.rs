@@ -30,6 +30,8 @@ use swallowtail_runtime::{
 };
 use swallowtail_testkit::{FakeTaskService, ScriptedProcess, ScriptedProcessService};
 
+#[path = "native_context_evidence.rs"]
+mod context_evidence;
 #[path = "native_signed_in_read_only.rs"]
 mod read_only;
 

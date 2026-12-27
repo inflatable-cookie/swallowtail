@@ -112,3 +112,7 @@ pub use session_access::{
     codex_bounded_workspace_capability, codex_native_command_approval_extension,
     codex_provider_request_extensions, codex_user_input_request_extension,
 };
+#[cfg(unix)]
+pub use workspace_discovery::{
+    CodexNativeDiscoveryEvidence, CodexNativeDiscoveryRequest, CodexNativeSkillEvidence,
+};

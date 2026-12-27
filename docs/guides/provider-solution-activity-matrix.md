@@ -73,6 +73,8 @@ The read-write posture with `ConsumerMediated` exposes initial local command
 requests, and provider-reported file-change activity can prompt a workspace
 refresh. Read the terminal outcome and refresh through the host to verify
 what changed. The file-change observation supplies provider display evidence.
+Opt-in instruction and skill discovery is a separate session call. It emits
+no activity and is no sign that a model used a skill.
 [Native project evidence](../knowledge/operations/codex-trusted-project.md#executable-evidence)
 
 ## Activity And Content Values

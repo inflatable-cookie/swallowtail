@@ -167,6 +167,24 @@ pub fn swallowtail_adapter_codex::CodexModelCatalogEvidence::supported_efforts(&
 pub struct swallowtail_adapter_codex::CodexModelSelection
 impl swallowtail_adapter_codex::CodexModelSelection
 pub const fn swallowtail_adapter_codex::CodexModelSelection::new(swallowtail_core::runtime_identity::ModelRouteId, swallowtail_core::runtime_identity::ModelRouteRevision, swallowtail_core::model::ModelId) -> Self
+pub struct swallowtail_adapter_codex::CodexNativeDiscoveryEvidence
+impl swallowtail_adapter_codex::CodexNativeDiscoveryEvidence
+pub fn swallowtail_adapter_codex::CodexNativeDiscoveryEvidence::instruction_sources(&self) -> &[std::path::PathBuf]
+pub const fn swallowtail_adapter_codex::CodexNativeDiscoveryEvidence::model_invocation_verified(&self) -> bool
+pub fn swallowtail_adapter_codex::CodexNativeDiscoveryEvidence::outside_instruction_source_observed(&self) -> bool
+pub fn swallowtail_adapter_codex::CodexNativeDiscoveryEvidence::skills(&self) -> &[swallowtail_adapter_codex::CodexNativeSkillEvidence]
+pub fn swallowtail_adapter_codex::CodexNativeDiscoveryEvidence::unselected_skill_count(&self) -> usize
+impl core::fmt::Debug for swallowtail_adapter_codex::CodexNativeDiscoveryEvidence
+pub fn swallowtail_adapter_codex::CodexNativeDiscoveryEvidence::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct swallowtail_adapter_codex::CodexNativeDiscoveryRequest
+impl swallowtail_adapter_codex::CodexNativeDiscoveryRequest
+pub const fn swallowtail_adapter_codex::CodexNativeDiscoveryRequest::new(swallowtail_runtime::time::Deadline) -> Self
+pub fn swallowtail_adapter_codex::CodexNativeDiscoveryRequest::with_skill<P: core::convert::Into<std::path::PathBuf>>(self, impl core::convert::Into<alloc::string::String>, impl core::iter::traits::collect::IntoIterator<Item = P>) -> Self
+pub struct swallowtail_adapter_codex::CodexNativeSkillEvidence
+impl swallowtail_adapter_codex::CodexNativeSkillEvidence
+pub fn swallowtail_adapter_codex::CodexNativeSkillEvidence::descriptor(&self) -> &std::path::Path
+pub fn swallowtail_adapter_codex::CodexNativeSkillEvidence::name(&self) -> &str
+pub fn swallowtail_adapter_codex::CodexNativeSkillEvidence::references(&self) -> &[std::path::PathBuf]
 pub struct swallowtail_adapter_codex::CodexPreflightCancellation
 impl swallowtail_adapter_codex::CodexPreflightCancellation
 pub fn swallowtail_adapter_codex::CodexPreflightCancellation::is_requested(&self) -> bool
@@ -399,6 +417,8 @@ pub struct swallowtail_adapter_codex::CodexSignedInTrustedProjectSessionHandle
 impl swallowtail_adapter_codex::CodexSignedInTrustedProjectSessionHandle
 pub const fn swallowtail_adapter_codex::CodexSignedInTrustedProjectSessionHandle::auth_evidence(&self) -> &swallowtail_adapter_codex::CodexSignedInAuthEvidence
 pub fn swallowtail_adapter_codex::CodexSignedInTrustedProjectSessionHandle::close(self, swallowtail_runtime::session_cleanup::SessionCleanupRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'static, swallowtail_runtime::outcome::CleanupOutcome>
+pub fn swallowtail_adapter_codex::CodexSignedInTrustedProjectSessionHandle::discover_native_context(&mut self, swallowtail_adapter_codex::CodexNativeDiscoveryRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<swallowtail_adapter_codex::CodexNativeDiscoveryEvidence, swallowtail_runtime::failure::RuntimeFailure>>
+pub fn swallowtail_adapter_codex::CodexSignedInTrustedProjectSessionHandle::revalidate_native_context<'a>(&'a mut self, &'a swallowtail_adapter_codex::CodexNativeDiscoveryEvidence, swallowtail_runtime::time::Deadline, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'a, core::result::Result<(), swallowtail_runtime::failure::RuntimeFailure>>
 impl swallowtail_runtime::handles::InteractiveSessionHandle for swallowtail_adapter_codex::CodexSignedInTrustedProjectSessionHandle
 pub fn swallowtail_adapter_codex::CodexSignedInTrustedProjectSessionHandle::cancellation(&self) -> &dyn swallowtail_runtime::cancellation::CancellationControl
 pub fn swallowtail_adapter_codex::CodexSignedInTrustedProjectSessionHandle::close(alloc::boxed::Box<Self>, swallowtail_runtime::session_cleanup::SessionCleanupRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'static, swallowtail_runtime::outcome::CleanupOutcome>

@@ -229,6 +229,10 @@ pub(crate) struct CodexSessionHandle {
     access: CodexSessionAccess,
     account_guard: Option<AccountUpdateSnapshot>,
     signed_in_guard: Option<SignedInTurnGuard>,
+    /// Instruction provenance reported at attachment, kept unvalidated until
+    /// the caller opts in to discovery.
+    #[cfg(unix)]
+    instruction_sources: serde_json::Value,
 }
 
 impl CodexSessionHandle {
@@ -252,6 +256,8 @@ impl CodexSessionHandle {
             access,
             account_guard: None,
             signed_in_guard: None,
+            #[cfg(unix)]
+            instruction_sources: serde_json::Value::Null,
         }
     }
 
@@ -264,6 +270,14 @@ impl CodexSessionHandle {
         self.signed_in_guard = Some(guard);
         self
     }
+
+    #[cfg(unix)]
+    pub(crate) fn with_instruction_sources(mut self, sources: serde_json::Value) -> Self {
+        self.instruction_sources = sources;
+        self
+    }
 }
 
 mod interactive;
+#[cfg(unix)]
+mod native_context;

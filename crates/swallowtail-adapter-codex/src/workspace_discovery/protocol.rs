@@ -42,10 +42,7 @@ pub(super) fn check_config(
     let features = &config["features"];
     let doc_limit = config["project_doc_max_bytes"].as_u64();
     let markers = &config["project_root_markers"];
-    // The pinned release projects its packaged default explicitly. Its
-    // loader also falls back to this same single marker when omitted.
-    let default_markers = markers.is_null()
-        || matches!(markers.as_array().map(Vec::as_slice), Some([marker]) if marker == ".git");
+    let default_markers = default_root_markers(markers);
     if config["approval_policy"] != "never"
         || config["sandbox_mode"] != "workspace-write"
         || config["web_search"] != "disabled"
@@ -96,27 +93,11 @@ pub(super) fn check_list(
         check_row_metadata(row)?;
         let name = row["name"].as_str().ok_or_else(list_refused)?;
         let path = descriptors.get(name).ok_or_else(list_refused)?;
-        let description = row["description"]
-            .as_str()
-            .filter(|value| bounded_text(value))
-            .ok_or_else(list_refused)?;
-        let short = match &row["shortDescription"] {
-            Value::Null => None,
-            Value::String(text) if bounded_text(text) => Some(text.clone()),
-            _ => return Err(list_refused()),
-        };
+        let description = describe(row)?;
         if row["scope"] != "repo"
             || row["enabled"] != true
             || !path_matches(&row["path"], path)
-            || descriptions
-                .insert(
-                    name.to_owned(),
-                    SkillDescription {
-                        full: description.to_owned(),
-                        short,
-                    },
-                )
-                .is_some()
+            || descriptions.insert(name.to_owned(), description).is_some()
         {
             return Err(list_refused());
         }
@@ -124,7 +105,21 @@ pub(super) fn check_list(
     Ok(descriptions)
 }
 
-fn check_row_metadata(row: &Value) -> Result<(), RuntimeFailure> {
+pub(super) fn describe(row: &Value) -> Result<SkillDescription, RuntimeFailure> {
+    let full = row["description"]
+        .as_str()
+        .filter(|value| bounded_text(value))
+        .ok_or_else(list_refused)?
+        .to_owned();
+    let short = match &row["shortDescription"] {
+        Value::Null => None,
+        Value::String(text) if bounded_text(text) => Some(text.clone()),
+        _ => return Err(list_refused()),
+    };
+    Ok(SkillDescription { full, short })
+}
+
+pub(super) fn check_row_metadata(row: &Value) -> Result<(), RuntimeFailure> {
     let fields = row.as_object().ok_or_else(list_refused)?;
     let dependencies = &row["dependencies"];
     let no_dependencies = dependencies.is_null()
@@ -171,12 +166,19 @@ pub(super) fn check_instruction_sources(
     Ok(())
 }
 
-fn path_matches(value: &Value, path: &Path) -> bool {
+/// The pinned release projects its packaged default explicitly. Its loader
+/// also falls back to this same single marker when omitted.
+pub(super) fn default_root_markers(markers: &Value) -> bool {
+    markers.is_null()
+        || matches!(markers.as_array().map(Vec::as_slice), Some([marker]) if marker == ".git")
+}
+
+pub(super) fn path_matches(value: &Value, path: &Path) -> bool {
     path.to_str()
         .is_some_and(|expected| value.as_str() == Some(expected))
 }
 
-fn empty_array(value: &Value) -> bool {
+pub(super) fn empty_array(value: &Value) -> bool {
     value.as_array().is_some_and(Vec::is_empty)
 }
 
@@ -184,7 +186,7 @@ fn bounded_text(text: &str) -> bool {
     !text.trim().is_empty() && text.len() <= MAX_TEXT_BYTES && !text.contains('\0')
 }
 
-fn list_refused() -> RuntimeFailure {
+pub(super) fn list_refused() -> RuntimeFailure {
     failure(
         "swallowtail.codex.workspace_discovery.list",
         "Codex skills list did not match the approved cwd and repository descriptors",

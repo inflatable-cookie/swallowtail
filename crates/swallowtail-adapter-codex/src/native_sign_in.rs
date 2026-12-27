@@ -161,6 +161,43 @@ impl CodexSignedInTrustedProjectSessionHandle {
         &self.auth_evidence
     }
 
+    /// Inspects native instruction and skill discovery on this connection.
+    ///
+    /// Opening, resuming and prompting never run discovery. This call rechecks
+    /// the managed account, reads the effective configuration, forces one
+    /// `skills/list` reload and reads the matching files through the session's
+    /// own lease. `services` authorizes those reads and must come from the
+    /// session's execution host with its working-resource I/O service.
+    ///
+    /// A refusal returns no partial evidence and leaves the session open. Call
+    /// it between turns. An active turn is refused.
+    #[cfg(unix)]
+    pub fn discover_native_context(
+        &mut self,
+        request: crate::CodexNativeDiscoveryRequest,
+        services: HostServices,
+    ) -> BoxFuture<'_, Result<crate::CodexNativeDiscoveryEvidence, RuntimeFailure>> {
+        Box::pin(async move { self.inner.discover_native_context(request, &services).await })
+    }
+
+    /// Repeats every discovery check and refuses evidence that changed, was
+    /// invalidated by `skills/changed`, or came from another connection.
+    ///
+    /// A resumed session is another connection and needs fresh discovery.
+    #[cfg(unix)]
+    pub fn revalidate_native_context<'a>(
+        &'a mut self,
+        evidence: &'a crate::CodexNativeDiscoveryEvidence,
+        deadline: swallowtail_runtime::Deadline,
+        services: HostServices,
+    ) -> BoxFuture<'a, Result<(), RuntimeFailure>> {
+        Box::pin(async move {
+            self.inner
+                .revalidate_native_context(evidence, deadline, &services)
+                .await
+        })
+    }
+
     /// Closes the session and joins process and working-resource cleanup.
     pub fn close(
         self,

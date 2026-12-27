@@ -518,9 +518,9 @@ ambient launch, so the evidence makes a narrower claim:
   repeat every check on revalidation. A resumed session needs new discovery.
 
 The caller passes the host services that authorize bounded reads through the
-session's lease. Evidence exposes checkout-relative paths and skill names. It
-retains no public settings, text, account detail or unrelated path. It never
-writes trust, injects context or gates a turn. Listing and provenance leave
+session's lease. Evidence exposes checkout-relative paths and selected skill
+names. It exposes no setting, file text, account detail or unrelated path.
+Discovery never writes trust, injects context or gates a turn. Listing and provenance leave
 model invocation unverified.
 
 ### Codex opt-in strict turn observation

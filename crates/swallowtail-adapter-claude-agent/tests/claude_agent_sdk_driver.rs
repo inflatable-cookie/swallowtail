@@ -1,7 +1,7 @@
 //! Provider-free driver proofs for the `claude-agent.sdk` route.
 //!
-//! Most cases run against a fake sidecar. The local registered-resume and continuing draft cases
-//! run the shipped sidecar with an owned fake SDK under Node. No official SDK
+//! Most cases run against a fake sidecar. The local registered-resume, registered-activity
+//! and continuing draft cases run the shipped sidecar with an owned fake SDK under Node. No official SDK
 //! package, downloaded native provider, login, or provider turn is involved.
 #![allow(
     clippy::expect_used,

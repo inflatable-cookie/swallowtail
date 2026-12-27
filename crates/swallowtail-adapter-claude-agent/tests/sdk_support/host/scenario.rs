@@ -169,6 +169,9 @@ pub(crate) enum SdkScenario {
     RegisteredToolAdmission,
     /// Registered admission with manually staged MCP traffic and terminals.
     RegisteredToolInterrupt,
+    /// Connected registered courier and an open turn that emits nothing by
+    /// itself, so the test stages every tool event and `canUseTool`.
+    RegisteredToolStaged,
     /// Fills the bounded semantic event buffer to exact capacity (256) before
     /// `OutputAvailable` in `finish` overflows it.
     SemanticOverflowOnOutputAvailable,

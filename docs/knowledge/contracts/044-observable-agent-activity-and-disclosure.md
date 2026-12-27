@@ -387,6 +387,20 @@ clear all content correlation. The qualified session iterator's result
 boundary orders the previous turn's SDK messages before any later turn's
 stream start.
 
+### Prepared Claude SDK registered-tool ownership
+
+A `claude-agent.sdk` session opened with a registered-tool selection reports
+calls to exactly those tools as consumer-owned. Every other tool stays
+provider-owned, and a session without a selection reports no consumer-owned
+tool activity. The kind states who owns the tool, not that a call was allowed,
+ran or had an effect. Label, disclosure, identity and lifecycle fidelity do not
+change. The name rule, settlement and evidence limits are in
+[Contract 063](063-registered-tool-operation-bridge.md#registered-tool-activity-ownership--2026-12-27).
+
+This route does not yet return a typed activity profile from its prepared
+session. Consumers read the kind from each observation and the selection from
+their own registered-tool preparation.
+
 ## Unknown And Newer Events
 
 Unknown semantic provider activity must not silently become a coalescible

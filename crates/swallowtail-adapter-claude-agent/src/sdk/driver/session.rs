@@ -152,6 +152,9 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
                 Some(deadline),
                 self.readiness.profile(),
                 self.readiness.admitted_mcp_tools().to_vec(),
+                self.registered
+                    .as_ref()
+                    .map(super::registered::ClaudeAgentSdkRegisteredToolSession::carrier),
             )?;
             self.connection.set_active_turn(Arc::clone(&turn))?;
             // The host deadline races real completion. On expiry it interrupts

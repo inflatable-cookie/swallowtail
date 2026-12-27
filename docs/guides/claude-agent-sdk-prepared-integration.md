@@ -999,6 +999,15 @@ idle transport timeout once a frame has authenticated (Contract 063, Idle,
 Frame Progress, And Call States). That is offline proof only; live Desktop
 proof remains separately authorized.
 
+Activity for a selected registered tool is `ConsumerOwnedTool`; all other tools
+are `ProviderOwnedTool`. The label is the full provider name, such as
+`mcp__swallowtail-registered-tools__desktop_reconcile`. Use the kind to choose
+presentation only. A started or completed activity does not prove a call was
+approved or changed anything: use your dispatcher's own record for that. A
+denied call completes as `Failed`. After a failed connection or an expired
+deadline, an open call has no completion, so show its outcome as unknown
+([Contract 063](../knowledge/contracts/063-registered-tool-operation-bridge.md#registered-tool-activity-ownership--2026-12-27)).
+
 Resume and listing refuse a bound selection. The Contract 061 projection was
 qualified on the exact accepted live qualification tuple (Research 301): SDK
 `0.3.259`, native `2.1.259`, Node `22.23.2`, the `0.4.4` sidecar source tag,

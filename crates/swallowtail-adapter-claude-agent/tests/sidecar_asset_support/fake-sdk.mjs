@@ -586,7 +586,7 @@ export function query({ prompt, options }) {
   if (SCENARIO === "trusted-project") {
     return trustedProjectSession(prompt, options, child);
   }
-  if (SCENARIO === "mcp" || SCENARIO === "registered-resume") {
+  if (SCENARIO === "mcp" || SCENARIO === "registered-resume" || SCENARIO === "registered-activity") {
     return mcpSession(prompt, options, child);
   }
 
@@ -1215,7 +1215,8 @@ async function connectRegisteredCourier(server) {
 
 function mcpSession(prompt, options, child) {
   const registeredServer = "swallowtail-registered-tools";
-  const registered = SCENARIO === "registered-resume";
+  const activity = SCENARIO === "registered-activity";
+  const registered = SCENARIO === "registered-resume" || activity;
   let connecting;
   let courier;
   async function admit(name, input) {
@@ -1227,15 +1228,52 @@ function mcpSession(prompt, options, child) {
     record();
   }
 
+  // One lookalike the SDK refuses itself, then one real registered call.
+  // The tool messages carry private input and result text on purpose.
+  async function* registeredActivity(turn) {
+    const name = `mcp__${registeredServer}__desktop_reconcile`;
+    const toolUse = (id, tool) => ({
+      type: "assistant",
+      message: {
+        role: "assistant",
+        content: [{ type: "tool_use", id, name: tool, input: { path: "owned-private-input" } }],
+      },
+    });
+    const toolResult = (id, isError) => ({
+      type: "user",
+      message: {
+        role: "user",
+        content: [{ type: "tool_result", tool_use_id: id, is_error: isError, content: "owned-private-result" }],
+      },
+    });
+    yield toolUse(`lookalike-${turn}`, `${name}_all`);
+    yield toolUse(`call-${turn}`, name);
+    yield toolResult(`lookalike-${turn}`, true);
+    const decision = await options.canUseTool(name, { path: "workspace/directory-1" });
+    let failed = true;
+    if (decision.behavior === "allow") {
+      const result = await courier.request(turn + 1, "tools/call", {
+        name: "desktop/reconcile",
+        arguments: decision.updatedInput,
+      });
+      failed = result.isError === true;
+    }
+    yield toolResult(`call-${turn}`, failed);
+  }
+
   async function* messages() {
     let first = true;
+    let turn = 0;
     for await (const message of prompt) {
       if (first) {
         first = false;
         yield initMessage(options);
       }
       void message;
-      if (registered) {
+      turn += 1;
+      if (activity) {
+        yield* registeredActivity(turn);
+      } else if (registered) {
         const name = `mcp__${registeredServer}__desktop_reconcile`;
         const input = { path: "workspace/directory-1" };
         const decision = await options.canUseTool(name, input);

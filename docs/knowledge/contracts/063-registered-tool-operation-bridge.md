@@ -1004,6 +1004,47 @@ Proof is provider-free: `validate:sdk-courier-timeout` runs the exact probe
 through the real courier, the mounted proxy and the registered-only Claude SDK
 facade with a scripted peer. No native provider run is claimed.
 
+## Registered Tool Activity Ownership — 2026-12-27
+
+Task 502. The Claude SDK route reported every started tool as provider-owned,
+including calls to the session's own registered tools. Activity kind now
+follows the selection bound at open:
+
+- **Exact name.** A started tool is `ConsumerOwnedTool` only when the session's
+  carrier resolves its full provider name
+  (`mcp__swallowtail-registered-tools__<namespace>_<local>`) to a selected
+  tool. There is no prefix, label or slash-name match. The carrier spells names
+  the same way for both transports it accepts; the prepared route still opens
+  only `PrivateLoopbackHttp`.
+- **Everything else** stays `ProviderOwnedTool`: native tools, other MCP
+  servers, declared but unselected tools, lookalike spellings, and every tool
+  in a session without a selection.
+- **Per session.** Each turn uses the carrier its own session opened with. A
+  same-host resume uses the carrier of the resumed open, not the seed's.
+- **Classification only.** The kind admits nothing. `canUseTool`, the sidecar's
+  unadmitted-name refusal and the kernel's verdicts are unchanged.
+- **Unchanged projection.** The label stays the bounded full provider name.
+  Provider call id, activity id, order and disclosure are unchanged. Input,
+  arguments and results stay out of activity.
+
+Settlement keeps its existing rules. A tool result completes the call as
+`Completed` or `Failed`; a denied call reports `Failed`. A call still open when
+the provider ends the turn takes the turn's outcome, including `Cancelled`.
+If the connection fails or the host deadline expires, the turn reports that
+failure and the open call gets no completion: its outcome is unknown.
+
+**Evidence limits.** `Started` means the provider emitted a call, not that it
+was approved or dispatched. `Completed` means the provider reported a
+non-error result, not that a file or other state changed. Effect proof stays
+with the consumer's dispatcher.
+
+Proof is provider-free on the `0.3.337` pair. A scripted peer covers approved
+write, denied write, read, interleaving, native, foreign, unselected and
+lookalike names, no selection, concurrent sessions, interruption, connection
+failure and resume, with the real courier. One case runs approved and denied
+calls through the shipped Node sidecar with a fake SDK. No native provider run
+is claimed.
+
 ## Hosted Courier Proof Target — 2026-10-11
 
 Tom answered “Approve” to decision `7a998da6-df4a-4034-a196-3188fc038bda`.

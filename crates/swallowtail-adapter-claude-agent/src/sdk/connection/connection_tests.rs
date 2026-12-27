@@ -80,6 +80,7 @@ fn deadline_recipient_retains_until_drain_and_interrupt_command_settle() {
                 None,
                 crate::sdk::profile::ClaudeAgentSdkSessionProfile::default(),
                 Vec::new(),
+                None,
             )
             .expect("turn")
         };

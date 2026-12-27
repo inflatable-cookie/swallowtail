@@ -21,7 +21,7 @@ members = [
 resolver = "3"
 
 [workspace.package]
-version = "0.11.1"
+version = "0.11.2"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/inflatable-cookie/swallowtail"
@@ -30,17 +30,17 @@ publish = false
 rust-version = "1.97.1"
 
 [workspace.dependencies]
-swallowtail-acp-client = { path = "crates/swallowtail-acp-client", version = "0.11.1" }
-swallowtail-core = { path = "crates/swallowtail-core", version = "0.11.1" }
-swallowtail-host-local = { path = "crates/swallowtail-host-local", version = "0.11.1" }
-swallowtail-idioms = { path = "crates/swallowtail-idioms", version = "0.11.1" }
-swallowtail-protocol-acp = { path = "crates/swallowtail-protocol-acp", version = "0.11.1" }
-swallowtail-protocol-openai-chat = { path = "crates/swallowtail-protocol-openai-chat", version = "0.11.1" }
-swallowtail-protocol-sse = { path = "crates/swallowtail-protocol-sse", version = "0.11.1" }
-swallowtail-runtime = { path = "crates/swallowtail-runtime", version = "0.11.1" }
-swallowtail-testkit = { path = "crates/swallowtail-testkit", version = "0.11.1" }
-swallowtail-transport-acp-remote = { path = "crates/swallowtail-transport-acp-remote", version = "0.11.1" }
-swallowtail-transport-http = { path = "crates/swallowtail-transport-http", version = "0.11.1" }
+swallowtail-acp-client = { path = "crates/swallowtail-acp-client", version = "0.11.2" }
+swallowtail-core = { path = "crates/swallowtail-core", version = "0.11.2" }
+swallowtail-host-local = { path = "crates/swallowtail-host-local", version = "0.11.2" }
+swallowtail-idioms = { path = "crates/swallowtail-idioms", version = "0.11.2" }
+swallowtail-protocol-acp = { path = "crates/swallowtail-protocol-acp", version = "0.11.2" }
+swallowtail-protocol-openai-chat = { path = "crates/swallowtail-protocol-openai-chat", version = "0.11.2" }
+swallowtail-protocol-sse = { path = "crates/swallowtail-protocol-sse", version = "0.11.2" }
+swallowtail-runtime = { path = "crates/swallowtail-runtime", version = "0.11.2" }
+swallowtail-testkit = { path = "crates/swallowtail-testkit", version = "0.11.2" }
+swallowtail-transport-acp-remote = { path = "crates/swallowtail-transport-acp-remote", version = "0.11.2" }
+swallowtail-transport-http = { path = "crates/swallowtail-transport-http", version = "0.11.2" }
 
 # Shared external crates carry one version requirement here and are inherited
 # with `workspace = true`, so no crate manifest can drift from another.

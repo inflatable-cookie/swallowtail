@@ -4,6 +4,12 @@ Release notes describe candidate or tagged source compatibility. They do not
 authorize registry, tag, push, GitHub Release, workflow, consumer, or provider
 mutations.
 
+## Candidate
+
+- [Swallowtail 0.11.2](0.11.2.md) — source-only pre-1.0 patch for Codex
+  native command approvals, explicitly selected signed-in read-only projects,
+  and opt-in project discovery evidence. Tag pending.
+
 ## Current Tagged Release
 
 - [Swallowtail 0.11.1](0.11.1.md) — tagged `v0.11.1` at `b1676062`; tag object

@@ -1,7 +1,7 @@
 //! Provider-free proofs for the Claude Agent SDK registered-only session.
 
 use crate::claude_agent_sdk_driver::registered_tool_route::{
-    CourierBinary, courier_binary, preparation_for,
+    CourierBinary, courier_binary, preparation_for, start_registered_turn,
 };
 use crate::host_id;
 use crate::sdk_support::{
@@ -26,10 +26,10 @@ use swallowtail_core::{
 use swallowtail_host_local::{LocalHostServices, LocalProcessHost, LocalProcessLimits};
 use swallowtail_runtime::{
     BoxFuture, Deadline, EnvironmentRef, ExecutableRef, InteractiveSessionHandle, MonotonicInstant,
-    RegisteredToolCall, RegisteredToolDispatchContext, RegisteredToolDispatcher,
+    OperationContent, RegisteredToolCall, RegisteredToolDispatchContext, RegisteredToolDispatcher,
     RegisteredToolOutcome, RegisteredToolPayload, RegisteredToolResult, RegisteredToolSchemaDigest,
-    RegisteredToolSchemaMediaType, RequestId, RuntimeFailure, SessionAccessPolicy,
-    WorkingResourceRef,
+    RegisteredToolSchemaMediaType, RequestId, RuntimeFailure, RuntimeTurnId, SessionAccessPolicy,
+    TurnRequest, WorkingResourceRef,
 };
 use swallowtail_testkit::{ScriptedAdmissionPort, fixture_admission};
 
@@ -350,6 +350,75 @@ fn registered_only_open_admits_only_carrier_spellings() {
     assert_eq!(servers.len(), 1);
     assert_eq!(servers[0]["name"], CLAUDE_AGENT_SDK_REGISTERED_TOOL_SERVER);
     let _ = block_on(Box::new(session).close(cleanup_request(), cleanup_services));
+}
+
+/// The scripted peer sends the SDK 0.3.337 / native 2.1.337 `server/discover`
+/// probe to the real courier before `initialize`, as part of open.
+#[test]
+fn default_registered_only_session_reaches_its_first_prompt_after_a_discover_probe() {
+    let host = host_id("claude-agent-sdk.fixture.registered-only-discover");
+    let fixture = SdkFixtureHost::new(SdkScenario::RegisteredToolAdmission);
+    let courier = courier_binary();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let local = LocalProcessHost::builder(LocalProcessLimits::default())
+        .approve_executable(executable(), courier.path())
+        .approve_environment(environment(), [("PATH".into(), "/usr/bin".into())])
+        .with_registered_tool_dispatcher(Arc::new(CountingDispatcher {
+            calls: Arc::clone(&calls),
+        }))
+        .with_registered_tool_clock(Arc::new(fixture.clone()))
+        .build_services(host.clone());
+    let services = local
+        .services()
+        .clone()
+        .with_process(Arc::new(fixture.clone()))
+        .with_credential(Arc::new(fixture.clone()))
+        .with_working_resource(Arc::new(fixture.clone()))
+        .with_time(Arc::new(fixture.clone()));
+    let prepared = prepare_claude_agent_sdk_session(
+        open_preparation(host.clone())
+            .with_registered_only(
+                registered_preparation(host),
+                local,
+                ResourceAccess::ReadWrite,
+            )
+            .expect("registered-only open binds the host"),
+        swallowtail_runtime::SessionOptions::default(),
+    )
+    .expect("registered-only open prepares");
+    let mut session =
+        block_on(prepared.open_route_session(services.clone())).unwrap_or_else(|error| {
+            panic!(
+                "registered-only session did not open: {}\n{}",
+                error.diagnostic().code(),
+                fixture.courier_evidence()
+            )
+        });
+    let open = fixture
+        .inputs()
+        .into_iter()
+        .find(|input| input["command"] == "open")
+        .expect("registered-only open is on the wire");
+    assert_eq!(open["params"]["permissionMode"], "default");
+    assert_eq!(open["params"]["tools"], serde_json::json!([CARRIER_TOOL]));
+    assert_eq!(calls.load(Ordering::SeqCst), 0, "the probe has no effect");
+
+    let request = TurnRequest::new(
+        RuntimeTurnId::new("turn-1").expect("turn id"),
+        OperationContent::new("read the directory").expect("content"),
+    )
+    .with_deadline(Deadline::at(MonotonicInstant::from_ticks(
+        OPEN_DEADLINE_TICKS * 2,
+    )));
+    let pending = start_registered_turn(&mut session, request, services.clone());
+    assert_eq!(calls.load(Ordering::SeqCst), 0, "nothing runs before Allow");
+    pending.decide(true);
+    let forwarded = fixture.forwarded_registered_results();
+    assert_eq!(forwarded.len(), 1, "{forwarded:?}");
+    assert!(forwarded[0].contains("ok"), "{forwarded:?}");
+    assert!(!forwarded[0].contains("\"error\""), "{forwarded:?}");
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    let _ = block_on(Box::new(session).close(cleanup_request(), services));
 }
 
 #[test]

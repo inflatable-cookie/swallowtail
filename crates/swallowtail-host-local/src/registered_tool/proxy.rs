@@ -3,8 +3,8 @@
 use super::wire::{
     REGISTERED_TOOL_PROXY_HTTP_PATH, REGISTERED_TOOL_PROXY_MAX_RECORD_BYTES,
     REGISTERED_TOOL_PROXY_MCP_PROTOCOL_VERSION, REGISTERED_TOOL_PROXY_SERVER_NAME,
-    RegisteredToolProxyRendezvousDocument, RegisteredToolProxyRequest, decode_request, error,
-    initialize_result, result, tool_result, tools_list_result,
+    RegisteredToolProxyFrame, RegisteredToolProxyRendezvousDocument, RegisteredToolProxyRequest,
+    decode_frame, error, initialize_result, result, tool_result, tools_list_result,
 };
 use crate::operation_bridge::generate_operation_secret;
 use crate::operation_bridge::{
@@ -355,8 +355,12 @@ fn connect_timeout_millis(deadline: Deadline, now: swallowtail_runtime::Monotoni
 }
 
 fn dispatch_request(state: &Arc<ProxyState>, body: &[u8]) -> (u16, Vec<u8>) {
-    let request = match decode_request(body) {
-        Ok(request) => request,
+    let request = match decode_frame(body) {
+        Ok(RegisteredToolProxyFrame::Request(request)) => request,
+        // Answered without touching handshake, lease or kernel state.
+        Ok(RegisteredToolProxyFrame::UnsupportedMethod { id }) => {
+            return (200, error(Some(id), -32601, "Method not found"));
+        }
         Err(_) => {
             return (
                 400,

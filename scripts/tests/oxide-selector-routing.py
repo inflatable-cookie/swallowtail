@@ -190,7 +190,7 @@ FROZEN_ROUTES = {
     "validate:current-claude-agent-sdk-node": "0ff825985b102418cf7c853a18984a6575aae5d437ac6a43f30d8ec7380b7bf5",
     "validate:focused": "c14780de9a78c0e78c9badd6ff76fee8910471c2067691a5fd51c27ac5d7571b",
     "validate:sdk-courier-idle": "e4bdf483c42adbfe9e4ebbc4a61d75b1535ad8f48eadcfb17f6bcce372bd8b7c",
-    "validate:sdk-courier-timeout": "a5b73b4f39bb8f865ad67c1839486e77ce7c51ceef469527e23cc2f165cf72f6",
+    "validate:sdk-courier-timeout": "bdc01d22055401265f45652d6312a7a8ee05ca974d027a6ff7d8108ebd3e53a1",
     "validate:sdk-registered-lifetime": "0f4230e46fdbc58de4812bf77075977036521e72e79edec2d1059da28174e354",
     "validate:sdk-unsolicited-close": "0a0ee775a6fcb39fd05435acdb97ec5da39a322df26ef6c39c6a78ed59c1d210",
 }

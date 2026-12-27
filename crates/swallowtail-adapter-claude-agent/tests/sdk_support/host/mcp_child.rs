@@ -407,11 +407,22 @@ pub(super) fn spawn_registered_courier(shared: &Shared, params: &Value) -> Resul
     Ok(())
 }
 
-/// Runs the MCP `initialize` handshake the real SDK performs against its
-/// stdio child at session open, so a later forwarded call meets an initialized
-/// courier without the test writing to it.
+/// Runs the handshake the real SDK performs against its stdio child at session
+/// open: the `server/discover` probe SDK 0.3.337 / native 2.1.337 sends first,
+/// then MCP `initialize` on the same process. A later forwarded call meets an
+/// initialized courier without the test writing to it.
 pub(super) fn handshake_registered_courier(shared: &Shared) -> Result<(), String> {
     let child = registered_child(shared)?;
+    write_line(
+        &child,
+        br#"{"jsonrpc":"2.0","id":"server-discover-probe-1","method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}"#,
+    )?;
+    let probed = read_line(&child)?;
+    let answer: Value = serde_json::from_str(&probed)
+        .map_err(|error| format!("courier probe answer is not JSON: {error}"))?;
+    if answer["id"] != "server-discover-probe-1" || answer["error"]["code"] != -32601 {
+        return Err(format!("courier did not correlate the probe: {probed}"));
+    }
     write_line(
         &child,
         br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}"#,

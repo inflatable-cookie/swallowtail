@@ -313,6 +313,23 @@ mod tests {
     }
 
     #[test]
+    fn a_method_not_found_reply_must_carry_the_probe_id_and_its_type() {
+        let probe = br#"{"jsonrpc":"2.0","id":7,"method":"server/discover"}"#;
+        let reply = |id: Value| {
+            serde_json::to_vec(&json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "error": { "code": -32601, "message": "Method not found" },
+            }))
+            .expect("reply encodes")
+        };
+        validate_response(probe, 200, &reply(json!(7))).expect("matching reply is delivered");
+        for id in [json!("7"), json!(8), Value::Null] {
+            assert!(validate_response(probe, 200, &reply(id)).is_err());
+        }
+    }
+
+    #[test]
     fn stdio_record_limit_is_enforced_before_unbounded_growth() {
         let oversized = vec![b'x'; REGISTERED_TOOL_PROXY_MAX_RECORD_BYTES + 3];
         let mut input = Cursor::new(oversized);

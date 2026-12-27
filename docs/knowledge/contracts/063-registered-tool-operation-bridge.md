@@ -970,6 +970,40 @@ name is the courier-side `desktop/reconcile`. The Node `fake-sdk.mjs` sidecar an
 the real Node sidecar were not exercised for this ordering. Live Desktop proof
 needs separate operator authority at exact identity.
 
+## Unsupported Method Correlation — 2026-12-27
+
+Task 501. Claude SDK `0.3.337` / native `2.1.337` sends `server/discover` to
+its stdio MCP server before `initialize`. The proxy answered every undecodable
+frame with a null id, so the courier saw an uncorrelated reply and closed. The
+registered-only session then failed before its first prompt.
+
+- **Correlated.** A well-formed JSON-RPC request for a method outside this wire
+  gets JSON-RPC `-32601` with HTTP `200` and the request's exact typed id. Well
+  formed means: only the `jsonrpc`, `id`, `method` and `params` members,
+  `jsonrpc` `2.0`, a non-empty string method, a non-empty string or numeric id,
+  and `params` absent or an object.
+- **No effect.** The reply reads and changes no handshake, readiness,
+  rendezvous, lease or call state, and never reaches the kernel. It is the same
+  before and after `initialize`. The connection stays open. As with any other
+  frame, the first one claims the lease's single connection.
+- **Still uncorrelated.** Everything else keeps `400`, id `null` and `-32600`:
+  a malformed envelope, a missing or invalid id, a notification for an unknown
+  method, and a known method with invalid fields. The courier still fails
+  closed on any reply that does not match its pending request.
+- **Order.** Bearer, route, generation, lease and connection checks run first,
+  so an unauthorized, stale or late probe never gets `-32601`. Existing
+  frame and reply bounds still apply.
+
+Supported methods stay `initialize`, `notifications/initialized`, `tools/list`
+and `tools/call`. This adds no discovery capability, protocol version, wire tag
+or public API. The public `decode_request` still returns `Unsupported` for an
+unknown method. The courier binary is unchanged. The watcher profile keeps its
+own decoder and rules.
+
+Proof is provider-free: `validate:sdk-courier-timeout` runs the exact probe
+through the real courier, the mounted proxy and the registered-only Claude SDK
+facade with a scripted peer. No native provider run is claimed.
+
 ## Hosted Courier Proof Target — 2026-10-11
 
 Tom answered “Approve” to decision `7a998da6-df4a-4034-a196-3188fc038bda`.

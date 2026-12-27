@@ -151,9 +151,8 @@ an unlisted drop fails and so does a stale row. The route matrix, consumer
 front door and public-API gates share this rule. Public items inside a kept
 package stay reviewed through the exact `public-api-<current>` diff.
 
-The workspace is preparing [0.11.2](../../releases/0.11.2.md) on the 0.11
-line. [`v0.11.1`](../../releases/0.11.1.md) is the newest source tag, and its
-baselines match that tag.
+The workspace is on the 0.11 line. [`v0.11.2`](../../releases/0.11.2.md) is
+the newest source tag, and its baselines match that tag.
 
 ## Rust And Target Support
 
@@ -596,6 +595,29 @@ commit, passed `effigy package:source-consumer` and `effigy proof:consumers`
 from a clean checkout of the tag, and separately resolved `tag = "v0.11.1"`
 from the GitHub URL in a throwaway external crate. The release note records
 the exact coverage and limits. The tag was not moved or recreated.
+
+Authority does not cover registry publication, a GitHub Release object,
+consumer repins, new provider claims, or live work.
+
+## Approved v0.11.2 Tag Authority
+
+Tom answered “Go for it” approving annotated `v0.11.2` creation and push at
+exactly `2e6f2aeae395d1f1e797d9c8b2377b70aed069a8`. Authority covers local
+annotated tag creation and its push to
+`git@github.com:inflatable-cookie/swallowtail.git` at that commit. The tag
+object is `4ee8c3d171e33b59acf60501f872ee96bf2033d6`.
+
+The qualifying hosted run was `workflow_dispatch` CI `52137688194` attempt 1
+at `895aba47b4cda2fb32242f5e1a835c9aca2d8d82`, whose tree
+(`9830826454aafce4aa195a29af8a134c261d69cc`) is identical to the tagged
+commit's; 14 jobs passed and `Classify platform-sensitive changes` was skipped.
+Nucleus milestone `#511` passed full `effigy qa` (eight selectors passed,
+2252 tests passed, 1 skipped). Post-tag verification (task `#512`) confirmed
+the remote tag object and peeled commit, passed `effigy package:source-consumer`
+and `effigy proof:consumers` from a clean checkout of the tag, and separately
+resolved `tag = "v0.11.2"` from the GitHub URL in a throwaway external crate.
+The release note records the exact coverage, additional CI run states, and
+limits. The tag was not moved or recreated.
 
 Authority does not cover registry publication, a GitHub Release object,
 consumer repins, new provider claims, or live work.

@@ -392,7 +392,32 @@ impl crate::CodexPreparedIntegration {
         input: super::input::CodexSessionProfileInput,
         approval: swallowtail_core::ProviderApprovalPolicy,
     ) -> Result<CodexPreparedSignedInTrustedProjectSession, PreparationFailure> {
-        preparation::prepare_native_signed_in_session(self, input, approval)
+        preparation::prepare_native_signed_in_session(
+            self,
+            input,
+            swallowtail_core::ResourceAccess::ReadWrite,
+            approval,
+        )
+    }
+
+    /// Prepares a read-only native project posture with an existing first-party
+    /// Codex-managed ChatGPT login on qualified app-server 0.179.0.
+    ///
+    /// Requires a read-only filesystem lease for the canonical checkout and
+    /// rejects provider approval and consumer tool callbacks. The host must
+    /// approve a launch whose ambient settings and execution rules cannot
+    /// widen the native sandbox. The lease and the observed Codex policy
+    /// describe the selection, without attesting executor containment.
+    pub fn prepare_signed_in_read_only_trusted_project_session(
+        &self,
+        input: super::input::CodexSessionProfileInput,
+    ) -> Result<CodexPreparedSignedInTrustedProjectSession, PreparationFailure> {
+        preparation::prepare_native_signed_in_session(
+            self,
+            input,
+            swallowtail_core::ResourceAccess::Read,
+            swallowtail_core::ProviderApprovalPolicy::Never,
+        )
     }
 }
 

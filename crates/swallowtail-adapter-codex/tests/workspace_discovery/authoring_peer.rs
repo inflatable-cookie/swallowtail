@@ -284,7 +284,7 @@ pub(super) fn terminal(process: &ScriptedProcess, turn: &str, status: &str) {
     );
 }
 
-fn frames(process: &ScriptedProcess) -> impl Iterator<Item = Value> {
+pub(super) fn frames(process: &ScriptedProcess) -> impl Iterator<Item = Value> {
     process
         .written_stdin()
         .into_iter()

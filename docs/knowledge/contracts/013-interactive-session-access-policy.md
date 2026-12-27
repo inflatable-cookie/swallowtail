@@ -409,6 +409,13 @@ Rules and boundaries:
   native path, and all defaults unchanged, and carries no release approval.
   Operational details live in
   [codex-trusted-project.md](../operations/codex-trusted-project.md).
+- **Explicit signed-in native read-only configuration.** The same first-party
+  managed sign-in can select an ambient native checkout with a read-only
+  filesystem lease, native read-only sandbox and `Never` approval. The
+  adapter checks the effective policy, refuses observable inherited authority
+  that can widen it, and issues a mode-specific resume binding. Host launch
+  review covers ambient rules that app-server cannot attest. See the
+  [read-only project contract](../operations/codex-trusted-project.md#explicit-signed-in-read-only-project).
 
 ### Codex native workspace discovery
 

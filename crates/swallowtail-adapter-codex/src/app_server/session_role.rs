@@ -79,10 +79,6 @@ impl CodexAppServerDriver {
             NativeAuthMode::OrdinarySignedIn,
         )
         .await?;
-        let root = access
-            .trusted_root()
-            .ok_or_else(|| unsupported("non-trusted signed-in native session"))?
-            .to_owned();
         let connection = self
             .start_connection(
                 &plan,
@@ -103,7 +99,7 @@ impl CodexAppServerDriver {
             Err(error) => return Err(error.with_cleanup(access.release().await)),
         };
         let (observed, verified_snapshot) =
-            match verify_ordinary_signed_in_account(&connection, &root, None).await {
+            match verify_ordinary_signed_in_account(&connection, &access, None).await {
                 Ok(verified) => verified,
                 Err(error) => {
                     let process_cleanup = cancel_connection(
@@ -119,6 +115,11 @@ impl CodexAppServerDriver {
             };
         let mut params = serde_json::json!({"model": model.as_str()});
         access.apply_thread(&mut params);
+        if access.is_read_only_trusted_project()
+            && let Some(environments) = access.trusted_local_environments()
+        {
+            params["environments"] = environments;
+        }
         session_input.apply_open(&mut params);
         let response = connection.request("thread/start", params).await;
         PendingSessionOpen::new(
@@ -182,10 +183,6 @@ impl CodexAppServerDriver {
             NativeAuthMode::OrdinarySignedIn,
         )
         .await?;
-        let root = access
-            .trusted_root()
-            .ok_or_else(|| unsupported("non-trusted signed-in native session"))?
-            .to_owned();
         let exclude_turns = supports_exclude_turns(&plan)?;
         let connection = self
             .start_connection(
@@ -208,7 +205,7 @@ impl CodexAppServerDriver {
         };
         let (observed, verified_snapshot) = match verify_ordinary_signed_in_account(
             &connection,
-            &root,
+            &access,
             Some((&expected_account, None)),
         )
         .await

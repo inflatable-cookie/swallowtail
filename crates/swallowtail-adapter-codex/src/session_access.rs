@@ -70,7 +70,11 @@ pub(crate) fn trusted_project_policy(approval: ProviderApprovalPolicy) -> Sessio
 
 pub(crate) fn is_trusted_project(policy: &SessionAccessPolicy) -> bool {
     policy.harness_isolation() == Some(HarnessIsolation::AmbientHost)
-        && policy.resource_access() == Some(ResourceAccess::ReadWrite)
+        && policy.resource_access().is_some()
+}
+
+pub(crate) fn read_only_trusted_project_policy() -> SessionAccessPolicy {
+    SessionAccessPolicy::ambient_harness(ResourceAccess::Read)
 }
 
 pub(crate) fn provider_request_namespace(method: &str) -> Option<ExtensionNamespace> {
@@ -109,7 +113,7 @@ pub(crate) enum NativeAuthMode {
 
 pub(crate) struct CodexSessionAccess {
     working_resource: WorkingResourceRef,
-    writable_root: Option<String>,
+    leased_root: Option<String>,
     provider_requests: ProviderRequestPolicy,
     policy: SessionAccessPolicy,
     resource_service: Option<Arc<dyn WorkingResourceService>>,
@@ -149,12 +153,14 @@ impl CodexSessionAccess {
     ) -> Result<Self, RuntimeFailure> {
         validate_session_access_plan(plan, policy)?;
         let trusted = is_trusted_project(policy);
+        let read_only_trusted = trusted && policy.resource_access() == Some(ResourceAccess::Read);
         if trusted {
             crate::turn_state::validate_exact_turn_observation_version(plan)?;
             match native_auth {
                 NativeAuthMode::Unauthenticated => {
-                    if plan.credential_mechanism()
-                        != &swallowtail_core::CredentialMechanism::LocalUnauthenticated
+                    if read_only_trusted
+                        || plan.credential_mechanism()
+                            != &swallowtail_core::CredentialMechanism::LocalUnauthenticated
                     {
                         return Err(unsupported("authenticated trusted project access"));
                     }
@@ -167,10 +173,18 @@ impl CodexSessionAccess {
                     }
                 }
             }
-            if *policy != trusted_project_policy(policy.approval_policy()) {
+            let expected = if read_only_trusted {
+                read_only_trusted_project_policy()
+            } else {
+                trusted_project_policy(policy.approval_policy())
+            };
+            if *policy != expected {
                 return Err(unsupported("native trusted project policy"));
             }
         } else {
+            if native_auth == NativeAuthMode::OrdinarySignedIn {
+                return Err(unsupported("non-trusted signed-in native session"));
+            }
             if policy.approval_policy() != ProviderApprovalPolicy::Never {
                 return Err(unsupported("provider approval policy"));
             }
@@ -182,10 +196,10 @@ impl CodexSessionAccess {
             validate_provider_requests(policy.provider_requests())?;
         }
 
-        if policy.resource_access() == Some(ResourceAccess::Read) {
+        if policy.resource_access() == Some(ResourceAccess::Read) && !trusted {
             return Ok(Self {
                 working_resource: working_resource.clone(),
-                writable_root: None,
+                leased_root: None,
                 provider_requests: policy.provider_requests().clone(),
                 policy: policy.clone(),
                 resource_service: None,
@@ -193,27 +207,24 @@ impl CodexSessionAccess {
             });
         }
 
-        // Only a read-write policy reaches the writable lease. A resource-free
-        // policy is refused here, before the host is asked for a lease it would
-        // only have to take back.
-        if policy.resource_access() != Some(ResourceAccess::ReadWrite) {
+        let Some(resource_access) = policy.resource_access() else {
             return Err(failure(
                 "swallowtail.session_access.resource_unexpected",
                 "Resource-free session policy cannot validate a working-resource lease",
             ));
-        }
+        };
         services.require_execution_host(plan.execution_host_id())?;
         let service = services.working_resource().cloned().ok_or_else(|| {
             failure(
                 "swallowtail.codex.app_server.working_resource_service_missing",
-                "Codex writable session requires a preflight-bound working-resource service",
+                "Codex session requires a preflight-bound working-resource service",
             )
         })?;
         let lease = service
             .resolve(
                 scope.clone(),
                 working_resource.clone(),
-                ResourceAccess::ReadWrite,
+                resource_access,
                 ResourceRepresentation::Filesystem,
             )
             .await?;
@@ -222,25 +233,18 @@ impl CodexSessionAccess {
         {
             return Err(error.with_cleanup(service.release(lease).await));
         }
-        let writable_root = lease
+        let leased_root = lease
             .filesystem()
             .expect("validated filesystem lease exposes a root")
             .as_driver_value()
             .to_owned();
-        if trusted {
-            let root = std::path::Path::new(&writable_root);
-            let canonical = root.canonicalize().ok();
-            if !canonical
-                .as_deref()
-                .is_some_and(|path| path.as_os_str() == root.as_os_str() && path.is_dir())
-            {
-                return Err(unsupported("noncanonical trusted checkout")
-                    .with_cleanup(service.release(lease).await));
-            }
+        if trusted && !canonical_checkout(&leased_root) {
+            return Err(unsupported("noncanonical trusted checkout")
+                .with_cleanup(service.release(lease).await));
         }
         Ok(Self {
             working_resource: lease.reference().clone(),
-            writable_root: Some(writable_root),
+            leased_root: Some(leased_root),
             provider_requests: policy.provider_requests().clone(),
             policy: policy.clone(),
             resource_service: Some(service),
@@ -259,8 +263,9 @@ impl CodexSessionAccess {
         object.insert("approvalPolicy".to_owned(), self.approval_policy_wire());
         if is_trusted_project(&self.policy) {
             object.insert("approvalsReviewer".to_owned(), serde_json::json!("user"));
-            object.insert(
-                "config".to_owned(),
+            let config = if self.is_read_only_trusted_project() {
+                serde_json::json!({"web_search": "disabled"})
+            } else {
                 serde_json::json!({
                     "web_search": "disabled",
                     "sandbox_workspace_write": {
@@ -269,24 +274,22 @@ impl CodexSessionAccess {
                         "exclude_slash_tmp": true,
                         "exclude_tmpdir_env_var": true
                     }
-                }),
-            );
+                })
+            };
+            object.insert("config".to_owned(), config);
         }
-        match &self.writable_root {
-            None => {
-                object.insert("sandbox".to_owned(), Value::String("read-only".to_owned()));
-            }
-            Some(root) => {
-                object.insert(
-                    "sandbox".to_owned(),
-                    Value::String("workspace-write".to_owned()),
-                );
-                object.insert("cwd".to_owned(), Value::String(root.clone()));
-                object.insert(
-                    "runtimeWorkspaceRoots".to_owned(),
-                    Value::Array(vec![Value::String(root.clone())]),
-                );
-            }
+        let sandbox = if self.policy.resource_access() == Some(ResourceAccess::ReadWrite) {
+            "workspace-write"
+        } else {
+            "read-only"
+        };
+        object.insert("sandbox".to_owned(), Value::String(sandbox.to_owned()));
+        if let Some(root) = &self.leased_root {
+            object.insert("cwd".to_owned(), Value::String(root.clone()));
+            object.insert(
+                "runtimeWorkspaceRoots".to_owned(),
+                serde_json::json!([root]),
+            );
         }
     }
 
@@ -305,9 +308,33 @@ impl CodexSessionAccess {
     }
 
     pub(crate) fn trusted_root(&self) -> Option<&str> {
-        self.writable_root
+        self.leased_root
             .as_deref()
             .filter(|_| is_trusted_project(&self.policy))
+    }
+
+    pub(crate) fn is_read_only_trusted_project(&self) -> bool {
+        self.trusted_root().is_some() && self.policy.resource_access() == Some(ResourceAccess::Read)
+    }
+
+    pub(crate) fn trusted_local_environments(&self) -> Option<Value> {
+        self.trusted_root().map(|root| {
+            serde_json::json!([{
+                "environmentId": "local",
+                "cwd": root,
+                "runtimeWorkspaceRoots": [root]
+            }])
+        })
+    }
+
+    pub(crate) fn signed_in_verification_root(&self) -> Result<&str, RuntimeFailure> {
+        let root = self
+            .trusted_root()
+            .ok_or_else(|| unsupported("non-trusted signed-in native session"))?;
+        if self.is_read_only_trusted_project() && !canonical_checkout(root) {
+            return Err(unsupported("noncanonical trusted checkout"));
+        }
+        Ok(root)
     }
 
     pub(crate) async fn verify_retained_checkout(
@@ -341,16 +368,31 @@ impl CodexSessionAccess {
             return Ok(());
         };
         let sandbox = &response["sandbox"];
-        let mut expected = self.turn_sandbox_policy().unwrap_or_default();
-        // The pinned legacy projection omits cwd from its additional writable roots.
-        if sandbox["writableRoots"] == serde_json::json!([]) {
-            expected["writableRoots"] = serde_json::json!([]);
-        }
+        let sandbox_matches = if self.is_read_only_trusted_project() {
+            let profile = &response["activePermissionProfile"];
+            // The schema defaults an omitted networkAccess to false.
+            (sandbox == &serde_json::json!({"type": "readOnly"})
+                || Some(sandbox) == self.turn_sandbox_policy().as_ref())
+                && (profile.is_null()
+                    || *profile == serde_json::json!({"id": ":read-only"})
+                    || *profile == serde_json::json!({"id": ":read-only", "extends": null}))
+                && response["thread"]["cwd"] == root
+                && (response["thread"]["environments"].is_null()
+                    || Some(&response["thread"]["environments"])
+                        == self.trusted_local_environments().as_ref())
+        } else {
+            let mut expected = self.turn_sandbox_policy().unwrap_or_default();
+            // The pinned legacy projection omits cwd from its additional writable roots.
+            if sandbox["writableRoots"] == serde_json::json!([]) {
+                expected["writableRoots"] = serde_json::json!([]);
+            }
+            *sandbox == expected
+        };
         if response["cwd"] == root
             && response["runtimeWorkspaceRoots"] == serde_json::json!([root])
             && response["approvalPolicy"] == self.approval_policy_wire()
             && response["approvalsReviewer"] == "user"
-            && *sandbox == expected
+            && sandbox_matches
         {
             Ok(())
         } else {
@@ -362,7 +404,10 @@ impl CodexSessionAccess {
     }
 
     pub(crate) fn turn_sandbox_policy(&self) -> Option<Value> {
-        self.writable_root.as_ref().map(|root| {
+        if self.is_read_only_trusted_project() {
+            return Some(serde_json::json!({"type": "readOnly", "networkAccess": false}));
+        }
+        self.leased_root.as_ref().map(|root| {
             serde_json::json!({
                 "type": "workspaceWrite",
                 "writableRoots": [root],
@@ -374,7 +419,7 @@ impl CodexSessionAccess {
     }
 
     pub(crate) fn requires_experimental_api(&self) -> bool {
-        self.writable_root.is_some()
+        self.leased_root.is_some()
             || self
                 .provider_requests
                 .handling_for(&codex_user_input_request_extension())
@@ -399,6 +444,12 @@ impl CodexSessionAccess {
             _ => CleanupOutcome::NotApplicable,
         }
     }
+}
+
+fn canonical_checkout(value: &str) -> bool {
+    let root = std::path::Path::new(value);
+    root.canonicalize()
+        .is_ok_and(|canonical| canonical.as_os_str() == root.as_os_str() && canonical.is_dir())
 }
 
 fn validate_provider_requests(policy: &ProviderRequestPolicy) -> Result<(), RuntimeFailure> {

@@ -176,15 +176,7 @@ impl PendingSessionOpen {
                 )
                 .with_cleanup(self.abort().await));
             }
-            let Some(root) = self.access.trusted_root().map(str::to_owned) else {
-                return Err(failure(
-                    "swallowtail.codex.app_server.session_access_unsupported",
-                    "Codex signed-in trusted project session requires a canonical trusted root",
-                )
-                .with_cleanup(self.abort().await));
-            };
             Some(SignedInTurnGuard {
-                root,
                 fingerprint: observed.fingerprint,
                 plan: observed.plan,
             })

@@ -205,7 +205,7 @@ instruction sources that `thread/start` or `thread/resume` reported.
 | Evidence | Meaning |
 | --- | --- |
 | `instruction_sources` | Checkout-relative files the thread reported loading, matched to the leased files |
-| `outside_instruction_source_observed` | One user-level source also loaded; its path stays private |
+| `outside_instruction_source_observed` | One instruction file at an absolute path outside the checkout was also reported; its path and any user provenance are withheld |
 | `skills` | Caller-named skills Codex lists as enabled, with canonical descriptor and verified references |
 | `unselected_skill_count` | Other rows Codex listed, without names or paths |
 | `model_invocation_verified` | Always `false` |
@@ -214,6 +214,10 @@ instruction sources that `thread/start` or `thread/resume` reported.
 edits, link changes, trust revocation, account drift and `skills/changed`
 refuse it. The session stays usable after a discovery refusal, and its
 ordinary turn checks still apply.
+
+The outside-instruction flag recognizes only an absolute leading path named
+`AGENTS.md` or `AGENTS.override.md` outside the checkout. It does not establish
+that the file belongs to the user or attribute it to any other owner.
 
 Limits:
 

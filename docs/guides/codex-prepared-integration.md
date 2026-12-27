@@ -274,8 +274,11 @@ handle, before a prompt or between turns. Nothing runs unless you call it.
 
 `CodexNativeDiscoveryEvidence` returns checkout-relative instruction files,
 the named skills that are enabled, and a count of other listed skills. Show
-it as what Codex discovered. `model_invocation_verified()` is always `false`,
-and `auth_evidence()` still owns the separate account unknowns.
+it as what Codex discovered. `outside_instruction_source_observed()` reports
+only that Codex also listed one leading instruction file outside the
+checkout; its path and any attribution to the user stay withheld.
+`model_invocation_verified()` is always `false`, and `auth_evidence()` still
+owns the separate account unknowns.
 
 Call `revalidate_native_context` before relying on earlier evidence. Discover
 again after a refusal or a resume. A refused call returns no partial result

@@ -32,7 +32,7 @@ const MAX_REFERENCES: usize = 128;
 pub(crate) enum SkillLocation {
     Repository,
     SystemLink,
-    /// A repository directory or one direct link to a canonical directory
+    /// A repository directory or one link whose lexical target is a directory
     /// anywhere in the checkout.
     Checkout,
 }

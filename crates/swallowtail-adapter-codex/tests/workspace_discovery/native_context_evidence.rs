@@ -25,7 +25,7 @@ use swallowtail_testkit::{FakeTaskService, ScriptedProcess, ScriptedProcessServi
 const SKILL: &str = "fixture-authoring";
 const REFERENCE: &str = "references/guide.md";
 const LINKED: &str = "tools/authoring";
-const OUTSIDE: &str = "/fixture-unrelated-home/.codex/AGENTS.md";
+const OUTSIDE: &str = "/fixture-outside/AGENTS.md";
 const PRIVATE_SKILL: &str = "fixture-private-skill";
 const PRIVATE_SETTING: &str = "fixture-private-setting";
 const DISCOVERY: [&str; 5] = [
@@ -282,6 +282,31 @@ fn both_modes_opt_in_to_bounded_evidence_and_need_fresh_discovery_after_resume()
 }
 
 #[test]
+fn outside_instruction_flag_reports_a_parent_agents_file_without_provenance() {
+    for mode in [Mode::ReadWrite, Mode::ReadOnly] {
+        let case = Case::new(mode);
+        let outside = case.fixture.root.parent().unwrap().join("AGENTS.md");
+        let sentinel = "Synthetic parent guidance.";
+        fs::write(&outside, sentinel).unwrap();
+        case.wire(|wire| {
+            wire.sources = json!([outside.clone(), case.fixture.root.join("AGENTS.md")]);
+        });
+        block_on(async {
+            let mut session = case.open().await;
+            let evidence = case.discover(&mut session).await.unwrap();
+            assert_eq!(evidence.instruction_sources(), paths(&["AGENTS.md"]));
+            assert!(evidence.outside_instruction_source_observed());
+            let rendered = format!("{evidence:?}");
+            assert!(!rendered.contains(outside.to_str().unwrap()));
+            assert!(!rendered.contains(sentinel));
+            case.redacted(&rendered);
+            case.finish(session).await;
+        });
+        case.fixture.release();
+    }
+}
+
+#[test]
 fn instruction_sources_must_match_the_checkout_root_chain() {
     // A root override shadows its sibling. A nested override belongs to
     // another cwd and stays absent from a thread attached at the root.
@@ -481,6 +506,64 @@ fn skill_links_and_references_stay_inside_the_checkout() {
         fs::create_dir_all(&agents).unwrap();
         fs::write(agents.join("openai.yaml"), "policy: {}").unwrap();
     });
+}
+
+#[test]
+fn lexical_link_target_must_match_the_provider_reported_path_without_outside_reads() {
+    let case = Case::new(Mode::ReadWrite);
+    let root = case.fixture.root.clone();
+    let entry = case.fixture.entry.clone();
+    let outside = root.parent().unwrap().join("outside-authoring");
+    let outside_nested = outside.join("nested");
+    let outside_skill = outside.join("authoring");
+    fs::create_dir_all(&outside_nested).unwrap();
+    fs::create_dir_all(&outside_skill).unwrap();
+    let sentinel = "Synthetic outside skill.";
+    fs::write(outside_skill.join("SKILL.md"), sentinel).unwrap();
+
+    // direct_link_target resolves `tools/alias/../authoring` lexically to
+    // root/tools/authoring, while on-disk resolution follows the alias out of
+    // the checkout before applying `..`.
+    symlink(&outside_nested, root.join("tools/alias")).unwrap();
+    fs::remove_file(&entry).unwrap();
+    symlink("../../tools/alias/../authoring", &entry).unwrap();
+    let lexical = root.join(LINKED);
+    assert_eq!(
+        fs::canonicalize(&entry).unwrap(),
+        fs::canonicalize(&outside_skill).unwrap()
+    );
+    assert_ne!(
+        fs::canonicalize(&entry).unwrap(),
+        fs::canonicalize(&lexical).unwrap()
+    );
+
+    let reported = outside_skill.join("SKILL.md");
+    case.wire(|wire| {
+        wire.list["data"][0]["skills"][0]["path"] = json!(reported.clone());
+    });
+    block_on(async {
+        let mut session = case.open().await;
+        let before = peer::methods(&case.peers[0]).len();
+        let error = match case.discover(&mut session).await {
+            Err(error) => error,
+            Ok(_) => panic!("expected refusal on a different provider-reported path"),
+        };
+        // Capture reads only the lexical in-root path. If it followed the disk
+        // target, the lease boundary would refuse before skills/list and this
+        // list comparison would never run.
+        assert_eq!(
+            error.diagnostic().code(),
+            "swallowtail.codex.workspace_discovery.skill_foreign"
+        );
+        assert_eq!(peer::methods(&case.peers[0])[before..], DISCOVERY);
+        let rendered = format!("{error:?}");
+        assert!(!rendered.contains(reported.to_str().unwrap()));
+        assert!(!rendered.contains(outside.to_str().unwrap()));
+        assert!(!rendered.contains(sentinel));
+        case.redacted(&rendered);
+        case.finish(session).await;
+    });
+    case.fixture.release();
 }
 
 #[test]

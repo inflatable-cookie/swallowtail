@@ -5,8 +5,7 @@ use super::{
 use futures_executor::block_on;
 use serde_json::{Value, json};
 use std::fs;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use swallowtail_core::{HarnessIsolation, HostServiceKind, ResourceAccess};
 use swallowtail_runtime::{
     BoxFuture, CancellationAcknowledgement, CleanupOutcome, InteractiveSessionHandle,
@@ -238,7 +237,68 @@ fn signed_in_read_only_refuses_writable_lease_and_observable_policy_drift() {
 }
 
 #[test]
-fn signed_in_read_only_refuses_config_drift_before_dispatch_and_all_grants() {
+fn signed_in_read_only_refuses_top_level_and_feature_config_drift_before_dispatch() {
+    let fixture = Fixture::at_cwd(".");
+    let override_setting = Arc::new(Mutex::new(None::<(&str, Value)>));
+    let session_peer = read_only_peer_with_config(&fixture, false, None, {
+        let override_setting = override_setting.clone();
+        move || {
+            let mut reply = read_only_config();
+            if let Some((pointer, value)) = &*override_setting.lock().unwrap() {
+                *reply.pointer_mut(pointer).unwrap() = value.clone();
+            }
+            reply
+        }
+    });
+    let services = fixture
+        .services
+        .clone()
+        .with_process(Arc::new(ScriptedProcessService::with_processes([
+            version_probe(),
+            session_peer.clone(),
+        ])))
+        .with_task(Arc::new(FakeTaskService::threaded()));
+    block_on(async {
+        let prepared = prepare(&services, true)
+            .await
+            .prepare_signed_in_read_only_trusted_project_session(profile_input(&fixture, false))
+            .unwrap();
+        let mut session = prepared.open_session(services.clone()).await.unwrap();
+        for (pointer, value) in [
+            ("/config/features/hooks", json!(true)),
+            ("/config/code_mode", json!({"enabled": true})),
+            ("/config/experimental_use_unified_exec_tool", json!(true)),
+            ("/config/allow_login_shell", json!(true)),
+            ("/config/approvals_reviewer", json!("auto_review")),
+            ("/config/auto_review", json!({"enabled": true})),
+            ("/config/hooks", json!({"SessionStart": []})),
+            ("/config/apps", json!({"fixture": {"enabled": true}})),
+            ("/config/orchestrator", json!({"enabled": true})),
+            ("/config/browser_use", json!({"enabled": true})),
+            ("/config/computer_use", json!({"enabled": true})),
+            ("/config/desktop", json!({"enabled": true})),
+        ] {
+            *override_setting.lock().unwrap() = Some((pointer, value));
+            let refusal = session
+                .start_turn(turn_request("drift"), services.clone())
+                .await
+                .err()
+                .unwrap_or_else(|| panic!("configuration drift at {pointer} allowed dispatch"));
+            assert_eq!(
+                refusal.diagnostic().code(),
+                "swallowtail.codex.app_server.trusted_project_config_unsafe",
+                "{pointer}"
+            );
+        }
+        assert!(peer::turns(&session_peer).is_empty());
+        session_peer.close_output();
+        close(Box::new(session), &services).await;
+    });
+    fixture.release();
+}
+
+#[test]
+fn signed_in_read_only_refuses_all_grants() {
     for callback in [
         "item/fileChange/requestApproval",
         "item/permissions/requestApproval",
@@ -246,17 +306,7 @@ fn signed_in_read_only_refuses_config_drift_before_dispatch_and_all_grants() {
         "item/tool/call",
     ] {
         let fixture = Fixture::at_cwd(".");
-        let config_drifted = Arc::new(AtomicBool::new(false));
-        let session_peer = read_only_peer_with_config(&fixture, false, None, {
-            let config_drifted = config_drifted.clone();
-            move || {
-                let mut config = read_only_config();
-                if config_drifted.load(Ordering::SeqCst) {
-                    config["config"]["features"]["hooks"] = json!(true);
-                }
-                config
-            }
-        });
+        let session_peer = read_only_peer(&fixture, false, None, None);
         let services = fixture
             .services
             .clone()
@@ -271,18 +321,6 @@ fn signed_in_read_only_refuses_config_drift_before_dispatch_and_all_grants() {
                 .prepare_signed_in_read_only_trusted_project_session(profile_input(&fixture, false))
                 .unwrap();
             let mut session = prepared.open_session(services.clone()).await.unwrap();
-            config_drifted.store(true, Ordering::SeqCst);
-            let refusal = session
-                .start_turn(turn_request("drift"), services.clone())
-                .await
-                .err()
-                .unwrap();
-            assert_eq!(
-                refusal.diagnostic().code(),
-                "swallowtail.codex.app_server.trusted_project_config_unsafe"
-            );
-            assert!(peer::turns(&session_peer).is_empty());
-            config_drifted.store(false, Ordering::SeqCst);
             let mut turn = session
                 .start_turn(turn_request(callback), services.clone())
                 .await
@@ -345,12 +383,9 @@ impl WorkingResourceService for ReadLease {
 
 fn read_only_config() -> Value {
     let mut response = first_party_config();
-    let config = response["config"].as_object_mut().unwrap();
-    config.extend(json!({
-        "sandbox_mode": "read-only", "approval_policy": "never", "web_search": "disabled",
-        "features": {"hooks": false, "apps": false, "plugins": false, "remote_plugin": false, "shell_snapshot": false},
-        "mcp_servers": {}
-    }).as_object().unwrap().clone());
+    response["config"] = serde_json::from_str(include_str!("config-0.179.0.json")).unwrap();
+    response["config"]["model_provider"] = json!("openai");
+    response["config"]["sandbox_mode"] = json!("read-only");
     response
 }
 

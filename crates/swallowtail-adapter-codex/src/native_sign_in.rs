@@ -388,12 +388,29 @@ pub(crate) async fn verify_ordinary_signed_in_account(
 fn verify_read_only_native_config(config: &Value) -> Result<(), RuntimeFailure> {
     let features = &config["features"];
     let writable = &config["sandbox_workspace_write"];
+    let reviewer = &config["approvals_reviewer"];
     if config["sandbox_mode"] == "read-only"
         && config["approval_policy"] == "never"
         && config["web_search"] == "disabled"
-        && config["default_permissions"].is_null()
-        && config["permissions"].is_null()
-        && config["notify"].is_null()
+        && (reviewer.is_null() || reviewer == "user")
+        && config["allow_login_shell"] == false
+        && (config["experimental_use_unified_exec_tool"].is_null()
+            || config["experimental_use_unified_exec_tool"] == false)
+        && [
+            "apps",
+            "auto_review",
+            "browser_use",
+            "code_mode",
+            "computer_use",
+            "default_permissions",
+            "desktop",
+            "hooks",
+            "notify",
+            "orchestrator",
+            "permissions",
+        ]
+        .iter()
+        .all(|key| config[*key].is_null())
         && (writable.is_null()
             || (writable.is_object()
                 && (writable["network_access"].is_null() || writable["network_access"] == false)

@@ -68,9 +68,9 @@ pub(crate) fn trusted_project_policy(approval: ProviderApprovalPolicy) -> Sessio
     }
 }
 
-pub(crate) fn is_trusted_project(policy: &SessionAccessPolicy) -> bool {
+pub(crate) fn is_writable_trusted_project(policy: &SessionAccessPolicy) -> bool {
     policy.harness_isolation() == Some(HarnessIsolation::AmbientHost)
-        && policy.resource_access().is_some()
+        && policy.resource_access() == Some(ResourceAccess::ReadWrite)
 }
 
 pub(crate) fn read_only_trusted_project_policy() -> SessionAccessPolicy {
@@ -109,6 +109,13 @@ pub fn codex_bounded_workspace_capability() -> CapabilityRequirement {
 pub(crate) enum NativeAuthMode {
     Unauthenticated,
     OrdinarySignedIn,
+}
+
+impl NativeAuthMode {
+    pub(crate) fn admits_trusted_project(self, policy: &SessionAccessPolicy) -> bool {
+        is_writable_trusted_project(policy)
+            || (self == Self::OrdinarySignedIn && *policy == read_only_trusted_project_policy())
+    }
 }
 
 pub(crate) struct CodexSessionAccess {
@@ -152,15 +159,14 @@ impl CodexSessionAccess {
         native_auth: NativeAuthMode,
     ) -> Result<Self, RuntimeFailure> {
         validate_session_access_plan(plan, policy)?;
-        let trusted = is_trusted_project(policy);
+        let trusted = native_auth.admits_trusted_project(policy);
         let read_only_trusted = trusted && policy.resource_access() == Some(ResourceAccess::Read);
         if trusted {
             crate::turn_state::validate_exact_turn_observation_version(plan)?;
             match native_auth {
                 NativeAuthMode::Unauthenticated => {
-                    if read_only_trusted
-                        || plan.credential_mechanism()
-                            != &swallowtail_core::CredentialMechanism::LocalUnauthenticated
+                    if plan.credential_mechanism()
+                        != &swallowtail_core::CredentialMechanism::LocalUnauthenticated
                     {
                         return Err(unsupported("authenticated trusted project access"));
                     }
@@ -261,7 +267,7 @@ impl CodexSessionAccess {
             .as_object_mut()
             .expect("static thread parameters are an object");
         object.insert("approvalPolicy".to_owned(), self.approval_policy_wire());
-        if is_trusted_project(&self.policy) {
+        if self.trusted_root().is_some() {
             object.insert("approvalsReviewer".to_owned(), serde_json::json!("user"));
             let config = if self.is_read_only_trusted_project() {
                 serde_json::json!({"web_search": "disabled"})
@@ -310,7 +316,7 @@ impl CodexSessionAccess {
     pub(crate) fn trusted_root(&self) -> Option<&str> {
         self.leased_root
             .as_deref()
-            .filter(|_| is_trusted_project(&self.policy))
+            .filter(|_| self.policy.harness_isolation() == Some(HarnessIsolation::AmbientHost))
     }
 
     pub(crate) fn is_read_only_trusted_project(&self) -> bool {

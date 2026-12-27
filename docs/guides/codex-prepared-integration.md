@@ -210,10 +210,12 @@ ambient configuration and host authority. [Native posture and evidence](../knowl
 For the signed-in read-only posture, the launch must report
 `sandbox_mode = "read-only"`, `approval_policy = "never"`, and disabled
 `web_search`. Use a launch with hooks, apps, plugins, remote plugins, shell
-snapshots, Code Mode, permission escalation features and MCP servers
-disabled, without custom permission profiles,
-configured notifications, additional writable roots or tool network
-exceptions. The adapter checks these settings again before each turn and
+snapshots, Code Mode, permission escalation features and MCP servers disabled.
+Leave login shells and experimental runner overrides disabled, use the user
+reviewer or the default, and leave custom permission profiles, automatic
+review, alternate execution hosts, interactive computer tools, notifications,
+additional writable roots and tool network exceptions unconfigured. The
+adapter checks these settings again before each turn and
 rejects callbacks that ask to write, escalate or invoke a consumer tool.
 Native allow rules and other ambient execution paths must already be ruled
 out by the host. Keep the selection unavailable for unreviewed launches.

@@ -167,13 +167,19 @@ account evidence and explicitly selects the same local root, `never` and
 mode-specific. Neither mode can resume the other's attachment.
 
 The read-only mode refuses observable inherited write or escalation settings,
-custom permission profiles, and enabled hooks, apps, plugins, shell snapshots,
-Code Mode or MCP servers. It accepts native instructions and skills under the
+custom permission profiles, and enabled hooks, apps, plugins, shell snapshots
+or MCP servers. The 0.179.0 configuration check also inspects top-level
+settings independently from the feature flags. It rejects configured Code
+Mode, hooks, apps, automatic review, alternate execution hosts or interactive
+computer tools, enabled login shells or unified-exec overrides, and a
+reviewer other than the user. It accepts native instructions and skills under the
 reviewed launch. The adapter declares no consumer tools and supplies no file,
 command, permission, or escalation grant. A forbidden provider callback
 fails the exchange closed. Use the existing signed-in workspace-write
 preparation with `ConsumerMediated` for direct edits and the initial local
-command exchange.
+command exchange. The native account gate applies to interactive attachments
+only. History and reconciliation inspect provider-owned thread state under
+their own existing plans and dispatch no native account checks.
 
 The lease and policy exchange describe adapter authority and Codex
 configuration. The host must review the launch and exclude native allow
@@ -224,7 +230,8 @@ no real account call, and establishes no Codex executor or billing behavior.
 The [signed-in read-only fixture](../../../crates/swallowtail-adapter-codex/tests/workspace_discovery/native_signed_in_read_only.rs)
 uses the public preparation with an owned scripted peer. It checks the
 read-only lease, local workspace and sandbox, normal reads, cancellation
-and reuse, replay-free resume, cross-mode refusal, config and policy drift,
+and reuse, replay-free resume, cross-mode refusal, top-level and feature-flag
+config drift, policy drift,
 and rejection of file, command, permission and consumer-tool requests.
 The signed-in workspace-write control checks mediated approval and denial
 and observes a provider file-change event after a scripted edit. The

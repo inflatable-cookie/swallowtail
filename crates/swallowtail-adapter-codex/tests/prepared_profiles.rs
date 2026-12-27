@@ -139,9 +139,35 @@ fn prepared_on_host(
     optional_services: bool,
     host: ExecutionHostId,
 ) -> swallowtail_adapter_codex::CodexPreparedIntegration {
+    prepared_on_host_with_access(
+        driver,
+        version,
+        recording,
+        optional_services,
+        host,
+        access_profile(),
+    )
+}
+
+fn prepared_on_host_with_access(
+    driver: CodexPreparedDriver,
+    version: &str,
+    recording: &RecordingHostServices,
+    optional_services: bool,
+    host: ExecutionHostId,
+    profile: AccessProfile,
+) -> swallowtail_adapter_codex::CodexPreparedIntegration {
     let target = InstalledExecutableTarget::new(
         ExecutableRef::new("codex-executable").unwrap(),
         InterfaceVersionAxis::new(CODEX_CLI_AXIS).unwrap(),
+    );
+    let status = AccessStatus::new(
+        profile.id().clone(),
+        CredentialState::Ready,
+        EntitlementState::Available,
+        EndpointAuthorization::Allowed,
+        RuntimeReadiness::Ready,
+        profile.support_authority(),
     );
     let input = CodexPreparationInput::new(
         driver,
@@ -150,8 +176,8 @@ fn prepared_on_host(
         host.clone(),
         target,
         EnvironmentRef::new("saved-login").unwrap(),
-        access_profile(),
-        PreparedAccessEvidence::caller_asserted(access_status()),
+        profile,
+        PreparedAccessEvidence::caller_asserted(status),
     );
     let probe = CodexPreparationProbe::new(
         RequestId::new(format!("probe-{version}")).unwrap(),
@@ -183,17 +209,6 @@ pub(crate) fn model() -> CodexModelSelection {
 
 fn access_profile() -> AccessProfile {
     codex_chatgpt_subscription_access_profile(AccessProfileId::new("access.codex").unwrap())
-}
-
-fn access_status() -> AccessStatus {
-    AccessStatus::new(
-        AccessProfileId::new("access.codex").unwrap(),
-        CredentialState::Ready,
-        EntitlementState::Available,
-        EndpointAuthorization::Allowed,
-        RuntimeReadiness::Ready,
-        SupportAuthority::ProviderSupported,
-    )
 }
 
 fn tool(name: &str) -> ToolDeclaration {

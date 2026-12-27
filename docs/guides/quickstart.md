@@ -24,14 +24,16 @@ the executable and the access; Swallowtail verifies and uses them.
 ## 2. Add The Dependencies
 
 Use one install identity for every Swallowtail dependency: the same Git URL
-and exact tag as the README install block. This guide shows the current `v0.11.0` tag. Keep only the packages your code imports directly:
+and exact tag as the README install block. The example uses the pending
+`v0.11.1` tag. Use `v0.11.0` until it is available. Keep only the packages
+your code imports directly:
 
 ```toml
 [dependencies]
-swallowtail-core = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.11.0" }
-swallowtail-runtime = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.11.0" }
-swallowtail-host-local = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.11.0" }
-swallowtail-adapter-codex = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.11.0" }
+swallowtail-core = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.11.1" }
+swallowtail-runtime = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.11.1" }
+swallowtail-host-local = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.11.1" }
+swallowtail-adapter-codex = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.11.1" }
 futures-util = "0.3"
 ```
 

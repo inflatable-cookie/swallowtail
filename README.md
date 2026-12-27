@@ -27,8 +27,9 @@ distributed as annotated Git tags from the
 There is no crates.io publication, GitHub Release object, binary bundle, or
 installer in this release line.
 
-The `0.11.0` release has 17 packages sharing that version. They require
-Rust `1.97.1` and provide the same 16 production routes as `v0.10.0`:
+The [0.11.1 candidate](docs/releases/0.11.1.md) has 17 packages sharing that
+version. They require Rust `1.97.1` and provide the same 16 production routes
+as the current tag:
 five specialised routes, ten generic ACP descriptors and one
 OpenAI-compatible chat route.
 
@@ -38,7 +39,7 @@ Swallowtail does not choose a provider, model, credential, endpoint, executable,
 billing arrangement, or fallback.
 
 1. Choose a route from the [production matrix](docs/guides/provider-route-matrix.md)
-   for `0.11.0`, or the [v0.7.1 route matrix](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/guides/provider-route-matrix.md)
+   for `0.11.1`, or the [v0.7.1 route matrix](https://github.com/inflatable-cookie/swallowtail/blob/v0.7.1/docs/guides/provider-route-matrix.md)
    for routes cut since.
 2. Read its canonical guide through the
    [integration guide map](docs/guides/integration-guide-map.md).
@@ -54,13 +55,15 @@ management, and other portable features without hiding route differences.
 
 Use the same Git URL and exact tag for every direct Swallowtail dependency.
 
+The example uses the pending `v0.11.1` tag. Use `v0.11.0` until it is available.
+
 <!-- source-install:start -->
 ```toml
 [dependencies]
-swallowtail-core = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.11.0" }
-swallowtail-runtime = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.11.0" }
-swallowtail-host-local = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.11.0" }
-swallowtail-adapter-codex = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.11.0" }
+swallowtail-core = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.11.1" }
+swallowtail-runtime = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.11.1" }
+swallowtail-host-local = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.11.1" }
+swallowtail-adapter-codex = { git = "https://github.com/inflatable-cookie/swallowtail", tag = "v0.11.1" }
 ```
 <!-- source-install:end -->
 
@@ -117,7 +120,7 @@ payloads in the consumer. Start with:
 
 ## Runtime Prerequisites
 
-- Rust `1.97.1` or newer for every `0.11.0` package
+- Rust `1.97.1` or newer for every `0.11.1` package
 - Apple Silicon macOS is the verified release target; other targets are
   unverified, not prohibited
 - installed harnesses, attached services, model artifacts, authentication, and
@@ -142,7 +145,7 @@ Before 1.0:
   identity, or weakening lifecycle and authority truth is breaking
 
 See [Contract 036](docs/knowledge/contracts/036-crate-release-and-compatibility-boundary.md)
-and the [0.11.0 release notes](docs/releases/0.11.0.md).
+and the [0.11.1 release notes](docs/releases/0.11.1.md).
 
 ## Development
 

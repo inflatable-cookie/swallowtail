@@ -4,6 +4,12 @@ Release notes describe candidate or tagged source compatibility. They do not
 authorize registry, tag, push, GitHub Release, workflow, consumer, or provider
 mutations.
 
+## Candidate
+
+- [Swallowtail 0.11.1](0.11.1.md) — source-only pre-1.0 patch for Claude SDK
+  registered-tool discovery and activity ownership, with 17 packages, 16
+  production routes and Rust `1.97.1`; tag pending
+
 ## Current Tagged Release
 
 - [Swallowtail 0.11.0](0.11.0.md) — tagged `v0.11.0` at `19db33f6`; tag object

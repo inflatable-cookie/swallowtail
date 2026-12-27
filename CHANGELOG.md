@@ -5,6 +5,14 @@ annotated Git tags from the canonical repository.
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-27
+
+See the [0.11.1 release notes](docs/releases/0.11.1.md) for compatibility, upgrade, and rollback.
+
+### Fixed
+- Fix registered-tool Claude SDK sessions that failed before their first prompt because the SDK sends `server/discover` ahead of `initialize`. The registered-tool proxy now answers a well-formed request for an unsupported method with a correlated JSON-RPC `-32601`, so the courier keeps its session. Supported methods and public API are unchanged ([Contract 063](docs/knowledge/contracts/063-registered-tool-operation-bridge.md)).
+- Fix Claude SDK activity for registered tools. Calls to a tool in the session's registered selection now report `ConsumerOwnedTool` from start to completion instead of `ProviderOwnedTool`. Native, foreign, unselected and lookalike tools stay provider-owned. Labels, ids, disclosure, admission and public API are unchanged ([Contract 063](docs/knowledge/contracts/063-registered-tool-operation-bridge.md)).
+
 ## [0.11.0] - 2026-12-26
 
 See the [0.11.0 release notes](docs/releases/0.11.0.md) for compatibility, adoption, and rollback.

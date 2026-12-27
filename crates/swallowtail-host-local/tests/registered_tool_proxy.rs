@@ -431,6 +431,217 @@ fn real_courier_and_sdk_shaped_process_reach_the_kernel_dispatcher() {
     .expect("close joins listener and kernel");
 }
 
+/// The exact frame Claude SDK 0.3.337 / native 2.1.337 sends before `initialize`.
+const DISCOVER_PROBE: &[u8] = br#"{"jsonrpc":"2.0","id":"server-discover-probe-1","method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}"#;
+
+fn assert_method_not_found(response: &[u8], id: &serde_json::Value) {
+    let response: serde_json::Value =
+        serde_json::from_slice(response).expect("probe answer is JSON");
+    assert_eq!(response["jsonrpc"], "2.0", "{response}");
+    assert_eq!(&response["id"], id, "{response}");
+    assert_eq!(response["error"]["code"], -32601, "{response}");
+    assert!(response.get("result").is_none(), "{response}");
+}
+
+#[test]
+fn real_courier_keeps_its_session_across_a_pre_initialize_discover_probe() {
+    let fixture = mount_raw_proxy();
+    let calls = Arc::clone(&fixture.calls);
+    let mut sdk = FakeSdk::spawn(&fixture.local, &fixture.launch, Arc::clone(&calls));
+    let mut launch = fixture.launch;
+    launch
+        .wait_until_ready()
+        .expect("courier authenticates and completes the ready barrier");
+
+    let probed = sdk.request(DISCOVER_PROBE);
+    assert_method_not_found(
+        probed.as_bytes(),
+        &serde_json::json!("server-discover-probe-1"),
+    );
+    // A numeric id keeps its type, and params may be absent.
+    let numeric = sdk.request(br#"{"jsonrpc":"2.0","id":3,"method":"server/discover"}"#);
+    assert_method_not_found(numeric.as_bytes(), &serde_json::json!(3));
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+
+    // The same courier process and connection complete the ordinary session.
+    let initialized = sdk.request(
+        br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}"#,
+    );
+    assert!(initialized.contains("2025-11-25"), "{initialized}");
+    sdk.notify(br#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#);
+    let listed = sdk.request(br#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#);
+    assert!(
+        listed.contains("swallowtail.conformance/reconcile"),
+        "{listed}"
+    );
+    let probed_again = sdk.request(DISCOVER_PROBE);
+    assert_method_not_found(
+        probed_again.as_bytes(),
+        &serde_json::json!("server-discover-probe-1"),
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    // Id 3 was used by a probe. The kernel never saw it, so the call dispatches.
+    let called = sdk
+        .call_tool_with_id(
+            3,
+            "swallowtail.conformance/reconcile",
+            r#"{"path":"workspace/file"}"#,
+        )
+        .expect("declared tool is admitted");
+    assert!(called.contains("from-dispatcher"), "{called}");
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+    sdk.close();
+    block_on(
+        fixture
+            .local
+            .services()
+            .registered_tool_bridge()
+            .expect("registered bridge")
+            .close(
+                fixture.lease,
+                swallowtail_runtime::RegisteredToolCleanupCause::Completion,
+            ),
+    )
+    .expect("close joins listener and kernel");
+}
+
+#[test]
+fn real_courier_still_fails_closed_on_uncorrelatable_unsupported_frames() {
+    for frame in [
+        br#"{"jsonrpc":"2.0","method":"server/discover"}"#.as_slice(),
+        br#"{"jsonrpc":"2.0","id":"","method":"server/discover"}"#,
+        br#"{"jsonrpc":"2.0","id":{},"method":"server/discover"}"#,
+        br#"{"jsonrpc":"2.0","id":7,"method":"server/discover","extra":true}"#,
+    ] {
+        let fixture = mount_raw_proxy();
+        let sdk = FakeSdk::spawn(&fixture.local, &fixture.launch, Arc::clone(&fixture.calls));
+        let mut launch = fixture.launch;
+        launch.wait_until_ready().expect("courier reaches ready");
+        let mut record = frame.to_vec();
+        record.push(b'\n');
+        block_on(sdk.process.write_stdin(ProcessInputChunk::new(record)))
+            .expect("peer writes one frame");
+        assert!(
+            !block_on(sdk.process.wait())
+                .expect("courier exits")
+                .success(),
+            "{}",
+            String::from_utf8_lossy(frame)
+        );
+        assert_eq!(fixture.calls.load(Ordering::SeqCst), 0);
+        block_on(
+            fixture
+                .local
+                .services()
+                .registered_tool_bridge()
+                .expect("registered bridge")
+                .close(
+                    fixture.lease,
+                    swallowtail_runtime::RegisteredToolCleanupCause::Completion,
+                ),
+        )
+        .expect("close joins after the courier failed closed");
+    }
+}
+
+#[test]
+fn mounted_proxy_correlates_only_well_formed_unsupported_requests() {
+    let fixture = mount_raw_proxy();
+    let bearer = fixture.document.bearer.clone();
+    let mut stream = connect_raw(&fixture.document);
+
+    let stale = raw_post_with_identity(&mut stream, &bearer, 99, 1, DISCOVER_PROBE);
+    assert_eq!(stale.0, 409);
+    assert!(!String::from_utf8_lossy(&stale.1).contains("-32601"));
+
+    for (frame, id) in [
+        (DISCOVER_PROBE, serde_json::json!("server-discover-probe-1")),
+        (
+            br#"{"jsonrpc":"2.0","id":0,"method":"server/discover"}"#,
+            serde_json::json!(0),
+        ),
+        (
+            br#"{"jsonrpc":"2.0","id":-7,"method":"resources/list","params":{}}"#,
+            serde_json::json!(-7),
+        ),
+        (
+            br#"{"jsonrpc":"2.0","id":"7","method":"ping"}"#,
+            serde_json::json!("7"),
+        ),
+    ] {
+        let answer = raw_post(&mut stream, &bearer, frame);
+        assert_eq!(answer.0, 200);
+        assert_method_not_found(&answer.1, &id);
+        assert_eq!(
+            swallowtail_host_local::wire::decode_request(frame),
+            Err(swallowtail_host_local::wire::RegisteredToolProxyWireError::Unsupported),
+            "the public decoder still refuses the method"
+        );
+    }
+
+    for frame in [
+        // Unsupported methods without a usable id, including notifications.
+        r#"{"jsonrpc":"2.0","method":"server/discover"}"#,
+        r#"{"jsonrpc":"2.0","id":null,"method":"server/discover"}"#,
+        r#"{"jsonrpc":"2.0","id":"","method":"server/discover"}"#,
+        r#"{"jsonrpc":"2.0","id":true,"method":"server/discover"}"#,
+        r#"{"jsonrpc":"2.0","id":[1],"method":"server/discover"}"#,
+        r#"{"jsonrpc":"2.0","id":{},"method":"server/discover"}"#,
+        // Malformed envelopes with a usable id.
+        r#"{"jsonrpc":"2.0","id":7,"method":"server/discover""#,
+        r#"[{"jsonrpc":"2.0","id":7,"method":"server/discover"}]"#,
+        r#"{"id":7,"method":"server/discover"}"#,
+        r#"{"jsonrpc":"1.0","id":7,"method":"server/discover"}"#,
+        r#"{"jsonrpc":"2.0","id":7,"method":"server/discover","extra":true}"#,
+        r#"{"jsonrpc":"2.0","id":7}"#,
+        r#"{"jsonrpc":"2.0","id":7,"method":9}"#,
+        r#"{"jsonrpc":"2.0","id":7,"method":""}"#,
+        r#"{"jsonrpc":"2.0","id":7,"method":"server/discover","params":"text"}"#,
+        r#"{"jsonrpc":"2.0","id":7,"method":"server/discover","params":[]}"#,
+        r#"{"jsonrpc":"2.0","id":7,"method":"server/discover","params":null}"#,
+        // Known methods keep their own validation.
+        r#"{"jsonrpc":"2.0","id":7,"method":"initialize"}"#,
+        r#"{"jsonrpc":"2.0","id":7,"method":"notifications/initialized"}"#,
+        r#"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{}}"#,
+    ] {
+        let answer = raw_post(&mut stream, &bearer, frame.as_bytes());
+        assert_eq!(answer.0, 400, "{frame}");
+        let body: serde_json::Value = serde_json::from_slice(&answer.1).expect("error body");
+        assert_eq!(body["error"]["code"], -32600, "{frame}: {body}");
+        assert!(body["id"].is_null(), "{frame}: {body}");
+    }
+
+    // No probe made the proxy ready or consumed the rendezvous.
+    assert!(fixture.launch.rendezvous_path().exists());
+    let not_ready = raw_post(
+        &mut stream,
+        &bearer,
+        br#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
+    );
+    assert!(String::from_utf8_lossy(&not_ready.1).contains("-32006"));
+    let initialized = raw_post(
+        &mut stream,
+        &bearer,
+        br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}"#,
+    );
+    assert_eq!(initialized.0, 200);
+
+    let mut second = connect_raw(&fixture.document);
+    let foreign_connection = raw_post(&mut second, &bearer, DISCOVER_PROBE);
+    assert_eq!(foreign_connection.0, 409);
+    assert!(!String::from_utf8_lossy(&foreign_connection.1).contains("-32601"));
+    drop(second);
+
+    let unauthorized = raw_post(&mut stream, "foreign-bearer", DISCOVER_PROBE);
+    assert_eq!(unauthorized.0, 401);
+    assert!(!String::from_utf8_lossy(&unauthorized.1).contains("-32601"));
+
+    assert_eq!(fixture.calls.load(Ordering::SeqCst), 0);
+    drop(stream);
+    fixture.close();
+}
+
 /// Longer than the listener's 5s transport IO timeout. The SDK holds a
 /// permission decision here, with no frame in flight on the courier stream.
 const SDK_PERMISSION_IDLE_GAP: Duration = Duration::from_millis(5_150);

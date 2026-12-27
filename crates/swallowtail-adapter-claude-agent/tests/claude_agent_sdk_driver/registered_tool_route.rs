@@ -1310,7 +1310,7 @@ const REGISTERED_CARRIER_TOOL: &str = "mcp__swallowtail-registered-tools__deskto
 
 /// One turn whose `canUseTool` request is pending on the facade's callback
 /// exchange. The courier sees nothing for this turn until `decide` returns.
-struct PendingCanUseTool {
+pub(super) struct PendingCanUseTool {
     turn: Box<dyn TurnHandle>,
     callbacks: CallbackExchange,
     request: CallbackRequest,
@@ -1333,7 +1333,7 @@ impl PendingCanUseTool {
 
     /// Answers the SDK's `canUseTool` through the facade and waits for the
     /// turn it raised to end. The decision crosses the wire unchanged.
-    fn decide(mut self, allow: bool) {
+    pub(super) fn decide(mut self, allow: bool) {
         self.respond(self.turn_id.clone(), allow)
             .expect("host answer reaches the SDK sidecar");
         let terminal = block_on(
@@ -1367,7 +1367,7 @@ fn start_registered_prompt(
     start_registered_turn(&mut opened.session, request, opened.services.clone())
 }
 
-fn start_registered_turn(
+pub(super) fn start_registered_turn(
     session: &mut dyn InteractiveSessionHandle,
     request: TurnRequest,
     services: HostServices,

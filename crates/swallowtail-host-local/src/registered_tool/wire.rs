@@ -242,10 +242,30 @@ impl RegisteredToolProxyRendezvousDocument {
     }
 }
 
+/// One decoded provider frame: an admitted request, or a well-formed request
+/// for a method outside this wire that can still be answered by its id.
+pub(crate) enum RegisteredToolProxyFrame {
+    Request(RegisteredToolProxyRequest),
+    UnsupportedMethod { id: Value },
+}
+
 /// Decodes one newline-delimited provider record.
 pub fn decode_request(
     record: &[u8],
 ) -> Result<RegisteredToolProxyRequest, RegisteredToolProxyWireError> {
+    match decode_frame(record)? {
+        RegisteredToolProxyFrame::Request(request) => Ok(request),
+        RegisteredToolProxyFrame::UnsupportedMethod { .. } => {
+            Err(RegisteredToolProxyWireError::Unsupported)
+        }
+    }
+}
+
+/// Decodes one provider record, keeping the id of a well-formed request whose
+/// method this wire does not support.
+pub(crate) fn decode_frame(
+    record: &[u8],
+) -> Result<RegisteredToolProxyFrame, RegisteredToolProxyWireError> {
     if record.is_empty() || record.len() > REGISTERED_TOOL_PROXY_MAX_RECORD_BYTES {
         return Err(RegisteredToolProxyWireError::Malformed);
     }
@@ -268,7 +288,7 @@ pub fn decode_request(
         .get("method")
         .and_then(Value::as_str)
         .ok_or(RegisteredToolProxyWireError::MissingField)?;
-    match method {
+    let request = match method {
         "initialize" => {
             let id = request_id(&object)?;
             let params = object
@@ -279,20 +299,20 @@ pub fn decode_request(
                 .get("protocolVersion")
                 .and_then(Value::as_str)
                 .ok_or(RegisteredToolProxyWireError::MissingField)?;
-            Ok(RegisteredToolProxyRequest::Initialize {
+            RegisteredToolProxyRequest::Initialize {
                 id,
                 protocol_version: protocol_version.to_owned(),
-            })
+            }
         }
         "notifications/initialized" => {
             if object.contains_key("id") {
                 return Err(RegisteredToolProxyWireError::Unsupported);
             }
-            Ok(RegisteredToolProxyRequest::Initialized)
+            RegisteredToolProxyRequest::Initialized
         }
-        "tools/list" => Ok(RegisteredToolProxyRequest::ToolsList {
+        "tools/list" => RegisteredToolProxyRequest::ToolsList {
             id: request_id(&object)?,
-        }),
+        },
         "tools/call" => {
             let id = request_id(&object)?;
             let params = object
@@ -310,14 +330,22 @@ pub fn decode_request(
                 Some(Value::Object(arguments)) => arguments.clone(),
                 Some(_) => return Err(RegisteredToolProxyWireError::Malformed),
             };
-            Ok(RegisteredToolProxyRequest::ToolsCall {
+            RegisteredToolProxyRequest::ToolsCall {
                 id,
                 name,
                 arguments,
-            })
+            }
         }
-        _ => Err(RegisteredToolProxyWireError::Unsupported),
-    }
+        _ => {
+            let well_formed =
+                !method.is_empty() && object.get("params").is_none_or(Value::is_object);
+            return match request_id(&object) {
+                Ok(id) if well_formed => Ok(RegisteredToolProxyFrame::UnsupportedMethod { id }),
+                _ => Err(RegisteredToolProxyWireError::Unsupported),
+            };
+        }
+    };
+    Ok(RegisteredToolProxyFrame::Request(request))
 }
 
 /// Encodes one successful JSON-RPC response.

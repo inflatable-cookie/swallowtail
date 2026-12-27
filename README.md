@@ -19,17 +19,16 @@ New here? Two short reads get you from zero to a working run:
 
 ## Release Posture
 
-`v0.11.0` is the current source tag, at
-`19db33f6459b32cbb27ccbd37e88444e31bfe07b`. See the
-[0.11.0 release notes](docs/releases/0.11.0.md). Releases are
+`v0.11.1` is the current source tag, at
+`b16760621a95578aa208ea399d39218304db1c61`. See the
+[0.11.1 release notes](docs/releases/0.11.1.md). Releases are
 distributed as annotated Git tags from the
 [canonical repository](https://github.com/inflatable-cookie/swallowtail).
 There is no crates.io publication, GitHub Release object, binary bundle, or
 installer in this release line.
 
-The [0.11.1 candidate](docs/releases/0.11.1.md) has 17 packages sharing that
-version. They require Rust `1.97.1` and provide the same 16 production routes
-as the current tag:
+The `0.11.1` release has 17 packages sharing that version. They require Rust
+`1.97.1` and provide the same 16 production routes as `v0.11.0`:
 five specialised routes, ten generic ACP descriptors and one
 OpenAI-compatible chat route.
 
@@ -54,8 +53,6 @@ management, and other portable features without hiding route differences.
 ## Install From The Source Tag
 
 Use the same Git URL and exact tag for every direct Swallowtail dependency.
-
-The example uses the pending `v0.11.1` tag. Use `v0.11.0` until it is available.
 
 <!-- source-install:start -->
 ```toml

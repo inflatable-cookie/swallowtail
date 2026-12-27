@@ -80,6 +80,10 @@ pub use chatgpt_preflight::{
 };
 pub use exec::{CodexExecDriver, codex_exec_descriptor};
 pub use model_verbosity::CodexModelVerbosity;
+pub use native_command_approval::{
+    CODEX_NATIVE_COMMAND_DECISION_ACCEPT, CODEX_NATIVE_COMMAND_DECISION_CANCEL,
+    CODEX_NATIVE_COMMAND_DECISION_DECLINE,
+};
 pub use native_sign_in::{CodexSignedInAuthEvidence, CodexSignedInTrustedProjectSessionHandle};
 pub use prepared::{
     CodexPreparationInput, CodexPreparationProbe, CodexPreparedDriver, CodexPreparedIntegration,
@@ -105,6 +109,6 @@ pub use selection::{
 };
 pub use session_access::{
     codex_approval_request_extension, codex_bounded_workspace_access_policy,
-    codex_bounded_workspace_capability, codex_provider_request_extensions,
-    codex_user_input_request_extension,
+    codex_bounded_workspace_capability, codex_native_command_approval_extension,
+    codex_provider_request_extensions, codex_user_input_request_extension,
 };

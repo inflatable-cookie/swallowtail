@@ -8,14 +8,16 @@
     reason = "examples are illustrative programs, not documented API"
 )]
 use swallowtail_adapter_codex::{
-    CodexAccountFingerprint, CodexExecProfileInput, CodexModelSelection, CodexPreparationInput,
-    CodexPreparationProbe, CodexPreparedArchive, CodexPreparedCatalogue, CodexPreparedDelete,
-    CodexPreparedDriver, CodexPreparedExec, CodexPreparedIntegration, CodexPreparedRestore,
-    CodexPreparedSession, CodexPreparedSessionCatalogue, CodexPreparedSessionImport,
+    CODEX_NATIVE_COMMAND_DECISION_DECLINE, CodexAccountFingerprint, CodexExecProfileInput,
+    CodexModelSelection, CodexPreparationInput, CodexPreparationProbe, CodexPreparedArchive,
+    CodexPreparedCatalogue, CodexPreparedDelete, CodexPreparedDriver, CodexPreparedExec,
+    CodexPreparedIntegration, CodexPreparedRestore, CodexPreparedSession,
+    CodexPreparedSessionCatalogue, CodexPreparedSessionImport,
     CodexPreparedSignedInTrustedProjectSession, CodexPreparedTrustedProjectSession,
     CodexSessionCatalogueInput, CodexSessionManagementInput, CodexSessionProfileInput,
     CodexSignedInAuthEvidence, CodexSignedInTrustedProjectSessionHandle,
-    codex_chatgpt_subscription_access_profile, prepare_codex,
+    codex_chatgpt_subscription_access_profile, codex_native_command_approval_extension,
+    prepare_codex,
 };
 use swallowtail_core::{
     AccessStatus, ConfiguredInstanceId, ExecutionHostId, ExternalNetworkPolicy,
@@ -23,8 +25,8 @@ use swallowtail_core::{
     ModelRouteRevision, ProviderApprovalPolicy, ProviderSessionCatalogueBounds,
 };
 use swallowtail_runtime::{
-    CallbackPayload, CallbackRequest, CallbackResponse, CallbackResult, Deadline,
-    DiscoveryCancellation, EnvironmentRef, HostServices, InstalledExecutableTarget,
+    CallbackPayload, CallbackRequest, CallbackRequestKind, CallbackResponse, CallbackResult,
+    Deadline, DiscoveryCancellation, EnvironmentRef, HostServices, InstalledExecutableTarget,
     InteractiveSessionHandle, LoadedSession, OperationContent, PreparationFailure,
     PreparedAccessEvidence, ProviderSessionCandidate, ProviderSessionCatalogueId,
     ProviderSessionCatalogueOutcome, ProviderSessionImportOutcome,
@@ -148,14 +150,20 @@ async fn resume_signed_in_native_project(
 }
 
 // Call after displaying the provider's command and receiving a decline.
-fn decline_native_command(request: &CallbackRequest) -> CallbackResponse {
-    CallbackResponse::for_request(
+fn decline_native_command(request: &CallbackRequest) -> Option<CallbackResponse> {
+    let CallbackRequestKind::Extension(extension) = request.kind() else {
+        return None;
+    };
+    if extension.namespace() != &codex_native_command_approval_extension() {
+        return None;
+    }
+    let payload = serde_json::json!({ "decision": CODEX_NATIVE_COMMAND_DECISION_DECLINE })
+        .to_string()
+        .into_bytes();
+    Some(CallbackResponse::for_request(
         request,
-        CallbackResult::Success(
-            CallbackPayload::new(br#"{"decision":"decline"}"#.to_vec(), 64)
-                .expect("bounded static decision"),
-        ),
-    )
+        CallbackResult::Success(CallbackPayload::new(payload, 64).expect("bounded decision")),
+    ))
 }
 
 fn prepare_thread_catalogue(

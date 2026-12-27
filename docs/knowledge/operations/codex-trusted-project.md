@@ -52,14 +52,26 @@ The native posture can retain `Never` or explicitly select
 the granular sandbox, rules, skill, permission and MCP approval categories.
 The pinned command policy can still offer review for a dangerous command under
 its current permissions. The adapter accepts only the initial local command
-callback at the checkout cwd. The command is the provider's display text.
-The decision covers the pending callback once. It carries no immutable
-executor digest or sandbox attestation. A new retry approval ID, additional
-permissions, managed network context, a policy amendment, an ambiguous
-command or a session grant remains outside the exchange. The file request
-supplies no patch body or effective policy and stays closed. Ordinary native
-patches follow the effective launch policy. A denial of a callback cannot
-undo effects that occurred before the request.
+callback at the checkout cwd. Consumers match the callback through the public
+`codex_native_command_approval_extension()` accessor (sourced from the single
+internal `native_command_approval::namespace()` definition) and answer using
+the public `CODEX_NATIVE_COMMAND_DECISION_ACCEPT`,
+`CODEX_NATIVE_COMMAND_DECISION_DECLINE`, and
+`CODEX_NATIVE_COMMAND_DECISION_CANCEL` constants rather than copying protocol
+literals. Those public items add no protocol, authority, or wire change, keep
+internal approval helpers private, and leave
+`codex_provider_request_extensions()`,
+`codex_bounded_workspace_access_policy()`, first-party managed login, MP-06
+refusal, unknown metering, unverified continuity, native trust, and all
+defaults unchanged. They cover initial local command decisions only, not
+general per-command prompting or privilege escalation. The command is the
+provider's display text. The decision covers the pending callback once. It
+carries no immutable executor digest or sandbox attestation. A new retry
+approval ID, additional permissions, managed network context, a policy
+amendment, an ambiguous command or a session grant remains outside the
+exchange. The file request supplies no patch body or effective policy and stays
+closed. Ordinary native patches follow the effective launch policy. A denial
+of a callback cannot undo effects that occurred before the request.
 
 [Research 515](../../research/515-codex-native-workspace-context.md) records
 the pinned discovery observations and the command, patch and retry source
@@ -138,6 +150,20 @@ owns the upstream evidence and the read-only preflight boundary, which continues
 to return `Unverified` with zero thread or turn effects.
 
 ## Executable evidence
+
+The [external-consumer native command approval fixture](../../../crates/swallowtail-adapter-codex/tests/app_server_native_command_approval.rs)
+runs in the integration test binary using only the public crate API against an
+owned scripted `0.179.0` peer. It matches callbacks via
+`codex_native_command_approval_extension()` and responds using
+`CODEX_NATIVE_COMMAND_DECISION_ACCEPT`,
+`CODEX_NATIVE_COMMAND_DECISION_DECLINE`, and
+`CODEX_NATIVE_COMMAND_DECISION_CANCEL` without copying protocol literals, while
+keeping `codex_provider_request_extensions()` and bounded-workspace policy
+unchanged. It exercises exact typed request IDs (signed integer and text),
+denial without side effect, cancel as an offered decision and via turn
+interruption, unoffered and malformed decisions, duplicate/stale/foreign
+responses, resolution via `serverRequest/resolved`, and retry refusal when
+`approvalId` is present.
 
 The [signed-in native session fixture](../../../crates/swallowtail-adapter-codex/tests/workspace_discovery/native_signed_in_session.rs)
 exercises the public `prepare_signed_in_trusted_project_session` path through

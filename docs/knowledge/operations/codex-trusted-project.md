@@ -149,6 +149,50 @@ that binding. The [MP-06 contract](../contracts/013-interactive-session-access-p
 owns the upstream evidence and the read-only preflight boundary, which continues
 to return `Unverified` with zero thread or turn effects.
 
+## Explicit signed-in read-only project
+
+On exact app-server **0.179.0**, choose
+`prepare_signed_in_read_only_trusted_project_session(input)` to use that
+same existing managed sign-in with native project context and a read-only
+intended resource. The immutable plan and request bind `ResourceAccess::Read`,
+`AmbientHost`, `Ambient`, and `Never` approval with all callbacks rejected.
+The driver requires an exact read-only filesystem lease for the canonical
+checkout. Open and replay-free resume send `read-only`, `never` and the sole
+workspace root. They refuse mismatched roots, sandbox, approval policy,
+reviewer, or any reported permission profile other than the built-in
+`:read-only`. The legacy sandbox can omit its default-false `networkAccess`.
+Each turn, including after resume and cancellation, rechecks config and
+account evidence and explicitly selects the same local root, `never` and
+`readOnly` with tool network disabled. The issued attachment binding is
+mode-specific. Neither mode can resume the other's attachment.
+
+The read-only mode refuses observable inherited write or escalation settings,
+custom permission profiles, and enabled hooks, apps, plugins, shell snapshots
+or MCP servers. The 0.179.0 configuration check also inspects top-level
+settings independently from the feature flags. It rejects configured Code
+Mode, hooks, apps, automatic review, alternate execution hosts or interactive
+computer tools, enabled login shells or unified-exec overrides, and a
+reviewer other than the user. It accepts native instructions and skills under the
+reviewed launch. The adapter declares no consumer tools and supplies no file,
+command, permission, or escalation grant. A forbidden provider callback
+fails the exchange closed. Use the existing signed-in workspace-write
+preparation with `ConsumerMediated` for direct edits and the initial local
+command exchange. The native account gate applies to interactive attachments
+only. History and reconciliation inspect provider-owned thread state under
+their own existing plans and dispatch no native account checks.
+
+The lease and policy exchange describe adapter authority and Codex
+configuration. The host must review the launch and exclude native allow
+rules and other ambient execution paths that can write outside the selected
+policy. In 0.179.0 a native allow rule may select a different executor sandbox
+without requesting approval. `config/read` and the thread policy echo do
+not attest the loaded rules or the executor's permissions on each action.
+Keep this selection closed for launches whose ambient write authority cannot
+be ruled out. A consumer requiring enforced read-only filesystem isolation
+needs independent host containment and evidence of descendant enforcement
+under Contract 017. Managed sign-in, provider state, and network remain
+ambient host authority. The stricter MP-06 route still returns `Unverified`.
+
 ## Executable evidence
 
 The [external-consumer native command approval fixture](../../../crates/swallowtail-adapter-codex/tests/app_server_native_command_approval.rs)
@@ -182,6 +226,18 @@ while-pending `account/updated` and `model/rerouted` grant expiration,
 redaction, and joined cleanup. This scripted proof stays distinct from both
 offline native startup and live provider activation; it performs no live login,
 no real account call, and establishes no Codex executor or billing behavior.
+
+The [signed-in read-only fixture](../../../crates/swallowtail-adapter-codex/tests/workspace_discovery/native_signed_in_read_only.rs)
+uses the public preparation with an owned scripted peer. It checks the
+read-only lease, local workspace and sandbox, normal reads, cancellation
+and reuse, replay-free resume, cross-mode refusal, top-level and feature-flag
+config drift, policy drift,
+and rejection of file, command, permission and consumer-tool requests.
+The signed-in workspace-write control checks mediated approval and denial
+and observes a provider file-change event after a scripted edit. The
+0.179.0 Darwin arm64 artifact matching Research 515 generated the JSON
+schema used to check the read-only wire fields. The artifact ran offline
+for schema extraction. This supplies no native turn-execution evidence.
 
 The [sign-in fixture](../../../crates/swallowtail-adapter-codex/tests/workspace_discovery/native_sign_in.rs)
 uses synthetic `0.179.0` replies through public preparation. A managed

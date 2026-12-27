@@ -194,14 +194,33 @@ Choose `prepare_trusted_project_session(input, approval)` on the exact
 qualified **0.179.0** app-server with local unauthenticated access, or
 explicitly opt into `prepare_signed_in_trusted_project_session(input, approval)`
 with `codex_chatgpt_subscription_access_profile` for an existing first-party
-Codex-managed ChatGPT login. Startup requires unmasked account and auth-status
-observations from Codex (plus first-party `config/read` provider/endpoint
+Codex-managed ChatGPT login and a read-write project. For a signed-in
+read-only project, select
+`prepare_signed_in_read_only_trusted_project_session(input)` with the same
+access profile and a host-approved read-only filesystem lease. Startup
+requires unmasked account and auth-status observations from Codex (plus
+first-party `config/read` provider/endpoint
 checks on the signed-in path, rechecked before open, resume, and every turn
-dispatch). Approve a stable canonical checkout through the host's read-write
+dispatch). Approve a stable canonical checkout through the host's
 working-resource service. Review user, project and managed settings, including
 hooks, native extensions and command rules, before launch. Codex uses its own
 project instructions and skills in that checkout. The expanded plan records
 ambient configuration and host authority. [Native posture and evidence](../knowledge/operations/codex-trusted-project.md)
+
+For the signed-in read-only posture, the launch must report
+`sandbox_mode = "read-only"`, `approval_policy = "never"`, and disabled
+`web_search`. Use a launch with hooks, apps, plugins, remote plugins, shell
+snapshots, Code Mode, permission escalation features and MCP servers disabled.
+Leave login shells and experimental runner overrides disabled, use the user
+reviewer or the default, and leave custom permission profiles, automatic
+review, alternate execution hosts, interactive computer tools, notifications,
+additional writable roots and tool network exceptions unconfigured. The
+adapter checks these settings again before each turn and
+rejects callbacks that ask to write, escalate or invoke a consumer tool.
+Native allow rules and other ambient execution paths must already be ruled
+out by the host. Keep the selection unavailable for unreviewed launches.
+The policy echo describes Codex's configured sandbox. Filesystem
+containment requires independent host evidence. [Read-only project contract](../knowledge/operations/codex-trusted-project.md#explicit-signed-in-read-only-project)
 
 On the ordinary signed-in path, `open_session` and `resume_session` return
 `CodexSignedInTrustedProjectSessionHandle`. Inspect `auth_evidence()`
@@ -216,8 +235,10 @@ Any observable config, auth, account, workspace, root, or model drift before
 open, resume, or dispatch — or `account/updated` / `model/rerouted` while a
 turn or approval is pending — fails closed and expires pending grants.
 
-Pass `ProviderApprovalPolicy::Never` for an ordinary native session.
-`ConsumerMediated` exposes initial local command callbacks matched through
+The read-only posture fixes `ProviderApprovalPolicy::Never`. For an Allow
+edits selection with initial local command callbacks, pass
+`ProviderApprovalPolicy::ConsumerMediated` to the read-write preparation and
+match callbacks through
 `codex_native_command_approval_extension()`. Display the command as
 provider-supplied text alongside the checkout and the ambient authority
 disclosure. Use only a decision offered in the callback, referencing

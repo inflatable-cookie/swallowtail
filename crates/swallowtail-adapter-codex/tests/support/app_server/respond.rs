@@ -73,6 +73,15 @@ fn respond(&self, message: &serde_json::Value) {
                     "userAgent": "fixture"
                 }
             })),
+            ("account/read", Some(id)) if matches!(self.mode, AppServerMode::ThreadCatalogue(_)) => {
+                self.state.push(serde_json::json!({
+                    "id": id,
+                    "result": {
+                        "account": {"type": "chatgpt", "email": "fixture@example.invalid", "planType": "plus"},
+                        "requiresOpenaiAuth": true
+                    }
+                }));
+            }
             ("model/list", Some(id)) => {
                 if matches!(self.mode, AppServerMode::HoldCatalog) {
                     return;

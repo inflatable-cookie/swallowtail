@@ -30,6 +30,9 @@ use swallowtail_runtime::{
 };
 use swallowtail_testkit::{FakeTaskService, ScriptedProcess, ScriptedProcessService};
 
+#[path = "native_signed_in_read_only.rs"]
+mod read_only;
+
 const CHECK: &str = "/usr/bin/touch checked";
 const RESUME_CHECK: &str = "/usr/bin/touch resumed-checked";
 const FIRST: &str = "# Signed-in native draft\n";
@@ -222,6 +225,24 @@ fn signed_in_native_project_public_session_journey() {
             cross_posture.diagnostic().code(),
             "swallowtail.codex.app_server.resume_binding_mismatch"
         );
+        let read_only = integration
+            .prepare_signed_in_read_only_trusted_project_session(profile_input(&fixture, false))
+            .unwrap();
+        let wrong_mode = read_only
+            .resume_session(
+                RequestId::new("signed-in-writable-binding").unwrap(),
+                binding.clone(),
+                evidence.fingerprint().clone(),
+                services.clone(),
+            )
+            .unwrap()
+            .await
+            .err()
+            .unwrap();
+        assert_eq!(
+            wrong_mode.diagnostic().code(),
+            "swallowtail.codex.app_server.resume_binding_mismatch"
+        );
         assert_eq!(processes.start_count(), 3);
 
         // Turn 1: direct draft using native project context.
@@ -321,10 +342,13 @@ fn signed_in_native_project_public_session_journey() {
             .start_turn(turn_request("revise"), services.clone())
             .await
             .unwrap();
-        assert_eq!(
-            settle(revise_turn).await.0.status(),
-            &TerminalStatus::Completed
-        );
+        let (outcome, events) = settle(revise_turn).await;
+        assert_eq!(outcome.status(), &TerminalStatus::Completed);
+        assert!(events.iter().any(|event| matches!(
+            event.kind(),
+            swallowtail_runtime::RuntimeEventKind::Activity(activity)
+                if activity.kind().class() == swallowtail_core::ActivityKindClass::FileChange
+        )));
         assert_eq!(fs::read_to_string(&draft).unwrap(), REVISION);
 
         // Turn 5: interrupt while a command approval is pending expires the grant.
@@ -1507,6 +1531,16 @@ fn signed_in_journey_peer(fixture: &Fixture, resume: bool) -> ScriptedProcess {
                         );
                         let text = if turn == "draft" { FIRST } else { REVISION };
                         fs::write(root.join(DRAFT), text).unwrap();
+                        peer::push(
+                            process,
+                            json!({
+                                "method": "item/completed",
+                                "params": {"threadId": THREAD, "turnId": turn, "item": {
+                                    "id": "draft-change", "type": "fileChange", "status": "completed",
+                                    "changes": [{"path": DRAFT, "kind": "update", "diff": "@@ -1 +1 @@"}]
+                                }}
+                            }),
+                        );
                         peer::finish(process, turn, text);
                     }
                     "deny" | "approve" | "interrupt" | "resume-approve" => {

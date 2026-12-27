@@ -224,7 +224,6 @@ impl InteractiveSessionHandle for CodexSignedInTrustedProjectSessionHandle {
 /// ordinary signed-in native Codex session.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct SignedInTurnGuard {
-    pub(crate) root: String,
     pub(crate) fingerprint: CodexAccountFingerprint,
     pub(crate) plan: CodexAccountPlan,
 }
@@ -243,9 +242,10 @@ pub(crate) fn is_ordinary_signed_in_profile(profile: &AccessProfile) -> bool {
 /// ChatGPT auth observations before open, resume, or turn dispatch.
 pub(crate) async fn verify_ordinary_signed_in_account(
     connection: &RpcConnection,
-    root: &str,
+    access: &crate::session_access::CodexSessionAccess,
     expected: Option<(&CodexAccountFingerprint, Option<CodexAccountPlan>)>,
 ) -> Result<(VerifiedAccountObservation, AccountUpdateSnapshot), RuntimeFailure> {
+    let root = access.signed_in_verification_root()?;
     let mut prior_user_digest: Option<[u8; 32]> = None;
     let mut prior_workspace_fingerprint: Option<CodexAccountFingerprint> = None;
 
@@ -275,6 +275,9 @@ pub(crate) async fn verify_ordinary_signed_in_account(
                 stage: "config/read",
             })
         })?;
+        if access.is_read_only_trusted_project() {
+            verify_read_only_native_config(&config_raw["config"])?;
+        }
 
         let auth_raw = connection
             .request(
@@ -380,6 +383,67 @@ pub(crate) async fn verify_ordinary_signed_in_account(
     Err(refusal_failure(&CodexPreflightRefusal::AccountChanged {
         detail: "account/updated workspaceRoutingReady exceeded re-verification bound",
     }))
+}
+
+fn verify_read_only_native_config(config: &Value) -> Result<(), RuntimeFailure> {
+    let features = &config["features"];
+    let writable = &config["sandbox_workspace_write"];
+    let reviewer = &config["approvals_reviewer"];
+    if config["sandbox_mode"] == "read-only"
+        && config["approval_policy"] == "never"
+        && config["web_search"] == "disabled"
+        && (reviewer.is_null() || reviewer == "user")
+        && config["allow_login_shell"] == false
+        && (config["experimental_use_unified_exec_tool"].is_null()
+            || config["experimental_use_unified_exec_tool"] == false)
+        && [
+            "apps",
+            "auto_review",
+            "browser_use",
+            "code_mode",
+            "computer_use",
+            "default_permissions",
+            "desktop",
+            "hooks",
+            "notify",
+            "orchestrator",
+            "permissions",
+        ]
+        .iter()
+        .all(|key| config[*key].is_null())
+        && (writable.is_null()
+            || (writable.is_object()
+                && (writable["network_access"].is_null() || writable["network_access"] == false)
+                && (writable["writable_roots"].is_null()
+                    || writable["writable_roots"] == json!([]))))
+        && [
+            "hooks",
+            "apps",
+            "plugins",
+            "remote_plugin",
+            "shell_snapshot",
+        ]
+        .iter()
+        .all(|name| features[*name] == false)
+        && [
+            "shell_snapshot_v2",
+            "code_mode",
+            "exec_permission_approvals",
+            "request_permissions_tool",
+        ]
+        .iter()
+        .all(|name| features[*name].is_null() || features[*name] == false)
+        && config["mcp_servers"]
+            .as_object()
+            .is_some_and(|servers| servers.values().all(|server| server["enabled"] == false))
+    {
+        Ok(())
+    } else {
+        Err(failure(
+            "swallowtail.codex.app_server.trusted_project_config_unsafe",
+            "Codex ambient configuration does not match the required native read-only settings",
+        ))
+    }
 }
 
 /// Verifies that `thread/start` or `thread/resume` bound first-party OpenAI as

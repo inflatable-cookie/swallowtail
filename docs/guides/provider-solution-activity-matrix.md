@@ -67,6 +67,14 @@ lifecycle, and a session without one reports none. The prepared session has no
 typed activity profile yet, so decide from the selection you prepared. See
 [Contract 063](../knowledge/contracts/063-registered-tool-operation-bridge.md#registered-tool-activity-ownership--2026-12-27).
 
+The Codex app-server interactive row includes native project sessions on exact
+`0.179.0`. The managed sign-in read-only posture rejects all callbacks.
+The read-write posture with `ConsumerMediated` exposes initial local command
+requests, and provider-reported file-change activity can prompt a workspace
+refresh. Read the terminal outcome and refresh through the host to verify
+what changed. The file-change observation supplies provider display evidence.
+[Native project evidence](../knowledge/operations/codex-trusted-project.md#executable-evidence)
+
 ## Activity And Content Values
 
 `activity_profile` uses:

@@ -17,8 +17,9 @@ use crate::registered_tools::CodexRegisteredToolBinding;
 use crate::{CodexPreparedDriver, CodexPreparedIntegration, codex_bounded_workspace_capability};
 use swallowtail_core::Diagnostic;
 use swallowtail_core::{
-    Capability, CapabilityProfile, CapabilityRequirement, DriverRole, HarnessConfigurationPosture,
-    HostServiceKind, OperationShape, ProviderApprovalPolicy, SessionProviderStatePolicy,
+    Capability, CapabilityConstraint, CapabilityProfile, CapabilityRequirement, DriverRole,
+    HarnessConfigurationPosture, HostServiceKind, OperationShape, ProviderApprovalPolicy,
+    ResourceAccess, ResourceRepresentation, SessionProviderStatePolicy,
 };
 use swallowtail_runtime::{
     OpenSessionRequest, PreparationFailure, PreparationStage, ResolvedSkillBundle, RuntimeFailure,
@@ -43,7 +44,7 @@ struct SessionPreparation {
 enum SessionPosture {
     Standard(CodexPreparedSessionKind),
     Native(ProviderApprovalPolicy),
-    NativeSignedIn(ProviderApprovalPolicy),
+    NativeSignedIn(ResourceAccess, ProviderApprovalPolicy),
 }
 
 pub(super) fn prepare_standard_session(
@@ -78,9 +79,14 @@ pub(super) fn prepare_native_session(
 pub(super) fn prepare_native_signed_in_session(
     prepared: &CodexPreparedIntegration,
     input: CodexSessionProfileInput,
+    resource_access: ResourceAccess,
     approval: ProviderApprovalPolicy,
 ) -> Result<CodexPreparedSignedInTrustedProjectSession, PreparationFailure> {
-    let session = prepare_session(prepared, SessionPosture::NativeSignedIn(approval), input)?;
+    let session = prepare_session(
+        prepared,
+        SessionPosture::NativeSignedIn(resource_access, approval),
+        input,
+    )?;
     Ok(CodexPreparedSignedInTrustedProjectSession {
         evidence: session.evidence,
         request: session.request,
@@ -121,7 +127,7 @@ fn prepare_session(
     } = parts;
     let native = matches!(
         posture,
-        SessionPosture::Native(_) | SessionPosture::NativeSignedIn(_)
+        SessionPosture::Native(_) | SessionPosture::NativeSignedIn(..)
     );
     if matches!(posture, SessionPosture::Native(_))
         && prepared.access_profile().credential_mechanism()
@@ -132,7 +138,7 @@ fn prepare_session(
             "Native trusted project preparation requires local unauthenticated access; MP-06 remains open",
         ));
     }
-    if matches!(posture, SessionPosture::NativeSignedIn(_))
+    if matches!(posture, SessionPosture::NativeSignedIn(..))
         && !crate::native_sign_in::is_ordinary_signed_in_profile(prepared.access_profile())
     {
         return Err(failure(
@@ -192,14 +198,19 @@ fn prepare_session(
         SessionPosture::Standard(kind) => {
             session_capabilities(kind, &options, user_input_exchange)?
         }
-        SessionPosture::Native(approval) | SessionPosture::NativeSignedIn(approval) => (
+        SessionPosture::Native(approval)
+        | SessionPosture::NativeSignedIn(ResourceAccess::ReadWrite, approval) => (
             super::super::session_capabilities::common_session_capabilities(&options)?,
             std::collections::BTreeSet::new(),
             crate::session_access::trusted_project_policy(approval),
         ),
+        SessionPosture::NativeSignedIn(ResourceAccess::Read, _) => (
+            super::super::session_capabilities::common_session_capabilities(&options)?,
+            std::collections::BTreeSet::new(),
+            crate::session_access::read_only_trusted_project_policy(),
+        ),
     };
-    let writable_resource =
-        access_policy.resource_access() == Some(swallowtail_core::ResourceAccess::ReadWrite);
+    let writable_resource = access_policy.resource_access() == Some(ResourceAccess::ReadWrite);
     let activity_profile = app_server_activity_profile(prepared)?;
     capability_requirements.extend([
         CapabilityRequirement::new(Capability::StreamingEvents, []),
@@ -209,6 +220,14 @@ fn prepare_session(
     ]);
     if writable_resource {
         capability_requirements.push(codex_bounded_workspace_capability());
+    } else if native {
+        capability_requirements.push(CapabilityRequirement::new(
+            Capability::WorkingResource,
+            [
+                CapabilityConstraint::ResourceAccess(ResourceAccess::Read),
+                CapabilityConstraint::ResourceRepresentation(ResourceRepresentation::Filesystem),
+            ],
+        ));
     }
     extension_namespaces.extend(
         access_policy
@@ -231,7 +250,7 @@ fn prepare_session(
         HostServiceKind::Time,
         HostServiceKind::Process,
     ];
-    if writable_resource {
+    if writable_resource || native {
         host_services.push(HostServiceKind::WorkingResource);
     }
     let requirements = requirements(

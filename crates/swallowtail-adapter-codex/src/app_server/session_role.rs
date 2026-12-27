@@ -12,7 +12,7 @@ use crate::native_sign_in::{
 };
 use crate::process_close::close_budget;
 use crate::rpc::failure;
-use crate::session_access::{CodexSessionAccess, NativeAuthMode, is_trusted_project};
+use crate::session_access::{CodexSessionAccess, NativeAuthMode};
 use crate::session_input::CodexSessionInput;
 use crate::session_open::PendingSessionOpen;
 use crate::turn_state::validate_exact_turn_observation_version;
@@ -29,8 +29,9 @@ impl CodexAppServerDriver {
         plan: &PreflightPlan,
         access: &swallowtail_core::SessionAccessPolicy,
         options: &swallowtail_runtime::SessionOptions,
+        native_auth: NativeAuthMode,
     ) -> Result<(), RuntimeFailure> {
-        if !is_trusted_project(access) {
+        if !native_auth.admits_trusted_project(access) {
             return Ok(());
         }
         if options.tools().len() != 0
@@ -55,7 +56,12 @@ impl CodexAppServerDriver {
         validate_session_plan_agreement(&plan, request.plan_agreement())?;
         let behavior = self.validate_plan(&plan)?;
         validate_workspace_behavior(&behavior, request.access_policy())?;
-        self.validate_native_options(&plan, request.access_policy(), request.options())?;
+        self.validate_native_options(
+            &plan,
+            request.access_policy(),
+            request.options(),
+            NativeAuthMode::OrdinarySignedIn,
+        )?;
         let session_input = CodexSessionInput::for_open(&plan, request.options(), &services)?;
         let deadline_planned = plan
             .requirements()
@@ -79,10 +85,6 @@ impl CodexAppServerDriver {
             NativeAuthMode::OrdinarySignedIn,
         )
         .await?;
-        let root = access
-            .trusted_root()
-            .ok_or_else(|| unsupported("non-trusted signed-in native session"))?
-            .to_owned();
         let connection = self
             .start_connection(
                 &plan,
@@ -103,7 +105,7 @@ impl CodexAppServerDriver {
             Err(error) => return Err(error.with_cleanup(access.release().await)),
         };
         let (observed, verified_snapshot) =
-            match verify_ordinary_signed_in_account(&connection, &root, None).await {
+            match verify_ordinary_signed_in_account(&connection, &access, None).await {
                 Ok(verified) => verified,
                 Err(error) => {
                     let process_cleanup = cancel_connection(
@@ -119,6 +121,11 @@ impl CodexAppServerDriver {
             };
         let mut params = serde_json::json!({"model": model.as_str()});
         access.apply_thread(&mut params);
+        if access.is_read_only_trusted_project()
+            && let Some(environments) = access.trusted_local_environments()
+        {
+            params["environments"] = environments;
+        }
         session_input.apply_open(&mut params);
         let response = connection.request("thread/start", params).await;
         PendingSessionOpen::new(
@@ -145,7 +152,12 @@ impl CodexAppServerDriver {
         validate_session_plan_agreement(&plan, request.plan_agreement())?;
         let behavior = self.validate_plan(&plan)?;
         validate_workspace_behavior(&behavior, request.access_policy())?;
-        self.validate_native_options(&plan, request.access_policy(), request.options())?;
+        self.validate_native_options(
+            &plan,
+            request.access_policy(),
+            request.options(),
+            NativeAuthMode::OrdinarySignedIn,
+        )?;
         self.refuse_registered_continuation()?;
         self.refuse_selected_skill_continuation()?;
         let session_input = CodexSessionInput::for_resume(&plan, request.options(), &services)?;
@@ -182,10 +194,6 @@ impl CodexAppServerDriver {
             NativeAuthMode::OrdinarySignedIn,
         )
         .await?;
-        let root = access
-            .trusted_root()
-            .ok_or_else(|| unsupported("non-trusted signed-in native session"))?
-            .to_owned();
         let exclude_turns = supports_exclude_turns(&plan)?;
         let connection = self
             .start_connection(
@@ -208,7 +216,7 @@ impl CodexAppServerDriver {
         };
         let (observed, verified_snapshot) = match verify_ordinary_signed_in_account(
             &connection,
-            &root,
+            &access,
             Some((&expected_account, None)),
         )
         .await
@@ -277,7 +285,12 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
             validate_session_plan_agreement(&plan, request.plan_agreement())?;
             let behavior = self.validate_plan(&plan)?;
             validate_workspace_behavior(&behavior, request.access_policy())?;
-            self.validate_native_options(&plan, request.access_policy(), request.options())?;
+            self.validate_native_options(
+                &plan,
+                request.access_policy(),
+                request.options(),
+                NativeAuthMode::Unauthenticated,
+            )?;
             if self.trusted_chatgpt_gate.is_some() {
                 validate_exact_preflight_version(&plan)?;
             }
@@ -406,7 +419,12 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
             require_continuity_capabilities(&plan, Capability::LoadSession)?;
             let behavior = self.validate_plan(&plan)?;
             validate_workspace_behavior(&behavior, request.access_policy())?;
-            self.validate_native_options(&plan, request.access_policy(), request.options())?;
+            self.validate_native_options(
+                &plan,
+                request.access_policy(),
+                request.options(),
+                NativeAuthMode::Unauthenticated,
+            )?;
             if self.trusted_chatgpt_gate.is_some() {
                 validate_exact_preflight_version(&plan)?;
             }
@@ -548,7 +566,12 @@ impl InteractiveSessionDriver for CodexAppServerDriver {
             validate_session_plan_agreement(&plan, request.plan_agreement())?;
             let behavior = self.validate_plan(&plan)?;
             validate_workspace_behavior(&behavior, request.access_policy())?;
-            self.validate_native_options(&plan, request.access_policy(), request.options())?;
+            self.validate_native_options(
+                &plan,
+                request.access_policy(),
+                request.options(),
+                NativeAuthMode::Unauthenticated,
+            )?;
             if self.trusted_chatgpt_gate.is_some() {
                 validate_exact_preflight_version(&plan)?;
             }

@@ -47,6 +47,71 @@ fn forbidden_control_methods(methods: &[String]) -> bool {
 }
 
 #[test]
+fn local_unauthenticated_history_and_reconciliation_skip_native_account_checks() {
+    use swallowtail_core::{CredentialMechanism, EndpointAudience, EntitlementMetering};
+
+    let recording = RecordingHostServices::default();
+    let profile = AccessProfile::new(
+        AccessProfileId::new("fixture.local").unwrap(),
+        CredentialMechanism::LocalUnauthenticated,
+        EntitlementMetering::LocalCompute,
+        EndpointAudience::new("fixture-peer").unwrap(),
+        SupportAuthority::IntegrationMaintainerSupported,
+    );
+    let app = prepared_on_host_with_access(
+        CodexPreparedDriver::AppServer,
+        "0.179.0",
+        &recording,
+        true,
+        ExecutionHostId::new("host.local").unwrap(),
+        profile,
+    );
+    let binding = history_binding(&app);
+    let history = app
+        .prepare_session_history(history_input("local", binding.clone(), 2, 8))
+        .expect("local history prepares");
+    let (process, state) = ScriptedAppServer::new(AppServerMode::ThreadCatalogue(
+        ThreadCatalogueMode::Available,
+    ));
+    let result = block_on(history.page_history(host_services_with(
+        process,
+        &recording,
+        [HostServiceKind::WorkingResource],
+    )));
+    assert_eq!(state.methods(), ["initialize", "initialized", "thread/read"]);
+    assert_eq!(result.expect("local history succeeds").fetched_count(), 2);
+
+    let reconciliation = app
+        .prepare_session_reconciliation(
+            CodexSessionReconciliationInput::new(
+                RequestId::new("local-reconciliation").unwrap(),
+                model(),
+                binding,
+                RuntimeTurnId::new("runtime-turn-2").unwrap(),
+                ProviderSessionReconciliationBounds::new(
+                    NonZeroU32::new(8).unwrap(),
+                    NonZeroU64::new(4096).unwrap(),
+                ),
+            )
+            .with_provider_turn_ref(swallowtail_core::TurnRef::new("turn-2").unwrap()),
+        )
+        .expect("local reconciliation prepares");
+    let (process, state) = ScriptedAppServer::new(AppServerMode::ThreadCatalogue(
+        ThreadCatalogueMode::Available,
+    ));
+    let result = block_on(reconciliation.reconcile(host_services_with(
+        process,
+        &recording,
+        [HostServiceKind::WorkingResource],
+    )));
+    assert_eq!(state.methods(), ["initialize", "initialized", "thread/read"]);
+    assert_eq!(
+        result.expect("local reconciliation succeeds").state(),
+        swallowtail_runtime::InterruptedTurnState::Completed
+    );
+}
+
+#[test]
 fn newest_first_history_pages_over_thread_read_without_control_dispatch() {
     let recording = RecordingHostServices::default();
     let prepared_app = prepared(CodexPreparedDriver::AppServer, "0.146.0", &recording, true);

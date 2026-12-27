@@ -86,7 +86,7 @@ impl InteractiveSessionHandle for CodexSessionHandle {
                 }
                 let (_observed, verified_snapshot) = verify_ordinary_signed_in_account(
                     &self.connection,
-                    &guard.root,
+                    &self.access,
                     Some((&guard.fingerprint, Some(guard.plan))),
                 )
                 .await?;
@@ -173,18 +173,18 @@ impl InteractiveSessionHandle for CodexSessionHandle {
                     .expect("static turn/start parameters are an object")
                     .insert("collaborationMode".to_owned(), mode.clone());
             }
-            if let Some(root) = self.access.trusted_root() {
-                params["environments"] = serde_json::json!([{
-                    "environmentId": "local",
-                    "cwd": root,
-                    "runtimeWorkspaceRoots": [root]
-                }]);
+            if let Some(environments) = self.access.trusted_local_environments() {
+                params["environments"] = environments;
             }
             if let Some(policy) = &self.runtime.turn_sandbox_policy {
                 params
                     .as_object_mut()
                     .expect("static turn/start parameters are an object")
                     .insert("sandboxPolicy".to_owned(), policy.clone());
+            }
+            if self.access.is_read_only_trusted_project() {
+                params["approvalPolicy"] = serde_json::json!("never");
+                params["approvalsReviewer"] = serde_json::json!("user");
             }
             let response = if self.access.trusted_root().is_some() {
                 self.connection

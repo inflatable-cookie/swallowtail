@@ -7,8 +7,8 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use swallowtail_core::{
-    Capability, CapabilityConstraint, ModelCatalogEntry, ModelId, ModelMetadata, PreflightPlan,
-    ReasoningMetadata, ReasoningMode, SafeDiagnostic,
+    Capability, CapabilityConstraint, ModelCatalogEntry, ModelId, ModelMetadata, OperationShape,
+    PreflightPlan, ReasoningMetadata, ReasoningMode, SafeDiagnostic,
 };
 use swallowtail_runtime::{
     BoxFuture, CleanupOutcome, ControlPriority, Controlled, DeadlineObservation, ExecutableRef,
@@ -142,10 +142,11 @@ impl CodexAppServerDriver {
             .await?;
         let initialize = async {
             connection.initialize(bound.experimental_api).await?;
-            if plan
-                .requirements()
-                .session_access_policy()
-                .is_some_and(crate::session_access::is_trusted_project)
+            if plan.requirements().operation_shape() == OperationShape::InteractiveSession
+                && plan
+                    .requirements()
+                    .session_access_policy()
+                    .is_some_and(crate::session_access::is_writable_trusted_project)
                 && plan.credential_mechanism()
                     == &swallowtail_core::CredentialMechanism::LocalUnauthenticated
             {

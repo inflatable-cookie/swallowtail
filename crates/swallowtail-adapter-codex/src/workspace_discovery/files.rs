@@ -261,8 +261,11 @@ impl WorkspaceFiles {
     }
 }
 
-/// Resolves one link lexically. The caller checks that the result is a
-/// canonical directory inside the root, which refuses chained links.
+/// Resolves one link target lexically. Components are applied in order, so an
+/// intermediate symlink followed by `..` is popped without consulting its
+/// on-disk target. The caller validates only the resulting lexical path under
+/// the root and reads that path through the lease. A provider-reported
+/// canonical path that differs from it is refused separately.
 fn direct_link_target(entry: &Path) -> Result<PathBuf, RuntimeFailure> {
     let link = fs::read_link(entry).map_err(|_| path_refused())?;
     let mut target = if link.is_absolute() {

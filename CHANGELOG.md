@@ -19,8 +19,10 @@ See the [0.11.2 release notes](docs/releases/0.11.2.md) for compatibility, upgra
 - Add opt-in `discover_native_context` and `revalidate_native_context` to
   signed-in Codex trusted-project sessions on app-server `0.179.0` and Unix
   hosts. Both modes match reported root instructions and caller-selected
-  skills against leased files. Outside instruction provenance and model skill
-  invocation remain unverified.
+  skills against leased files. The evidence withholds the path of a reported
+  outside instruction file and leaves its provenance and model skill
+  invocation unverified. Regression coverage pins refusal when a reported
+  skill path differs from the checkout link's lexical target.
 
 ## [0.11.1] - 2026-12-27
 

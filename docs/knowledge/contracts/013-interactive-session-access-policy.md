@@ -502,15 +502,20 @@ ambient launch, so the evidence makes a narrower claim:
 
 - Reuse the leased file capture, canonical descriptor, reference, metadata
   and invalidation rules above. The cwd is the leased checkout root.
-- Accept any direct link from `.agents/skills/<name>` to a canonical skill
-  directory inside the checkout. Refuse chained, escaped and linked targets.
+- Accept one link from `.agents/skills/<name>` whose lexical target is a
+  directory inside the checkout, and read only that lexical path. The
+  provider-reported path must match it, so a chained link whose on-disk
+  resolution differs is refused by that comparison. Refuse escaped or
+  unverifiable targets.
 - Recheck managed sign-in, account identity and mode configuration first.
   Require effective project trust recorded for the exact root, the `.git`
   marker, no fallback instruction names, and an instruction limit that covers
   the captured files. Compare no other ambient setting.
 - Require the thread's reported in-checkout instruction sources to equal the
   captured root chain. Allow one leading `AGENTS.md` or `AGENTS.override.md`
-  source outside the checkout and disclose only that it was observed.
+  source at any absolute path outside the checkout and disclose only that it
+  was observed. The observation withholds its path and does not establish
+  that the file belongs to the user or any other owner.
 - Verify only skills the caller names. Refuse a name that is missing,
   disabled, repeated anywhere in the list, outside repository scope, or
   reported at another path. Count other rows without naming them.

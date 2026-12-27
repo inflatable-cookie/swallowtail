@@ -101,7 +101,7 @@ approval and sandboxed process lifecycle on Darwin arm64.
 
 Release metadata, dependency topology, and semantic API checks distinguish the
 17-package, 16-route current source from the immutable 17-package, 16-route
-`v0.11.0` and `v0.10.0` tags, the 17-package, 18-route `v0.9.0` tag, the 16-package, 18-route `v0.8.0` tag, the
+`v0.11.1`, `v0.11.0` and `v0.10.0` tags, the 17-package, 18-route `v0.9.0` tag, the 16-package, 18-route `v0.8.0` tag, the
 40-package, 51-route `v0.6.0` tag, the 40-package, 50-route `v0.5.4` tag, the
 47-route `v0.3.3` tag, and the
 30-package `v0.3.2` source.
@@ -112,8 +112,8 @@ tag contents, or evidence.
 
 ## Version And Toolchains
 
-All packages in current source share candidate version `0.11.1`. The latest source tag
-is `v0.11.0`.
+All packages in current source share version `0.11.1`. The latest source tag
+is `v0.11.1`.
 
 - unified MSRV: Rust `1.97.1` for the source after `v0.6.0` (the next
   pre-1.0 minor, `0.7.0`); `v0.2.0` through `v0.6.0` keep Rust `1.95.0`

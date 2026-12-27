@@ -4,6 +4,24 @@ use serde_json::{Value, json};
 use swallowtail_core::ExtensionNamespace;
 use swallowtail_runtime::{CallbackResult, RuntimeFailure};
 
+/// Decision value approving one initial local native command callback.
+///
+/// Covers initial local command decisions only, not general per-command
+/// prompting or privilege escalation.
+pub const CODEX_NATIVE_COMMAND_DECISION_ACCEPT: &str = "accept";
+
+/// Decision value declining one initial local native command callback.
+///
+/// Covers initial local command decisions only, not general per-command
+/// prompting or privilege escalation.
+pub const CODEX_NATIVE_COMMAND_DECISION_DECLINE: &str = "decline";
+
+/// Decision value cancelling one initial local native command callback.
+///
+/// Covers initial local command decisions only, not general per-command
+/// prompting or privilege escalation.
+pub const CODEX_NATIVE_COMMAND_DECISION_CANCEL: &str = "cancel";
+
 #[expect(clippy::expect_used, reason = "static extension namespace")]
 pub(crate) fn namespace() -> ExtensionNamespace {
     ExtensionNamespace::new("codex.app-server/provider-request/native-command-approval-v1")
@@ -45,9 +63,9 @@ pub(crate) struct Decisions {
 impl Decisions {
     fn allows(self, decision: &str) -> bool {
         match decision {
-            "accept" => self.accept,
-            "decline" => self.decline,
-            "cancel" => self.cancel,
+            CODEX_NATIVE_COMMAND_DECISION_ACCEPT => self.accept,
+            CODEX_NATIVE_COMMAND_DECISION_DECLINE => self.decline,
+            CODEX_NATIVE_COMMAND_DECISION_CANCEL => self.cancel,
             _ => false,
         }
     }
@@ -86,14 +104,18 @@ pub(crate) fn project<'a>(
         .ok_or_else(unsupported)?;
     let offered = |decision: &str| choices.iter().any(|choice| choice == decision);
     let decisions = Decisions {
-        accept: offered("accept"),
-        decline: offered("decline"),
-        cancel: offered("cancel"),
+        accept: offered(CODEX_NATIVE_COMMAND_DECISION_ACCEPT),
+        decline: offered(CODEX_NATIVE_COMMAND_DECISION_DECLINE),
+        cancel: offered(CODEX_NATIVE_COMMAND_DECISION_CANCEL),
     };
-    let allowed = ["accept", "decline", "cancel"]
-        .into_iter()
-        .filter(|value| decisions.allows(value))
-        .collect::<Vec<_>>();
+    let allowed = [
+        CODEX_NATIVE_COMMAND_DECISION_ACCEPT,
+        CODEX_NATIVE_COMMAND_DECISION_DECLINE,
+        CODEX_NATIVE_COMMAND_DECISION_CANCEL,
+    ]
+    .into_iter()
+    .filter(|value| decisions.allows(value))
+    .collect::<Vec<_>>();
     if allowed.is_empty() {
         return Err(unsupported());
     }

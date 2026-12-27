@@ -34,6 +34,18 @@ pub fn codex_user_input_request_extension() -> ExtensionNamespace {
 }
 
 #[must_use]
+/// Returns the extension namespace for Codex initial local native command
+/// approval callbacks.
+///
+/// This covers initial local command decisions only, not general per-command
+/// prompting or privilege escalation. It is intentionally excluded from
+/// [`codex_provider_request_extensions`] and
+/// [`codex_bounded_workspace_access_policy`].
+pub fn codex_native_command_approval_extension() -> ExtensionNamespace {
+    crate::native_command_approval::namespace()
+}
+
+#[must_use]
 /// Returns the namespaces for Codex approval observation and typed user input.
 pub fn codex_provider_request_extensions() -> [ExtensionNamespace; 2] {
     [

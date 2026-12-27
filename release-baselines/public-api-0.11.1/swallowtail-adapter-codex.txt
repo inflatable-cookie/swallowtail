@@ -417,6 +417,9 @@ pub const swallowtail_adapter_codex::CODEX_CHATGPT_SUBSCRIPTION_AUDIENCE: &str
 pub const swallowtail_adapter_codex::CODEX_CLI_AXIS: &str
 pub const swallowtail_adapter_codex::CODEX_EXEC_BASELINE_VERSION: &str
 pub const swallowtail_adapter_codex::CODEX_LATEST_QUALIFIED_VERSION: &str
+pub const swallowtail_adapter_codex::CODEX_NATIVE_COMMAND_DECISION_ACCEPT: &str
+pub const swallowtail_adapter_codex::CODEX_NATIVE_COMMAND_DECISION_CANCEL: &str
+pub const swallowtail_adapter_codex::CODEX_NATIVE_COMMAND_DECISION_DECLINE: &str
 pub const swallowtail_adapter_codex::CODEX_REGISTERED_TOOL_NAME_SEPARATOR: &str
 pub const swallowtail_adapter_codex::CODEX_REGISTERED_TOOL_ROUTE: swallowtail_runtime::consumer_route_projection::registered_capability::RegisteredToolQualifiedRoute
 pub fn swallowtail_adapter_codex::codex_app_server_addable_route_descriptor(&swallowtail_runtime::host_registry::HostServices) -> swallowtail_core::connection_lifecycle::descriptor::AddableRouteDescriptor
@@ -430,6 +433,7 @@ pub fn swallowtail_adapter_codex::codex_chatgpt_subscription_access_profile(swal
 pub fn swallowtail_adapter_codex::codex_cli_binding(&str) -> core::option::Option<swallowtail_core::interface_version::InterfaceVersionBinding>
 pub fn swallowtail_adapter_codex::codex_exec_claim() -> swallowtail_core::interface_version::claim::InterfaceCompatibilityClaim
 pub fn swallowtail_adapter_codex::codex_exec_descriptor() -> swallowtail_core::registration::DriverDescriptor
+pub fn swallowtail_adapter_codex::codex_native_command_approval_extension() -> swallowtail_core::event::ExtensionNamespace
 pub fn swallowtail_adapter_codex::codex_provider_request_extensions() -> [swallowtail_core::event::ExtensionNamespace; 2]
 pub fn swallowtail_adapter_codex::codex_user_input_request_extension() -> swallowtail_core::event::ExtensionNamespace
 pub async fn swallowtail_adapter_codex::prepare_codex(swallowtail_adapter_codex::CodexPreparationInput, swallowtail_adapter_codex::CodexPreparationProbe, swallowtail_runtime::host_registry::HostServices) -> core::result::Result<swallowtail_adapter_codex::CodexPreparedIntegration, swallowtail_runtime::preparation::PreparationFailure>

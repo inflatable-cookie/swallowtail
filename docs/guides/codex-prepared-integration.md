@@ -217,13 +217,19 @@ open, resume, or dispatch — or `account/updated` / `model/rerouted` while a
 turn or approval is pending — fails closed and expires pending grants.
 
 Pass `ProviderApprovalPolicy::Never` for an ordinary native session.
-`ConsumerMediated` exposes initial local command callbacks on the
-`codex.app-server/provider-request/native-command-approval-v1` extension.
-Display the command as provider-supplied text alongside the checkout and
-the ambient authority disclosure. Use only a decision offered in the
-callback. Send `{"decision":"accept"}`, `{"decision":"decline"}` or
-`{"decision":"cancel"}` as `CallbackResult::Success` for that live request.
-Native policy can execute a command or edit without issuing a callback.
+`ConsumerMediated` exposes initial local command callbacks matched through
+`codex_native_command_approval_extension()`. Display the command as
+provider-supplied text alongside the checkout and the ambient authority
+disclosure. Use only a decision offered in the callback, referencing
+`CODEX_NATIVE_COMMAND_DECISION_ACCEPT`,
+`CODEX_NATIVE_COMMAND_DECISION_DECLINE`, or
+`CODEX_NATIVE_COMMAND_DECISION_CANCEL` in `{"decision": ...}` as
+`CallbackResult::Success` for that live request instead of copying protocol
+literals. These public items cover initial local command decisions only, not
+general per-command prompting or privilege escalation. They preserve wire
+behavior and leave `codex_provider_request_extensions()` and the bounded
+workspace profile unchanged. Native policy can execute a command or edit without
+issuing a callback.
 
 Render provisional output until terminal settlement. Retain the handle's
 resume binding and use the same prepared posture and stable host resource

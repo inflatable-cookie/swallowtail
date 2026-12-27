@@ -192,9 +192,13 @@ For Codex app-server, the initial exact mapping is:
 The separate [native trusted-project posture](../operations/codex-trusted-project.md)
 binds ambient authority and supports initial local command decisions on exact
 `0.179.0`, including both the local unauthenticated path and the separately
-opted-in ordinary signed-in ChatGPT path approved by Tom on 2026-12-25. The
-bounded approval prohibition below governs both existing provider-enforced
-profiles.
+opted-in ordinary signed-in ChatGPT path approved by Tom on 2026-12-25.
+`swallowtail-adapter-codex` publishes the typed extension namespace accessor
+and decision constants for those initial local decisions only—not general
+per-command prompting or privilege escalation—without adding protocol or
+authority, altering wire behavior, or widening either provider-enforced profile
+or `codex_provider_request_extensions()`. The bounded approval prohibition
+below governs both existing provider-enforced profiles.
 
 Tom's target is trusted repository authoring through both Claude Agent SDK and
 ChatGPT-backed Codex app-server. The Codex profiles above keep approval at

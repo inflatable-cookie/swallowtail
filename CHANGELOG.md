@@ -5,6 +5,23 @@ annotated Git tags from the canonical repository.
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-27
+
+See the [0.11.2 release notes](docs/releases/0.11.2.md) for compatibility, upgrade, and rollback.
+
+### Added
+
+- Export `codex_native_command_approval_extension()` and the accept, decline,
+  and cancel constants for initial local native command approval callbacks.
+- Add `prepare_signed_in_read_only_trusted_project_session` for exact Codex
+  app-server `0.179.0`, with a read-only lease, native read-only policy and
+  mode-bound resume under reviewed ambient host authority.
+- Add opt-in `discover_native_context` and `revalidate_native_context` to
+  signed-in Codex trusted-project sessions on app-server `0.179.0` and Unix
+  hosts. Both modes match reported root instructions and caller-selected
+  skills against leased files. Outside instruction provenance and model skill
+  invocation remain unverified.
+
 ## [0.11.1] - 2026-12-27
 
 See the [0.11.1 release notes](docs/releases/0.11.1.md) for compatibility, upgrade, and rollback.

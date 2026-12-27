@@ -112,7 +112,7 @@ tag contents, or evidence.
 
 ## Version And Toolchains
 
-All packages in current source share version `0.11.1`. The latest source tag
+All packages in current source share version `0.11.2`. The latest source tag
 is `v0.11.1`.
 
 - unified MSRV: Rust `1.97.1` for the source after `v0.6.0` (the next

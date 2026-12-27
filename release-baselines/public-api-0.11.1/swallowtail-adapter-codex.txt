@@ -167,24 +167,6 @@ pub fn swallowtail_adapter_codex::CodexModelCatalogEvidence::supported_efforts(&
 pub struct swallowtail_adapter_codex::CodexModelSelection
 impl swallowtail_adapter_codex::CodexModelSelection
 pub const fn swallowtail_adapter_codex::CodexModelSelection::new(swallowtail_core::runtime_identity::ModelRouteId, swallowtail_core::runtime_identity::ModelRouteRevision, swallowtail_core::model::ModelId) -> Self
-pub struct swallowtail_adapter_codex::CodexNativeDiscoveryEvidence
-impl swallowtail_adapter_codex::CodexNativeDiscoveryEvidence
-pub fn swallowtail_adapter_codex::CodexNativeDiscoveryEvidence::instruction_sources(&self) -> &[std::path::PathBuf]
-pub const fn swallowtail_adapter_codex::CodexNativeDiscoveryEvidence::model_invocation_verified(&self) -> bool
-pub fn swallowtail_adapter_codex::CodexNativeDiscoveryEvidence::outside_instruction_source_observed(&self) -> bool
-pub fn swallowtail_adapter_codex::CodexNativeDiscoveryEvidence::skills(&self) -> &[swallowtail_adapter_codex::CodexNativeSkillEvidence]
-pub fn swallowtail_adapter_codex::CodexNativeDiscoveryEvidence::unselected_skill_count(&self) -> usize
-impl core::fmt::Debug for swallowtail_adapter_codex::CodexNativeDiscoveryEvidence
-pub fn swallowtail_adapter_codex::CodexNativeDiscoveryEvidence::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct swallowtail_adapter_codex::CodexNativeDiscoveryRequest
-impl swallowtail_adapter_codex::CodexNativeDiscoveryRequest
-pub const fn swallowtail_adapter_codex::CodexNativeDiscoveryRequest::new(swallowtail_runtime::time::Deadline) -> Self
-pub fn swallowtail_adapter_codex::CodexNativeDiscoveryRequest::with_skill<P: core::convert::Into<std::path::PathBuf>>(self, impl core::convert::Into<alloc::string::String>, impl core::iter::traits::collect::IntoIterator<Item = P>) -> Self
-pub struct swallowtail_adapter_codex::CodexNativeSkillEvidence
-impl swallowtail_adapter_codex::CodexNativeSkillEvidence
-pub fn swallowtail_adapter_codex::CodexNativeSkillEvidence::descriptor(&self) -> &std::path::Path
-pub fn swallowtail_adapter_codex::CodexNativeSkillEvidence::name(&self) -> &str
-pub fn swallowtail_adapter_codex::CodexNativeSkillEvidence::references(&self) -> &[std::path::PathBuf]
 pub struct swallowtail_adapter_codex::CodexPreflightCancellation
 impl swallowtail_adapter_codex::CodexPreflightCancellation
 pub fn swallowtail_adapter_codex::CodexPreflightCancellation::is_requested(&self) -> bool
@@ -275,7 +257,6 @@ pub fn swallowtail_adapter_codex::CodexPreparedIntegration::prepare_session_hist
 impl swallowtail_adapter_codex::CodexPreparedIntegration
 pub fn swallowtail_adapter_codex::CodexPreparedIntegration::prepare_session_reconciliation(&self, swallowtail_adapter_codex::CodexSessionReconciliationInput) -> core::result::Result<swallowtail_adapter_codex::CodexPreparedSessionReconciliation, swallowtail_runtime::preparation::PreparationFailure>
 impl swallowtail_adapter_codex::CodexPreparedIntegration
-pub fn swallowtail_adapter_codex::CodexPreparedIntegration::prepare_signed_in_read_only_trusted_project_session(&self, swallowtail_adapter_codex::CodexSessionProfileInput) -> core::result::Result<swallowtail_adapter_codex::CodexPreparedSignedInTrustedProjectSession, swallowtail_runtime::preparation::PreparationFailure>
 pub fn swallowtail_adapter_codex::CodexPreparedIntegration::prepare_signed_in_trusted_project_session(&self, swallowtail_adapter_codex::CodexSessionProfileInput, swallowtail_core::session_access::ProviderApprovalPolicy) -> core::result::Result<swallowtail_adapter_codex::CodexPreparedSignedInTrustedProjectSession, swallowtail_runtime::preparation::PreparationFailure>
 pub fn swallowtail_adapter_codex::CodexPreparedIntegration::prepare_trusted_project_session(&self, swallowtail_adapter_codex::CodexSessionProfileInput, swallowtail_core::session_access::ProviderApprovalPolicy) -> core::result::Result<swallowtail_adapter_codex::CodexPreparedTrustedProjectSession, swallowtail_runtime::preparation::PreparationFailure>
 impl swallowtail_adapter_codex::CodexPreparedIntegration
@@ -417,8 +398,6 @@ pub struct swallowtail_adapter_codex::CodexSignedInTrustedProjectSessionHandle
 impl swallowtail_adapter_codex::CodexSignedInTrustedProjectSessionHandle
 pub const fn swallowtail_adapter_codex::CodexSignedInTrustedProjectSessionHandle::auth_evidence(&self) -> &swallowtail_adapter_codex::CodexSignedInAuthEvidence
 pub fn swallowtail_adapter_codex::CodexSignedInTrustedProjectSessionHandle::close(self, swallowtail_runtime::session_cleanup::SessionCleanupRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'static, swallowtail_runtime::outcome::CleanupOutcome>
-pub fn swallowtail_adapter_codex::CodexSignedInTrustedProjectSessionHandle::discover_native_context(&mut self, swallowtail_adapter_codex::CodexNativeDiscoveryRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<swallowtail_adapter_codex::CodexNativeDiscoveryEvidence, swallowtail_runtime::failure::RuntimeFailure>>
-pub fn swallowtail_adapter_codex::CodexSignedInTrustedProjectSessionHandle::revalidate_native_context<'a>(&'a mut self, &'a swallowtail_adapter_codex::CodexNativeDiscoveryEvidence, swallowtail_runtime::time::Deadline, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'a, core::result::Result<(), swallowtail_runtime::failure::RuntimeFailure>>
 impl swallowtail_runtime::handles::InteractiveSessionHandle for swallowtail_adapter_codex::CodexSignedInTrustedProjectSessionHandle
 pub fn swallowtail_adapter_codex::CodexSignedInTrustedProjectSessionHandle::cancellation(&self) -> &dyn swallowtail_runtime::cancellation::CancellationControl
 pub fn swallowtail_adapter_codex::CodexSignedInTrustedProjectSessionHandle::close(alloc::boxed::Box<Self>, swallowtail_runtime::session_cleanup::SessionCleanupRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'static, swallowtail_runtime::outcome::CleanupOutcome>
@@ -438,9 +417,6 @@ pub const swallowtail_adapter_codex::CODEX_CHATGPT_SUBSCRIPTION_AUDIENCE: &str
 pub const swallowtail_adapter_codex::CODEX_CLI_AXIS: &str
 pub const swallowtail_adapter_codex::CODEX_EXEC_BASELINE_VERSION: &str
 pub const swallowtail_adapter_codex::CODEX_LATEST_QUALIFIED_VERSION: &str
-pub const swallowtail_adapter_codex::CODEX_NATIVE_COMMAND_DECISION_ACCEPT: &str
-pub const swallowtail_adapter_codex::CODEX_NATIVE_COMMAND_DECISION_CANCEL: &str
-pub const swallowtail_adapter_codex::CODEX_NATIVE_COMMAND_DECISION_DECLINE: &str
 pub const swallowtail_adapter_codex::CODEX_REGISTERED_TOOL_NAME_SEPARATOR: &str
 pub const swallowtail_adapter_codex::CODEX_REGISTERED_TOOL_ROUTE: swallowtail_runtime::consumer_route_projection::registered_capability::RegisteredToolQualifiedRoute
 pub fn swallowtail_adapter_codex::codex_app_server_addable_route_descriptor(&swallowtail_runtime::host_registry::HostServices) -> swallowtail_core::connection_lifecycle::descriptor::AddableRouteDescriptor
@@ -454,7 +430,6 @@ pub fn swallowtail_adapter_codex::codex_chatgpt_subscription_access_profile(swal
 pub fn swallowtail_adapter_codex::codex_cli_binding(&str) -> core::option::Option<swallowtail_core::interface_version::InterfaceVersionBinding>
 pub fn swallowtail_adapter_codex::codex_exec_claim() -> swallowtail_core::interface_version::claim::InterfaceCompatibilityClaim
 pub fn swallowtail_adapter_codex::codex_exec_descriptor() -> swallowtail_core::registration::DriverDescriptor
-pub fn swallowtail_adapter_codex::codex_native_command_approval_extension() -> swallowtail_core::event::ExtensionNamespace
 pub fn swallowtail_adapter_codex::codex_provider_request_extensions() -> [swallowtail_core::event::ExtensionNamespace; 2]
 pub fn swallowtail_adapter_codex::codex_user_input_request_extension() -> swallowtail_core::event::ExtensionNamespace
 pub async fn swallowtail_adapter_codex::prepare_codex(swallowtail_adapter_codex::CodexPreparationInput, swallowtail_adapter_codex::CodexPreparationProbe, swallowtail_runtime::host_registry::HostServices) -> core::result::Result<swallowtail_adapter_codex::CodexPreparedIntegration, swallowtail_runtime::preparation::PreparationFailure>

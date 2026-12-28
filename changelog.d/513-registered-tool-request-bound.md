@@ -1,0 +1,1 @@
+- Fix mediated registered-tool calls above 16 KiB. The loopback listener accepts authenticated, generation-bound JSON-RPC records through the existing 256 KiB wire limit. Watcher request bodies keep their 16 KiB limit.

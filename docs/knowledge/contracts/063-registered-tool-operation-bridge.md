@@ -720,6 +720,23 @@ reconnect and no progress; connect bounded by the lesser of the open
 remainder and ten seconds; existing 256 KiB payload ceilings; the reserved
 server name `swallowtail-registered-tools`; omission byte-identical to today.
 
+**Mediated wire record.** The courier and private HTTP proxy each allow up to
+256 KiB (262,144 bytes) per serialized JSON-RPC record, inclusive. This counts
+the envelope, identifiers, method and params or result fields, and any JSON
+whitespace. HTTP headers and the stdio line delimiter are outside the count.
+The separate argument and result payload caps still apply. A payload that fits
+its own cap can exceed the wire cap once serialized with its envelope.
+
+On the shared listener, the registered-tool request bound applies after the
+header bearer, live route registration, connection binding, and lease and
+transport identity match. The listener applies Contract 060's 16 KiB request
+bound to watcher requests and requests without that admission. Route lookup
+follows bearer validation. The header and body share one frame deadline, and
+the route must still be live when the complete frame is admitted. Revocation
+wakes a body read bound to the removed registration. Oversized requests fail
+before profile dispatch and drain at most the applicable bound plus 4 KiB
+before the connection closes.
+
 **Failed-open evidence (claude-agent.sdk).** A rejected Claude SDK prepared
 open — registered or plain — keeps its exact stable route failure and gains
 one additive observation-derived receipt beside it: the underlying route

@@ -5,6 +5,7 @@
 //! register frame handlers here; they never bind or accept independently.
 
 use crate::output::failure;
+use crate::wire::REGISTERED_TOOL_PROXY_MAX_RECORD_BYTES;
 use std::collections::BTreeMap;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
@@ -13,7 +14,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use swallowtail_core::sync::MutexExt as _;
-use swallowtail_runtime::RuntimeFailure;
+use swallowtail_runtime::{RuntimeFailure, WATCHER_BRIDGE_MAX_BODY_BYTES};
 use zeroize::Zeroizing;
 
 /// Transport stall bound. It covers progress inside one frame, the first
@@ -117,6 +118,12 @@ struct Route {
     transport_generation: Option<u64>,
     server_name: Option<&'static str>,
     handler: FrameHandler,
+}
+
+struct RouteAdmission {
+    id: u64,
+    identity_current: bool,
+    body_limit: usize,
 }
 
 /// A registration held by one profile lease. Dropping it removes the route;
@@ -396,26 +403,43 @@ impl OperationBridgeListener {
             if !self.await_frame_start(&stream, &pending, waiting_on, unauthenticated_deadline) {
                 break;
             }
-            let frame = match read_request(&mut stream, &mut pending, self.timing) {
-                Ok(frame) => frame,
+            let deadline = Instant::now() + self.timing.frame;
+            let head = match read_request_head(&mut stream, &mut pending, self.timing, deadline) {
+                Ok(head) => head,
                 Err(reject) => {
                     let _ = write_response(&mut stream, reject.response());
                     break;
                 }
             };
-            // This is the sole bearer admission point, and it runs before the
-            // route lookup: an unauthenticated peer learns nothing about which
-            // paths exist. The route's live registration is the
-            // generation/lease admission point. No profile handler sees a
-            // frame until both checks have passed.
-            if !constant_time_eq(
+            // Bearer admission precedes route lookup. The default bound and
+            // framing errors apply even when there is no authenticated route.
+            let bearer_valid = constant_time_eq(
                 self.bearer.as_bytes(),
-                frame
-                    .bearer
-                    .as_ref()
-                    .map_or("", |bearer| bearer.as_str())
-                    .as_bytes(),
+                head.bearer.as_deref().map_or("", String::as_str).as_bytes(),
+            );
+            let route = if bearer_valid {
+                self.admit_route(&head, &bound)
+            } else {
+                None
+            };
+            let body_limit = route
+                .as_ref()
+                .map_or(WATCHER_BRIDGE_MAX_BODY_BYTES, |route| route.body_limit);
+            let body = match read_request_body(
+                &mut stream,
+                &mut pending,
+                self.timing,
+                deadline,
+                head.content_length,
+                body_limit,
             ) {
+                Ok(body) => body,
+                Err(reject) => {
+                    let _ = write_response(&mut stream, reject.response());
+                    break;
+                }
+            };
+            if !bearer_valid {
                 let _ = write_response(
                     &mut stream,
                     OperationBridgeResponse::close(
@@ -427,25 +451,15 @@ impl OperationBridgeListener {
                 let _ = stream.shutdown(Shutdown::Write);
                 break;
             }
-            let route = self.routes.lock_unpoisoned().get(&frame.path).map(|route| {
-                (
-                    route.id,
-                    route.namespace,
-                    route.generation,
-                    route.transport_generation,
-                    route.server_name,
-                    Arc::clone(&route.handler),
-                )
+            // A partial body can outlive its registration. Recheck before
+            // dispatch, including when a new route has taken the same path.
+            let live = route.and_then(|admission| {
+                let routes = self.routes.lock_unpoisoned();
+                let route = routes.get(&head.path)?;
+                (route.id == admission.id && !self.closed.load(Ordering::Acquire))
+                    .then(|| (admission, Arc::clone(&route.handler)))
             });
-            let Some((
-                route_id,
-                _namespace,
-                generation,
-                transport_generation,
-                server_name,
-                handler,
-            )) = route
-            else {
+            let Some((admission, handler)) = live else {
                 let _ = write_response(
                     &mut stream,
                     OperationBridgeResponse::close(
@@ -456,31 +470,10 @@ impl OperationBridgeListener {
                 );
                 break;
             };
-            // A connection that authenticated on one registration never delivers
-            // a frame to a replacement at the same path.
-            if authenticated
-                .as_ref()
-                .is_some_and(|(_, bound_id)| *bound_id != route_id)
-            {
-                let _ = write_response(
-                    &mut stream,
-                    OperationBridgeResponse::close(
-                        404,
-                        "Not Found",
-                        json_error("Operation bridge route was not found"),
-                    ),
-                );
-                break;
-            }
             if authenticated.is_none() {
-                authenticated = Some((frame.path.clone(), route_id));
-                bound.store(route_id, Ordering::SeqCst);
+                authenticated = Some((head.path, admission.id));
             }
-            if transport_generation.is_some_and(|expected| {
-                frame.transport_generation != Some(expected)
-                    || frame.lease_generation != Some(generation)
-                    || frame.server_name.as_deref() != server_name
-            }) {
+            if !admission.identity_current {
                 let _ = write_response(
                     &mut stream,
                     OperationBridgeResponse::keep_alive(
@@ -493,7 +486,7 @@ impl OperationBridgeListener {
             }
             let response = handler(OperationBridgeFrame {
                 connection_id,
-                body: frame.body,
+                body,
             });
             let keep_alive = response.connection == "keep-alive";
             if write_response(&mut stream, response).is_err() || !keep_alive {
@@ -501,6 +494,36 @@ impl OperationBridgeListener {
                 break;
             }
         }
+    }
+
+    /// Called only after bearer validation. Bind under the route lock so
+    /// revocation can wake even the first request while its body is in flight.
+    fn admit_route(&self, head: &HttpRequestHead, bound: &AtomicU64) -> Option<RouteAdmission> {
+        let routes = self.routes.lock_unpoisoned();
+        let route = routes.get(&head.path)?;
+        let bound_id = bound.load(Ordering::SeqCst);
+        if self.closed.load(Ordering::Acquire) || (bound_id != 0 && bound_id != route.id) {
+            return None;
+        }
+        bound.store(route.id, Ordering::SeqCst);
+        let identity_current = route.transport_generation.is_none_or(|expected| {
+            head.transport_generation == Some(expected)
+                && head.lease_generation == Some(route.generation)
+                && head.server_name.as_deref() == route.server_name
+        });
+        let body_limit = if route.namespace == REGISTERED_TOOL_NAMESPACE
+            && route.transport_generation.is_some()
+            && identity_current
+        {
+            REGISTERED_TOOL_PROXY_MAX_RECORD_BYTES
+        } else {
+            WATCHER_BRIDGE_MAX_BODY_BYTES
+        };
+        Some(RouteAdmission {
+            id: route.id,
+            identity_current,
+            body_limit,
+        })
     }
 
     /// Waits until the next frame's first byte is available, without
@@ -570,10 +593,10 @@ impl Drop for OperationBridgeListener {
     }
 }
 
-struct HttpRequest {
+struct HttpRequestHead {
     path: String,
     bearer: Option<Zeroizing<String>>,
-    body: Vec<u8>,
+    content_length: usize,
     lease_generation: Option<u64>,
     transport_generation: Option<u64>,
     server_name: Option<String>,
@@ -623,12 +646,12 @@ fn read_within(
     stream.read(chunk).map_err(|_| HttpReject::Malformed)
 }
 
-fn read_request(
+fn read_request_head(
     stream: &mut TcpStream,
     pending: &mut Vec<u8>,
     timing: Timing,
-) -> Result<HttpRequest, HttpReject> {
-    let deadline = Instant::now() + timing.frame;
+    deadline: Instant,
+) -> Result<HttpRequestHead, HttpReject> {
     let mut buffer = std::mem::take(pending);
     let mut chunk = [0_u8; 512];
     let header_end = loop {
@@ -721,16 +744,39 @@ fn read_request(
         return Err(HttpReject::Malformed);
     }
     let content_length = content_length.ok_or(HttpReject::Malformed)?;
-    let mut body = buffer.split_off(header_end + HEADER_TERMINATOR.len());
-    if content_length > swallowtail_runtime::WATCHER_BRIDGE_MAX_BODY_BYTES {
-        let drain_to = content_length
-            .min(swallowtail_runtime::WATCHER_BRIDGE_MAX_BODY_BYTES.saturating_add(4096));
-        while body.len() < drain_to {
-            let read = read_within(stream, &mut chunk, timing, deadline)?;
+    *pending = buffer.split_off(header_end + HEADER_TERMINATOR.len());
+    Ok(HttpRequestHead {
+        path,
+        bearer,
+        content_length,
+        lease_generation,
+        transport_generation,
+        server_name,
+    })
+}
+
+fn read_request_body(
+    stream: &mut TcpStream,
+    pending: &mut Vec<u8>,
+    timing: Timing,
+    deadline: Instant,
+    content_length: usize,
+    body_limit: usize,
+) -> Result<Vec<u8>, HttpReject> {
+    let mut body = std::mem::take(pending);
+    let mut chunk = [0_u8; 512];
+    if content_length > body_limit {
+        // Drain a bounded prefix so near-limit senders can receive the 413
+        // before close. Never buffer the discarded bytes.
+        let drain_to = content_length.min(body_limit + 4096);
+        let mut remaining = drain_to.saturating_sub(body.len());
+        while remaining > 0 {
+            let chunk_len = remaining.min(chunk.len());
+            let read = read_within(stream, &mut chunk[..chunk_len], timing, deadline)?;
             if read == 0 {
                 break;
             }
-            body.extend_from_slice(&chunk[..read]);
+            remaining -= read;
         }
         return Err(HttpReject::Oversized);
     }
@@ -744,14 +790,7 @@ fn read_request(
     if body.len() > content_length {
         *pending = body.split_off(content_length);
     }
-    Ok(HttpRequest {
-        path,
-        bearer,
-        body,
-        lease_generation,
-        transport_generation,
-        server_name,
-    })
+    Ok(body)
 }
 
 fn configure_stream(stream: &TcpStream, timing: Timing) -> Result<(), RuntimeFailure> {
@@ -858,8 +897,8 @@ mod tests {
                 1,
                 OperationBridgeRouteSpec {
                     path: PATH,
-                    transport_generation: None,
-                    server_name: None,
+                    transport_generation: Some(1),
+                    server_name: Some("fixture-courier"),
                     handler: Arc::new(move |_frame| {
                         counter.fetch_add(1, Ordering::SeqCst);
                         OperationBridgeResponse::keep_alive(200, "OK", b"{}".to_vec())
@@ -880,7 +919,7 @@ mod tests {
 
     fn frame(bearer: &str, body: &[u8]) -> Vec<u8> {
         let mut bytes = format!(
-            "POST {PATH} HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {bearer}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+            "POST {PATH} HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {bearer}\r\nX-Swallowtail-Lease-Generation: 1\r\nX-Swallowtail-Transport-Generation: 1\r\nX-Swallowtail-Server-Name: fixture-courier\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
             body.len()
         )
         .into_bytes();
@@ -984,6 +1023,36 @@ mod tests {
             .replacen(PATH, "/no-such-route", 1);
         stream.write_all(request.as_bytes()).expect("unknown path");
         assert_eq!(read_status(&mut stream), Some(404));
+    }
+
+    #[test]
+    fn wrong_bearers_and_unknown_paths_keep_the_smaller_oversize_drain() {
+        let fixture = fixture();
+        let bearer = fixture.listener.bearer();
+        let body = vec![b'x'; WATCHER_BRIDGE_MAX_BODY_BYTES + 4096];
+        for (authority, path) in [
+            ("wrong-bearer", PATH),
+            ("wrong-bearer", "/no-such-route"),
+            (bearer.as_str(), "/no-such-route"),
+        ] {
+            let request = String::from_utf8(frame(authority, &body))
+                .expect("utf8 frame")
+                .replacen(PATH, path, 1)
+                .replacen(
+                    &format!("Content-Length: {}", body.len()),
+                    &format!("Content-Length: {REGISTERED_TOOL_PROXY_MAX_RECORD_BYTES}"),
+                    1,
+                );
+            let mut stream = connect(&fixture.listener);
+            stream
+                .write_all(request.as_bytes())
+                .expect("oversize prefix");
+            // The peer leaves the remainder unsent. The server still reaches
+            // 413 without waiting for more body bytes or revealing the route.
+            assert_eq!(read_status(&mut stream), Some(413));
+            assert_eq!(read_status(&mut stream), None);
+        }
+        assert_eq!(fixture.handled.load(Ordering::SeqCst), 0);
     }
 
     #[test]
@@ -1131,6 +1200,41 @@ mod tests {
             1,
             "close joined the connection thread"
         );
+    }
+
+    #[test]
+    fn revocation_wakes_the_first_registered_body_read_without_dispatch() {
+        let mut fixture = fixture_with(Timing {
+            io: Duration::from_secs(10),
+            frame: Duration::from_secs(10),
+            ..TIMING
+        });
+        let bearer = fixture.listener.bearer();
+        let request = frame(&bearer, &vec![b'x'; REGISTERED_TOOL_PROXY_MAX_RECORD_BYTES]);
+        let header_end = find_subslice(&request, HEADER_TERMINATOR).expect("request header")
+            + HEADER_TERMINATOR.len();
+        let mut stream = connect(&fixture.listener);
+        stream
+            .write_all(&request[..header_end + 1])
+            .expect("partial body");
+
+        // Revocation must see the first frame's binding while its body is
+        // incomplete. No frame handler can produce a signal at this stage.
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while !fixture
+            .listener
+            .connections
+            .lock_unpoisoned()
+            .iter()
+            .any(|connection| connection.bound.load(Ordering::SeqCst) != 0)
+        {
+            assert!(Instant::now() < deadline, "header never admitted");
+            thread::sleep(Duration::from_millis(5));
+        }
+        drop(fixture.route.take());
+        assert_eq!(read_status(&mut stream), Some(400));
+        assert_eq!(read_status(&mut stream), None);
+        assert_eq!(fixture.handled.load(Ordering::SeqCst), 0);
     }
 
     #[test]

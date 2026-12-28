@@ -98,6 +98,11 @@ in-flight work, and wait duration are positively bounded. Decoding completes
 before host work. Error bodies remain safe and never echo secret material,
 raw provider input, commands, paths, or watcher output.
 
+The watcher HTTP request body has an inclusive 16 KiB (16,384 byte) limit on
+the serialized JSON-RPC record, including its envelope and excluding HTTP
+headers. The shared listener uses this bound for requests without an admitted
+registered-tool route. Contract 063 defines the separate registered-tool limit.
+
 The bridge calls the same turn-owned watcher service used by operator controls.
 It preserves model requester identity. It does not duplicate watcher state,
 infer authority from a tool name, or weaken host approval of watcher starts.

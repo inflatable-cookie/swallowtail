@@ -8,7 +8,8 @@ use std::task::{Poll, Waker};
 use std::time::Duration;
 use swallowtail_core::{ConfiguredInstanceId, ExecutionHostId, WatcherCleanupCause};
 use swallowtail_host_local::wire::{
-    REGISTERED_TOOL_PROXY_HTTP_PATH, RegisteredToolProxyRendezvousDocument,
+    REGISTERED_TOOL_PROXY_HTTP_PATH, REGISTERED_TOOL_PROXY_MAX_RECORD_BYTES,
+    RegisteredToolProxyRendezvousDocument,
 };
 use swallowtail_host_local::{
     LocalHostServices, LocalProcessHost, LocalProcessLimits, RegisteredToolProxyLaunch,
@@ -27,7 +28,7 @@ use swallowtail_runtime::{
     RegisteredToolSchemaNamespace, RegisteredToolSelection, RegisteredToolSnapshot,
     RegisteredToolSnapshotInput, RegisteredToolSource, RegisteredToolSourceId,
     RegisteredToolTransport, RegisteredToolTransportSupport, RuntimeFailure, RuntimeTurnId,
-    ScopeId, WatcherBridgeOpenRequest,
+    ScopeId, WATCHER_BRIDGE_MAX_BODY_BYTES, WatcherBridgeOpenRequest,
 };
 
 const COURIER: Option<&str> = option_env!("CARGO_BIN_EXE_swallowtail-registered-tool-courier");
@@ -441,6 +442,57 @@ fn assert_method_not_found(response: &[u8], id: &serde_json::Value) {
     assert_eq!(&response["id"], id, "{response}");
     assert_eq!(response["error"]["code"], -32601, "{response}");
     assert!(response.get("result").is_none(), "{response}");
+}
+
+fn sized_registered_call(id: usize, length: usize) -> Vec<u8> {
+    let prefix = format!(
+        r#"{{"jsonrpc":"2.0","id":{id},"method":"tools/call","params":{{"name":"swallowtail.conformance/reconcile","arguments":{{"path":""#,
+    );
+    let suffix = b"\"}}}";
+    let mut body = prefix.into_bytes();
+    body.resize(length - suffix.len(), b'x');
+    body.extend_from_slice(suffix);
+    body
+}
+
+#[test]
+fn real_courier_dispatches_registered_records_through_the_wire_limit() {
+    let mut fixture = mount_raw_proxy();
+    let local = fixture.local.clone();
+    let mut sdk = FakeSdk::spawn(&local, &fixture.launch, Arc::clone(&fixture.calls));
+    fixture
+        .launch
+        .wait_until_ready()
+        .expect("courier reaches ready");
+
+    for (id, length) in [
+        (1, WATCHER_BRIDGE_MAX_BODY_BYTES + 1),
+        (2, REGISTERED_TOOL_PROXY_MAX_RECORD_BYTES),
+        (3, WATCHER_BRIDGE_MAX_BODY_BYTES + 1),
+    ] {
+        let response = sdk.request(&sized_registered_call(id, length));
+        let response: serde_json::Value = serde_json::from_str(&response).expect("JSON-RPC reply");
+        assert_eq!(response["id"], id);
+        assert!(
+            response["result"].to_string().contains("from-dispatcher"),
+            "{response}"
+        );
+        assert_eq!(sdk.dispatch_count(), id);
+    }
+
+    sdk.notify(&sized_registered_call(
+        4,
+        REGISTERED_TOOL_PROXY_MAX_RECORD_BYTES + 1,
+    ));
+    block_on(sdk.process.close_stdin()).expect("peer closes input after oversized record");
+    assert!(
+        !block_on(sdk.process.wait())
+            .expect("courier exits")
+            .success()
+    );
+    assert_eq!(sdk.dispatch_count(), 3);
+    fixture.close();
+    assert_eq!(local.operation_bridge_listener_count(), 0);
 }
 
 #[test]
@@ -1411,15 +1463,55 @@ fn mounted_both_profiles_demux_through_one_listener_and_one_resource_owner() {
     );
     let watcher_endpoint = watcher.endpoint().expose().to_owned();
     let watcher_bearer = watcher.bearer().expose().to_owned();
-    let mut watcher_stream = connect_endpoint(&watcher_endpoint);
-    let watcher_initialized = watcher_post(
-        &mut watcher_stream,
-        &watcher_bearer,
-        br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}"#,
+    assert!(
+        fixture.document.bearer == watcher_bearer,
+        "profiles share the operation bearer"
     );
+    let mut watcher_stream = connect_endpoint(&watcher_endpoint);
+    let mut initialize =
+        br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}"#
+            .to_vec();
+    initialize.resize(WATCHER_BRIDGE_MAX_BODY_BYTES, b' ');
+    let watcher_initialized = watcher_post(&mut watcher_stream, &watcher_bearer, &initialize);
     assert_eq!(watcher_initialized.0, 200);
     assert!(String::from_utf8_lossy(&watcher_initialized.1).contains("swallowtail-watcher-bridge"));
     drop(watcher_stream);
+    initialize.push(b' ');
+    let mut oversized = connect_endpoint(&watcher_endpoint);
+    oversized
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .expect("bounded test read");
+    assert_eq!(
+        watcher_post(&mut oversized, &watcher_bearer, &initialize).0,
+        413
+    );
+    assert_eq!(
+        oversized
+            .read(&mut [0])
+            .expect("oversized connection closes"),
+        0
+    );
+
+    let mut registered = connect_raw(&fixture.document);
+    registered
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .expect("bounded test read");
+    let bearer = &fixture.document.bearer;
+    let initialized = raw_post(
+        &mut registered,
+        bearer,
+        br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}"#,
+    );
+    assert_eq!(initialized.0, 200);
+    let (status, result) = raw_post(
+        &mut registered,
+        bearer,
+        &sized_registered_call(2, REGISTERED_TOOL_PROXY_MAX_RECORD_BYTES),
+    );
+    assert_eq!(status, 200);
+    assert!(String::from_utf8_lossy(&result).contains("from-dispatcher"));
+    assert_eq!(fixture.calls.load(Ordering::SeqCst), 1);
+    drop(registered);
     let watcher_port = fixture
         .local
         .services()
@@ -1493,30 +1585,49 @@ fn mounted_proxy_drops_oversized_and_partial_transport_without_dispatch() {
         .expect("partial request");
     partial.flush().expect("partial request flush");
     drop(partial);
-    assert_eq!(fixture.calls.load(Ordering::SeqCst), 0);
-    fixture.close();
+    let bearer = &fixture.document.bearer;
+    let mut stale = connect_raw(&fixture.document);
+    stale
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .expect("bounded test read");
+    let above_watcher_limit = sized_registered_call(1, WATCHER_BRIDGE_MAX_BODY_BYTES + 1);
+    assert_eq!(
+        raw_post_with_identity(&mut stale, bearer, 99, 1, &above_watcher_limit).0,
+        413
+    );
+    assert_eq!(stale.read(&mut [0]).expect("stale connection closes"), 0);
 
-    let fixture = mount_raw_proxy();
     let mut stream = connect_raw(&fixture.document);
     stream
-        .set_read_timeout(Some(Duration::from_millis(250)))
-        .expect("read timeout");
-    let oversized =
-        vec![b'x'; swallowtail_host_local::wire::REGISTERED_TOOL_PROXY_MAX_RECORD_BYTES + 1];
-    let header = format!(
-        "POST {REGISTERED_TOOL_PROXY_HTTP_PATH} HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
-        fixture.document.bearer,
-        oversized.len()
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .expect("bounded test read");
+    let oversized = sized_registered_call(1, REGISTERED_TOOL_PROXY_MAX_RECORD_BYTES + 1);
+    assert_eq!(raw_post(&mut stream, bearer, &oversized).0, 413);
+    assert_eq!(
+        stream.read(&mut [0]).expect("oversized connection closes"),
+        0
     );
-    stream
-        .write_all(header.as_bytes())
-        .expect("oversized header");
-    stream.write_all(&oversized).expect("oversized body");
-    stream.flush().expect("oversized request");
-    let mut discarded = [0_u8; 1];
-    let _ = stream.read(&mut discarded);
-    drop(stream);
     assert_eq!(fixture.calls.load(Ordering::SeqCst), 0);
+
+    // Framing rejections leave the lease available to its first valid courier.
+    let mut fresh = connect_raw(&fixture.document);
+    fresh
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .expect("bounded test read");
+    let initialized = raw_post(
+        &mut fresh,
+        bearer,
+        br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}"#,
+    );
+    assert_eq!(initialized.0, 200);
+    let (status, result) = raw_post(
+        &mut fresh,
+        bearer,
+        &sized_registered_call(2, above_watcher_limit.len()),
+    );
+    assert_eq!(status, 200);
+    assert!(String::from_utf8_lossy(&result).contains("from-dispatcher"));
+    assert_eq!(fixture.calls.load(Ordering::SeqCst), 1);
     fixture.close();
 }
 
@@ -1650,8 +1761,14 @@ fn raw_post_with_identity(
         "POST {REGISTERED_TOOL_PROXY_HTTP_PATH} HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {bearer}\r\nX-Swallowtail-Lease-Generation: {lease_generation}\r\nX-Swallowtail-Transport-Generation: {transport_generation}\r\nX-Swallowtail-Server-Name: swallowtail-registered-tools\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n",
         body.len(),
     );
-    stream.write_all(header.as_bytes()).expect("request header");
-    stream.write_all(body).expect("request body");
+    let (header, terminator_end) = header.as_bytes().split_at(header.len() - 2);
+    stream.write_all(header).expect("partial request header");
+    stream
+        .write_all(terminator_end)
+        .expect("end of request header");
+    for chunk in body.chunks(8192) {
+        stream.write_all(chunk).expect("request body chunk");
+    }
     stream.flush().expect("request flush");
     read_response(stream)
 }

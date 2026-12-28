@@ -25,7 +25,8 @@ pub const REGISTERED_TOOL_PROXY_SERVER_NAME: &str =
     swallowtail_runtime::REGISTERED_TOOL_PROXY_SERVER_NAME;
 /// Private loopback path used by the registered-tool HTTP profile.
 pub const REGISTERED_TOOL_PROXY_HTTP_PATH: &str = "/registered-tools";
-/// Maximum one JSON-RPC record on either wire.
+/// Maximum serialized JSON-RPC record bytes on either wire, including the
+/// envelope and excluding HTTP headers and stdio line delimiters.
 pub const REGISTERED_TOOL_PROXY_MAX_RECORD_BYTES: usize = 256 * 1024;
 
 /// One provider-facing MCP JSON-RPC request admitted by the courier.

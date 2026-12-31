@@ -11,6 +11,15 @@ source "$release_repo_root/config/pins.env"
 # generates is not this checkout, so it also keeps its own build directory:
 # another workspace's intermediates never enter this project's shared slot, and
 # the run-owned root below is the only directory cleaned up.
+#
+# It also keeps its own Cargo home. The consumer pulls this repository back in
+# through `file://` Git sources, and Cargo caches each such fetch, keyed by URL,
+# in `$CARGO_HOME/git`. A shared home therefore collects one stale copy of every
+# snapshot or checkout this proof has ever fetched (Oxide reported seven). The
+# private home starts cold, so the registry index and crates download on every
+# run; that is the price of leaving nothing behind. Nothing is copied from the
+# parent home (no config, credentials or cache), and nothing in it is shared
+# back: the parent environment, `~/.cargo` and every other build stay untouched.
 if [[ ${SWALLOWTAIL_OXIDE_EXEC_CHILD:-} != 1 ]]; then
   SWALLOWTAIL_OXIDE_EXEC_CHILD=1 exec bash "$release_repo_root/scripts/oxide-rust.sh" \
     --host-tool bash "$release_repo_root/scripts/verify-source-consumer.sh" "$@"
@@ -22,6 +31,8 @@ release_tmp=$(mktemp -d "${release_tmp_root}/swallowtail-source-consumer.XXXXXXX
 trap 'rm -rf "$release_tmp"' EXIT
 export CARGO_TARGET_DIR="$release_tmp/target"
 export CARGO_BUILD_BUILD_DIR="$release_tmp/build"
+export CARGO_HOME="$release_tmp/cargo-home"
+mkdir -p "$CARGO_HOME"
 
 release_consumer_root="$release_tmp/consumer"
 mkdir -p "$release_consumer_root/src"

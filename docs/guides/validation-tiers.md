@@ -357,7 +357,13 @@ this project's shared slot, and the run removes only the directory it created:
   `NUCLEUS_RUN_SCRATCH`, then the sibling-checkout root. The selected root
   must already be writable; the driver removes only its own directory;
 - `verify-source-consumer.sh` (`package:source-consumer`) generates a consumer
-  workspace and lock outside this checkout;
+  workspace and lock outside this checkout. It also keeps a private
+  `CARGO_HOME` in its run-owned root: the consumer fetches this repository back
+  through `file://` Git sources, and a shared home would keep a stale copy of
+  every snapshot and tagged checkout (Oxide counted seven). The private home
+  starts empty and is removed with the root, so each run fetches the registry
+  index and crates cold and needs network access; a warm or shared home would
+  defeat the isolation, and the proof offers no offline mode;
 - `verify-consumers.sh` (`proof:consumers`) clones the real consumers at their
   pinned revisions into a run-owned root and patches them onto this tree.
   Nucleus workers use the disk-backed `NUCLEUS_RUN_SCRATCH` by default; local

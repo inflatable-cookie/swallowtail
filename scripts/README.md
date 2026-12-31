@@ -101,7 +101,14 @@ Release-preparation scripts:
   owns package-aware workspace-member lock updates before gates
 - `verify-source-consumer.sh` — isolated external Cargo consumer against exact
   repository `HEAD` when the worktree is clean; dirty pre-commit simulations
-  use an explicitly reported synthetic Git snapshot
+  use an explicitly reported synthetic Git snapshot. Every Cargo subprocess
+  runs with its own target, build directory and `CARGO_HOME` under the
+  run-owned temp root, so the `file://` Git fetches never reach the shared
+  Cargo Git cache; the whole root is removed on success and failure. The home
+  starts empty (no config, credentials or cache is copied in), so each run
+  downloads the registry index and crates again. Hermetic fixtures:
+  `bash scripts/tests/source-consumer-isolation.sh`, behind
+  `effigy validate:selectors:test`
 - `generate-public-api-baseline.sh` — generate the reviewed semantic Rust API
   inventory with pinned `cargo-public-api` and nightly versions
 - `check-public-api.sh` — compare the live API to `public-api-<current>` and

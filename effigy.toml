@@ -421,6 +421,7 @@ description = "Run whole-package nextest and clippy for one to four named packag
 run = [
   "bash scripts/tests/validation-selectors.sh",
   "bash scripts/tests/pinned-ruff.sh",
+  "bash scripts/tests/source-consumer-isolation.sh",
   "python3 scripts/check-nextest-filters.py",
   "python3 -c 'from pathlib import Path; paths = [Path(\"scripts/ci-platform-sensitive.py\"), Path(\"scripts/tests/ci-platform-sensitive.py\")]; [compile(path.read_bytes(), str(path), \"exec\") for path in paths]'",
   "python3 -B scripts/tests/ci-platform-sensitive.py",

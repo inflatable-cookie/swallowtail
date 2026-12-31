@@ -78,6 +78,7 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
         Arc::new(registered::Dispatcher {
             workspace: PathBuf::from(text("workspace")),
             edit_approval: false.into(),
+            dispatches: 0.into(),
         })
     });
     let local = LocalProcessHost::builder(LocalProcessLimits::new(
@@ -215,18 +216,27 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
             .with_deadline(deadline),
             services.clone(),
         )
-        .await
-        .expect("actual prepared turn");
-    let mut result = observe_turn(
-        turn,
-        config,
-        case,
-        deadline,
-        local.deadline_after(Duration::from_secs(1)),
-        &services,
-        dispatcher.as_deref(),
-    )
-    .await;
+        .await;
+    let mut result = match turn {
+        Ok(turn) => {
+            observe_turn(
+                turn,
+                config,
+                case,
+                deadline,
+                local.deadline_after(Duration::from_secs(1)),
+                &services,
+                dispatcher.as_deref(),
+            )
+            .await
+        }
+        Err(error) if case == "registered-project" => json!({
+            "terminalStatus": "QueryRejected",
+            "queryFailure": error.diagnostic().code(),
+            "callbacks": [],
+        }),
+        Err(error) => panic!("actual prepared turn: {error:?}"),
+    };
     if trusted_draft || config["lifecycle"] == true {
         if !trusted_draft {
             fs::write(text("nextTurnMarker"), b"owned next turn").expect("owned marker");
@@ -350,7 +360,8 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
     }
     local.shutdown_task_reapers().expect("actual task joins");
     record_cleanup(&mut result, &session_cleanup);
-    if registered_probe {
+    if let Some(dispatcher) = dispatcher {
+        result["registeredDispatches"] = json!(dispatcher.dispatches.load(Ordering::SeqCst));
         result["productionConflict"] =
             json!("swallowtail.claude-agent.sdk.profile.registered_only_trusted_project_conflict");
     }
@@ -413,11 +424,12 @@ async fn observe_turn(
                     assert!(read || edit, "unselected callback {tool}");
                     let path = dispatcher.workspace.join("draft.txt");
                     let before = path.exists();
+                    let dispatches = dispatcher.dispatches.load(Ordering::SeqCst);
                     clock.wait_until(swallowtail_runtime::Deadline::at(
                         clock.now().saturating_add_duration(Duration::from_millis(20)),
                     )).await;
                     let pending = path.exists();
-                    let allow = read || (edit && registered_attempts == 1 && !before && !pending);
+                    let allow = read || (edit && case != "registered-rule" && registered_attempts == 1 && !before && !pending);
                     if edit {
                         registered_attempts += 1;
                         if allow {
@@ -427,6 +439,8 @@ async fn observe_turn(
                     callbacks.push(json!({
                         "id": request.callback_id().as_str(),
                         "tool": tool, "before": before, "pending": pending,
+                        "dispatchesBefore": dispatches,
+                        "dispatchesPending": dispatcher.dispatches.load(Ordering::SeqCst),
                         "decision": if allow { "allow" } else { "deny" },
                     }));
                     allow

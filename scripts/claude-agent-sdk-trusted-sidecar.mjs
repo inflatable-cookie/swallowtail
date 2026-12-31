@@ -85,6 +85,10 @@ cp.spawn = (command, args, options) => {
       if (Array.isArray(commands)) {
         events.push({ event: "native_commands", commands: commands.map(({ name }) => name) });
       }
+      if (config.registeredDraft && record.type === "system"
+          && ["hook_started", "hook_progress", "hook_response"].includes(record.subtype)) {
+        events.push({ event: "native_hook_frame", subtype: record.subtype });
+      }
       if (record.type === "system" && record.subtype === "init") {
         events.push({ event: "native_init", commands: record.slash_commands ?? [],
           session: record.session_id, ...(config.registeredDraft ? {

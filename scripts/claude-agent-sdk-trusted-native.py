@@ -827,6 +827,8 @@ def case(
                 ),
             )
         if registered_draft:
+            transcripts, logs = REGISTERED.classify_jsonl(result["transcripts"])
+            result.update(transcripts=transcripts, mcpDiagnosticLogs=logs)
             fake_error = root / "observation.json.fake-error"
             if fake_error.is_file():
                 result["driverStderr"] += fake_error.read_text()
@@ -1686,6 +1688,12 @@ def draft_originals(manifest, results, failures, work):
                 f"{key} {scenario}: {receipt.get('expectationFailure', 'case assertions passed')}",
                 flush=True,
             )
+            if mode == "registered":
+                print(
+                    "Registered observations: "
+                    + json.dumps(REGISTERED.summary(receipt)),
+                    flush=True,
+                )
 
 
 def originals(work, inside=False):

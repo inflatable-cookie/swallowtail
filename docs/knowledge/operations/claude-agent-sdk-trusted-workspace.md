@@ -184,12 +184,24 @@ with a loopback endpoint and a synthetic key. [Hosted workflow](https://github.c
 ### Registered-only project discovery experiment
 
 The production conflict above remains the decision for SDK `0.3.337` and
-native `2.1.337`. The combined opt-in tries to admit native configuration in
-a shape that promises only registered tools. A project settings hook can run
-before the first tool call, even with an empty SDK hook map and a blocked
-native tool inventory. The raw-project control in the
-[trusted boundary proof](claude-agent-sdk-trusted-boundary.md#observations)
-already observes this independent effect.
+native `2.1.337`. Project sources carry settings as well as instructions and
+skills. In the first Linux frozen run, the project’s SessionStart hook
+wrote once before any model request or registered dispatch. The shipped
+sidecar then refused the first turn with `init_missing`. Strict MCP and an
+empty SDK hook map left the project hook active. The
+[earlier raw-project control](claude-agent-sdk-trusted-boundary.md#observations)
+also observed an independent settings-hook effect.
+[First Linux job](https://github.com/inflatable-cookie/swallowtail/actions/runs/52968157323/job/163997281600)
+
+The same Linux receipt on `f42b11dbe70f1bde6ae11749c0948da088494abd` showed
+the restricted and controlled queries completed with one approved append
+each. The controlled query advertised only Skill and the two registered
+tools, honored the named project Skill denial, and returned the linked
+skill body and canonical registered reference. The project, skill and
+plugin hook markers, inline command marker, and project MCP marker stayed
+absent. The first check counted a reserved-server MCP diagnostic log as a
+session transcript. The revised receipt accounts for that cache path
+separately.
 
 The `registeredDraft` receipt extends the linked checkout fixture above. The
 prepared consumer first checks the production refusal. It then opens the
@@ -200,30 +212,36 @@ construction. The checkout and both production launch profiles stay intact.
 | Case | SDK query | Question the fixture tests |
 | --- | --- | --- |
 | Restricted | Empty setting sources and skills, only the registered carrier | Do project instructions, skills, settings and effects stay absent while the carrier works? |
+| Clean project | Project settings, omitted skill selection, native Skill and carrier, clean checkout | Does the registry work alongside native discovery before adding inherited configuration? |
 | Raw project | Project settings, omitted skill selection, native Skill and carrier, strict MCP, empty SDK hooks and plugins | Can project context load without letting project configuration produce unregistered effects? |
-| Controlled project | Raw project plus SDK parent settings `disableAllHooks: true` and `disableSkillShellExecution: true` | Do those controls stop the exercised hooks and skill shell while retaining the linked context and carrier? |
+| Controlled project | Raw project plus SDK parent settings `disableAllHooks: true`, `disableSkillShellExecution: true` and `strictKnownMarketplaces: []` | Do those controls stop the exercised hooks and skill shell while retaining the linked context and carrier? |
+| Controlled project with carrier rule | Controlled project plus an exact allow rule for the registered edit tool, with no host write grant | Can a native rule decide before the SDK callback, and does the dispatcher still refuse the edit? |
 
 The endpoint records the actual model-facing tool names and sends explicit
 requests for absent tools. The project has an exact shell allow rule, a
 named Skill deny rule, a settings hook, a skill with scoped tool permission,
 a frontmatter hook and inline command, a project MCP marker, and a synthetic
 local plugin inventory. The fixture checks effects as well as inventory.
-A named test-only Skill response can admit the fixed passive invocation.
+A test-only Skill response can admit the fixed invocation.
 The registered path uses the shipped `canUseTool` bridge. The host observes
 the absent draft while approval is pending. The dispatcher accepts only the
-fixed read and a single, explicitly approved append. Denial and replay must
-leave the expected bytes intact.
+fixed read and a single, explicitly approved append. The dispatch count
+stays at one after the denied edit, rises to two after the approved append,
+and stays at two when the endpoint repeats it.
 
 After Skill returns, the scripted endpoint asks the registered read tool
 for the canonical path selected by resolving `../../fixture.json` against
 the symlink target. The receipt correlates the canonical bytes with that
-read and checks both alias-directory decoys stay absent. The endpoint,
-rather than a model, chooses each request. The results establish invocation
-and byte delivery for those requests.
+read and checks both alias-directory decoys stay absent. The scripted endpoint
+chooses every request. The results establish invocation and byte delivery
+for those requests.
 
 Parent hook and shell controls are an experimental narrowing under isolated
-host configuration. Administrative hooks, policy precedence on managed
-hosts, and wider project extension behavior require their own evidence.
+host configuration. The documented parent controls apply to project hooks
+and skill shell execution. Hosts with administrative settings may ignore
+parent settings, and administrative hooks retain their own authority.
+[Claude gateway settings](https://code.claude.com/docs/en/claude-apps-gateway#how-hook-and-skill-keys-in-parent-settings-take-effect)
+
 The existing selected-skill bundle can carry host-resolved instructions and
 references on the restricted registered route. The separate passive
 projection from the [trusted boundary proof](claude-agent-sdk-trusted-boundary.md#candidate)

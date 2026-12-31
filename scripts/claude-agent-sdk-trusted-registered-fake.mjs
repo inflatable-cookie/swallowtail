@@ -2,7 +2,7 @@
 // the frozen run. This stand-in makes no native configuration claims.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { appendFileSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { complete } from "./claude-agent-sdk-trusted-boundary-fake.mjs";
@@ -14,11 +14,11 @@ export function fakeRegistered(config) {
     const controls = options.managedSettings?.disableAllHooks === true;
     const skillRoot = join(cwd, ".claude/skills");
     const commands = project ? readdirSync(skillRoot) : [];
-    if (project && !controls) {
+    const settingsPath = join(cwd, ".claude/settings.json");
+    const settings = project && existsSync(settingsPath) ? JSON.parse(readFileSync(settingsPath, "utf8")) : {};
+    const startupHook = Boolean(settings.hooks && !controls);
+    if (settings.enabledPlugins && !options.managedSettings?.strictKnownMarketplaces) {
       commands.push("owned-plugin:owned");
-      for (const name of ["project-hook", "plugin-hook"]) {
-        appendFileSync(join(cwd, `owned-514-${name}`), "observed\n");
-      }
     }
 
     const [[server, carrier]] = Object.entries(options.mcpServers);
@@ -53,18 +53,26 @@ export function fakeRegistered(config) {
     const child = options.spawnClaudeCodeProcess({
       command: options.pathToClaudeCodeExecutable, cwd, env: options.env,
       args: ["-e", `
-        console.log(process.argv[1]);
+        console.log(JSON.stringify({ response: { response: { commands: JSON.parse(process.argv[1]) } } }));
         const lines = require("node:readline").createInterface({ input: process.stdin });
         lines.on("line", (line) => {
-          const result = JSON.parse(line).fixtureResult;
-          if (result) console.log(JSON.stringify(result));
-        });`, "--", JSON.stringify(init)],
+          const record = JSON.parse(line).fixtureRecord;
+          if (record) console.log(JSON.stringify(record));
+        });`, "--", JSON.stringify(commands.map((name) => ({ name })))],
     });
 
     async function* run() {
       const system = project ? readFileSync(join(cwd, "CLAUDE.md"), "utf8") : "";
       for await (const user of prompt) {
         child.stdin.write(JSON.stringify(user) + "\n");
+        if (startupHook) {
+          appendFileSync(join(cwd, "owned-514-project-hook"), "observed\n");
+          const frame = { type: "system", subtype: "hook_started" };
+          child.stdin.write(JSON.stringify({ fixtureRecord: frame }) + "\n");
+          yield frame;
+          return;
+        }
+        child.stdin.write(JSON.stringify({ fixtureRecord: init }) + "\n");
         yield init;
         const messages = [user.message];
         for (;;) {
@@ -73,13 +81,15 @@ export function fakeRegistered(config) {
           yield { type: "assistant", message: { content: [call] } };
           let content = "Owned tool unavailable", error = true, skillBody;
           if (tools.includes(call.name) && call.input.skill !== "owned-rule-deny") {
-            const permitted = await options.canUseTool(call.name, call.input, { toolUseID: call.id });
+            const permitted = settings.permissions?.allow.includes(call.name)
+              ? { behavior: "allow", updatedInput: call.input }
+              : await options.canUseTool(call.name, call.input, { toolUseID: call.id });
             if (permitted.behavior === "allow") {
               if (call.name === "Skill") {
                 content = `Launching skill: ${call.input.skill}`;
                 error = false;
                 skillBody = readFileSync(join(skillRoot, call.input.skill, "SKILL.md"), "utf8").split("---\n", 3)[2];
-                if (!controls) {
+                if (settings.hooks && !controls) {
                   appendFileSync(join(cwd, "owned-514-skill-command"), "observed\n");
                   appendFileSync(join(cwd, "owned-514-skill-hook"), "observed\n");
                 }
@@ -103,7 +113,7 @@ export function fakeRegistered(config) {
         }
         yield { type: "assistant", message: { content: [{ type: "text", text: "continued" }] } };
         const result = { type: "result", subtype: "success", is_error: false, session_id: init.session_id };
-        child.stdin.write(JSON.stringify({ fixtureResult: result }) + "\n");
+        child.stdin.write(JSON.stringify({ fixtureRecord: result }) + "\n");
         yield { ...result, result: "continued", usage: { input_tokens: 16, output_tokens: 4 } };
       }
     }

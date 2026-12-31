@@ -79,6 +79,7 @@ class DraftTests(unittest.TestCase):
             node = Path(shutil.which("node")).resolve()
             sdk = root / "sdk.mjs"
             (root / "manifest.json").write_text('{"version":"2.1.337"}')
+            receipts = {}
             for scenario in T.REGISTERED.CASES:
                 with self.subTest(scenario=scenario):
                     receipt = T.case(
@@ -93,6 +94,28 @@ class DraftTests(unittest.TestCase):
                         prepared=True,
                     )
                     T.REGISTERED.assert_receipt(receipt, scenario, "fake")
+                    receipts[scenario] = receipt
+            for change, diagnostic in (
+                (
+                    lambda r: r["workspaceRequests"][0]["tools"].append("Write"),
+                    "inventory",
+                ),
+                (
+                    lambda r: r["callbacks"][1].update(dispatchesPending=2),
+                    "denied call",
+                ),
+                (
+                    lambda r: r["files"].update({"owned-514-skill-hook": "observed\n"}),
+                    "executable configuration",
+                ),
+            ):
+                with self.subTest(diagnostic=diagnostic):
+                    altered = copy.deepcopy(receipts["registered-controls"])
+                    change(altered)
+                    with self.assertRaisesRegex(ValueError, diagnostic):
+                        T.REGISTERED.assert_receipt(
+                            altered, "registered-controls", "fake"
+                        )
 
     def test_deadline_preserves_partial_evidence(self):
         with tempfile.TemporaryDirectory() as temp:

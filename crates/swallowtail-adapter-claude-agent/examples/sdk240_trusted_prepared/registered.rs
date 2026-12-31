@@ -7,7 +7,7 @@ use std::{
     path::PathBuf,
     sync::{
         Arc,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
 };
 use swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionPreparation;
@@ -109,6 +109,7 @@ pub(super) fn bind(
 pub(super) struct Dispatcher {
     pub(super) workspace: PathBuf,
     pub(super) edit_approval: AtomicBool,
+    pub(super) dispatches: AtomicUsize,
 }
 
 impl Dispatcher {
@@ -140,6 +141,7 @@ impl RegisteredToolDispatcher for Dispatcher {
         call: RegisteredToolCall,
         _context: RegisteredToolDispatchContext,
     ) -> BoxFuture<'_, Result<RegisteredToolOutcome, RuntimeFailure>> {
+        self.dispatches.fetch_add(1, Ordering::SeqCst);
         let failure = || {
             RuntimeFailure::new(SafeDiagnostic::new(
                 "fixture.registered_edit.refused",

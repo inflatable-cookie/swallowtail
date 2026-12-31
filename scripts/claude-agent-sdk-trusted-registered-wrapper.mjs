@@ -46,7 +46,7 @@ export function query({ prompt, options }) {
   assert.equal(options.persistSession, false);
 
   const project = config.case !== "registered-restricted";
-  const controls = config.case === "registered-controls";
+  const controls = ["registered-controls", "registered-rule"].includes(config.case);
   const { skills, ...base } = options;
   const mapped = {
     ...base,
@@ -54,7 +54,7 @@ export function query({ prompt, options }) {
       ? { settingSources: ["project"], tools: [...base.tools, "Skill"] }
       : { skills }),
     ...(controls ? {
-      managedSettings: { disableAllHooks: true, disableSkillShellExecution: true },
+      managedSettings: { disableAllHooks: true, disableSkillShellExecution: true, strictKnownMarketplaces: [] },
     } : {}),
     disallowedTools: [...new Set([...base.disallowedTools, "Agent", "PowerShell",
       ...(!project ? ["Skill"] : [])])],

@@ -1,46 +1,38 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Local entry for the SDK240 trusted-native owned self-test. The declared
-# build selector puts the prepared example through Oxide, which may place it
-# outside this checkout's target directory; this route builds it when it is
-# missing and wires the driver path explicitly instead of failing inside
-# sandbox-exec with exit 71.
-#
-# Usage:
-#   bash scripts/run-claude-agent-sdk-trusted-native.sh
-#
-# SDK240_PREPARED_DRIVER wins when set and executable. CI keeps its normal
-# output path: plain Cargo builds into <checkout>/target and the driver
-# default resolves there without this variable. A checkout whose Oxide build
-# lands outside its own target directory names the variable instead of
-# failing inside the sandbox.
-
+# Hosted CI builds the consumer and courier first. Local builds use Oxide's
+# reported executable paths, including when the target is outside the checkout.
 sdk_root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$sdk_root"
+sdk_target="${CARGO_TARGET_DIR:-$sdk_root/target}"
+sdk_driver="${SDK240_PREPARED_DRIVER:-$sdk_target/debug/examples/sdk240-trusted-prepared}"
+sdk_courier="${SDK240_REGISTERED_COURIER:-$sdk_target/debug/swallowtail-registered-tool-courier}"
 
-sdk_explicit="${SDK240_PREPARED_DRIVER:-}"
-sdk_driver="$sdk_explicit"
-if [[ -z "$sdk_driver" ]]; then
-  sdk_target="${CARGO_TARGET_DIR:-$sdk_root/target}"
-  sdk_driver="$sdk_target/debug/examples/sdk240-trusted-prepared"
-  if [[ ! -x "$sdk_driver" ]]; then
-    bash "$sdk_root/scripts/oxide-rust.sh" build --locked -p swallowtail-adapter-claude-agent --example sdk240-trusted-prepared
-  fi
+if [[ "${GITHUB_ACTIONS:-}" != true && ( -z "${SDK240_PREPARED_DRIVER:-}" || -z "${SDK240_REGISTERED_COURIER:-}" ) ]] ||
+   [[ ! -x "$sdk_driver" || ! -x "$sdk_courier" ]]; then
+  sdk_paths=$(bash "$sdk_root/scripts/oxide-rust.sh" build --locked \
+    -p swallowtail-adapter-claude-agent --example sdk240-trusted-prepared \
+    -p swallowtail-host-local --features swallowtail-host-local/mediated-stdio-proxy \
+    --bin swallowtail-registered-tool-courier --message-format=json |
+    python3 -c '
+import json
+import sys
+paths = {}
+for line in sys.stdin:
+    item = json.loads(line)
+    if item.get("executable") and item.get("reason") == "compiler-artifact":
+        paths[item["target"]["name"]] = item["executable"]
+    if item.get("reason") == "compiler-message":
+        print(item["message"].get("rendered") or item["message"]["message"], file=sys.stderr)
+print(paths["sdk240-trusted-prepared"])
+print(paths["swallowtail-registered-tool-courier"])')
+  sdk_driver="${SDK240_PREPARED_DRIVER:-${sdk_paths%%$'\n'*}}"
+  sdk_courier="${SDK240_REGISTERED_COURIER:-${sdk_paths#*$'\n'}}"
 fi
+test -x "$sdk_driver"
+test -x "$sdk_courier"
 
-if [[ ! -x "$sdk_driver" ]]; then
-  if [[ -n "$sdk_explicit" ]]; then
-    printf 'sdk240 trusted self-test: SDK240_PREPARED_DRIVER is not executable: %s\n' "$sdk_driver" >&2
-  else
-    cat >&2 <<MESSAGE
-sdk240 trusted self-test: no prepared driver at $sdk_driver.
-The Oxide build placed it outside this checkout's target directory; export
-SDK240_PREPARED_DRIVER with the Oxide-built example path, or run
-effigy build:claude-agent-sdk-trusted-prepared first.
-MESSAGE
-  fi
-  exit 1
-fi
-
-SDK240_PREPARED_DRIVER="$sdk_driver" exec python3 -B "$sdk_root/scripts/claude-agent-sdk-trusted-native.py" "$@"
+export SDK240_PREPARED_DRIVER="$sdk_driver"
+export SDK240_REGISTERED_COURIER="$sdk_courier"
+exec python3 -B "$sdk_root/scripts/claude-agent-sdk-trusted-native.py" "$@"

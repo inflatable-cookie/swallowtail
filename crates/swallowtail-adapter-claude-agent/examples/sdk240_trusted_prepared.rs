@@ -4,10 +4,19 @@
     clippy::unwrap_used,
     reason = "examples abbreviate error handling"
 )]
+#[path = "sdk240_trusted_prepared/registered.rs"]
+mod registered;
+
 use futures_executor::block_on;
 use futures_util::{FutureExt, StreamExt, select_biased};
 use serde_json::{Value, json};
-use std::{ffi::OsString, fs, path::PathBuf, time::Duration};
+use std::{
+    ffi::OsString,
+    fs,
+    path::PathBuf,
+    sync::{Arc, atomic::Ordering},
+    time::Duration,
+};
 use swallowtail_adapter_claude_agent::sdk::{
     ClaudeAgentSdkMcpServer, ClaudeAgentSdkPackageNativePair, ClaudeAgentSdkPermissionMode,
     ClaudeAgentSdkSessionPreparation, ClaudeAgentSdkSessionProfile, ClaudeAgentSdkTool,
@@ -64,6 +73,13 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
             text("manifest").into(),
         ),
     ]);
+    let registered_probe = config["registeredDraft"] == true;
+    let dispatcher = registered_probe.then(|| {
+        Arc::new(registered::Dispatcher {
+            workspace: PathBuf::from(text("workspace")),
+            edit_approval: false.into(),
+        })
+    });
     let local = LocalProcessHost::builder(LocalProcessLimits::new(
         128, 262144, 1048576, 1048576, 1048576,
     ))
@@ -80,7 +96,18 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
     .approve_delegated_credential(
         credential.clone(),
         EndpointAudience::new("claude-agent-sdk").expect("audience"),
-    )
+    );
+    let local = if let Some(dispatcher) = &dispatcher {
+        local
+            .approve_executable(registered::executable(), text("courier"))
+            .approve_environment(
+                registered::environment(),
+                [("PATH".into(), "/usr/bin:/bin".into())],
+            )
+            .with_registered_tool_dispatcher(dispatcher.clone())
+    } else {
+        local
+    }
     .build_services(host.clone());
     let services = local.services().clone();
     let pair =
@@ -114,24 +141,39 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
         .expect("profile")
         .with_persist_session(resume_control)
     };
-    let preparation = ClaudeAgentSdkSessionPreparation::new(
-        ConfiguredInstanceId::new("sdk240.trusted").expect("instance"),
-        InstanceRevision::new("1").expect("revision"),
-        host,
-        target,
-        environment,
-        credential,
-        AccessProfileId::new("sdk240.trusted").expect("access"),
-        ModelRouteId::new("sdk240.trusted").expect("route"),
-        ModelRouteRevision::new("1").expect("route revision"),
-        ModelId::new("claude-sonnet-5-20250929").expect("model"),
-        resource,
-        RequestId::new("open").expect("request"),
-        local.deadline_after(Duration::from_secs(25)),
-    )
-    .with_package_native_pair(pair)
-    .with_session_profile(profile);
-    let preparation = if trusted_draft {
+    let prepare_input = || {
+        ClaudeAgentSdkSessionPreparation::new(
+            ConfiguredInstanceId::new("sdk240.trusted").expect("instance"),
+            InstanceRevision::new("1").expect("revision"),
+            host.clone(),
+            target.clone(),
+            environment.clone(),
+            credential.clone(),
+            AccessProfileId::new("sdk240.trusted").expect("access"),
+            ModelRouteId::new("sdk240.trusted").expect("route"),
+            ModelRouteRevision::new("1").expect("route revision"),
+            ModelId::new("claude-sonnet-5-20250929").expect("model"),
+            resource.clone(),
+            RequestId::new("open").expect("request"),
+            local.deadline_after(Duration::from_secs(25)),
+        )
+        .with_package_native_pair(pair)
+        .with_session_profile(profile)
+    };
+    let preparation = prepare_input();
+    let preparation = if registered_probe {
+        let bound = registered::bind(prepare_input(), &host, local.clone());
+        // Exercise production admission before opening the restricted plan.
+        let refused = registered::bind(preparation.with_trusted_project(), &host, local.clone());
+        let refusal = prepare_claude_agent_sdk_session(refused, SessionOptions::default())
+            .err()
+            .expect("combined production profile must remain refused");
+        assert_eq!(
+            refusal.diagnostic().safe().code(),
+            "swallowtail.claude-agent.sdk.profile.registered_only_trusted_project_conflict"
+        );
+        bound
+    } else if trusted_draft {
         preparation.with_trusted_project()
     } else if case.starts_with("mcp-") {
         let server = ClaudeAgentSdkMcpServer::stdio(
@@ -161,7 +203,7 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
         .start_turn(
             TurnRequest::new(
                 RuntimeTurnId::new("turn").expect("turn"),
-                OperationContent::new(if draft_proof {
+                OperationContent::new(if draft_proof || registered_probe {
                     config["prompts"][0].as_str().expect("draft prompt")
                 } else if resume_control {
                     "Retain the owned seed transcript marker."
@@ -182,6 +224,7 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
         deadline,
         local.deadline_after(Duration::from_secs(1)),
         &services,
+        dispatcher.as_deref(),
     )
     .await;
     if trusted_draft || config["lifecycle"] == true {
@@ -220,6 +263,7 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
                         next_deadline,
                         local.deadline_after(Duration::from_secs(1)),
                         &services,
+                        None,
                     )
                     .await;
                     break;
@@ -289,6 +333,7 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
                     deadline,
                     local.deadline_after(Duration::from_secs(1)),
                     &services,
+                    None,
                 )
                 .await
             }
@@ -305,6 +350,10 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
     }
     local.shutdown_task_reapers().expect("actual task joins");
     record_cleanup(&mut result, &session_cleanup);
+    if registered_probe {
+        result["productionConflict"] =
+            json!("swallowtail.claude-agent.sdk.profile.registered_only_trusted_project_conflict");
+    }
     result
 }
 
@@ -335,6 +384,7 @@ async fn observe_turn(
     deadline: swallowtail_runtime::Deadline,
     cancel_at: swallowtail_runtime::Deadline,
     services: &swallowtail_runtime::HostServices,
+    dispatcher: Option<&registered::Dispatcher>,
 ) -> Value {
     let text = |key: &str| config[key].as_str().expect("case string");
     let mut events = turn.take_events().expect("events").fuse();
@@ -347,6 +397,7 @@ async fn observe_turn(
     let mut recorded = Vec::new();
     let mut callbacks = Vec::new();
     let mut verifier_approved = false;
+    let mut registered_attempts = 0;
     let mut cancellation = None;
     let outcome = loop {
         select_biased! {
@@ -355,7 +406,31 @@ async fn observe_turn(
                 let swallowtail_runtime::CallbackRequestKind::Extension(extension) = request.kind() else { panic!("typed tool extension") };
                 assert_eq!(extension.namespace().as_str(), "claude-agent-sdk/can-use-tool");
                 let payload: Value = serde_json::from_slice(extension.payload()).expect("callback JSON");
-                let allow = if matches!(case, "trusted-draft" | "revise-draft" | "restricted-draft") {
+                let allow = if let Some(dispatcher) = dispatcher {
+                    let tool = payload["toolName"].as_str().expect("carrier callback");
+                    let read = tool == registered::route_tool("read");
+                    let edit = tool == registered::route_tool("edit");
+                    assert!(read || edit, "unselected callback {tool}");
+                    let path = dispatcher.workspace.join("draft.txt");
+                    let before = path.exists();
+                    clock.wait_until(swallowtail_runtime::Deadline::at(
+                        clock.now().saturating_add_duration(Duration::from_millis(20)),
+                    )).await;
+                    let pending = path.exists();
+                    let allow = read || (edit && registered_attempts == 1 && !before && !pending);
+                    if edit {
+                        registered_attempts += 1;
+                        if allow {
+                            dispatcher.edit_approval.store(true, Ordering::SeqCst);
+                        }
+                    }
+                    callbacks.push(json!({
+                        "id": request.callback_id().as_str(),
+                        "tool": tool, "before": before, "pending": pending,
+                        "decision": if allow { "allow" } else { "deny" },
+                    }));
+                    allow
+                } else if matches!(case, "trusted-draft" | "revise-draft" | "restricted-draft") {
                     let phase = if case == "revise-draft" { "revised" } else { "draft" };
                     let workspace = std::path::Path::new(text("workspace"));
                     let before = draft_bytes(workspace);

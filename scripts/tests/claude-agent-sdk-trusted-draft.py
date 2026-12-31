@@ -73,6 +73,27 @@ class DraftTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, diagnostic):
                         D.assert_prepared(altered, "trusted-draft", "fake")
 
+    def test_registered_prepared_cases(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            node = Path(shutil.which("node")).resolve()
+            sdk = root / "sdk.mjs"
+            (root / "manifest.json").write_text('{"version":"2.1.337"}')
+            for scenario in T.REGISTERED.CASES:
+                with self.subTest(scenario=scenario):
+                    receipt = T.case(
+                        root,
+                        sdk,
+                        node,
+                        node,
+                        scenario,
+                        owned_fake=True,
+                        version=D.SDK_VERSION,
+                        draft_mode="registered-fake",
+                        prepared=True,
+                    )
+                    T.REGISTERED.assert_receipt(receipt, scenario, "fake")
+
     def test_deadline_preserves_partial_evidence(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp).resolve()

@@ -67,6 +67,9 @@ function observeResumeInput(stream) {
 
 const originalSpawn = cp.spawn;
 cp.spawn = (command, args, options) => {
+  if (config.registeredDraft && config.ownedFake && command === config.courier) {
+    return originalSpawn(command, args, options);
+  }
   if (command !== config.native) throw new Error("unexpected sidecar child");
   events.push({ event: "spawn", command, args, envKeys: Object.keys(options.env).sort(),
     ...(config.preparedDraft ? { cwd: options.cwd } : {}) });
@@ -84,7 +87,9 @@ cp.spawn = (command, args, options) => {
       }
       if (record.type === "system" && record.subtype === "init") {
         events.push({ event: "native_init", commands: record.slash_commands ?? [],
-          session: record.session_id });
+          session: record.session_id, ...(config.registeredDraft ? {
+            tools: record.tools ?? [], mcp: (record.mcp_servers ?? []).map(({ name, status }) => ({ name, status })),
+          } : {}) });
       }
       if (record.type === "result") {
         events.push({ event: "native_result", session: record.session_id,

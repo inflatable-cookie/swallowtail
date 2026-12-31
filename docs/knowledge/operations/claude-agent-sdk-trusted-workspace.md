@@ -181,6 +181,55 @@ Owned SDK stand-ins run first and exercise the public consumer and shipped
 sidecar. Original SDK and CLI execution uses the existing hosted boundary
 with a loopback endpoint and a synthetic key. [Hosted workflow](https://github.com/inflatable-cookie/swallowtail/actions/workflows/sdk240-trusted-native.yml)
 
+### Registered-only project discovery experiment
+
+The production conflict above remains the decision for SDK `0.3.337` and
+native `2.1.337`. The combined opt-in tries to admit native configuration in
+a shape that promises only registered tools. A project settings hook can run
+before the first tool call, even with an empty SDK hook map and a blocked
+native tool inventory. The raw-project control in the
+[trusted boundary proof](claude-agent-sdk-trusted-boundary.md#observations)
+already observes this independent effect.
+
+The `registeredDraft` receipt extends the linked checkout fixture above. The
+prepared consumer first checks the production refusal. It then opens the
+registered-only profile with the real Contract 063 stdio courier, kernel, and
+fixture dispatcher. A test-only wrapper changes the options at SDK query
+construction. The checkout and both production launch profiles stay intact.
+
+| Case | SDK query | Question the fixture tests |
+| --- | --- | --- |
+| Restricted | Empty setting sources and skills, only the registered carrier | Do project instructions, skills, settings and effects stay absent while the carrier works? |
+| Raw project | Project settings, omitted skill selection, native Skill and carrier, strict MCP, empty SDK hooks and plugins | Can project context load without letting project configuration produce unregistered effects? |
+| Controlled project | Raw project plus SDK parent settings `disableAllHooks: true` and `disableSkillShellExecution: true` | Do those controls stop the exercised hooks and skill shell while retaining the linked context and carrier? |
+
+The endpoint records the actual model-facing tool names and sends explicit
+requests for absent tools. The project has an exact shell allow rule, a
+named Skill deny rule, a settings hook, a skill with scoped tool permission,
+a frontmatter hook and inline command, a project MCP marker, and a synthetic
+local plugin inventory. The fixture checks effects as well as inventory.
+A named test-only Skill response can admit the fixed passive invocation.
+The registered path uses the shipped `canUseTool` bridge. The host observes
+the absent draft while approval is pending. The dispatcher accepts only the
+fixed read and a single, explicitly approved append. Denial and replay must
+leave the expected bytes intact.
+
+After Skill returns, the scripted endpoint asks the registered read tool
+for the canonical path selected by resolving `../../fixture.json` against
+the symlink target. The receipt correlates the canonical bytes with that
+read and checks both alias-directory decoys stay absent. The endpoint,
+rather than a model, chooses each request. The results establish invocation
+and byte delivery for those requests.
+
+Parent hook and shell controls are an experimental narrowing under isolated
+host configuration. Administrative hooks, policy precedence on managed
+hosts, and wider project extension behavior require their own evidence.
+The existing selected-skill bundle can carry host-resolved instructions and
+references on the restricted registered route. The separate passive
+projection from the [trusted boundary proof](claude-agent-sdk-trusted-boundary.md#candidate)
+is an offline discovery control. Production native project discovery
+continues to require the ordinary trusted profile.
+
 ### Earlier direct SDK checkout proof for SDK 0.3.337 and native 2.1.337
 
 The [hosted workflow](https://github.com/inflatable-cookie/swallowtail/actions/workflows/sdk240-trusted-native.yml)

@@ -11,13 +11,15 @@ export function fakeRegistered(config) {
   return ({ prompt, options }) => {
     const { cwd, tools } = options;
     const project = options.settingSources.includes("project");
-    const controls = options.managedSettings?.disableAllHooks === true;
+    // An administrator source without a merge opt-in drops parent settings.
+    const parent = existsSync(config.managedFile) ? undefined : options.managedSettings;
+    const controls = parent?.disableAllHooks === true;
     const skillRoot = join(cwd, ".claude/skills");
     const commands = project ? readdirSync(skillRoot) : [];
     const settingsPath = join(cwd, ".claude/settings.json");
     const settings = project && existsSync(settingsPath) ? JSON.parse(readFileSync(settingsPath, "utf8")) : {};
     const startupHook = Boolean(settings.hooks && !controls);
-    if (settings.enabledPlugins && !options.managedSettings?.strictKnownMarketplaces) {
+    if (settings.enabledPlugins && !parent?.strictKnownMarketplaces) {
       commands.push("owned-plugin:owned");
     }
 

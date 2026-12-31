@@ -177,6 +177,15 @@ EFFIGY_ONLY: dict[str, str] = {
         "trusted-native driver reached through validate:claude-agent-sdk-"
         "trusted-native, which the SDK240 workflow calls"
     ),
+    "scripts/claude-agent-sdk-trusted-policy-fake.mjs": (
+        "effective-policy stand-in reached through validate:claude-agent-sdk-trusted-native"
+    ),
+    "scripts/claude-agent-sdk-trusted-policy-proof.mjs": (
+        "effective-policy probe reached through validate:claude-agent-sdk-trusted-native"
+    ),
+    "scripts/claude-agent-sdk-trusted-policy.py": (
+        "effective-policy fixture reached through validate:claude-agent-sdk-trusted-native"
+    ),
     "scripts/claude-agent-sdk-trusted-registered-fake.mjs": (
         "registered draft fake reached through validate:claude-agent-sdk-trusted-native"
     ),
@@ -251,6 +260,9 @@ EFFIGY_ONLY: dict[str, str] = {
     "scripts/tests/claude-agent-sdk-trusted-boundary.py": (
         "trusted-boundary fixture reached through validate:claude-agent-sdk-"
         "trusted-native, which the SDK240 workflow calls"
+    ),
+    "scripts/tests/claude-agent-sdk-trusted-policy.py": (
+        "effective-policy fixture test reached through validate:claude-agent-sdk-trusted-native"
     ),
     "scripts/tests/claude-agent-sdk-trusted-native.py": (
         "compile-checked by check:claude-agent-sdk-trusted-native; no workflow runs it"

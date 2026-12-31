@@ -46,7 +46,7 @@ export function query({ prompt, options }) {
   assert.equal(options.persistSession, false);
 
   const project = config.case !== "registered-restricted";
-  const controls = ["registered-controls", "registered-rule"].includes(config.case);
+  const controls = ["registered-controls", "registered-rule", "registered-admin"].includes(config.case);
   const { skills, ...base } = options;
   const mapped = {
     ...base,

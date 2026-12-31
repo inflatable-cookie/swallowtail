@@ -247,6 +247,9 @@ run = [
   "python3 -c 'from pathlib import Path; [compile(Path(p).read_bytes(), p, \"exec\") for p in (\"scripts/claude-agent-sdk-trusted-native.py\", \"scripts/tests/claude-agent-sdk-trusted-native.py\")]'",
   "python3 -c 'from pathlib import Path; [compile(Path(p).read_bytes(), p, \"exec\") for p in (\"scripts/claude-agent-sdk-trusted-draft.py\", \"scripts/tests/claude-agent-sdk-trusted-draft.py\")]'",
   "python3 -c 'from pathlib import Path; p=Path(\"scripts/claude-agent-sdk-trusted-registered.py\"); compile(p.read_bytes(), str(p), \"exec\")'",
+  "python3 -c 'from pathlib import Path; [compile(Path(p).read_bytes(), p, \"exec\") for p in (\"scripts/claude-agent-sdk-trusted-policy.py\", \"scripts/tests/claude-agent-sdk-trusted-policy.py\")]'",
+  "node --check scripts/claude-agent-sdk-trusted-policy-proof.mjs",
+  "node --check scripts/claude-agent-sdk-trusted-policy-fake.mjs",
   "node --check scripts/claude-agent-sdk-trusted-registered-wrapper.mjs",
   "node --check scripts/claude-agent-sdk-trusted-registered-fake.mjs",
   "node --check scripts/claude-agent-sdk-trusted-draft-proof.mjs",
@@ -263,13 +266,13 @@ group = "Check"
 description = "Compile the Claude Agent SDK trusted-native scripts and syntax-check the Node sidecars."
 
 [tasks."check:format:claude-agent-sdk-trusted-native"]
-run = "bash scripts/ensure-pinned-ruff.sh -- bash scripts/check-python-format.sh scripts/claude-agent-sdk-trusted-native.py scripts/tests/claude-agent-sdk-trusted-native.py scripts/claude-agent-sdk-trusted-boundary.py scripts/tests/claude-agent-sdk-trusted-boundary.py scripts/claude-agent-sdk-trusted-lease.py scripts/tests/claude-agent-sdk-trusted-lease.py scripts/claude-agent-sdk-trusted-turn-isolation.py scripts/tests/claude-agent-sdk-trusted-turn-isolation.py scripts/claude-agent-sdk-trusted-prompt-provenance.py scripts/tests/claude-agent-sdk-trusted-prompt-provenance.py scripts/claude-agent-sdk-trusted-draft.py scripts/tests/claude-agent-sdk-trusted-draft.py scripts/claude-agent-sdk-trusted-registered.py"
+run = "bash scripts/ensure-pinned-ruff.sh -- bash scripts/check-python-format.sh scripts/claude-agent-sdk-trusted-native.py scripts/tests/claude-agent-sdk-trusted-native.py scripts/claude-agent-sdk-trusted-boundary.py scripts/tests/claude-agent-sdk-trusted-boundary.py scripts/claude-agent-sdk-trusted-lease.py scripts/tests/claude-agent-sdk-trusted-lease.py scripts/claude-agent-sdk-trusted-turn-isolation.py scripts/tests/claude-agent-sdk-trusted-turn-isolation.py scripts/claude-agent-sdk-trusted-prompt-provenance.py scripts/tests/claude-agent-sdk-trusted-prompt-provenance.py scripts/claude-agent-sdk-trusted-draft.py scripts/tests/claude-agent-sdk-trusted-draft.py scripts/claude-agent-sdk-trusted-registered.py scripts/claude-agent-sdk-trusted-policy.py scripts/tests/claude-agent-sdk-trusted-policy.py"
 group = "Format"
 description = "Check Python formatting of the Claude Agent SDK trusted-native scripts."
 visibility = "internal"
 
 [tasks."format:claude-agent-sdk-trusted-native"]
-run = "bash scripts/ensure-pinned-ruff.sh -- ruff format --no-cache scripts/claude-agent-sdk-trusted-native.py scripts/tests/claude-agent-sdk-trusted-native.py scripts/claude-agent-sdk-trusted-boundary.py scripts/tests/claude-agent-sdk-trusted-boundary.py scripts/claude-agent-sdk-trusted-lease.py scripts/tests/claude-agent-sdk-trusted-lease.py scripts/claude-agent-sdk-trusted-turn-isolation.py scripts/tests/claude-agent-sdk-trusted-turn-isolation.py scripts/claude-agent-sdk-trusted-prompt-provenance.py scripts/tests/claude-agent-sdk-trusted-prompt-provenance.py scripts/claude-agent-sdk-trusted-draft.py scripts/tests/claude-agent-sdk-trusted-draft.py scripts/claude-agent-sdk-trusted-registered.py"
+run = "bash scripts/ensure-pinned-ruff.sh -- ruff format --no-cache scripts/claude-agent-sdk-trusted-native.py scripts/tests/claude-agent-sdk-trusted-native.py scripts/claude-agent-sdk-trusted-boundary.py scripts/tests/claude-agent-sdk-trusted-boundary.py scripts/claude-agent-sdk-trusted-lease.py scripts/tests/claude-agent-sdk-trusted-lease.py scripts/claude-agent-sdk-trusted-turn-isolation.py scripts/tests/claude-agent-sdk-trusted-turn-isolation.py scripts/claude-agent-sdk-trusted-prompt-provenance.py scripts/tests/claude-agent-sdk-trusted-prompt-provenance.py scripts/claude-agent-sdk-trusted-draft.py scripts/tests/claude-agent-sdk-trusted-draft.py scripts/claude-agent-sdk-trusted-registered.py scripts/claude-agent-sdk-trusted-policy.py scripts/tests/claude-agent-sdk-trusted-policy.py"
 group = "Format"
 description = "Format the Claude Agent SDK trusted-native Python scripts with Ruff."
 visibility = "internal"

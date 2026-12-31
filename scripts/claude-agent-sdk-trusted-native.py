@@ -12,6 +12,7 @@ import os
 import platform
 import resource
 import subprocess
+import sys
 import tarfile
 import threading
 import urllib.request
@@ -68,6 +69,11 @@ REGISTERED_SPEC = importlib.util.spec_from_file_location(
 )
 REGISTERED = importlib.util.module_from_spec(REGISTERED_SPEC)
 REGISTERED_SPEC.loader.exec_module(REGISTERED)
+POLICY_SPEC = importlib.util.spec_from_file_location(
+    "trusted_policy", ROOT / "scripts/claude-agent-sdk-trusted-policy.py"
+)
+POLICY = importlib.util.module_from_spec(POLICY_SPEC)
+POLICY_SPEC.loader.exec_module(POLICY)
 
 
 def case_limits():
@@ -522,11 +528,20 @@ def case(
         if platform.system() == "Linux"
         else Path("/Library/Application Support/ClaudeCode/managed-settings.json")
     )
-    if name == "managed-deny":
+    if registered_draft and owned_fake:
+        managed = root / "managed-settings.json"
+    managed_settings = (
+        settings
+        if name == "managed-deny"
+        else REGISTERED.ADMIN_SETTINGS
+        if name == "registered-admin"
+        else None
+    )
+    if managed_settings is not None:
         if managed.exists():
             raise ValueError("disposable fixture settings already present")
         managed.parent.mkdir(parents=True, exist_ok=True)
-        managed.write_text(json.dumps(settings))
+        managed.write_text(json.dumps(managed_settings))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Peer)
     server.daemon_threads = False
     server.requests, server.effect, server.case = [], effect, name
@@ -595,6 +610,7 @@ def case(
         "seedObservation": str(root / "seed-observation.json"),
         "resumePhase": str(server.resume_phase),
         "ownedFake": owned_fake,
+        "managedFile": str(managed),
     }
     config_path = root / "case.json"
     config_path.write_text(json.dumps(config))
@@ -846,7 +862,7 @@ def case(
         thread.join(timeout=5)
         if thread.is_alive():
             raise RuntimeError("endpoint wait missing")
-        if name == "managed-deny":
+        if managed_settings is not None:
             managed.unlink()
 
 
@@ -1728,6 +1744,46 @@ def draft_originals(manifest, results, failures, work):
                 )
 
 
+def policy_originals(manifest, results, failures, work):
+    row = next(
+        row for row in manifest["tuples"] if row["sdk_version"] == POLICY.VERSION
+    )
+    proof = results["effectivePolicy"] = {
+        "sdkVersion": row["sdk_version"],
+        "nativeVersion": row["native_version"],
+        "identitySha256": BOUNDARY_IDENTITY_SHA,
+        "wrapperTarballSha256": row["wrapper_tarball_sha256"],
+        "nativeSha256": row["binary_sha256"],
+        "cases": [],
+    }
+    for scenario in POLICY.CASES:
+        receipt, failure = {}, None
+        try:
+            receipt = POLICY.run(
+                sys.modules[__name__],
+                Path(row["root"]),
+                row,
+                Path(manifest["nodePath"]),
+                scenario,
+                "native",
+            )
+            POLICY.assert_receipt(receipt, scenario, "native")
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+            failure = str(error)[:4096]
+            failures.append((POLICY.VERSION, "effective-policy", scenario, failure))
+        retained = {"case": scenario, **POLICY.summary(receipt)}
+        detail = Path(row["root"]) / f"policy-native-{scenario}" / "observation.json"
+        if detail.parent.is_dir():
+            detail.write_text(json.dumps(receipt, separators=(",", ":")) + "\n")
+            retained["observation"] = str(detail.relative_to(work))
+        if failure:
+            retained["expectationFailure"] = failure
+        proof["cases"].append(retained)
+        results["failures"] = failures
+        (work / "result.json").write_text(json.dumps(results, indent=2) + "\n")
+        print("Effective policy: " + json.dumps(retained), flush=True)
+
+
 def originals(work, inside=False):
     if os.environ.get("GITHUB_ACTIONS") != "true":
         raise ValueError("originals run only on disposable GitHub runners")
@@ -1803,6 +1859,7 @@ def originals(work, inside=False):
         if target == "linux-x64" and os.listdir("/sys/class/net") != ["lo"]:
             raise ValueError("original workspace proof requires network-none")
         draft_originals(manifest, results, failures, work)
+        policy_originals(manifest, results, failures, work)
         row = manifest["workspaceTuple"]
         results["workspace"] = {
             "sdkVersion": row["sdk_version"],
@@ -1963,6 +2020,7 @@ def main():
             "turn-isolation",
             "prompt-provenance",
             "draft",
+            "policy",
         )
     ]
     codes = [process.wait() for process in suites]

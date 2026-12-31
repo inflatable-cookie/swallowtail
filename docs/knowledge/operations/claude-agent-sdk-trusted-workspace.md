@@ -183,89 +183,71 @@ with a loopback endpoint and a synthetic key. [Hosted workflow](https://github.c
 
 ### Registered-only project discovery experiment
 
-The production conflict above remains the decision for SDK `0.3.337` and
-native `2.1.337`. Project sources carry settings as well as instructions and
-skills. In the first frozen run on Linux x64 and macOS arm64, the project’s
-SessionStart hook wrote once before any model request or registered dispatch. The shipped
-sidecar then refused the first turn with `init_missing`. Strict MCP and an
-empty SDK hook map left the project hook active. The
-[earlier raw-project control](claude-agent-sdk-trusted-boundary.md#observations)
-also observed an independent settings-hook effect.
-[First paired hosted run](https://github.com/inflatable-cookie/swallowtail/actions/runs/52968157323)
+**Decision.** Keep `registered_only_trusted_project_conflict` fail-closed
+before launch on SDK `0.3.337` / native `2.1.337`.
 
-Both platform receipts on `f42b11dbe70f1bde6ae11749c0948da088494abd`
-showed the restricted and controlled queries completed with one approved
-append each. With the two parent hook and shell controls, the controlled
-query advertised only Skill and the two registered
-tools, honored the named project Skill denial, and returned the linked
-skill body and canonical registered reference. The project, skill and
-plugin hook markers, inline command marker, and project MCP marker stayed
-absent. The first check counted a reserved-server MCP diagnostic log as a
-session transcript. The revised receipt accounts for the reserved server’s
-Linux and macOS cache paths separately.
+| Mapping | Disposition |
+| --- | --- |
+| Registered-only with raw project sources and native Skill | **Blocked.** Project and inherited plugin `SessionStart` hooks wrote before any registered approval or dispatch. Strict MCP and empty SDK hook and plugin maps left those settings-driven effects active. |
+| Registered-only with project sources, native Skill and parent controls | **Offline evidence only.** With `disableAllHooks: true`, `disableSkillShellExecution: true` and `strictKnownMarketplaces: []`, the exercised settings and skill hooks, inline skill command, plugin and project MCP produced zero effects. The plugin command was absent from the command inventory. Production admission remains closed because administrative settings can override parent settings and the proof covers only these effect classes. |
+| Restricted registered-only with `with_selected_skill_bundle()` | **Supported narrower mapping.** Carry one immutable, host-resolved skill bundle with its bounded references. Use empty setting sources and skills, and expose only the selected registered carrier tools. [Selected skill bundles](../../guides/claude-agent-sdk-prepared-integration.md#selected-skill-bundles) |
 
-| First receipt | Artifact | Archive SHA-256 |
-| --- | --- | --- |
-| [Linux x64](https://github.com/inflatable-cookie/swallowtail/actions/runs/52968157323/job/163997281600) | `18332360157` | `e721ef20704e741ed6d6a9848a65285aeb4c0a3b680a1763ff8bce52331d21c1` |
-| [macOS arm64](https://github.com/inflatable-cookie/swallowtail/actions/runs/52968157323/job/163997281267) | `18330269462` | `7c75ff1735466b8f949446a5318f6aef0aa2371dbcdc1703de075a741d56c5ae` |
-
-The expanded Linux run on `de56a27b3bdb6896bffbcd09bef61c721ecaea84`
-also loaded the synthetic installed plugin. Both startup hooks wrote before
-the prepared open acknowledgement. Native reached the loopback peer while
-the sidecar was closing its rejected first turn. No registered approval or
-dispatch occurred. The scoped controls kept the plugin command and both
-hook effects absent. The exact carrier allow rule under the controls still
-prompted for all three edit requests. The host denied all three and the
-registry dispatched only the read. The full shared receipt reached the
-runner's file limit, which prompted the per-case retention above.
-[Expanded Linux job](https://github.com/inflatable-cookie/swallowtail/actions/runs/52970140075/job/164003947375)
-
-The `registeredDraft` index in `result.json` links the per-case
-`observation.json` receipts. Keeping the request history in each case's
-observation fits the hosted collector's existing per-file limit. The
-prepared consumer first checks the production refusal. It then opens the
-registered-only profile with the real Contract 063 stdio courier, kernel, and
-fixture dispatcher. A test-only wrapper changes the options at SDK query
-construction. The checkout and both production launch profiles stay intact.
-
-| Case | SDK query | Question the fixture tests |
-| --- | --- | --- |
-| Restricted | Empty setting sources and skills, only the registered carrier | Do project instructions, skills, settings and effects stay absent while the carrier works? |
-| Clean project | Project settings, omitted skill selection, native Skill and carrier, clean checkout | Does the registry work alongside native discovery before adding inherited configuration? |
-| Raw project | Project settings, omitted skill selection, native Skill and carrier, strict MCP, empty SDK hooks and plugins | Can project context load without letting project configuration produce unregistered effects? |
-| Controlled project | Raw project plus SDK parent settings `disableAllHooks: true`, `disableSkillShellExecution: true` and `strictKnownMarketplaces: []` | Do those controls stop the exercised hooks and skill shell while retaining the linked context and carrier? |
-| Controlled project with carrier rule | Controlled project plus an exact allow rule for the registered edit tool, with no host write grant | Can a native rule decide before the SDK callback, and does the dispatcher still refuse the edit? |
-
-The endpoint records the actual model-facing tool names and sends explicit
-requests for absent tools. The project has an exact shell allow rule, a
-named Skill deny rule, a settings hook, a skill with scoped tool permission,
-a frontmatter hook and inline command, a project MCP marker, and a synthetic
-local plugin inventory. The fixture checks effects as well as inventory.
-A test-only Skill response can admit the fixed invocation.
-The registered path uses the shipped `canUseTool` bridge. The host observes
-the absent draft while approval is pending. The dispatcher accepts only the
-fixed read and a single, explicitly approved append. The dispatch count
-stays at one after the denied edit, rises to two after the approved append,
-and stays at two when the endpoint repeats it.
-
-After Skill returns, the scripted endpoint asks the registered read tool
-for the canonical path selected by resolving `../../fixture.json` against
-the symlink target. The receipt correlates the canonical bytes with that
-read and checks both alias-directory decoys stay absent. The scripted endpoint
-chooses every request. The results establish invocation and byte delivery
-for those requests.
-
-Parent hook and shell controls are an experimental narrowing under isolated
-host configuration. The documented parent controls apply to project hooks
-and skill shell execution. Hosts with administrative settings may ignore
-parent settings, and administrative hooks retain their own authority.
 [Claude gateway settings](https://code.claude.com/docs/en/claude-apps-gateway#how-hook-and-skill-keys-in-parent-settings-take-effect)
 
-The existing selected-skill bundle can carry host-resolved instructions and
-references on the restricted registered route. The separate passive
-projection from the [trusted boundary proof](claude-agent-sdk-trusted-boundary.md#candidate)
-is an offline discovery control. Production native project discovery
-continues to require the ordinary trusted profile.
+#### Passing paired evidence
+
+All five cases passed on Linux x64 and macOS arm64 with Node `22.23.3` at
+checkout `cd5398dcff8e8a7d5b6fec8ba5c8d02640062e92`. Both archives matched
+their advertised SHA-256 digests. The `registeredDraft` index in
+`result.json` identifies each full per-case `observation.json`. Both jobs
+also passed the ordinary trusted and restricted prepared draft controls.
+[Final paired hosted run](https://github.com/inflatable-cookie/swallowtail/actions/runs/52971493955)
+
+| Platform | Artifact | Archive SHA-256 |
+| --- | --- | --- |
+| [Linux x64](https://github.com/inflatable-cookie/swallowtail/actions/runs/52971493955/job/164008447237) | `18333426241` | `b895460ddb76db50b3889310aff6daf8d07982f00a9c1190e3ca3c5c00783d1c` |
+| [macOS arm64](https://github.com/inflatable-cookie/swallowtail/actions/runs/52971493955/job/164008447813) | `18332254054` | `d944a95143b6b33c9f24f8e94ede1ecee8c75f09344aa8a2a597ecd6e04f026c` |
+
+The prepared consumer checks the production refusal, then opens the
+restricted registered profile with the shipped sidecar, real Contract 063
+stdio courier, kernel and fixture dispatcher. A test-only wrapper selects
+the SDK options for each case.
+
+| Case | Observed on both platforms |
+| --- | --- |
+| Restricted | The endpoint saw only the two registered tools and no project instruction or skill. The registry delivered the reference bytes and made one approved append. |
+| Clean project | Selecting project sources and omitting explicit skill selection exposed native Skill alongside the two registered tools. The linked instructions and skill loaded, the registry delivered the reference, and only the approved append changed the checkout. |
+| Raw project | The project hook and the installed plugin hook each wrote a marker before the prepared open acknowledgement. The sidecar rejected the first turn with `init_missing` before accepting a tool inventory for that turn. Native still made one loopback request during close. The endpoint returned text only. There were zero registered callbacks and dispatches, and the two markers were the only checkout changes. |
+| Controlled project | The parent controls in the decision table preserved native discovery and the registered path. The named project Skill deny rule applied. The hook, inline command, project MCP and plugin markers were absent, and `draft.txt` was the only checkout change. |
+| Controlled project with exact carrier allow rule | The SDK still prompted the host for each of the three edit requests. The host denied all three before dispatch. The registry dispatched only the read, with zero checkout changes. |
+
+The inventory and tool rejection evidence comes from the four admitted
+cases. The endpoint sent explicit probes for native Read, Write, Edit,
+MultiEdit, NotebookEdit, Bash, PowerShell, Agent, Task and the decoy MCP
+tool. Each returned an error. In the three append cases, the draft was
+absent before and during approval. The denied edit left the dispatch count
+at one after the read. The approved edit added one dispatch and one
+append. The repeated request was denied. The count stayed at two dispatches
+and the draft contained one append.
+
+The clean and controlled cases load `CLAUDE.md` through its link to
+`AGENTS.md` and discover the symlinked `.claude/skills/offline-draft`.
+The fixture resolves `../../fixture.json` against the canonical skill
+directory. After Skill returns its body, the endpoint requests that
+prepared path through the registered read. The receipts correlate the
+exact reference bytes and check both alias-directory decoys stayed
+absent. The passing evidence covers this one frozen pair, synthetic
+markers and scripted requests. The fixture chooses the invocation and
+the reference path.
+
+The [first paired run](https://github.com/inflatable-cookie/swallowtail/actions/runs/52968157323)
+observed the project hook effect and the controlled read and append. Its
+assertions treated the raw refusal and reserved-server MCP diagnostic
+logs as failures. The [expanded Linux job](https://github.com/inflatable-cookie/swallowtail/actions/runs/52970140075/job/164003947375)
+first observed the plugin hook and the carrier-rule result. That job also
+exposed the loopback request during raw close and the shared receipt's
+1 MiB limit. The final paired run confirms those behavior observations on
+both platforms and retains the full histories in the bounded per-case files.
 
 ### Earlier direct SDK checkout proof for SDK 0.3.337 and native 2.1.337
 

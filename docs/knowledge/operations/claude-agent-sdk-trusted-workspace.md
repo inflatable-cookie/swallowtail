@@ -185,23 +185,29 @@ with a loopback endpoint and a synthetic key. [Hosted workflow](https://github.c
 
 The production conflict above remains the decision for SDK `0.3.337` and
 native `2.1.337`. Project sources carry settings as well as instructions and
-skills. In the first Linux frozen run, the project’s SessionStart hook
-wrote once before any model request or registered dispatch. The shipped
+skills. In the first frozen run on Linux x64 and macOS arm64, the project’s
+SessionStart hook wrote once before any model request or registered dispatch. The shipped
 sidecar then refused the first turn with `init_missing`. Strict MCP and an
 empty SDK hook map left the project hook active. The
 [earlier raw-project control](claude-agent-sdk-trusted-boundary.md#observations)
 also observed an independent settings-hook effect.
-[First Linux job](https://github.com/inflatable-cookie/swallowtail/actions/runs/52968157323/job/163997281600)
+[First paired hosted run](https://github.com/inflatable-cookie/swallowtail/actions/runs/52968157323)
 
-The same Linux receipt on `f42b11dbe70f1bde6ae11749c0948da088494abd` showed
-the restricted and controlled queries completed with one approved append
-each. The controlled query advertised only Skill and the two registered
+Both platform receipts on `f42b11dbe70f1bde6ae11749c0948da088494abd`
+showed the restricted and controlled queries completed with one approved
+append each. With the two parent hook and shell controls, the controlled
+query advertised only Skill and the two registered
 tools, honored the named project Skill denial, and returned the linked
 skill body and canonical registered reference. The project, skill and
 plugin hook markers, inline command marker, and project MCP marker stayed
 absent. The first check counted a reserved-server MCP diagnostic log as a
-session transcript. The revised receipt accounts for that cache path
-separately.
+session transcript. The revised receipt accounts for the reserved server’s
+Linux and macOS cache paths separately.
+
+| First receipt | Artifact | Archive SHA-256 |
+| --- | --- | --- |
+| [Linux x64](https://github.com/inflatable-cookie/swallowtail/actions/runs/52968157323/job/163997281600) | `18332360157` | `e721ef20704e741ed6d6a9848a65285aeb4c0a3b680a1763ff8bce52331d21c1` |
+| [macOS arm64](https://github.com/inflatable-cookie/swallowtail/actions/runs/52968157323/job/163997281267) | `18330269462` | `7c75ff1735466b8f949446a5318f6aef0aa2371dbcdc1703de075a741d56c5ae` |
 
 The `registeredDraft` receipt extends the linked checkout fixture above. The
 prepared consumer first checks the production refusal. It then opens the

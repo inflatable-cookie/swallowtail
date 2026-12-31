@@ -340,9 +340,12 @@ def classify_jsonl(paths):
     for path in paths:
         parts = PurePosixPath(path).parts
         if (
-            len(parts) == 5
-            and parts[:2] == (".cache", "claude-cli-nodejs")
-            and parts[3] == f"mcp-logs-{SERVER}"
+            parts[:-3]
+            in (
+                (".cache", "claude-cli-nodejs"),
+                ("Library", "Caches", "claude-cli-nodejs"),
+            )
+            and parts[-2] == f"mcp-logs-{SERVER}"
         ):
             logs.append(path)
         else:

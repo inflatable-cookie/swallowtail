@@ -117,6 +117,18 @@ class DraftTests(unittest.TestCase):
                             altered, "registered-controls", "fake"
                         )
 
+    def test_registered_receipt_classifies_only_reserved_server_logs(self):
+        server = T.REGISTERED.SERVER
+        cache = [
+            f".cache/claude-cli-nodejs/owned/mcp-logs-{server}/owned.jsonl",
+            f"Library/Caches/claude-cli-nodejs/owned/mcp-logs-{server}/owned.jsonl",
+        ]
+        other = [
+            ".claude/projects/owned/session.jsonl",
+            ".cache/claude-cli-nodejs/owned/mcp-logs-decoy/owned.jsonl",
+        ]
+        self.assertEqual(T.REGISTERED.classify_jsonl(cache + other), (other, cache))
+
     def test_deadline_preserves_partial_evidence(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp).resolve()

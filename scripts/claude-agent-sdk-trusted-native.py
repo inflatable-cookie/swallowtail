@@ -63,6 +63,11 @@ DRAFT_SPEC = importlib.util.spec_from_file_location(
 )
 DRAFT = importlib.util.module_from_spec(DRAFT_SPEC)
 DRAFT_SPEC.loader.exec_module(DRAFT)
+REGISTERED_SPEC = importlib.util.spec_from_file_location(
+    "trusted_registered", ROOT / "scripts/claude-agent-sdk-trusted-registered.py"
+)
+REGISTERED = importlib.util.module_from_spec(REGISTERED_SPEC)
+REGISTERED_SPEC.loader.exec_module(REGISTERED)
 
 
 def case_limits():
@@ -448,10 +453,12 @@ def case(
     prompt_provenance_mode=None,
     draft_mode=None,
 ):
-    prepared_draft = draft_mode in ("prepared-fake", "prepared-native")
-    if prepared_draft and (
-        not prepared or owned_fake != (draft_mode == "prepared-fake")
-    ):
+    registered_draft = draft_mode in ("registered-fake", "registered-native")
+    prepared_draft = registered_draft or draft_mode in (
+        "prepared-fake",
+        "prepared-native",
+    )
+    if prepared_draft and (not prepared or owned_fake != draft_mode.endswith("-fake")):
         raise ValueError(
             "prepared draft requires the matching consumer and evidence source"
         )
@@ -468,7 +475,7 @@ def case(
             prompt_provenance_mode,
             draft_mode,
         )
-        or draft_mode == "prepared-native"
+        or draft_mode in ("prepared-native", "registered-native")
         else {}
     )
     prefix = (
@@ -524,7 +531,9 @@ def case(
     server.daemon_threads = False
     server.requests, server.effect, server.case = [], effect, name
     server.scripted_reply = (
-        DRAFT.prepared_reply
+        REGISTERED.reply
+        if registered_draft
+        else DRAFT.prepared_reply
         if prepared_draft
         else DRAFT.reply
         if draft_mode
@@ -601,6 +610,8 @@ def case(
         ),
         str(config_path),
     ]
+    if draft_mode == "registered-native":
+        environment.update(workspace_environment)
     if prepared:
         command = [
             default_prepared_driver(),
@@ -687,7 +698,18 @@ def case(
     try:
         if draft_mode:
             if prepared_draft:
-                DRAFT.setup_prepared(server, root, config)
+                if registered_draft:
+                    REGISTERED.setup(
+                        server,
+                        root,
+                        config,
+                        DRAFT,
+                        ROOT
+                        / "scripts/claude-agent-sdk-trusted-registered-wrapper.mjs",
+                        os.environ["SDK240_REGISTERED_COURIER"],
+                    )
+                else:
+                    DRAFT.setup_prepared(server, root, config)
                 layout_before, skill_base = DRAFT.prepared_layout(workspace)
             else:
                 DRAFT.setup(server, root, config)
@@ -788,7 +810,9 @@ def case(
             result["workspaceRequests"] = server.workspace_requests
         if draft_mode:
             result["gitStatus"] = DRAFT.git(workspace, config, "status", "--porcelain")
-            result["files"] = DRAFT.snapshot(workspace)
+            result["files"] = (REGISTERED if registered_draft else DRAFT).snapshot(
+                workspace
+            )
             if deadline_failure:
                 result["failure"] = deadline_failure
         if prepared_draft:
@@ -802,6 +826,18 @@ def case(
                     str(path.relative_to(home)) for path in home.rglob("*.jsonl")
                 ),
             )
+        if registered_draft:
+            transcripts, logs = REGISTERED.classify_jsonl(result["transcripts"])
+            result.update(transcripts=transcripts, mcpDiagnosticLogs=logs)
+            fake_error = root / "observation.json.fake-error"
+            if fake_error.is_file():
+                result["driverStderr"] += fake_error.read_text()
+            for name in ("launch", "skills"):
+                path = root / f"observation.json.{name}"
+                if path.is_file():
+                    result[name] = [
+                        json.loads(line) for line in path.read_text().splitlines()
+                    ]
         return result
     finally:
         server.stopping.set()
@@ -1607,47 +1643,89 @@ def draft_originals(manifest, results, failures, work):
             + receipt.get("expectationFailure", "case assertions passed"),
             flush=True,
         )
-    prepared = results["preparedDraft"] = {
-        **{key: value for key, value in results["draft"].items() if key != "cases"},
-        "cases": [],
-    }
-    for scenario in DRAFT.PREPARED_CASES:
-        receipt = {"case": scenario}
-        try:
-            receipt = case(
-                Path(row["root"]),
-                Path(row["sdk"]),
-                Path(row["native"]),
-                Path(manifest["nodePath"]),
-                scenario,
-                version=DRAFT.SDK_VERSION,
-                draft_mode="prepared-native",
-                prepared=True,
-            )
-            DRAFT.assert_prepared(receipt, scenario, "native")
-        except (
-            OSError,
-            RuntimeError,
-            ValueError,
-            KeyError,
-            subprocess.SubprocessError,
-        ) as error:
-            receipt["expectationFailure"] = str(error)[:4096]
-            failures.append(
-                (
-                    DRAFT.SDK_VERSION,
-                    "prepared-draft",
+    for key, mode, scenarios, evaluate in (
+        ("preparedDraft", "prepared", DRAFT.PREPARED_CASES, DRAFT.assert_prepared),
+        ("registeredDraft", "registered", REGISTERED.CASES, REGISTERED.assert_receipt),
+    ):
+        proof = results[key] = {
+            **{key: value for key, value in results["draft"].items() if key != "cases"},
+            "cases": [],
+        }
+        for scenario in scenarios:
+            receipt = {"case": scenario}
+            try:
+                receipt = case(
+                    Path(row["root"]),
+                    Path(row["sdk"]),
+                    Path(row["native"]),
+                    Path(manifest["nodePath"]),
                     scenario,
-                    receipt["expectationFailure"],
+                    version=DRAFT.SDK_VERSION,
+                    draft_mode=f"{mode}-native",
+                    prepared=True,
                 )
+                evaluate(receipt, scenario, "native")
+            except (
+                OSError,
+                RuntimeError,
+                ValueError,
+                KeyError,
+                subprocess.SubprocessError,
+            ) as error:
+                receipt["expectationFailure"] = str(error)[:4096]
+                failures.append(
+                    (
+                        DRAFT.SDK_VERSION,
+                        f"{mode}-draft",
+                        scenario,
+                        receipt["expectationFailure"],
+                    )
+                )
+            retained = receipt
+            if mode == "registered":
+                # The collector already retains each case observation. Keep
+                # full per-case request evidence there and a bounded index in
+                # the shared result, which has the same 1 MiB file limit.
+                retained = {"case": scenario, **REGISTERED.summary(receipt)}
+                observation = (
+                    Path(row["root"])
+                    / f"draft-registered-native-{scenario}"
+                    / "observation.json"
+                )
+                if observation.parent.is_dir():
+                    detail = (
+                        json.dumps(receipt, separators=(",", ":")) + "\n"
+                    ).encode()
+                    if len(detail) <= 1048576:
+                        observation.write_bytes(detail)
+                        retained["observation"] = str(observation.relative_to(work))
+                    else:
+                        receipt["expectationFailure"] = (
+                            "registered detail exceeds the evidence file bound"
+                        )
+                        failures.append(
+                            (
+                                DRAFT.SDK_VERSION,
+                                f"{mode}-draft",
+                                scenario,
+                                receipt["expectationFailure"],
+                            )
+                        )
+                if "expectationFailure" in receipt:
+                    retained["expectationFailure"] = receipt["expectationFailure"]
+            proof["cases"].append(retained)
+            results["failures"] = failures
+            (work / "result.json").write_text(json.dumps(results, indent=2) + "\n")
+            print(
+                f"{key} {scenario}: {receipt.get('expectationFailure', 'case assertions passed')}",
+                flush=True,
             )
-        prepared["cases"].append(receipt)
-        results["failures"] = failures
-        (work / "result.json").write_text(json.dumps(results, indent=2) + "\n")
-        print(
-            f"Prepared draft {scenario}: {receipt.get('expectationFailure', 'case assertions passed')}",
-            flush=True,
-        )
+            if mode == "registered":
+                print(
+                    "Registered observations: "
+                    + json.dumps(REGISTERED.summary(receipt)),
+                    flush=True,
+                )
 
 
 def originals(work, inside=False):
@@ -1687,6 +1765,8 @@ def originals(work, inside=False):
             "SDK240_TRUSTED_SCOPE=" + scope,
             "-e",
             "SDK240_PREPARED_DRIVER=" + default_prepared_driver(),
+            "-e",
+            "SDK240_REGISTERED_COURIER=" + os.environ["SDK240_REGISTERED_COURIER"],
             "-e",
             "GITHUB_SHA=" + os.environ["GITHUB_SHA"],
             "-v",

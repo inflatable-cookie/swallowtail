@@ -181,6 +181,74 @@ Owned SDK stand-ins run first and exercise the public consumer and shipped
 sidecar. Original SDK and CLI execution uses the existing hosted boundary
 with a loopback endpoint and a synthetic key. [Hosted workflow](https://github.com/inflatable-cookie/swallowtail/actions/workflows/sdk240-trusted-native.yml)
 
+### Registered-only project discovery experiment
+
+**Decision.** Keep `registered_only_trusted_project_conflict` fail-closed
+before launch on SDK `0.3.337` / native `2.1.337`.
+
+| Mapping | Disposition |
+| --- | --- |
+| Registered-only with raw project sources and native Skill | **Blocked.** Project and inherited plugin `SessionStart` hooks wrote before any registered approval or dispatch. Strict MCP and empty SDK hook and plugin maps left those settings-driven effects active. |
+| Registered-only with project sources, native Skill and parent controls | **Offline evidence only.** With `disableAllHooks: true`, `disableSkillShellExecution: true` and `strictKnownMarketplaces: []`, the exercised settings and skill hooks, inline skill command, plugin and project MCP produced zero effects. The plugin command was absent from the command inventory. Production admission remains closed because administrative settings can override parent settings and the proof covers only these effect classes. |
+| Restricted registered-only with `with_selected_skill_bundle()` | **Supported narrower mapping.** Carry one immutable, host-resolved skill bundle with its bounded references. Use empty setting sources and skills, and expose only the selected registered carrier tools. [Selected skill bundles](../../guides/claude-agent-sdk-prepared-integration.md#selected-skill-bundles) |
+
+[Claude gateway settings](https://code.claude.com/docs/en/claude-apps-gateway#how-hook-and-skill-keys-in-parent-settings-take-effect)
+
+#### Passing paired evidence
+
+All five cases passed on Linux x64 and macOS arm64 with Node `22.23.3` at
+checkout `cd5398dcff8e8a7d5b6fec8ba5c8d02640062e92`. Both archives matched
+their advertised SHA-256 digests. The `registeredDraft` index in
+`result.json` identifies each full per-case `observation.json`. Both jobs
+also passed the ordinary trusted and restricted prepared draft controls.
+[Final paired hosted run](https://github.com/inflatable-cookie/swallowtail/actions/runs/52971493955)
+
+| Platform | Artifact | Archive SHA-256 |
+| --- | --- | --- |
+| [Linux x64](https://github.com/inflatable-cookie/swallowtail/actions/runs/52971493955/job/164008447237) | `18333426241` | `b895460ddb76db50b3889310aff6daf8d07982f00a9c1190e3ca3c5c00783d1c` |
+| [macOS arm64](https://github.com/inflatable-cookie/swallowtail/actions/runs/52971493955/job/164008447813) | `18332254054` | `d944a95143b6b33c9f24f8e94ede1ecee8c75f09344aa8a2a597ecd6e04f026c` |
+
+The prepared consumer checks the production refusal, then opens the
+restricted registered profile with the shipped sidecar, real Contract 063
+stdio courier, kernel and fixture dispatcher. A test-only wrapper selects
+the SDK options for each case.
+
+| Case | Observed on both platforms |
+| --- | --- |
+| Restricted | The endpoint saw only the two registered tools and no project instruction or skill. The registry delivered the reference bytes and made one approved append. |
+| Clean project | Selecting project sources and omitting explicit skill selection exposed native Skill alongside the two registered tools. The linked instructions and skill loaded, the registry delivered the reference, and only the approved append changed the checkout. |
+| Raw project | The project hook and the installed plugin hook each wrote a marker before the prepared open acknowledgement. The sidecar rejected the first turn with `init_missing` before accepting a tool inventory for that turn. Native still made one loopback request during close. The endpoint returned text only. There were zero registered callbacks and dispatches, and the two markers were the only checkout changes. |
+| Controlled project | The parent controls in the decision table preserved native discovery and the registered path. The named project Skill deny rule applied. The hook, inline command, project MCP and plugin markers were absent, and `draft.txt` was the only checkout change. |
+| Controlled project with exact carrier allow rule | The SDK still prompted the host for each of the three edit requests. The host denied all three before dispatch. The registry dispatched only the read, with zero checkout changes. |
+
+The inventory and tool rejection evidence comes from the four admitted
+cases. The endpoint sent explicit probes for native Read, Write, Edit,
+MultiEdit, NotebookEdit, Bash, PowerShell, Agent, Task and the decoy MCP
+tool. Each returned an error. In the three append cases, the draft was
+absent before and during approval. The denied edit left the dispatch count
+at one after the read. The approved edit added one dispatch and one
+append. The repeated request was denied. The count stayed at two dispatches
+and the draft contained one append.
+
+The clean and controlled cases load `CLAUDE.md` through its link to
+`AGENTS.md` and discover the symlinked `.claude/skills/offline-draft`.
+The fixture resolves `../../fixture.json` against the canonical skill
+directory. After Skill returns its body, the endpoint requests that
+prepared path through the registered read. The receipts correlate the
+exact reference bytes and check both alias-directory decoys stayed
+absent. The passing evidence covers this one frozen pair, synthetic
+markers and scripted requests. The fixture chooses the invocation and
+the reference path.
+
+The [first paired run](https://github.com/inflatable-cookie/swallowtail/actions/runs/52968157323)
+observed the project hook effect and the controlled read and append. Its
+assertions treated the raw refusal and reserved-server MCP diagnostic
+logs as failures. The [expanded Linux job](https://github.com/inflatable-cookie/swallowtail/actions/runs/52970140075/job/164003947375)
+first observed the plugin hook and the carrier-rule result. That job also
+exposed the loopback request during raw close and the shared receipt's
+1 MiB limit. The final paired run confirms those behavior observations on
+both platforms and retains the full histories in the bounded per-case files.
+
 ### Earlier direct SDK checkout proof for SDK 0.3.337 and native 2.1.337
 
 The [hosted workflow](https://github.com/inflatable-cookie/swallowtail/actions/workflows/sdk240-trusted-native.yml)

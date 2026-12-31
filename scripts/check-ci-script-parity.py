@@ -177,6 +177,15 @@ EFFIGY_ONLY: dict[str, str] = {
         "trusted-native driver reached through validate:claude-agent-sdk-"
         "trusted-native, which the SDK240 workflow calls"
     ),
+    "scripts/claude-agent-sdk-trusted-registered-fake.mjs": (
+        "registered draft fake reached through validate:claude-agent-sdk-trusted-native"
+    ),
+    "scripts/claude-agent-sdk-trusted-registered-wrapper.mjs": (
+        "registered draft fixture wrapper reached through validate:claude-agent-sdk-trusted-native"
+    ),
+    "scripts/claude-agent-sdk-trusted-registered.py": (
+        "registered draft fixture reached through validate:claude-agent-sdk-trusted-native"
+    ),
     "scripts/claude-agent-sdk-trusted-sidecar.mjs": (
         "trusted-native sidecar reached through validate:claude-agent-sdk-"
         "trusted-native, which the SDK240 workflow calls"

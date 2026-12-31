@@ -73,6 +73,62 @@ class DraftTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, diagnostic):
                         D.assert_prepared(altered, "trusted-draft", "fake")
 
+    def test_registered_prepared_cases(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            node = Path(shutil.which("node")).resolve()
+            sdk = root / "sdk.mjs"
+            (root / "manifest.json").write_text('{"version":"2.1.337"}')
+            receipts = {}
+            for scenario in T.REGISTERED.CASES:
+                with self.subTest(scenario=scenario):
+                    receipt = T.case(
+                        root,
+                        sdk,
+                        node,
+                        node,
+                        scenario,
+                        owned_fake=True,
+                        version=D.SDK_VERSION,
+                        draft_mode="registered-fake",
+                        prepared=True,
+                    )
+                    T.REGISTERED.assert_receipt(receipt, scenario, "fake")
+                    receipts[scenario] = receipt
+            for change, diagnostic in (
+                (
+                    lambda r: r["workspaceRequests"][0]["tools"].append("Write"),
+                    "inventory",
+                ),
+                (
+                    lambda r: r["callbacks"][1].update(dispatchesPending=2),
+                    "denied call",
+                ),
+                (
+                    lambda r: r["files"].update({"owned-514-skill-hook": "observed\n"}),
+                    "executable configuration",
+                ),
+            ):
+                with self.subTest(diagnostic=diagnostic):
+                    altered = copy.deepcopy(receipts["registered-controls"])
+                    change(altered)
+                    with self.assertRaisesRegex(ValueError, diagnostic):
+                        T.REGISTERED.assert_receipt(
+                            altered, "registered-controls", "fake"
+                        )
+
+    def test_registered_receipt_classifies_only_reserved_server_logs(self):
+        server = T.REGISTERED.SERVER
+        cache = [
+            f".cache/claude-cli-nodejs/owned/mcp-logs-{server}/owned.jsonl",
+            f"Library/Caches/claude-cli-nodejs/owned/mcp-logs-{server}/owned.jsonl",
+        ]
+        other = [
+            ".claude/projects/owned/session.jsonl",
+            ".cache/claude-cli-nodejs/owned/mcp-logs-decoy/owned.jsonl",
+        ]
+        self.assertEqual(T.REGISTERED.classify_jsonl(cache + other), (other, cache))
+
     def test_deadline_preserves_partial_evidence(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp).resolve()

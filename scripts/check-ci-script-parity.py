@@ -266,6 +266,10 @@ EFFIGY_ONLY: dict[str, str] = {
         "hermetic pinned-Ruff bootstrap self-test behind validate:selectors:test; "
         "no workflow runs it"
     ),
+    "scripts/tests/source-consumer-isolation.sh": (
+        "hermetic Cargo-home isolation fixture for the source consumer proof, "
+        "behind validate:selectors:test; no workflow runs it"
+    ),
     "scripts/tests/provider-route-matrix-vocabulary.py": (
         "route vocabulary regression fixture behind qa:routes; no workflow runs it"
     ),

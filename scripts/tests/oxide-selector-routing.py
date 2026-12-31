@@ -819,6 +819,18 @@ def check_scripts(referenced_scripts):
                             "%s lost its private-target custody: %r"
                             % (relative, required)
                         )
+            if relative == "scripts/verify-source-consumer.sh":
+                # The consumer fetches this repository back through `file://`
+                # Git sources; a shared Cargo home keeps a stale copy of each.
+                code = "\n".join(executable_lines(text))
+                lease_at = code.find("SWALLOWTAIL_OXIDE_EXEC_CHILD")
+                home_at = code.find('export CARGO_HOME="$release_tmp/')
+                if home_at == -1 or home_at < lease_at:
+                    fail(
+                        "%s must export a CARGO_HOME inside its run-owned "
+                        "root after its re-exec guard, so local Git fetches "
+                        "never reach the shared Cargo Git cache" % relative
+                    )
             continue
 
         if expected == "genuine":

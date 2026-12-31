@@ -5,6 +5,14 @@ annotated Git tags from the canonical repository.
 
 ## [Unreleased]
 
+### Changed
+
+- `scripts/verify-source-consumer.sh` runs its consumer Cargo commands with a
+  private `CARGO_HOME` inside its run-owned temp root, so local `file://` Git
+  fetches no longer collect in the shared Cargo Git cache. Hermetic fixtures in
+  `scripts/tests/source-consumer-isolation.sh` cover clean and snapshot sources
+  and injected failures.
+
 ## [0.11.2] - 2026-12-27
 
 See the [0.11.2 release notes](docs/releases/0.11.2.md) for compatibility, upgrade, and rollback.

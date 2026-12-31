@@ -11,7 +11,10 @@ const read = (path) => existsSync(path) ? JSON.parse(readFileSync(path, "utf8"))
 export function fakePolicy(config) {
   const project = () => read(join(config.workspace, ".claude/settings.json"));
   function policy(options) {
-    const admin = read(config.managedFile);
+    // Hosted native applied an unsigned cached copy without a custom base URL.
+    const admin = (config.unreachable && options.env
+      ? read(join(config.environment.HOME, ".claude/remote-settings.json")) : undefined)
+      ?? read(config.managedFile);
     const parent = !admin || admin.parentSettingsBehavior === "merge" ? options.managedSettings : undefined;
     const managed = {
       ...admin,

@@ -50,6 +50,8 @@ const settingsView = (value) => ({
   })),
   ...(value.machinePolicy ? { machinePolicy: value.machinePolicy } : {}),
   ...(value.errors ? { errors: value.errors } : {}),
+  // Internal and undeclared by the public types. Recorded, never relied on.
+  ...(value.served_settings_state ? { servedState: value.served_settings_state } : {}),
   ...(value.applied?.apiProvider ? { apiProvider: value.applied.apiProvider } : {}),
 });
 const hooksView = ({ policy, hooks, errors }) => ({

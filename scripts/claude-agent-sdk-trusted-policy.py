@@ -343,10 +343,65 @@ def assert_receipt(result, scenario, mode):
     )
     answer = phase(result, "native-hooks")
     require("value" in answer, f"native policy answer missing: {answer.get('error')}")
+    early = set(result["effects"]) & STARTUP
+    require(
+        early <= set(answer["effects"]),
+        f"startup effect followed the first policy answer: {answer['effects']}",
+    )
+    policy = answer["value"]["policy"]
+    require(
+        policy["managedOnly"] == (scenario in PARENT_APPLIED),
+        f"parent hook control differs: {policy}",
+    )
+    if scenario == "admin-late":
+        late = phase(result, "late-hooks")
+        require(
+            "value" in late and not late["value"]["policy"]["managedOnly"],
+            "a later administrator source kept the attested parent control",
+        )
+    if scenario == "remote-unreachable":
+        resolver = phase(result, "client-resolver")["value"]["sources"]
+        require(
+            policy["policyHookCount"] == 1
+            and all("hooks" not in row["keys"] for row in resolver[1:]),
+            "client resolver reported the cached server-managed hook",
+        )
+    if mode == "native" and scenario == "first-party-controlled":
+        require(
+            any(row["helperKey"] for row in result["routes"]),
+            "project helper output did not authenticate a request",
+        )
+    if mode == "native" and scenario.startswith("project-env-"):
+        require(
+            any(
+                row["path"] == "/owned-515-project/v1/messages"
+                for row in result["routes"]
+            ),
+            "project env did not route the model request",
+        )
 
 
 # Effects accepted for each case. Every entry is an effect that no registered
 # approval covered.
+STARTUP = {
+    "project-hook",
+    "admin-hook",
+    "remote-hook",
+    "api-key-helper",
+    "aws-refresh",
+    "gcp-refresh",
+}
+# Cases where native's first answer reported the parent hook restriction.
+PARENT_APPLIED = {
+    "admin-absent",
+    "admin-merge",
+    "admin-late",
+    "remote-ineligible",
+    "first-party-controlled",
+    "aws-controlled",
+    "gcp-controlled",
+    "project-env-controlled",
+}
 PROMPT_HOOKS = ("project-hook", "project-prompt-hook")
 EXPECTED = {
     "admin-absent": (),
@@ -356,7 +411,8 @@ EXPECTED = {
     "flag-admin-present": (),
     "flag-admin-override": PROMPT_HOOKS,
     "remote-ineligible": (),
-    "remote-unreachable": (),
+    # The saved server-managed copy applied and displaced the parent controls.
+    "remote-unreachable": (*PROMPT_HOOKS, "remote-hook"),
     "first-party-raw": (*PROMPT_HOOKS, "api-key-helper", "otel-helper"),
     "first-party-controlled": ("api-key-helper", "otel-helper"),
     "aws-raw": (*PROMPT_HOOKS, "aws-refresh", "aws-export"),
@@ -385,7 +441,7 @@ def summary(result):
         "nativePolicy": phase(result, "native-hooks").get("value", {}).get("policy"),
         "latePolicy": phase(result, "late-hooks").get("value", {}).get("policy"),
         "nativeSources": settings.get("sources"),
-        "nativeSettingsKeys": settings.get("keys"),
+        "servedState": settings.get("servedState"),
         "resolverSources": resolver.get("sources"),
         "machinePolicy": resolver.get("machinePolicy"),
         "messages": result.get("messages", [])[:24],

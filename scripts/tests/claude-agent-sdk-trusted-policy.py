@@ -51,6 +51,25 @@ class PolicyTests(unittest.TestCase):
                     "answer missing",
                 ),
                 (
+                    "first-party-controlled",
+                    lambda r: P.phase(r, "native-hooks")["effects"].clear(),
+                    "followed the first policy answer",
+                ),
+                (
+                    "admin-late",
+                    lambda r: P.phase(r, "late-hooks")["value"]["policy"].update(
+                        managedOnly=True
+                    ),
+                    "later administrator source",
+                ),
+                (
+                    "remote-unreachable",
+                    lambda r: P.phase(r, "client-resolver")["value"]["sources"][1][
+                        "keys"
+                    ].append("hooks"),
+                    "client resolver",
+                ),
+                (
                     "admin-absent",
                     lambda r: r["native"].pop("exit"),
                     "lifetime",

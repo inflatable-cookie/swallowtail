@@ -440,6 +440,12 @@ independently explicit via `ClaudeAgentSdkSessionProfile::new` with normal
 callable `Agent` / `Task` (`Task` stays disallowed), and native project
 discovery stays separate from `with_selected_skill_bundle()`.
 
+Preparation refuses `with_trusted_project()` with a registered-only binding.
+Project settings can run hooks, credential helpers and `env` changes outside
+registered approval. Carry a skill into a registered-only session with
+`with_selected_skill_bundle()`.
+[Evidence and missing guarantees](../knowledge/operations/claude-agent-sdk-trusted-workspace.md#effective-policy-and-indirect-effect-controls)
+
 Selecting `settingSources: ["project"]` trusts the selected checkout and its
 ancestry, including project `CLAUDE.md` (and any symlink or `@` import it
 uses), ancestor instructions, `.claude/skills` and relative references, and

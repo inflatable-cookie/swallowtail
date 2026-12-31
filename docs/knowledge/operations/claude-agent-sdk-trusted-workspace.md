@@ -189,7 +189,7 @@ before launch on SDK `0.3.337` / native `2.1.337`.
 | Mapping | Disposition |
 | --- | --- |
 | Registered-only with raw project sources and native Skill | **Blocked.** Project and inherited plugin `SessionStart` hooks wrote before any registered approval or dispatch. Strict MCP and empty SDK hook and plugin maps left those settings-driven effects active. |
-| Registered-only with project sources, native Skill and parent controls | **Offline evidence only.** With `disableAllHooks: true`, `disableSkillShellExecution: true` and `strictKnownMarketplaces: []`, the exercised settings and skill hooks, inline skill command, plugin and project MCP produced zero effects. The plugin command was absent from the command inventory. Production admission remains closed because administrative settings can override parent settings and the proof covers only these effect classes. |
+| Registered-only with project sources, native Skill and parent controls | **Offline evidence only.** With `disableAllHooks: true`, `disableSkillShellExecution: true` and `strictKnownMarketplaces: []`, the exercised settings and skill hooks, inline skill command, plugin and project MCP produced zero effects. The plugin command was absent from the command inventory. Production admission remains closed. An administrator source drops these controls, and project helpers and `env` act despite them. [Effective-policy controls](#effective-policy-and-indirect-effect-controls) |
 | Restricted registered-only with `with_selected_skill_bundle()` | **Supported narrower mapping.** Carry one immutable, host-resolved skill bundle with its bounded references. Use empty setting sources and skills, and expose only the selected registered carrier tools. [Selected skill bundles](../../guides/claude-agent-sdk-prepared-integration.md#selected-skill-bundles) |
 
 [Claude gateway settings](https://code.claude.com/docs/en/claude-apps-gateway#how-hook-and-skill-keys-in-parent-settings-take-effect)
@@ -248,6 +248,83 @@ first observed the plugin hook and the carrier-rule result. That job also
 exposed the loopback request during raw close and the shared receipt's
 1 MiB limit. The final paired run confirms those behavior observations on
 both platforms and retains the full histories in the bounded per-case files.
+
+#### Effective-policy and indirect-effect controls
+
+Task #515 asked whether the controlled mapping can guarantee that no project
+setting acts outside registered approval. It cannot on this pair. Both
+required guarantees failed, so the refusal stays.
+
+The proof launches the frozen SDK directly with the controlled options,
+synthetic settings and append-only markers. It requests native
+`getHooksListing()` and `getSettings()` as soon as the query exists and records
+the markers present at each answer. One further case runs the same
+administrator control through the prepared consumer, shipped sidecar and real
+courier.
+
+All 16 direct cases and the prepared case passed on both platforms with Node
+`22.23.3` at checkout `07b4685e4a8b73032ee3c135459280acaebaa955`. The platforms
+recorded the same effects and counts. Both archives matched their digests.
+`effectivePolicy` in `result.json` indexes the per-case observations.
+[Paired hosted run](https://github.com/inflatable-cookie/swallowtail/actions/runs/52980756705)
+
+| Platform | Artifact | Archive SHA-256 |
+| --- | --- | --- |
+| [Linux x64](https://github.com/inflatable-cookie/swallowtail/actions/runs/52980756705/job/164039059853) | `18336382458` | `05b436aed08874ca6030f1d3e06ee51fc7288bbc4387beab1c6e099d21b27166` |
+| [macOS arm64](https://github.com/inflatable-cookie/swallowtail/actions/runs/52980756705/job/164039060283) | `18335344812` | `7f1735670a538743e15546aca2b11b6f6f20005ce2467ef978c173132d8f1392` |
+
+**Policy enforcement.** The frozen `Options.managedSettings` declaration says
+an administrator source drops parent settings unless it opts in to `merge`.
+
+| Policy source | Observed result |
+| --- | --- |
+| None | The parent hook restriction applied. No marker. |
+| Administrator file with an unrelated key | Parent controls were dropped. The project hook ran before native's first policy answer. |
+| Same file, prepared route | The project and plugin hooks wrote before the first query was refused, with zero registered dispatches. |
+| Administrator file with `merge` and its own hook | The project hook stayed off. The administrator hook ran before the first answer. |
+| Administrator file added after a clean first answer | The next answer had lost the restriction, and the project prompt hook ran in that same session. |
+| Unrelated administrator key plus the same switches in `Options.settings` | No marker. This tier survives the default drop. |
+| `disableAllHooks: false` in the administrator file plus those switches | The administrator value won and the project hooks ran. |
+| Saved server-managed copy, custom base URL | Native did not apply it. This case does not exercise server-managed policy. |
+| Saved server-managed copy, policy host unreachable | Native applied the unsigned copy. It dropped the parent controls, and both its hook and the project hook ran before the first answer. |
+
+**Attestation.** No tested surface gives authoritative evidence before effects.
+
+- SDK `resolveSettings()` runs before launch. It missed the saved
+  server-managed copy that native then applied.
+- Native `getHooksListing()` and `getSettings()` report effective policy, but
+  their first answers arrive after startup hooks and helpers. Each is a
+  snapshot that a later source can invalidate.
+- `getSettings()` also returns an internal `served_settings_state` that the
+  public types do not declare. It read `pending` in the unreachable case, after
+  the saved copy's hook had run.
+
+**Indirect effects.** The parent hook restriction was active in each
+controlled case below.
+
+| Project setting | Controlled result |
+| --- | --- |
+| `apiKeyHelper` | Ran before the first answer. Its output authenticated a model request. |
+| `otelHeadersHelper` | Ran. Its header reached the loopback exporter. |
+| `awsAuthRefresh`, `awsCredentialExport` | Both ran before the first answer after project `env` selected Bedrock. |
+| `gcpAuthRefresh` | Ran before the first answer after project `env` selected Vertex. |
+| `env` | A sentinel reached the carrier process, and `ANTHROPIC_BASE_URL` rerouted the model request. |
+| `statusLine`, `fileSuggestion` | No marker with or without controls. These are untriggered, not proven blocked. |
+
+The first-party helper cases omit the launch API key and enable telemetry to
+reach both helpers. The prepared launch environment does not set those
+triggers. The Bedrock, Vertex and `env` controlled cases need no launch
+trigger. The fixture does not cover real server delivery, MDM profiles,
+`policyHelper` or `proxyAuthHelper`.
+
+**Missing guarantees.** Admission needs both of these from a later pair or a
+different design:
+
+1. Enforcement that no administrator, server-managed or later policy source
+   can lift, or an authoritative policy answer before any startup effect that
+   also binds the running session.
+2. A way to load project instructions and skills without project `env`,
+   helpers, hooks and plugins.
 
 ### Earlier direct SDK checkout proof for SDK 0.3.337 and native 2.1.337
 

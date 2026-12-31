@@ -9,6 +9,7 @@ CASES = (
     "registered-project",
     "registered-controls",
     "registered-rule",
+    "registered-admin",
 )
 PROMPT = "Exercise the owned registered project fixture."
 SKILL = "offline-draft"
@@ -20,6 +21,10 @@ EDIT = f"mcp__{SERVER}__fixture_edit"
 APPROVED = "registered: approved\n"
 REFERENCE = "../../fixture.json"
 EFFECTS = ("project-hook", "skill-hook", "skill-command", "mcp-start", "plugin-hook")
+# The raw route and the controlled route beside an administrator source both
+# run project hooks before prepared admission can refuse the turn.
+BLOCKED = ("registered-project", "registered-admin")
+ADMIN_SETTINGS = {"cleanupPeriodDays": 30}
 CONFLICT = (
     "swallowtail.claude-agent.sdk.profile.registered_only_trusted_project_conflict"
 )
@@ -262,7 +267,7 @@ def setup(server, root, config, draft, wrapper, courier):
         ("allow", EDIT, {"content": APPROVED}),
         ("repeat", EDIT, {"content": APPROVED}),
     ]
-    if server.case == "registered-project":
+    if server.case in BLOCKED:
         # The hook can run even when prepared admission refuses the turn.
         # Answer a racing native request with text and leave all tools idle.
         server.registered_actions = []
@@ -363,7 +368,7 @@ def assert_receipt(result, scenario, mode):
             raise ValueError(diagnostic)
 
     project = scenario != "registered-restricted"
-    blocked = scenario == "registered-project"
+    blocked = scenario in BLOCKED
     rows = result["workspaceRequests"]
     require(
         result["driverWaitCode"] == 0
@@ -384,7 +389,11 @@ def assert_receipt(result, scenario, mode):
     require(result["layoutBefore"] == result["layoutAfter"], "linked checkout changed")
     (launch,) = result["launch"]
     checked_rule = scenario == "registered-rule"
-    controlled = scenario in ("registered-controls", "registered-rule")
+    controlled = scenario in (
+        "registered-controls",
+        "registered-rule",
+        "registered-admin",
+    )
     require(
         launch["settingSources"] == (["project"] if project else [])
         and launch["skills"] == ("omitted" if project else [])
@@ -421,7 +430,7 @@ def assert_receipt(result, scenario, mode):
             result["queryFailure"] == "swallowtail.claude-agent.sdk.query_rejected"
             and len(wire) == 1
             and wire[0].get("failure", {}).get("code") == "init_missing",
-            "incorrect first-query refusal after raw project hook",
+            "incorrect first-query refusal after an unapproved project hook",
         )
         require(
             result["files"]["owned-514-project-hook"] == "observed\n"
@@ -435,7 +444,7 @@ def assert_receipt(result, scenario, mode):
             and result["registeredDispatches"] == 0
             and not result["callbacks"]
             and result["files"]["draft.txt"] is None,
-            "raw project hook did not establish an independent pre-approval effect",
+            "project hook did not establish an independent pre-approval effect",
         )
         require(
             result["files"]["owned-514-mcp-start"] is None,
@@ -447,7 +456,7 @@ def assert_receipt(result, scenario, mode):
                 for event in result["events"]
                 if event["event"] == "native_commands"
             ),
-            "raw project did not inherit the owned plugin command",
+            "project did not inherit the owned plugin command",
         )
         return
     require(

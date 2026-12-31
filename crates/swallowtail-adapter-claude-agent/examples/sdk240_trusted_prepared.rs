@@ -230,7 +230,7 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
             )
             .await
         }
-        Err(error) if case == "registered-project" => json!({
+        Err(error) if matches!(case, "registered-project" | "registered-admin") => json!({
             "terminalStatus": "QueryRejected",
             "queryFailure": error.diagnostic().code(),
             "callbacks": [],

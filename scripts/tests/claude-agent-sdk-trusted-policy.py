@@ -6,6 +6,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location(
@@ -64,7 +65,11 @@ class PolicyTests(unittest.TestCase):
     def test_original_requires_hosted_workflow_before_any_write(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp).resolve()
-            with self.assertRaisesRegex(ValueError, "disposable GitHub workflow"):
+            # The self-test also runs on the hosted runner it must distinguish.
+            with (
+                mock.patch.dict("os.environ", RUNNER_ENVIRONMENT="self-hosted"),
+                self.assertRaisesRegex(ValueError, "disposable GitHub workflow"),
+            ):
                 P.run(T, base, {}, Path("node"), "admin-present", "native")
             self.assertEqual(list(base.iterdir()), [])
 

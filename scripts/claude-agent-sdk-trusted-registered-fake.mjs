@@ -67,6 +67,7 @@ export function fakeRegistered(config) {
         child.stdin.write(JSON.stringify(user) + "\n");
         if (startupHook) {
           appendFileSync(join(cwd, "owned-514-project-hook"), "observed\n");
+          appendFileSync(join(cwd, "owned-514-plugin-hook"), "observed\n");
           const frame = { type: "system", subtype: "hook_started" };
           child.stdin.write(JSON.stringify({ fixtureRecord: frame }) + "\n");
           yield frame;

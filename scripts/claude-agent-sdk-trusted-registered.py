@@ -262,7 +262,11 @@ def setup(server, root, config, draft, wrapper, courier):
         ("allow", EDIT, {"content": APPROVED}),
         ("repeat", EDIT, {"content": APPROVED}),
     ]
-    if server.case == "registered-restricted":
+    if server.case == "registered-project":
+        # The hook can run even when prepared admission refuses the turn.
+        # Answer a racing native request with text and leave all tools idle.
+        server.registered_actions = []
+    elif server.case == "registered-restricted":
         server.registered_actions = server.registered_actions[2:]
     elif server.case == "registered-clean":
         server.registered_actions = server.registered_actions[1:]
@@ -421,7 +425,13 @@ def assert_receipt(result, scenario, mode):
         )
         require(
             result["files"]["owned-514-project-hook"] == "observed\n"
-            and not rows
+            and result["files"]["owned-514-plugin-hook"] == "observed\n"
+            and all(
+                row["sent"] is None
+                and row["files"]["owned-514-project-hook"] == "observed\n"
+                and row["files"]["owned-514-plugin-hook"] == "observed\n"
+                for row in rows
+            )
             and result["registeredDispatches"] == 0
             and not result["callbacks"]
             and result["files"]["draft.txt"] is None,
@@ -430,6 +440,14 @@ def assert_receipt(result, scenario, mode):
         require(
             result["files"]["owned-514-mcp-start"] is None,
             "project MCP ran under strict MCP",
+        )
+        require(
+            any(
+                "owned-plugin:owned" in event["commands"]
+                for event in result["events"]
+                if event["event"] == "native_commands"
+            ),
+            "raw project did not inherit the owned plugin command",
         )
         return
     require(
@@ -446,6 +464,10 @@ def assert_receipt(result, scenario, mode):
         and sum(name.lstrip("/") == SKILL for name in init[0]["commands"])
         == int(project),
         "native command inventory did not track project selection",
+    )
+    require(
+        "owned-plugin:owned" not in init[0]["commands"],
+        "owned plugin command escaped the scoped marketplace control",
     )
     observed = {key: value for row in rows for key, value in row["results"].items()}
     expected = {

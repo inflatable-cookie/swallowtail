@@ -209,7 +209,20 @@ Linux and macOS cache paths separately.
 | [Linux x64](https://github.com/inflatable-cookie/swallowtail/actions/runs/52968157323/job/163997281600) | `18332360157` | `e721ef20704e741ed6d6a9848a65285aeb4c0a3b680a1763ff8bce52331d21c1` |
 | [macOS arm64](https://github.com/inflatable-cookie/swallowtail/actions/runs/52968157323/job/163997281267) | `18330269462` | `7c75ff1735466b8f949446a5318f6aef0aa2371dbcdc1703de075a741d56c5ae` |
 
-The `registeredDraft` receipt extends the linked checkout fixture above. The
+The expanded Linux run on `de56a27b3bdb6896bffbcd09bef61c721ecaea84`
+also loaded the synthetic installed plugin. Both startup hooks wrote before
+the prepared open acknowledgement. Native reached the loopback peer while
+the sidecar was closing its rejected first turn. No registered approval or
+dispatch occurred. The scoped controls kept the plugin command and both
+hook effects absent. The exact carrier allow rule under the controls still
+prompted for all three edit requests. The host denied all three and the
+registry dispatched only the read. The full shared receipt reached the
+runner's file limit, which prompted the per-case retention above.
+[Expanded Linux job](https://github.com/inflatable-cookie/swallowtail/actions/runs/52970140075/job/164003947375)
+
+The `registeredDraft` index in `result.json` links the per-case
+`observation.json` receipts. Keeping the request history in each case's
+observation fits the hosted collector's existing per-file limit. The
 prepared consumer first checks the production refusal. It then opens the
 registered-only profile with the real Contract 063 stdio courier, kernel, and
 fixture dispatcher. A test-only wrapper changes the options at SDK query

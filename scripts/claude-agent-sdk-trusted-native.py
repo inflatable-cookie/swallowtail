@@ -1681,7 +1681,39 @@ def draft_originals(manifest, results, failures, work):
                         receipt["expectationFailure"],
                     )
                 )
-            proof["cases"].append(receipt)
+            retained = receipt
+            if mode == "registered":
+                # The collector already retains each case observation. Keep
+                # full per-case request evidence there and a bounded index in
+                # the shared result, which has the same 1 MiB file limit.
+                retained = {"case": scenario, **REGISTERED.summary(receipt)}
+                observation = (
+                    Path(row["root"])
+                    / f"draft-registered-native-{scenario}"
+                    / "observation.json"
+                )
+                if observation.parent.is_dir():
+                    detail = (
+                        json.dumps(receipt, separators=(",", ":")) + "\n"
+                    ).encode()
+                    if len(detail) <= 1048576:
+                        observation.write_bytes(detail)
+                        retained["observation"] = str(observation.relative_to(work))
+                    else:
+                        receipt["expectationFailure"] = (
+                            "registered detail exceeds the evidence file bound"
+                        )
+                        failures.append(
+                            (
+                                DRAFT.SDK_VERSION,
+                                f"{mode}-draft",
+                                scenario,
+                                receipt["expectationFailure"],
+                            )
+                        )
+                if "expectationFailure" in receipt:
+                    retained["expectationFailure"] = receipt["expectationFailure"]
+            proof["cases"].append(retained)
             results["failures"] = failures
             (work / "result.json").write_text(json.dumps(results, indent=2) + "\n")
             print(

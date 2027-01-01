@@ -48,12 +48,11 @@ export const NON_FIRST_PARTY_PROVIDERS = Object.freeze([
 ]);
 
 // Current metered `ApiKeySource` provenance labels from frozen `sdk.d.ts`
-// (`0.3.284`, `0.3.295`, `0.3.337`). The two env/helper labels are assembled
-// from literal parts so this pure comparison table stays compatible with the
-// single-embedded-asset forbidden-specifier grep when inlined later; this
-// module never accesses `process.env` or configures any credential helper.
-const ENV_API_KEY_PROVENANCE = ["ANTHROPIC", "API", "KEY"].join("_");
-const HELPER_API_KEY_PROVENANCE = ["apiKey", "Helper"].join("");
+// (`0.3.284`, `0.3.295`, `0.3.337`). These are explicit, inert comparison
+// labels for reported SDK metadata only; the module never reads environment
+// variables, configures a credential helper, or executes one.
+const ENV_API_KEY_PROVENANCE = "ANTHROPIC_API_KEY";
+const HELPER_API_KEY_PROVENANCE = "apiKeyHelper";
 
 export const CURRENT_METERED_API_KEY_SOURCES = Object.freeze([
   ENV_API_KEY_PROVENANCE,

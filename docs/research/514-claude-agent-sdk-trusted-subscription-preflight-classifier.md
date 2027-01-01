@@ -171,9 +171,13 @@ To stay separate from concurrent work on the shared sidecar entry asset
 pure ES module (`sidecar/subscription-preflight-classifier.mjs`) with its own
 synthetic regression tests wired into the existing `integration` test target.
 The module uses no imports, no `process` / `console` / network / filesystem
-access, and no literal `forbidden_specifiers` tokens, so it can be inlined into
-the single embedded sidecar asset later without changing package assembly or
-violating `the_sidecar_asset_can_never_reach_a_credential_bearing_surface`.
+access, and no executable or credential-bearing forbidden specifier. Its two
+known non-secret SDK provenance labels (`ANTHROPIC_API_KEY` and
+`apiKeyHelper`) are explicit data-only comparison strings: the classifier
+source guard admits only their exact label definitions and rejects any other
+use or executable access, so the module remains compatible with the single
+embedded sidecar asset, package assembly, and
+`the_sidecar_asset_can_never_reach_a_credential_bearing_surface`.
 
 ## 2 Frozen SDK Evidence Surface
 
@@ -344,7 +348,11 @@ Covered by `tests/claude_agent_sdk_subscription_preflight.rs` inside the
 existing `integration` test target:
 
 - static source audit verifying zero imports, zero runtime I/O/logging hooks,
-  and compatibility with `protocol.json` `forbidden_specifiers`;
+  exact inert data-only definitions for the two non-secret provenance labels,
+  negative controls for forbidden environment or helper access, and
+  compatibility with `protocol.json` `forbidden_specifiers`;
+- runtime trap confirming classification never reads `process.env` or resolves
+  a credential helper while preserving the metered-source classifications;
 - fail-closed unverifiable-billing matrix across `open` and `resume` proving
   `firstParty` + plan label + `oauth` / `none` refuses with
   `billing_mode_unverifiable` (`uncertain`) and never invents an `allow` case;

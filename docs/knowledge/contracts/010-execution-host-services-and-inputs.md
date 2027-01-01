@@ -201,6 +201,18 @@ cannot observe emptiness reports root-only evidence. Root-only evidence is
 honest, not a failure, and does not weaken that host's enrollment, termination,
 or cleanup authority.
 
+On macOS the private process-group owner starts with only standard input,
+output, and error connected to `/dev/null`. A spawn-time descriptor allowlist
+keeps the owner from retaining an inheritable host lock. The allowlist
+applies to the owner. Approved payloads use their existing launch path.
+
+The live owner anchors process-group signals while the host supervises the
+operation. The host keeps the owner unreaped until group signalling is done
+and reaps it before publishing successful process exit. Dropping a handle
+requests cleanup from the supervisor. Immediate host exit and abrupt parent
+loss can leave the macOS owner and cooperative descendants running because
+the current owner does not observe parent death.
+
 Executable selection and host approval may occur before installed discovery.
 That host action produces one opaque approved target. It does not change
 Contract 032: the discovery role receives one target and performs no ambient

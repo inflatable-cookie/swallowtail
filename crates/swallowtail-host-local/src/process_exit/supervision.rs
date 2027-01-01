@@ -8,7 +8,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 use swallowtail_runtime::ProcessExit;
 
-use super::{ExitState, terminate_process_tree};
+use super::{ExitState, GroupOwner, terminate_process_tree};
 
 /// Bound for joining the output reader threads after the child exits.
 pub(crate) const READER_JOIN_BOUND: Duration = Duration::from_secs(2);
@@ -76,7 +76,7 @@ fn join_with_bound(
 }
 
 pub(crate) fn supervise_child(
-    process: (&mut Child, &mut Option<Child>),
+    process: (&mut Child, &mut Option<GroupOwner>),
     commands: (
         Receiver<ChildCommand>,
         std::sync::mpsc::Sender<ChildCommand>,
@@ -277,7 +277,7 @@ pub(crate) fn supervise_child(
             )
         })
     });
-    if let Some(owner) = group_owner.as_mut() {
+    if let Some(mut owner) = group_owner.take() {
         if tree_error.is_some() {
             let _ = owner.kill();
         }

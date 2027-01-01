@@ -8,6 +8,9 @@
 mod attestation;
 #[path = "local_process/descendant_tree.rs"]
 mod descendant_tree;
+#[cfg(target_os = "macos")]
+#[path = "local_process/group_owner.rs"]
+mod group_owner;
 #[cfg(unix)]
 #[path = "local_process/inline_waker.rs"]
 mod inline_waker;

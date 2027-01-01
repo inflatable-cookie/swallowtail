@@ -167,7 +167,7 @@ fn release_rolled_back_store(
 
 fn rollback_startup(
     child: &mut Child,
-    group_owner: &mut Option<Child>,
+    group_owner: &mut Option<crate::process_exit::GroupOwner>,
     control: &ReaderControl,
     readers: [Option<thread::JoinHandle<()>>; 2],
 ) -> CleanupOutcome {

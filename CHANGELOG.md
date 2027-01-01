@@ -13,6 +13,11 @@ annotated Git tags from the canonical repository.
   `scripts/tests/source-consumer-isolation.sh` cover clean and snapshot sources
   and injected failures.
 
+### Fixed
+
+- Start the private macOS process-group owner with only its three null stdio
+  descriptors so it cannot retain the host's inheritable locks.
+
 ## [0.11.2] - 2026-12-27
 
 See the [0.11.2 release notes](docs/releases/0.11.2.md) for compatibility, upgrade, and rollback.

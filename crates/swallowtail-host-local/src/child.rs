@@ -23,7 +23,7 @@ type BootstrapAdmission<'a> =
 
 pub(crate) struct LocalProcessParts {
     pub(crate) child: Child,
-    pub(crate) group_owner: Option<Child>,
+    pub(crate) group_owner: Option<crate::process_exit::GroupOwner>,
     #[cfg(unix)]
     pub(crate) store: Option<crate::durable_store::StoreCustody>,
     pub(crate) stdin: ChildStdin,

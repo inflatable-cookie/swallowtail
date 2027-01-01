@@ -63,8 +63,12 @@ export function fakeRegistered(config) {
         });`, "--", JSON.stringify(commands.map((name) => ({ name })))],
     });
 
+    let interrupted = false;
     async function* run() {
-      const system = project ? readFileSync(join(cwd, "CLAUDE.md"), "utf8") : "";
+      const system = [
+        project ? readFileSync(join(cwd, "CLAUDE.md"), "utf8") : "",
+        options.systemPrompt,
+      ].filter(Boolean).join("\n");
       for await (const user of prompt) {
         child.stdin.write(JSON.stringify(user) + "\n");
         if (startupHook) {
@@ -87,6 +91,7 @@ export function fakeRegistered(config) {
             const permitted = settings.permissions?.allow.includes(call.name)
               ? { behavior: "allow", updatedInput: call.input }
               : await options.canUseTool(call.name, call.input, { toolUseID: call.id });
+            if (interrupted) break;
             if (permitted.behavior === "allow") {
               if (call.name === "Skill") {
                 content = `Launching skill: ${call.input.skill}`;
@@ -133,6 +138,7 @@ export function fakeRegistered(config) {
       supportedModels: async () => [{ value: options.model }],
       accountInfo: async () => ({ apiProvider: "firstParty" }),
       mcpServerStatus: async () => [{ name: server, status: "connected" }],
+      async interrupt() { interrupted = true; },
       async close() { child.stdin.end(); courier.stdin.end(); await courierClosed; },
     });
   };

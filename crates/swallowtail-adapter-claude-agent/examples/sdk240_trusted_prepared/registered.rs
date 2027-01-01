@@ -1,9 +1,9 @@
 //! Owned Contract 063 read and one-shot edit for the trusted-project experiment.
 use serde_json::{Value, json};
 use std::{
-    fs::{self, OpenOptions},
+    fs::{self, File, OpenOptions},
     future::ready,
-    io::Write as _,
+    io::{Read as _, Write as _},
     path::PathBuf,
     sync::{
         Arc,
@@ -20,9 +20,13 @@ use swallowtail_runtime::{
     RegisteredToolExecutionKind, RegisteredToolId, RegisteredToolLimits, RegisteredToolLocalName,
     RegisteredToolNamespace, RegisteredToolOutcome, RegisteredToolPayload,
     RegisteredToolPreparation, RegisteredToolProxyRecipe, RegisteredToolResult,
-    RegisteredToolRetryPosture, RegisteredToolSchemaDigest, RegisteredToolSelection,
-    RegisteredToolSnapshot, RegisteredToolTransport, RegisteredToolTransportSupport,
-    RuntimeFailure,
+    RegisteredToolRetryPosture, RegisteredToolSchemaDigest, RegisteredToolSchemaMediaType,
+    RegisteredToolSelection, RegisteredToolSnapshot, RegisteredToolTransport,
+    RegisteredToolTransportSupport, RequiredReferenceDescriptor, RequiredReferenceId,
+    ResolvedSkillBundle, RuntimeFailure, SelectedContentDescriptor, SelectedContentDigest,
+    SelectedContentRef, SelectedContentResolution, SelectedSkillBundle, SelectedSkillBundleBounds,
+    SelectedSkillHostResources, SelectedSkillId, SelectedSkillIdentity, SelectedSkillProvenance,
+    SelectedSkillRevision,
 };
 use swallowtail_testkit::{
     ScriptedAdmissionPort, fixture_admission, fixture_media_type, fixture_protocol_version,
@@ -106,27 +110,93 @@ pub(super) fn bind(
         .expect("registered-only binding")
 }
 
+pub(super) fn selected_bundle(body: &[u8], reference: &[u8]) -> ResolvedSkillBundle {
+    let media = || RegisteredToolSchemaMediaType::new("text/plain").expect("owned media");
+    let descriptor = |name, bytes| {
+        SelectedContentDescriptor::new(
+            SelectedContentRef::new(name).expect("owned content ref"),
+            media(),
+            bytes,
+        )
+        .expect("owned descriptor")
+    };
+    let text = |bytes: &[u8]| {
+        SelectedContentResolution::Resolved(
+            RegisteredToolPayload::new(media(), bytes.to_vec(), 1024).expect("owned selected text"),
+        )
+    };
+    let id = RequiredReferenceId::new("reference").expect("owned reference id");
+    SelectedSkillBundle::new(
+        SelectedSkillIdentity::new(
+            SelectedSkillId::new("fixture.owned-skill").expect("owned skill id"),
+            SelectedSkillProvenance::ProjectBound,
+            descriptor("host://skill", body.len()),
+        ),
+        SelectedSkillRevision::new("1").expect("owned revision"),
+        SelectedContentDigest::of_bytes(body),
+        [RequiredReferenceDescriptor::new(
+            id.clone(),
+            SelectedContentDigest::of_bytes(reference),
+            descriptor("host://reference", reference.len()),
+        )],
+        SelectedSkillBundleBounds::ceiling(),
+    )
+    .expect("owned bundle")
+    .resolve(
+        &SelectedSkillHostResources::new()
+            .with_skill_body(text(body))
+            .with_reference(id, text(reference)),
+    )
+    .expect("owned bundle resources")
+}
+
 pub(super) struct Dispatcher {
     pub(super) workspace: PathBuf,
     pub(super) edit_approval: AtomicBool,
     pub(super) dispatches: AtomicUsize,
+    pub(super) projected: bool,
 }
 
 impl Dispatcher {
     fn execute(&self, name: &str, input: &Value) -> Option<Value> {
         match name {
             READ if *input == json!({"path": REFERENCE}) => {
-                let bytes = fs::read_to_string(self.workspace.join(REFERENCE)).ok()?;
+                let path = self.workspace.join(REFERENCE);
+                let bytes = if self.projected {
+                    // The owned fixture uses an exact canonical path and a
+                    // fixed snapshot. It has no arbitrary read capability.
+                    if fs::canonicalize(&path).ok()?
+                        != self.workspace.canonicalize().ok()?.join(REFERENCE)
+                        || !fs::symlink_metadata(&path).ok()?.is_file()
+                    {
+                        return None;
+                    }
+                    let expected = "{\"fixture\":\"OWNED_CANONICAL_REFERENCE_486\"}\n";
+                    let mut bytes = String::new();
+                    File::open(path)
+                        .ok()?
+                        .take(expected.len() as u64 + 1)
+                        .read_to_string(&mut bytes)
+                        .ok()?;
+                    if bytes != expected {
+                        return None;
+                    }
+                    bytes
+                } else {
+                    fs::read_to_string(path).ok()?
+                };
                 Some(json!({"reference": bytes}))
             }
             EDIT if *input == json!({"content": APPROVED})
                 && self.edit_approval.swap(false, Ordering::SeqCst) =>
             {
-                let mut file = OpenOptions::new()
-                    .append(true)
-                    .create(true)
-                    .open(self.workspace.join("draft.txt"))
-                    .ok()?;
+                let mut options = OpenOptions::new();
+                if self.projected {
+                    options.write(true).create_new(true);
+                } else {
+                    options.append(true).create(true);
+                }
+                let mut file = options.open(self.workspace.join("draft.txt")).ok()?;
                 file.write_all(APPROVED.as_bytes()).ok()?;
                 Some(json!({"edited": true}))
             }

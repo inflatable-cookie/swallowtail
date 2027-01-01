@@ -6,6 +6,9 @@ import { join } from "node:path";
 import { importVerifiedWrapper } from "./claude-agent-sdk-trusted-workspace-wrapper.mjs";
 import { fakeRegistered } from "./claude-agent-sdk-trusted-registered-fake.mjs";
 
+import { ambientInstructionExcludes } from "./claude-agent-sdk-trusted-boundary-projection.mjs";
+import { verifyProjection } from "./claude-agent-sdk-trusted-registered-projection.mjs";
+
 const config = JSON.parse(readFileSync(process.argv[2], "utf8"));
 assert(config.registeredDraft && config.sdkVersion === "0.3.337" && config.nativeVersion === "2.1.337");
 assert.match(config.environment.ANTHROPIC_BASE_URL, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
@@ -30,7 +33,7 @@ if (!config.ownedFake) {
 }
 
 export function query({ prompt, options }) {
-  assert.equal(options.cwd, config.workspace);
+  assert.equal(options.cwd, config.preparedWorkspace ?? config.workspace);
   assert.deepEqual([...options.tools].sort(), [...carrierTools].sort());
   assert.deepEqual(options.settingSources, []);
   assert.deepEqual(options.skills, []);
@@ -41,15 +44,39 @@ export function query({ prompt, options }) {
   assert.deepEqual(Object.keys(options.mcpServers), [server]);
   assert.equal(options.mcpServers[server].command, config.courier);
   assert.equal(options.allowedTools, undefined);
-  assert.equal(options.systemPrompt, undefined);
+  if (config.selectedBundle) {
+    assert.match(options.systemPrompt, /^<swallowtail-selected-skill-bundle>/);
+  } else {
+    assert.equal(options.systemPrompt, undefined);
+  }
   assert.equal(options.permissionMode, "default");
   assert.equal(options.persistSession, false);
 
-  const project = config.case !== "registered-restricted";
+  const projection = config.registeredProjection;
+  const project = projection
+    ? !["projection-restricted", "projection-bundle"].includes(config.case)
+    : config.case !== "registered-restricted";
+  const skillNames = projection?.skills ?? ["offline-draft"];
+  const userConfig = join(config.environment.HOME, ".claude");
+  if (projection) verifyProjection(projection);
   const controls = ["registered-controls", "registered-rule", "registered-admin"].includes(config.case);
   const { skills, ...base } = options;
   const mapped = {
     ...base,
+    ...(projection ? {
+      cwd: projection.root,
+      settings: {
+        claudeMdExcludes: ambientInstructionExcludes(projection.root, userConfig),
+        disableBundledSkills: true,
+        disableSkillShellExecution: true,
+      },
+      spawnClaudeCodeProcess(request) {
+        verifyProjection(projection);
+        assert.equal(request.cwd, projection.root);
+        assert(!request.args.some((arg) => /^(--add-dir|--resume)(=|$)/.test(arg)));
+        return base.spawnClaudeCodeProcess(request);
+      },
+    } : {}),
     ...(project
       ? { settingSources: ["project"], tools: [...base.tools, "Skill"] }
       : { skills }),
@@ -60,15 +87,16 @@ export function query({ prompt, options }) {
       ...(!project ? ["Skill"] : [])])],
     env: {
       ...base.env,
-      CLAUDE_CONFIG_DIR: join(config.environment.HOME, ".claude"),
+      CLAUDE_CONFIG_DIR: userConfig,
       ENABLE_TOOL_SEARCH: "false",
     },
-    maxTurns: 22,
+    maxTurns: projection ? 28 : 22,
     async canUseTool(tool, input, context) {
+      if (projection) verifyProjection(projection);
       if (tool === "Skill") {
-        // Only the one fixed fixture invocation gets this test-only grant.
+        // Only the admitted fixture skill names get this test-only grant.
         // Project allow rules may decide before reaching this callback.
-        const allow = project && input.skill === "offline-draft"
+        const allow = project && skillNames.includes(input.skill)
           && Object.keys(input).every((key) => key === "skill");
         const previous = readFileSync(config.observation + ".skills", "utf8");
         writeFileSync(config.observation + ".skills", previous

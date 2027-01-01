@@ -75,6 +75,13 @@ POLICY_SPEC = importlib.util.spec_from_file_location(
 POLICY = importlib.util.module_from_spec(POLICY_SPEC)
 POLICY_SPEC.loader.exec_module(POLICY)
 
+PROJECTION_SPEC = importlib.util.spec_from_file_location(
+    "trusted_registered_projection",
+    ROOT / "scripts/claude-agent-sdk-trusted-registered-projection.py",
+)
+PROJECTION = importlib.util.module_from_spec(PROJECTION_SPEC)
+PROJECTION_SPEC.loader.exec_module(PROJECTION)
+
 
 def case_limits():
     for kind, value in (
@@ -459,6 +466,7 @@ def case(
     prompt_provenance_mode=None,
     draft_mode=None,
 ):
+    projected = name in PROJECTION.CASES
     registered_draft = draft_mode in ("registered-fake", "registered-native")
     prepared_draft = registered_draft or draft_mode in (
         "prepared-fake",
@@ -546,7 +554,9 @@ def case(
     server.daemon_threads = False
     server.requests, server.effect, server.case = [], effect, name
     server.scripted_reply = (
-        REGISTERED.reply
+        PROJECTION.reply
+        if projected
+        else REGISTERED.reply
         if registered_draft
         else DRAFT.prepared_reply
         if prepared_draft
@@ -715,15 +725,23 @@ def case(
         if draft_mode:
             if prepared_draft:
                 if registered_draft:
-                    REGISTERED.setup(
-                        server,
-                        root,
-                        config,
-                        DRAFT,
-                        ROOT
-                        / "scripts/claude-agent-sdk-trusted-registered-wrapper.mjs",
-                        os.environ["SDK240_REGISTERED_COURIER"],
+                    wrapper = (
+                        ROOT / "scripts/claude-agent-sdk-trusted-registered-wrapper.mjs"
                     )
+                    courier = os.environ["SDK240_REGISTERED_COURIER"]
+                    if projected:
+                        PROJECTION.setup(
+                            server,
+                            root,
+                            config,
+                            DRAFT,
+                            REGISTERED,
+                            POLICY,
+                            wrapper,
+                            courier,
+                        )
+                    else:
+                        REGISTERED.setup(server, root, config, DRAFT, wrapper, courier)
                 else:
                     DRAFT.setup_prepared(server, root, config)
                 layout_before, skill_base = DRAFT.prepared_layout(workspace)
@@ -854,6 +872,8 @@ def case(
                     result[name] = [
                         json.loads(line) for line in path.read_text().splitlines()
                     ]
+        if projected:
+            PROJECTION.finish(server, result, config, DRAFT)
         return result
     finally:
         server.stopping.set()
@@ -1659,9 +1679,14 @@ def draft_originals(manifest, results, failures, work):
             + receipt.get("expectationFailure", "case assertions passed"),
             flush=True,
         )
+
+    def assert_projection(receipt, scenario, mode):
+        PROJECTION.assert_receipt(receipt, scenario, mode, REGISTERED)
+
     for key, mode, scenarios, evaluate in (
         ("preparedDraft", "prepared", DRAFT.PREPARED_CASES, DRAFT.assert_prepared),
         ("registeredDraft", "registered", REGISTERED.CASES, REGISTERED.assert_receipt),
+        ("registeredProjection", "registered", PROJECTION.CASES, assert_projection),
     ):
         proof = results[key] = {
             **{key: value for key, value in results["draft"].items() if key != "cases"},
@@ -1703,6 +1728,14 @@ def draft_originals(manifest, results, failures, work):
                 # full per-case request evidence there and a bounded index in
                 # the shared result, which has the same 1 MiB file limit.
                 retained = {"case": scenario, **REGISTERED.summary(receipt)}
+                if key == "registeredProjection":
+                    retained.update(
+                        terminal=receipt.get("terminalStatus"),
+                        finalEffects=receipt.get("finalEffects"),
+                        projectedFiles=list(
+                            receipt.get("projection", {}).get("entries", {})
+                        ),
+                    )
                 observation = (
                     Path(row["root"])
                     / f"draft-registered-native-{scenario}"

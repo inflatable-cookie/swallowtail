@@ -326,6 +326,60 @@ different design:
 2. A way to load project instructions and skills without project `env`,
    helpers, hooks and plugins.
 
+#### Isolated registered-only projection
+
+Task #522 binds a fresh synthetic context as the prepared working resource.
+The actual synthetic Git checkout stays outside that context. The fixture
+dispatcher alone has its fixed checkout read path and create-once edit
+target. The shipped sidecar checks the native init cwd against the prepared
+working resource. Changing only the SDK cwd produces `cwd_mismatch` on first
+query admission and gives zero registered callbacks or dispatches. Preparing
+the raw trusted-project and registered-only combination still produces
+`registered_only_trusted_project_conflict` before open.
+
+The projector reuses #439's passive-input checks. It selects the exact linked
+instruction and named skill files from the source and recreates the
+`CLAUDE.md` → `AGENTS.md` link and individual `.claude/skills` links inside the
+context. The final tree contains the admitted text, its internal links and a
+synthetic Git root marker. It projects no settings, helpers, hooks, rules,
+plugins, project MCP configuration or reference bytes. The wrapper checks
+source links and bytes and the sealed tree before query construction, native
+spawn, and observed permission callbacks. The harness checks the seal again
+after close. Separate controls refuse escaping links, executable files,
+executable skill frontmatter or inline shell, changed source or projection
+bytes, and a settings file added to the sealed tree. These are observations
+on exclusive fixture directories. They provide no atomic filesystem or
+process confinement guarantee.
+
+The hosted proof is indexed as `registeredProjection` in `result.json`.
+The endpoint scripts native Skill invocations and reads the returned skill
+body in a later request. It uses the declared relative reference from the
+canonical skill directory to choose `system/fixture.json` on the actual
+checkout. The fixed registered read verifies the bounded checkout bytes and
+refuses an alias and a sibling escape. The primary turn asks for native read,
+write, shell, delegation and other MCP tools as negative controls. The
+fixture holds the edit callback pending, refuses the first request, grants
+one exact create, and refuses the identical repeated request. A separate
+turn cancels an unanswered edit callback and checks the acknowledgement,
+cleanup and zero edit dispatches.
+
+| Control | Scope |
+| --- | --- |
+| Sibling and restricted context | A separately projected sibling has its own instruction and skill. Restricted startup in the primary projection omits the project sources and native Skill. |
+| Project and inherited sources | Synthetic project and user settings, a project-local instruction, inherited plugin inventory, native helper commands, environment redirection and a decoy MCP server surround the projection. The endpoint checks context, inventory, request paths and markers throughout the turn. A project-local settings file appears in the source checkout mid-turn. |
+| Independent policy | The same hosted run retains #515's administrator-at-start, late administrator and saved-policy controls separately under `effectivePolicy`. Those controls exercise the raw mapping. The projection removes their project-controlled inputs. Exclusions, SDK settings and a clean cwd do not bind independent administrator, MDM, server-managed or later host policy. The fixture makes no such guarantee. |
+| Single selected bundle | The prepared restricted profile can carry one resolved bundle and bounded reference in a distinct labelled system input. The bundle case has no native Skill tool or discovered project instruction. Its separate registered read is still gated by the carrier. |
+
+Keep the single selected bundle where a consumer needs a known content
+snapshot and bounded disclosure. A projection can preserve native discovery
+across several skills, at the cost of a second working root, explicitly
+selected inputs, a separate checkout effect scope, and a runtime policy
+boundary with its own qualification. These receipts cover a single owned
+turn and a scripted endpoint. They provide no evidence of autonomous skill
+selection, independent turn provenance for the session-lived MCP carrier,
+or cancellation after a mutating call has already been dispatched. Review
+those trade-offs before considering any production semantics.
+
 ### Earlier direct SDK checkout proof for SDK 0.3.337 and native 2.1.337
 
 The [hosted workflow](https://github.com/inflatable-cookie/swallowtail/actions/workflows/sdk240-trusted-native.yml)

@@ -117,6 +117,29 @@ class DraftTests(unittest.TestCase):
                             altered, "registered-controls", "fake"
                         )
 
+    def test_registered_projection_cases(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            node = Path(shutil.which("node")).resolve()
+            (root / "manifest.json").write_text('{"version":"2.1.337"}')
+            for scenario in T.PROJECTION.CASES:
+                with self.subTest(scenario=scenario):
+                    receipt = T.case(
+                        root,
+                        root / "sdk.mjs",
+                        node,
+                        node,
+                        scenario,
+                        owned_fake=True,
+                        version=D.SDK_VERSION,
+                        draft_mode="registered-fake",
+                        prepared=True,
+                    )
+                    self.assertEqual(
+                        receipt["driverWaitCode"], 0, receipt["driverStderr"]
+                    )
+                    T.PROJECTION.assert_receipt(receipt, scenario, "fake", T.REGISTERED)
+
     def test_registered_receipt_classifies_only_reserved_server_logs(self):
         server = T.REGISTERED.SERVER
         cache = [

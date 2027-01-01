@@ -12,6 +12,130 @@ use std::process::{Command, Stdio};
 const CLASSIFIER_SOURCE: &str = include_str!("../sidecar/subscription-preflight-classifier.mjs");
 const PROTOCOL_V1: &str = include_str!("fixtures/claude-agent-sdk-v1/protocol.json");
 
+const INERT_PROVENANCE_LABEL_DEFINITIONS: [(&str, &str); 2] = [
+    (
+        "ANTHROPIC_API_KEY",
+        r#"const ENV_API_KEY_PROVENANCE = "ANTHROPIC_API_KEY";"#,
+    ),
+    (
+        "apiKeyHelper",
+        r#"const HELPER_API_KEY_PROVENANCE = "apiKeyHelper";"#,
+    ),
+];
+
+const DISALLOWED_CLASSIFIER_ACCESS: [&str; 10] = [
+    "import ",
+    "import(",
+    "require(",
+    "process",
+    "globalThis",
+    "console.",
+    "fetch(",
+    "eval(",
+    "Function(",
+    "child_process",
+];
+
+fn forbidden_specifiers() -> Vec<String> {
+    let protocol: Value = serde_json::from_str(PROTOCOL_V1).expect("protocol.json is valid JSON");
+    protocol["forbidden_specifiers"]
+        .as_array()
+        .expect("forbidden_specifiers is an array")
+        .iter()
+        .map(|specifier| specifier.as_str().expect("specifier is string").to_owned())
+        .collect()
+}
+
+fn classifier_code_on_line(line: &str, in_block_comment: &mut bool) -> String {
+    let mut code = String::new();
+    let mut chars = line.chars().peekable();
+    let mut string_delimiter = None;
+    while let Some(character) = chars.next() {
+        if *in_block_comment {
+            if character == '*' && chars.peek() == Some(&'/') {
+                chars.next();
+                *in_block_comment = false;
+            }
+            continue;
+        }
+        if let Some(delimiter) = string_delimiter {
+            code.push(character);
+            if character == '\\' {
+                if let Some(escaped) = chars.next() {
+                    code.push(escaped);
+                }
+            } else if character == delimiter {
+                string_delimiter = None;
+            }
+            continue;
+        }
+        if matches!(character, '"' | '\'' | '`') {
+            string_delimiter = Some(character);
+            code.push(character);
+            continue;
+        }
+        if character == '/'
+            && let Some(next) = chars.peek().copied()
+        {
+            if next == '/' {
+                break;
+            }
+            if next == '*' {
+                chars.next();
+                *in_block_comment = true;
+                continue;
+            }
+        }
+        code.push(character);
+    }
+    code.trim().to_owned()
+}
+
+fn classifier_code_lines(source: &str) -> Vec<String> {
+    let mut in_block_comment = false;
+    source
+        .lines()
+        .map(|line| classifier_code_on_line(line, &mut in_block_comment))
+        .filter(|line| !line.is_empty())
+        .collect()
+}
+
+fn classifier_source_violation(source: &str, forbidden: &[String]) -> Option<String> {
+    let mut in_block_comment = false;
+    for (line_number, line) in source.lines().enumerate() {
+        let code = classifier_code_on_line(line, &mut in_block_comment);
+        if code.is_empty() {
+            continue;
+        }
+        for specifier in forbidden {
+            if !code.contains(specifier.as_str()) {
+                continue;
+            }
+            let inert_definition =
+                INERT_PROVENANCE_LABEL_DEFINITIONS
+                    .iter()
+                    .any(|(label, definition)| {
+                        specifier.as_str() == *label && code.as_str() == *definition
+                    });
+            if !inert_definition {
+                return Some(format!(
+                    "line {}: forbidden specifier {specifier:?} in classifier code: {code}",
+                    line_number + 1
+                ));
+            }
+        }
+        for disallowed in DISALLOWED_CLASSIFIER_ACCESS {
+            if code.contains(disallowed) {
+                return Some(format!(
+                    "line {}: disallowed access {disallowed:?} in classifier code: {code}",
+                    line_number + 1
+                ));
+            }
+        }
+    }
+    None
+}
+
 fn classifier_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("sidecar")
@@ -92,33 +216,195 @@ fn verified_plan(phase: &str) -> Value {
 
 #[test]
 fn classifier_source_is_self_contained_nonsecret_and_single_asset_ready() {
-    let protocol: Value = serde_json::from_str(PROTOCOL_V1).expect("protocol.json is valid JSON");
-    let forbidden = protocol["forbidden_specifiers"]
-        .as_array()
-        .expect("forbidden_specifiers is an array");
+    let forbidden = forbidden_specifiers();
     assert!(!forbidden.is_empty());
-
-    for line in CLASSIFIER_SOURCE.lines() {
-        let code = line.trim_start();
-        if code.starts_with("//") || code.starts_with('*') || code.starts_with("/*") {
-            continue;
-        }
-        for specifier in forbidden {
-            let specifier = specifier.as_str().expect("specifier is string");
-            assert!(
-                !code.contains(specifier),
-                "classifier code must stay compatible with single-asset forbidden specifier {specifier}: {code}"
-            );
-        }
-        for disallowed in [
-            "import ", "import(", "require(", "process.", "console.", "fetch(",
-        ] {
-            assert!(
-                !code.contains(disallowed),
-                "classifier must remain pure and zero-dependency (found {disallowed:?}): {code}"
-            );
-        }
+    for label in ["ANTHROPIC_API_KEY", "apiKeyHelper"] {
+        assert!(
+            forbidden.iter().any(|specifier| specifier == label),
+            "frozen forbidden_specifiers must still include the inert provenance label {label}"
+        );
     }
+    assert_eq!(
+        classifier_source_violation(CLASSIFIER_SOURCE, &forbidden),
+        None,
+        "classifier code must remain pure, zero-dependency, and limited to exact inert labels"
+    );
+}
+
+#[test]
+fn classifier_uses_only_inert_data_label_definitions() {
+    let code_lines = classifier_code_lines(CLASSIFIER_SOURCE);
+
+    for (label, definition) in INERT_PROVENANCE_LABEL_DEFINITIONS {
+        let occurrences: Vec<&str> = code_lines
+            .iter()
+            .map(String::as_str)
+            .filter(|line| line.contains(label))
+            .collect();
+        assert_eq!(
+            occurrences,
+            vec![definition],
+            "inert provenance label {label} must appear only as its exact data-only definition"
+        );
+    }
+
+    for (identifier, definition) in [
+        (
+            "ENV_API_KEY_PROVENANCE",
+            INERT_PROVENANCE_LABEL_DEFINITIONS[0].1,
+        ),
+        (
+            "HELPER_API_KEY_PROVENANCE",
+            INERT_PROVENANCE_LABEL_DEFINITIONS[1].1,
+        ),
+    ] {
+        let references: Vec<&str> = code_lines
+            .iter()
+            .map(String::as_str)
+            .filter(|line| line.contains(identifier))
+            .collect();
+        let data_use = format!("{identifier},");
+        assert_eq!(
+            references.len(),
+            2,
+            "provenance identifier {identifier} must be inert and used only in its definition and data list: {references:?}"
+        );
+        assert!(references.contains(&definition));
+        assert!(references.contains(&data_use.as_str()));
+    }
+
+    assert!(
+        CLASSIFIER_SOURCE.contains(
+            "export const CURRENT_METERED_API_KEY_SOURCES = Object.freeze([\n  ENV_API_KEY_PROVENANCE,\n  HELPER_API_KEY_PROVENANCE,\n  \"/login managed key\",\n]);"
+        ),
+        "the two transparent labels must remain data entries in the comparison list"
+    );
+
+    let script = r#"
+import { pathToFileURL } from "node:url";
+const mod = await import(pathToFileURL(process.env.CLASSIFIER_PATH).href);
+process.stdout.write(JSON.stringify({
+  sources: mod.CURRENT_METERED_API_KEY_SOURCES,
+  frozen: Object.isFrozen(mod.CURRENT_METERED_API_KEY_SOURCES),
+}));
+"#;
+    let output = run_classifier_script(script, &json!({}));
+    assert_eq!(
+        output["sources"],
+        json!(["ANTHROPIC_API_KEY", "apiKeyHelper", "/login managed key"])
+    );
+    assert_eq!(output["frozen"], true);
+}
+
+#[test]
+fn classifier_source_guard_rejects_forbidden_executable_access_and_non_inert_label_use() {
+    let forbidden = forbidden_specifiers();
+    for (_, definition) in INERT_PROVENANCE_LABEL_DEFINITIONS {
+        assert_eq!(
+            classifier_source_violation(definition, &forbidden),
+            None,
+            "exact inert label definition must pass the guard: {definition}"
+        );
+    }
+    assert_eq!(
+        classifier_source_violation("/* process.env.ANTHROPIC_API_KEY */", &forbidden),
+        None,
+        "a pure block comment is not executable classifier code"
+    );
+    for snippet in [
+        r#"const env = process.env.ANTHROPIC_API_KEY;"#,
+        r#"const env = process.env["ANTHROPIC_API_KEY"];"#,
+        r#"const env = globalThis["ANTHROPIC_API_KEY"];"#,
+        r#"const helper = options.apiKeyHelper;"#,
+        r#"const helper = apiKeyHelper();"#,
+        r#"const settings = { apiKeyHelper: "echo secret" };"#,
+        r#"const label = "ANTHROPIC_API_KEY";"#,
+        r#"const label = "apiKeyHelper";"#,
+        r#"/* ok */ process.env.ANTHROPIC_API_KEY;"#,
+        r#"/* ok */ apiKeyHelper();"#,
+        "/* block\n*/ process.env.ANTHROPIC_API_KEY;",
+        r#"import { readFileSync } from "node:fs";"#,
+        r#"const credentials = fetchRemoteCredentials();"#,
+        r#"const value = eval("1");"#,
+        r#"const helper = child_process.spawn("sh");"#,
+    ] {
+        assert!(
+            classifier_source_violation(snippet, &forbidden).is_some(),
+            "source guard must reject forbidden executable or non-inert label use: {snippet}"
+        );
+    }
+}
+
+#[test]
+fn classifier_does_not_read_environment_or_resolve_credential_helper() {
+    let script = r#"
+import { pathToFileURL } from "node:url";
+const mod = await import(pathToFileURL(process.env.CLASSIFIER_PATH).href);
+const realEnvironment = process.env;
+let environmentReads = 0;
+let helperReads = 0;
+Object.defineProperty(process, "env", {
+  configurable: true,
+  get() {
+    environmentReads += 1;
+    throw new Error("forbidden environment access");
+  },
+});
+Object.defineProperty(globalThis, "apiKeyHelper", {
+  configurable: true,
+  get() {
+    helperReads += 1;
+    throw new Error("forbidden credential helper access");
+  },
+});
+let results;
+try {
+  results = {
+    envKey: mod.classifySubscriptionPreflight({
+      apiProvider: "firstParty",
+      tokenSource: "oauth",
+      apiKeySource: "ANTHROPIC_API_KEY",
+    }),
+    helperKey: mod.classifySubscriptionPreflight({
+      apiProvider: "firstParty",
+      tokenSource: "oauth",
+      apiKeySource: "apiKeyHelper",
+    }),
+    systemInit: mod.classifySubscriptionPreflight(
+      {
+        apiProvider: "firstParty",
+        tokenSource: "oauth",
+        apiKeySource: "none",
+      },
+      { phase: "resume", systemInit: { apiKeySource: "apiKeyHelper" } },
+    ),
+  };
+} finally {
+  Object.defineProperty(process, "env", {
+    configurable: true,
+    enumerable: true,
+    writable: true,
+    value: realEnvironment,
+  });
+  delete globalThis.apiKeyHelper;
+}
+process.stdout.write(JSON.stringify({
+  environmentReads,
+  helperReads,
+  codes: [results.envKey.code, results.helperKey.code, results.systemInit.code],
+}));
+"#;
+    let output = run_classifier_script(script, &json!({}));
+    assert_eq!(output["environmentReads"], 0);
+    assert_eq!(output["helperReads"], 0);
+    assert_eq!(
+        output["codes"],
+        json!([
+            "metered_api_key_source",
+            "metered_api_key_source",
+            "metered_api_key_source"
+        ])
+    );
 }
 
 #[test]

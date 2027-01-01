@@ -187,7 +187,7 @@ FROZEN_ROUTES = {
     "package:source-consumer": "ba60e274b11fcd880914c93f8a9668d54dc3c5755e694cccd8748aa226abc123",
     "package:verify-affected": "7bf8687e2b046979607f0f126b3d9b18a811ed4d4db0fd9cdbefde747a890d27",
     "test:rust": "8ecf3bd5e7ba968f949c568622c5deabc10c772f1a486aebad22d9e65e7f0d01",
-    "validate:current-claude-agent-sdk-node": "0ff825985b102418cf7c853a18984a6575aae5d437ac6a43f30d8ec7380b7bf5",
+    "validate:current-claude-agent-sdk-node": "f799381ef99db2771174388a8b21b80fb87a05089dd492db931ec64c193cb7fd",
     "validate:focused": "c14780de9a78c0e78c9badd6ff76fee8910471c2067691a5fd51c27ac5d7571b",
     "validate:sdk-courier-idle": "e4bdf483c42adbfe9e4ebbc4a61d75b1535ad8f48eadcfb17f6bcce372bd8b7c",
     "validate:sdk-courier-timeout": "bdc01d22055401265f45652d6312a7a8ee05ca974d027a6ff7d8108ebd3e53a1",

@@ -361,7 +361,10 @@ write, shell, delegation and other MCP tools as negative controls. The
 fixture holds the edit callback pending, refuses the first request, grants
 one exact create, and refuses the identical repeated request. A separate
 turn cancels an unanswered edit callback and checks the acknowledgement,
-cleanup and zero edit dispatches.
+cleanup and zero edit dispatches. The frozen native process acknowledges the
+interrupt and reports an error for the tool. Its turn reports
+`error_during_execution` / `aborted_tools`, which the prepared route exposes
+as `ProviderFailed`. The owned fake exercises a `Cancelled` terminal.
 
 | Control | Scope |
 | --- | --- |
@@ -369,6 +372,31 @@ cleanup and zero edit dispatches.
 | Project and inherited sources | Synthetic project and user settings, a project-local instruction, inherited plugin inventory, native helper commands, environment redirection and a decoy MCP server surround the projection. The endpoint checks context, inventory, request paths and markers throughout the turn. A project-local settings file appears in the source checkout mid-turn. |
 | Independent policy | The same hosted run retains #515's administrator-at-start, late administrator and saved-policy controls separately under `effectivePolicy`. Those controls exercise the raw mapping. The projection removes their project-controlled inputs. Exclusions, SDK settings and a clean cwd do not bind independent administrator, MDM, server-managed or later host policy. The fixture makes no such guarantee. |
 | Single selected bundle | The prepared restricted profile can carry one resolved bundle and bounded reference in a distinct labelled system input. The bundle case has no native Skill tool or discovered project instruction. Its separate registered read is still gated by the carrier. |
+
+**Paired receipts.** The frozen workflow checked out
+`d58d05faa043fdd66e7be1152776eeb93e71a303` with SDK `0.3.337`, native
+`2.1.337` and Node `22.23.3`. Both downloaded archives matched their advertised
+SHA-256 and had complete collections. The six observations on each platform
+pass the revised receipt checks. Both original jobs failed the earlier
+assertion that expected `Cancelled` instead of the observed
+`ProviderFailed` after `aborted_tools`. The revision checks the exact native
+frames and the absent effect without changing what the prepared route
+reports. [Paired hosted run](https://github.com/inflatable-cookie/swallowtail/actions/runs/53216283650)
+
+| Platform | Artifact | Verified archive SHA-256 |
+| --- | --- | --- |
+| [Linux x64](https://github.com/inflatable-cookie/swallowtail/actions/runs/53216283650/job/164796361763) | `18432782327` | `2498fca26d1838878ec21457551f54f66faaaab4cf0a6933bb2b8616eee40db5` |
+| [macOS arm64](https://github.com/inflatable-cookie/swallowtail/actions/runs/53216283650/job/164796361418) | `18433520119` | `50eb3439a445208b8e1585a83ed4c9c772a0da80f7d574fe01a9e4bcad6e179c` |
+
+Both platforms delivered the two linked primary skills and the one sibling
+skill without SDK Skill permission callbacks. The primary registry received
+three read requests, refused the two noncanonical paths and returned the
+canonical content. Its sole edit dispatch created `draft.txt` in the actual
+checkout after the explicit grant. Restricted startup and the selected
+bundle each made one read with zero edits. The cancelled request produced no
+edit dispatch. The cwd mismatch had no registered dispatches. The separate
+effective-policy controls still observed administrator startup, late
+administrator prompt and cached-policy hook effects.
 
 Keep the single selected bundle where a consumer needs a known content
 snapshot and bounded disclosure. A projection can preserve native discovery
@@ -378,7 +406,10 @@ boundary with its own qualification. These receipts cover a single owned
 turn and a scripted endpoint. They provide no evidence of autonomous skill
 selection, independent turn provenance for the session-lived MCP carrier,
 or cancellation after a mutating call has already been dispatched. Review
-those trade-offs before considering any production semantics.
+those trade-offs before considering any production semantics. Native's
+command inventory also lists its stock slash commands. The proof checks the
+fixture skill names and the exact model-facing tool inventory and exercises
+the scripted set of commands.
 
 ### Earlier direct SDK checkout proof for SDK 0.3.337 and native 2.1.337
 

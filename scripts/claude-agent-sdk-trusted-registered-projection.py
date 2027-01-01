@@ -313,17 +313,12 @@ def assert_receipt(result, scenario, mode, registered):
     cwd_refused = scenario == "projection-cwd-refused"
     project = primary or sibling or cancelled or cwd_refused
     names = list(SIBLING if sibling else PRIMARY) if project else []
+    terminal = "QueryRejected" if cwd_refused else "Completed"
+    if cancelled:
+        terminal = "Cancelled" if mode == "fake" else "ProviderFailed"
     require(
-        result["terminalStatus"]
-        == (
-            "QueryRejected"
-            if cwd_refused
-            else "Cancelled"
-            if cancelled
-            else "Completed"
-        )
-        and result["driverWaitCode"] == 0,
-        "prepared turn failed",
+        result["terminalStatus"] == terminal and result["driverWaitCode"] == 0,
+        f"prepared turn expected {terminal}, got {result.get('terminalStatus')}",
     )
     require(
         result["productionConflict"] == registered.CONFLICT
@@ -510,11 +505,31 @@ def assert_receipt(result, scenario, mode, registered):
         "denied, cancelled or repeated edit reached dispatch",
     )
     if cancelled:
+        acknowledgements = [
+            e["data"]
+            for e in result["events"]
+            if e.get("command") == "interrupt" and e.get("success")
+        ]
         require(
-            result["cancellation"]
-            and any(
-                e.get("command") == "interrupt" and e.get("success")
-                for e in result["events"]
-            ),
+            result["cancellation"] == "Requested"
+            and len(acknowledgements) == 1
+            and acknowledgements[0]["interrupted"] is True,
             "interrupt was not acknowledged",
         )
+        if mode == "native":
+            reports = [
+                (e.get("subtype"), e.get("terminalReason"))
+                for e in result["events"]
+                if e["event"] == "turn_ended"
+            ]
+            require(
+                acknowledgements[0]["receipt"] is True
+                and reports == [("error_during_execution", "aborted_tools")]
+                and any(
+                    e["event"] == "tool_ended"
+                    and e.get("toolCallId") == ACTION_ID + "cancel"
+                    and e.get("isError") is True
+                    for e in result["events"]
+                ),
+                "native interruption did not report the exact aborted tool outcome",
+            )

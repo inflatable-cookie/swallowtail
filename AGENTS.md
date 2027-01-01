@@ -79,6 +79,12 @@ through Effigy selectors; heavy work routes through the Nucleus
 scheduler. A `scheduler_unreachable` result is a blocker, never permission
 for raw-tool or direct-execution fallback. Effigy v0.14 has no local
 admission query (Tom approved this preflight replacement, 2026-10-07).
+That scheduler admission is the Rust Nucleus role admission for the
+assignment, distinct from the retired TypeScript Effigy hook. Inside an
+admitted Nucleus worker or reviewer assignment, run the named Effigy
+selectors normally: absence of `EFFIGY_ADMISSION_HOOK` is expected there,
+with no separate hook installation or admission query. This does not make
+unscheduled heavy work allowed outside such an assignment.
 
 ## Product rules
 

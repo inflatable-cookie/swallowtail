@@ -397,9 +397,42 @@ ran or had an effect. Label, disclosure, identity and lifecycle fidelity do not
 change. The name rule, settlement and evidence limits are in
 [Contract 063](063-registered-tool-operation-bridge.md#registered-tool-activity-ownership--2026-12-27).
 
-This route does not yet return a typed activity profile from its prepared
-session. Consumers read the kind from each observation and the selection from
-their own registered-tool preparation.
+### Prepared Claude SDK activity profile
+
+`ClaudeAgentSdkPreparedSession::evidence()` carries an available
+`ObservableActivityProfile` for ordinary turns on fresh and resumed
+`claude-agent.sdk` sessions. Its basis is the prepared interactive-session
+driver over `swallowtail-claude-agent-sdk-jsonl-v1`, including the exact
+maintained SDK/native pair, Node claim, wire, sidecar source revision, and any
+selected extension axes. Open keeps its existing identity checks. A newer
+Node admitted as `UnverifiedNewer` adds no qualified behavior. Listing and
+session control supply no ordinary-turn activity claims.
+
+| Activity | Lifecycle | Maximum disclosure and correlation |
+| --- | --- | --- |
+| `AssistantMessage` | Starts on the first `OutputDelta`, updates on later deltas and completes at the projected turn terminal | One provider-unspecified, identity-only activity per turn with visible text. No SDK message reference or semantic activity content stream. |
+| `ProviderOwnedTool` | Starts on observed tool use and completes on its result or the projected turn terminal | Optional bounded provider tool name and opaque provider call id. No input, result content, or callback or provider-request correlation. |
+| `ConsumerOwnedTool` | Same lifecycle as provider-owned tool observations | Same disclosure and correlation. Available with a registered selection bound to the mediated-stdio carrier over private loopback HTTP. |
+
+These are `CompleteLifecycle` profiles. An update occurs only when supplied
+by the projection. Connection failure or host deadline can leave a started
+activity open without a known outcome. A registered-only selection still
+classifies any observed unmatched name as provider-owned. A resumed turn
+uses the selection bound to that open under Contract 063's existing checks.
+The activity profile grants no permission or dispatch authority.
+
+Ordinary complete-message delivery and opt-in incremental delivery expose
+the same activity kinds and disclosure. The incremental profile includes the
+qualified extension in its basis. Text remains on `OutputDelta` in either
+case. Reasoning summaries, plans, task-list snapshots, command and file
+detail, child work, and other kinds are unavailable. The unknown-event
+posture is `FailClosed` for unmapped semantic records at the selected
+projection boundaries. Known ignored records and metadata carry no activity.
+
+Callers may set `with_observable_activity_constraints` to require a subset of
+this profile. Preparation rejects unmet constraints before host or provider
+effects. Omission accepts the derived profile. Constraints check evidence and
+leave the prepared session's selected behavior and attachment identity intact.
 
 ## Unknown And Newer Events
 

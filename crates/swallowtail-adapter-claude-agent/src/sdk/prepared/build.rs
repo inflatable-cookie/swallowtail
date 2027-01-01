@@ -21,7 +21,10 @@ use swallowtail_core::{
     ProtocolFacadeId, ResourceAccess, ResourceRepresentation, RuntimeReadiness,
     SessionAccessPolicy, SupportAuthority,
 };
-use swallowtail_runtime::{OpenSessionRequest, PreparationFailure, SessionOptions};
+use swallowtail_runtime::{
+    OpenSessionRequest, PreparationFailure, PreparationStage, PreparedAccessEvidence,
+    PreparedOperationEvidence, SessionOptions,
+};
 
 #[expect(
     clippy::expect_used,
@@ -37,7 +40,7 @@ pub(super) fn prepare(
         || options.tools().len() != 0
     {
         return Err(preparation_failure(
-            swallowtail_runtime::PreparationStage::Preflight,
+            PreparationStage::Preflight,
             "swallowtail.claude-agent.sdk.preparation.unsupported_options",
             "Claude Agent SDK preparation admits only portable reasoning mode in session options",
         ));
@@ -48,7 +51,7 @@ pub(super) fn prepare(
             && existing != parsed
         {
             return Err(preparation_failure(
-                swallowtail_runtime::PreparationStage::Preflight,
+                PreparationStage::Preflight,
                 "swallowtail.claude-agent.sdk.preparation.effort_conflict",
                 "Claude Agent SDK session reasoning mode conflicts with the profile effort",
             ));
@@ -61,7 +64,7 @@ pub(super) fn prepare(
         !input.mcp_servers.is_empty(),
     ) {
         return Err(preparation_failure(
-            swallowtail_runtime::PreparationStage::Preflight,
+            PreparationStage::Preflight,
             code,
             message,
         ));
@@ -69,7 +72,7 @@ pub(super) fn prepare(
     let package_native_pair = input.package_native_pair;
     if !preparation_pair_is_qualified(package_native_pair) {
         return Err(preparation_failure(
-            swallowtail_runtime::PreparationStage::Preflight,
+            PreparationStage::Preflight,
             "swallowtail.claude-agent.sdk.preparation.package_native_pair_unqualified",
             "Claude Agent SDK preparation requires one exact maintained package/native pair",
         ));
@@ -80,14 +83,14 @@ pub(super) fn prepare(
     ) {
         if input.profile.incremental_text {
             return Err(preparation_failure(
-                swallowtail_runtime::PreparationStage::Preflight,
+                PreparationStage::Preflight,
                 "swallowtail.claude-agent.sdk.preparation.incremental_text_unsupported",
                 "Claude Agent SDK incremental text requires SDK 0.3.337 with native 2.1.337",
             ));
         }
         if input.profile.trusted_project {
             return Err(preparation_failure(
-                swallowtail_runtime::PreparationStage::Preflight,
+                PreparationStage::Preflight,
                 "swallowtail.claude-agent.sdk.preparation.trusted_project_unsupported",
                 "Claude Agent SDK trusted-project selection requires SDK 0.3.337 with native 2.1.337",
             ));
@@ -129,7 +132,6 @@ pub(super) fn prepare(
             [CapabilityConstraint::ReasoningMode(mode.clone())],
         ));
     }
-    let capabilities = CapabilityProfile::new(capability_requirements.clone());
     let versions = [
         claude_agent_sdk_package_binding(package_native_pair.package_version()),
         claude_agent_sdk_native_binding(package_native_pair.native_version()),
@@ -149,6 +151,25 @@ pub(super) fn prepare(
     if input.profile.trusted_project {
         descriptor = trusted_project().bind(descriptor, &mut versions);
     }
+    let activity =
+        super::activity_profile::profile(&descriptor, &versions, input.registered_tools.is_some())?;
+    let required_activity =
+        CapabilityRequirement::new(Capability::ObservableActivity, input.activity_constraints);
+    if !activity.supports(&required_activity) {
+        return Err(preparation_failure(
+            PreparationStage::Preflight,
+            "swallowtail.prepared_operation.activity_constraint_mismatch",
+            "Prepared route activity profile does not satisfy required semantics",
+        ));
+    }
+    // Bind the projection itself. Caller filters must not change the plan
+    // identity checked by the registered-resume path.
+    capability_requirements.push(
+        activity
+            .capability_requirement()
+            .expect("prepared SDK activity profile is available"),
+    );
+    let capabilities = CapabilityProfile::new(capability_requirements.clone());
     let instance = ConfiguredInstanceBuilder {
         id: input.instance_id.clone(),
         revision: input.instance_revision,
@@ -241,21 +262,26 @@ pub(super) fn prepare(
         Some(input.deadline),
     )?
     .with_options(options);
-    Ok(super::build_prepared(
+    let evidence = PreparedOperationEvidence::from_plan_with_activity_profile(
         plan,
+        PreparedAccessEvidence::caller_asserted(status),
+        activity,
+    )?;
+    Ok(ClaudeAgentSdkPreparedSession {
+        evidence,
         request,
-        input.environment,
-        input.credential,
-        input.profile,
-        input.mcp_servers,
-        input.registered_tools,
-        input.selected_skill,
-    ))
+        environment: input.environment,
+        credential: input.credential,
+        profile: input.profile,
+        mcp_servers: input.mcp_servers,
+        registered_tools: input.registered_tools,
+        selected_skill: input.selected_skill,
+    })
 }
 
 /// The instance policy the admitted tool set and configuration selection imply.
 /// A restricted read-only profile keeps the exact `v0.4.0` identifier, so the
-/// default plan is unchanged.
+/// default access policy is unchanged.
 const fn instance_policy_id(
     resource_access: ResourceAccess,
     trusted_project: bool,

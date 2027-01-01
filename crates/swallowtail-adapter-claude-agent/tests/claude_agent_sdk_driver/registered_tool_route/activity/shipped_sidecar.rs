@@ -72,7 +72,7 @@ fn shipped_sidecar_reports_approved_and_denied_registered_calls_as_consumer_owne
             deadline(),
         );
         running.answer(WRITE_TOOL, decision);
-        let (terminal, seen) = running.settle();
+        let (terminal, seen) = running.settle(Some(prepared.evidence().observable_activity()));
         assert_eq!(terminal, TerminalStatus::Completed);
         let call = format!("call-{turn}");
         let lookalike = format!("lookalike-{turn}");

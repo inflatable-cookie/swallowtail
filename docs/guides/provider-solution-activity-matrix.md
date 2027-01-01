@@ -57,15 +57,18 @@ The Claude Agent SDK sidecar has two text timings within its interactive
 session row. The default emits text from complete assistant messages.
 Explicit preparation on SDK `0.3.337` with native `2.1.337` can emit
 incremental `OutputDelta` through the `claude-agent.sdk.incremental-text-v1`
-extension. Both profiles carry provider-unspecified assistant text, so the
-assistant phase and tool disclosure cells apply to both. See
-[Contract 044](../knowledge/contracts/044-observable-agent-activity-and-disclosure.md#prepared-claude-sdk-incremental-text).
+extension, which appears in the prepared activity interface basis. Both
+profiles carry provider-unspecified assistant identity with text on
+`OutputDelta`. The assistant phase and tool disclosure cells apply to both.
 
 Its `consumer_tool_lifecycle` is `profile-dependent`: a session opened with a
 registered-tool selection reports those tools with a complete consumer-owned
-lifecycle, and a session without one reports none. The prepared session has no
-typed activity profile yet, so decide from the selection you prepared. See
-[Contract 063](../knowledge/contracts/063-registered-tool-operation-bridge.md#registered-tool-activity-ownership--2026-12-27).
+lifecycle, and a session without one reports none. Inspect the typed profile
+with `prepared.evidence().observable_activity()`. The `provider-item`
+correlation is the opaque tool call id shared by start and result. The
+bounded tool name is a display label. The input and result bodies are
+unavailable on activity events.
+[Contract 044](../knowledge/contracts/044-observable-agent-activity-and-disclosure.md#prepared-claude-sdk-activity-profile)
 
 The Codex app-server interactive row includes native project sessions on exact
 `0.179.0`. The managed sign-in read-only posture rejects all callbacks.

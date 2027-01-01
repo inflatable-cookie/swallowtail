@@ -12,7 +12,7 @@
       "id": "claude-agent.sdk",
       "driver": "swallowtail.claude-agent.sdk",
       "transport": "swallowtail-claude-agent-sdk-jsonl-v1",
-      "qualified": "0.3.258",
+      "qualified": "maintained prepared SDK/native manifest pairs, with exact wire, Node and sidecar claims",
       "prepared_profiles": [
         {
           "operation": "interactive-session",
@@ -23,9 +23,10 @@
       "not_applicable_operations": [],
       "unknown_posture": "fail-closed",
       "exact_absences": [
-        "typed question and UI callback exchange",
-        "stored-session load, resume, fork, and typed replay",
-        "structured runs, usage detail, and billed cost evidence"
+        "semantic assistant activity content, reasoning and task-list snapshots",
+        "tool bodies and callback or provider-request activity correlation",
+        "consumer-owned tools without a registered selection",
+        "typed replay and child work activity"
       ]
     },
     {

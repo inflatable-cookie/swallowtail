@@ -18,10 +18,13 @@ use serde_json::{Value, json};
 use std::future::ready;
 use std::sync::{Arc, Mutex};
 use swallowtail_adapter_claude_agent::sdk::{
-    ClaudeAgentSdkPackageNativePair, ClaudeAgentSdkPreparedSession, ClaudeAgentSdkSessionProfile,
-    prepare_claude_agent_sdk_session,
+    ClaudeAgentSdkPackageNativePair, ClaudeAgentSdkSessionPreparation,
+    ClaudeAgentSdkSessionProfile, prepare_claude_agent_sdk_session,
 };
-use swallowtail_core::{ActivityDisclosure, ExecutionHostId, ResourceAccess};
+use swallowtail_core::{
+    ActivityDisclosure, ActivityKindClass, CapabilityConstraint, ExecutionHostId,
+    ObservableActivityProfile, ResourceAccess,
+};
 use swallowtail_host_local::{LocalHostServices, LocalProcessHost, LocalProcessLimits};
 use swallowtail_runtime::{
     ActivityId, ActivityKind, ActivityLifecyclePhase, ActivityOperationId, ActivityStatus,
@@ -42,7 +45,9 @@ use swallowtail_runtime::{
     SessionOptions, TerminalStatus, TurnHandle, TurnRequest, WorkingResourceRef,
     WorkingResourceService,
 };
-use swallowtail_testkit::{ScratchDir, ScriptedAdmissionPort, fixture_admission};
+use swallowtail_testkit::{
+    ScratchDir, ScriptedAdmissionPort, assert_observable_activity_trace, fixture_admission,
+};
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod shipped_sidecar;
@@ -211,13 +216,19 @@ fn open(
     selected: &[&str],
     shape: Shape,
     dispatcher: Arc<EffectDispatcher>,
-) -> OpenedRoute {
+) -> (OpenedRoute, ObservableActivityProfile) {
     let host = host_id(name);
     let fixture = fixture();
     let binary = courier_binary();
     let local = courier_host(&host, &fixture, &binary, dispatcher);
     let services = fixture_services(&local, &fixture);
-    let prepared = prepare(host, selected, shape, &local);
+    let prepared = prepare_claude_agent_sdk_session(
+        registered_input(host, selected, shape, &local).with_observable_activity_constraints([
+            CapabilityConstraint::ObservableActivityKind(ActivityKindClass::ConsumerOwnedTool),
+        ]),
+        SessionOptions::default(),
+    )
+    .unwrap();
     let session = block_on(prepared.open_route_session(services.clone())).unwrap_or_else(|error| {
         panic!(
             "registered session did not open: {}\n{}",
@@ -225,22 +236,25 @@ fn open(
             fixture.courier_evidence()
         )
     });
-    OpenedRoute {
-        courier: spawned_courier(&fixture),
-        session,
-        fixture,
-        local,
-        services,
-        _courier_binary: binary,
-    }
+    (
+        OpenedRoute {
+            courier: spawned_courier(&fixture),
+            session,
+            fixture,
+            local,
+            services,
+            _courier_binary: binary,
+        },
+        prepared.evidence().observable_activity().clone(),
+    )
 }
 
-fn prepare(
+fn registered_input(
     host: ExecutionHostId,
     selected: &[&str],
     shape: Shape,
     local: &LocalHostServices,
-) -> ClaudeAgentSdkPreparedSession {
+) -> ClaudeAgentSdkSessionPreparation {
     let registered = registered_preparation(&host, selected);
     let input = preparation_with_deadline(
         host,
@@ -249,7 +263,7 @@ fn prepare(
     .with_package_native_pair(
         ClaudeAgentSdkPackageNativePair::from_package_version(SDK_VERSION).unwrap(),
     );
-    let input = match shape {
+    match shape {
         Shape::RegisteredOnly => {
             input.with_registered_only(registered, local.clone(), ResourceAccess::ReadWrite)
         }
@@ -257,8 +271,7 @@ fn prepare(
             .with_session_profile(profile)
             .with_registered_tools(registered, local.clone()),
     }
-    .unwrap();
-    prepare_claude_agent_sdk_session(input, SessionOptions::default()).unwrap()
+    .unwrap()
 }
 
 /// One observed tool transition, without the assistant text around it.
@@ -361,18 +374,33 @@ impl Turn {
         .unwrap();
     }
 
-    fn end(self, query: u64, interrupted: bool) -> (TerminalStatus, Vec<Seen>) {
+    fn end(
+        self,
+        query: u64,
+        interrupted: bool,
+        profile: &ObservableActivityProfile,
+    ) -> (TerminalStatus, Vec<Seen>) {
         self.fixture.finish_registered_turn(query, interrupted);
-        self.settle()
+        self.settle(Some(profile))
     }
 
     /// Drains the stream and checks what every tool observation must hold.
-    fn settle(mut self) -> (TerminalStatus, Vec<Seen>) {
+    fn settle(
+        mut self,
+        profile: Option<&ObservableActivityProfile>,
+    ) -> (TerminalStatus, Vec<Seen>) {
         let status = block_on(self.handle.take_terminal_outcome().unwrap())
             .status()
             .clone();
-        let mut seen = Vec::<(ActivityId, Seen)>::new();
+        let mut events = Vec::new();
         while let Some(event) = block_on(self.events.next()).transpose().unwrap() {
+            events.push(event);
+        }
+        if let Some(profile) = profile {
+            assert_observable_activity_trace(profile, &events);
+        }
+        let mut seen = Vec::<(ActivityId, Seen)>::new();
+        for event in events {
             let RuntimeEventKind::Activity(activity) = event.kind() else {
                 continue;
             };
@@ -388,6 +416,7 @@ impl Turn {
                 ActivityDisclosure::ProviderDisplayContent
             );
             assert!(activity.content().is_none(), "no input or result crosses");
+            assert!(activity.correlation().is_none());
             assert!(activity.diagnostic().is_none());
             let call = activity
                 .provider_activity_ref()
@@ -451,7 +480,7 @@ fn call_courier(courier: &CourierClient, id: u64, local_name: &str) -> bool {
 fn registered_only_calls_are_consumer_owned_when_approved_denied_read_and_interleaved() {
     use ActivityKind::ConsumerOwnedTool;
     let dispatcher = Arc::new(EffectDispatcher::default());
-    let mut opened = open(
+    let (mut opened, activity) = open(
         "claude-agent-sdk.fixture.registered-activity",
         &[RECONCILE, READ_NOTE],
         Shape::RegisteredOnly,
@@ -478,7 +507,7 @@ fn registered_only_calls_are_consumer_owned_when_approved_denied_read_and_interl
     turn.tool_started("denied", WRITE_TOOL);
     turn.admit("cb-denied", WRITE_TOOL, "deny");
     turn.tool_ended("denied", true);
-    let (status, seen) = turn.end(1, false);
+    let (status, seen) = turn.end(1, false, &activity);
 
     assert_eq!(status, TerminalStatus::Completed);
     assert_eq!(
@@ -518,7 +547,7 @@ fn registered_only_calls_are_consumer_owned_when_approved_denied_read_and_interl
 #[test]
 fn native_foreign_and_lookalike_tools_stay_provider_owned_beside_a_registered_tool() {
     use ActivityKind::{ConsumerOwnedTool, ProviderOwnedTool};
-    let mut opened = open(
+    let (mut opened, activity) = open(
         "claude-agent-sdk.fixture.registered-activity-additive",
         &[RECONCILE],
         Shape::Additive(ClaudeAgentSdkSessionProfile::read_only()),
@@ -554,7 +583,7 @@ fn native_foreign_and_lookalike_tools_stay_provider_owned_beside_a_registered_to
     for (call, _, _) in &calls {
         turn.tool_ended(call, *call == "registered");
     }
-    let (_, seen) = turn.end(1, false);
+    let (_, seen) = turn.end(1, false, &activity);
     let expected = calls
         .iter()
         .map(|(call, name, kind)| started(call, name, kind.clone()))
@@ -583,11 +612,17 @@ fn a_session_without_registered_tools_never_reports_consumer_owned_activity() {
     let services = fixture_services(&local, &fixture);
     let prepared = prepared_session(host);
     assert!(prepared.registered_tools().is_none());
+    let activity = prepared.evidence().observable_activity();
+    assert!(
+        activity
+            .kind(ActivityKindClass::ConsumerOwnedTool)
+            .is_none()
+    );
     let mut session = block_on(prepared.open_route_session(services.clone())).unwrap();
     let turn = Turn::start(&mut session, &services, &fixture, "turn-1");
     turn.tool_started("lookalike", WRITE_TOOL);
     turn.tool_ended("lookalike", false);
-    let (_, seen) = turn.end(1, false);
+    let (_, seen) = turn.end(1, false, activity);
     assert_eq!(
         seen,
         [
@@ -606,13 +641,13 @@ fn a_session_without_registered_tools_never_reports_consumer_owned_activity() {
 #[test]
 fn concurrent_sessions_classify_by_their_own_selection() {
     use ActivityKind::{ConsumerOwnedTool, ProviderOwnedTool};
-    let mut write = open(
+    let (mut write, write_profile) = open(
         "claude-agent-sdk.fixture.registered-activity-write",
         &[RECONCILE],
         Shape::RegisteredOnly,
         Arc::default(),
     );
-    let mut read = open(
+    let (mut read, read_profile) = open(
         "claude-agent-sdk.fixture.registered-activity-read",
         &[READ_NOTE],
         Shape::RegisteredOnly,
@@ -626,7 +661,9 @@ fn concurrent_sessions_classify_by_their_own_selection() {
         turn.tool_started("w", WRITE_TOOL);
         turn.tool_started("r", READ_TOOL);
     }
-    let [write_seen, read_seen] = turns.map(|turn| turn.end(1, false).1);
+    let [write_turn, read_turn] = turns;
+    let (_, write_seen) = write_turn.end(1, false, &write_profile);
+    let (_, read_seen) = read_turn.end(1, false, &read_profile);
     assert_eq!(
         write_seen[..2],
         [
@@ -648,7 +685,7 @@ fn concurrent_sessions_classify_by_their_own_selection() {
 #[test]
 fn an_interrupted_registered_call_settles_cancelled_and_the_next_turn_starts_clean() {
     use ActivityKind::ConsumerOwnedTool;
-    let mut opened = open(
+    let (mut opened, activity) = open(
         "claude-agent-sdk.fixture.registered-activity-interrupt",
         &[RECONCILE],
         Shape::RegisteredOnly,
@@ -657,7 +694,7 @@ fn an_interrupted_registered_call_settles_cancelled_and_the_next_turn_starts_cle
     let turn = Turn::opened(&mut opened, "turn-1");
     turn.tool_started("shared-id", WRITE_TOOL);
     block_on(turn.handle.cancellation().request()).unwrap();
-    let (status, seen) = turn.end(1, true);
+    let (status, seen) = turn.end(1, true, &activity);
     assert_eq!(status, TerminalStatus::Cancelled);
     assert_eq!(
         seen,
@@ -675,7 +712,7 @@ fn an_interrupted_registered_call_settles_cancelled_and_the_next_turn_starts_cle
     let turn = Turn::opened(&mut opened, "turn-2");
     turn.tool_started("shared-id", WRITE_TOOL);
     turn.tool_ended("shared-id", false);
-    let (status, seen) = turn.end(2, false);
+    let (status, seen) = turn.end(2, false, &activity);
     assert_eq!(status, TerminalStatus::Completed);
     assert_eq!(
         seen,
@@ -694,7 +731,7 @@ fn an_interrupted_registered_call_settles_cancelled_and_the_next_turn_starts_cle
 
 #[test]
 fn a_failed_connection_reports_the_turn_and_invents_no_registered_completion() {
-    let mut opened = open(
+    let (mut opened, _) = open(
         "claude-agent-sdk.fixture.registered-activity-failed",
         &[RECONCILE],
         Shape::RegisteredOnly,
@@ -705,7 +742,7 @@ fn a_failed_connection_reports_the_turn_and_invents_no_registered_completion() {
     opened
         .fixture
         .emit(json!({"type": "event", "event": "usage_report"}));
-    let (status, seen) = turn.settle();
+    let (status, seen) = turn.settle(None);
     assert!(matches!(status, TerminalStatus::RuntimeFailed(_)));
     assert_eq!(
         seen,
@@ -742,16 +779,23 @@ fn a_resumed_session_classifies_with_its_own_fresh_carrier() {
     let services = |fixture: &SdkFixtureHost| {
         fixture_services(&local, fixture).with_working_resource(Arc::clone(&workspace))
     };
-    let prepared = prepare(
-        host,
-        &[RECONCILE],
-        Shape::Additive(super::opt_in_resume::opt_in_profile()),
-        &local,
-    );
+    let input = || {
+        registered_input(
+            host.clone(),
+            &[RECONCILE],
+            Shape::Additive(super::opt_in_resume::opt_in_profile()),
+            &local,
+        )
+    };
+    let prepared = prepare_claude_agent_sdk_session(input(), SessionOptions::default()).unwrap();
 
     let seed_services = services(&seed_fixture);
     let mut seed = block_on(prepared.open_route_session(seed_services.clone())).unwrap();
-    let (_, seen) = Turn::start(&mut seed, &seed_services, &seed_fixture, "seed").end(1, false);
+    let (_, seen) = Turn::start(&mut seed, &seed_services, &seed_fixture, "seed").end(
+        1,
+        false,
+        prepared.evidence().observable_activity(),
+    );
     assert!(seen.is_empty());
     let binding = seed.resume_binding().unwrap().clone();
     assert_eq!(
@@ -761,8 +805,16 @@ fn a_resumed_session_classifies_with_its_own_fresh_carrier() {
 
     let fixture = peer();
     let resumed_services = services(&fixture);
+    let successor = prepare_claude_agent_sdk_session(
+        input().with_observable_activity_constraints([
+            CapabilityConstraint::ObservableActivityKind(ActivityKindClass::ConsumerOwnedTool),
+        ]),
+        SessionOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(successor.plan(), prepared.plan());
     let mut resumed = block_on(
-        prepared
+        successor
             .resume_session(
                 RequestId::new("resumed").unwrap(),
                 binding,
@@ -776,7 +828,7 @@ fn a_resumed_session_classifies_with_its_own_fresh_carrier() {
     turn.tool_started("native", "Read");
     turn.tool_ended("write", false);
     turn.tool_ended("native", false);
-    let (_, seen) = turn.end(1, false);
+    let (_, seen) = turn.end(1, false, successor.evidence().observable_activity());
     assert_eq!(
         seen.iter()
             .map(|seen| (seen.call.as_str(), &seen.kind))

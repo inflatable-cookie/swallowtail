@@ -1,0 +1,1 @@
+- Expose the Claude Agent SDK prepared observable activity profile for ordinary turns on fresh and resumed sessions. Opt-in activity constraints fail before open when the selected profile cannot satisfy them. The existing event stream and tool admission behavior stay the same.

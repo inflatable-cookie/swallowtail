@@ -46,26 +46,77 @@ fn forbidden_specifiers() -> Vec<String> {
         .collect()
 }
 
-fn classifier_code_lines(source: &str) -> impl Iterator<Item = &str> + '_ {
+fn classifier_code_on_line(line: &str, in_block_comment: &mut bool) -> String {
+    let mut code = String::new();
+    let mut chars = line.chars().peekable();
+    let mut string_delimiter = None;
+    while let Some(character) = chars.next() {
+        if *in_block_comment {
+            if character == '*' && chars.peek() == Some(&'/') {
+                chars.next();
+                *in_block_comment = false;
+            }
+            continue;
+        }
+        if let Some(delimiter) = string_delimiter {
+            code.push(character);
+            if character == '\\' {
+                if let Some(escaped) = chars.next() {
+                    code.push(escaped);
+                }
+            } else if character == delimiter {
+                string_delimiter = None;
+            }
+            continue;
+        }
+        if matches!(character, '"' | '\'' | '`') {
+            string_delimiter = Some(character);
+            code.push(character);
+            continue;
+        }
+        if character == '/'
+            && let Some(next) = chars.peek().copied()
+        {
+            if next == '/' {
+                break;
+            }
+            if next == '*' {
+                chars.next();
+                *in_block_comment = true;
+                continue;
+            }
+        }
+        code.push(character);
+    }
+    code.trim().to_owned()
+}
+
+fn classifier_code_lines(source: &str) -> Vec<String> {
+    let mut in_block_comment = false;
     source
         .lines()
-        .map(str::trim)
-        .filter(|line| !(line.starts_with("//") || line.starts_with('*') || line.starts_with("/*")))
+        .map(|line| classifier_code_on_line(line, &mut in_block_comment))
+        .filter(|line| !line.is_empty())
+        .collect()
 }
 
 fn classifier_source_violation(source: &str, forbidden: &[String]) -> Option<String> {
+    let mut in_block_comment = false;
     for (line_number, line) in source.lines().enumerate() {
-        let code = line.trim();
-        if code.starts_with("//") || code.starts_with('*') || code.starts_with("/*") {
+        let code = classifier_code_on_line(line, &mut in_block_comment);
+        if code.is_empty() {
             continue;
         }
         for specifier in forbidden {
             if !code.contains(specifier.as_str()) {
                 continue;
             }
-            let inert_definition = INERT_PROVENANCE_LABEL_DEFINITIONS
-                .iter()
-                .any(|(label, definition)| specifier.as_str() == *label && code == *definition);
+            let inert_definition =
+                INERT_PROVENANCE_LABEL_DEFINITIONS
+                    .iter()
+                    .any(|(label, definition)| {
+                        specifier.as_str() == *label && code.as_str() == *definition
+                    });
             if !inert_definition {
                 return Some(format!(
                     "line {}: forbidden specifier {specifier:?} in classifier code: {code}",
@@ -182,12 +233,12 @@ fn classifier_source_is_self_contained_nonsecret_and_single_asset_ready() {
 
 #[test]
 fn classifier_uses_only_inert_data_label_definitions() {
-    let code_lines: Vec<&str> = classifier_code_lines(CLASSIFIER_SOURCE).collect();
+    let code_lines = classifier_code_lines(CLASSIFIER_SOURCE);
 
     for (label, definition) in INERT_PROVENANCE_LABEL_DEFINITIONS {
         let occurrences: Vec<&str> = code_lines
             .iter()
-            .copied()
+            .map(String::as_str)
             .filter(|line| line.contains(label))
             .collect();
         assert_eq!(
@@ -209,7 +260,7 @@ fn classifier_uses_only_inert_data_label_definitions() {
     ] {
         let references: Vec<&str> = code_lines
             .iter()
-            .copied()
+            .map(String::as_str)
             .filter(|line| line.contains(identifier))
             .collect();
         let data_use = format!("{identifier},");
@@ -255,6 +306,11 @@ fn classifier_source_guard_rejects_forbidden_executable_access_and_non_inert_lab
             "exact inert label definition must pass the guard: {definition}"
         );
     }
+    assert_eq!(
+        classifier_source_violation("/* process.env.ANTHROPIC_API_KEY */", &forbidden),
+        None,
+        "a pure block comment is not executable classifier code"
+    );
     for snippet in [
         r#"const env = process.env.ANTHROPIC_API_KEY;"#,
         r#"const env = process.env["ANTHROPIC_API_KEY"];"#,
@@ -264,6 +320,9 @@ fn classifier_source_guard_rejects_forbidden_executable_access_and_non_inert_lab
         r#"const settings = { apiKeyHelper: "echo secret" };"#,
         r#"const label = "ANTHROPIC_API_KEY";"#,
         r#"const label = "apiKeyHelper";"#,
+        r#"/* ok */ process.env.ANTHROPIC_API_KEY;"#,
+        r#"/* ok */ apiKeyHelper();"#,
+        "/* block\n*/ process.env.ANTHROPIC_API_KEY;",
         r#"import { readFileSync } from "node:fs";"#,
         r#"const credentials = fetchRemoteCredentials();"#,
         r#"const value = eval("1");"#,

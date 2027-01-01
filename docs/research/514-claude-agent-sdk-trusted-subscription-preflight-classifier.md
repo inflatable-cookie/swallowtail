@@ -175,9 +175,13 @@ access, and no executable or credential-bearing forbidden specifier. Its two
 known non-secret SDK provenance labels (`ANTHROPIC_API_KEY` and
 `apiKeyHelper`) are explicit data-only comparison strings: the classifier
 source guard admits only their exact label definitions and rejects any other
-use or executable access, so the module remains compatible with the single
-embedded sidecar asset, package assembly, and
-`the_sidecar_asset_can_never_reach_a_credential_bearing_surface`.
+use or executable access. The module remains standalone and compatible with
+current packaging and
+`the_sidecar_asset_can_never_reach_a_credential_bearing_surface` while it is
+not inlined. That shipped-sidecar guard scans `claude-agent-sdk-sidecar.mjs`
+for raw forbidden-specifier substrings with no inert-definition exemption, so
+inlining this transparent module verbatim later would fail it unless the
+guard or contract is explicitly updated.
 
 ## 2 Frozen SDK Evidence Surface
 

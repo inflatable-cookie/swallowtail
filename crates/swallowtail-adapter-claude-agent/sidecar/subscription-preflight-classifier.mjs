@@ -1,8 +1,9 @@
 // Private opt-in subscription preflight classifier for trusted Claude Agent SDK sessions.
 //
-// Pure, zero-dependency, synchronous ES module designed both for standalone
-// regression testing and for clean inlining into the single embedded sidecar
-// asset (`claude-agent-sdk-sidecar.mjs`) in a later integration step.
+// Pure, zero-dependency, synchronous ES module designed for standalone
+// regression testing. It remains separate from the single embedded sidecar
+// asset (`claude-agent-sdk-sidecar.mjs`); inlining it verbatim would require
+// updating that asset's raw forbidden-specifier guard for its inert labels.
 //
 // Contract summary (frozen @anthropic-ai/claude-agent-sdk 0.3.284..=0.3.337):
 // - Requires first-party `AccountInfo` and fresh provider-backed evidence of

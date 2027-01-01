@@ -2,8 +2,9 @@ use super::validation::reject_env_shebang_without_interpreter;
 use crate::child::{LocalProcessHandle, LocalProcessParts};
 use crate::host::LocalProcessHost;
 use crate::output::failure;
+use crate::process_exit::GroupOwner;
 use std::io;
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use swallowtail_runtime::{
     EXECUTABLE_NOT_FOUND_CODE, ExecutableRef, ProcessRequest, RuntimeFailure, ScopeId,
 };
@@ -96,34 +97,11 @@ impl LocalProcessHost {
             super::binding::verify(launch, binding)?;
         }
         #[cfg(all(unix, not(target_os = "linux")))]
-        let (mut group_owner, group_owner_id) = {
-            let owner = spawn_process_group_owner()?;
-            let owner_id = owner.id();
-            (Some(owner), owner_id)
-        };
-        #[cfg(target_os = "linux")]
-        let mut group_owner = None;
+        let mut group_owner = Some(set_up_process_group(&mut command)?);
         #[cfg(target_os = "linux")]
         command.process_group(0);
-        #[cfg(not(unix))]
+        #[cfg(any(not(unix), target_os = "linux"))]
         let mut group_owner = None;
-        #[cfg(all(unix, not(target_os = "linux")))]
-        {
-            let group_id = i32::try_from(group_owner_id).map_err(|_| {
-                failure(
-                    "swallowtail.local_process.tree_ownership_unavailable",
-                    "Local process tree identity is outside the supported range",
-                )
-            });
-            let group_id = match group_id {
-                Ok(group_id) => group_id,
-                Err(error) => {
-                    discard_process_group_owner(group_owner.take());
-                    return Err(error);
-                }
-            };
-            command.process_group(group_id);
-        }
         #[cfg(unix)]
         if let Some(store) = &mut store
             && let Err(error) = store.mark_starting()
@@ -255,24 +233,45 @@ impl LocalProcessHost {
 }
 
 #[cfg(all(unix, not(target_os = "linux")))]
-fn spawn_process_group_owner() -> Result<Child, RuntimeFailure> {
-    let mut command = Command::new("/bin/sleep");
-    command
-        .arg("86400")
-        .env_clear()
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    command.process_group(0);
-    command.spawn().map_err(|_| {
+fn set_up_process_group(command: &mut Command) -> Result<GroupOwner, RuntimeFailure> {
+    #[cfg(target_os = "macos")]
+    let owner = GroupOwner::spawn();
+    #[cfg(not(target_os = "macos"))]
+    let owner = {
+        let mut helper = Command::new("/bin/sleep");
+        helper
+            .arg("86400")
+            .env_clear()
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        helper.process_group(0);
+        helper.spawn()
+    };
+    let owner = owner.map_err(|_| {
         failure(
             "swallowtail.local_process.tree_owner_spawn_failed",
             "Local process tree owner could not be started",
         )
-    })
+    })?;
+    #[cfg(target_os = "macos")]
+    let group_id = owner.group_id();
+    #[cfg(not(target_os = "macos"))]
+    let group_id = match i32::try_from(owner.id()) {
+        Ok(group_id) => group_id,
+        Err(_) => {
+            discard_process_group_owner(Some(owner));
+            return Err(failure(
+                "swallowtail.local_process.tree_ownership_unavailable",
+                "Local process tree identity is outside the supported range",
+            ));
+        }
+    };
+    command.process_group(group_id);
+    Ok(owner)
 }
 
-fn discard_process_group_owner(owner: Option<Child>) {
+fn discard_process_group_owner(owner: Option<GroupOwner>) {
     if let Some(mut owner) = owner {
         let _ = owner.kill();
         let _ = owner.wait();

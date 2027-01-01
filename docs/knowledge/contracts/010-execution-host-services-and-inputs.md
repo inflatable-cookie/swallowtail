@@ -201,6 +201,19 @@ cannot observe emptiness reports root-only evidence. Root-only evidence is
 honest, not a failure, and does not weaken that host's enrollment, termination,
 or cleanup authority.
 
+On macOS the private process-group owner starts with only standard input,
+output, and error connected to `/dev/null`. A spawn-time descriptor allowlist
+keeps the owner from retaining an inheritable host lock. The allowlist
+applies to the owner. Approved payloads use their existing launch path.
+
+The live owner anchors process-group signals while the host supervises the
+operation. The host keeps the owner unreaped until group signalling is done
+and reaps it before publishing successful process exit. Handle drop requests
+asynchronous cleanup. If the host exits before its supervisor completes
+cleanup, the current macOS owner, payload root, and same-group descendants can
+remain running after the host exits successfully or is killed. Descriptor
+isolation limits which resources the owner can retain in that case.
+
 Executable selection and host approval may occur before installed discovery.
 That host action produces one opaque approved target. It does not change
 Contract 032: the discovery role receives one target and performs no ambient
@@ -304,13 +317,16 @@ executable. Libraries are read/map-only. The inherited policy deliberately permi
 class to exec `/bin/sleep`; this is not a hostile-JavaScript sandbox. Readable `/bin/echo` must fail an exec
 canary; file and network canaries remain independent.
 
-The selected Darwin owner uses an absolute Mach-O Node path, no `pre_exec`,
-uid/gid/group/chroot/session changes or working directory. The retained Rust1.97.1
-standard-library source shows this command takes synchronous `posix_spawnp`
-with a process-group attribute; nonzero errors propagate. This is source evidence for the
-selected build's spawn path, not runtime exec tracing or hostile-user verified
-execution. The host
+The selected Darwin component launches Node by absolute Mach-O path. Its
+command configures a process group and leaves pre-exec hooks, uid, gid,
+supplementary groups, root directory, session and working directory at their
+defaults. The retained Rust 1.97.1 standard-library source shows synchronous
+`posix_spawnp` for that command, with nonzero errors propagated. The
+process-group owner is started separately by synchronous `posix_spawn` on
+macOS. The retained profile already permits the owner's exact `/bin/sleep`
+executable and the read-write `/dev/null` open used for its stdio. The host
 coordinates runtime, loader and helper custody through bootstrap admission.
+The Node spawn-path claim rests on the Rust source for the selected build.
 
 The idle guard patch is appended after module evaluation. It does not intercept
 arbitrary original top-level effects. Component admission pins the audited

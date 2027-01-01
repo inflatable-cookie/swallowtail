@@ -14,7 +14,14 @@ use nix::unistd::Pid;
 #[cfg(windows)]
 use std::process::{Command, Stdio};
 
+#[cfg(target_os = "macos")]
+mod macos_owner;
 mod supervision;
+
+#[cfg(target_os = "macos")]
+pub(crate) use macos_owner::GroupOwner;
+#[cfg(not(target_os = "macos"))]
+pub(crate) type GroupOwner = Child;
 
 pub(crate) use supervision::{ChildCommand, ReaderSupervision, supervise_child};
 
@@ -89,7 +96,7 @@ impl Future for ExitFuture {
 /// only a zombie returns EPERM, indistinguishable from a real permission error;
 /// a live owner makes successful cleanup distinguishable from failure.
 pub(crate) fn terminate_process_tree(
-    group_owner: Option<&Child>,
+    group_owner: Option<&GroupOwner>,
     root_process_id: u32,
     force: bool,
 ) -> Result<(), RuntimeFailure> {
@@ -110,7 +117,9 @@ pub(crate) fn terminate_process_tree(
                 "Local process tree ownership is unavailable",
             )
         })?;
-        #[cfg(all(unix, not(target_os = "linux")))]
+        #[cfg(target_os = "macos")]
+        let group_id = owner.group_id();
+        #[cfg(all(unix, not(any(target_os = "linux", target_os = "macos"))))]
         let group_id = i32::try_from(owner.id()).map_err(|_| {
             failure(
                 "swallowtail.local_process.tree_ownership_unavailable",
@@ -175,7 +184,7 @@ pub(crate) fn terminate_process_tree(
 /// Cleans up a process before its supervisor has reaped the root.
 pub(crate) fn cleanup_owned_process(
     child: &mut Child,
-    group_owner: &mut Option<Child>,
+    group_owner: &mut Option<GroupOwner>,
 ) -> Result<(), RuntimeFailure> {
     let mut cleanup_error = None;
     if cfg!(target_os = "linux") || group_owner.is_some() {
@@ -195,7 +204,7 @@ pub(crate) fn cleanup_owned_process(
             "Local process exit could not be observed",
         ));
     }
-    if let Some(owner) = group_owner.as_mut() {
+    if let Some(mut owner) = group_owner.take() {
         if cleanup_error.is_some() {
             let _ = owner.kill();
         }
@@ -211,7 +220,7 @@ pub(crate) fn cleanup_owned_process(
 
 #[cfg(test)]
 mod tests {
-    #[cfg(all(unix, not(target_os = "linux")))]
+    #[cfg(all(unix, not(any(target_os = "linux", target_os = "macos"))))]
     use std::process::Command;
 
     #[cfg(not(target_os = "linux"))]
@@ -227,7 +236,7 @@ mod tests {
         );
     }
 
-    #[cfg(all(unix, not(target_os = "linux")))]
+    #[cfg(all(unix, not(any(target_os = "linux", target_os = "macos"))))]
     #[test]
     fn failed_tree_termination_is_reported_without_signalling_a_foreign_group() {
         let mut child = Command::new("/bin/sleep")

@@ -189,6 +189,12 @@ EFFIGY_ONLY: dict[str, str] = {
     "scripts/claude-agent-sdk-trusted-registered-fake.mjs": (
         "registered draft fake reached through validate:claude-agent-sdk-trusted-native"
     ),
+    "scripts/claude-agent-sdk-trusted-registered-projection.mjs": (
+        "projection builder and verifier reached through validate:claude-agent-sdk-trusted-native"
+    ),
+    "scripts/claude-agent-sdk-trusted-registered-projection.py": (
+        "registered projection fixtures reached through validate:claude-agent-sdk-trusted-native"
+    ),
     "scripts/claude-agent-sdk-trusted-registered-wrapper.mjs": (
         "registered draft fixture wrapper reached through validate:claude-agent-sdk-trusted-native"
     ),

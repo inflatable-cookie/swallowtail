@@ -6,12 +6,13 @@ use swallowtail_adapter_claude_agent::sdk::{
     CLAUDE_AGENT_SDK_SIDECAR_SOURCE, ClaudeAgentSdkPreparedSession, ClaudeAgentSdkSessionProfile,
     prepare_claude_agent_sdk_session,
 };
-use swallowtail_core::SessionProviderStatePolicy;
+use swallowtail_core::{ActivityUnknownEventPosture, SessionProviderStatePolicy};
 use swallowtail_runtime::{
     ActivityKind, ActivityLifecyclePhase, ActivityStatus, BoxEventStream, CallbackPayload,
     CallbackRequestKind, CallbackResponse, CallbackResult, ProviderObservation, RequestId,
     RuntimeEvent, RuntimeEventKind, SessionOptions, TerminalStatus, TokenUsage, TurnHandle,
 };
+use swallowtail_testkit::assert_observable_activity_trace;
 
 const SDK: &str = "0.3.337";
 const EXTENSION_AXIS: &str = "claude-agent.sdk.sidecar-extension";
@@ -58,6 +59,22 @@ fn gated_text_tool_denial_and_next_turn_use_the_real_prepared_route() {
         prepare_claude_agent_sdk_session(fixture.preparation(SDK), SessionOptions::default())
             .unwrap();
     assert_ne!(selected.session_profile(), restricted.session_profile());
+    let partial_activity = selected.evidence().observable_activity();
+    let ordinary_activity = restricted.evidence().observable_activity();
+    assert_eq!(
+        partial_activity.capability_requirement(),
+        ordinary_activity.capability_requirement(),
+    );
+    assert!(
+        partial_activity
+            .interface_basis()
+            .any(|basis| basis.axis().as_str() == EXTENSION_AXIS)
+    );
+    assert!(
+        !ordinary_activity
+            .interface_basis()
+            .any(|basis| basis.axis().as_str() == EXTENSION_AXIS)
+    );
     let versions = |prepared: &ClaudeAgentSdkPreparedSession| {
         prepared
             .plan()
@@ -102,8 +119,10 @@ fn gated_text_tool_denial_and_next_turn_use_the_real_prepared_route() {
     assert_eq!(observed["options"]["persistSession"], false);
     let mut turn = fixture.start(&mut *session, "turn-1", "stream");
     let mut stream = turn.take_events().unwrap();
+    let mut events = Vec::new();
     let first = loop {
         let item = event(&mut stream).expect("first fragment precedes the gated snapshot");
+        events.push(item.clone());
         if matches!(item.kind(), RuntimeEventKind::OutputDelta) {
             break item.content().unwrap().as_str().to_owned();
         }
@@ -162,7 +181,11 @@ fn gated_text_tool_denial_and_next_turn_use_the_real_prepared_route() {
             RuntimeEventKind::CallbackRequested(_) => callback_count += 1,
             _ => {}
         }
+        events.push(item);
     }
+    assert_observable_activity_trace(partial_activity, &events);
+    assert!(events.iter().any(|item| matches!(item.kind(), RuntimeEventKind::Activity(activity)
+        if activity.kind() == &ActivityKind::AssistantMessage && activity.phase() == ActivityLifecyclePhase::Updated)));
     assert_eq!(text, "First text after tool");
     assert_eq!(activities.len(), 2);
     assert_eq!(activities[0].0, activities[1].0);
@@ -186,13 +209,30 @@ fn gated_text_tool_denial_and_next_turn_use_the_real_prepared_route() {
     fixture.close(session);
 
     let control = Fixture::new("incremental-text", SDK);
-    let mut session = control.open(SDK);
+    let control_prepared =
+        prepare_claude_agent_sdk_session(control.preparation(SDK), SessionOptions::default())
+            .unwrap();
+    let mut session = block_on(control_prepared.open_session(control.services.clone())).unwrap();
     assert_eq!(
         options(&control)["options"]["includePartialMessages"],
         false
     );
     let mut turn = control.start(&mut *session, "control", "stream");
-    assert_eq!(output(&mut turn.take_events().unwrap()), "complete only");
+    let mut control_stream = turn.take_events().unwrap();
+    let mut control_events = Vec::new();
+    while let Some(item) = event(&mut control_stream) {
+        control_events.push(item);
+    }
+    assert_observable_activity_trace(
+        control_prepared.evidence().observable_activity(),
+        &control_events,
+    );
+    let text = control_events
+        .iter()
+        .filter(|item| matches!(item.kind(), RuntimeEventKind::OutputDelta))
+        .map(|item| item.content().unwrap().as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(text, ["complete only"]);
     assert_eq!(status(&mut *turn), TerminalStatus::Completed);
     let _ = block_on(turn.close());
     control.close(session);
@@ -305,12 +345,28 @@ fn invalid_active_text_fails_closed() {
         ("cross-message-snapshot", "prefi"),
     ] {
         let fixture = Fixture::new("incremental-text", SDK);
-        let mut session =
-            block_on(selected(&fixture).open_session(fixture.services.clone())).unwrap();
+        let prepared = selected(&fixture);
+        assert_eq!(
+            prepared
+                .evidence()
+                .observable_activity()
+                .unknown_event_posture(),
+            ActivityUnknownEventPosture::FailClosed
+        );
+        let mut session = block_on(prepared.open_session(fixture.services.clone())).unwrap();
         let mut turn = fixture.start(&mut *session, "turn-1", scenario);
         let mut stream = turn.take_events().unwrap();
         let mut visible = String::new();
         while let Some(Ok(item)) = block_on(stream.next()) {
+            if let RuntimeEventKind::Activity(activity) = item.kind() {
+                assert!(
+                    prepared
+                        .evidence()
+                        .observable_activity()
+                        .kind(activity.kind().class())
+                        .is_some()
+                );
+            }
             if matches!(item.kind(), RuntimeEventKind::OutputDelta) {
                 visible.push_str(item.content().unwrap().as_str());
             }

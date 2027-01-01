@@ -385,6 +385,34 @@ defines the extension check and output bounds. The public integration test
 uses the shipped Node sidecar and an owned fake SDK that releases the first
 snapshot only after the consumer observes a text delta.
 
+## Inspect Observable Activity
+
+Read `prepared.evidence().observable_activity()` before opening or resuming.
+The profile describes the turn stream for the exact prepared versions and
+options. Incremental text adds its extension to the interface basis. Both
+text modes expose provider-unspecified assistant identity and lifecycle, with
+visible text on `OutputDelta`.
+
+If your UI requires consumer-owned tool activity, apply this constraint to
+the preparation that carries your registered-tool selection.
+
+```rust
+use swallowtail_core::{ActivityKindClass, CapabilityConstraint};
+
+let preparation = preparation.with_observable_activity_constraints([
+    CapabilityConstraint::ObservableActivityKind(ActivityKindClass::ConsumerOwnedTool),
+]);
+```
+
+Preparation fails before effects if the profile lacks a requested constraint.
+With a qualified selection, the route advertises consumer-owned tool
+observations for exact selected names. Read `prepared.registered_tools()` for
+the selection itself. Provider tool-call ids pair starts with results. The
+activity carries the bounded tool label, while admission and dispatch use their
+existing channels.
+
+[Contract 044](../knowledge/contracts/044-observable-agent-activity-and-disclosure.md#prepared-claude-sdk-activity-profile)
+
 ## Trusted Project Selection
 
 By default, the prepared route binds
@@ -1014,7 +1042,8 @@ denied call completes as `Failed`. After a failed connection or an expired
 deadline, an open call has no completion, so show its outcome as unknown
 ([Contract 063](../knowledge/contracts/063-registered-tool-operation-bridge.md#registered-tool-activity-ownership--2026-12-27)).
 
-Resume and listing refuse a bound selection. The Contract 061 projection was
+Listing refuses a bound selection. Registered resume requires the existing
+[same-host opt-in](#resume-and-session-listing). The Contract 061 projection was
 qualified on the exact accepted live qualification tuple (Research 301): SDK
 `0.3.259`, native `2.1.259`, Node `22.23.2`, the `0.4.4` sidecar source tag,
 carrier `swallowtail-claude-agent-sdk-registered-tool-mcp-v1`,

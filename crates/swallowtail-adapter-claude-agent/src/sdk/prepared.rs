@@ -7,6 +7,7 @@
 //! prepared session can separately attach an explicitly supplied resume
 //! binding, but never turns listing metadata into authority.
 
+mod activity_profile;
 mod build;
 
 use super::driver::{ClaudeAgentSdkDriver, ClaudeAgentSdkSessionHandle};
@@ -19,15 +20,15 @@ use super::registered_tool::{
 use super::selected_skill::ClaudeAgentSdkSelectedSkillBinding;
 use super::selection::ClaudeAgentSdkPackageNativePair;
 use swallowtail_core::{
-    AccessProfileId, ConfigFieldId, ConfiguredInstanceId, CredentialFieldId, CredentialRef,
-    Diagnostic, ExecutionHostId, InstanceRevision, InstanceTargetRef, ModelId, ModelRouteId,
-    ModelRouteRevision, PreflightPlan,
+    AccessProfileId, CapabilityConstraint, ConfigFieldId, ConfiguredInstanceId, CredentialFieldId,
+    CredentialRef, Diagnostic, ExecutionHostId, InstanceRevision, InstanceTargetRef, ModelId,
+    ModelRouteId, ModelRouteRevision, PreflightPlan,
 };
 use swallowtail_runtime::{
     BoxFuture, Deadline, EnvironmentRef, HostServices, InteractiveSessionHandle,
-    OpenSessionRequest, PreparationFailure, PreparationStage, RegisteredToolCourierService,
-    RegisteredToolPreparation, RequestId, ResumeSessionRequest, RuntimeFailure, SessionOptions,
-    SessionResumeBinding, WorkingResourceRef,
+    OpenSessionRequest, PreparationFailure, PreparationStage, PreparedOperationEvidence,
+    RegisteredToolCourierService, RegisteredToolPreparation, RequestId, ResumeSessionRequest,
+    RuntimeFailure, SessionOptions, SessionResumeBinding, WorkingResourceRef,
 };
 
 /// Explicit inputs for preparing one fresh Claude Agent SDK sidecar session.
@@ -55,6 +56,7 @@ pub struct ClaudeAgentSdkSessionPreparation {
     pub(crate) registered_tools: Option<ClaudeAgentSdkRegisteredToolBinding>,
     pub(crate) selected_skill: Option<swallowtail_runtime::ResolvedSkillBundle>,
     pub(crate) package_native_pair: ClaudeAgentSdkPackageNativePair,
+    activity_constraints: Vec<CapabilityConstraint>,
 }
 
 impl ClaudeAgentSdkSessionPreparation {
@@ -99,6 +101,7 @@ impl ClaudeAgentSdkSessionPreparation {
             registered_tools: None,
             selected_skill: None,
             package_native_pair: ClaudeAgentSdkPackageNativePair::DEFAULT,
+            activity_constraints: Vec::new(),
         }
     }
 
@@ -120,6 +123,20 @@ impl ClaudeAgentSdkSessionPreparation {
     #[must_use]
     pub const fn with_incremental_text(mut self) -> Self {
         self.profile.incremental_text = true;
+        self
+    }
+
+    /// Requires these observable-activity constraints during preparation.
+    ///
+    /// Replaces earlier constraints. Unsupported constraints fail preflight
+    /// before host or provider effects. The selected SDK options determine
+    /// the profile independently of these constraints.
+    #[must_use]
+    pub fn with_observable_activity_constraints(
+        mut self,
+        constraints: impl IntoIterator<Item = CapabilityConstraint>,
+    ) -> Self {
+        self.activity_constraints = constraints.into_iter().collect();
         self
     }
 
@@ -147,8 +164,8 @@ impl ClaudeAgentSdkSessionPreparation {
     /// Replaces the admitted tool set and opening permission mode.
     ///
     /// Omitting this keeps the unchanged read-only profile, so an existing
-    /// caller's prepared plan, request, and sidecar options are identical to
-    /// `v0.4.0`. A profile admitting a write tool binds a read-write
+    /// caller retains the read-only access policy and sidecar options. A
+    /// profile admitting a write tool binds a read-write
     /// working-resource lease into the plan, and the host's own lease must
     /// match it before the sidecar starts.
     #[must_use]
@@ -409,7 +426,7 @@ impl ClaudeAgentSdkSessionListing {
 
 /// A prepared fresh sidecar session: validated plan plus bound request.
 pub struct ClaudeAgentSdkPreparedSession {
-    plan: PreflightPlan,
+    evidence: PreparedOperationEvidence,
     request: OpenSessionRequest,
     environment: EnvironmentRef,
     credential: CredentialRef,
@@ -420,10 +437,17 @@ pub struct ClaudeAgentSdkPreparedSession {
 }
 
 impl ClaudeAgentSdkPreparedSession {
+    /// Returns the prepared operation evidence, including observable activity
+    /// for ordinary turns on this fresh or resumed session.
+    #[must_use]
+    pub const fn evidence(&self) -> &PreparedOperationEvidence {
+        &self.evidence
+    }
+
     /// Returns the validated preflight plan.
     #[must_use]
     pub const fn plan(&self) -> &PreflightPlan {
-        &self.plan
+        self.evidence.plan()
     }
 
     /// Returns the bound session-open request.
@@ -479,7 +503,7 @@ impl ClaudeAgentSdkPreparedSession {
             swallowtail_runtime::ConsumerRouteProjectionFailure,
         >,
     > {
-        let applicability = swallowtail_runtime::ConsumerRouteApplicability::from_plan(&self.plan);
+        let applicability = swallowtail_runtime::ConsumerRouteApplicability::from_plan(self.plan());
         if let Some(binding) = self.registered_tools.as_ref() {
             let readiness = swallowtail_runtime::RegisteredToolReadiness::evaluate(
                 services,
@@ -537,7 +561,7 @@ impl ClaudeAgentSdkPreparedSession {
     /// control, which no provider-neutral trait declares.
     pub fn open_route_session(&self, services: HostServices) -> RouteSessionFuture {
         let driver = self.low_level_driver();
-        let plan = self.plan.clone();
+        let plan = self.plan().clone();
         let request = self.request.clone();
         Box::pin(async move { driver.open_route_session(plan, request, services).await })
     }
@@ -553,7 +577,7 @@ impl ClaudeAgentSdkPreparedSession {
         services: HostServices,
     ) -> BoxFuture<'static, Result<ClaudeAgentSdkSessionHandle, ClaudeAgentSdkOpenRejection>> {
         let driver = self.low_level_driver();
-        let plan = self.plan.clone();
+        let plan = self.plan().clone();
         let request = self.request.clone();
         Box::pin(async move {
             driver
@@ -580,7 +604,7 @@ impl ClaudeAgentSdkPreparedSession {
             ));
         }
         ResumeSessionRequest::from_plan(
-            &self.plan,
+            self.plan(),
             request_id,
             binding,
             self.request
@@ -607,7 +631,7 @@ impl ClaudeAgentSdkPreparedSession {
     ) -> Result<RouteSessionFuture, PreparationFailure> {
         let request = self.resume_request(request_id, binding)?;
         let driver = self.low_level_driver();
-        let plan = self.plan.clone();
+        let plan = self.plan().clone();
         Ok(Box::pin(async move {
             driver
                 .resume_route_session(plan, request, services, None)
@@ -627,7 +651,7 @@ impl ClaudeAgentSdkPreparedSession {
         let request = self.resume_request(request_id, binding)?;
         let message_boundary = message_boundary.into();
         let driver = self.low_level_driver();
-        let plan = self.plan.clone();
+        let plan = self.plan().clone();
         Ok(Box::pin(async move {
             driver
                 .resume_route_session(plan, request, services, Some(message_boundary))
@@ -646,7 +670,7 @@ impl ClaudeAgentSdkPreparedSession {
         services: HostServices,
     ) -> BoxFuture<'static, Result<Vec<ClaudeAgentSdkSessionListing>, RuntimeFailure>> {
         let driver = self.low_level_driver();
-        let plan = self.plan.clone();
+        let plan = self.plan().clone();
         let request_id = self.request.request_id().clone();
         let working_resource = self
             .request
@@ -675,32 +699,6 @@ pub(super) fn preparation_failure(
 
 fn failure(code: &'static str, message: &'static str) -> PreparationFailure {
     preparation_failure(PreparationStage::TargetSelection, code, message)
-}
-
-#[allow(
-    clippy::too_many_arguments,
-    reason = "public record constructor: every argument is its own newtype, so a misordered call fails to compile"
-)]
-pub(super) fn build_prepared(
-    plan: PreflightPlan,
-    request: OpenSessionRequest,
-    environment: EnvironmentRef,
-    credential: CredentialRef,
-    profile: ClaudeAgentSdkSessionProfile,
-    mcp_servers: Vec<ClaudeAgentSdkMcpServer>,
-    registered_tools: Option<ClaudeAgentSdkRegisteredToolBinding>,
-    selected_skill: Option<swallowtail_runtime::ResolvedSkillBundle>,
-) -> ClaudeAgentSdkPreparedSession {
-    ClaudeAgentSdkPreparedSession {
-        plan,
-        request,
-        environment,
-        credential,
-        profile,
-        mcp_servers,
-        registered_tools,
-        selected_skill,
-    }
 }
 
 /// Prepares one fresh Claude Agent SDK sidecar session from explicit inputs.

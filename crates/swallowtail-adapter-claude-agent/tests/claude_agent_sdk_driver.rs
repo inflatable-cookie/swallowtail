@@ -12,6 +12,7 @@
 mod sdk_support;
 
 mod claude_agent_sdk_driver {
+    mod activity_profile;
     pub(crate) mod cancellation;
     pub(crate) mod consumer_call_shapes;
     #[cfg(any(target_os = "linux", target_os = "macos"))]

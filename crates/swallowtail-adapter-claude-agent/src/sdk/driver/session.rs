@@ -112,15 +112,68 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
         }
     }
 
-    #[expect(
-        clippy::expect_used,
-        reason = "invariant established by validation earlier on this path"
-    )]
     fn start_turn<'a>(
         &'a mut self,
         request: TurnRequest,
         services: HostServices,
     ) -> BoxFuture<'a, Result<Box<dyn TurnHandle>, RuntimeFailure>> {
+        Box::pin(async move {
+            self.start_route_turn(request, services)
+                .await
+                .map(|handle| handle as Box<dyn TurnHandle>)
+        })
+    }
+
+    fn cancellation(&self) -> &dyn CancellationControl {
+        &self.cancellation
+    }
+
+    /// Closes inside the caller's single cleanup deadline.
+    ///
+    /// The shared bound covers the whole ordered continuation the enclosing
+    /// guardian runs: turn resolution, interruption, the close command, host
+    /// escalation, root observation, the pump join, and both lease releases. No
+    /// stage restarts it, and expiry transfers that guardian and returns
+    /// unconfirmed cleanup rather than extending the public future.
+    fn close(
+        mut self: Box<Self>,
+        request: swallowtail_runtime::SessionCleanupRequest,
+        services: HostServices,
+    ) -> BoxFuture<'static, CleanupOutcome> {
+        let execution_host_id = self.execution_host_id.clone();
+        let deadline = request.deadline();
+        // Ownership moves first. The guardian takes the connection, process,
+        // pump, remaining turn-deadline task, both leases, and the registered
+        // lease here, before the public cleanup future exists at all, so the
+        // runtime refusing that future or the caller dropping it cannot strand
+        // any of them.
+        let (guardian, pending_retirement) = close::activate(&mut self, deadline, true);
+        let settle_services = services.clone();
+        // One deadline, applied by the shared cleanup bound and again inside
+        // every stage so no single stage can consume the whole budget.
+        swallowtail_runtime::bound_session_cleanup(
+            execution_host_id,
+            request,
+            services,
+            Box::pin(async move {
+                close::settle(guardian, pending_retirement, &settle_services, deadline).await
+            }),
+        )
+    }
+}
+
+impl ClaudeAgentSdkSessionHandle {
+    /// Starts an ordinary turn and exposes Claude SDK interruption evidence
+    /// alongside the shared turn-handle controls and streams.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
+    pub fn start_route_turn<'a>(
+        &'a mut self,
+        request: TurnRequest,
+        services: HostServices,
+    ) -> BoxFuture<'a, Result<Box<ClaudeAgentSdkTurnHandle>, RuntimeFailure>> {
         Box::pin(async move {
             services.require_execution_host(&self.execution_host_id)?;
             if let Some(original_code) = self.first_turn_rejection {
@@ -236,7 +289,6 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
                         self.resume_binding = Some(binding);
                     }
                     Ok(Box::new(ClaudeAgentSdkTurnHandle::new(
-                        request.turn_id().clone(),
                         events,
                         callbacks,
                         Box::pin(terminal),
@@ -249,7 +301,7 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
                                 .advertises(INTERRUPT_RECEIPT_CAPABILITY),
                             bounded,
                         },
-                    )) as Box<dyn TurnHandle>)
+                    )))
                 }
                 Ok(response) => {
                     let code = response
@@ -275,43 +327,6 @@ impl InteractiveSessionHandle for ClaudeAgentSdkSessionHandle {
                 Err(error) => Err(self.reject_turn(&turn, error)),
             }
         })
-    }
-
-    fn cancellation(&self) -> &dyn CancellationControl {
-        &self.cancellation
-    }
-
-    /// Closes inside the caller's single cleanup deadline.
-    ///
-    /// The shared bound covers the whole ordered continuation the enclosing
-    /// guardian runs: turn resolution, interruption, the close command, host
-    /// escalation, root observation, the pump join, and both lease releases. No
-    /// stage restarts it, and expiry transfers that guardian and returns
-    /// unconfirmed cleanup rather than extending the public future.
-    fn close(
-        mut self: Box<Self>,
-        request: swallowtail_runtime::SessionCleanupRequest,
-        services: HostServices,
-    ) -> BoxFuture<'static, CleanupOutcome> {
-        let execution_host_id = self.execution_host_id.clone();
-        let deadline = request.deadline();
-        // Ownership moves first. The guardian takes the connection, process,
-        // pump, remaining turn-deadline task, both leases, and the registered
-        // lease here, before the public cleanup future exists at all, so the
-        // runtime refusing that future or the caller dropping it cannot strand
-        // any of them.
-        let (guardian, pending_retirement) = close::activate(&mut self, deadline, true);
-        let settle_services = services.clone();
-        // One deadline, applied by the shared cleanup bound and again inside
-        // every stage so no single stage can consume the whole budget.
-        swallowtail_runtime::bound_session_cleanup(
-            execution_host_id,
-            request,
-            services,
-            Box::pin(async move {
-                close::settle(guardian, pending_retirement, &settle_services, deadline).await
-            }),
-        )
     }
 }
 

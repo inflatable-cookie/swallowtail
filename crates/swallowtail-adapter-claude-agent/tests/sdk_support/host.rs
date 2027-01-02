@@ -205,6 +205,14 @@ impl SdkFixtureHost {
             .holding = true;
     }
 
+    pub(crate) fn resume_responses(&self) {
+        self.shared
+            .process
+            .lock()
+            .expect("SDK fixture state lock poisoned")
+            .holding = false;
+    }
+
     /// Holds the `OpenRejected` response until the test releases it.
     pub(crate) fn hold_open_rejection(&self) {
         assert_eq!(

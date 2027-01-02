@@ -1219,6 +1219,7 @@ function mcpSession(prompt, options, child) {
   const registered = SCENARIO === "registered-resume" || activity;
   let connecting;
   let courier;
+  let interrupted = false;
   async function admit(name, input) {
     const decision = await options.canUseTool(name, input);
     observed.admissions[name] = decision;
@@ -1247,7 +1248,8 @@ function mcpSession(prompt, options, child) {
       },
     });
     yield toolUse(`lookalike-${turn}`, `${name}_all`);
-    yield toolUse(`call-${turn}`, name);
+    const callId = turn >= 3 ? "owned-522-cancel" : `call-${turn}`;
+    yield toolUse(callId, name);
     yield toolResult(`lookalike-${turn}`, true);
     const decision = await options.canUseTool(name, { path: "workspace/directory-1" });
     let failed = true;
@@ -1258,7 +1260,7 @@ function mcpSession(prompt, options, child) {
       });
       failed = result.isError === true;
     }
-    yield toolResult(`call-${turn}`, failed);
+    yield toolResult(callId, failed);
   }
 
   async function* messages() {
@@ -1287,7 +1289,16 @@ function mcpSession(prompt, options, child) {
         await admit("mcp__fixture__search", { query: "alpha" });
         await admit("mcp__fixture__echo", { text: "nope" });
       }
-      yield resultMessage();
+      // The paired #522 receipt retained this tool error and terminal shape.
+      // Turn four presents the same provider facts without a host Stop.
+      const abortedTools = activity && (interrupted || turn === 4);
+      interrupted = false;
+      yield abortedTools
+        ? resultMessage({
+            subtype: "error_during_execution", isError: true,
+            terminalReason: "aborted_tools", error: "owned-private-error",
+          })
+        : resultMessage();
     }
     if (courier) {
       observed.registeredCourierExited = await courier.exited;
@@ -1317,7 +1328,10 @@ function mcpSession(prompt, options, child) {
     }
     return mcpStatusRows(options);
   };
-  iterator.interrupt = async () => ({ received: true });
+  iterator.interrupt = async () => {
+    interrupted = true;
+    return { received: true };
+  };
   iterator.setPermissionMode = async (mode) => {
     state.permissionMode = mode;
     observed.permissionModes.push(mode);

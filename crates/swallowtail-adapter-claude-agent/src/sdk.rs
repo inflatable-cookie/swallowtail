@@ -44,7 +44,10 @@ pub use asset::{
     CLAUDE_AGENT_SDK_SIDECAR_SOURCE_TAG,
 };
 pub use auth_evidence::{ClaudeAgentSdkApiKeySource, ClaudeAgentSdkAuthEvidence};
-pub use driver::{ClaudeAgentSdkDriver, ClaudeAgentSdkSessionHandle, claude_agent_sdk_descriptor};
+pub use driver::{
+    ClaudeAgentSdkDriver, ClaudeAgentSdkSessionHandle, ClaudeAgentSdkTurnHandle,
+    claude_agent_sdk_descriptor,
+};
 pub use mcp::{
     ClaudeAgentSdkMcpBinding, ClaudeAgentSdkMcpServer, ClaudeAgentSdkMcpServerStatus,
     ClaudeAgentSdkMcpServerStatusKind,
@@ -73,6 +76,7 @@ pub use selection::{
     claude_agent_sdk_sidecar_binding, claude_agent_sdk_sidecar_claim,
     claude_agent_sdk_wire_binding, claude_agent_sdk_wire_claim,
 };
+pub use turn::{ClaudeAgentSdkTurnInterruption, ClaudeAgentSdkTurnInterruptionState};
 
 /// Private strict LF-JSON wire between the driver and the sidecar.
 pub const CLAUDE_AGENT_SDK_WIRE: &str = "swallowtail-claude-agent-sdk-jsonl-v1";

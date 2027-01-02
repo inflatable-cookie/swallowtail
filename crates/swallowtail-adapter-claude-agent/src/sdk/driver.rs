@@ -7,10 +7,10 @@
 //! sidecar starts inside the host's descendant-tree authority, so the native
 //! binary and everything it spawns stay enrolled in one host-owned tree.
 
-pub use self::session::ClaudeAgentSdkSessionHandle;
 use self::validation::{
     resolve_effective_profile, validate_open, validate_resume, validate_session_profile_shape,
 };
+pub use self::{handle::ClaudeAgentSdkTurnHandle, session::ClaudeAgentSdkSessionHandle};
 use crate::sdk::connection::SdkConnection;
 use crate::sdk::failure::{failure, unsupported};
 use crate::sdk::guardian::OpenGuard;

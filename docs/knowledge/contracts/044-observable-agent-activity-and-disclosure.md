@@ -434,6 +434,43 @@ this profile. Preparation rejects unmet constraints before host or provider
 effects. Omission accepts the derived profile. Constraints check evidence and
 leave the prepared session's selected behavior and attachment identity intact.
 
+### Prepared Claude SDK turn interruption
+
+On a prepared `claude-agent.sdk` route, `open_route_session` and
+`start_route_turn` expose a read-only interruption observation keyed by the
+exact runtime turn id. The caller can retain it through turn and session
+close. Its bounded state advances from `NotRequested` to `Requested` when
+the explicit turn cancellation control claims the live query. Turn close,
+session cancellation, session close, host deadline, stale handles and provider
+events leave this observation alone. Each turn starts with its own state.
+
+A successful correlated sidecar interrupt response with `interrupted: true`
+advances the observation to `Acknowledged`. An advertised native receipt
+is a separate bit on that acknowledgement. A response can arrive after
+the turn terminal. A lost, dropped, rejected or unverified acknowledgement
+leaves `Requested` as the last proven fact. The shared cancellation
+control's return value describes the local request and carries no such
+acknowledgement evidence.
+
+An explicit turn Stop closes SDK admission and denies callbacks whose
+decision it wins. A response that already claimed its callback can still
+take effect. The registered carrier has session scope and can still have
+calls in flight. The interruption observation carries no call data and does
+not change the provider terminal, usage, diagnostics or tool activity.
+In particular, the frozen `error_during_execution` / `aborted_tools`
+result remains `ProviderFailed` with or without a Stop. A connection
+failure alone cannot confirm that a turn Stop took effect.
+
+Dispatch and writes are consumer evidence. Correlate the Stop with the
+consumer's own operation records and identify dispatches by their bridge
+binding and call id. The provider tool-use id and SDK callback id do not
+identify a courier call, and the registered session lease id does not
+identify the prompting turn. The adapter does not assign calls to the
+active turn by name, timing or argument matching. Activity completion and
+turn terminal status carry no claim about an external effect. A consumer
+that cannot establish an exact correlation or confirm the effect must
+reconcile the unknown outcome before retrying a mutation.
+
 ## Unknown And Newer Events
 
 Unknown semantic provider activity must not silently become a coalescible

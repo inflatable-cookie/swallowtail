@@ -92,7 +92,7 @@ impl SdkActiveTurn {
                 self.events.send(usage_event)?;
                 let (status, activity_status) = if self.timed_out.load(Ordering::SeqCst) {
                     (TerminalStatus::TimedOut, ActivityStatus::Failed)
-                } else if self.cancelled.load(Ordering::SeqCst)
+                } else if self.is_cancelled()
                     && terminal_reason.as_deref() == Some("aborted_streaming")
                 {
                     // Frozen originals report their acknowledged interruption
@@ -118,7 +118,7 @@ impl SdkActiveTurn {
                         )),
                         ActivityStatus::Failed,
                     )
-                } else if self.cancelled.load(Ordering::SeqCst) {
+                } else if self.is_cancelled() {
                     (TerminalStatus::Cancelled, ActivityStatus::Cancelled)
                 } else {
                     (TerminalStatus::Completed, ActivityStatus::Completed)

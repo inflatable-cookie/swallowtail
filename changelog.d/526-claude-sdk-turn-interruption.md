@@ -1,0 +1,1 @@
+- Add prepared Claude Agent SDK turn interruption evidence for an explicit Stop, a sidecar acknowledgement, and an advertised native receipt. Consumers can retain it through close and check registered dispatch and write outcomes against their own records.

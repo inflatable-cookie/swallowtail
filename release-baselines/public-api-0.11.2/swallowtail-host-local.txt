@@ -213,6 +213,7 @@ pub fn swallowtail_host_local::LocalProcessHostBuilder::approve_schema(self, swa
 pub fn swallowtail_host_local::LocalProcessHostBuilder::approve_watcher_operation(self, swallowtail_core::watcher::operation_data::WatcherOperationData, swallowtail_runtime::process_input::ProcessRequest) -> Self
 pub fn swallowtail_host_local::LocalProcessHostBuilder::approve_working_resource(self, swallowtail_runtime::host_reference::WorkingResourceRef, impl core::convert::Into<std::path::PathBuf>) -> Self
 pub fn swallowtail_host_local::LocalProcessHostBuilder::build(self) -> swallowtail_host_local::LocalProcessHost
+pub fn swallowtail_host_local::LocalProcessHostBuilder::with_macos_parent_aware_owner(self, swallowtail_host_local::LocalTrustedRuntime) -> Self
 pub fn swallowtail_host_local::LocalProcessHostBuilder::with_materialization_limits(self, swallowtail_host_local::LocalMaterializationLimits) -> Self
 pub fn swallowtail_host_local::LocalProcessHostBuilder::with_registered_tool_cleanup_budget(self, core::time::Duration) -> Self
 pub fn swallowtail_host_local::LocalProcessHostBuilder::with_registered_tool_clock(self, alloc::sync::Arc<dyn swallowtail_runtime::host_traits::TimeService>) -> Self

@@ -10,6 +10,8 @@ use swallowtail_runtime::{
 };
 
 const FIXTURE_MODE: &str = "SWALLOWTAIL_TEST_GROUP_OWNER";
+#[cfg(feature = "macos-parent-aware-owner")]
+const APPROVED_OWNER: &str = "SWALLOWTAIL_TEST_APPROVED_OWNER";
 const OBSERVATION_BOUND: Duration = Duration::from_secs(5);
 const FIXTURE_BOUND: Duration = Duration::from_secs(12);
 
@@ -54,11 +56,43 @@ fn group_owner_parent_fixture() {
     let executable = ExecutableRef::new("group-owner-fixture").expect("valid executable");
     let missing = ExecutableRef::new("missing-fixture").expect("valid executable");
     let sibling = WorkingResourceRef::new("group-owner-sibling").expect("valid resource");
-    let host = LocalProcessHost::builder(LocalProcessLimits::default())
+    let builder = LocalProcessHost::builder(LocalProcessLimits::default())
         .approve_executable(executable.clone(), "/usr/bin/perl")
-        .approve_executable(missing.clone(), "./missing-fixture")
-        .approve_working_resource(sibling.clone(), "sibling")
-        .build();
+        .approve_executable(
+            missing.clone(),
+            std::env::current_dir()
+                .expect("fixture directory")
+                .join("missing-fixture"),
+        )
+        .approve_working_resource(sibling.clone(), "sibling");
+    #[cfg(feature = "macos-parent-aware-owner")]
+    let builder = match std::env::var_os(APPROVED_OWNER) {
+        Some(path) => {
+            builder.with_macos_parent_aware_owner(parent_aware::approve(Path::new(&path)))
+        }
+        None => builder,
+    };
+    let host = builder.build();
+    let request = |fd: i32, mode: &str| {
+        ProcessRequest::new(executable.clone()).with_arguments([
+            "-e".to_owned(),
+            PAYLOAD.to_owned(),
+            "--".to_owned(),
+            fd.to_string(),
+            mode.to_owned(),
+            std::env::current_dir()
+                .expect("fixture directory")
+                .join("payload-identity")
+                .display()
+                .to_string(),
+        ])
+    };
+    if mode == "startup" {
+        assert!(await_condition(|| Path::new("begin-launch").exists()));
+        let _process = start(&host, request(lock.as_raw_fd(), "hold")).expect("launch starts");
+        let _ = poll_until(FIXTURE_BOUND, || Path::new("finish").exists());
+        return;
+    }
     // Failed payload spawn must discard its already-started owner.
     let error = start(&host, ProcessRequest::new(missing))
         .err()
@@ -85,20 +119,21 @@ fn group_owner_parent_fixture() {
         "failed payload launch reaps its group owner"
     );
 
-    let request = |fd: i32, mode: &str| {
-        ProcessRequest::new(executable.clone()).with_arguments([
-            "-e".to_owned(),
-            PAYLOAD.to_owned(),
-            "--".to_owned(),
-            fd.to_string(),
-            mode.to_owned(),
-        ])
-    };
-    let process = start(&host, request(lock.as_raw_fd(), &mode)).expect("start primary group");
+    let rendezvous = std::sync::Barrier::new(2);
+    let (process, sibling) = thread::scope(|threads| {
+        let fd = lock.as_raw_fd();
+        let (host, request) = (&host, &request);
+        let rendezvous = &rendezvous;
+        let start_sibling = threads.spawn(move || {
+            rendezvous.wait();
+            start(host, request(fd, "wait").with_working_resource(sibling))
+                .expect("start concurrent sibling group")
+        });
+        rendezvous.wait();
+        let process = start(host, request(fd, &mode)).expect("start primary group");
+        (process, start_sibling.join().expect("join sibling launch"))
+    });
     drop(lock);
-
-    let sibling = start(&host, request(-1, "wait").with_working_resource(sibling))
-        .expect("start sibling group");
     if poll_until(FIXTURE_BOUND, || Path::new("stop").exists()) {
         match mode.as_str() {
             "drop" => drop(process),
@@ -115,7 +150,20 @@ fn group_owner_parent_fixture() {
                 assert!(exit.success());
                 assert_eq!(exit.tree_completion(), ProcessTreeCompletion::RootOnly);
             }
+            "graceful" => {
+                block_on(process.request_stop()).expect("request graceful stop");
+                let exit = block_on(process.wait()).expect("join graceful cleanup");
+                assert!(!exit.success());
+                assert_eq!(exit.tree_completion(), ProcessTreeCompletion::RootOnly);
+            }
             "exit" => std::process::exit(0),
+            "lost" => {
+                let error = block_on(process.wait()).expect_err("lost owner reports a failure");
+                assert_eq!(
+                    error.diagnostic().code(),
+                    "swallowtail.local_process.tree_owner_lost"
+                );
+            }
             _ => panic!("unknown fixture mode"),
         }
         fs::write("cleanup-returned", "").expect("publish cleanup return");
@@ -147,10 +195,14 @@ fn awaited_close_reaps_group_owner_and_root_before_publishing_exit() {
 }
 
 fn observe_handle_cleanup(mode: &str) {
+    observe_cleanup(mode, None);
+}
+
+fn observe_cleanup(mode: &str, helper: Option<&Path>) {
     let directory = temporary_resource();
     let path = directory.path();
     fs::create_dir(path.join("sibling")).expect("make private sibling fixture directory");
-    let mut fixture = Fixture::spawn(path, mode);
+    let mut fixture = Fixture::spawn(path, mode, helper);
     let main = read_pids(path);
     let sibling = read_pids(&path.join("sibling"));
     for (pids, label) in [(main, "primary"), (sibling, "sibling")] {
@@ -172,11 +224,14 @@ fn observe_handle_cleanup(mode: &str) {
     let owner_was_alive = is_live(main[0]);
 
     fs::write(path.join("stop"), "").expect("trigger handle cleanup");
+    if mode == "lost" {
+        signal_process(main[0]);
+    }
     assert!(
         await_condition(|| path.join("cleanup-returned").exists()),
         "{mode} returns"
     );
-    if mode == "wait" {
+    if matches!(mode, "wait" | "graceful") {
         for pid in &main[..2] {
             assert!(
                 process_state(*pid).is_none(),
@@ -209,13 +264,17 @@ fn read_pids(path: &Path) -> [u32; 3] {
         await_condition(|| manifest.exists()),
         "fixture PID marker appears"
     );
-    fs::read_to_string(manifest)
-        .expect("read complete PID marker")
+    observed_pids(path).expect("owner, root and descendant PIDs")
+}
+
+fn observed_pids(path: &Path) -> Option<[u32; 3]> {
+    fs::read_to_string(path.join("pids"))
+        .ok()?
         .split_whitespace()
-        .map(|field| field.parse().expect("valid fixture PID"))
-        .collect::<Vec<_>>()
+        .map(|field| field.parse().ok())
+        .collect::<Option<Vec<_>>>()?
         .try_into()
-        .expect("owner, root and descendant PIDs")
+        .ok()
 }
 
 fn process_state(pid: u32) -> Option<String> {
@@ -258,8 +317,9 @@ struct Fixture {
 }
 
 impl Fixture {
-    fn spawn(path: &Path, mode: &str) -> Self {
-        let child = Command::new(std::env::current_exe().expect("test executable"))
+    fn spawn(path: &Path, mode: &str, helper: Option<&Path>) -> Self {
+        let mut command = Command::new(std::env::current_exe().expect("test executable"));
+        command
             .args([
                 "--exact",
                 "group_owner::group_owner_parent_fixture",
@@ -267,9 +327,14 @@ impl Fixture {
             ])
             .env(FIXTURE_MODE, mode)
             .current_dir(path)
-            .stdin(Stdio::null())
-            .spawn()
-            .expect("start isolated supervising fixture");
+            .stdin(Stdio::null());
+        #[cfg(feature = "macos-parent-aware-owner")]
+        if let Some(helper) = helper {
+            command.env(APPROVED_OWNER, parent_aware::bundle(path, helper));
+        }
+        #[cfg(not(feature = "macos-parent-aware-owner"))]
+        assert!(helper.is_none());
+        let child = command.spawn().expect("start isolated supervising fixture");
         Self {
             child,
             directory: path.to_owned(),
@@ -294,5 +359,49 @@ impl Drop for Fixture {
             let _ = self.child.kill();
             let _ = self.child.wait();
         }
+        // The payloads have independent alarms. Recover their group anchor
+        // as well if the controller was killed or an assertion unwound.
+        for directory in [self.directory.clone(), self.directory.join("sibling")] {
+            if let Some([owner, ..]) = observed_pids(&directory)
+                && fixture_owner_is_live(owner, &directory)
+            {
+                signal_process(owner);
+            }
+        }
+        #[cfg(feature = "macos-parent-aware-owner")]
+        for pid in parent_aware::fixture_payloads_and_bundle_owner(&self.directory) {
+            signal_process(pid);
+        }
     }
 }
+
+fn signal_process(pid: u32) {
+    use nix::sys::signal::{Signal, kill};
+    use nix::unistd::Pid;
+
+    let pid = i32::try_from(pid).expect("positive fixture PID");
+    assert!(pid > 1);
+    let _ = kill(Pid::from_raw(pid), Signal::SIGKILL);
+}
+
+fn fixture_owner_is_live(owner: u32, directory: &Path) -> bool {
+    let output = Command::new("/bin/ps")
+        .args(["-p", &owner.to_string(), "-o", "pgid=,stat=,command="])
+        .output()
+        .expect("observe the candidate fixture owner");
+    let output = String::from_utf8_lossy(&output.stdout);
+    let mut fields = output.split_whitespace();
+    let bundled = directory
+        .parent()
+        .filter(|_| directory.file_name().is_some_and(|name| name == "sibling"))
+        .unwrap_or(directory)
+        .join("fixture-process-owner");
+    fields.next().and_then(|pgid| pgid.parse().ok()) == Some(owner)
+        && fields.next().is_some_and(|state| !state.starts_with('Z'))
+        && (output.contains(bundled.to_string_lossy().as_ref())
+            || output.contains("/bin/sleep 86400"))
+}
+
+#[cfg(feature = "macos-parent-aware-owner")]
+#[path = "parent_aware.rs"]
+mod parent_aware;

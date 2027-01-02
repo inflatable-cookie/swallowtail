@@ -16,6 +16,9 @@ pub(crate) const READER_JOIN_BOUND: Duration = Duration::from_secs(2);
 pub(crate) const GRACEFUL_STOP_BOUND: Duration = Duration::from_secs(1);
 /// Poll-interval for bounded reader joins.
 const JOIN_POLL_INTERVAL: Duration = Duration::from_millis(10);
+/// Bound for noticing selected-owner exit even while the root is idle.
+#[cfg(target_os = "macos")]
+const OWNER_POLL_INTERVAL: Duration = Duration::from_millis(50);
 /// Consecutive failed kill attempts before a requested force stop is
 /// reported as failed.
 const MAX_FORCE_KILL_ATTEMPTS: u32 = 100;
@@ -157,16 +160,29 @@ pub(crate) fn supervise_child(
     let mut failed_kills = 0_u32;
     let mut tree_error = None;
     let mut graceful_tree_termination_succeeded = false;
+    #[cfg(target_os = "macos")]
+    let parent_aware = group_owner
+        .as_ref()
+        .is_some_and(GroupOwner::is_parent_aware);
     let status = loop {
         #[cfg(any(target_os = "linux", target_os = "macos"))]
         let retry_deadline = (force_seen && !force_signal_sent && failed_kills > 0)
             .then(|| Instant::now() + Duration::from_millis(10));
         #[cfg(any(target_os = "linux", target_os = "macos"))]
-        let command = match retry_deadline.or_else(|| {
+        let command_deadline = retry_deadline.or_else(|| {
             graceful_deadline
                 .filter(|_| !graceful_signal_sent)
                 .or(force_deadline.filter(|_| !force_seen))
-        }) {
+        });
+        #[cfg(target_os = "macos")]
+        let command_deadline = if parent_aware && !force_signal_sent {
+            let poll = Instant::now() + OWNER_POLL_INTERVAL;
+            Some(command_deadline.map_or(poll, |deadline| deadline.min(poll)))
+        } else {
+            command_deadline
+        };
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        let command = match command_deadline {
             Some(deadline) => {
                 commands.recv_timeout(deadline.saturating_duration_since(Instant::now()))
             }
@@ -208,6 +224,15 @@ pub(crate) fn supervise_child(
                 ));
             }
         }
+        #[cfg(target_os = "macos")]
+        if !force_signal_sent
+            && group_owner
+                .as_ref()
+                .is_some_and(GroupOwner::unexpected_exit)
+        {
+            tree_error.get_or_insert_with(super::owner_lost);
+            force_seen = true;
+        }
         if graceful_requested
             && !graceful_signal_sent
             && graceful_deadline.is_some_and(|deadline| Instant::now() >= deadline)
@@ -233,6 +258,10 @@ pub(crate) fn supervise_child(
                 Ok(()) => {
                     failed_kills = 0;
                     force_signal_sent = true;
+                    #[cfg(target_os = "macos")]
+                    if parent_aware {
+                        let _ = child.kill();
+                    }
                 }
                 Err(error) => {
                     tree_error.get_or_insert(error);
@@ -251,6 +280,14 @@ pub(crate) fn supervise_child(
 
     // The group remains anchored by the unreaped root on Linux and by the
     // separate owner elsewhere. Clean up before releasing either identity.
+    #[cfg(target_os = "macos")]
+    if !force_signal_sent
+        && group_owner
+            .as_ref()
+            .is_some_and(GroupOwner::unexpected_exit)
+    {
+        tree_error.get_or_insert_with(super::owner_lost);
+    }
     if (cfg!(target_os = "linux") || group_owner.is_some())
         && !force_signal_sent
         && let Err(error) = terminate_process_tree(group_owner.as_ref(), root_process_id, true)

@@ -5,6 +5,12 @@ annotated Git tags from the canonical repository.
 
 ## [Unreleased]
 
+### Added
+
+- macOS hosts can opt into a source-built, digest-pinned process-group owner
+  that signals its own group when the host exits. See the
+  [bundling guide](docs/guides/macos-process-owner.md).
+
 ### Changed
 
 - `scripts/verify-source-consumer.sh` runs its consumer Cargo commands with a

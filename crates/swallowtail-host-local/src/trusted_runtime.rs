@@ -146,6 +146,11 @@ struct RuntimeInner {
 }
 
 impl LocalTrustedRuntime {
+    #[cfg(target_os = "macos")]
+    pub(crate) fn executable_path(&self) -> &Path {
+        &self.inner.path
+    }
+
     pub(crate) fn same_custody(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.inner, &other.inner)
     }

@@ -111,6 +111,34 @@ fn missing_executable_emits_bounded_not_found_diagnostic() {
     assert!(!format!("{failure:?}").contains(missing_path.to_string_lossy().as_ref()));
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn macos_owner_selection_on_linux_refuses_without_ordinary_spawn() {
+    use sha2::{Digest, Sha256};
+    use swallowtail_host_local::LocalTrustedRuntime;
+
+    let directory = temporary_resource();
+    let helper = directory.path().join("synthetic-owner");
+    let source = std::env::current_exe().expect("fixture executable");
+    std::fs::copy(&source, &helper).expect("copy the fixture into host custody");
+    let helper = helper.canonicalize().expect("canonical helper path");
+    let bytes = std::fs::read(helper.as_path()).expect("read the synthetic bytes");
+    let approval = LocalTrustedRuntime::capture(&helper, Sha256::digest(bytes).into())
+        .expect("pin the fixture executable");
+    let executable = executable_ref();
+    let host = LocalProcessHost::builder(LocalProcessLimits::default())
+        .approve_executable(executable.clone(), source)
+        .with_macos_parent_aware_owner(approval)
+        .build();
+    assert_failure_code(
+        start(
+            &host,
+            ProcessRequest::new(executable).with_arguments(fixture_arguments()),
+        ),
+        "swallowtail.local_process.tree_owner_unsupported",
+    );
+}
+
 #[test]
 fn non_not_found_spawn_error_remains_safe_failed_diagnostic() {
     let directory = temporary_resource();

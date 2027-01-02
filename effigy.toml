@@ -422,6 +422,12 @@ run = "bash scripts/validate-focused-packages.sh {args}"
 group = "Routing"
 description = "Run whole-package nextest and clippy for one to four named packages (milestone proof)."
 
+[tasks."validate:macos-process-owner"]
+run = "bash scripts/run-with-owned-cargo-target.sh cargo nextest archive --locked --all-features -p swallowtail-host-local --test local_process --archive-file {args} --then cargo nextest run --archive-file {args} --profile ci-process --status-level pass"
+group = "Validation"
+description = "Build the local-process archive at the supplied scratch path and verify owner coverage with the CI profile."
+visibility = "internal"
+
 [tasks."validate:selectors:test"]
 run = [
   "bash scripts/tests/validation-selectors.sh",

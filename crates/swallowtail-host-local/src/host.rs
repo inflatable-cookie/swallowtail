@@ -21,6 +21,7 @@ type EnvironmentValues = Vec<(OsString, OsString)>;
 
 #[derive(Default)]
 pub(crate) struct LocalApprovals {
+    pub(crate) macos_parent_aware_owner: Option<crate::LocalTrustedRuntime>,
     pub(crate) checked_nodes: HashMap<CheckedProcessRef, crate::LocalCheckedNodeLaunch>,
     pub(crate) executables: HashMap<ExecutableRef, LocalExecutableLaunch>,
     pub(crate) environments: HashMap<EnvironmentRef, EnvironmentValues>,
@@ -49,6 +50,18 @@ pub struct LocalProcessHostBuilder {
 }
 
 impl LocalProcessHostBuilder {
+    /// Selects the host-bundled, digest-pinned macOS process-group owner.
+    ///
+    /// The host must maintain executable custody through spawn. Each launch
+    /// verifies the selected executable before starting it and waits for its
+    /// readiness before starting the payload. This selection requires macOS
+    /// 10.15 or later and an absolute approved payload program.
+    #[must_use]
+    pub fn with_macos_parent_aware_owner(mut self, approval: crate::LocalTrustedRuntime) -> Self {
+        self.approvals.macos_parent_aware_owner = Some(approval);
+        self
+    }
+
     /// Registers one exact captured Node launch under an opaque host reference.
     ///
     /// The executable recipe must already be approved. Duplicate references or

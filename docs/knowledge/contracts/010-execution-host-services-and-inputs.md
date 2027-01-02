@@ -201,7 +201,7 @@ cannot observe emptiness reports root-only evidence. Root-only evidence is
 honest, not a failure, and does not weaken that host's enrollment, termination,
 or cleanup authority.
 
-On macOS the private process-group owner starts with only standard input,
+By default on macOS the private process-group owner starts with only standard input,
 output, and error connected to `/dev/null`. A spawn-time descriptor allowlist
 keeps the owner from retaining an inheritable host lock. The allowlist
 applies to the owner. Approved payloads use their existing launch path.
@@ -210,9 +210,29 @@ The live owner anchors process-group signals while the host supervises the
 operation. The host keeps the owner unreaped until group signalling is done
 and reaps it before publishing successful process exit. Handle drop requests
 asynchronous cleanup. If the host exits before its supervisor completes
-cleanup, the current macOS owner, payload root, and same-group descendants can
+cleanup, the default macOS owner, payload root, and same-group descendants can
 remain running after the host exits successfully or is killed. Descriptor
 isolation limits which resources the owner can retain in that case.
+
+On 1 January 2027 Tom approved the opt-in macOS parent-aware owner following
+#521. Swallowtail supplies its source. The host selects the bundled,
+SHA-256-pinned executable under its own custody. A selected launch refuses
+on missing or changed custody, failed spawn, or failed readiness. The host
+keeps exclusive wait and reap ownership of both direct children.
+
+The owner establishes its own group and binds a private Darwin process-exit
+notification to its actual parent before reporting readiness. The readiness
+channel is bounded and carries no payload data or signal targets. Parent
+liveness has no writer for another process to inherit. The host admits the
+root through synchronous Darwin spawn after readiness, using an absolute
+approved program on macOS 10.15 or later. Rust 1.97.1 and 1.100.0 use this
+spawn path for the selected command, including the Darwin working-directory
+action. On parent exit the live owner signals its own group. If the owner dies
+first, the live host reports failed ownership and attempts cleanup with the
+unreaped group anchor and its direct root handle. The host still reports
+root-only evidence when it observes root
+exit. Escaped descendants and simultaneous loss of the host and owner are
+outside this cleanup guarantee.
 
 Executable selection and host approval may occur before installed discovery.
 That host action produces one opaque approved target. It does not change

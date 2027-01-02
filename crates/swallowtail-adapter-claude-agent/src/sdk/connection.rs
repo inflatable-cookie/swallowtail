@@ -81,8 +81,10 @@ pub(crate) struct CommandResult {
 
 pub(super) const TURN_RELEASED: &str = "swallowtail.claude-agent.sdk.turn_released";
 
+#[derive(Clone, Copy)]
 pub(crate) enum InterruptKind {
     Request,
+    TurnClose,
     Deadline,
     SessionClose,
 }
@@ -254,7 +256,7 @@ impl SdkConnection {
         let (_claim, unanswered) = {
             let active = self.active_turn.lock_unpoisoned();
             let live = match kind {
-                InterruptKind::Request => !turn.is_finished(),
+                InterruptKind::Request | InterruptKind::TurnClose => !turn.is_finished(),
                 InterruptKind::Deadline => turn.is_timed_out(),
                 // Session close has already resolved its local terminal.
                 InterruptKind::SessionClose => true,
@@ -269,11 +271,17 @@ impl SdkConnection {
                     "Claude Agent SDK turn no longer owns interruption",
                 ));
             }
-            let unanswered = if matches!(kind, InterruptKind::Request) {
-                turn.mark_cancelled();
-                turn.interrupt_admissions()
-            } else {
-                Vec::new()
+            let unanswered = match kind {
+                InterruptKind::Request => {
+                    let unanswered = turn.interrupt_admissions();
+                    turn.interruption().record_request();
+                    unanswered
+                }
+                InterruptKind::TurnClose => {
+                    turn.mark_cancelled();
+                    turn.interrupt_admissions()
+                }
+                InterruptKind::Deadline | InterruptKind::SessionClose => Vec::new(),
             };
             self.interrupts_in_flight.fetch_add(1, Ordering::SeqCst);
             (InFlight(&self.interrupts_in_flight), unanswered)

@@ -289,6 +289,11 @@ impl swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTool
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTool::as_str(self) -> &'static str
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTool::mutates_working_resource(self) -> bool
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTool::parse(&str) -> core::option::Option<Self>
+pub enum swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnInterruptionState
+pub swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnInterruptionState::Acknowledged
+pub swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnInterruptionState::Acknowledged::native_receipt: bool
+pub swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnInterruptionState::NotRequested
+pub swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnInterruptionState::Requested
 pub struct swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkAuthEvidence
 impl swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkAuthEvidence
 pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkAuthEvidence::access_profile_id(&self) -> &swallowtail_core::runtime_identity::AccessProfileId
@@ -411,6 +416,8 @@ pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle:
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle::set_model<'a>(&'a mut self, &'a str, swallowtail_runtime::host_registry::HostServices, swallowtail_runtime::time::Deadline) -> swallowtail_runtime::async_types::BoxFuture<'a, core::result::Result<alloc::string::String, swallowtail_runtime::failure::RuntimeFailure>>
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle::set_permission_mode<'a>(&'a mut self, swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkPermissionMode, swallowtail_runtime::host_registry::HostServices, swallowtail_runtime::time::Deadline) -> swallowtail_runtime::async_types::BoxFuture<'a, core::result::Result<swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkPermissionMode, swallowtail_runtime::failure::RuntimeFailure>>
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle::supported_models(&self) -> &[alloc::string::String]
+impl swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle
+pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle::start_route_turn<'a>(&'a mut self, swallowtail_runtime::roles::sessions::TurnRequest, swallowtail_runtime::host_registry::HostServices) -> swallowtail_runtime::async_types::BoxFuture<'a, core::result::Result<alloc::boxed::Box<swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnHandle>, swallowtail_runtime::failure::RuntimeFailure>>
 impl core::ops::drop::Drop for swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle::drop(&mut self)
 impl swallowtail_runtime::handles::InteractiveSessionHandle for swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionHandle
@@ -469,6 +476,22 @@ pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile::with_selected_skill_bundle(self, swallowtail_runtime::registered_tool::selected_skill_resolution::ResolvedSkillBundle) -> swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSelectedSkillBinding
 impl core::default::Default for swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile
 pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkSessionProfile::default() -> Self
+pub struct swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnHandle
+impl swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnHandle
+pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnHandle::interruption(&self) -> swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnInterruption
+impl swallowtail_runtime::handles::TurnHandle for swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnHandle
+pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnHandle::cancellation(&self) -> &dyn swallowtail_runtime::cancellation::CancellationControl
+pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnHandle::close(alloc::boxed::Box<Self>) -> swallowtail_runtime::async_types::BoxFuture<'static, swallowtail_runtime::outcome::CleanupOutcome>
+pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnHandle::provider_turn_ref(&self) -> core::option::Option<&swallowtail_core::provider_reference::TurnRef>
+pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnHandle::schedule_harness_message(&mut self, swallowtail_runtime::harness_rpc::HarnessScheduledMessage) -> swallowtail_runtime::async_types::BoxFuture<'_, core::result::Result<swallowtail_runtime::harness_rpc::HarnessCommandResponse, swallowtail_runtime::failure::RuntimeFailure>>
+pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnHandle::take_callbacks(&mut self) -> core::option::Option<swallowtail_runtime::callback::CallbackExchange>
+pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnHandle::take_events(&mut self) -> core::option::Option<swallowtail_runtime::async_types::BoxEventStream>
+pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnHandle::take_terminal_outcome(&mut self) -> core::option::Option<swallowtail_runtime::async_types::BoxFuture<'static, swallowtail_runtime::outcome::TerminalOutcome>>
+pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnHandle::turn_id(&self) -> &swallowtail_runtime::identity::RuntimeTurnId
+pub struct swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnInterruption
+impl swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnInterruption
+pub fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnInterruption::state(&self) -> swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnInterruptionState
+pub const fn swallowtail_adapter_claude_agent::sdk::ClaudeAgentSdkTurnInterruption::turn_id(&self) -> &swallowtail_runtime::identity::RuntimeTurnId
 pub const swallowtail_adapter_claude_agent::sdk::CLAUDE_AGENT_SDK_ADDABLE_ROUTE_ID: &str
 pub const swallowtail_adapter_claude_agent::sdk::CLAUDE_AGENT_SDK_BEHAVIOR: &str
 pub const swallowtail_adapter_claude_agent::sdk::CLAUDE_AGENT_SDK_CREDENTIAL_FIELD_ID: &str

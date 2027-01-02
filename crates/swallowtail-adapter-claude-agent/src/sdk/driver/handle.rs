@@ -1,7 +1,7 @@
 use super::session::ActiveSlot;
 use crate::sdk::connection::{InterruptKind, SdkConnection, TURN_RELEASED};
 use crate::sdk::failure::{command_rejected, failure};
-use crate::sdk::turn::SdkActiveTurn;
+use crate::sdk::turn::{ClaudeAgentSdkTurnInterruption, SdkActiveTurn};
 use serde_json::Value;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -40,6 +40,69 @@ impl TurnCancellation {
             requested: AtomicBool::new(false),
         }
     }
+
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant established by validation earlier on this path"
+    )]
+    async fn interrupt(
+        &self,
+        kind: InterruptKind,
+    ) -> Result<CancellationAcknowledgement, RuntimeFailure> {
+        if self.requested.swap(true, Ordering::SeqCst) {
+            return Ok(CancellationAcknowledgement::AlreadyRequested);
+        }
+        let id = self.connection.next_command_id("interrupt");
+        // Cancellation is a request, never a claim of provider truth. Both
+        // halves are bounded by the caller's turn deadline: the wire write
+        // itself, because a stalled process write would otherwise hold this
+        // public control forever, and then the receipt.
+        let Some(response) = self
+            .bounded
+            .run(self.connection.interrupt(id, &self.turn, kind))
+            .await
+        else {
+            return Ok(CancellationAcknowledgement::Requested);
+        };
+        let response = response.inspect_err(|error| {
+            if error.diagnostic().code() == TURN_RELEASED {
+                self.requested.store(false, Ordering::SeqCst);
+            }
+        })?;
+        if !response.success {
+            return Err(command_rejected(
+                "swallowtail.claude-agent.sdk.interrupt_rejected",
+                "Claude Agent SDK sidecar rejected the interrupt",
+                response
+                    .failure_code
+                    .expect("a rejected response carries its fixed sidecar code"),
+            ));
+        }
+        let receipt = response
+            .data
+            .as_ref()
+            .and_then(|data| data.get("receipt"))
+            .and_then(Value::as_bool);
+        if receipt == Some(true) && !self.receipts_advertised {
+            return Err(failure(
+                "swallowtail.claude-agent.sdk.interrupt_receipt_unadvertised",
+                "Claude Agent SDK sidecar reported an interrupt receipt the runtime never advertised",
+            ));
+        }
+        if matches!(kind, InterruptKind::Request)
+            && let Some(native_receipt) = receipt
+            && response
+                .data
+                .as_ref()
+                .and_then(|data| data.get("interrupted"))
+                == Some(&Value::Bool(true))
+        {
+            self.turn
+                .interruption()
+                .record_acknowledgement(native_receipt);
+        }
+        Ok(CancellationAcknowledgement::Requested)
+    }
 }
 
 impl CancellationControl for TurnCancellation {
@@ -47,58 +110,8 @@ impl CancellationControl for TurnCancellation {
         CancellationScope::ActiveTurn
     }
 
-    #[expect(
-        clippy::expect_used,
-        reason = "invariant established by validation earlier on this path"
-    )]
     fn request(&self) -> BoxFuture<'_, Result<CancellationAcknowledgement, RuntimeFailure>> {
-        Box::pin(async move {
-            if self.requested.swap(true, Ordering::SeqCst) {
-                return Ok(CancellationAcknowledgement::AlreadyRequested);
-            }
-            let id = self.connection.next_command_id("interrupt");
-            // Cancellation is a request, never a claim of provider truth. Both
-            // halves are bounded by the caller's turn deadline: the wire write
-            // itself, because a stalled process write would otherwise hold this
-            // public control forever, and then the receipt.
-            let Some(response) = self
-                .bounded
-                .run(
-                    self.connection
-                        .interrupt(id, &self.turn, InterruptKind::Request),
-                )
-                .await
-            else {
-                return Ok(CancellationAcknowledgement::Requested);
-            };
-            let response = response.inspect_err(|error| {
-                if error.diagnostic().code() == TURN_RELEASED {
-                    self.requested.store(false, Ordering::SeqCst);
-                }
-            })?;
-            if !response.success {
-                return Err(command_rejected(
-                    "swallowtail.claude-agent.sdk.interrupt_rejected",
-                    "Claude Agent SDK sidecar rejected the interrupt",
-                    response
-                        .failure_code
-                        .expect("a rejected response carries its fixed sidecar code"),
-                ));
-            }
-            let receipt = response
-                .data
-                .as_ref()
-                .and_then(|data| data.get("receipt"))
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
-            if receipt && !self.receipts_advertised {
-                return Err(failure(
-                    "swallowtail.claude-agent.sdk.interrupt_receipt_unadvertised",
-                    "Claude Agent SDK sidecar reported an interrupt receipt the runtime never advertised",
-                ));
-            }
-            Ok(CancellationAcknowledgement::Requested)
-        })
+        Box::pin(self.interrupt(InterruptKind::Request))
     }
 }
 
@@ -151,8 +164,8 @@ impl CancellationControl for SessionCancellation {
     }
 }
 
-pub(super) struct ClaudeAgentSdkTurnHandle {
-    runtime_id: RuntimeTurnId,
+/// One turn on the prepared Claude SDK route, with route-local interruption evidence.
+pub struct ClaudeAgentSdkTurnHandle {
     events: Option<BoxEventStream>,
     callbacks: Option<CallbackExchange>,
     terminal: Option<BoxFuture<'static, TerminalOutcome>>,
@@ -172,14 +185,12 @@ pub(super) struct TurnBinding {
 
 impl ClaudeAgentSdkTurnHandle {
     pub(super) fn new(
-        runtime_id: RuntimeTurnId,
         events: BoxEventStream,
         callbacks: CallbackExchange,
         terminal: BoxFuture<'static, TerminalOutcome>,
         binding: TurnBinding,
     ) -> Self {
         Self {
-            runtime_id,
             events: Some(events),
             callbacks: Some(callbacks),
             terminal: Some(terminal),
@@ -194,11 +205,17 @@ impl ClaudeAgentSdkTurnHandle {
             active: binding.active,
         }
     }
+
+    /// Returns a read-only observation that can be retained through close.
+    #[must_use]
+    pub fn interruption(&self) -> ClaudeAgentSdkTurnInterruption {
+        self.turn.interruption().clone()
+    }
 }
 
 impl TurnHandle for ClaudeAgentSdkTurnHandle {
     fn turn_id(&self) -> &RuntimeTurnId {
-        &self.runtime_id
+        self.turn.runtime_id()
     }
 
     fn provider_turn_ref(&self) -> Option<&TurnRef> {
@@ -236,7 +253,7 @@ impl TurnHandle for ClaudeAgentSdkTurnHandle {
     fn close(self: Box<Self>) -> BoxFuture<'static, CleanupOutcome> {
         Box::pin(async move {
             if !self.turn.is_finished() {
-                let _ = self.cancellation.request().await;
+                let _ = self.cancellation.interrupt(InterruptKind::TurnClose).await;
             }
             self.turn
                 .abandon_admissions(CallbackAbandonment::TurnTerminated);

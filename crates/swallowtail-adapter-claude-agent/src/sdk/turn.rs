@@ -3,6 +3,9 @@
 
 mod events;
 mod finished;
+mod interruption;
+
+pub use interruption::{ClaudeAgentSdkTurnInterruption, ClaudeAgentSdkTurnInterruptionState};
 
 use self::finished::FinishedState;
 use super::activity::SdkActivityProjection;
@@ -39,7 +42,7 @@ pub(crate) enum AdmissionDisposition {
 
 pub(crate) struct SdkActiveTurn {
     connection: Weak<super::connection::SdkConnection>,
-    runtime_id: RuntimeTurnId,
+    interruption: ClaudeAgentSdkTurnInterruption,
     events: swallowtail_runtime::RuntimeEventSender,
     terminal: TerminalOutcomeSender,
     sequence: AtomicU64,
@@ -47,7 +50,7 @@ pub(crate) struct SdkActiveTurn {
     output: Mutex<String>,
     admission: AdmissionHub,
     deadline: Option<Deadline>,
-    cancelled: AtomicBool,
+    cleanup_cancelled: AtomicBool,
     timed_out: AtomicBool,
     deadline_terminal_drained: AtomicBool,
     deadline_interrupt_finished: AtomicBool,
@@ -103,14 +106,14 @@ impl SdkActiveTurn {
             Arc::new(Self {
                 connection,
                 activity: Mutex::new(SdkActivityProjection::new(runtime_id.clone(), registered)),
-                runtime_id,
+                interruption: ClaudeAgentSdkTurnInterruption::new(runtime_id),
                 events,
                 terminal,
                 sequence: AtomicU64::new(1),
                 output: Mutex::new(String::new()),
                 admission,
                 deadline,
-                cancelled: AtomicBool::new(false),
+                cleanup_cancelled: AtomicBool::new(false),
                 timed_out: AtomicBool::new(false),
                 deadline_terminal_drained: AtomicBool::new(false),
                 deadline_interrupt_finished: AtomicBool::new(false),
@@ -128,7 +131,11 @@ impl SdkActiveTurn {
     }
 
     pub(crate) const fn runtime_id(&self) -> &RuntimeTurnId {
-        &self.runtime_id
+        self.interruption.turn_id()
+    }
+
+    pub(crate) const fn interruption(&self) -> &ClaudeAgentSdkTurnInterruption {
+        &self.interruption
     }
 
     pub(crate) fn commit_query(&self) {
@@ -159,7 +166,12 @@ impl SdkActiveTurn {
     }
 
     pub(crate) fn mark_cancelled(&self) {
-        self.cancelled.store(true, Ordering::SeqCst);
+        self.cleanup_cancelled.store(true, Ordering::SeqCst);
+    }
+
+    fn is_cancelled(&self) -> bool {
+        self.cleanup_cancelled.load(Ordering::SeqCst)
+            || self.interruption.state() != ClaudeAgentSdkTurnInterruptionState::NotRequested
     }
 
     pub(crate) fn interrupt_admissions(&self) -> Vec<String> {
@@ -241,7 +253,7 @@ impl SdkActiveTurn {
         }
         let sequence = self.next_sequence();
         let Some(callback_id) = self.admission.enqueue(
-            &self.runtime_id,
+            self.runtime_id(),
             sequence,
             self.deadline,
             sidecar_id,
@@ -261,7 +273,7 @@ impl SdkActiveTurn {
     pub(crate) fn fail_connection(&self, diagnostic: SafeDiagnostic) {
         let status = if self.timed_out.load(Ordering::SeqCst) {
             TerminalStatus::TimedOut
-        } else if self.cancelled.load(Ordering::SeqCst) {
+        } else if self.cleanup_cancelled.load(Ordering::SeqCst) {
             TerminalStatus::Cancelled
         } else {
             TerminalStatus::RuntimeFailed(diagnostic)

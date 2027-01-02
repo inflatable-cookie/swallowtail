@@ -319,7 +319,12 @@ impl Turn {
             OperationContent::new("use the workspace").unwrap(),
         )
         .with_deadline(deadline);
-        let mut handle = block_on(session.start_turn(request, services.clone())).unwrap();
+        let handle = block_on(session.start_turn(request, services.clone())).unwrap();
+        Self::with_handle(handle, fixture)
+    }
+
+    fn with_handle(mut handle: Box<dyn TurnHandle>, fixture: &SdkFixtureHost) -> Self {
+        let id = handle.turn_id().clone();
         let events = handle.take_events().unwrap();
         let mut callbacks = handle.take_callbacks().unwrap();
         let requests = callbacks.take_requests().unwrap();
@@ -359,12 +364,7 @@ impl Turn {
 
     /// Answers the next `canUseTool`, which must name exactly `name`.
     fn answer(&mut self, name: &str, decision: &str) {
-        let request = block_on(self.requests.next()).unwrap().unwrap();
-        let CallbackRequestKind::Extension(extension) = request.kind() else {
-            panic!("canUseTool is a route-local callback");
-        };
-        let payload: Value = serde_json::from_slice(extension.payload()).unwrap();
-        assert_eq!(payload, json!({"toolName": name}));
+        let request = self.next_admission(name);
         let payload = serde_json::to_vec(&json!({"decision": decision})).unwrap();
         block_on(self.callbacks.responder().respond(CallbackResponse::new(
             request.callback_id().clone(),
@@ -372,6 +372,16 @@ impl Turn {
             CallbackResult::Success(CallbackPayload::new(payload, 4096).unwrap()),
         )))
         .unwrap();
+    }
+
+    fn next_admission(&mut self, name: &str) -> swallowtail_runtime::CallbackRequest {
+        let request = block_on(self.requests.next()).unwrap().unwrap();
+        let CallbackRequestKind::Extension(extension) = request.kind() else {
+            panic!("canUseTool is a route-local callback");
+        };
+        let payload: Value = serde_json::from_slice(extension.payload()).unwrap();
+        assert_eq!(payload, json!({"toolName": name}));
+        request
     }
 
     fn end(

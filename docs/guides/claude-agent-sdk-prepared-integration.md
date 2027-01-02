@@ -677,8 +677,27 @@ SDK interrupt is running. Retry a busy start after the interrupt settles.
 
 Runtime-advertised capabilities are recorded and then enforced. An interrupt
 receipt is admissible only where the runtime advertised
-`interrupt_receipt_v1`; a receipt without that advertisement is a failure, not
-a bonus.
+`interrupt_receipt_v1`. The control rejects a receipt without that advertisement.
+
+For Stop UI, open with `open_route_session`, start with `start_route_turn`,
+and keep the value returned by `turn.interruption()`. It identifies the
+caller-assigned turn and can be read after turn and session close. Call
+`turn.cancellation().request()` for an explicit Stop. Its generic return
+value acknowledges the local request. Read `interruption.state()` for the
+last proven Claude SDK fact:
+
+| State | Caller handling |
+| --- | --- |
+| `NotRequested` | No explicit Stop claimed this turn. Handle the terminal and any connection error as observed. |
+| `Requested` | Stop claimed the turn. The sidecar acknowledgement may arrive later or be unavailable. |
+| `Acknowledged { native_receipt }` | The correlated sidecar response acknowledged Stop. A true bit also records the capability-gated native receipt. |
+
+Keep reading the event stream and the terminal independently. The terminal
+can arrive first. The native `error_during_execution` / `aborted_tools`
+result remains `ProviderFailed` even for an acknowledged Stop. Show the Stop
+and the provider outcome together and retain unrelated error diagnostics. A
+host deadline, cleanup interrupt or provider error by itself adds no Stop
+evidence.
 
 ## Tool Admission And Permission Mode
 
@@ -1041,6 +1060,21 @@ approved or changed anything: use your dispatcher's own record for that. A
 denied call completes as `Failed`. After a failed connection or an expired
 deadline, an open call has no completion, so show its outcome as unknown
 ([Contract 063](../knowledge/contracts/063-registered-tool-operation-bridge.md#registered-tool-activity-ownership--2026-12-27)).
+
+If Stop wins a pending SDK approval, a later grant is rejected. A grant
+already claimed by the responder can proceed, and the session-lived courier
+can still have calls in flight after the turn ends. Use the consumer's
+admission and dispatcher records to correlate the runtime turn with the
+exact bridge binding and registered call id. Correlate only when your own
+records establish the link. The SDK callback id, provider tool-use id and
+registered call id come from separate surfaces.
+
+Use dispatcher entry as evidence of dispatch and consumer-owned confirmation
+as evidence of a write. If a confirmed edit preceded Stop, retain that edit in
+the product history. If you cannot confirm the effect, reconcile using your
+own records or resource state before retrying. A failed or cancelled tool or
+turn can still have an effect. The Stop observation contains no tool
+arguments or results.
 
 Listing refuses a bound selection. Registered resume requires the existing
 [same-host opt-in](#resume-and-session-listing). The Contract 061 projection was

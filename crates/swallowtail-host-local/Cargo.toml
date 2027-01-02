@@ -14,6 +14,7 @@ autotests = false
 doctest = false
 
 [features]
+macos-parent-aware-owner = ["nix/event"]
 mediated-stdio-proxy = []
 
 [dependencies]
@@ -35,6 +36,9 @@ swallowtail-testkit.workspace = true
 nix = { workspace = true, features = ["fs", "signal", "user"] }
 rustix = { workspace = true, features = ["process"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+nix = { workspace = true, features = ["feature"] }
+
 [lints]
 workspace = true
 
@@ -54,3 +58,8 @@ path = "tests/watcher_service.rs"
 name = "swallowtail-registered-tool-courier"
 path = "src/bin/registered_tool_courier.rs"
 required-features = ["mediated-stdio-proxy"]
+
+[[bin]]
+name = "swallowtail-macos-process-owner"
+path = "src/bin/macos_process_owner.rs"
+required-features = ["macos-parent-aware-owner"]

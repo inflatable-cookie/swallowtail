@@ -80,7 +80,7 @@ release_assert "feature sets" \
        .name == "swallowtail-adapter-opencode") and
       .features == {"live-probes":[]} or
       (.name == "swallowtail-host-local" and
-       .features == {"mediated-stdio-proxy":[]}) or
+       .features == {"macos-parent-aware-owner":["nix/event"],"mediated-stdio-proxy":[]}) or
       (.name == "swallowtail-acp-client" and
        .features == {"remote":["dep:swallowtail-transport-acp-remote"]})
     )
@@ -91,7 +91,10 @@ release_assert "target kinds and required features" \
       all(.kind[]; . == "lib" or . == "test" or . == "example") or
       (.name == "swallowtail-registered-tool-courier" and
        .kind == ["bin"] and
-       ."required-features" == ["mediated-stdio-proxy"])
+       ."required-features" == ["mediated-stdio-proxy"]) or
+      (.name == "swallowtail-macos-process-owner" and
+       .kind == ["bin"] and
+       ."required-features" == ["macos-parent-aware-owner"])
     )
   )'
 release_assert "rust-version (MSRV)" --arg rust_msrv "$release_msrv_cargo" \

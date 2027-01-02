@@ -6,7 +6,8 @@ use crate::process_exit::GroupOwner;
 use std::io;
 use std::process::{Command, Stdio};
 use swallowtail_runtime::{
-    EXECUTABLE_NOT_FOUND_CODE, ExecutableRef, ProcessRequest, RuntimeFailure, ScopeId,
+    CleanupOutcome, EXECUTABLE_NOT_FOUND_CODE, ExecutableRef, ProcessRequest, RuntimeFailure,
+    ScopeId,
 };
 
 #[cfg(unix)]
@@ -74,6 +75,13 @@ impl LocalProcessHost {
         binding: Option<&str>,
         #[cfg(unix)] mut store: Option<StoreCustody>,
     ) -> Result<LocalProcessHandle, RuntimeFailure> {
+        #[cfg(not(target_os = "macos"))]
+        if self.approvals.macos_parent_aware_owner.is_some() {
+            return Err(failure(
+                "swallowtail.local_process.tree_owner_unsupported",
+                "The selected process tree owner requires macOS",
+            ));
+        }
         self.validate_arguments(request)?;
         let launch = self.approved_launch(executable)?;
         self.validate_launch(launch, request)?;
@@ -96,7 +104,12 @@ impl LocalProcessHost {
         if let Some(binding) = binding {
             super::binding::verify(launch, binding)?;
         }
-        #[cfg(all(unix, not(target_os = "linux")))]
+        #[cfg(target_os = "macos")]
+        let mut group_owner = Some(set_up_macos_process_group(
+            &mut command,
+            self.approvals.macos_parent_aware_owner.as_ref(),
+        )?);
+        #[cfg(all(unix, not(any(target_os = "linux", target_os = "macos"))))]
         let mut group_owner = Some(set_up_process_group(&mut command)?);
         #[cfg(target_os = "linux")]
         command.process_group(0);
@@ -106,13 +119,15 @@ impl LocalProcessHost {
         if let Some(store) = &mut store
             && let Err(error) = store.mark_starting()
         {
-            discard_process_group_owner(group_owner.take());
-            return Err(error);
+            return Err(match discard_process_group_owner(group_owner.take()) {
+                Some(cleanup) => error.with_cleanup(cleanup),
+                None => error,
+            });
         }
         let mut child = match command.spawn() {
             Ok(child) => child,
             Err(error) => {
-                discard_process_group_owner(group_owner.take());
+                let owner_cleanup = discard_process_group_owner(group_owner.take());
                 let diagnostic = if error.kind() == io::ErrorKind::NotFound {
                     failure(EXECUTABLE_NOT_FOUND_CODE, "Local executable was not found")
                 } else {
@@ -125,11 +140,14 @@ impl LocalProcessHost {
                 if let Some(store) = store
                     && let Err(error) = store.release()
                 {
-                    return Err(diagnostic.with_cleanup(
-                        swallowtail_runtime::CleanupOutcome::Failed(error.diagnostic().clone()),
-                    ));
+                    return Err(
+                        diagnostic.with_cleanup(CleanupOutcome::Failed(error.diagnostic().clone()))
+                    );
                 }
-                return Err(diagnostic);
+                return Err(match owner_cleanup {
+                    Some(cleanup) => diagnostic.with_cleanup(cleanup),
+                    None => diagnostic,
+                });
             }
         };
         #[cfg(unix)]
@@ -143,9 +161,27 @@ impl LocalProcessHost {
                         .map_or(Ok(()), |store| store.release_after_wait(&mut child))
                 });
             return Err(error.with_cleanup(cleanup.map_or_else(
-                |error| swallowtail_runtime::CleanupOutcome::Failed(error.diagnostic().clone()),
-                |()| swallowtail_runtime::CleanupOutcome::Clean,
+                |error| CleanupOutcome::Failed(error.diagnostic().clone()),
+                |()| CleanupOutcome::Clean,
             )));
+        }
+        #[cfg(target_os = "macos")]
+        if group_owner
+            .as_ref()
+            .is_some_and(GroupOwner::unexpected_exit)
+        {
+            let cleanup = crate::process_exit::cleanup_owned_process(&mut child, &mut group_owner)
+                .and_then(|()| {
+                    store
+                        .take()
+                        .map_or(Ok(()), |store| store.release_after_wait(&mut child))
+                });
+            return Err(
+                crate::process_exit::owner_lost().with_cleanup(cleanup.map_or_else(
+                    |error| CleanupOutcome::Failed(error.diagnostic().clone()),
+                    |()| CleanupOutcome::Clean,
+                )),
+            );
         }
         // A startup error after the PID was recorded leaves the next caller
         // able to verify the predecessor using that record.
@@ -232,11 +268,44 @@ impl LocalProcessHost {
     }
 }
 
-#[cfg(all(unix, not(target_os = "linux")))]
+#[cfg(target_os = "macos")]
+fn set_up_macos_process_group(
+    command: &mut Command,
+    approval: Option<&crate::LocalTrustedRuntime>,
+) -> Result<GroupOwner, RuntimeFailure> {
+    let owner = if let Some(approval) = approval {
+        // Darwin std uses synchronous posix_spawn for this command shape.
+        // Absolute programs and the Darwin 19 (macOS 10.15) addchdir action
+        // keep it on that path when a working resource is selected.
+        let has_spawn_chdir = nix::sys::utsname::uname().ok().is_some_and(|version| {
+            version
+                .release()
+                .to_str()
+                .and_then(|release| release.split('.').next())
+                .and_then(|major| major.parse::<u32>().ok())
+                .is_some_and(|major| major >= 19)
+        });
+        if !has_spawn_chdir || !std::path::Path::new(command.get_program()).is_absolute() {
+            return Err(failure(
+                "swallowtail.local_process.tree_owner_unsupported_launch",
+                "The selected owner requires macOS 10.15 or later and an absolute payload program",
+            ));
+        }
+        GroupOwner::spawn_parent_aware(approval)?
+    } else {
+        GroupOwner::spawn().map_err(|_| {
+            failure(
+                "swallowtail.local_process.tree_owner_spawn_failed",
+                "Local process tree owner could not be started",
+            )
+        })?
+    };
+    command.process_group(owner.group_id());
+    Ok(owner)
+}
+
+#[cfg(all(unix, not(any(target_os = "linux", target_os = "macos"))))]
 fn set_up_process_group(command: &mut Command) -> Result<GroupOwner, RuntimeFailure> {
-    #[cfg(target_os = "macos")]
-    let owner = GroupOwner::spawn();
-    #[cfg(not(target_os = "macos"))]
     let owner = {
         let mut helper = Command::new("/bin/sleep");
         helper
@@ -254,13 +323,10 @@ fn set_up_process_group(command: &mut Command) -> Result<GroupOwner, RuntimeFail
             "Local process tree owner could not be started",
         )
     })?;
-    #[cfg(target_os = "macos")]
-    let group_id = owner.group_id();
-    #[cfg(not(target_os = "macos"))]
     let group_id = match i32::try_from(owner.id()) {
         Ok(group_id) => group_id,
         Err(_) => {
-            discard_process_group_owner(Some(owner));
+            let _ = discard_process_group_owner(Some(owner));
             return Err(failure(
                 "swallowtail.local_process.tree_ownership_unavailable",
                 "Local process tree identity is outside the supported range",
@@ -271,9 +337,13 @@ fn set_up_process_group(command: &mut Command) -> Result<GroupOwner, RuntimeFail
     Ok(owner)
 }
 
-fn discard_process_group_owner(owner: Option<GroupOwner>) {
-    if let Some(mut owner) = owner {
-        let _ = owner.kill();
-        let _ = owner.wait();
+fn discard_process_group_owner(owner: Option<GroupOwner>) -> Option<CleanupOutcome> {
+    let mut owner = owner?;
+    #[cfg(target_os = "macos")]
+    if owner.is_parent_aware() {
+        return Some(owner.discard());
     }
+    let _ = owner.kill();
+    let _ = owner.wait();
+    None
 }

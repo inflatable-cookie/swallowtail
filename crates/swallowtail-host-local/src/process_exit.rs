@@ -7,9 +7,11 @@ use std::task::{Context, Poll, Waker};
 use swallowtail_core::sync::MutexExt as _;
 use swallowtail_runtime::RuntimeFailure;
 
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
+use nix::sys::signal::Signal;
+#[cfg(all(unix, not(target_os = "macos")))]
 use nix::sys::signal::{Signal, killpg};
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macos")))]
 use nix::unistd::Pid;
 #[cfg(windows)]
 use std::process::{Command, Stdio};
@@ -24,6 +26,14 @@ pub(crate) use macos_owner::GroupOwner;
 pub(crate) type GroupOwner = Child;
 
 pub(crate) use supervision::{ChildCommand, ReaderSupervision, supervise_child};
+
+#[cfg(target_os = "macos")]
+pub(crate) fn owner_lost() -> RuntimeFailure {
+    failure(
+        "swallowtail.local_process.tree_owner_lost",
+        "Local process tree owner exited before cleanup",
+    )
+}
 
 #[derive(Default)]
 struct ExitInner {
@@ -117,8 +127,6 @@ pub(crate) fn terminate_process_tree(
                 "Local process tree ownership is unavailable",
             )
         })?;
-        #[cfg(target_os = "macos")]
-        let group_id = owner.group_id();
         #[cfg(all(unix, not(any(target_os = "linux", target_os = "macos"))))]
         let group_id = i32::try_from(owner.id()).map_err(|_| {
             failure(
@@ -131,6 +139,9 @@ pub(crate) fn terminate_process_tree(
         } else {
             Signal::SIGTERM
         };
+        #[cfg(target_os = "macos")]
+        let result = owner.signal_group(signal);
+        #[cfg(not(target_os = "macos"))]
         let result = killpg(Pid::from_raw(group_id), signal);
         #[cfg(target_os = "linux")]
         if result == Err(nix::errno::Errno::ESRCH) {
@@ -197,6 +208,13 @@ pub(crate) fn cleanup_owned_process(
             "swallowtail.local_process.force_stop_failed",
             "Local process could not be force-stopped",
         ));
+    }
+    #[cfg(target_os = "macos")]
+    if group_owner
+        .as_ref()
+        .is_some_and(GroupOwner::is_parent_aware)
+    {
+        let _ = child.kill();
     }
     if child.wait().is_err() && cleanup_error.is_none() {
         cleanup_error = Some(failure(

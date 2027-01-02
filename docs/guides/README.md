@@ -15,6 +15,7 @@ contracts or architecture.
 - [Codex Prepared Integration](codex-prepared-integration.md)
 - [Connection Lifecycle](connection-lifecycle.md)
 - [Generation Controls And Input Authority](generation-controls-and-input-authority.md)
+- [macOS Parent-Aware Process Owner](macos-process-owner.md)
 - [Generic ACP Prepared Integration](generic-acp-prepared-integration.md)
 - [OpenAI-Compatible Prepared Integration](openai-compatible-prepared-integration.md)
 - [Observable Activity](observable-activity.md)

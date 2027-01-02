@@ -285,6 +285,9 @@ fn open(scenario: SdkScenario, state: &mut ProcessState, id: &str, params: &Valu
         }
         SdkScenario::AccountNotFirstParty | SdkScenario::ResumeAccountMismatch => {
             data["account"]["apiProvider"] = json!("bedrock");
+            if params.get("mcpServers").is_some() {
+                data["mcpServerStatus"] = mcp_status_echo(params, "connected", None);
+            }
         }
         SdkScenario::AccountIdentityLeak => {
             data["account"]["email"] = json!("person@example.test");

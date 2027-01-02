@@ -503,6 +503,26 @@ resume. Proof comes first from provider-free fixtures; any live run needs
 operator authority. Contract 017 still owns the binding and attachment rules;
 this section adds only the registered-tool admission on top of them.
 
+### Root-only retirement investigation
+
+On 2027-01-02 Tom approved investigating whether proved revocation can replace
+the owned-tree prerequisite for Claude registered resume (#525). `RootOnly`
+still means root completion under Contracts 010 and 019. The investigation
+keeps the shipped admission rule, defaults, release gates and raw
+`swallowtail.claude-agent.sdk.profile.registered_only_trusted_project_conflict`
+refusal in force. Independently managed machine policy is trusted for this
+work. Project material stays isolated. The proof uses local synthetic processes
+and an owned SDK peer.
+
+Bridge teardown can retire the old registered-call path. It cannot establish
+exclusive access to provider persistence. A surviving descendant can retain
+file access after the old courier, generation and listener are gone and the
+host has released its leases. Keep the `OwnedTreeEmpty` requirement and the
+exact `swallowtail.claude-agent.sdk.registered_resume_retirement_missing`
+refusal on the root-only host. A future retirement mechanism must also fence
+provider persistence and account for admitted effects before successor open.
+See the [offline retirement proof](../operations/claude-agent-sdk-trusted-boundary.md#root-only-registered-retirement).
+
 
 ## Additive API And State Machine
 

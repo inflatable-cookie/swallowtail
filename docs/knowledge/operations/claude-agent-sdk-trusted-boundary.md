@@ -687,6 +687,68 @@ observed completion from expiry. A signal sent to a group and a successful
 root wait supply only root completion, even with independently joined courier
 and native-child handles.
 
+### Root-only registered retirement
+
+Task 525 uses the shipped sidecar, `LocalProcessHost`, the registered bridge
+and real courier with an owned scripted SDK. The SDK starts a bounded
+synthetic descendant with an open append descriptor to a conversation in the
+fixture home. A second case also retains a sidecar stderr writer. The test
+closes the witness over an independent loopback connection. EOF and a watchdog
+bound its lifetime if the test process dies. The project workspace supplies no
+settings. The [#523 parent-aware owner](../contracts/010-execution-host-services-and-inputs.md#process-service)
+adds a macOS supervision option. It cannot attest that escaped descendants
+are gone.
+
+| Retained path | Offline result |
+| --- | --- |
+| Active predecessor | The preparation refuses the issued binding with `registered_resume_predecessor_active` while the issuing session is open. |
+| SDK approvals | A pending predecessor callback and a previously used allow both fail after close, including while a different generation is listening. The fresh generation dispatches once on its own allow. Its deny and the replay of its allow give zero additional dispatches. |
+| Courier, listener and generation | Close removes the predecessor rendezvous and its exact bridge generation, with zero remaining leases or listeners. A new courier using the old launch arguments fails even while the fresh listener is up. The independent host transport tests exercise stale lease and transport generations, closed connections and refusal to reauthenticate. |
+| SDK output and host leases | With no inherited output writer the caller observes `RootOnly` and `close_root_only_degraded`. With the writer held open the caller gets `close_root_unconfirmed` within the bound. Both cases observe released workspace and credential leases. The same-host resume refuses with `registered_resume_retirement_missing` before starting another sidecar or acquiring a credential. |
+| Already admitted effect | In the joined control, the consumer applies a synthetic effect before close, observes cancellation and accounts for the applied result before returning. The bridge joins and retires the lease, with no successful delivery or retry. The uncooperative host transport control times out, reports failure and retains ownership of its bridge resources. Dropping a result or asking for cancellation cannot settle an unknown effect. |
+| Native persistence and overlap | While the independent fresh session is live, the witness reads the predecessor's conversation by path and appends through its retained descriptor. A reader already holding the conversation open sees the new bytes. The bridge counter stays unchanged during the write. This falsifies exclusive conversation access even when the old registered path is fenced. The synthetic file models retained access and supplies no claims about Claude's native store format or transactional behavior. |
+
+The listener checks its own bearer, the lease and transport generations and
+the server name. It pins the connection to a registration and rechecks the
+registration after reading the frame body. The proxy then checks its
+negotiated connection and the kernel revalidates admission before dispatch
+and again before delivery. Keeping an old writer or retaining a frame cannot
+bind it to a replacement registration. [Listener](../../../crates/swallowtail-host-local/src/operation_bridge/listener.rs),
+[proxy](../../../crates/swallowtail-host-local/src/registered_tool/proxy.rs),
+[transport controls](../../../crates/swallowtail-host-local/tests/registered_tool_proxy.rs).
+
+The real fresh open is an independent control. The #471 tree-attested fixture
+remains the positive control for resuming the same conversation with a fresh
+generation, one-use decisions, and only the new prompt. Its negative cases
+cover conversation, policy, issuer, selection and canonical cwd device/inode
+drift. The process-boundary control exports a genuine binding after a clean
+scripted close. A second process restores the binding with the same logical
+attachment and refuses before acquiring anything because retirement is missing.
+The original issuer still reaches the account check, where the drifted account
+refuses before turn acceptance. That failed open consumes the local receipt.
+
+Same-host cooperative close can join the pump, freeze and join registered
+dispatch, remove the exact listener and generation, and return the issued
+leases. Those steps alone leave the native file boundary open. The smallest
+missing mechanism for root-only retirement is a provider-supported persistence
+handoff, or an enforced host boundary that fences reads and writes through
+both paths and already-open handles. It must produce exclusive, versioned
+conversation state for the successor and include any admitted effect whose
+outcome is still unknown. Revoking a lease, renaming the file or changing the
+socket generation does not close an inherited descriptor.
+
+Restart or crash loses the process-local active, retired and consumed slots.
+Only the opaque conversation binding and persisted provider state can survive
+on their existing stores. A restart-capable design needs an independently
+verifiable revocation and persistence fence tied to the predecessor's exact
+identity, a durable single-use claim committed before successor allocation,
+and crash recovery that reconciles incomplete closes, consumed claims and
+admitted effects before another open can proceed. An interrupted claim must
+stay fenced until recovery proves who owns the conversation. The fresh
+generation must derive from that decision rather than a reset local counter.
+Existing account checks and project isolation still apply. The root-only
+refusal stays in force.
+
 ### Continuing-session draft and revision
 
 On ordinary macOS a consumer can request a text draft and then a text revision

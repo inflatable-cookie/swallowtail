@@ -1,5 +1,7 @@
 //! Registered resume with the ordinary local process supervisor.
 
+mod retirement;
+
 use super::super::local_sidecar::with_sidecar;
 use super::opt_in_resume::opt_in_profile;
 use super::resume_prerequisites::Workspace;

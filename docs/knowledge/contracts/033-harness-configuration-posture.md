@@ -2,7 +2,7 @@
 
 Status: active
 Owner: Tom
-Updated: 2026-07-23
+Updated: 2027-01-02
 
 ## Purpose
 
@@ -75,6 +75,53 @@ cleanup independently from credential and working-resource leases.
 The current runtime has no such lease or host service. Pure preflight therefore
 rejects `HostScoped`, even when instance and requirement records agree. A later
 contract may activate the posture by defining that port and its lifecycle.
+
+## Trusted Machine Policy And Isolated Project Context — 2027-01-02
+
+Operator ruling by Tom, 2027-01-02. This records an approved design. It adds
+no posture, API, route opt-in, default change or availability claim.
+
+The host explicitly trusts the user's Claude installation, machine and
+independently administered policy. Administrator hooks and independently
+managed policy stay active and may act beyond editor approvals. The adapter
+must not suppress or work around administrator policy. No trusted-machine
+selection makes a global no-write or sandbox claim. The host must disclose
+that limit transparently and refuse the operation when the caller requires
+stronger guarantees.
+
+Project material is separate from that machine trust. A future passive
+project context must not silently include project-originated effects,
+repository hooks or settings, or user or local settings sources. Its
+testable boundary is:
+
+- the context lives outside Git and has separate typed checkout authority;
+- an immutable revision and digest binds each session and turn;
+- inputs are host-chosen passive instructions and skills only, with no
+  executable inputs;
+- effects reach the checkout only through canonical approved registered
+  reads and edits;
+- no grant survives a revision or turn (no stale grants), and there is no
+  silent refresh or migration from an old canonical working directory.
+
+`Ambient` remains the current trusted-project posture. The future context is
+not a new value of `HarnessConfigurationPosture`, adds no API, and does not
+widen to a CLI route, automatic reference preloading, product UI or an opt-in
+implementation. [Contract 044](044-observable-agent-activity-and-disclosure.md)
+keeps activity observation distinct from a write outcome, and
+[Contract 063](063-registered-tool-operation-bridge.md) keeps registered
+admission, resume and dispatch truth unchanged. Any revocation-based
+registered resume investigation must demonstrate effective retirement
+independently of tree evidence, and Stop intent must stay distinct from
+write outcome.
+
+**Still shipped.** The prepared `claude-agent.sdk` route keeps its current
+postures, defaults, raw conflict and evidence: `with_trusted_project()`
+selects `Ambient` for project sources, a registered-only profile still fails
+with the raw
+`swallowtail.claude-agent.sdk.profile.registered_only_trusted_project_conflict`,
+and no production context API exists. Route-specific design, shipped
+restriction, resumption and interrupt decisions and remaining evidence live
+in [the trusted workspace operations record](../operations/claude-agent-sdk-trusted-workspace.md#machine-trust-and-isolated-project-boundary--2027-01-02).
 
 ## Independent Boundaries
 

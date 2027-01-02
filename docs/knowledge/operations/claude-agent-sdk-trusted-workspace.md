@@ -491,6 +491,121 @@ tool result, which contained only the launch acknowledgement. The corrected
 check examines the subsequent model-bound request. The first run also
 established discovery without the preset, which the passing candidate omits.
 
+## Machine trust and isolated project boundary — 2027-01-02
+
+Tom agreed on 2027-01-02 to investigate revocation-based registered resume,
+implement interrupt evidence, and trust an independently managed machine
+policy while isolating project material. This PR records only the approved
+design, the still restricted shipped behavior and the required future
+evidence. It implements no production context API and changes no shipped
+default, opt-in, route, refusal, frozen receipt, availability claim or release
+gate. No Desktop edit, installation, account access, live provider work, paid
+call, credential, host policy change, release or waiver is part of this
+record. [Contract 033](../contracts/033-harness-configuration-posture.md#trusted-machine-policy-and-isolated-project-context--2027-01-02)
+owns the configuration-posture rules.
+
+### Approved design
+
+The host explicitly trusts the user's Claude installation, machine and
+independently administered policy. Administrator hooks and policy may act
+beyond editor approvals. The adapter must not suppress or work around
+administrator policy, and no such selection makes a global no-write or
+sandbox claim. The host must disclose that limit transparently and refuse the
+operation when the caller requires stronger guarantees.
+
+Project material stays separate from machine trust. The approved future
+passive context is testable independently of any production API:
+
+- the context lives outside Git and uses separate typed checkout authority;
+- an immutable revision and digest binds each session and turn;
+- inputs are host-chosen passive instructions and skills only, with no
+  executable inputs (including executable skill frontmatter, inline shell,
+  hooks, helpers, plugins, settings, rules or `env`);
+- effects reach the checkout only through canonical approved registered reads
+  and edits, never ambient native tools or shell;
+- no grant survives a revision or turn (no stale grants), and there is no
+  silent refresh or migration from an old canonical working directory.
+
+The design does not silently include project-originated effects, repository
+hooks or settings, or user or local settings sources. It does not widen to a
+CLI route, automatic reference preloading, product UI or any opt-in
+implementation in this PR.
+
+### Still restricted shipped behavior
+
+The shipped `claude-agent.sdk` route keeps its current behavior:
+
+- the default restricted profile keeps `settingSources: []` and `skills: []`;
+- `with_trusted_project()` still binds `HarnessConfigurationPosture::Ambient`
+  on SDK `0.3.337` / native `2.1.337` with `settingSources: ["project"]`,
+  exposing the checkout's project settings, hooks, helpers and parent
+  instructions as recorded above;
+- a registered-only profile combined with `with_trusted_project()` still
+  refuses before any host or sidecar effect with the raw
+  `swallowtail.claude-agent.sdk.profile.registered_only_trusted_project_conflict`;
+- the #522 isolated registered-only projection remains scripted fixture
+  evidence, not a production context opt-in or availability claim;
+- plan-auth admission limits, account checks and all existing release gates
+  stay unchanged.
+
+The limit in the approved design is already observed on the shipped path:
+#515 recorded administrator startup, late administrator, saved
+server-managed and later policy effects, including hooks that act before any
+answer or registered dispatch. Excluding project inputs, SDK settings and a
+clean cwd does not bind that independently administered policy. A host that
+adopts the machine-trust design must disclose this limit and refuse when it
+requires the stronger guarantee.
+
+### Resumption, interrupt evidence, and truthful observation
+
+- **Revocation-based registered resume is an investigation, not an approved
+  availability change.** [Contract 063](../contracts/063-registered-tool-operation-bridge.md#opt-in-claude-registered-resume--2026-12-23)
+  keeps its opt-in same-host lifetime and every default refusal. A
+  resumption investigation must demonstrate effective retirement
+  independently of tree evidence. A tree observation (`OwnedTreeEmpty`,
+  root-only wait or a clean projected fixture) cannot by itself establish
+  that the predecessor can no longer act; the investigation must show
+  effective retirement plus a distinct fresh admission generation and
+  one-use approval before any successor dispatch.
+- **Stop intent must stay distinct from write outcome.** The #522 interrupt
+  receipt observed an acknowledged interrupt and a provider terminal
+  (`error_during_execution` / `aborted_tools`, projected as
+  `ProviderFailed`), not proof that a pending or already-dispatched write did
+  not happen or did not take effect. Interrupt evidence must report intent,
+  acknowledgement and provider terminal separately from an unknown or
+  completed write outcome; a cancelled callback with zero dispatches says
+  nothing about an already-dispatched mutation.
+- **Existing truthful behavior.** [Contract 044](../contracts/044-observable-agent-activity-and-disclosure.md)
+  keeps activity identity and lifecycle observation distinct from an effect:
+  `Started` does not prove approval or dispatch, and `Completed` does not
+  prove a write outcome. [Contract 063](../contracts/063-registered-tool-operation-bridge.md)
+  keeps registered tool admission, activity ownership and dispatch/result
+  correlation unchanged.
+
+### Remaining evidence
+
+Before any production context API or availability claim, evidence must show:
+
+- a host disclosure naming the machine-policy and hook limit, plus a typed
+  refusal when a caller requires stronger guarantees;
+- an independent passive-context projection outside Git with typed checkout
+  authority, immutable per-session/turn revision and digest, rejection of
+  executable and non-passive inputs, canonical registered read/edit
+  enforcement, stale-grant and revision refusal, and no silent refresh or
+  old cwd migration;
+- regression proof that project settings, repo hooks, user/local settings
+  and project-originated effects never enter the passive route silently;
+- effective-retirement evidence for a revocation-based resume path that
+  stands independently of tree evidence and includes a fresh admission
+  generation and one-use approval; and
+- interrupt evidence that keeps Stop intent, acknowledgement, provider
+  terminal and write outcome separate for pending and already-dispatched
+  calls.
+
+These requirements change no frozen receipt, matrix cell, availability claim
+or release gate. [#514, #515 and #522](#isolated-registered-only-projection)
+retain their existing observations.
+
 ## Host-selected Claude plan policy
 
 On 2026-12-22 Tom clarified that normal credits managed by the selected

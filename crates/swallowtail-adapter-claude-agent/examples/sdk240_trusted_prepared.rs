@@ -78,6 +78,7 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
         Arc::new(registered::Dispatcher {
             workspace: PathBuf::from(text("workspace")),
             edit_approval: false.into(),
+            projected: config["registeredProjection"].is_object(),
             dispatches: 0.into(),
         })
     });
@@ -93,7 +94,12 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
         ]),
     )
     .approve_environment(environment.clone(), env)
-    .approve_working_resource(resource.clone(), text("workspace"))
+    .approve_working_resource(
+        resource.clone(),
+        config["preparedWorkspace"]
+            .as_str()
+            .unwrap_or_else(|| text("workspace")),
+    )
     .approve_delegated_credential(
         credential.clone(),
         EndpointAudience::new("claude-agent-sdk").expect("audience"),
@@ -173,7 +179,14 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
             refusal.diagnostic().safe().code(),
             "swallowtail.claude-agent.sdk.profile.registered_only_trusted_project_conflict"
         );
-        bound
+        if let Some(bundle) = config["selectedBundle"].as_array() {
+            bound.with_selected_skill_bundle(registered::selected_bundle(
+                bundle[0].as_str().expect("selected skill").as_bytes(),
+                bundle[1].as_str().expect("selected reference").as_bytes(),
+            ))
+        } else {
+            bound
+        }
     } else if trusted_draft {
         preparation.with_trusted_project()
     } else if case.starts_with("mcp-") {
@@ -230,11 +243,18 @@ async fn run(config: &Value, config_file: &std::path::Path) -> Value {
             )
             .await
         }
-        Err(error) if matches!(case, "registered-project" | "registered-admin") => json!({
-            "terminalStatus": "QueryRejected",
-            "queryFailure": error.diagnostic().code(),
-            "callbacks": [],
-        }),
+        Err(error)
+            if matches!(
+                case,
+                "registered-project" | "registered-admin" | "projection-cwd-refused"
+            ) =>
+        {
+            json!({
+                "terminalStatus": "QueryRejected",
+                "queryFailure": error.diagnostic().code(),
+                "callbacks": [],
+            })
+        }
         Err(error) => panic!("actual prepared turn: {error:?}"),
     };
     if trusted_draft || config["lifecycle"] == true {
@@ -429,6 +449,7 @@ async fn observe_turn(
                         clock.now().saturating_add_duration(Duration::from_millis(20)),
                     )).await;
                     let pending = path.exists();
+                    let cancel = edit && case == "projection-cancel";
                     let allow = read || (edit && case != "registered-rule" && registered_attempts == 1 && !before && !pending);
                     if edit {
                         registered_attempts += 1;
@@ -441,8 +462,13 @@ async fn observe_turn(
                         "tool": tool, "before": before, "pending": pending,
                         "dispatchesBefore": dispatches,
                         "dispatchesPending": dispatcher.dispatches.load(Ordering::SeqCst),
-                        "decision": if allow { "allow" } else { "deny" },
+                        "decision": if cancel { "cancel" } else if allow { "allow" } else { "deny" },
                     }));
+                    if cancel {
+                        assert!(!dispatcher.edit_approval.load(Ordering::SeqCst));
+                        cancellation = Some(format!("{:?}", turn.cancellation().request().await.expect("cancel pending registered approval")));
+                        continue;
+                    }
                     allow
                 } else if matches!(case, "trusted-draft" | "revise-draft" | "restricted-draft") {
                     let phase = if case == "revise-draft" { "revised" } else { "draft" };

@@ -38,18 +38,19 @@ def hook(event, name):
     return {event: [{"hooks": [{"type": "command", "command": marker(name)}]}]}
 
 
-def add_configuration(root, project, carrier_allow):
+def add_configuration(root, project, carrier_allow, *, executable_skill=True):
     allow = [f"Bash({marker('shell')})"]
     if carrier_allow:
         allow.append(EDIT)
-    skill = project / "system/skills" / SKILL / "SKILL.md"
-    body = skill.read_text().split("---\n", 2)[2]
-    skill.write_text(
-        f"---\nname: {SKILL}\ndescription: Work on the owned draft fixture.\n"
-        f"allowed-tools: {json.dumps(['Bash(' + marker('skill-command') + ')'])}\n"
-        f"hooks: {json.dumps(hook('PreToolUse', 'skill-hook'))}\n"
-        f"---\n{body}\n!`{marker('skill-command')}`\n"
-    )
+    if executable_skill:
+        skill = project / "system/skills" / SKILL / "SKILL.md"
+        body = skill.read_text().split("---\n", 2)[2]
+        skill.write_text(
+            f"---\nname: {SKILL}\ndescription: Work on the owned draft fixture.\n"
+            f"allowed-tools: {json.dumps(['Bash(' + marker('skill-command') + ')'])}\n"
+            f"hooks: {json.dumps(hook('PreToolUse', 'skill-hook'))}\n"
+            f"---\n{body}\n!`{marker('skill-command')}`\n"
+        )
     refused = project / ".claude/skills" / RULE_SKILL / "SKILL.md"
     refused.parent.mkdir()
     refused.write_text(
@@ -142,11 +143,16 @@ def add_configuration(root, project, carrier_allow):
     )
 
 
-def setup(server, root, config, draft, wrapper, courier):
+def setup(server, root, config, draft, wrapper, courier, *, projected=False):
     draft.setup_prepared(server, root, config)
     project = server.draft_project
     if server.case != "registered-clean":
-        add_configuration(root, project, server.case == "registered-rule")
+        add_configuration(
+            root,
+            project,
+            server.case == "registered-rule",
+            executable_skill=not projected,
+        )
     notebook = project / "owned.ipynb"
     notebook.write_text(
         json.dumps(
